@@ -1,0 +1,49 @@
+book: fixture-alpha
+focus_summary: 占位示例书 A，用于验证数据合同。
+
+sources:
+  deadlock-peripheral-issues:
+    chapterHint: Fixture Alpha 第一章
+    rangeHint: p001-p002
+    quoteHint: 当主要议题无法推进时，先转向外围议题。
+  return-to-core-issue:
+    chapterHint: Fixture Alpha 第一章
+    rangeHint: p003-p003
+    quoteHint: 重新开始时应先确认双方仍在同一议题上。
+
+themes:
+  - key: deadlock
+    title: 僵局处理
+    sourceRefs:
+      - deadlock-peripheral-issues
+
+items:
+  - key: suspend-core-dispute
+    type: method
+    title: 暂时搁置核心争议
+    summary: 主要议题无法推进时，先处理外围议题以恢复进展。
+    sourceRefs:
+      - deadlock-peripheral-issues
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: confirm-shared-issue
+    type: condition
+    title: 回到核心议题前先对齐问题
+    summary: 恢复讨论时确认双方仍在同一议题上，否则外围共识无法迁移。
+    sourceRefs:
+      - return-to-core-issue
+    provenance: author_implied
+    titleSource: curated_label
+
+relations:
+  - key: suspend-before-confirm
+    from: suspend-core-dispute
+    to: confirm-shared-issue
+    type: followed_by
+    explanation: 先搁置核心争议恢复推进，再回到核心议题前确认问题一致。
+    provenance: agent_curated
+
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

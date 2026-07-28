@@ -1,0 +1,38 @@
+{
+  "bookKey": "fixture-beta",
+  "anchors": [
+    {
+      "anchorId": "pa_beta01",
+      "spineHref": "fixture/beta-ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:b1b1",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": null,
+      "nextHash": "sha256:b2b2",
+      "chapterKey": "ch01",
+      "paragraphOrder": 1
+    },
+    {
+      "anchorId": "pa_beta02",
+      "spineHref": "fixture/beta-ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:b2b2",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:b1b1",
+      "nextHash": "sha256:b3b3",
+      "chapterKey": "ch01",
+      "paragraphOrder": 2
+    },
+    {
+      "anchorId": "pa_beta03",
+      "spineHref": "fixture/beta-ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:b3b3",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:b2b2",
+      "nextHash": null,
+      "chapterKey": "ch01",
+      "paragraphOrder": 3
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "bookKey": "fixture-beta",
+  "chapters": [
+    {
+      "chapterKey": "ch01",
+      "title": "Fixture Beta 第一章",
+      "order": 1,
+      "anchorIds": ["pa_beta01", "pa_beta02", "pa_beta03"]
+    }
+  ]
+}

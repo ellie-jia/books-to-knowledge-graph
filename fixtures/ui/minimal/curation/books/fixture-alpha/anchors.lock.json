@@ -1,0 +1,18 @@
+{
+  "deadlock-peripheral-issues": {
+    "resolvedAnchorIds": ["pa_alpha01", "pa_alpha02"],
+    "resolvedDisplayRange": "fixture-alpha/ch01/p001-p002",
+    "status": "unchanged",
+    "sourceSha256": "sha256:aaaa1111",
+    "parserFingerprint": "parser_fixture0",
+    "anchorResolverFingerprint": "resolver_fixture0"
+  },
+  "return-to-core-issue": {
+    "resolvedAnchorIds": ["pa_alpha03"],
+    "resolvedDisplayRange": "fixture-alpha/ch01/p003-p003",
+    "status": "unchanged",
+    "sourceSha256": "sha256:aaaa1111",
+    "parserFingerprint": "parser_fixture0",
+    "anchorResolverFingerprint": "resolver_fixture0"
+  }
+}

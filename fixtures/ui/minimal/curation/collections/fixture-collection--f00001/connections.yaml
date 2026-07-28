@@ -1,0 +1,12 @@
+connections:
+  - key: suspend-supports-reframe
+    title: 如何恢复停滞的讨论
+    from: fixture-alpha/suspend-core-dispute
+    to: fixture-beta/reframe-position-as-interest
+    type: complementary_combination
+    explanation: >-
+      前者让停滞的讨论恢复推进，后者提供推进之后重新定义争议的方法；
+      只使用前者会在恢复讨论后再次回到原有争议。
+    evidenceSourceRefs:
+      - fixture-alpha/deadlock-peripheral-issues
+      - fixture-beta/position-vs-interest

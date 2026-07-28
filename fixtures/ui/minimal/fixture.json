@@ -1,0 +1,6 @@
+{
+  "dataOrigin": "synthetic_fixture",
+  "schemaVersion": 1,
+  "routeKey": "fixture-collection--f00001",
+  "description": "最小数据合同 fixture。内容为占位文本，不来自任何真实书籍，不用于验证来源追溯。"
+}

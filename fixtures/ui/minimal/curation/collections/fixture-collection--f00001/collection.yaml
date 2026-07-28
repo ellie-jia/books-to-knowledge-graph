@@ -1,0 +1,12 @@
+id: 019c1e7a-4db2-7a68-bc37-12825b7b3c9a
+name: Fixture Collection
+skill_name: fixture-collection
+slug: fixture-collection
+contentLocale: zh-CN
+bookKeys:
+  - fixture-alpha
+  - fixture-beta
+defaultCanvasPresetKey: full-graph
+releasePolicy:
+  minNodeCount: 2
+  minCrossBookEdgeCount: 1

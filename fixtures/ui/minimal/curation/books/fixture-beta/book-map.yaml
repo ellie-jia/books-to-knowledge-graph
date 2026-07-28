@@ -1,0 +1,39 @@
+book: fixture-beta
+focus_summary: 占位示例书 B，用于验证数据合同。
+
+sources:
+  position-vs-interest:
+    chapterHint: Fixture Beta 第一章
+    rangeHint: p001-p002
+    quoteHint: 表面要求背后通常存在未说明的真实关切。
+  verify-reframing:
+    chapterHint: Fixture Beta 第一章
+    rangeHint: p003-p003
+    quoteHint: 重新定义之后需要检查双方是否接受新的问题表述。
+
+themes: []
+
+items:
+  - key: reframe-position-as-interest
+    type: principle
+    title: 区分表面立场与真实关切
+    summary: 从表面要求进入未说明的真实关切，据此重新定义争议。
+    sourceRefs:
+      - position-vs-interest
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: verify-new-framing
+    type: step
+    title: 检查新问题表述是否被接受
+    summary: 重新定义争议后确认双方接受新的问题表述，否则重构无效。
+    sourceRefs:
+      - verify-reframing
+    provenance: author_explicit
+    titleSource: curated_label
+
+relations: []
+
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

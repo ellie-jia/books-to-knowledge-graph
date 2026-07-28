@@ -1,0 +1,11 @@
+{
+  "bookKey": "fixture-alpha",
+  "chapters": [
+    {
+      "chapterKey": "ch01",
+      "title": "Fixture Alpha 第一章",
+      "order": 1,
+      "anchorIds": ["pa_alpha01", "pa_alpha02", "pa_alpha03"]
+    }
+  ]
+}
