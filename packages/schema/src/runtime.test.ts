@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { collectionSchema, bookSchema, distIndexSchema } from "./runtime.js";
+import { localSourceBookIndexSchema, localSourceChapterSchema } from "./local-source.js";
+
+const collection = {
+  id: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+  name: "Fixture Collection",
+  slug: "fixture-collection",
+  routeKey: "fixture-collection--f00001",
+  contentLocale: "zh-CN",
+  skillName: "fixture-collection",
+  skillBrowsePath: "dist/skills/fixture-collection--f00001",
+  bookKeys: ["fixture-alpha", "fixture-beta"],
+  defaultCanvasPresetKey: "full-graph",
+  sourceMaintenanceStatus: null,
+  schemaVersion: 1,
+};
+
+describe("collectionSchema", () => {
+  it("accepts a healthy collection", () => {
+    expect(collectionSchema.parse(collection)).toBeTruthy();
+  });
+
+  it("accepts a degraded source maintenance status", () => {
+    const degraded = {
+      ...collection,
+      sourceMaintenanceStatus: {
+        state: "degraded",
+        isolatedNodeCount: 3,
+        messageKey: "collection.sourceChanged",
+      },
+    };
+    expect(collectionSchema.parse(degraded)).toBeTruthy();
+  });
+
+  it("rejects confidence-shaped fields in the maintenance status", () => {
+    const bad = {
+      ...collection,
+      sourceMaintenanceStatus: { state: "degraded", isolatedNodeCount: 3, messageKey: "k", confidence: 0.8 },
+    };
+    expect(collectionSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a routeKey without a short id", () => {
+    expect(collectionSchema.safeParse({ ...collection, routeKey: "fixture-collection" }).success).toBe(false);
+  });
+
+  it("rejects machine-local build paths in the portable collection object", () => {
+    expect(
+      collectionSchema.safeParse({
+        ...collection,
+        sourceInputs: ["data/books"],
+        sourceManifestPath: "compiled/collections/x/source-manifest.json",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts UUIDv7 but rejects UUIDv4", () => {
+    expect(collectionSchema.safeParse({ ...collection, id: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a" }).success).toBe(true);
+    // v4：版本位为 4
+    expect(collectionSchema.safeParse({ ...collection, id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d" }).success).toBe(false);
+    // variant 位非 [89ab]
+    expect(collectionSchema.safeParse({ ...collection, id: "019c1e7a-4db2-7a68-1c37-12825b7b3c9a" }).success).toBe(false);
+  });
+});
+
+describe("bookSchema", () => {
+  it("requires a local source fingerprint for pairing", () => {
+    const book = {
+      key: "fixture-alpha",
+      displayIndex: 1,
+      title: "Fixture Alpha",
+      author: "Fixture Author A",
+      language: "zh-CN",
+      focusSummary: "示例书 A 的关注点。",
+      colorToken: "book-1",
+      localSourceFingerprint: "lsrc_7f21a9",
+    };
+    expect(bookSchema.parse(book)).toBeTruthy();
+    const { localSourceFingerprint: _omitted, ...withoutFingerprint } = book;
+    expect(bookSchema.safeParse(withoutFingerprint).success).toBe(false);
+    expect(bookSchema.safeParse({ ...book, sourceFile: "data/books/a.epub" }).success).toBe(false);
+  });
+
+  it("rejects a colorToken outside the six-book palette", () => {
+    const bad = {
+      key: "fixture-alpha",
+      displayIndex: 1,
+      title: "Fixture Alpha",
+      author: "A",
+      language: "zh-CN",
+      focusSummary: "y",
+      colorToken: "book-7",
+      localSourceFingerprint: "lsrc_7f21a9",
+    };
+    expect(bookSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe("distIndexSchema", () => {
+  it("accepts a collection listing entry", () => {
+    const index = {
+      schemaVersion: 1,
+      collections: [
+        {
+          routeKey: "fixture-collection--f00001",
+          name: "Fixture Collection",
+          bookCount: 2,
+          presentationCount: 1,
+          crossBookEdgeCount: 1,
+          hasSkill: true,
+        },
+      ],
+    };
+    expect(distIndexSchema.parse(index)).toBeTruthy();
+  });
+});
+
+describe("local sources", () => {
+  it("accepts a book index that pairs by fingerprint", () => {
+    const index = {
+      bookKey: "fixture-alpha",
+      localSourceFingerprint: "lsrc_7f21a9",
+      chapters: [
+        { chapterKey: "ch01", title: "Fixture Alpha 第一章", path: "chapters/ch01.json", sha256: "sha256:cccc" },
+      ],
+    };
+    expect(localSourceBookIndexSchema.parse(index)).toBeTruthy();
+  });
+
+  it("rejects a compile-time availability boolean", () => {
+    const bad = {
+      bookKey: "fixture-alpha",
+      localSourceFingerprint: "lsrc_7f21a9",
+      chapters: [],
+      available: true,
+    };
+    expect(localSourceBookIndexSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("accepts a chapter shard with ordered paragraphs", () => {
+    const chapter = {
+      bookKey: "fixture-alpha",
+      chapterKey: "ch01",
+      title: "Fixture Alpha 第一章",
+      paragraphs: [{ anchorId: "pa_alpha01", order: 1, text: "完整段落正文。" }],
+    };
+    expect(localSourceChapterSchema.parse(chapter)).toBeTruthy();
+  });
+});
