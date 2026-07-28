@@ -1,0 +1,89 @@
+import type { LocalSourceBookIndex, LocalSourceChapter } from "@bkg/schema";
+import { canonicalJsonFile } from "./canonical-json.js";
+import { computeLocalSourceFingerprint, computeShardsManifestHash, hashCanonical } from "./fingerprint.js";
+import type { LoadedBook, LoadedFixture } from "./load-fixture.js";
+
+export type ChapterOutput = {
+  readonly path: string;
+  readonly shard: LocalSourceChapter;
+  readonly contents: string;
+};
+
+export type LocalSourceBook = {
+  readonly bookKey: string;
+  readonly fingerprint: string;
+  readonly index: LocalSourceBookIndex;
+  readonly chapters: readonly ChapterOutput[];
+};
+
+export type LocalSources = {
+  readonly rootIndex: { readonly books: ReadonlyArray<{ bookKey: string; path: string }> };
+  readonly books: readonly LocalSourceBook[];
+};
+
+function buildBook(book: LoadedBook): LocalSourceBook {
+  const paragraphByAnchor = new Map(book.paragraphs.map((p) => [p.anchorId, p]));
+
+  const chapters: ChapterOutput[] = book.chapters.chapters
+    .slice()
+    .sort((left, right) => left.order - right.order)
+    .map((chapter) => {
+      const shard: LocalSourceChapter = {
+        bookKey: book.manifest.bookKey,
+        chapterKey: chapter.chapterKey,
+        title: chapter.title,
+        paragraphs: chapter.anchorIds.map((anchorId) => {
+          const paragraph = paragraphByAnchor.get(anchorId);
+          if (!paragraph) throw new Error(`章节 ${chapter.chapterKey} 引用了缺失的段落 ${anchorId}`);
+          return { anchorId, order: paragraph.order, text: paragraph.text };
+        }),
+      };
+      return {
+        path: `chapters/${chapter.chapterKey}.json`,
+        shard,
+        contents: canonicalJsonFile(shard),
+      };
+    });
+
+  const shardEntries = chapters.map((chapter) => ({
+    path: chapter.path,
+    sha256: hashCanonical(chapter.shard),
+  }));
+
+  const fingerprint = computeLocalSourceFingerprint({
+    sourceSha256: book.manifest.sourceSha256,
+    parserFingerprint: book.manifest.parserFingerprint,
+    bookPackageSchemaVersion: book.manifest.bookPackageSchemaVersion,
+    chaptersHash: hashCanonical(book.chapters),
+    shardsManifestHash: computeShardsManifestHash(shardEntries),
+  });
+
+  return {
+    bookKey: book.manifest.bookKey,
+    fingerprint,
+    index: {
+      bookKey: book.manifest.bookKey,
+      localSourceFingerprint: fingerprint,
+      chapters: chapters.map((chapter, position) => ({
+        chapterKey: chapter.shard.chapterKey,
+        title: chapter.shard.title,
+        path: chapter.path,
+        sha256: shardEntries[position]!.sha256,
+      })),
+    },
+    chapters,
+  };
+}
+
+export function buildLocalSources(fixture: LoadedFixture): LocalSources {
+  const books = fixture.books.map(buildBook);
+  return {
+    rootIndex: {
+      books: books.map((book) => ({
+        bookKey: book.bookKey,
+        path: `books/${book.bookKey}/index.json`,
+      })),
+    },
+    books,
+  };
+}
