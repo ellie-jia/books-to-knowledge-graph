@@ -1,0 +1,10 @@
+.DS_Store
+
+data/
+compiled/
+dist/
+.work/
+
+.agents/skills/**/references/
+.claude
+.cursor

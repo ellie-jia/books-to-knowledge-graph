@@ -1,0 +1,4355 @@
+# Books to Knowledge Graph 产品规格
+
+> 状态：v1
+>
+> 日期：2026-07-28
+>
+> 首个 Demo Collection：谈判策略
+>
+> 样书：《优势谈判》《哈佛商学院谈判课》
+
+## 1. 产品定义
+
+Books to Knowledge Graph 是一个把一本或多本书编译成“可探索知识网络”的阅读与学习产品。
+
+系统先保留每本书自己的结构和来源，再组织书内知识，并在存在多本书时发现真实存在的共同主题、问题、方法链、尺度差异、互补视角和局部连接。
+
+一句话描述：
+
+> 把书库从一排彼此孤立的书，变成一张保留来源、可以比较、能够继续展开的知识地图。
+
+### 1.1 产品不是
+
+- 单本书摘要生成器；
+- PDF 聊天工具；
+- 自动摘录软件；
+- 把关键词连成线的装饰性知识图谱；
+- 将多本书混成一篇来源不明的 AI 总结；
+- 要求所有书籍必须回答同一个问题的比较工具。
+
+### 1.2 核心价值
+
+用户应该能够：
+
+1. 快速看懂每本书主要关注什么；
+2. 发现多本书在哪些局部存在有来源依据的关联；
+3. 比较不同书籍对同一主题或问题的处理方式；
+4. 理解方法背后的原理、条件、步骤和局限；
+5. 识别每本书不可被其他书替代的独特内容；
+6. 从任何重要结论返回章节和原文上下文；
+7. 使用“展示知识图谱”等自然语言打开 Collection 列表；
+8. 将多个来源组合成可执行方案，同时保留来源边界。
+
+## 2. 产品原则
+
+### 2.1 来源边界优先
+
+每个书内知识项必须保留：
+
+- 来自哪本书；
+- 位于哪一章；
+- 对应哪些原文段落；
+- 知识判断是作者明确表达、据原文推得还是 Collection 层 AI 综合；
+- 标题使用作者术语还是 AI 命名；
+- 概要是 AI 生成的压缩表达，原文引用单独保存；
+- 是否通过来源解析和自动校验。
+
+新书可以补充旧书，但不能回写并声称旧书表达了它没有表达的内容。
+
+### 2.2 连接必须有依据
+
+“两本书互补”不能只作为一句书级判断保存。系统需要指出：
+
+- 哪两个具体知识项发生连接；
+- 连接类型是什么；
+- 为什么认为它们有关；
+- 使用了哪些原文作为依据；
+- 当前是否通过 Agent 自检和确定性校验。
+
+### 2.3 不强迫建立共同问题
+
+Collection 可能表现为：
+
+| 模式 | 书籍之间的关系 | 推荐展示 |
+|---|---|---|
+| 共答一问 | 对同一问题给出不同答案 | Canvas 共答聚焦预设 |
+| 同一领域 | 涉及同一领域但关注点不同 | Collection 概览的主题覆盖 |
+| 知行递进 | 原理、判断、方法和行动形成链路 | MethodChainView |
+| 层级有别 | 个体、团队、组织或制度层次不同 | Canvas 分层预设 |
+| 视角多元 | 不同学科或作者解释同一对象 | Canvas 多视角预设 |
+| 部分交叉 | 只有少量章节或知识项存在连接 | Canvas 局部桥梁预设 |
+| 暂无关联 | 当前没有足够证据连接 | Collection 概览与单书知识地图 |
+
+“暂无关联”是有效结果，不是处理失败，也不是独立视图。
+
+#### 2.3.1 UI 关系文案
+
+| 内部语义名称 | UI 文案 | 具体含义，不显示在 UI |
+|---|---|---|
+| 共同问题 | **共答一问** | 两本书都在回答同一问题，但答案可能相同或不同 |
+| 共同主题 | **同一领域** | 讨论同一领域，但关注点不一定相同 |
+| 共识 | **结论趋同** | 两本书的主要判断基本一致 |
+| 互补 | **互补搭配** | 两种方法分别解决不同环节，组合后更完整 |
+| 上下游关系 | **知行递进** | 原理、判断、方法和行动可以前后衔接 |
+| 方法不同 | **殊途同归** | 解决同一问题，但采用不同路径 |
+| 不同尺度 | **层级有别** | 讨论同一对象，但观察层级不同 |
+| 多视角 | **视角多元** | 从心理学、经济学等不同角度解释同一件事 |
+| 适用条件不同 | **场景各异** | 方法不冲突，只是使用场景不同 |
+| 限制关系 | **条件约束** | 一本书指出另一种方法何时不适用 |
+| 支持关系 | **提供佐证** | 一本书为另一书的结论提供解释或证据 |
+| 分歧 | **观点分歧** | 两本书的判断不一致 |
+| 冲突 | **相互矛盾** | 在相同条件下给出了相反建议 |
+| 局部交集 | **部分交叉** | 整体关注不同，只有少数章节可以连接 |
+| 未建立关联 | **暂无关联** | 各书保持独立，不强行建立跨书边 |
+
+运行时使用稳定枚举，UI 通过 translation key 获取文案。下列为 `zh-CN` 显示值：
+
+```text
+common_question             → 共答一问
+shared_domain               → 同一领域
+convergent_conclusion       → 结论趋同
+complementary_combination   → 互补搭配
+knowledge_to_action         → 知行递进
+different_methods_same_goal → 殊途同归
+different_levels            → 层级有别
+multiple_perspectives       → 视角多元
+different_contexts          → 场景各异
+condition_limits            → 条件约束
+supports                    → 提供佐证
+diverges                    → 观点分歧
+contradicts                 → 相互矛盾
+partial_overlap             → 部分交叉
+no_reliable_connection      → 暂无关联
+```
+
+前 14 个值构成 `SemanticRelationType`。`no_reliable_connection` 是
+`CollectionConnectionState`，不属于关系枚举，不写入 `edges.json`，也不生成对应 Canvas
+预设。
+
+#### 2.3.2 结构关系
+
+书内逻辑骨架还使用独立的 `StructuralRelationType`：
+
+```text
+followed_by → 前后顺序
+branches_to → 条件或备选分支
+```
+
+类型合同为：
+
+```ts
+type SemanticRelationType =
+  | 'common_question'
+  | 'shared_domain'
+  | 'convergent_conclusion'
+  | 'complementary_combination'
+  | 'knowledge_to_action'
+  | 'different_methods_same_goal'
+  | 'different_levels'
+  | 'multiple_perspectives'
+  | 'different_contexts'
+  | 'condition_limits'
+  | 'supports'
+  | 'diverges'
+  | 'contradicts'
+  | 'partial_overlap';
+
+type StructuralRelationType = 'followed_by' | 'branches_to';
+type KnowledgeEdgeType = SemanticRelationType | StructuralRelationType;
+type CollectionConnectionState = 'no_reliable_connection';
+```
+
+结构关系规则：
+
+- 只允许连接同一本非空 `bookKey` 的两个 KnowledgeNode；
+- 参与书内逻辑骨架和完整全景，但不进入跨书连接目录；
+- 不出现在具体语义关系类型聚焦控件中；选择“书内关系”时仍会被强调；
+- `followed_by` 渲染为书籍色有向实线，`branches_to` 渲染为书籍色分支箭头；
+- 不显示“互补搭配”“提供佐证”等语义关系标签；
+- 为读屏和键盘说明提供独立的结构文案 key，但该文案不作为关系 badge 或筛选项；
+- MethodChain 的条件分支仍使用 `branches` 数据合同；跨书步骤之间必须引用语义 KnowledgeEdge，
+  不能用结构关系绕过跨书关系校验。
+
+Schema 应分别导出 `semanticRelationTypeSchema`、`structuralRelationTypeSchema` 和二者 union
+形成的 `knowledgeEdgeTypeSchema`。不得把 Collection 状态混入任一 KnowledgeEdge Schema。
+
+### 2.4 图是结构视图，不是默认首页
+
+默认页面先回答：
+
+- 这个 Collection 包含什么；
+- 每本书各自贡献什么；
+- 已发现哪些书间关联；
+- 用户接下来可以探索什么。
+
+只有当图形能帮助理解关系时才显示图。来源、解释和阅读路径始终比节点数量更重要。
+
+### 2.5 AI 负责语义，程序负责工程细节
+
+Agent 负责：
+
+- 提炼知识项；
+- 选择原文锚点；
+- 判断关系；
+- 编写关系说明；
+- 组织面向 UI 的 Canvas 预设和方法链。
+
+确定性 Compiler 负责：
+
+- 生成 UID；
+- 解析本地标签；
+- 定位 source span；
+- 生成 JSON；
+- 校验 schema；
+- 检查悬空边和重复项；
+- 计算依赖；
+- 编译前端数据和 Collection Skill。
+
+### 2.6 Collection 支持 1–N 本书
+
+Collection 至少包含一本书。
+
+V1 中，每本书必须先通过 `analyze` 入库资格预检，并达到
+`sourceGranularity=paragraph`、`traceabilityStatus=ready`。不允许把只有 chapter 或 document
+粒度的来源混入 Collection。
+
+只有一本书时：
+
+- 执行 Parser、Book Map、来源追溯、知识展示数据和 Collection Skill 生成；
+- 跳过跨书候选发现和跨书关系生成；
+- `edges.json` 可以为空；
+- 从 Collection 列表进入时直接打开单书知识地图；
+- Collection 概览路由自动重定向到单书知识地图；
+- 不显示“连接”导航和连接目录入口；
+- 后续加入新书时沿用原 Collection UUID 和已有单书产物。
+
+## 3. 首个 Demo 范围
+
+### 3.1 样书
+
+- `data/books/优势谈判.epub`
+- `data/books/哈佛商学院谈判课.epub`
+
+### 3.2 Demo Collection
+
+```text
+谈判策略
+├── 《优势谈判》
+└── 《哈佛商学院谈判课》
+```
+
+### 3.3 首批策展内容
+
+优先从真实书籍内容中确认 3–5 个适合展示的主题或问题，不预先假定下面所有问题都一定成立：
+
+- 如何打破谈判僵局；
+- 如何应对无决策权的谈判对象；
+- 如何获取没有主动透露的信息；
+- 如何处理情绪与对抗；
+- 如何识别双方力量差异。
+
+如果原文不能充分支持某个问题，则将其替换为更忠于书籍内容的主题或局部桥梁。
+
+### 3.4 Demo 数据取得方式
+
+Demo 数据采用“完整解析、代表性策展”的方式生成：
+
+```text
+两本 EPUB 原书
+→ 程序完整解析全部章节、段落和来源锚点
+→ Agent 从真实内容中选择 3–5 个代表性主题或问题
+→ Agent 回读相关章节，生成轻量 Book Map、书内关系和跨书关系
+→ Compiler 校验来源、provenance、titleSource、关系端点和 schema
+→ 同一份策展真源编译为 UI JSON 与 Collection Skill
+```
+
+“完整解析”指 Parser 覆盖两本书的全部可用章节和段落，不代表 Agent 要把全书逐句转成知识
+节点。“代表性策展”指首版只抽取足以验证产品闭环的知识切片，但切片内的数据合同必须完整：
+
+- 每个知识节点都有类型、标题、概要、provenance、`titleSource` 和可解析来源；
+- 每条书内和跨书关系都有明确端点、关系类型、解释和来源依据；
+- 每个 Canvas 预设或方法链都只引用已经编译的节点和边；
+- UI、来源详情和 Collection Skill 使用同一组节点、关系与来源。
+
+首批策展规模以理解质量为准，可参考：
+
+- 两本书合计约 20–30 个核心知识节点；
+- 至少 3 个有原文依据的书间关联；
+- 3–5 个 Canvas 预设或方法链；
+- 至少 1 条可以组合为实际行动方案的方法链。
+
+这些数量用于控制 Demo 范围，不作为产品质量或覆盖率评分。正式 Demo 数据必须由上述真实
+流水线生成，不由开发者搜索原书后直接手写 `nodes.json`、`edges.json` 或 Canvas 运行时数据。
+
+为了并行开发 UI，可以临时使用极小的 synthetic fixture，但必须满足：
+
+- 存放在独立的 `fixtures/ui/`，不写入 `curation/`；
+- manifest 明确标记 `dataOrigin: synthetic_fixture`；
+- 不宣称内容来自样书，也不用于验证来源追溯；
+- 只用于组件状态、布局和交互开发；
+- 正式 Demo 构建不得从 fixture 读取，发布前必须替换为 Agent 与 Compiler 生成的数据。
+
+人工工作的作用是发现 Parser、Prompt、Schema 或 Compiler 的问题并修正生成流程，不是绕过
+流程手写正式知识结论。第一版仍不设置产品内人工审核门。
+
+### 3.5 Demo 成功标准
+
+用户能够在十几分钟内：
+
+1. 看懂两本书各自的关注重点；
+2. 找到至少三个有来源依据的局部连接；
+3. 展开一个连接，比较两本书的方法与差异；
+4. 获得一个可执行的组合方案；
+5. 从每个关键判断返回原文核验；
+6. 通过“展示知识图谱”等自然语言打开 Collection 列表；
+7. 生成一个可被 Agent 按任务调用的 Collection Skill。
+
+节点数量、边数量和图形复杂度不作为成功指标。
+
+### 3.6 首版不做
+
+- 用户账户与权限；
+- 在线上传和删除书籍；
+- 多人协作策展；
+- 人工检查工作台；
+- 独立的处理进度页面；
+- 数据库存储；
+- 向量数据库；
+- 全书逐句原子化知识抽取；
+- 跨所有 Collection 的全局知识图谱；
+- 医学等高风险领域的专业证据合同。
+
+首版的质量门由 Agent 自检和确定性校验完成。Agent 在对话中告知解析、策展和编译进度，不为这些内部步骤建设产品页面。
+
+## 4. 产品信息架构
+
+```text
+应用
+├── Collections
+│   └── Collection Workspace
+│       ├── 概览
+│       ├── 书籍
+│       │   └── 单书知识地图
+│       ├── 连接
+│       │   └── 连接详情
+│       ├── 探索
+│       │   ├── KnowledgeCanvas
+│       │   │   ├── 完整全景
+│       │   │   ├── 共答聚焦
+│       │   │   ├── 分层
+│       │   │   ├── 多视角
+│       │   │   └── 局部桥梁
+│       │   └── MethodChainView
+│       ├── Collection Skill
+│       └── 来源
+└── Agent
+    └── 在对话中执行解析、策展、校验、编译和进度告知
+```
+
+### 4.1 Collection 身份与命名
+
+Collection 创建时，Agent 先根据书籍主题提出名称并向用户确认：
+
+```text
+建议创建：
+
+Collection 名称：谈判策略
+Skill 名称：negotiation-strategy
+
+Collection slug 将直接使用 Skill 名称：negotiation-strategy
+
+是否使用这个 Collection 名称和 Skill 名称？
+```
+
+确认后保存身份和命名字段：
+
+```yaml
+id: 019c1e7a-4db2-7a68-bc37-12825b7b3c9a
+name: 谈判策略
+skill_name: negotiation-strategy
+slug: negotiation-strategy
+```
+
+- `id`：系统生成的 UUID，作为不可变身份，不需要用户确认；
+- `name`：用户可见名称，可以修改；
+- `skill_name`：Agent 提议并由用户确认，遵循 Agent Skill 命名规则；
+- `slug`：直接使用 `skill_name`，不作为独立问题询问用户，用于可读 URL 和文件目录。
+
+路由使用 `<slug>--<shortId>`，既可读又能避免重名：
+
+```text
+negotiation-strategy--a13f2c
+```
+
+系统根据短 ID 查找 Collection。修改名称或 slug 时，Collection 身份不变。
+
+### 4.2 Collection 与 Skill 重命名
+
+重命名现有 Collection Skill 不创建新 Collection：
+
+```text
+修改前
+id: 019c1e7a-4db2-7a68-bc37-12825b7b3c9a
+skill_name: negotiation-strategy
+routeKey: negotiation-strategy--a13f2c
+
+修改后
+id: 019c1e7a-4db2-7a68-bc37-12825b7b3c9a
+skill_name: negotiation-playbook
+routeKey: negotiation-playbook--a13f2c
+```
+
+- UUID 保持不变；
+- `slug` 同步为新的 `skill_name`；
+- 新路由继续使用原短 ID；
+- 旧 route key 重定向到新 route key；
+- 只有“创建新 Collection”或“创建副本”才生成新 UUID。
+
+### 4.3 核心路由建议
+
+| 路由 | 页面 |
+|---|---|
+| `/collections` | Collection 列表 |
+| `/collections/:collectionSlug--:shortId` | Collection 概览；单书 Collection 重定向到单书知识地图 |
+| `/collections/:collectionSlug--:shortId/books/:bookKey` | 单书知识地图 |
+| `/collections/:collectionSlug--:shortId/graph` | KnowledgeCanvas 完整全景预设的便捷别名 |
+| `/collections/:collectionSlug--:shortId/connections` | 连接目录 |
+| `/collections/:collectionSlug--:shortId/explore/:viewKey` | 统一探索页 |
+| `/collections/:collectionSlug--:shortId/skill` | Collection Skill 内容浏览 |
+| `/collections/:collectionSlug--:shortId/sources` | 来源浏览 |
+
+Canvas 统一使用 `/explore/knowledge-canvas?preset=<presetKey>`。`viewKey` 只决定使用
+`canvas` 或 `method-chain` 渲染模式。
+
+### 4.4 页面跳转结构
+
+打开网页默认进入 Collection 列表。因为 Demo 后会继续增加金融类 Collection，不自动跳过列表页。
+
+```mermaid
+flowchart TD
+    START["打开网页"] --> COLLECTIONS["Collection 列表<br/>/collections"]
+
+    COLLECTIONS -->|打开多书 Collection| OVERVIEW["Collection 概览"]
+    COLLECTIONS -->|打开单书 Collection| BOOK["单书知识地图"]
+
+    OVERVIEW -->|查看某本书| BOOK["单书知识地图"]
+    OVERVIEW -->|展示知识图谱| CANVAS["KnowledgeCanvas<br/>完整全景预设"]
+    OVERVIEW -->|查看全部关联| CONNECTIONS["连接目录"]
+    OVERVIEW -->|浏览 Skill 内容| SKILL["Collection Skill 内容浏览"]
+    OVERVIEW -->|浏览原文| SOURCES["来源浏览页"]
+
+    BOOK -->|打开跨书主题| CANVAS
+    BOOK -->|点击知识节点| DRAWER["节点与来源详情 Drawer"]
+
+    CANVAS -->|切换预设| CANVAS
+    CANVAS -->|打开方法链路| METHOD["MethodChainView"]
+    CANVAS -->|点击知识节点| DRAWER
+    CANVAS -->|查看某本书| BOOK
+
+    CONNECTIONS -->|打开关联预设| CANVAS
+    CONNECTIONS -->|打开方法链路| METHOD
+    METHOD -->|点击知识节点| DRAWER
+
+    SKILL -->|打开关联模块| SKILL
+
+    DRAWER -->|展开完整章节| SOURCES
+    SOURCES -->|查看引用该段落的节点| DRAWER
+
+    AGENT["Agent 自然语言入口"] -. "展示知识图谱" .-> COLLECTIONS
+```
+
+节点与来源详情是覆盖当前页面的 Drawer，不是独立路由。
+
+## 5. 全局 UI 框架
+
+### 5.1 视觉方向
+
+产品采用附件所示的轻盈知识卡风格：淡绿色画布、白色内容面、绿色编号和充足留白。整体应像一本经过编辑设计的学习手册，而不是数据分析后台或炫技式图谱 Demo。
+
+#### 颜色
+
+| Token | 建议值 | 用途 |
+|---|---|---|
+| `--canvas` | `#F4FAF3` | 应用和图谱画布底色 |
+| `--surface` | `#FFFFFF` | 卡片、阅读面板、来源面板 |
+| `--surface-soft` | `#F8FCF7` | 引用、选中节点、次级区域 |
+| `--green-strong` | `#47B85B` | 品牌标题、主操作、当前路径 |
+| `--green-mid` | `#78CD87` | 章节标题、图谱主关系 |
+| `--green-soft` | `#A8DCB0` | 圆形编号、标签、浅色节点 |
+| `--green-line` | `#DDEEDF` | 虚线分隔和次级连接 |
+| `--synthesis-border` | `#8A908C` | 不归属单书的 AI 综合节点 |
+| `--synthesis-surface` | `#F3F5F3` | AI 综合节点浅底色 |
+| `--text` | `#4C504D` | 正文 |
+| `--text-muted` | `#858C87` | metadata 和辅助说明 |
+
+书籍颜色使用独立 palette：
+
+| Token | 强调色 | 浅底色 |
+|---|---|---|
+| `book-1` | `#C57A24` | `#FFF3E2` |
+| `book-2` | `#3F9D68` | `#E9F7EF` |
+| `book-3` | `#3F7FB5` | `#EAF3FB` |
+| `book-4` | `#C86450` | `#FCEDE9` |
+| `book-5` | `#278E8A` | `#E6F6F5` |
+| `book-6` | `#8B7349` | `#F5F0E7` |
+
+绿色不用于表示“正确”。关系类型和来源边界通过标签、线型和文字说明表达。
+
+#### 组件语言
+
+- 绿色圆形编号用于步骤、书籍轨道和推荐连接排序；
+- 画布上的主要知识块使用白色卡片，圆角 `16px`；
+- 引用和说明卡使用左侧 `4px` 浅绿竖线；
+- 卡片阴影使用 `0 8px 28px rgba(56, 96, 62, 0.08)`，避免厚重悬浮感；
+- 分隔线使用浅绿色虚线，不使用大面积深色边框；
+- 页面间距遵循 8px 网格，主要区块间距为 32–48px；
+- 正文采用清晰的中文无衬线字体，知识引文可使用适量斜体；
+- 图谱节点沿用编号卡和白色纸张感，但关系线和布局保持清晰紧凑；
+- 每本书在 Collection 内获得稳定的颜色和编号，所有 Canvas 预设和 MethodChainView 使用同一映射；
+- 画布节点显示书籍颜色和编号，不重复完整书名；
+- 完整书名只显示在图例、书籍聚焦控件、悬停提示和详情 Drawer；
+- 书内关系使用对应书色实线，书间 KnowledgeEdge 使用中性色虚线和关系标签；
+- 线型只表达书内或跨书，不表达可信度；
+- 单书节点始终保留书籍编号；`ai_synthesis` 使用中性灰卡片和 `AI` 来源标记；
+- 图谱默认使用稳定布局，不使用持续漂移的力导向动画；
+- 右侧来源面板覆盖画布，不因打开来源而挤压知识结构。
+- 按钮、标签和导航允许英文文案扩展，不依赖中文字符长度设置固定宽度。
+
+节点 provenance 是画布的一等视觉语言：
+
+| 节点 provenance | 画布标签 | 来源样式 |
+|---|---|---|
+| `author_explicit` | 作者观点 / Author | 书籍编号、书籍色实线卡片 |
+| `author_implied` | 原文推断 / Inferred | 书籍编号、书籍色实线卡片 |
+| `ai_synthesis` | AI 综合 / Synthesis | `AI` 来源标记、中性灰实线卡片 |
+
+`author_explicit` 与 `author_implied` 不通过边框深浅或粗细区分，避免缩放和淡化后信号消失。
+节点标题为 `curated_label` 时，在标题后渲染独立的微型 `AI` 标记。该标记由 `titleSource`
+派生，不进入 `title`、UI 数据、Skill 引用或后续版本的搜索索引。
+
+`ai_synthesis` 的 `AI` 来源标记位于 provenance 标签区；`curated_label` 的 AI 命名标记紧跟
+标题。两者位置和 accessible name 不同，并允许在同一综合节点上同时出现。
+
+```html
+<div
+  class="knowledge-node"
+  aria-label="暂时搁置核心争议。AI 命名，本书未直接使用此名称。方法，作者观点，来自《优势谈判》"
+>
+  <span class="node-title">暂时搁置核心争议</span>
+  <span class="ai-mark" aria-hidden="true">AI</span>
+</div>
+```
+
+AI 标记不创建独立 tab stop。Tooltip 在卡片 hover 或键盘 focus 时显示；辅助技术通过卡片整体
+accessible name 获取标题来源、节点类型、provenance 和书籍来源。
+
+画布固定图例文案：
+
+```text
+书籍颜色表示节点来自哪本书
+provenance 标签区的 AI 标记表示节点是跨来源综合
+标题后的 AI 标记表示节点标题由 AI 命名
+节点概要由 AI 生成，不是原文引用
+实线表示同一本书内的关系，虚线表示跨越不同书籍的关系
+所有连线均为系统依据原文整理的结构化关系
+```
+
+### 5.2 Desktop Shell
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ Books to Knowledge Graph    / 谈判策略                      [简体中文 ▾]    │
+├──────────────────┬───────────────────────────────────────┬──────────────────┤
+│ 谈判策略          │                                       │                  │
+│ 2 本书            │                                       │ 节点/来源详情     │
+│                  │             当前页面                  │                  │
+│ 概览              │                                       │ 默认关闭          │
+│ 书籍              │                                       │ 点击节点后覆盖打开 │
+│ 连接              │                                       │                  │
+│ 探索              │                                       │                  │
+│ Collection Skill  │                                       │                  │
+│ 来源              │                                       │                  │
+└──────────────────┴───────────────────────────────────────┴──────────────────┘
+```
+
+### 5.3 Mobile 原则
+
+- 左侧导航折叠为顶部 Collection 菜单；
+- 右侧详情改为底部全屏 sheet；
+- 图谱优先退化为书籍轨道和连接卡，不强行缩小完整画布；
+- 同一时间只展示一个主要比较维度；
+- 原文上下文保持单列阅读。
+
+### 5.4 多语言与 i18n
+
+首版使用 `i18next` 和 `react-i18next` 管理 UI 文案，支持：
+
+- `zh-CN`：简体中文；
+- `en-US`：英文。
+
+语言选择器位于全局顶部导航。语言优先级为：
+
+```text
+用户上次选择
+→ 浏览器语言
+→ zh-CN
+```
+
+用户选择保存在浏览器本地存储，不写入 Collection 数据。路由不包含 locale。
+
+所有用户可见的固定文案必须使用 translation key，包括：
+
+- 页面标题和导航；
+- 按钮、聚焦控件、列表筛选器和空状态；
+- 关系类型；
+- 节点类型；
+- 数量、日期和时间；
+- 错误提示和来源操作。
+
+前端组件中不硬编码中文或英文。目录结构：
+
+```text
+src/i18n/
+├── index.ts
+└── locales/
+    ├── zh-CN/
+    │   ├── common.json
+    │   ├── navigation.json
+    │   ├── relations.json
+    │   └── knowledge.json
+    └── en-US/
+        ├── common.json
+        ├── navigation.json
+        ├── relations.json
+        └── knowledge.json
+```
+
+动态关系类型通过稳定枚举映射到 translation key：
+
+```text
+common_question             → relations.commonQuestion
+shared_domain               → relations.sharedDomain
+convergent_conclusion       → relations.convergentConclusion
+complementary_combination   → relations.complementaryCombination
+knowledge_to_action         → relations.knowledgeToAction
+different_methods_same_goal → relations.differentMethodsSameGoal
+different_levels            → relations.differentLevels
+multiple_perspectives       → relations.multiplePerspectives
+different_contexts          → relations.differentContexts
+condition_limits            → relations.conditionLimits
+supports                    → relations.supports
+diverges                    → relations.diverges
+contradicts                 → relations.contradicts
+partial_overlap             → relations.partialOverlap
+no_reliable_connection      → collectionStates.noReliableConnection
+```
+
+结构关系不进入语义关系筛选或 badge，但无障碍说明使用独立 key：
+
+```text
+followed_by → structure.followedBy
+branches_to → structure.branchesTo
+```
+
+来源范围同样由结构化参数和 translation key 组合：
+
+```text
+source.paragraphRange({start: 42, end: 44})
+→ zh-CN：段落 42–44
+→ en-US：Paragraphs 42–44
+```
+
+书名、章节标题和原文保持来源语言，不进入 UI 翻译资源。
+
+数量和日期使用 `Intl.NumberFormat`、`Intl.DateTimeFormat` 和 i18next plural rules，不拼接固定中文单位。
+
+#### UI 语言与内容语言
+
+- UI locale 控制界面固定文案；
+- Collection 和 Book 分别记录 `contentLocale` 与 `language`；
+- 书名、作者名、原文引用和章节标题保持来源语言；
+- Agent 生成的摘要、知识点和关系说明使用 Collection 的 `contentLocale`；
+- 切换 UI locale 不自动翻译知识内容或 Collection Skill；
+- 内容翻译属于后续独立生成能力，不由 i18n translation files 承担。
+
+## 6. 页面规格与线框图
+
+## 6.1 Collection 列表
+
+### 目的
+
+查看已有 Collection、书籍数量、知识展示和 Collection Skill，并进入 Collection。
+
+### 线框图
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ Books to Knowledge Graph                                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│ Collections                                                                │
+│ 把相关书籍组织成可探索、可追溯的知识网络。                                  │
+│                                                                             │
+│ [搜索 Collection……]                                      [全部状态 ▾]      │
+│                                                                             │
+│ ┌─────────────────────────────────────────────────────────────────────────┐ │
+│ │ 谈判策略                                                                 │ │
+│ │ 2 本书 · 5 个知识展示 · 8 个来源可追溯关联 · 1 个 Collection Skill      │ │
+│ │                                                                         │ │
+│ │ 《优势谈判》  《哈佛商学院谈判课》                        [打开]          │ │
+│ └─────────────────────────────────────────────────────────────────────────┘ │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+页面直接读取 `dist/data/index.json`。
+
+- Collection 名称、说明、route key 和生成时间来自各 Collection 的 `collection.json`；
+- 书籍列表来自 Collection manifest 中的 `bookKeys`；
+- 知识展示数量由 Compiler 汇总 Canvas 预设和方法链；
+- 来源可追溯关联数量由 Compiler 统计最终 `edges.json` 中的书间关系；
+- Collection Skill 状态来自对应 `CollectionSkillManifest`；
+- `index.json` 在双出口编译结束时统一生成，页面加载时不调用 Agent 或 LLM。
+
+## 6.2 Collection 概览
+
+### 目的
+
+在不进入复杂图谱前，让用户看懂书单构成、各书贡献、书间关联和可探索入口。
+
+### 线框图
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 谈判策略                                                                   │
+│ 用两本谈判书比较策略、利益、信息与决策结构。  [浏览 Skill] [展示知识图谱] │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ [仅 degraded 时] 部分内容因原文变化暂不可用，已隐藏待核对内容。            │
+│                                                                             │
+│ 这个书单包含什么                                                            │
+│                                                                             │
+│ ┌────────────────────────────┐  ┌────────────────────────────────────────┐ │
+│ │ 《优势谈判》                │  │ 《哈佛商学院谈判课》                    │ │
+│ │ 侧重：策略、节奏、让步      │  │ 侧重：利益、决策、关系和组织约束        │ │
+│ │ 12 个核心知识点             │  │ 11 个核心知识点                         │ │
+│ │ [查看单书地图]              │  │ [查看单书地图]                          │ │
+│ └────────────────────────────┘  └────────────────────────────────────────┘ │
+│                                                                             │
+│ 主题覆盖                                                                    │
+│ 策略技巧  ● 1 ████████░░   ● 2 ███░░░░░░░                                │
+│ 利益分析  ● 1 ████░░░░░░   ● 2 ████████░░                                │
+│ 组织决策  ● 1 ██░░░░░░░░   ● 2 ██████░░░░                                │
+│                                                                             │
+│ 书间关联                                                  [查看全部关联 8] │
+│                                                                             │
+│ ┌─ 打破谈判僵局 ─────────────────────────────────────────────────────────┐ │
+│ │ 《优势谈判》调整谈判节奏，《哈佛商学院谈判课》重构问题与利益。          │ │
+│ │ 关系：互补搭配 · 4 个核心知识点                            [查看详情]   │ │
+│ └─────────────────────────────────────────────────────────────────────────┘ │
+│                                                                             │
+│ ┌─ 获取隐藏信息 ─────────────────────────────────────────────────────────┐ │
+│ │ 两本书目标接近，但分别强调行为试探与结构化提问。                        │ │
+│ │ 关系：殊途同归 · 5 个核心知识点                            [查看详情]   │ │
+│ └─────────────────────────────────────────────────────────────────────────┘ │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+页面读取：
+
+```text
+dist/data/collections/<routeKey>/
+├── collection.json
+├── nodes.json
+├── edges.json
+└── views/overview.json
+```
+
+- Collection 描述和默认 Canvas 预设来自 `collection.yaml`，由 Compiler 写入 `collection.json`；
+- `sourceMaintenanceStatus` 来自 Compiler 的锚点迁移与隔离结果，只在 degraded 发布时显示；
+- 每本书的 `focus_summary` 和策展知识项来自对应 `book-map.yaml`，UI 显示为“核心知识点”；
+- 主题名称来自 Book Map 和 Collection 策展数据，覆盖率由 Compiler 根据主题关联节点数计算；
+- 主题覆盖只用于概览索引，不生成独立 Canvas 预设或 KnowledgeNode；
+- 推荐连接卡来自 `connections.yaml` 和 `views/overview.yaml`；
+- 连接类型、说明、参与书籍和节点数量由 Compiler 从 `edges.json` 聚合；
+- 页面内容在 Agent 编译阶段生成，网页只做静态渲染。
+
+### 交互
+
+- Collection 概览最多展示 3 条推荐连接卡；
+- 点击“查看全部关联”进入当前 Collection 的连接目录页；
+- 连接目录页展示全部连接卡，并支持按关系类型和参与书籍筛选；
+- 点击概览或连接目录中的“查看详情”，进入该连接对应的统一探索页。
+- 多书 Collection 没有可靠关联时，显示“暂无关联”状态，并保留页面已有的书籍卡与“查看单书
+  地图”入口，不新增额外的单书内容区块。
+
+## 6.3 单书知识地图
+
+### 目的
+
+在跨书综合之前，展示一本书自己的知识结构和独立声音。页面同时保留两层结构：
+
+- **原始目录**：Parser 从 EPUB/PDF 目录和章节标题中确定性提取；
+- **本书的核心观点与方法**：Agent 阅读章节后提炼的主题、方法、步骤和书内关系。
+
+进入页面时默认显示核心知识概览。点击原始目录中的章节后，主区域聚焦该章相关的知识项。
+单书知识结构复用 KnowledgeCanvas 的节点、边和预计算布局，不建设第二套图渲染器。
+
+### 线框图
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ← 返回书单      《优势谈判》                                  来源可追溯 │
+├───────────────────────┬─────────────────────────────────────────────────────┤
+│ 原书目录              │ 本书主要关注什么                                    │
+│                       │                                                     │
+│ 01 <原书章节标题>     │ 通过策略、节奏、信息和让步设计影响谈判过程。          │
+│ 02 <原书章节标题>     │                                                     │
+│ 03 <原书章节标题>     │ 本书的核心观点与方法                                 │
+│ 04 <原书章节标题>     │                                                     │
+│ 05 <原书章节标题>     │  准备 ──→ 开局 ──→ 试探信息 ──→ 交换 ──→ 收尾       │
+│                       │                   │                                 │
+│ [查看完整章节]        │                   └──→ 僵局处理                     │
+│                       │                                                     │
+│                       │ 参与书间关联                                        │
+│                       │ [打破僵局] [隐藏信息] [谈判力量]                     │
+└───────────────────────┴─────────────────────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+Compiler 构建输入：
+
+```text
+compiled/books/<bookKey>/
+├── manifest.json
+└── chapters.json
+
+curation/books/<bookKey>/
+└── book-map.yaml
+```
+
+页面运行时只读取：
+
+```text
+dist/data/
+├── books/<bookKey>.json
+└── collections/<routeKey>/
+    ├── edges.json
+    └── views/*.json
+```
+
+- 左侧原始目录来自 Parser 输出的 `chapters.json`，标题必须是原书目录或正文识别出的章节标题；
+- “本书主要关注什么”由 Agent 根据目录、章节摘要和反复出现的主题生成，写入 `book-map.yaml` 的 `focus_summary`；
+- `focus_summary`、策展知识项和书内关系来自 Agent 生成的 `book-map.yaml`，UI 显示为“核心知识点”；
+- “核心知识结构”是 Agent 对 Book Map 中知识项和关系的布局，不等于章节目录；
+- “参与书间关联”来自当前 Collection 的 `edges.json` 和 `views/*.json`；
+- 默认页内容由 Compiler 从 `book-map.yaml` 生成到 `dist/data/books/<bookKey>.json`，UI 运行时不重新抽取或总结。
+
+### 知识结构呈现
+
+产品 UI 不使用 Mermaid 渲染单书知识结构。Mermaid 和 ASCII 图只用于产品文档。
+
+首版前端使用 React Flow 和 SVG 连接线呈现 `book-map.yaml` 中的知识项与书内关系：
+
+```json
+{
+  "nodes": [
+    {"id": "prepare", "title": "准备", "order": 1},
+    {"id": "opening", "title": "开局", "order": 2},
+    {"id": "probe", "title": "试探信息", "order": 3},
+    {"id": "exchange", "title": "交换", "order": 4},
+    {"id": "close", "title": "收尾", "order": 5},
+    {"id": "deadlock", "title": "僵局处理"}
+  ],
+  "edges": [
+    {"from": "prepare", "to": "opening", "type": "followed_by"},
+    {"from": "opening", "to": "probe", "type": "followed_by"},
+    {"from": "probe", "to": "exchange", "type": "followed_by"},
+    {"from": "exchange", "to": "close", "type": "followed_by"},
+    {"from": "probe", "to": "deadlock", "type": "branches_to"}
+  ]
+}
+```
+
+每个节点使用统一的精简卡片：
+
+```text
+┌──────────────────────────────┐
+│ 1 · 方法          作者观点   │
+│ 暂时搁置核心争议  AI         │
+│ 核心问题无法推进时，先处理…  │
+└──────────────────────────────┘
+```
+
+- `title` 必填，作为节点主标题；
+- `summary` 必填，使用 1–2 句说明该知识点是什么；
+- 画布默认显示最多两行概要，超出部分截断；
+- provenance 标签必显，用户无需打开 Drawer 即可区分作者观点、原文推断和 AI 综合；
+- 标题后的 `AI` 是 `titleSource=curated_label` 派生的渲染标记，不属于标题文本；
+- 书籍编号、书名缩写和颜色共同标识节点来源；
+- 节点尺寸不因完整详情长度无限增长。
+
+### 交互
+
+- 点击章节，聚焦当前书内知识结构；
+- 点击知识项，打开右侧详情；
+- 点击书间关联，进入 KnowledgeCanvas 对应预设；
+- 多书 Collection 可以标记哪些核心知识点已参与书间关联。
+
+点击“打破僵局”等书间关联入口时，进入该关联对应的 Canvas 预设或方法链：
+
+```text
+/collections/<routeKey>/explore/knowledge-canvas?preset=<presetKey>
+或
+/collections/<routeKey>/explore/<methodChainKey>
+```
+
+只有已经生成并通过校验的 Canvas 预设或方法链才显示为可点击入口。点击具体观点、方法、条件
+或案例节点时，才打开节点与来源详情 Drawer。
+
+点击左侧原书章节标题后保持在单书知识地图页面，并写入章节查询参数：
+
+```text
+/collections/<routeKey>/books/<bookKey>?chapter=<chapterKey>
+```
+
+主区域切换为：
+
+```text
+本章标题
+本章摘要
+本章核心知识点
+本章知识结构
+参与书间关联
+查看完整章节
+```
+
+“查看完整章节”进入来源浏览页；清除 `chapter` 参数后恢复整本书知识结构。
+
+### 节点详情
+
+点击任意节点后，右侧 Drawer 使用现有节点、关系和来源数据组合展示：
+
+```text
+节点类型与标题
+简短概要
+所属书籍与章节
+与其他知识点的关系
+原文引用与上下文
+查看完整章节
+```
+
+第一版不要求为每个节点额外生成独立长文。方法、条件或案例需要补充说明时，可以在
+`book-map.yaml` 中增加可选的 `details`、`steps`、`when_to_use` 或 `limitations`。
+
+## 6.4 统一知识画布
+
+### 目的
+
+Knowledge Canvas 是第一版唯一的通用图渲染器。完整全景、共答聚焦、分层、多视角和局部桥梁
+使用同一批 KnowledgeNode 与 KnowledgeEdge，只切换编译好的画布预设。方法链路因包含有序
+transition、条件分支和适用边界，继续使用专用渲染器。
+
+底层完整图始终是：
+
+```text
+Collection Knowledge Graph
+= 每本书当前已策展并编译的全部 KnowledgeNode
++ 每本书内部的 KnowledgeEdge
++ 不同书籍节点之间的 KnowledgeEdge
+```
+
+“完整全景”表示不切割当前已编译的知识图，不表示 Agent 已穷尽两本书的全部知识。Demo 使用
+代表性策展切片，因此完整全景只对当前切片保持完整。
+
+书籍、阶段、层级、视角、问题和桥梁标题都是画布分组或页面元数据，不是知识边端点。所有真实
+关系始终连接具体 KnowledgeNode：
+
+```text
+advantage/suspend-core-dispute → advantage/build-peripheral-agreement：书内关系
+harvard/identify-interests → harvard/create-options：另一本书的书内关系
+advantage/build-peripheral-agreement → harvard/identify-interests：跨书关系
+```
+
+### 第一版线框图
+
+```text
+谈判策略 · 知识画布                                      [恢复预设]
+
+视图：[完整全景] [影响层级] [谈判力量视角] [决策权限桥梁] [更多视图 ▾]
+
+聚焦书籍：[全部] [● 1 优势谈判] [● 2 哈佛谈判课]
+聚焦内容：[全部] [作者观点] [原文推断] [AI 综合]
+聚焦关系：[全部] [书内关系] [跨书关联]
+
+┌─ ● 1 优势谈判 ───────────────────────────────────────────────────────────┐
+│ 1 · 判断 · 作者观点                                                     │
+│ 识别谈判僵局                                                            │
+│ 当核心问题无法继续推进时……                                              │
+│                    ╲                                                     │
+└─────────────────────╲─────────────────────────────────────────────────────┘
+                       ╲ 互补搭配
+┌─ ● 2 哈佛谈判课 ─────╲────────────────────────────────────────────────────┐
+│                       2 · 方法 · 作者观点                                │
+│                       区分立场与利益                                    │
+│                       从表面要求进入真实关切……                           │
+└──────────────────────────────────────────────────────────────────────────┘
+
+图例：书籍颜色表示来源；实线表示书内关系；虚线表示跨书关系。
+      节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。
+```
+
+V1 为谈判 Demo 的全部节点和边生成坐标并保持在 React Flow 数据中。聚焦只改变视觉权重，不
+删除节点或边，因此任何聚焦组合都不会产生孤儿边。
+
+### 画布预设
+
+第一版 Canvas 预设包括：
+
+| `kind` | 用途 | 分组与布局 |
+|---|---|---|
+| `full-graph` | 查看完整 Collection Knowledge Graph | 按书籍和 Book Map 结构分组，容器布局 |
+| `common-question` | 比较多本书如何回答同一问题 | 按书分栏，综合节点位于汇聚位置 |
+| `layered` | 按尺度、包含或约束顺序组织节点 | 自定义层级分组，纵向层带 |
+| `multi-perspective` | 并列展示对同一对象的解释框架 | 自定义视角分组，辐射布局 |
+| `local-bridge` | 聚焦一组经过确认的跨书边及其上下文 | 按书分组，高亮桥梁核心 |
+
+主题地图不再作为 Canvas 预设。共享主题和覆盖率显示在 Collection 概览，作为进入书籍、关系
+或其他预设的索引。
+
+完整全景固定为第一个快捷入口。顶部最多显示 5 个预设，其余进入“更多视图”下拉。V1 每个
+Collection 最多编译 8 个 Canvas 预设；每个预设必须包含唯一 `key`、`priority` 和适用理由
+`reason`，并明确 `requiredForRelease`。
+
+### 分组数据合同
+
+节点的 `bookKey` 是稳定来源归属；预设分组只是显示方式。同一个节点可以在分层预设中位于
+“组织层”，在多视角预设中位于“决策视角”，但底层仍是同一个节点。
+
+分组使用 discriminated union：
+
+```yaml
+# 引用 Book Map 的稳定书籍与阶段结构
+grouping:
+  type: book-structure
+  groupRefs:
+    - advantage/preparation
+    - harvard/interests
+
+# 只按书籍分栏，不复制 Book Map 阶段
+grouping:
+  type: book-columns
+  bookKeys:
+    - advantage
+    - harvard
+
+# 预设自带的层级或视角分组
+grouping:
+  type: custom
+  groups:
+    - key: organization
+      title: 组织与权限
+      order: 1
+      nodeKeys:
+        - advantage/decision-authority
+```
+
+`groupRefs`、`bookKeys` 和内联 `groups` 不能同时出现。`book-structure` 只能引用 Book Map
+分组，不能在预设中复制或覆盖标题、概要和节点列表。
+
+V1 的所有 Canvas 预设都保留完整节点集。预设语义分组没有收录的节点，由 Compiler 自动归入
+上下文区域，不要求 Agent 为了布局把无关节点强行归层或归入某个视角：
+
+```yaml
+grouping:
+  type: custom
+  groups:
+    - key: organization
+      title: 组织与权限
+      order: 1
+      nodeKeys:
+        - advantage/decision-authority
+  ungrouped:
+    placement: context-periphery
+    title: 其他
+```
+
+`ungrouped.placement` 只能是：
+
+| 值 | 用途 |
+|---|---|
+| `context-periphery` | 将未归组节点放在主要语义分组外围，适用于辐射和容器布局 |
+| `trailing-band` | 将未归组节点放在最后一个弱化背景带，适用于纵向层级 |
+| `side-column` | 将未归组节点放在弱化侧栏，适用于按书分栏 |
+| `below-convergence` | 将无书籍归属的综合节点放在各书回答下方的汇聚区 |
+
+需要对特定系统节点使用不同位置时，Compiler 输出确定性覆盖规则：
+
+```yaml
+ungrouped:
+  placement: side-column
+  overrides:
+    - match: ai-synthesis
+      placement: below-convergence
+```
+
+`match` 是 Compiler 支持的固定枚举，不接受任意表达式。V1 只定义 `ai-synthesis`，匹配
+`provenance=ai_synthesis` 且 `bookKey=null` 的节点。
+
+Compiler 根据预设 `kind` 和 `layout` 提供默认值：`layered` 使用 `trailing-band`，
+`multi-perspective` 使用 `context-periphery`，`local-bridge` 使用
+`context-periphery`。`common-question` 中 `bookKey=null` 的 `ai_synthesis` 节点固定进入
+Compiler 生成的综合分组并使用 `below-convergence`；其他未参与回答的节点进入
+`side-column` 上下文区。系统生成的上下文区和综合分组是布局容器，不是 KnowledgeNode，也
+不能成为 KnowledgeEdge 端点。
+
+“每个 KnowledgeNode 恰好归入一个逻辑分组”只约束 Book Map 的书内逻辑结构。Canvas 的
+`custom` 分组只表达当前预设需要强调的语义组织，不要求覆盖全部节点。Compiler 必须保证每个
+运行时节点最终具有一个语义分组或系统生成的上下文分组，并为全部节点生成坐标。
+
+### 聚焦规则
+
+画布内不使用“筛选”“仅看”或复选框。书籍、内容来源和关系类型统一使用“聚焦”按钮：
+
+- 非聚焦节点和边降低视觉权重，但仍保留、可点击和可访问；
+- 当前预设的 `focusNodeIds` 与 `highlightEdgeIds` 不受次级聚焦影响；
+- 用户聚焦匹配集合由书籍、内容来源和关系类型三类聚焦条件共同计算；
+- 强调节点集合为 `preset.focusNodeIds ∪ userFocus.matchingNodeIds`；
+- 强调边集合为 `preset.highlightEdgeIds ∪ userFocus.matchingEdgeIds`，并保留两端都处于
+  强调节点集合的边；
+- 完整全景没有固定核心时，用户聚焦可以独立决定强调集合；
+- 连接目录等真正移除列表项的页面仍然可以使用“筛选”。
+
+V1 不实现会移除节点的筛选、书籍勾选、阶段折叠或聚合边。
+
+### 编译期布局
+
+`containers`、`columns`、`vertical-bands` 和 `radial` 是不同 ELK 布局配置。Compiler 在
+Node.js 中为每个预设运行固定版本的 ELK，并将所有渲染节点的位置写入运行时 JSON：
+
+```yaml
+key: decision-authority
+type: canvas
+kind: local-bridge
+title: 决策权限
+reason: 三本书在决策权限与实际决策链上存在明确衔接。
+priority: 3
+requiredForRelease: false
+grouping:
+  type: book-structure
+  groupRefs:
+    - advantage/authority
+    - harvard/interests
+  ungrouped:
+    placement: context-periphery
+layout: containers
+focusNodeIds:
+  - n_verify_authority
+  - n_identify_decision_chain
+highlightEdgeIds:
+  - e_authority_to_decision_chain
+positions:
+  # 实际编译产物必须包含当前预设中全部渲染节点
+  n_verify_authority: {x: 320, y: 180}
+  n_identify_decision_chain: {x: 620, y: 180}
+fitNodeIds:
+  - n_verify_authority
+  - n_identify_decision_chain
+fitPadding: 48
+dimNonFocus: true
+```
+
+`positions`、`fitNodeIds` 和 `fitPadding` 只存在于 Compiler 输出，不由 Agent 编写。运行时
+不保存固定 `defaultViewport`；客户端根据容器尺寸对 `fitNodeIds` 调用 `fitView`。
+
+编译布局必须使用固定节点尺寸、稳定节点排序、固定 ELK 版本和固定配置。切换预设时，前端在
+两组已知坐标之间执行位置过渡；节点 ID、书籍颜色和来源保持不变。动画支持
+`prefers-reduced-motion`，关闭动效时直接切换坐标。
+
+V1 浏览器 bundle 不包含 ELK，也不在客户端重新计算知识布局。
+
+### 数据来源与生成方式
+
+```text
+dist/data/
+├── books/<bookKey>.json
+└── collections/<routeKey>/
+    ├── nodes.json
+    ├── edges.json
+    ├── knowledge-canvas.json
+    └── views/<methodChainKey>.json
+```
+
+- Book Map 提供书内节点、书内边和稳定逻辑分组；
+- `connections.yaml` 提供具体节点之间的跨书边；
+- Agent 继续输出问题、层级、视角和桥梁的语义数据；
+- Compiler 将语义数据规范化为 Canvas 预设，计算聚焦节点、强调边和全部节点位置；
+- React Flow 只渲染编译结果、执行坐标过渡和视觉聚焦，不调用 Agent 或布局引擎；
+- `/collections/<routeKey>/graph` 是
+  `/collections/<routeKey>/explore/knowledge-canvas?preset=full-graph` 的便捷别名；
+- 第一版使用文件，不需要数据库或图数据库。
+
+### P1 大图能力
+
+节点和边增长到无法在一屏清晰阅读后，再引入阶段折叠、局部展开、阶段摘要和聚合边无损还原。
+这些能力不属于谈判 Demo 的 P0。是否启用由节点数、边数、布局面积和设备尺寸共同决定，不使用
+单一固定节点阈值。
+
+## 6.5 连接目录
+
+### 目的
+
+以可阅读、可筛选的卡片目录逐条展示跨书关系。连接目录用于查找和核验关系；需要查看各书
+完整逻辑骨架及全部跨书边时，进入 Collection 知识画布的“完整全景”预设。
+
+### 线框图
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 书间关联                                              [查看知识画布]       │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ [全部 8] [共答一问 3] [互补搭配 3] [层级有别 1] [观点分歧 1]             │
+│                                                                             │
+│ 全部关联                                                                    │
+│                                                                             │
+│ 01  如何打破谈判僵局？                         共答一问 · 互补搭配           │
+│     调整谈判节奏 + 重构利益问题          2 本书 · 4 个核心知识点   [打开]   │
+│ ─────────────────────────────────────────────────────────────────────────── │
+│ 02  如何获取没有主动透露的信息？               同一领域 · 殊途同归           │
+│     行为试探 + 结构化提问                 2 本书 · 5 个核心知识点   [打开]   │
+│ ─────────────────────────────────────────────────────────────────────────── │
+│ 03  谈判力量来自哪里？                         视角多元 · 部分交叉           │
+│     心理感知 + 决策结构                   2 本书 · 3 个核心知识点   [打开]   │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+页面读取：
+
+```text
+dist/data/collections/<routeKey>/
+├── edges.json
+├── nodes.json
+└── views/index.json
+```
+
+- 跨书关系由 Agent 写入 `curation/collections/<routeKey>/connections.yaml`；
+- Compiler 验证关系两端、来源锚点和 schema 后生成 `edges.json`；
+- 连接标题、解释、推荐预设或方法链和排序来自 `connections.yaml`；
+- 参与书籍和节点数量由 Compiler 从 `nodes.json`、`edges.json` 聚合；
+- Agent 未选择的候选关系不进入 `edges.json`、UI 或 Collection Skill。
+- 点击“查看知识画布”进入当前 Collection 的 `/graph` 页面；
+- Collection 只有一本书时不生成跨书连接，UI 不显示连接目录入口。
+
+## 6.6 统一探索页
+
+### 目的
+
+统一探索页承载两种渲染模式：
+
+- `KnowledgeCanvas`：完整全景、共答聚焦、分层、多视角和局部桥梁预设；
+- `MethodChainView`：有序步骤、条件分支和适用边界。
+
+固定区域包括顶部视图选择、聚焦控件、主内容区域、图例和节点详情 Drawer。
+
+### 通用线框
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 如何打破谈判僵局？                              视图：共答聚焦 ▾            │
+├───────────────────┬─────────────────────────────────────────────────────────┤
+│ 聚焦书籍          │                                                         │
+│ [全部] [● 1] [● 2]│                     KnowledgeCanvas                     │
+│                   │                                                         │
+│ 聚焦内容          │                                                         │
+│ [全部] [作者观点] │                                                         │
+│ [原文推断] [AI综合]│                                                        │
+└───────────────────┴─────────────────────────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+两种渲染模式共用节点、边和来源数据：
+
+```text
+dist/data/collections/<routeKey>/
+├── nodes.json
+├── edges.json
+├── sources.json
+├── knowledge-canvas.json
+└── views/<methodChainKey>.json
+```
+
+- Agent 根据当前知识结构生成 Canvas 语义预设或 `method-chain`；
+- Compiler 将 Canvas 语义预设规范化并写入 `knowledge-canvas.json`；
+- `view.type` 只允许 `canvas` 或 `method-chain`；
+- 节点内容来自 `nodes.json`，关系解释来自 `edges.json`，引用预览来自 `sources.json`；
+- `displayIndex` 和 `colorToken` 来自 Book 数据，在 Collection 内保持稳定；
+- 切换 Canvas 预设只切换已编译分组、坐标和聚焦数据，不调用 Agent 或 ELK。
+
+### 画布聚焦交互
+
+- 书籍聚焦按钮同时承担颜色图例；
+- 内容聚焦使用“作者观点”“原文推断”“AI 综合”；
+- 关系聚焦使用“书内关系”“跨书关联”和具体语义关系类型；`followed_by / branches_to` 不作为
+  独立聚焦选项；
+- 未聚焦内容只降低视觉权重，不从画布移除；
+- 当前预设的核心节点和核心边始终保持强调；
+- 节点悬停提示和详情 Drawer 显示完整书名。
+
+## 6.6.1 Canvas 预设：共答聚焦
+
+```text
+问题：如何打破谈判僵局？
+
+┌──────────────────────┐             ┌────────────────────────┐
+│ 1 · 暂时搁置核心争议  │             │ 2 · 区分立场与真实利益   │
+└──────────┬───────────┘             └────────────┬───────────┘
+           ↓                                      ↓
+┌──────────────────────┐             ┌────────────────────────┐
+│ 1 · 先解决外围问题    │             │ 2 · 找到背后的真实关切   │
+└──────────┬───────────┘             └────────────┬───────────┘
+           ↓                                      ↓
+┌──────────────────────┐             ┌────────────────────────┐
+│ 1 · 积累合作惯性      │             │ 2 · 创造多个可选方案     │
+└──────────┬───────────┘             └────────────┬───────────┘
+           └──────────────┬───────────────────────┘
+                          ↓
+               ┌──────────────────────┐
+               │ 综合建议             │
+               │ 先恢复推进，再重构问题│
+               └──────────────────────┘
+
+关系说明
+两条路径可以互补搭配：左侧改变谈判节奏，右侧改变问题定义。
+```
+
+适用于存在明确共同问题、各书都有可靠回答路径的情况。问题标题是页面元数据，不是
+KnowledgeNode；各书回答节点按 `book-columns` 分栏。综合建议是 `ai_synthesis` 节点，使用
+中性来源样式，并通过 `supportedBy` 连接至少两本书的书内节点。
+
+共答聚焦使用 KnowledgeCanvas，不建设独立图渲染器。页面外壳只负责显示问题标题、关系说明
+和综合建议区域。
+
+## 6.6.2 专用视图：方法链路
+
+```text
+方法链路：获取隐藏信息 ▾
+其他链路：打破谈判僵局 · 应对无决策权的人
+
+原理                  判断                  方法                  行动
+
+2 · 信息不会自动披露 → 当前信息是否足够？ → 选择获取方式 → 2 · 结构化提问
+                         │                   └──────────→ 1 · 行为试探
+1 · 策略会改变对方反应 ──┘
+
+适用边界
+└─ 对抗已经升级时，直接试探可能降低信任。
+```
+
+适用于一本书解释原理、另一本书提供方法，或多个来源共同组成行动链的情况。
+
+方法链路不是将 Collection 中所有原理、判断、方法和行动连接成一张大图。每条链路围绕一个
+明确目标组织，例如“打破谈判僵局”“获取隐藏信息”或“应对无决策权的人”。同一 Collection
+可以生成多条方法链路，用户通过链路选择器切换。
+
+### 链路生成规则
+
+- Agent 从各书 Book Map 中识别可执行目标，并为每个目标选择直接相关的知识节点；
+- Agent 根据原文和节点关系判断步骤之间的前后依赖，不按语义相似度直接排列；
+- Agent 保留完成该目标所需的全部必要节点，不设置固定节点数量；
+- UI 首屏优先展示主干，通常同时展开约 `4–8` 个节点；
+- 优先保留会改变下一步判断或行动的节点；
+- 重复观点可以放在同一步骤中比较，但不同书籍的来源节点保持独立；
+- 补充方法、案例、适用条件和限制默认收进节点详情；
+- 存在不同情形或替代方案时生成分支，分支默认折叠，不强行合并成唯一线性路径；
+- 无法证明前后依赖的节点不进入该链路；
+- 复杂链路按“评估、决策、执行、复核”等语义阶段分组，用户可以逐段展开；
+- 只有目标实际不同或能够独立使用时才拆成多条链路，不为控制节点数而拆分。
+
+`原理 → 判断 → 方法 → 行动` 是通用组织框架，不要求每条链路包含全部四类，也不要求每类
+只出现一次。节点角色用于辅助布局，真实顺序由该链路中的依赖关系决定。
+
+### 分支示例
+
+```text
+识别僵局原因
+      │
+      ├── 利益没有被识别 → 重构问题 → 创造备选方案
+      │
+      ├── 谈判节奏停滞   → 暂时搁置 → 处理外围问题
+      │
+      └── 权限不足       → 确认决策链 → 转向真正决策者
+```
+
+### 数据来源与生成方式
+
+Agent 生成独立的 `MethodChainView`。首版结构：
+
+```yaml
+type: method-chain
+title: 打破谈判僵局
+goal: 让已经停滞的谈判重新进入可协商状态
+requiredForRelease: true
+entryNodeKeys:
+  - advantage/diagnose-stalemate
+steps:
+  - nodeKey: advantage/diagnose-stalemate
+    role: judgment
+  - nodeKey: harvard/identify-interests
+    role: principle
+  - nodeKey: harvard/reframe-dispute
+    role: method
+  - nodeKey: harvard/create-options
+    role: action
+transitions:
+  - from: advantage/diagnose-stalemate
+    to: harvard/identify-interests
+    edgeKey: collection/diagnose-requires-interest-analysis
+  - from: harvard/identify-interests
+    to: harvard/reframe-dispute
+    edgeKey: harvard/interests-support-reframing
+  - from: harvard/reframe-dispute
+    to: harvard/create-options
+    edgeKey: harvard/reframing-enables-options
+branches:
+  - when: 双方拒绝讨论核心争议
+    fromNodeKey: advantage/diagnose-stalemate
+    nodeKeys:
+      - advantage/defer-core-issue
+      - advantage/solve-peripheral-issues
+      - advantage/return-to-core-issue
+    edgeKeys:
+      - advantage/defer-before-peripheral
+      - advantage/peripheral-before-return
+phases:
+  - key: diagnosis
+    title: 评估僵局
+    nodeKeys:
+      - advantage/diagnose-stalemate
+      - harvard/identify-interests
+    collapsedByDefault: false
+  - key: response
+    title: 形成应对方案
+    nodeKeys:
+      - harvard/reframe-dispute
+      - harvard/create-options
+    collapsedByDefault: false
+```
+
+- `goal` 决定该方法链解决的具体任务；
+- `steps` 保存主链节点及其布局角色；
+- `transitions` 显式引用步骤之间已经建立的知识边；
+- `branches` 保存分支条件、起点、节点顺序和知识边；
+- `phases` 是复杂链路的可选分组，控制阶段名称和默认展开状态；
+- MethodChain 属于 Collection 级文件，所有 node 和 edge 引用必须使用 scoped ref；
+- 节点正文、概要和来源仍从 `nodes.json`、`sources.json` 读取；
+- 步骤之间的书内关系和跨书关系从 `edges.json` 读取；
+- Compiler 校验节点、边和来源是否存在，并编译为 `views/<viewKey>.json`；
+- React Flow 只渲染编译后的节点、顺序和分支，不在浏览器中重新识别或生成链路。
+
+## 6.6.3 Canvas 预设：分层
+
+```text
+制度层      ┌───────────────────────────────────────────────────┐
+            │ 2 · 外部规则、行业惯例、客观标准                   │
+            └───────────────────────────────────────────────────┘
+
+组织层      ┌───────────────────────────────────────────────────┐
+            │ 2 · 决策权限、内部审批、真实决策者                 │
+            └───────────────────────────────────────────────────┘
+
+关系层      ┌───────────────────────────────────────────────────┐
+            │ 1 · 信任、冲突、长期关系                           │
+            └───────────────────────────────────────────────────┘
+
+个人层      ┌───────────────────────────────────────────────────┐
+            │ 1 · 话术、情绪、让步、心理压力                     │
+            └───────────────────────────────────────────────────┘
+
+当前选择：应对无决策权的谈判对象
+```
+
+图中的“制度层、组织层、关系层、个人层”只用于谈判 Demo，不是产品预设的固定分类。
+分层视图的层级名称、数量和顺序由 Agent 根据当前 Collection 动态生成。
+
+### 适用条件
+
+分层视图必须同时满足：
+
+- 各层讨论同一个观察对象，例如谈判结果、疾病发展或资产价格；
+- 各层之间存在尺度、包含、约束、作用范围或上下游顺序；
+- 节点能够明确归入某一层；
+- 跨层连线能够说明上层如何影响、约束或构成下层。
+
+只有内容类别、关键词或语义相近，不足以生成分层预设。Agent 无法证明层级顺序时，只在
+Collection 概览保留主题覆盖；多个框架只是并列解释同一对象时，应生成多视角预设。
+
+### 跨学科示例
+
+```text
+谈判：制度环境 → 组织决策 → 双方关系 → 个人行为
+医学：分子 → 细胞 → 组织 → 器官 → 个体 → 人群
+金融：宏观经济 → 金融市场 → 金融机构 → 企业 → 个人投资者
+环境：全球气候 → 区域生态 → 局部环境 → 物种与个体
+经济：制度 → 市场 → 企业与家庭 → 个人决策
+```
+
+这些示例只说明可能的尺度结构。Agent 只能使用当前书籍实际支持的层级，不补齐原文没有讨论
+的层次，也不要求每个学科采用固定模板。
+
+### 数据来源与生成方式
+
+```yaml
+type: canvas-preset
+kind: layered
+title: 影响谈判结果的不同层级
+subject: 谈判结果
+grouping:
+  type: custom
+  groups:
+    - key: institution
+      title: 制度环境
+      order: 1
+      nodeKeys:
+        - harvard/objective-standards
+    - key: organization
+      title: 组织决策
+      order: 2
+      nodeKeys:
+        - advantage/decision-authority
+    - key: relationship
+      title: 双方关系
+      order: 3
+      nodeKeys:
+        - harvard/trust-and-conflict
+    - key: individual
+      title: 个人行为
+      order: 4
+      nodeKeys:
+        - advantage/concession-tactics
+layout: vertical-bands
+highlightEdgeKeys:
+  - collection/authority-limits-commitment
+  - collection/trust-affects-concession
+```
+
+- `subject` 是所有层共同解释的对象；
+- `grouping.groups` 保存动态生成的层级名称、顺序和所属节点；
+- `highlightEdgeKeys` 只引用已经存在的跨层知识边；
+- 同层节点可以来自一本或多本书，并继续使用各书固定的颜色和编号；
+- Compiler 使用 `vertical-bands` ELK 配置生成完整节点坐标；
+- KnowledgeCanvas 渲染节点和跨层边，层级背景带由分组容器渲染；
+- 点击节点仍打开统一详情面板，展示概要、来源和相关知识边。
+
+## 6.6.4 Canvas 预设：多视角
+
+```text
+                      ┌────────────────────────┐
+                      │ 心理与感知             │
+                      │ 1 · 优势感知           │
+                      │ 2 · 情绪压力           │
+                      └───────────┬────────────┘
+                                  │
+┌────────────────────────┐        │        ┌────────────────────────┐
+│ 组织与权限             │────────┼────────│ 选择与交换             │
+│ 2 · 决策权限           │     谈判力量     │ 1 · 替代选择           │
+│ 3 · 资源控制           │                 │ 3 · 信息不对称         │
+└────────────────────────┘                 └────────────────────────┘
+
+点击视角：聚焦该组知识点
+点击知识点：查看概要、关系与原文
+```
+
+适用于不同作者或学科使用并列框架解释同一对象的情况。各视角之间没有高低、包含、流程或固定
+顺序。图中的中心主题和普通辐射线只负责组织视图，不表示因果、方向或 KnowledgeEdge。
+
+### 适用条件
+
+多视角地图必须同时满足：
+
+- 多组知识节点围绕同一个观察对象；
+- 每组节点采用不同的解释框架、分析方法或证据类型；
+- 各视角可以并列成立，没有固定的上下层级或先后顺序；
+- 每个视角都有当前书籍内容和可解析的来源支持。
+
+“心理、经济、组织”等不是产品预设分类。Agent 根据当前 Collection 动态生成视角名称和
+数量，不补充书中没有出现的分析框架。
+
+### 跨学科示例
+
+```text
+谈判：心理与感知、选择与交换、组织与权限、关系与信任
+医学：生物机制、临床诊断、患者体验、公共卫生
+金融：基本面、市场行为、风险管理、监管制度
+环境：生态、经济、社会、政策与治理
+教育：认知、教学设计、社会环境、教育制度
+```
+
+### 交互规则
+
+- 不同书籍的节点继续使用固定颜色和编号；
+- 点击一个视角后，画布聚焦该组节点，其他视角降低视觉权重；
+- 点击知识节点打开统一详情面板；
+- 中心主题默认不是 KnowledgeNode，不可作为原文观点引用；
+- 中心到各视角使用无方向的中性连接线；
+- 只有具体知识节点之间确实存在“提供佐证、观点分歧、条件约束”等关系时，才显示带关系
+  文案的 KnowledgeEdge；
+- 用户可以通过书籍聚焦查看一个或多个来源在各视角中的覆盖情况。
+
+### 数据来源与生成方式
+
+```yaml
+type: canvas-preset
+kind: multi-perspective
+title: 如何理解谈判力量
+subject: 谈判力量
+grouping:
+  type: custom
+  groups:
+    - key: psychological
+      title: 心理与感知
+      summary: 关注双方如何感知优势、压力和替代选择。
+      nodeKeys:
+        - advantage/perceived-power
+        - advantage/emotional-pressure
+    - key: organizational
+      title: 组织与权限
+      summary: 关注决策权、审批结构和资源控制。
+      nodeKeys:
+        - advantage/decision-authority
+        - advantage/approval-structure
+    - key: economic
+      title: 选择与交换
+      summary: 关注替代方案、信息不对称和交换条件。
+      nodeKeys:
+        - harvard/alternatives
+        - advantage/information-asymmetry
+layout: radial
+highlightEdgeKeys:
+  - collection/authority-supports-perceived-power
+  - collection/alternatives-limit-pressure
+```
+
+- `subject` 是所有视角共同解释的对象，也是画布的组织锚点；
+- `grouping.groups` 保存动态视角、简短概要和所属知识节点；
+- `highlightEdgeKeys` 只引用具体知识节点之间已经存在的知识边；
+- Compiler 使用 `radial` ELK 配置计算完整节点坐标并合并到 `knowledge-canvas.json`；
+- KnowledgeCanvas 渲染知识节点和真实知识边，分组容器渲染视角与中心主题。
+
+### 与其他视图的边界
+
+- 存在尺度、包含或约束顺序：使用分层视图；
+- 存在行动步骤和前后依赖：使用方法链路；
+- 只是按内容领域进行分类：在 Collection 概览显示主题覆盖；
+- 对同一对象提供多个并列解释框架：使用多视角地图。
+
+## 6.6.5 Canvas 预设：局部桥梁
+
+```text
+关联主题：决策权限                                      [恢复预设]
+聚焦书籍：[全部] [● 1 优势谈判] [● 2 哈佛谈判课] [● 3 组织决策]
+
+1 · 识别谈判停滞 ──→ 1 · 核验对方权限 ──→ 1 · 保留谈判空间
+                              ╲
+                               ╲ 知行递进
+                                ╲
+3 · 分析审批结构 ─────→ 3 · 识别实际决策链 ──→ 3 · 接触真正决策者
+                                ╱
+                               ╱ 提供佐证
+                              ╱
+2 · 区分表面立场 ──→ 2 · 寻找真实关切
+```
+
+局部桥梁是在多本书的局部逻辑骨架上，高亮展示经过确认的跨书 KnowledgeEdge。书内逻辑关系
+使用各书颜色的实线；跨书桥梁使用中性虚线，并显示“知行递进”“提供佐证”等关系文案。
+
+“决策权限”等桥梁标题只用于选择和概括当前局部子图，不是 KnowledgeNode，也不参与连线。
+一个局部桥梁可以包含一条或多条跨书 KnowledgeEdge，并连接 2–N 本书。
+
+### 默认聚焦范围
+
+局部桥梁重点强调：
+
+- 跨书桥梁边及其两端核心节点；
+- 每个核心节点向前 `1–2` 个书内节点；
+- 每个核心节点向后 `1–2` 个书内节点；
+- 理解桥梁关系所需的少量同级节点和书内边。
+
+V1 中其他节点和边仍然渲染，只降低视觉权重。桥梁核心节点和核心边始终保持强调，内容聚焦
+不能将其淡化。用户可以点击淡化节点或切换预设继续探索，不会进入孤立子图。
+
+### 数据来源与生成方式
+
+Agent 继续使用轻量语义格式描述桥梁：
+
+```yaml
+type: local-bridges
+title: 决策权限
+bridges:
+  - key: decision-authority
+    title: 决策权限
+    coreEdgeKeys:
+      - collection/authority-to-decision-chain
+      - collection/interests-support-decision-chain
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 1
+      nodeKeys:
+        - advantage/detect-stalemate
+        - advantage/verify-authority
+        - advantage/preserve-room
+        - advantage/analyze-approval
+        - advantage/identify-decision-chain
+        - advantage/reach-decision-maker
+        - harvard/distinguish-position
+        - harvard/identify-interests
+      edgeKeys:
+        - advantage/detect-before-verify
+        - advantage/verify-before-preserve
+        - advantage/approval-before-chain
+        - advantage/chain-before-contact
+        - harvard/position-before-interests
+```
+
+- `coreEdgeKeys` 是局部桥梁必须始终强调的跨书知识边；
+- `defaultContext` 用于计算桥梁的 `focusNodeKeys` 和必要书内上下文；
+- Compiler 将桥梁语义规范化为 `kind=local-bridge` 的 Canvas 预设，使用 `book-structure`
+  分组并预计算所有节点位置；
+- 前端不重新判断桥梁关系，也不删除非聚焦节点；
+- 节点邻域展开、阶段折叠和聚合边属于 P1。
+
+## 6.7 节点与来源详情面板
+
+### 目的
+
+让用户从任何知识项返回来源，并理解节点和关系为什么成立。
+
+### 线框图
+
+```text
+                                      ┌──────────────────────────────────────┐
+                                      │ 方法                                │
+                                      │ 暂时搁置核心争议                    │
+                                      │                                      │
+                                      │ 当核心问题无法推进时，暂时转向较容易  │
+                                      │ 达成一致的外围问题。                  │
+                                      │                                      │
+                                      │ 来源                                │
+                                      │ 《优势谈判》· 第 7 章                │
+                                      │ 段落 42–44                           │
+                                      │                                      │
+                                      │ “限长原文引用……”                    │
+                                      │                                      │
+                                      │ [展开前后文] [查看本章]               │
+                                      │                                      │
+                                      │ 关系                                │
+                                      │ → 下一步：先解决外围问题             │
+                                      │ ↔ 互补搭配：区分立场与利益           │
+                                      │                                      │
+                                      │ 内容说明                            │
+                                      │ 作者观点                            │
+                                      │ 标题：AI 命名，本书未直接使用此名称   │
+                                      │ 概要：AI 生成，不是原文引用           │
+                                      └──────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+Drawer 根据被点击的 `nodeId` 读取：
+
+```text
+dist/data/collections/<routeKey>/
+├── nodes.json
+├── edges.json
+└── sources.json
+```
+
+- 节点类型、标题、解释、`provenance` 和 `titleSource` 来自 `nodes.json`；
+- 书内与跨书关系列表来自以该节点为端点的 `edges.json` 条目；
+- 书籍、章节、显示范围和限长引用来自 `sources.json`；
+- 来源数据由 Compiler 根据 node 的 `sourceKeys` 从 Book Package 中截取；
+- Drawer 不把前后文保存在 `SourceSpan`；“展开前后文”按 `anchorIds` 从匹配版本的
+  `local-sources/` 当前章节切片中读取；
+- “查看本章”跳转到来源浏览页，并携带 `bookKey`、`chapterKey` 和 `anchorIds`；
+- 本地来源不可用时，Drawer 仍显示 `sources.json` 中的限长引用，并禁用“展开前后文”和
+  “查看本章”；
+- 本地来源存在但指纹不匹配时显示“本地原文版本不匹配，请重新生成”，不得尝试用章节 key
+  或段落序号兜底定位。
+
+## 6.8 Agent 自然语言唤起
+
+### 目的
+
+自然语言入口位于 Agent 对话中，不是网页页面。静态 UI 不调用 LLM，也不显示命令输入框。
+第一版只负责把用户带到 Collection 列表，由用户在网页中继续选择 Collection 和知识视图。
+
+### 自然语言行为
+
+| 用户表达 | 系统行为 |
+|---|---|
+| “展示知识图谱” | 打开 `/collections` |
+
+首版只定义一个受控 UI 动作：
+
+```json
+{
+  "action": "open_collections",
+  "path": "/collections"
+}
+```
+
+首版不通过自然语言直接打开某个 Collection、知识画布预设、节点、来源或 Collection Skill
+页面，也不通过自然语言修改网页筛选状态。
+
+## 6.9 Collection Skill
+
+### 目的
+
+浏览当前 Collection 生成的完整 Skill 文件。这个页面只读取和渲染 Markdown/JSON，不调用 LLM。Agent 使用同一份 Skill 文件处理任务，UI 用于帮助用户理解 Skill 包含了什么。
+
+### 线框图
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ Collection Skill：谈判策略                         生成于 2026-07-27        │
+├──────────────────────┬──────────────────────────────────────────────────────┤
+│ Skill 文件           │ SKILL.md                                             │
+│                      │                                                      │
+│ ● SKILL.md           │ # Negotiation Collection Skill                       │
+│ ○ knowledge-map.md   │                                                      │
+│ ○ glossary.md        │ ## How to Use This Skill                             │
+│ ○ patterns.md        │                                                      │
+│ ○ cheatsheet.md      │ - 无参数：加载核心综合与 Task Router                 │
+│                      │ - 带场景：读取对应 module                            │
+│ books/               │ - 要求核验：按 Source References 读取原文            │
+│   优势谈判.md        │                                                      │
+│   哈佛谈判课.md      │ ## Source Corpus                                     │
+│                      │                                                      │
+│ modules/             │ 1. 《优势谈判》                                      │
+│   打破僵局.md        │ 2. 《哈佛商学院谈判课》                              │
+│   隐藏信息.md        │                                                      │
+│   谈判力量.md        │ ## Core Synthesis                                    │
+│                      │ ……                                                   │
+│ references/          │                                                      │
+│   [展开]             │                                                      │
+└──────────────────────┴──────────────────────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+页面直接读取 Skill 输出目录：
+
+```text
+dist/skills/<collectionSlug>--<shortId>/
+├── SKILL.md
+├── knowledge-map.md
+├── glossary.md
+├── patterns.md
+├── cheatsheet.md
+├── books/
+├── modules/
+└── references/
+```
+
+- 文件树由前端构建时扫描 Skill manifest 生成；
+- 当前文件内容直接读取 Markdown 或 JSON，不从 UI 数据中复制一份；
+- `SKILL.md`、supporting files、book perspectives 和 modules 由 Compiler 从同一份策展数据生成；
+- `references/` 来自已解析 Book Package 中实际被 Skill 引用的限长片段和锚点索引，不复制
+  完整章节；
+- Markdown 内部文件链接在当前 Skill 浏览页中切换对应文件；
+- UI 只读取文件，不调用 LLM。
+
+## 6.10 来源浏览页
+
+### 目的
+
+从知识网络返回完整章节，查看当前 Collection 使用了哪些原文。
+
+### 线框图
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 来源                                                                        │
+├──────────────────────┬──────────────────────────────────────────────────────┤
+│ 《优势谈判》         │ 第 7 章                                              │
+│  第 1 章             │                                                      │
+│  第 2 章             │ [p041] ……                                            │
+│  第 7 章 ●           │                                                      │
+│                      │ [p042] 当谈判进入……                                  │
+│ 《哈佛谈判课》       │        └─ 被 2 个知识项引用                          │
+│  第 4 章             │                                                      │
+│  第 6 章             │ [p043] ……                                            │
+│                      │                                                      │
+│                      │ [查看引用它的节点]                                   │
+└──────────────────────┴──────────────────────────────────────────────────────┘
+```
+
+### 数据来源与生成方式
+
+页面读取：
+
+```text
+local-sources/
+├── index.json
+└── books/<bookKey>/
+    ├── index.json
+    └── chapters/<chapterKey>.json
+
+dist/data/collections/<routeKey>/
+└── sources.json
+```
+
+- Compiler 将 Book Package 确定性投影为按章 JSON，浏览器不读取 `compiled/` 或整包
+  `paragraphs.jsonl`；
+- 左侧书籍与章节树来自 `local-sources/books/<bookKey>/index.json`；
+- 正文和段落锚点来自当前 `chapters/<chapterKey>.json`，只按需加载当前章节；
+- “被几个知识项引用”由 Compiler 根据 `sources.json` 的反向引用索引计算；
+- 从节点 Drawer 进入时，使用 URL 参数携带 source key，并以 `anchorIds` 定位和高亮段落；
+- 开发服务器为 `local-sources/` 配置独立 static root；生产部署 `dist/` 时不会包含该目录。
+
+### 本地来源可用性
+
+可用性必须在浏览器运行时探测，不能由编译期标志推断。应用首次需要来源能力时请求
+`local-sources/index.json`，结果只缓存在当前内存；打开具体书籍时继续读取该书
+`index.json` 并比对逐书指纹：
+
+| 状态 | 判断 | UI |
+|---|---|---|
+| `ready` | 本地来源存在且 `localSourceFingerprint` 匹配 | 允许展开前后文和浏览章节 |
+| `unavailable` | 本地来源目录或该书不存在 | 显示“完整原文仅在本地可用”并禁用入口 |
+| `mismatch` | 本地来源存在但指纹不同 | 显示“本地原文版本不匹配，请重新生成”并禁用入口 |
+
+探测结果不写入 `localStorage`，避免用户切换部署环境后沿用旧状态。根索引只表示本地来源服务
+可访问，具体书籍是否可用仍以逐书指纹比对为准。
+
+## 7. UI 数据模型
+
+首版采用“Agent 可读策展格式 + Compiler 生成 UI JSON”的双层合同。
+
+### 7.1 知识项术语
+
+“策展知识项”是内部术语，表示 Agent 从原书中选择、归类并保留来源的知识单元。每个知识项至少包含：
+
+- 类型；
+- 标题；
+- 简要说明；
+- 所属书籍；
+- 原文章节和段落锚点；
+- provenance；
+- titleSource。
+
+知识项类型包括问题、观点、原理、方法、步骤、适用条件、案例、限制、反对意见和未解决问题。
+
+UI 不显示“策展知识项”：
+
+| 内部术语 | UI 文案 |
+|---|---|
+| 策展知识项 | 核心知识点 |
+| 策展知识项数量 | 核心知识点数量 |
+| 策展知识结构 | 本书的核心观点与方法 |
+| Book Map | 知识结构 |
+| 单个 KnowledgeNode | 按类型显示为观点、方法、条件、案例等 |
+
+### 7.2 Agent 不直接维护 UID
+
+Agent 使用可读、稳定的语义 key 和 source label，不写运行时 UID，也不把段落序号当作来源
+身份：
+
+```yaml
+book: advantage
+
+sources:
+  deadlock-peripheral-issues:
+    chapterHint: 第10节 遇到僵局时怎么办
+    rangeHint: p042-p044
+    quoteHint: <从该范围复制的连续原文摘录>
+
+items:
+  - key: suspend-core-dispute
+    title: 暂时搁置核心争议
+    type: method
+    sourceRefs:
+      - deadlock-peripheral-issues
+    provenance: author_explicit
+    titleSource: curated_label
+
+relations:
+  - key: suspend-before-peripheral-progress
+    from: suspend-core-dispute
+    to: build-peripheral-agreement
+    type: followed_by
+    explanation: 先搁置核心争议，再从外围问题恢复推进。
+    provenance: agent_curated
+
+retiredKeys:
+  items: []
+  relations: []
+  sources: []
+```
+
+source label 是策展证据声明的稳定身份。`chapterHint`、`rangeHint` 和 `quoteHint` 帮助 Agent
+与人理解当时引用的内容，但不直接充当运行时地址。`quoteHint` 必须是 source span 中真实存在
+的连续原文摘录，不允许写转述。
+
+新 source label 首次出现时，Compiler 使用这些 hint 定位原文并建立 lock；之后以 lock 和内容
+指纹执行迁移。`rangeHint` 保留首次声明时的人类可读位置，不自动改写；UI 当前显示位置来自
+lock 的 `resolvedDisplayRange`。
+
+本地 item key 和 relation key 必须使用 kebab-case 语义 slug。Compiler：
+
+- 拒绝 `A1`、`H1`、`1` 等匹配 `^[A-Z]?\d+$` 的纯序号 key；
+- 拒绝不符合 `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$` 的 key；
+- 要求同一本书中的 item key、relation key 和 source label 各自唯一；
+- 将 `KnowledgeNode.id` 由 `bookKey + item key` 确定性生成；
+- 将 Collection 层综合节点 ID 由 `collectionId + item key` 确定性生成；
+- 将书内边 ID 由 `bookKey + relation key`、跨书边 ID 由 `collectionId + relation key`
+  确定性生成；
+- 不使用来源锚点、标题、类型或显示顺序生成 KnowledgeNode 或 KnowledgeEdge ID。
+
+语义 key 在第一次成功发布后不可改名，也不得把已删除 key 复用于其他概念。标题可以修改，
+key 不随标题变化。删除 item、relation 或 source label 时写入 `retiredKeys` 对应分组；恢复
+内容时也不能重新启用 retired key，必须创建新 key。V1 不提供 retired key 恢复机制。
+
+Agent 单向写入 `book-map.yaml`，Compiler 永不回写。Compiler 将 source label 解析为当前
+anchorId，并把结果写入同目录的 `anchors.lock.json`。多个 item 可以引用同一个 source label，
+一次锚点迁移即可修复全部引用者。
+
+`retiredKeys` 只表达 Agent 的删除意图，不能作为历史事实的唯一来源。Compiler 另外维护
+进入版本控制的 `identity.lock.json`，记录所有成功发布过的语义 key：
+
+```text
+curation/books/advantage/
+├── book-map.yaml
+├── anchors.lock.json
+└── identity.lock.json
+
+curation/collections/<routeKey>/
+├── collection.yaml
+├── connections.yaml
+└── identity.lock.json
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "publishedKeys": {
+    "items": {
+      "suspend-core-dispute": {
+        "status": "active",
+        "firstPublishedManifestHash": "sha256:..."
+      }
+    },
+    "relations": {},
+    "sources": {},
+    "presentations": {}
+  }
+}
+```
+
+书级账本记录 source label、item 和书内 relation；Collection 级账本记录综合 item、跨书
+relation、Canvas preset 和 method-chain key。Compiler 只在成功原子发布后更新账本：
+
+- 当前 YAML 中首次出现的 key 追加为 `active`；
+- 曾发布但从当前 YAML 消失的 key 自动转为 `retired`，即使 Agent 忘记写入 `retiredKeys`；
+- `retired` key 再次出现时，V1 默认编译失败，不能静默指向新概念；
+- key 的 `status`、类型或作用域与历史账本冲突时编译失败；
+- 账本使用 canonical JSON、稳定排序和产物 manifest hash，不写影响确定性 diff 的当前时间。
+
+编译期间的新账本只能写入 staging 中的 `identity.lock.next.json`。结构校验、视图编译、Skill
+生成、安全扫描和发布门槛全部通过后，才原子替换 `curation/` 中的权威
+`identity.lock.json`；失败构建不得消耗、激活或退休任何 key。
+
+`anchors.lock.json` 只负责 source label 到当前原文地址的连续性；
+`identity.lock.json` 只负责知识语义 key 的历史连续性，两者不能相互替代。
+
+### Collection scoped ref
+
+item、relation、source 和 Book Map group 的本地 key 只要求在所属书籍内唯一。因此：
+
+- `book-map.yaml` 内部引用同一本书的 item、relation 和 source 时继续使用无前缀短 key；
+- `curation/collections/<routeKey>/` 下的所有引用必须使用 `<scope>/<key>`；
+- 书籍节点、书内边、来源和分组使用 `<bookKey>/<localKey>`；
+- Collection 综合节点、跨书边和 Collection 自有对象使用 `collection/<localKey>`；
+- `collection` 是保留 scope，不能作为 `bookKey`；
+- 不提供“如果只有一个同名 key 就自动解析”的隐式规则，无限定引用一律编译失败。
+
+示例：
+
+```text
+advantage/suspend-core-dispute
+harvard/identify-interests
+collection/deadlock-combined-workflow
+
+advantage/suspend-before-peripheral-progress
+collection/deadlock-complements-interest-analysis
+
+advantage/deadlock-peripheral-issues
+advantage/preparation
+```
+
+基础语法 Schema：
+
+```ts
+const localKeyPattern = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*';
+
+const scopedRefSchema = z.string().regex(
+  new RegExp(`^(?:collection|${localKeyPattern})/${localKeyPattern}$`)
+);
+```
+
+实现时在共同语法之上导出有类型的 `scopedNodeRefSchema`、`scopedEdgeRefSchema`、
+`scopedSourceRefSchema` 和 `scopedGroupRefSchema`。Compiler 还必须验证：
+
+- scope 为当前 Collection 中实际存在的 `bookKey` 或保留值 `collection`；
+- scoped node ref 指向 KnowledgeNode，scoped edge ref 指向 KnowledgeEdge；
+- `collection/<nodeKey>` 只指向 Collection 综合节点；
+- `collection/<edgeKey>` 只指向跨书边或连接综合节点的 Collection 边；
+- `scopedGroupRef` 只能使用书籍 scope，不能使用 `collection`；
+- 引用对象类型与字段匹配，不能用语法合法的 edge ref 填入 `nodeKeys`。
+
+Collection 级策展 YAML 中的引用字段继续使用 `*Keys` 或 `sourceRefs` 命名，但值必须是上述
+scoped ref。Compiler 解析后，运行时 JSON 的对应字段统一使用 `*Ids` 或完整 source key。
+前端不解析 Agent scoped ref。
+
+### 7.3 UI 运行时核心对象
+
+#### Collection
+
+```json
+{
+  "id": "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+  "name": "谈判策略",
+  "slug": "negotiation-strategy",
+  "routeKey": "negotiation-strategy--a13f2c",
+  "contentLocale": "zh-CN",
+  "skillName": "negotiation-strategy",
+  "skillBrowsePath": "dist/skills/negotiation-strategy--a13f2c",
+  "bookKeys": ["advantage", "harvard"],
+  "defaultCanvasPresetKey": "full-graph",
+  "sourceMaintenanceStatus": null,
+  "schemaVersion": 1
+}
+```
+
+这是写入 `dist/data` 的可携带运行时对象，不包含 `skillOutputPath`、`sourceInputs`、
+`sourceManifestPath` 或其他本机项目路径。上述构建字段保留在本地
+`compiled/collections/<collectionId>/source-manifest.json` 和策展配置中，不能投影到发布
+JSON。
+
+构建时间不写入可携带运行时对象；它属于本地 `build-report.json`。否则相同输入的重复编译无法
+得到逐字节一致的 `dist/`。需要展示“最近生成时间”时，Agent 或本地工具读取构建报告，前端
+知识数据不承担该职责。
+
+`build-report.json` 由 P0-D3 在发布成功后生成，不进入 `dist/`，也不参与 `dist/` 的逐字节
+一致性比较。
+
+正常产物的 `sourceMaintenanceStatus` 为 `null`。degraded 发布时写入
+`{"state":"degraded","isolatedNodeCount":3,"messageKey":"collection.sourceChanged"}`；
+不把候选内容、相似度或置信度写入该对象。
+
+#### SourceManifest
+
+```json
+{
+  "collectionId": "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+  "sourceInputs": ["data/books/negotiation"],
+  "parserVersion": "1.0.0",
+  "parserConfigHash": "cfg_781ac2",
+  "parserFingerprint": "parser_4e91c2",
+  "anchorResolverFingerprint": "resolver_b812d0",
+  "scannedAt": "2026-07-27T10:10:00+08:00",
+  "files": [
+    {
+      "sourceKey": "src_a81f",
+      "relativePath": "优势谈判.epub",
+      "format": "epub",
+      "size": 1827364,
+      "modifiedAt": "2026-07-26T15:20:00+08:00",
+      "sha256": "a81f...",
+      "bookKey": "advantage",
+      "sourceGranularity": "paragraph",
+      "traceabilityStatus": "ready"
+    }
+  ]
+}
+```
+
+#### Book
+
+```json
+{
+  "key": "advantage",
+  "displayIndex": 1,
+  "title": "优势谈判",
+  "author": "罗杰·道森",
+  "language": "zh-CN",
+  "focusSummary": "侧重谈判策略、节奏、让步和权力运用。",
+  "colorToken": "book-1",
+  "localSourceFingerprint": "lsrc_7f21a9"
+}
+```
+
+可携带 Book 对象不包含 `sourceFile`。原书路径只存在于本地 Book Package manifest 和 source
+manifest；UI 通过 `bookKey` 与 `localSourceFingerprint` 使用来源，不读取文件路径。
+
+#### SourceSpan
+
+```json
+{
+  "key": "advantage/deadlock-peripheral-issues",
+  "bookKey": "advantage",
+  "chapterKey": "ch07",
+  "anchorIds": ["pa_a81f", "pa_b23c", "pa_c99d"],
+  "quote": "用于 UI 的短引用",
+  "display": {
+    "chapterLabel": "第10节 遇到僵局时怎么办",
+    "paragraphStart": 42,
+    "paragraphEnd": 44
+  }
+}
+```
+
+`display.chapterLabel` 来自 `chapters.json` 并保持来源语言；段落范围通过
+`t('source.paragraphRange', {start, end})` 组合，不保存拼死的本地化标签。`display` 只用于
+渲染，不参与来源身份、迁移、UID 生成或任何兜底定位。运行时来源有效性只由 `anchorIds` 及其
+对应的 lock 解析状态决定。
+
+实现时将运行时对象拆成只读类型：
+
+```ts
+type SourceLocator = {
+  bookKey: string;
+  chapterKey: string;
+  anchorIds: readonly string[];
+};
+
+type SourceDisplay = {
+  chapterLabel: string;
+  paragraphStart: number;
+  paragraphEnd: number;
+};
+```
+
+Resolver API 只接受 `SourceLocator`，不导入 `SourceDisplay`。类型检查或 lint 规则必须阻止
+Resolver、迁移器和 anchor 查找代码访问 `display` 字段。
+
+#### 可携带摘录预算
+
+V1 使用确定性的产品摘录预算，避免 Compiler 校验依赖未定义的“合理长度”：
+
+```yaml
+portableExcerptPolicy:
+  quoteHintMaxGraphemes: 100
+  sourceSpanQuoteMaxGraphemes: 150
+  skillQuoteMaxGraphemesPerSource: 150
+  portableQuoteMaxRatioPerBook: 0.02
+  portableQuoteMaxGraphemesPerBook: 20000
+```
+
+- V1 要求 `sourceSpanQuoteMaxGraphemes` 与 `skillQuoteMaxGraphemesPerSource` 相等；
+  Compiler 拒绝两个出口使用不同预算；
+- 长度按 Unicode grapheme cluster 计算，不按 UTF-8 字节或 JavaScript code unit 计算；
+- 每本书的总预算为
+  `min(normalizedBodyGraphemeCount × 0.02, 20000)`；
+- Compiler 为每个 SourceSpan 生成一份 canonical portable quote；UI、Skill 浏览副本和实际
+  Skill 复用逐字节相同的 150-grapheme 以内引文，不允许各出口独立选择或扩写；
+- portable excerpt registry 以 `bookKey + anchorIds + normalizedTextHash` 标识唯一原文范围，
+  记录 `graphemeCount` 和全部 `usedBy` 出口；
+- 同一 canonical quote 出现在多个出口时只计一次；相同文字来自不同来源范围时分别计量；
+- 如果未来允许不同出口选择同一 span 的不同文字范围，按范围并集计量，不能简单取最长；
+- `curation/`、`dist/data/`、`dist/skills/` 和实际 Skill 输出都参与扫描，不能通过拆文件、
+  重复 source label 或多个 module 绕过总预算；
+- 超出单条预算时优先在预算内最近的段落或句子边界截断；没有自然边界时按 grapheme 上限
+  硬截断并显示省略标记，不能改写成看似原文的句子；
+- `quoteHint` 只服务来源迁移交叉校验，不是原文存档；
+- `full-text.md` 和完整章节不进入 `dist/data` 或 Collection Skill；
+- Drawer 默认只显示 canonical portable quote；更多上下文从匹配版本的 `local-sources/`
+  按需读取；
+- 配置、grapheme 计数算法和去重算法进入版本化 Compiler/publication fingerprint 与发布
+  manifest，不进入 Parser fingerprint；修改引文预算不得触发重解析或改变 anchorId。
+- 使用 `Intl.Segmenter` 时，publication fingerprint 同时记录 Node.js 与 ICU 版本，避免不同
+  Unicode 数据版本产生不同截断结果却得到相同指纹。
+
+这是产品输出限制，不代替具体地区、书籍授权或使用场景下的版权判断。详细边界见
+[`copyright-and-source-boundaries.md`](./copyright-and-source-boundaries.md)。
+
+#### KnowledgeNode
+
+```json
+{
+  "id": "n_f3a821",
+  "type": "method",
+  "title": "暂时搁置核心争议",
+  "summary": "核心问题无法推进时，暂时处理较容易达成一致的外围问题。",
+  "bookKey": "advantage",
+  "sourceKeys": ["advantage/deadlock-peripheral-issues"],
+  "provenance": "author_explicit",
+  "titleSource": "curated_label"
+}
+```
+
+#### KnowledgeEdge
+
+```json
+{
+  "id": "e_14bc02",
+  "from": "n_f3a821",
+  "to": "n_8ac109",
+  "type": "complementary_combination",
+  "explanation": "前者通过调整节奏让谈判恢复推进，后者提供推进后重新定义争议的方法；组合使用可以避免恢复谈判后再次回到原有僵局。",
+  "evidenceSourceKeys": [
+    "advantage/deadlock-peripheral-issues",
+    "harvard/reframe-position-as-interest"
+  ],
+  "provenance": "agent_curated"
+}
+```
+
+跨书 KnowledgeEdge 的 `explanation` 必须写出该关系带来的新增理解：
+
+- `complementary_combination` 或 `knowledge_to_action`：说明组合后的新增步骤、覆盖范围或
+  单独使用的缺口；
+- `condition_limits`：说明哪项条件改变了另一方法的适用边界；
+- `diverges` 或 `contradicts`：说明在什么共同前提下出现差异或冲突；
+- `supports` 或 `convergent_conclusion`：说明新增的独立证据、机制解释或佐证价值。
+
+说明不能只复述两个端点的 summary、只写“二者相关”或把两个观点并列。该要求不强制使用
+“B 相对 A”的方向表达。跨书 `explanation` 使用 1–3 句且不超过 500 个 Unicode grapheme
+clusters；Compiler 检查字段非空、长度和引用合法，增量语义由 Agent 自检。
+
+#### KnowledgePresentation
+
+```json
+{
+  "key": "knowledge-canvas",
+  "type": "canvas",
+  "presets": [
+    {
+      "key": "breaking-deadlock",
+      "kind": "common-question",
+      "title": "如何打破谈判僵局？",
+      "requiredForRelease": true,
+      "grouping": {
+        "type": "book-columns",
+      "bookKeys": ["advantage", "harvard"],
+      "ungrouped": {
+          "placement": "side-column",
+          "overrides": [
+            {
+              "match": "ai-synthesis",
+              "placement": "below-convergence"
+            }
+          ]
+        }
+      },
+      "focusNodeIds": ["n_f3a821", "n_8ac109", "n_syn_210a"],
+      "highlightEdgeIds": ["e_14bc02"],
+      "positions": {
+        "n_f3a821": {"x": 120, "y": 120},
+        "n_8ac109": {"x": 520, "y": 120},
+        "n_syn_210a": {"x": 320, "y": 420}
+      },
+      "fitNodeIds": ["n_f3a821", "n_8ac109", "n_syn_210a"],
+      "fitPadding": 48,
+      "dimNonFocus": true
+    }
+  ]
+}
+```
+
+#### CollectionSkillManifest
+
+```json
+{
+  "key": "negotiation-strategy",
+  "name": "谈判策略",
+  "collectionId": "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+  "sourceBookKeys": ["advantage", "harvard"],
+  "skillBrowsePath": "dist/skills/negotiation-strategy--a13f2c",
+  "entryFile": "SKILL.md",
+  "moduleKeys": [
+    "breaking-deadlock",
+    "hidden-information",
+    "no-decision-authority"
+  ]
+}
+```
+
+可携带 `CollectionSkillManifest` 只保存浏览路径；实际 `skillOutputPath` 是本地构建配置，不写入
+`dist/data` 或 Skill 内容。
+
+### 7.4 Provenance
+
+节点 provenance 只描述知识判断从哪里来，不描述当前 `summary` 由谁措辞，也不表示可信度等级。
+
+#### KnowledgeNode provenance
+
+| 值 | 含义 | 画布标签 |
+|---|---|---|
+| `author_explicit` | 作者明确表达该知识判断 | 作者观点 |
+| `author_implied` | 来源可以较强支持，但作者未直接表述为该判断 | 原文推断 |
+| `ai_synthesis` | AI 在 Collection 层组合多个来源形成新判断 | AI 综合 |
+
+所有节点 `summary` 都是 AI 生成的压缩表达，不是原文引用，因此不再使用节点级
+`ai_summary`。需要核验时必须打开 Drawer 查看原文。
+
+`ai_synthesis` 节点：
+
+- 不能归属于某一本书，`bookKey` 必须为空；
+- 使用 `AI` 来源标记和中性灰卡片，不使用任何单书颜色；
+- 必须通过 `supportedBy` 连接至少两本不同书籍的书内知识节点。
+
+问题标题、主题、逻辑阶段、分析层级、分析视角和桥梁标题都是知识展示元数据，不是
+KnowledgeNode。节点 provenance 不允许使用 `agent_curated`。
+
+#### TitleSource
+
+| 值 | 含义 |
+|---|---|
+| `author_term` | 标题使用来源原文中真实出现的作者术语 |
+| `curated_label` | 标题由 Agent 为组织和理解而命名 |
+
+`titleSource` 对所有 KnowledgeNode 必填。`author_term` 的确定性校验为：
+
+```text
+对 title 和每个 sourceKey 覆盖的原文分别执行
+Unicode NFKC
+→ 英文大小写归一
+→ 全角/半角归一
+→ 标点归一或移除
+→ 合并空白
+→ 检查 title 是否为单个来源范围内的连续子串
+```
+
+不能把多个来源片段拼接后匹配。Compiler 只检查字面存在；Agent 负责判断该词是否确实作为
+作者术语使用，拿不准时必须降级为 `curated_label`。
+
+`curated_label` 的 AI 标记只在渲染层派生，不写入 `title`。UI 运行时数据、Skill、节点引用
+以及后续版本的搜索索引始终使用干净标题。
+
+#### KnowledgeEdge provenance
+
+| 值 | 含义 |
+|---|---|
+| `author_explicit` | 同一本书作者明确表达了该关系 |
+| `agent_curated` | Agent 根据来源整理、推断或建立该关系 |
+
+只有两端属于同一本非空 `bookKey` 时，边才允许使用 `author_explicit`。两端书籍不同、任意
+一端没有 `bookKey`，或边连接 `ai_synthesis` 时，provenance 必须是 `agent_curated`。
+
+边的实线与虚线只表示书内或跨书，不表示 provenance、置信度或验证状态。
+
+### 7.5 第一版输出规则
+
+- `candidate` 只用于生成过程中的临时候选，不进入运行时数据；
+- Agent 选择的关系经过 Compiler 结构校验后写入最终数据；
+- `nodes.json`、`edges.json`、Canvas 预设、方法链和 Collection Skill 不包含 `candidate`、
+  `passed`、`failed` 或 `confidence`；
+- UI 不显示候选、置信度、评分或“自动校验通过”标签；
+- 来源迁移状态不属于置信度。UI 允许显示 Collection 级 `sourceMaintenanceStatus`，例如
+  “部分内容因原文变化暂不可用”；
+- 结构性错误中止编译并交给 Agent 修复；
+- `changed`、`ambiguous` 和 `missing` 锚点先隔离受影响节点及其依赖闭包，再判断是否满足
+  发布门槛；
+- 正式 Demo 构建的数据来源必须是 `pipeline_generated`，Compiler 不接受
+  `dataOrigin=synthetic_fixture` 的输入作为正式 Collection；
+- synthetic fixture 只能由 UI 开发和组件测试配置显式加载。
+
+## 8. 数据生成流程
+
+整体流程借鉴 `book-to-skill` 的“Agent 内调用确定性解析器 + Agent 加工 + 编译产物”模式。流程在 Agent 会话中执行，Agent 用自然语言告知用户当前阶段，不建设独立处理进度页面。
+
+```text
+00 Agent Preflight
+   │  扫描输入，识别操作模式和每本书的内容类型
+   ▼
+原始书籍
+   │
+   ▼
+01 Deterministic Parse
+   │  章节、段落、来源锚点、metadata
+   ▼
+02 Automatic Parse Validation
+   │  检查目录区间、边界、锚点、byte-identical 和入库资格
+   │  非 paragraph / 非 ready 在此停止
+   ▼
+02.5 Generation Confirmation
+   │  展示书单、名称、路径、成本和产物，询问是否生成
+   ▼
+02.6 Generation Configuration
+   │  应用综合用途默认值，按需修改名称或选择 Skill root
+   ▼
+03 Book Map Curation
+   │  Agent 为每本书生成轻量知识结构
+   ▼
+04 Collection Candidate Discovery
+   │  程序发现可能相关的主题和节点
+   ▼
+05 Agent Connection Curation
+   │  Agent 判断关系并生成 Canvas 预设、方法链与 Skill 草稿
+   ▼
+06 Agent Self-check + Deterministic Validation
+   │  回读来源、检查关系、schema 和引用
+   ▼
+07 Dual Compile
+   │  UI JSON + Collection Skill
+   ▼
+07.5 Generated Artifact Security Scan
+   │  分级扫描可执行指导文件、来源引用和 UI 数据
+   ▼
+08 Atomic File Output
+      UI 展示，Agent 可加载 Skill
+```
+
+## 8.1 Agent 命令与生成前确认
+
+### 创建 Collection
+
+自然语言：
+
+```text
+把 data/books/negotiation 目录中的书生成一个 Collection
+```
+
+Agent 内部命令：
+
+```bash
+books-to-knowledge-graph build data/books/negotiation
+```
+
+命令接受一个目录、一个文件、多个文件或 glob：
+
+```bash
+books-to-knowledge-graph build \
+  data/books/优势谈判.epub \
+  data/books/哈佛商学院谈判课.epub
+```
+
+目录递归扫描以下格式：
+
+```text
+.pdf .epub .docx .html .htm .md .markdown .txt .rst .adoc
+.rtf .mobi .azw .azw3
+```
+
+扫描器可以识别这些格式并在 `analyze` 中报告能力，但 V1 的 `build` 只接受通过 paragraph-level
+资格预检的 EPUB。其他格式不得以 document 粒度混入 Collection。
+
+隐藏目录、`compiled/`、`curation/`、`dist/` 和 Skill 输出目录不参与扫描。
+
+### 入库资格预检
+
+自然语言：
+
+```text
+只解析并预览 data/books/negotiation，不生成 Collection
+```
+
+Agent 内部命令：
+
+```bash
+books-to-knowledge-graph analyze data/books/negotiation
+```
+
+`analyze` 是入库资格预检。它只生成可重建的 Book Package 和 `parse-report.json`，不生成
+Book Map、跨书连接、UI 数据或 Collection Skill。报告必须显示每本书的：
+
+- `sourceGranularity`：`paragraph | chapter | document`；
+- `traceabilityStatus`：`ready | degraded | unsupported`；
+- Parser fingerprint；
+- NCX/nav 解析与内容区间覆盖情况；
+- 逐字节确定性复跑结果；
+- 阻止进入 Collection 的具体原因。
+
+V1 只有 `sourceGranularity=paragraph` 且 `traceabilityStatus=ready` 的书可以进入 Collection。
+当前只有通过资格预检的 EPUB 支持完整生成。`build` 在内部强制执行同一预检；用户也可以先
+显式运行 `analyze`，在产生 Agent 策展成本前确认书籍是否合格。
+
+### 更新 Collection
+
+自然语言：
+
+```text
+更新“谈判策略”Collection，重新扫描 data/books/negotiation
+```
+
+Agent 内部命令：
+
+```bash
+books-to-knowledge-graph update \
+  negotiation-strategy--a13f2c \
+  data/books/negotiation
+```
+
+Collection 已记录 `sourceInputs` 时可以省略输入路径：
+
+```bash
+books-to-knowledge-graph update negotiation-strategy--a13f2c
+```
+
+`update` 接受完整 UUID 或 route key。名称只用于交互查找；存在重名时必须由 UUID 或
+route key 消除歧义。
+
+### 自动内容类型识别
+
+Parser 为每本书分别识别：
+
+- `technical`：公式、表格、代码或复杂图示较多；
+- `text`：以连续文字为主。
+
+检测结果写入每本书的 manifest。只有类型无法确定，或切换技术解析器需要安装依赖时，
+Agent 才询问用户。
+
+### 生成确认
+
+解析完成后，Agent 一次展示并确认：
+
+```text
+准备生成 Collection：
+
+书籍：
+1. 《优势谈判》
+2. 《哈佛商学院谈判课》
+
+Collection 名称：谈判策略
+Skill 名称：negotiation-strategy
+Skill 路径：.agents/skills/negotiation-strategy/
+用途：综合模式
+
+解析结果：<analyze 实际章节数> 章 · <analyze 实际段落数> 段 · paragraph · ready
+Parser fingerprint：parser_4e91c2
+Anchor Resolver fingerprint：resolver_b812d0
+处理模式：本地模型 | 远程模型
+模型提供方：<remote 时显示实际 provider>
+内容传输：远程模式只发送生成当前知识项所需的相关原文
+预计输入/输出 tokens：……
+预计耗时：……
+预计生成：知识网络 UI 数据 + Collection Skill（不含完整章节）
+
+[完整生成] [修改配置] [取消]
+```
+
+- Collection 名称和 Skill 名称由 Agent 提议；
+- `slug` 直接等于最终 `skill_name`，不单独询问；
+- 用途默认使用综合模式，包含探索比较、实际应用、课程学习和快速查询；
+- `DEPTH` 默认使用 `study`；
+- 用户选择“修改配置”时可以修改名称、用途和 Skill 路径；
+- 书籍范围不明确时，在生成确认前先确认实际书单。
+- 远程模式必须在用户确认后才发送原文；确认信息必须来自实际模型提供方和当前配置，不能推测
+  输入是否留存或用于训练；
+- 本地模式不得产生远程模型请求；两种模式都执行相同的可携带摘录预算。
+
+### Skill 目录选择规则
+
+Agent 探测当前 host 可以发现的 Skill roots：
+
+```text
+个人目录：~/.agents/skills、~/.copilot/skills、~/.claude/skills 等
+项目目录：.agents/skills、.github/skills、.claude/skills 等
+```
+
+- 有效 root 必须是当前 host 支持的约定路径、是目录、可写，并能被当前 Agent 发现；
+- 当前项目固定使用 `/Users/yijing/projects/books-to-knowledge-graph/.agents/skills/` 作为默认 root；
+- 当前项目默认 root 不存在时，在第一次完整生成前直接创建；
+- 只有一个有效 root 时直接使用，不询问；
+- 有多个有效 root 时，展示选项并记住本次会话的选择；
+- 没有有效 root 时，询问要创建哪个与当前 host 匹配的 root；
+- 无法识别 host 时，询问用户正在使用 GitHub Copilot CLI、Amp 还是 Claude Code；
+- 用户明确要求项目本地时，优先 `.agents/skills/<skill_name>/`；
+- 目标目录已存在时，询问 `Update / Overwrite / Rename`；
+- 最终选择写入 Collection manifest 的 `skillOutputPath`。
+
+### 同名 Skill 处理
+
+| 操作 | 行为 |
+|---|---|
+| `Update / Fold-in` | 保留现有 Skill，只合并新增或修改书籍，并重建受影响的模块和索引 |
+| `Overwrite` | 从当前 Collection 来源完整生成到临时目录，校验通过后替换现有 Skill |
+| `Rename` | 保留同名 Skill，为当前生成任务选择新的 `skill_name`，并同步更新 `slug` 和 route key |
+
+重命名现有 Collection 的 Skill 时，Collection UUID 保持不变。创建新 Collection 或创建
+Collection 副本时生成新 UUID。
+
+### 已有 Collection 检测
+
+权威清单是：
+
+```text
+curation/collections/<routeKey>/collection.yaml
+```
+
+`dist/data/index.json` 是编译后的查询索引，不作为身份真源。
+
+检测顺序：
+
+1. `update` 命令给出 UUID 或 route key 时，直接定位对应 Collection；
+2. 用户给出名称时，在索引中查找，名称唯一时解析为 UUID，重名时要求选择；
+3. `skill_name` 或 Skill 输出目录完全相同时，标记为同名候选并进入同名处理；
+4. 输入书籍 hash 已出现在其他 Collection 时只提示复用情况，不自动合并；
+5. 主题相似、书名相同或部分书籍重合不表示它们属于同一 Collection。
+
+一本书可以同时属于多个 Collection。
+
+### UI 浏览副本
+
+实际 Skill 写入最终选定的 `skillOutputPath`。为了让静态 UI 浏览 Skill，Compiler 将相同文件原样复制到：
+
+```text
+dist/skills/<collectionSlug>--<shortId>/
+```
+
+这个目录只是浏览副本，不进行第二次语义生成。UI 和 Agent 使用的 Skill 内容必须通过文件 hash 校验证明一致。
+
+## 8.2 阶段一：确定性解析
+
+在 `book-to-skill` 的格式读取层之上新建结构感知解析层。首版可以复制和改造：
+
+- EPUB 容器、OPF、manifest 和 spine 读取；
+- optional dependency 探测与 fallback；
+- HTML 文本提取和清理；
+- metadata 与文件统计；
+- 安全检查和相关测试。
+
+`book-to-skill` 现有的章节检测只提供数量、标题样本和目录存在性，不提供章节边界、层级或
+段落锚点；现有 EPUB extractor 也会把文档合并为纯文本。因此章节归一化、段落切分、来源地址
+和迁移机制都是本项目新建的结构感知解析层，不描述为简单复制。
+
+P0 只实现 EPUB 的段落级结构化解析：
+
+```text
+EPUB container
+→ OPF manifest 与 linear spine
+→ NCX/nav 树与 target
+→ nav target 映射到 spine 顺序区间
+→ front matter / part / chapter / section 归一化
+→ HTML block 与段落提取
+→ anchorId、上下文指纹和 Book Package
+```
+
+NCX/nav 中的书名页、版权页、目录、部分、章节、小节和案例必须分类，不把每个 navPoint 直接
+视为章节。Calibre 拆分产生的连续 spine documents 可以归入同一 nav-derived interval；所有
+linear spine document 都必须被解析、明确排除或归入“未编目”，不能因没有直接 nav target
+而丢弃。
+
+改造目标不是输出合并后的 `full_text.txt`，而是输出完全可重建的 Book Package：
+
+```text
+compiled/books/advantage/
+├── manifest.json
+├── chapters.json
+├── paragraphs.jsonl
+├── anchors.json
+├── full-text.md
+└── parse-report.json
+```
+
+### 受保护 EPUB 边界
+
+产品只处理标准 Parser 可以直接读取的正文，不提供、集成或指导规避访问控制。不能仅凭
+`META-INF/encryption.xml` 存在就判定整本书受保护，因为标准 IDPF/Adobe 字体混淆也会使用
+该文件。
+
+Parser 必须区分：
+
+- 无加密声明且正文可读：正常解析；
+- 仅标准字体混淆且正文可读：正常解析正文；
+- spine 正文被加密：标记
+  `traceabilityStatus=unsupported_protected_content` 并中止该书；
+- 未知加密算法或受保护资源导致正文边界不可读：同样标记 unsupported 并中止；
+- 元数据异常但正文可读：写入诊断报告，不擅自作出 DRM 法律判断。
+
+错误信息只说明当前文件的受保护正文不受支持，不提供解除保护工具、步骤或变通方法。
+
+### Parser fingerprint 与逐字节确定性
+
+Parser fingerprint 必须覆盖：
+
+```text
+parser code version
++ anchor schema version
++ normalization config hash
++ selected extraction backend
++ relevant dependency versions
+```
+
+相同 source SHA-256 和 parser fingerprint 在任意两次解析中必须生成逐字节一致的：
+
+- `chapters.json`；
+- `paragraphs.jsonl`；
+- `anchors.json`。
+
+为保证 byte-identical：
+
+- 使用固定 UTF-8、LF 和 Unicode normalization；
+- 固定章节、段落、对象 key 和数组排序；
+- JSON 使用 canonical serialization；
+- 同一 fingerprint 只能选择同一 HTML/EPUB 解析后端；
+- 生成时间、机器路径和运行耗时只能写入 `parse-report.json`，不能进入上述三个核心文件；
+- 跨机器运行时必须使用相同依赖版本和 normalization 配置。
+
+锚点迁移使用独立的 Anchor Resolver fingerprint，不与 Parser fingerprint 混为一项：
+
+```text
+resolver algorithm version
++ resolver normalization version
++ similarity metric or model version
++ changed candidate threshold
++ tie epsilon
++ candidate search scope
+```
+
+`anchorResolverFingerprint` 必须写入 source manifest 和 `anchors.lock.json`。任何一项变化都
+触发重新迁移并生成可审查的 lock diff；阈值和并列判定不能是运行时隐式默认值。Parser
+fingerprint 决定当前 Book Package 是否可重复生成，Resolver fingerprint 决定 source label
+如何可重复地迁移到当前地址。
+
+### 段落地址
+
+每个段落生成当前解析版本下的确定性地址：
+
+```text
+anchorId =
+hash(spineHref, normalizedTextHash, occurrenceIndexAmongSameHash)
+```
+
+`occurrenceIndexAmongSameHash` 只区分同一 spine document 内完全相同的段落，不参与内容是否
+变化的语义判断。段落序号和 block 位置只作为显示与调试 hint，不能静默兜底。DOM path 不进入
+稳定身份。
+
+`anchors.json` 中每个地址至少包含：
+
+```json
+{
+  "anchorId": "pa_a81f",
+  "spineHref": "text/part0004_split_000.html",
+  "fragment": null,
+  "textHash": "sha256:...",
+  "occurrenceIndexAmongSameHash": 0,
+  "previousHash": null,
+  "nextHash": "sha256:...",
+  "chapterKey": "deadlock-strategies",
+  "paragraphOrder": 42
+}
+```
+
+`previousHash` 和 `nextHash` 只用于同文候选消歧，不参与正文是否变化的判定。上下文限定在同一
+spine document；Calibre split 边界或文档首尾没有相邻段落时明确写 `null`。
+
+### Source label 与 anchor lock
+
+Agent 在 `book-map.yaml` 中写可读 source label，Compiler 在同目录维护解析结果：
+
+```text
+curation/books/advantage/
+├── book-map.yaml
+└── anchors.lock.json
+```
+
+```json
+{
+  "deadlock-peripheral-issues": {
+    "resolvedAnchorIds": ["pa_a81f", "pa_b23c", "pa_c99d"],
+    "resolvedDisplayRange": "advantage/ch07/p045-p047",
+    "status": "moved",
+    "sourceSha256": "a81f...",
+    "parserFingerprint": "parser_4e91c2",
+    "anchorResolverFingerprint": "resolver_b812d0"
+  }
+}
+```
+
+`book-map.yaml` 由 Agent 单向写入，Compiler 永不回写。当前位置和迁移状态只写
+`anchors.lock.json`。`compiled/anchors.json` 是当前地址目录，可以确定性重建；
+`curation/books/<bookKey>/anchors.lock.json` 承载 source label 的跨版本解析连续性，必须进入
+版本控制。lock 使用 canonical JSON、稳定排序且不写运行时间；相同 Book Map 与 Book Package
+不得产生无意义 lock diff。
+
+重新解析时按以下顺序迁移：
+
+```text
+1. textHash 在当前书中唯一命中
+   → unchanged 或 moved；上下文变化不影响结果
+
+2. textHash 在当前书中有多个候选
+   → 使用同一 spine document 内的 previousHash / nextHash 消歧
+
+3. textHash 无命中
+   → 进入相似度候选，标记 changed
+
+4. 多个候选无法消歧
+   → ambiguous
+
+5. 没有候选
+   → missing
+```
+
+迁移结果为 `unchanged | moved | changed | ambiguous | missing`。当 hash 判定可以迁移时，
+Compiler 还必须把规范化后的 `quoteHint` 与完整 resolved span 交叉校验；`quoteHint` 不在 span
+中时降级为 `ambiguous`，不得静默通过。
+
+### 来源粒度与入库资格
+
+Book manifest 必须包含：
+
+```yaml
+sourceGranularity: paragraph | chapter | document
+traceabilityStatus: ready | degraded | unsupported
+```
+
+V1 的 `ready` 当且仅当：
+
+- `sourceGranularity=paragraph`；
+- 所有 linear spine documents 已解析、明确排除或保留为“未编目”；
+- 所有有效 NCX/nav target 都能解析；
+- nav target 按 spine 顺序扩展为内容区间后，段落或正文字符覆盖率达到配置阈值；
+- 每个规范化章节至少包含 1 个段落；
+- 每个段落都有唯一且可解析的 anchorId，且不存在 anchorId 碰撞；
+- `chapters.json`、`paragraphs.jsonl` 和 `anchors.json` 通过 byte-identical 复跑；
+- 段落总数和正文字符数通过显式配置的最低门槛，避免只提取到目录或封面；
+- 没有会导致正文或来源边界不可信的解析错误。
+
+覆盖率阈值、最低段落数和最低字符数必须写入 parser config 并进入 parser fingerprint；相似度
+候选阈值、并列容差和候选范围必须进入 Anchor Resolver config 与 fingerprint，不允许由 Agent
+主观判断。未达到 `ready` 的书不能在 V1 加入 Collection 或参与知识策展。
+
+### 自动解析报告
+
+`parse-report.json` 至少记录：
+
+- Parser 名称、版本和 fingerprint；
+- 原文件 hash；
+- `sourceGranularity` 和 `traceabilityStatus`；
+- NCX/nav target 数量、可解析数量和内容区间覆盖率；
+- linear spine document 的已解析、已排除和未编目数量；
+- 章节数量；
+- 段落数量；
+- 字数；
+- 空章节；
+- 异常短章节；
+- 重复内容候选；
+- 不可见字符清理数量；
+- 乱码候选；
+- 解析 warnings；
+- byte-identical 复跑结果；
+- 自动校验结果和不满足 `ready` 的具体原因。
+
+## 8.3 阶段二：单书 Book Map
+
+Agent 不对整本书执行无差别原子化抽取。首版按照 §3.4 的“完整解析、代表性策展”策略，从
+Parser 已完整解析的两本书中选择 3–5 个有原文支持的主题或问题，生成轻量、可读、可自动
+校验的 Book Map：
+
+```text
+curation/books/advantage/
+├── book-map.yaml
+├── anchors.lock.json
+├── identity.lock.json
+└── notes.md
+```
+
+`book-map.yaml` 建议包含稳定 source label、语义 item key 和语义 relation key：
+
+```yaml
+book: advantage
+focus_summary: 侧重谈判策略、节奏、让步和权力运用。
+
+sources:
+  deadlock-overview:
+    chapterHint: 第10节 遇到僵局时怎么办
+    rangeHint: p040-p060
+    quoteHint: <从该范围复制的连续原文摘录>
+
+  deadlock-peripheral-issues:
+    chapterHint: 第10节 遇到僵局时怎么办
+    rangeHint: p042-p044
+    quoteHint: <从该范围复制的连续原文摘录>
+
+themes:
+  - key: deadlock
+    title: 僵局处理
+    sourceRefs:
+      - deadlock-overview
+
+items:
+  - key: suspend-core-dispute
+    type: method
+    title: 暂时搁置核心争议
+    summary: 核心问题无法推进时，先处理外围问题。
+    sourceRefs:
+      - deadlock-peripheral-issues
+    provenance: author_explicit
+    titleSource: curated_label
+
+relations:
+  - key: suspend-before-peripheral-progress
+    from: suspend-core-dispute
+    to: build-peripheral-agreement
+    type: followed_by
+    explanation: 先搁置核心争议，再寻找可以推进的外围问题。
+    provenance: agent_curated
+
+retiredKeys:
+  items: []
+  relations: []
+  sources: []
+```
+
+Agent 可以按章节分批读取，使用目录和关键词定位，但最终引用必须通过 source label 和
+`anchors.lock.json` 解析到当前 anchorId。`quoteHint` 必须是连续原文摘录。
+Agent 只抽取当前 Demo 切片所需的知识节点，不需要填满每个章节。后续扩大知识覆盖时继续使用
+相同 Book Map schema 和生成流程，不以人工补写运行时 JSON 的方式扩展。
+
+### 书内关联生成
+
+`book-to-skill` 的 `chapters/*.md` 中，“关联”对应生成模板里的 `Connects To`。生成说明要求
+Agent 读取当前章节并填写该部分；Agent 可以使用此前的结构分析、目录和按需语料检索上下文。
+它不是 Parser 提取或确定性程序计算的关系，也没有独立的关系抽取与语义校验步骤。
+
+本项目沿用 Agent 轻量判断书内关联的方式，但不保存自由文本段落。Agent 将关联写入
+`book-map.yaml` 的 `relations`：
+
+```yaml
+relations:
+  - key: suspend-before-peripheral-progress
+    from: suspend-core-dispute
+    to: build-peripheral-agreement
+    type: followed_by
+    explanation: 先搁置核心争议，再寻找可以推进的外围问题。
+    provenance: agent_curated
+```
+
+Compiler 负责解析本地 key、校验两端知识项存在并生成运行时 edge。Agent 负责关系类型和
+关系说明的语义正确性。
+
+## 8.4 阶段三：候选连接发现
+
+Collection 只有一本书时跳过本阶段，直接基于 Book Map 编译单书知识地图。
+
+首版不需要向量数据库。可以组合使用：
+
+1. Book Map 中的主题和标题；
+2. 中文分词后的关键词重合；
+3. BM25；
+4. 小规模 embedding，结果保存为本地文件；
+5. Agent 对紧凑 Book Map 的整体比较。
+
+程序只产生候选：
+
+```yaml
+- left: advantage/suspend-core-dispute
+  right: harvard/reframe-position-as-interest
+  candidate_reason: 都涉及僵局处理
+  signals:
+    lexical: 0.42
+    semantic: 0.81
+```
+
+候选相似不等于关系成立。
+
+候选只存在于 Agent 工作目录或当前会话：
+
+```text
+.work/collections/<collectionId>/connection-candidates.yaml
+```
+
+Agent 回读相关内容后：
+
+- 选择建立关系：写入 `curation/collections/<routeKey>/connections.yaml`；
+- 不建立关系：候选不进入策展数据；
+- 第一版不为候选或正式关系生成置信度分数。
+
+## 8.5 阶段四：跨书策展与知识展示生成
+
+Agent 判断候选节点，必要时通过 source label 回读当前 resolved span，然后输出：
+
+```text
+curation/collections/negotiation-strategy--a13f2c/
+├── collection.yaml
+├── connections.yaml
+├── identity.lock.json
+└── views/
+    ├── overview.yaml
+    ├── breaking-deadlock.yaml
+    ├── hidden-information.yaml
+    └── negotiation-power.yaml
+```
+
+完整全景预设始终生成。Agent 只为能够改善理解的结构生成额外 Canvas 预设或方法链路，不为
+每个主题生成图。
+
+每个 Canvas 预设和方法链必须包含 `requiredForRelease: true | false`：
+
+- 完整全景固定为 `true`；
+- Demo 核心体验依赖的预设或方法链标记为 `true`；
+- 可选的局部桥梁、补充视角或次要方法链可以标记为 `false`；
+- 该字段只用于锚点漂移后的发布门槛，不表示内容可信度。
+
+`collection.yaml` 同时保存最低可用门槛：
+
+```yaml
+releasePolicy:
+  minNodeCount: 12
+  minCrossBookEdgeCount: 3
+```
+
+数值由 Demo 范围确定并进入版本控制，不由 Compiler 临时猜测。Collection 原本没有跨书关系时，
+`minCrossBookEdgeCount` 可以为 `0`。
+
+选择规则：
+
+| 数据形态 | 编译结果 |
+|---|---|
+| Collection 完整 Book Graph 与跨书边 | `canvas / full-graph` |
+| 多书存在明确回答路径 | `canvas / common-question` |
+| 共享主题但没有共同问题 | Collection 概览的主题覆盖 |
+| 原理、判断、方法和行动可连接 | `method-chain` |
+| 节点位于明显不同尺度 | `canvas / layered` |
+| 多种解释围绕同一对象 | `canvas / multi-perspective` |
+| 书籍整体关注不同，只有局部知识点通过书间边连接 | `canvas / local-bridge` |
+| 没有书间关联 | 不生成跨书预设；概览显示“暂无关联”并提供单书地图入口 |
+
+Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和桥梁。Compiler 负责统一成 Canvas
+预设、计算聚焦集合、选择 ELK 配置并生成运行时坐标。
+
+## 8.6 阶段五：Agent 自检与确定性校验
+
+首版不设置人工检查门。质量控制由 Agent 的语义自检和 Compiler 的确定性校验共同完成。
+
+### 确定性校验
+
+- 所有参与 Collection 的书均为 `sourceGranularity=paragraph` 且 `traceabilityStatus=ready`；
+- source SHA-256 与 parser fingerprint 对应的核心解析文件通过 byte-identical 复跑；
+- 所有 source label 都存在于 `book-map.yaml`，并能通过 `anchors.lock.json` 解析；
+- `quoteHint` 经归一化后是完整 resolved span 的连续子串；
+- 所有 resolved anchorId 存在于当前 `anchors.json`，且 anchorId 无碰撞；
+- source label、item key 和 relation key 在各自作用域内唯一；
+- item key 和 relation key 使用 kebab-case 语义 slug，不匹配 `^[A-Z]?\d+$`；
+- 当前书级和 Collection 级 key 与对应 `identity.lock.json` 一致；
+- 已发布后从 YAML 消失的 key 自动记为 retired，即使 Agent 没有更新 `retiredKeys`；
+- 已发布或已退休 key 没有被复用于其他概念；
+- 所有本地标签可以解析；
+- `book-map.yaml` 内部短引用只能解析到当前书籍；
+- Collection 级 node、edge、source 和 group 引用全部符合 `<scope>/<key>`，不存在无前缀引用；
+- scope 必须是当前 Collection 的 `bookKey` 或保留值 `collection`，任何书籍不得使用
+  `collection` 作为 `bookKey`；
+- scoped ref 的对象类型与字段匹配，`collection` scope 不得用于 Book Map group；
+- 所有 KnowledgeNode 都有非空 `title` 和 `summary`；
+- `summary` 使用 1–2 句且不超过 280 个字符；
+- KnowledgeNode provenance 只能是 `author_explicit`、`author_implied` 或 `ai_synthesis`；
+- KnowledgeNode provenance 为 `agent_curated` 或 `ai_summary` 时编译失败；
+- 每个 KnowledgeNode 的 `titleSource` 必须是 `author_term` 或 `curated_label`；
+- `author_term` 经确定性归一化后，必须作为连续子串出现在某一个 resolved source span 的
+  原文范围内；
+- `curated_label` 的 AI 标记不进入 `title`、UI 数据、Skill 或后续搜索索引；
+- 同一 Collection 中每本书的 `displayIndex` 和 `colorToken` 唯一且稳定；
+- 不存在悬空边；
+- 节点标题和来源组合没有明显重复；
+- `ai_synthesis` 的 `bookKey` 为空，至少引用两本不同书籍的书内知识节点；
+- KnowledgeEdge type 必须属于 `SemanticRelationType` 或 `StructuralRelationType`；
+- `no_reliable_connection` 只能出现在 Collection 状态，出现在 KnowledgeEdge 时编译失败；
+- `followed_by` 和 `branches_to` 只能连接同一本非空 `bookKey` 的节点；
+- 结构关系不得进入跨书连接目录、语义关系 badge 或具体语义关系聚焦选项；
+- KnowledgeEdge provenance 只能是 `author_explicit` 或 `agent_curated`；
+- 只有两端属于同一本非空 `bookKey` 的边才允许使用 `author_explicit`；
+- 跨书边、连接综合节点的边和任意一端没有 `bookKey` 的边必须使用 `agent_curated`；
+- 跨书边 `explanation` 非空，使用 1–3 句且不超过 500 个 Unicode grapheme clusters；
+- Canvas 预设和方法链引用的节点与边存在；
+- `method-chain` 包含非空 `goal` 和至少一条可执行路径；
+- `method-chain` 的入口、分支起点、节点、知识边和转移两端都可以解析；
+- `method-chain` 的节点角色属于 `principle`、`judgment`、`method` 或 `action`；
+- `method-chain` 的主链和分支不存在循环依赖；
+- Canvas 完整全景引用 Collection 当前策展切片中全部已编译的 Book Graph 节点和边；
+- Canvas 预设 key 唯一，总数不超过 8，快捷入口不超过 5，`priority` 和 `reason` 非空；
+- 每个 Canvas 预设和方法链都有 `requiredForRelease`，完整全景固定为 `true`；
+- `releasePolicy.minNodeCount` 和 `minCrossBookEdgeCount` 是非负整数；
+- Canvas `grouping` 只能使用 `book-structure`、`book-columns` 或 `custom`；
+- `groupRefs`、`bookKeys` 和内联 `groups` 只能出现一种，引用和节点都可以解析；
+- 同一 `custom` 分组预设中 group key 唯一，节点不能重复归组；
+- `ungrouped.placement` 属于允许枚举，并与预设 `kind` 和 `layout` 兼容；
+- 每个运行时节点最终归入一个预设语义分组或 Compiler 生成的上下文分组；
+- `common-question` 中 `bookKey=null` 的综合节点归入 `below-convergence` 综合分组；
+- 策展数据中的 `focusNodeKeys`、`highlightEdgeKeys` 和关系端点都可以解析；
+- 运行时数据中的 `focusNodeIds`、`highlightEdgeIds`、`fitNodeIds` 和关系端点都可以解析；
+- 每个 Canvas 预设的 `positions` 覆盖该预设渲染的全部节点；
+- Canvas 运行时数据不包含固定 `defaultViewport`；
+- `common-question` 至少包含两本书的回答节点，综合节点必须为 `ai_synthesis`；
+- `layered` 包含非空 `subject`、至少两个有唯一顺序的自定义层级；
+- `multi-perspective` 包含非空 `subject` 和至少两个唯一视角；
+- `local-bridge` 至少包含一条连接不同书籍的核心边，默认上下文与核心端点连通；
+- 每个可用 KnowledgeNode 在所属书籍的 Book Map 中恰好归入一个书内逻辑分组；Canvas
+  `custom` 分组不要求覆盖全部节点；
+- 所有书内边和跨书边的真实端点都是 KnowledgeNode，不是书籍容器或阶段摘要节点；
+- 非聚焦节点和边仍保留在运行时图数据中；
+- 最终数据没有引用解析失败的书；
+- UI JSON 通过 schema；
+- `quoteHint` 不超过 100 graphemes，SourceSpan 与 Skill 的单条可携带引文都不超过
+  150 graphemes；
+- 每本书去重后的唯一可携带引文总量不超过正文的 2%，且不超过 20,000 graphemes；
+- UI 与 Skill 对同一 SourceSpan 使用逐字节相同的 canonical portable quote；
+- portable excerpt registry 覆盖 `curation/`、`dist/data/`、`dist/skills/` 和实际 Skill
+  输出，相同输入的计数、截断和 `usedBy` 结果确定性一致；
+- 可携带产物不包含完整章节、本机绝对路径、`localPath` 或指向 `data/`、`compiled/`、
+  `.work/`、`local-sources/` 的项目路径；
+- `portableExcerptPolicy`、grapheme 计数和去重算法只进入 Compiler/publication
+  fingerprint，不进入 Parser fingerprint。
+- publication fingerprint 记录 Node.js 与 ICU 版本。
+
+### 锚点漂移、隔离与发布
+
+结构性错误表示程序或策展数据合同不成立，必须中止编译：
+
+- schema 违规；
+- 无法解析的本地 key；
+- 悬空节点或边；
+- 非法 provenance；
+- anchorId 碰撞；
+- 非法或重复使用稳定语义 key；
+- Canvas、方法链或 Skill 中存在无法解析的引用。
+
+锚点迁移状态是预期维护状态，不等同于结构性错误：
+
+| 状态 | 默认处理 |
+|---|---|
+| `unchanged` | 直接复用 |
+| `moved` | 更新 lock 中的当前地址，直接复用 |
+| `changed` | 隔离并交给 Agent 回读确认 |
+| `ambiguous` | 隔离，不允许自动选择候选 |
+| `missing` | 隔离，等待 Agent 修复来源声明或移除知识项 |
+
+隔离必须计算完整依赖闭包，包括：
+
+- 直接引用该 source label 的 KnowledgeNode；
+- 以受影响节点为端点的 KnowledgeEdge；
+- 引用受影响节点或边的 Canvas 分组、预设和方法链；
+- Collection Skill 中依赖这些知识项的模块、索引和综合判断。
+
+隔离后只有同时满足以下条件才允许发布 degraded 产物：
+
+- 完整全景仍能形成有效结构；
+- 所有 `requiredForRelease=true` 的 Canvas 预设和方法链仍然完整；
+- 原本存在跨书边的多书 Collection 没有因锚点漂移变成跨书边整体归零；
+- 剩余节点、跨书边和核心展示达到 Collection 配置的最低可用数量；
+- 剩余 UI JSON 与 Collection Skill 通过全部结构校验。
+
+不满足发布门槛时，不替换当前 `dist` 和 Agent Skill，保留上一份可用产物，并由 Agent 修复。
+满足门槛时可以移除失效的可选展示并发布 degraded 版本；Collection 概览显示
+`sourceMaintenanceStatus`，例如“部分内容因原文变化暂不可用”。该通知只披露来源维护事实，
+不显示候选、置信度或评分。
+
+Compiler 必须在临时目录完成隔离、依赖闭包、双出口编译与校验，最后再原子替换正式产物。
+
+### Agent 语义自检
+
+- 对 `changed`、`ambiguous` 和 `missing` 来源回读原文，不接受序号兜底；
+- 确认 `quoteHint` 是支持当前判断的连续原文，而不是摘要或转述；
+- 确认可携带引文只保留核验当前判断所需的最小范围，没有不必要地复制完整定义、完整清单、
+  完整步骤表或具有明显内容替代性的段落；
+- 保留已发布 item、relation 和 source 的语义 key，不因排序或标题修改而改名；
+- 不把 retired key 复用于新概念；
+- 回读引用段落，判断摘要是否忠于原文；
+- 判断标题是否真是作者术语；不确定时使用 `curated_label`；
+- 类型是否合理；
+- 关系是否真实成立；
+- 跨书关系说明是否写出组合贡献、差异、限制或新增证据，而不是只复述端点或声称二者相关；
+- 方法链路是否围绕明确目标，每一步是否确实影响后续判断或行动；
+- 方法链路是否遗漏关键步骤，或把仅仅语义相似的节点误写成前后依赖；
+- 分层预设中的节点是否讨论同一对象，层级顺序和跨层影响是否由内容支持；
+- 是否把普通主题分类或并列视角误写成分层结构；
+- 多视角预设中的各组节点是否解释同一对象，视角划分是否由内容支持；
+- 是否把层级、行动步骤或普通主题分类误写成并列视角；
+- 局部桥梁的核心边是否表达有用的跨书关系，而不只是语义相近；
+- 局部桥梁默认聚焦范围是否足以解释关系，同时没有强调不必要的节点；
+- 知识画布“完整全景”预设的书内逻辑分组是否忠于本书结构，阶段名称是否准确概括所属节点；
+- 是否为了布局方便而删除节点、边，或把分组容器误当成知识节点；
+- “共同问题”是否由原文支持，还是策展问题；
+- 互补、张力和冲突是否被夸大；
+- 综合方案是否清楚区分来源和 AI 推断；
+- Canvas 预设或方法链是否帮助理解，而不是为了展示图形而连接节点。
+
+自检不能证明语义绝对正确。首版通过来源可追溯和明确 provenance 标识 Agent 整理与作者表达的边界。
+
+## 8.7 阶段六：UI 与 Collection Skill 双出口编译
+
+Compiler 只读取一份策展 YAML，同时生成 UI 数据与 Collection Skill，避免两个出口产生不同结论。
+
+### 发布输出与本地来源输出
+
+```text
+dist/                                      # 整目录可发布
+├── data/
+│   ├── index.json
+│   ├── books/
+│   │   ├── advantage.json
+│   │   └── harvard.json
+│   └── collections/
+│       └── negotiation-strategy--a13f2c/
+│           ├── collection.json
+│           ├── nodes.json
+│           ├── edges.json
+│           ├── sources.json               # 仅限长 quote
+│           ├── knowledge-canvas.json
+│           └── views/
+│               ├── overview.json
+│               ├── method-chain-deadlock.json
+│               └── method-chain-information.json
+└── skills/
+    └── negotiation-strategy--a13f2c/      # 限长引用的 Skill 浏览副本
+
+local-sources/                              # 与 dist 平级，仅本地使用
+├── index.json
+└── books/
+    └── advantage/
+        ├── index.json
+        └── chapters/
+            ├── ch01.json
+            └── ch07.json
+```
+
+知识 UI 只读取 `dist/data`，Skill 浏览页只读取 `dist/skills`，来源浏览和前后文按需读取
+`local-sources`。前端不读取 `compiled/`、`curation/`、原始书籍或 Agent 中间产物。
+
+`dist/` 是唯一可发布目录，必须保证执行 `deploy dist/` 时不需要排除规则。`local-sources/`
+默认加入 `.gitignore`，不进入 `dist/`、Collection Skill、发布包或生产静态站点。
+
+### 逐书版本配对
+
+Compiler 为每本书生成确定性的 `localSourceFingerprint`：
+
+```text
+hash(
+  source SHA-256,
+  Parser fingerprint,
+  Book Package schema version,
+  chapters.json hash,
+  paragraph shards manifest hash
+)
+```
+
+同一值同时写入：
+
+```json
+// dist/data/books/advantage.json
+{
+  "key": "advantage",
+  "localSourceFingerprint": "lsrc_7f21a9"
+}
+```
+
+```json
+// local-sources/books/advantage/index.json
+{
+  "bookKey": "advantage",
+  "localSourceFingerprint": "lsrc_7f21a9",
+  "chapters": [
+    {
+      "chapterKey": "ch07",
+      "title": "第10节 遇到僵局时怎么办",
+      "path": "chapters/ch07.json",
+      "sha256": "sha256:..."
+    }
+  ]
+}
+```
+
+`paragraph shards manifest hash` 由稳定排序的章节文件路径与内容 hash 计算，不包含生成时间或
+机器路径。全局编译或发布 fingerprint 可以用于诊断，但不能代替逐书版本配对。来源浏览器只有
+在对应书籍的两个指纹相同时才允许使用 `chapterKey` 和 `anchorIds` 加载本地正文。
+
+章节切片使用浏览器可直接解析的 JSON：
+
+```json
+{
+  "bookKey": "advantage",
+  "chapterKey": "ch07",
+  "title": "第10节 遇到僵局时怎么办",
+  "paragraphs": [
+    {
+      "anchorId": "pa_a81f",
+      "order": 42,
+      "text": "完整段落正文"
+    }
+  ]
+}
+```
+
+`local-sources/index.json` 只列出可用 `bookKey` 与各书 `index.json` 路径，不写“本地来源
+可用”的编译期布尔值。浏览器必须以实际请求结果和逐书指纹决定当前运行环境是否可用。
+
+### Collection Skill 固定结构
+
+实际 Skill 生成在最终选定的 `<skillOutputPath>`。下面以项目本地目录为例：
+
+```text
+.agents/skills/negotiation-strategy/
+├── SKILL.md
+├── knowledge-map.md
+├── glossary.md
+├── patterns.md
+├── cheatsheet.md
+├── books/
+│   ├── advantage-negotiation.md
+│   └── harvard-negotiation.md
+├── modules/
+│   ├── breaking-deadlock.md
+│   ├── hidden-information.md
+│   ├── no-decision-authority.md
+│   ├── emotion-and-conflict.md
+│   └── negotiation-power.md
+└── references/
+    ├── index.json
+    └── books/
+        ├── advantage/
+        │   └── deadlock-peripheral-issues.md
+        └── harvard/
+            └── reframe-position-as-interest.md
+```
+
+Compiler 随后将这棵目录原样镜像到
+`dist/skills/negotiation-strategy--a13f2c/`，供 UI 静态浏览。Agent 加载前者，
+UI 读取后者；两者必须通过文件清单与 hash 校验保持一致。
+
+#### `SKILL.md`
+
+保持类似 `book-to-skill` 的前置路由和按需读取设计，正文控制在约 4,000 tokens：
+
+```markdown
+---
+name: negotiation-strategy
+description: "Cross-book negotiation knowledge from Advantage Negotiation and Harvard negotiation materials. Use for deadlocks, hidden information, authority, emotion, and power."
+---
+
+# Negotiation Collection Skill
+
+## How to Use This Skill
+
+## Source Corpus
+
+## Core Synthesis
+
+## Task Router
+
+## Module Index
+
+## Book Perspective Index
+
+## Supporting Files
+
+## Source and Synthesis Policy
+```
+
+#### `books/*.md`
+
+每本书一份独立视角文件，保留：
+
+- 这本书主要解决什么；
+- 核心框架与方法；
+- 原始章节索引；
+- 参与了哪些跨书模块；
+- 尚未参与书间关联的核心知识点；
+- 如何读取本地 references。
+
+#### `modules/*.md`
+
+每个跨书问题、主题或任务一个模块：
+
+```markdown
+# 如何打破谈判僵局
+
+## When to Use
+
+## Source Perspectives
+
+### 《优势谈判》
+
+### 《哈佛商学院谈判课》
+
+## Combined Workflow
+
+## Differences and Tensions
+
+## Conditions and Limits
+
+## Worked Scenario
+
+## Source References
+
+## Related Modules
+```
+
+模块不能只写“共识”。如果不同书籍没有共同答案，应保留并列视角、适用条件或明确的暂无连接。
+
+#### Supporting Files
+
+- `knowledge-map.md`：问题、主题、方法链、尺度、视角和局部桥梁索引；
+- `glossary.md`：跨书术语，标明各书用法差异；
+- `patterns.md`：可执行方法，包含使用条件、步骤、权衡和来源；
+- `cheatsheet.md`：决策规则、组合顺序、分歧选择和快速判断；
+- `references/`：按需加载的限长来源片段和锚点索引，不包含完整章节、本机路径或
+  `localPath`。
+
+`references/index.json` 保存 `collectionId`、`sourceKey`、`bookKey`、`chapterKey`、
+`anchorIds`、canonical portable quote 和 `localSourceFingerprint`。完整上下文通过统一命令
+解析：
+
+```text
+books-to-knowledge-graph resolve \
+  --collection <collectionId> \
+  --source <bookKey/sourceLabel> \
+  --context span|chapter
+```
+
+Resolver 在当前 workspace 向上查找项目 manifest，校验 Collection 和逐书指纹后读取
+`local-sources/`。V1 不把项目路径写入 Skill，也不承诺从任意目录发现其他项目。命令不可用、
+项目不可发现或指纹不匹配时返回 `local_source_unavailable`；Agent 只能使用限长引文并明确
+说明来源无法展开，不能按章节或段落序号猜测。跨项目本地注册表属于 P1。
+
+Collection Skill 相比单书 Skill 的优势是：
+
+1. Router 按用户任务而不是按书籍章节路由；
+2. 每个模块并列展示来源视角；
+3. 明确保留共识、互补、分歧、条件和暂无连接；
+4. 可以给出跨书组合流程；
+5. 每个重要判断都能加载本地来源。
+
+## 8.8 阶段七：生成物安全扫描与原子发布
+
+安全检查分为输入解析安全和生成物安全两层。EPUB 容器、路径穿越、压缩炸弹和异常文件大小
+由 Parser 层处理；双出口编译完成后，Compiler 在临时目录扫描将要写入 UI 和 Collection
+Skill 的全部生成物。
+
+书级和 Collection 级 identity ledger 在临时目录先写为 `identity.lock.next.json`。只有本节
+全部扫描、发布门槛和 hash 校验通过后，才与其他产物一起原子替换为权威
+`identity.lock.json`；任何失败都不得提前消耗或退休语义 key。
+
+生成物扫描复制并改造 `book-to-skill/tools/scan_generated_skill.py`，至少检查：
+
+- 隐藏或高风险 Unicode 控制字符；
+- prompt override、伪造 system/assistant/tool role 和工具调用形状文本；
+- 数据外泄、凭证读取、网络发送或模型调用指令；
+- Skill frontmatter 中未授权的 `allowed-tools` 或其他能力声明；
+- symlink、路径越界、单文件大小、总文件数和总大小；
+- UI JSON 中的未转义 HTML、脚本 URL、事件处理属性和不允许的富文本节点。
+
+扫描策略按文件用途分级：
+
+| 文件类型 | 默认策略 |
+|---|---|
+| `SKILL.md`、`modules/`、`patterns.md`、`cheatsheet.md` | 可执行指导层，命中指令注入形状或越权声明即阻止发布 |
+| `books/`、`references/`、`glossary.md` | 来源引用层，允许书中原本讨论提示注入，但必须标记为不可信引用、转义展示且不能进入 Skill 指令区 |
+| `dist/data/*.json` | UI 数据层，必须通过 schema、字符串转义和禁止原始可执行 HTML 校验 |
+| `local-sources/**/*.json` | 本地原文层，允许原书文本但必须是不可执行纯文本、通过 JSON 转义且不进入 Agent 指令上下文 |
+
+扫描器必须递归覆盖本项目实际生成目录，不能只沿用参考项目的 `chapters/*.md` 范围。扫描报告
+写入临时发布目录；包含阻断项时保留上一份可用产物并由 Agent 修复。全部结构校验、摘录预算、
+安全扫描和 UI/Skill 文件 hash 校验通过后，Compiler 才原子替换。发布扫描还必须确定性验证：
+
+- `dist/` 中不存在 Book Package、`full-text.md`、完整章节或全文搜索索引；
+- `curation/`、`dist/data/sources.json`、`dist/skills/**/references/` 和实际 Skill 输出均符合
+  `portableExcerptPolicy`，并通过每书去重总量校验；
+- Skill references 不含本机路径或 `localPath`，`dist/data` 不暴露 `data/`、`compiled/`、
+  `.work/` 或 `local-sources/` 路径；
+- `local-sources/` 与 `dist/` 平级，任何文件清单都不能把它列为 `dist/` 子路径；
+- `dist/data/books/<bookKey>.json` 与本地书籍索引的 `localSourceFingerprint` 来自同一次
+  Compiler 输入。
+
+如果项目位于 Git worktree，发布前还必须验证：
+
+- `git check-ignore -q` 对 `data/`、`.work/`、`compiled/` 和 `local-sources/` 均返回 `0`；
+  返回 `1` 表示未忽略，大于 `1` 表示命令错误，两者都阻止发布；
+- `git ls-files data .work compiled local-sources` 输出为空，防止 `.gitignore` 无法保护已经
+  被跟踪的原文；
+- 初始化器默认忽略可重建的 `dist/`，但不得单独忽略
+  `.agents/skills/**/references/`。
+
+通过后原子替换：
+
+- `dist/data`；
+- `local-sources`；
+- Agent 使用的 Collection Skill；
+- UI Skill 浏览副本；
+- `anchors.lock.json` 与 `identity.lock.json`；
+- source manifest。
+
+## 9. 自然语言唤起机制
+
+第一版自然语言唤起只提供 Collection 列表入口，不承担知识展示路由、聚焦、节点定位或
+Collection Skill 调用。
+
+```text
+用户表达“展示知识图谱”
+   ↓
+Agent 识别展示意图
+   ↓
+open_collections
+   ↓
+打开 /collections
+   ↓
+用户在网页中选择 Collection
+```
+
+Action Contract：
+
+```json
+{
+  "action": "open_collections",
+  "path": "/collections"
+}
+```
+
+Agent 不需要判断当前 Collection、书籍数量、跨书关系状态或默认知识展示。页面打开后，所有后续
+跳转由静态 UI 完成。更细粒度的自然语言路由留到后续版本。
+
+## 10. 文件优先的存储策略
+
+首版使用文件是合理选择。
+
+### 10.1 推荐目录
+
+```text
+data/
+└── books/                         原始书籍
+
+.work/
+└── collections/                   Agent 临时候选和工作文件
+
+compiled/
+├── books/                         可确定性重建的 Book Package 与 anchors.json
+└── collections/
+    └── <collectionId>/
+        └── source-manifest.json   输入目录快照
+
+curation/
+├── books/                         Book Map、anchor lock 与书级 identity lock
+└── collections/                   跨书策展、展示和 Collection identity lock
+
+fixtures/
+└── ui/                            仅供组件开发的 synthetic fixture
+
+dist/
+├── data/                          可发布知识数据与限长引用
+└── skills/                        可发布的 Collection Skill 只读浏览副本
+
+local-sources/
+└── books/                         按章 JSON，本地来源浏览专用
+
+.agents/
+└── skills/
+    └── <skill_name>/              当前项目默认的 Agent Skill 输出
+```
+
+状态边界：
+
+- `compiled/`、`dist/` 和 `local-sources/` 完全由原书、parser fingerprint 与 `curation/`
+  派生，可以删除后重建；
+- `dist/` 是唯一可发布产物，整目录部署安全，不依赖发布排除规则；
+- `local-sources/` 与 `dist/` 平级，默认加入 `.gitignore`，不部署、不进入 Skill；
+- 本地来源按章切片，浏览器不直接读取 `paragraphs.jsonl`；
+- 发布数据与本地来源通过逐书 `localSourceFingerprint` 配对；
+- `curation/` 是高价值状态，必须进入版本控制；
+- `book-map.yaml`、关系和知识展示 YAML 由 Agent 管理；
+- `anchors.lock.json` 和 `identity.lock.json` 由 Compiler 管理，Agent 不直接编辑；
+- 删除 `anchors.lock.json` 会丢失 source label 的跨版本解析连续性，属于破坏性操作，必须显式
+  确认并重新核对该书全部来源声明；
+- 删除 `identity.lock.json` 会丢失已发布语义 key 的历史账本，属于破坏性操作，必须显式确认
+  并重新核对全部知识身份；
+- Compiler 和清理命令不得把 `curation/` 当作缓存删除。
+
+### 10.2 文件优先的优势
+
+- AI 产物可直接阅读和修改；
+- Git diff 能显示策展变化；
+- 易于回滚；
+- 不需要先建设 CRUD 和 migration；
+- 前端可以静态加载；
+- Skill 可以直接从文件系统加载；
+- 与 `book-to-skill` 的编译式工作流一致；
+- 适合验证数据合同和 UI 价值。
+
+### 10.3 何时引入数据库
+
+满足任一条件后再评估 SQLite 或 PostgreSQL：
+
+- 用户可以在线上传和删除书籍；
+- 多个处理任务并行执行；
+- 多人同时策展；
+- 节点频繁在线编辑；
+- 需要复杂分页、过滤和全文搜索；
+- 需要保存用户学习状态；
+- 需要多个 Collection 共享和复用大量节点；
+- 版本、审核和权限需要事务一致性。
+
+演进路径：
+
+```text
+Demo             单机产品             多人产品
+JSON / YAML  →   SQLite          →    PostgreSQL
+```
+
+暂时不需要图数据库。关系可以先使用 `nodes` 和 `edges` 文件，未来映射为关系数据库表。
+
+## 11. 增量更新
+
+每次 `build` 或 `update` 扫描输入后，生成：
+
+```text
+compiled/collections/<collectionId>/source-manifest.json
+```
+
+目录快照至少记录：
+
+```json
+{
+  "collectionId": "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+  "sourceInputs": ["data/books/negotiation"],
+  "parserVersion": "1.0.0",
+  "parserConfigHash": "cfg_781ac2",
+  "parserFingerprint": "parser_4e91c2",
+  "anchorResolverFingerprint": "resolver_b812d0",
+  "files": [
+    {
+      "relativePath": "优势谈判.epub",
+      "sha256": "a81f...",
+      "size": 1827364,
+      "modifiedAt": "2026-07-26T15:20:00+08:00",
+      "bookKey": "advantage"
+    }
+  ]
+}
+```
+
+修改时间和文件大小用于快速筛选，SHA-256 是最终变更依据。
+
+### 11.1 变更分类
+
+| 状态 | 判断 | 处理 |
+|---|---|---|
+| `added` | 新路径和新 hash | 解析新书，生成 Book Map，并与已有书计算候选连接 |
+| `modified` | 路径相同、hash 改变 | 重新解析该书，失效其知识项和全部下游依赖 |
+| `renamed` | 路径改变、hash 相同 | 更新来源路径，复用 Book Package 和 Book Map |
+| `removed` | 旧快照中的文件不再存在 | 等待用户确认保留书籍还是从 Collection 移除 |
+| `unchanged` | 路径和 hash 均未改变 | 复用全部已有产物 |
+
+Parser fingerprint 或 Book Package schema 版本变化时，即使原书 hash 不变，也将对应
+Book Package 标记为 `rebuild-required`。
+
+锚点级迁移状态：
+
+| 状态 | 判断 | 处理 |
+|---|---|---|
+| `unchanged` | textHash 唯一命中且地址未变 | 复用 lock |
+| `moved` | textHash 唯一命中或经上下文唯一消歧，但地址改变 | 更新 lock 当前地址 |
+| `changed` | 无 exact hash，存在唯一相似候选 | 隔离依赖闭包，Agent 回读 |
+| `ambiguous` | 多个候选无法消歧，或 `quoteHint` 交叉校验失败 | 隔离，不自动绑定 |
+| `missing` | 没有候选 | 隔离，Agent 修复或移除来源声明 |
+
+### 11.2 更新执行
+
+```text
+扫描 sourceInputs
+→ 与 source-manifest.json 比较
+→ 解析 added、modified 和 rebuild-required 书籍
+→ 复用 unchanged 和 renamed 书籍产物
+→ 为受影响书籍重建按章 local-sources 与逐书指纹
+→ 以 source label 解析新 anchors.json
+→ 迁移 anchors.lock.json
+→ 对照 identity.lock.json 校验语义 key 历史
+→ 隔离 changed、ambiguous 和 missing 的依赖闭包
+→ Agent 回读并修复仍受影响的来源声明
+→ 生成新候选连接
+→ Agent 判断并自检受影响关系
+→ 更新受影响的 Canvas 预设、方法链和 Collection Skill 模块
+→ 自动校验并检查 degraded 发布门槛
+→ 扫描 UI、Skill 与本地来源生成物
+→ 通过后原子替换 Book Package、UI 数据、Skill、local-sources、locks 和 source manifest
+```
+
+删除书籍不会静默执行。用户确认删除后，Compiler 标记并重建：
+
+- 跨书连接；
+- Collection 综合节点；
+- Canvas 预设和方法链；
+- Collection Skill Router 和受影响模块；
+- 后续版本启用的搜索索引。
+
+未受影响的 Book Package 和 Book Map 不重写。
+
+更新在临时目录执行。迁移或发布门槛失败时保留上一份 `compiled`、`dist`、Agent Skill 和
+source manifest，不发布只剩空壳的 Collection。
+
+## 12. 面向其他书籍与课程的扩展
+
+通用产品不意味着所有内容使用同一种图谱。底层保持统一来源和关系内核，上层通过
+Knowledge Profile、Canvas 预设和专用视图适配。
+
+```text
+Document Parser
+PDF / EPUB / DOCX
+        ↓
+Knowledge Profile
+Argument / Decision / Course / System / Evidence
+        ↓
+Knowledge Presentation
+Canvas 预设 / 方法链 / 课程地图 / 系统视图 / 证据矩阵
+```
+
+### 首版 Profile
+
+谈判 Demo 只实现：
+
+- `Argument Profile`：观点、解释、支持、边界和张力；
+- `Decision Profile`：场景、判断、方法、步骤和结果。
+
+### 后续 Profile
+
+| Profile | 适用内容 | 主要关系 | 推荐 UI |
+|---|---|---|---|
+| Course | 金融、经济、医学基础教材 | 先修、推导、应用、特例 | 课程地图 |
+| System | 环境、生态、宏观经济 | 因果、反馈、尺度、干预 | 系统视图 |
+| Evidence | 医学指南和证据型材料 | 人群、干预、风险、证据等级 | 证据矩阵 |
+
+不要在首版建立包罗万象的超级 ontology。新增 Profile 时应通过真实教材验证。
+
+## 13. 功能优先级
+
+### P0：产品闭环
+
+P0 按 P0-A 至 P0-F 顺序实施。前一阶段 Gate 未通过时，不开始依赖它的下一阶段；特别是
+Gate 1 未证明跨书连接具有增量价值前，不投入正式 KnowledgeCanvas UI。
+
+#### P0-A：工程骨架与数据合同
+
+- 建立 Python Parser/CLI、Node.js Compiler 和 React UI 的最小工程；
+- 定义 Book Package、Book Map、KnowledgeNode、KnowledgeEdge、SourceSpan、Canvas
+  语义预设、MethodChain、`anchors.lock.json` 和 `identity.lock.json` Schema；
+- 将 KnowledgeEdge type 拆为 14 个 `SemanticRelationType` 与
+  `followed_by | branches_to` 两个 `StructuralRelationType`，Collection 状态使用独立 Schema；
+- 写死三层运行时边界：`dist/data` 只含知识数据与限长 quote，`dist/skills` 只含可发布
+  Skill 浏览副本，`local-sources` 与 `dist` 平级并按章切片；
+- `SourceSpan` 不含 `context`，定位字段与纯渲染 `display` 在类型层隔离；
+- 定义 `portableExcerptPolicy`、canonical portable quote 和 portable excerpt registry
+  Schema，固定 `quoteHint=100`、UI/Skill 单条引文 `=150` 以及每书 `2%/20000` 总预算；
+- 建立 `.gitignore`，至少排除受版权或可重建约束的 `data/`、`.work/`、`compiled/`、
+  `dist/` 和 `local-sources/`；
+- 建立 i18n 基础设施、禁止硬编码用户文案的 lint/测试规则和组件 a11y 测试基础；
+- 在 `fixtures/ui/` 创建 `dataOrigin=synthetic_fixture` 的最小 fixture，至少包含 2 个节点、
+  1 条边和 1 个来源。
+
+P0-A 验收：
+
+```text
+synthetic fixture
+→ schema validation
+→ minimal Compiler
+→ dist/data + dist/skills + local-sources fixture projection
+```
+
+该验收只验证数据合同和编译骨架，不宣称验证 Parser。正式 Demo 构建必须继续拒绝 synthetic
+fixture。
+
+#### P0-B：确定性 EPUB Parser 与锚点能力
+
+- 复用 `book-to-skill` 的 EPUB 格式读取、依赖探测、fallback、文本清理和输入安全检查；
+- 新建 EPUB 结构感知解析层，处理 NCX/nav、linear spine、Calibre split 和未编目内容；
+- 区分标准字体混淆与受保护正文，不因 `encryption.xml` 存在就直接判定 DRM；
+- 生成 Book Package、paragraph 级 anchorId、Parser fingerprint、canonical serialization
+  和 byte-identical 复跑；
+- 实现 source label resolver、`anchors.lock.json` 创建与迁移能力，并使用测试 source label
+  覆盖 `unchanged | moved | changed | ambiguous | missing`；
+- 实现 Anchor Resolver fingerprint、`analyze` 入库资格预检和自动解析报告；
+- 两本样书均生成完整 Book Package，并达到
+  `sourceGranularity=paragraph`、`traceabilityStatus=ready`。
+
+Gate 0 通过标准：
+
+- 两本 EPUB 的 `chapters.json`、`paragraphs.jsonl` 和 `anchors.json` 重复运行逐字节一致；
+- 测试 source label 可以解析、迁移并返回正确原文；
+- 随机抽查的 anchorId 可以返回正确章节与段落。
+
+P0-B 实现 lock 能力，但真实 `anchors.lock.json` 要等 P0-C 的 Book Map 定义 source label 后
+生成。`identity.lock.json` 不属于 Parser 产物。
+
+#### P0-C：真实 Book Map 与跨书产品命题验证
+
+- Agent 为两本样书生成轻量 `book-map.yaml`，合计约 20–30 个代表性知识节点；
+- 根据真实 source label 生成两本书的 `anchors.lock.json`；
+- Agent 生成 `connections.yaml`，至少包含 3 条具有两端来源的跨书关系；
+- 可以生成 `views/*.yaml` 或 `method-chain.yaml` 语义草稿，用于说明组合价值，但本阶段不
+  生成运行时 Canvas preset、坐标、`nodes.json` 或 `edges.json`；
+- 开发阶段对至少 3 条关系做一次性回源检查；发现问题时修正 Parser、Prompt 或 Schema，不
+  直接手写运行时 JSON。
+
+Gate 1 对每条计入门槛的跨书关系检查：
+
+1. 两端原文是否支持声明的具体关系类型，而不只是内容相关；
+2. 另一端是否带来前一端没有的机制、条件、证据、行动、尺度或反例；
+3. 关系说明能否明确写出“新增了什么”，而不是只说两者相似；
+4. 整个 Collection 是否至少存在一条可以写成跨书步骤组合的可执行路径。
+
+Compiler 尚未完成时，使用确定性脚本直接统计 `connections.yaml` 的 type 分布。Gate 1 要求：
+
+- 至少 3 条关系通过上述回源和增量价值检查；
+- 至少 1 条属于 `complementary_combination`、`condition_limits`、`diverges` 或
+  `knowledge_to_action`；
+- 如果绝大多数关系只是 `shared_domain` 或 `convergent_conclusion`，视为产品命题尚未通过，
+  应调整 Prompt、知识切片或样书组合。
+
+关系类型分布是观察信号，不代替语义回源检查。该 Gate 是首个 Demo 的一次性开发可行性门禁，
+不是产品内人工审核流程，也不新增审核 UI。
+
+Gate 1 失败时按固定顺序处理：
+
+1. Parser、Schema 或程序错误直接修复，不计入 Prompt 调整轮次；
+2. Prompt 或策展策略最多进行 3 轮实质调整，每轮把失败摘要、关系 type 分布和修改点写入
+   `.work/collections/<collectionId>/gate-1-attempts/`；
+3. 三轮后仍未通过，由 Agent 提议替换一本样书，并在用户确认后重新执行 P0-B/P0-C 的受影响
+   部分；
+4. 替换样书后仍未通过，停止正式 UI 投入，重新审视样书范围或跨书知识网络产品命题。
+
+不能通过无限重复“再调一次 Prompt”绕过 Gate 1，也不能为了达到类型分布要求而错误标注关系。
+
+#### P0-D1：知识数据、身份候选与本地来源
+
+- 将 P0-C 的 Book Map 和 connections 编译为 nodes、edges、sources、Collection/Book
+  metadata 和概览数据；
+- 计算并校验书级与 Collection 级 identity ledger 候选，写入临时发布目录的
+  `identity.lock.next.json`，不改写权威 `identity.lock.json`；
+- 在 staging 中生成 `dist/data` 的 E1 所需数据；可以供本地 E1 开发读取，但不构成正式发布；
+- 从 Book Package 生成按章 `local-sources/`，并以逐书指纹与发布数据配对；
+- 实现 `books-to-knowledge-graph resolve --collection ... --source ... --context ...` 本地来源
+  契约；无法发现项目或指纹不匹配时明确降级；
+- 实施 SourceSpan、引用端点、UI quote/Drawer 摘录预算和三层分区的确定性校验。
+
+Gate 2a 通过标准：
+
+- E1 所需的列表、概览、单书、Drawer 和来源数据可以由正式策展 YAML 生成；
+- `dist/` 整目录部署安全，不包含完整原文；
+- 保留原书和 `curation/` 时，删除 `compiled/`、`dist/` 和 `local-sources/` 后可以完整重建
+  D1 产物；
+- 重复编译得到相同运行时 ID、限长摘录和逐书来源指纹。
+
+Gate 2a 通过后，P0-E1 可以开始；P0-D2 可以与 E1 并行。
+
+#### P0-D2：知识视图与确定性布局
+
+- 将 `views/*.yaml` 和 `method-chain.yaml` 语义草稿编译为 Canvas runtime presets 与
+  MethodChain runtime data；
+- 完成完整全景、共答聚焦、分层、多视角和局部桥梁预设的规范化；
+- 完成编译期 ELK 布局、全部节点坐标、未分组节点落位和预设切换数据；
+- 校验预设引用、方法链分支、布局位置与 required release 展示。
+
+Gate 2b 通过标准：
+
+- 相同输入、固定 ELK 版本和配置重复编译得到逐字节一致的预设数据与节点坐标；
+- 每个运行时节点和边在所有预设中保持相同身份；
+- 所有 required Canvas 预设和 MethodChain 都可以解析且没有悬空引用。
+
+P0-E2 的 Canvas、连接目录和 MethodChain 部分依赖 Gate 2b。
+
+#### P0-D3：Skill 双出口与发布安全
+
+- 从同一策展真源生成 Agent 使用的固定结构 Collection Skill 和 `dist/skills` 浏览副本；
+- 实施 Skill 出口摘录预算、canonical quote 跨出口一致性、每书去重总量、锚点漂移依赖隔离
+  和 degraded 发布门槛；
+- 独立实施生成物分级安全扫描，覆盖 UI JSON、Skill 和本地原文投影；
+- 校验 Agent Skill 与 UI 浏览副本文件 hash 一致；
+- 实施临时目录构建和原子替换；
+- 全部检查通过后，将 `identity.lock.next.json` 与其他产物一起提交为权威
+  `identity.lock.json`；D1、D2 或 D3 失败时不得提前更新账本；
+- 发布成功后写入本地 `build-report.json`，记录 `generatedAt`、`publicationFingerprint`、
+  输入与输出 hash、引文预算结果、安全扫描结果、degraded/发布状态，以及 Node、ICU 和
+  Compiler 版本；该文件不进入 `dist/`，也不参与确定性可携带产物比较；
+- 保留 `book-to-skill` MIT attribution。
+
+Gate 2c 通过标准：
+
+- Agent Skill 与浏览副本文件 hash 一致；
+- 安全扫描和摘录预算校验通过，`dist/` 中不存在完整原文；
+- 测试 fixture 可以触发并验证依赖隔离、degraded 发布和上一版本保留；
+- 发布失败时权威 identity ledger、`dist`、Skill 和 local-sources 均保持上一份可用版本。
+
+P0-E2 的 Skill 浏览部分依赖 Gate 2c；不依赖 Skill 的 E2 部分在 Gate 2b 后即可开始。
+
+#### P0-E1：基础阅读与来源体验
+
+实现：
+
+- Collection 列表；
+- Collection 概览；
+- 单书知识地图；
+- 节点与来源 Drawer；
+- 本地来源可用性探测、指纹不匹配降级和按章来源浏览。
+
+开始 E1 前补齐这些页面的移动端线框图。i18n 的 `t()` 纪律、缺 key 测试、语义 HTML、键盘
+操作和 accessible name 从第一个组件开始执行，不作为阶段末尾补做的功能。节点卡 AI 标记
+`aria-hidden`，卡片整体提供完整 accessible name，不增加独立 tab stop。
+
+节点与来源详情使用同一个方向可配置的 Overlay 组件，不建立桌面、移动两套详情组件：
+
+- Desktop：右侧覆盖 Drawer；
+- Mobile：底部全屏 sheet；
+- 两种形态共享内容结构、焦点陷阱、Escape/返回行为、滚动锁定和 accessible name；
+- 断点只改变位置、尺寸和动画方向，移动端结构约束从 E1 首版实现。
+
+Gate 3a 通过标准：不依赖跨书 KnowledgeCanvas，用户能够理解每本书的主要观点与方法，从任一
+知识节点在两步内看到限长原文，并在本地来源可用时进入正确章节。窄屏下导航、Drawer 和来源
+阅读保持可用。
+
+#### P0-E2：多书知识网络体验
+
+实现：
+
+- KnowledgeCanvas 的完整全景、共答聚焦、分层、多视角和局部桥梁预设；
+- 连接目录；
+- MethodChainView；
+- 统一探索页和 `/graph` 完整全景便捷入口；
+- 预设切换动画、稳定书籍颜色与编号、图例和三类聚焦；
+- Collection Skill 文件内容浏览页；
+- 全局语言切换、`zh-CN` 与 `en-US` 文案包和本地偏好保存；
+- KnowledgeCanvas 的窄屏书籍轨道与关系卡退化方案，不缩小完整桌面画布。
+
+Gate 3b 通过标准：用户能在十几分钟内理解至少 3 条具有增量价值的跨书关系，区分两本书的
+不同贡献，获得至少一条可执行组合，并能回到两端原文。桌面和窄屏均满足各自线框与无障碍
+合同。
+
+#### P0-F：端到端命令与更新闭环
+
+- 完成 `build`、`analyze` 和 `update` Agent 命令；
+- 支持目录、文件列表、glob 和包含 1–N 本书的 Collection；
+- 实现来源目录快照和基于 hash 的变更检测；
+- 实现锚点迁移、依赖隔离、degraded 发布门槛与上一版本保留；
+- 实现同名 Skill 的 `Update / Fold-in`、`Overwrite` 和 `Rename`；
+- Agent 通过“展示知识图谱”打开 Collection 列表；
+- 由真实 Parser、Agent 和 Compiler 流水线重新生成正式 Demo。
+
+Gate 4 通过标准：新增、修改、重命名、删除和未变化书籍均按 §11 正确处理；发布失败保留上一
+份可用产物；两本正式样书从原始输入到 UI、Skill 和本地来源完成端到端验收。
+
+### P1：策展效率与大图能力
+
+- PDF、DOCX、HTML 等格式的结构感知解析层；
+- 新格式达到 paragraph 粒度后的 Collection 入库支持；
+- Collection 内知识搜索与搜索 UI；可发布的 `dist/data/search-index.json` 只索引节点、关系、
+  预设和章节的标题与概要；
+- 原文全文搜索索引只能写入 `local-sources/search-fulltext/`，不能进入 `dist/`；
+- 自动候选连接发现；
+- Canvas 预设和方法链预览；
+- 重新编译前后的差异摘要；
+- 新增书籍的增量编译；
+- 临时未编译的知识展示草稿；
+- 大图阶段折叠与局部邻域展开；
+- 阶段摘要节点与跨书聚合边；
+- 展开和折叠后的无损关系还原。
+
+### P2：可使用的学习产品
+
+- Collection 内问答；
+- 方法清单和行动方案；
+- 知识卡；
+- 学习路径；
+- 用户标注和收藏；
+- 学习状态。
+
+### P3：持久化与协作
+
+- SQLite/PostgreSQL；
+- 在线上传；
+- 后台任务；
+- 人工审核工作台；
+- 多人审核；
+- 权限与版本发布；
+- Agent/MCP 接入。
+
+## 14. 验收清单
+
+### 来源与语义边界
+
+- 正式 Demo 的知识节点、关系和来源全部由真实样书流水线生成，不使用手写运行时 JSON；
+- Agent 使用稳定 source label 声明来源，当前 anchor 地址只存在于 `anchors.lock.json`；
+- 多个知识项可以共享同一 source label，锚点迁移后共同更新；
+- 每个默认展示的知识项都能打开来源；
+- 每个跨书关系至少引用两边来源；
+- 画布上的每个节点无需点击即可通过文字标签判断其 provenance，不只依赖颜色或线型；
+- `ai_synthesis` 使用中性灰实线卡片和渲染层 `AI` 标记，不使用任何单书颜色；
+- `curated_label` 的标题显示渲染层 AI 命名标记，标记不进入标题、UI 数据、Skill 或后续
+  搜索索引；
+- Drawer 显示完整 provenance、`titleSource`、原文引用和上下文；
+- 跨书关系详情说明组合贡献、差异、限制或新增证据，不只并列两个端点；
+- 图例说明节点概要由 AI 生成且不是原文引用，所有关系均为系统依据原文整理；
+- UI 显示“暂无关联”时不会自动补线；
+- 共同问题能够标明是作者问题还是策展问题。
+
+### UI
+
+- Collection 首页无需查看图即可理解书单；
+- 单书 Collection 可以显示 Book Map、来源和 Skill；
+- 从列表打开单书 Collection 时直接进入单书知识地图；
+- 单书 Collection 不显示连接导航和连接目录入口；
+- 多书 Collection 暂无关联时显示状态并保留已有书籍卡，不显示额外的单书内容区块；
+- KnowledgeCanvas 的完整全景预设保留每本书的完整逻辑骨架和全部跨书知识边；
+- “完整全景”预设的书内边和跨书边始终连接具体知识节点，不连接书籍容器；
+- 完整全景、共答聚焦、分层、多视角和局部桥梁由同一个 KnowledgeCanvas 渲染；
+- 方法链由独立 MethodChainView 渲染；
+- 主题覆盖位于 Collection 概览，不生成独立图视图；
+- 所有 Canvas 预设对同一本书使用相同颜色和编号；
+- 画布节点不重复完整书名，只显示书籍颜色、编号、节点类型、标题和概要；
+- 图例、聚焦控件、悬停提示和详情 Drawer 显示完整书名；
+- 只通过颜色无法识别的场景仍可通过书籍编号区分；
+- 未聚焦书籍仍保留在画布并降低视觉权重；
+- 书籍、内容来源和关系类型聚焦只改变视觉权重，不移除节点或边；
+- 当前预设的核心节点和边不受次级聚焦淡化，任何聚焦组合都不产生孤儿边；
+- 完整全景固定为第一个快捷预设，快捷入口不超过 5 个，V1 预设总数不超过 8 个；
+- 不同 Canvas 预设使用 Compiler 生成的确定性坐标，切换时执行位置过渡；
+- 分层、多视角和局部桥梁中未进入语义分组的节点位于弱化上下文区；
+- 共答聚焦中的 AI 综合节点位于各书回答下方的汇聚区；
+- 客户端依据 `fitNodeIds` 调用 `fitView`，运行时数据不保存固定 viewport；
+- 关闭动画偏好时直接切换坐标；
+- 用户可以从连接卡进入详细结构；
+- 每个图节点显示标题和最多两行概要；
+- 点击任意图节点可以查看概要、关系、书籍章节和原文；
+- 点击节点能在两步内看到原文；
+- `local-sources` 可用且逐书指纹匹配时，可以按章加载、定位并高亮 `anchorIds`；
+- `local-sources` 不存在时仍显示限长引用，完整章节入口显示“仅本地可用”并禁用；
+- `local-sources` 指纹不匹配时显示明确版本错误，不使用章节 key 或段落序号兜底；
+- 本地来源可用性只在运行时探测并缓存在内存，不写入持久化浏览器状态；
+- 移动端不依赖缩小的完整图谱；
+- E1 页面在编码前具有窄屏线框；Canvas 在窄屏退化为书籍轨道和关系卡；
+- 节点详情使用同一个方向可配置 Overlay：桌面为右侧 Drawer，移动端为底部全屏 sheet，共享
+  焦点管理、滚动锁定、关闭行为和内容结构；
+- 网页默认进入 Collection 列表；
+- 全局语言选择器可以在 `zh-CN` 和 `en-US` 间切换；
+- 导航、按钮、关系标签、节点类型、空状态、日期和数量随 UI locale 切换；
+- 切换 UI locale 不改变书名、章节标题、原文引用和已生成知识内容；
+- React 组件中没有硬编码的用户可见中文或英文；
+- 缺失 translation key 时测试失败；
+- i18n 纪律、语义 HTML、键盘操作和 accessible name 随首个组件实现，不作为 UI 完成后的
+  补做任务；
+- 节点卡装饰性 AI 标记不创建额外 tab stop，卡片整体 accessible name 包含标题来源、类型、
+  provenance 和书籍；
+- UI 不调用 LLM；
+- UI 不显示 AI 候选、置信度、评分或 `passed/failed` 状态；
+- UI 允许显示不含评分的 `sourceMaintenanceStatus`，诚实说明因来源变化被隔离的内容；
+- Collection Skill 页面可以浏览 `SKILL.md`、`knowledge-map.md`、`glossary.md`、`patterns.md`、`cheatsheet.md`、模块和来源；
+- “展示知识图谱”只打开 `/collections`，不自动选择 Collection 或知识展示；
+- 打开列表后的所有导航由用户在静态 UI 中完成。
+
+### Pipeline
+
+- 相同 source SHA-256 与 parser fingerprint 重复解析时，`chapters.json`、
+  `paragraphs.jsonl` 和 `anchors.json` 逐字节一致；
+- parser fingerprint 包含代码版本、anchor schema、normalization 配置、解析后端和相关依赖版本；
+- Anchor Resolver fingerprint 包含算法版本、归一化版本、相似度算法或模型、命中阈值、
+  并列容差和候选范围；
+- `analyze` 确定性输出 `sourceGranularity`、`traceabilityStatus` 和不合格原因；
+- V1 拒绝把非 paragraph 粒度或非 ready 的书加入 Collection；
+- Parser 完整处理两本样书的全部可用章节和段落，Agent 只策展代表性知识切片；
+- Demo 数据满足“解析覆盖完整、知识覆盖有限、切片内 schema 与来源合同完整”；
+- P0-A 的最小 synthetic fixture 至少包含 2 个节点、1 条边和 1 个来源，并通过
+  `fixture → schema validation → minimal Compiler → dist/local-sources projection`；
+- synthetic fixture 位于 `fixtures/ui/`，带 `dataOrigin=synthetic_fixture`，不进入正式
+  `curation/` 或 Demo 构建；
+- 正式 Demo 构建拒绝 synthetic fixture；
+- `build` 接受包含 1–N 本书的目录；
+- `analyze` 只生成 Book Package 和解析报告，不产生 Agent 策展成本；
+- `update` 可以通过 UUID 或 route key 定位 Collection；
+- 新增、修改、重命名、删除和未变化文件分类正确；
+- 原书未变但 Parser、配置或 schema 变化时触发重建；
+- 删除书籍需要用户确认；
+- Parser 输出稳定章节和段落锚点；
+- anchorId 由 `spineHref + textHash + occurrenceIndexAmongSameHash` 确定性生成；
+- 重复文本使用同一 spine document 内的相邻 hash 消歧，split 边界相邻 hash 为 `null`；
+- 序号、block 位置和 DOM path 不作为静默迁移兜底；
+- `SourceSpan` 不保存 `context`，`display` 只包含来源语言章节标题和段落范围渲染参数；
+- Resolver、迁移器和 anchor 查找代码在类型或 lint 层面不能访问 `SourceDisplay`；
+- source label 通过 lock 迁移为 `unchanged | moved | changed | ambiguous | missing`；
+- `quoteHint` 必须是原文连续摘录，并与迁移后的完整 span 交叉校验；
+- Parser、来源锚点和 schema 自动校验通过后才能进入默认数据；
+- Agent 不需要生成 UID；
+- item、relation 和 source key 使用唯一 kebab-case 语义 slug，Compiler 拒绝纯序号 key；
+- `book-map.yaml` 内允许当前书籍短引用；Collection 级引用必须使用
+  `<bookKey>/<localKey>` 或 `collection/<localKey>`；
+- Compiler 拒绝 Collection YAML 中的无 scope 引用、未知 scope、类型不匹配引用和
+  `collection` Book Map group ref；
+- KnowledgeNode ID 由 `bookKey + item key` 或 `collectionId + item key` 生成，不依赖来源、
+  标题、类型或显示顺序；
+- 已发布或 retired 的语义 key 不得复用于其他概念；
+- `identity.lock.json` 能检测 Agent 遗漏 `retiredKeys` 时发生的删除和后续 key 复用；
+- 最终 nodes、edges、Canvas 预设、方法链和 Skill manifest 不包含候选或置信度字段；
+- Compiler 可以检测悬空关系和无效来源；
+- Compiler 拒绝节点 provenance `agent_curated` 或 `ai_summary`；
+- Compiler 拒绝不符合来源范围连续子串规则的 `author_term`；
+- Compiler 拒绝 provenance 不为 `agent_curated` 的跨书边、综合节点边或无书籍端点边；
+- Compiler 拒绝把 `no_reliable_connection` 写入 KnowledgeEdge；
+- Compiler 拒绝跨书 `followed_by` 或 `branches_to`，结构关系只进入书内骨架；
+- 结构关系不出现在跨书连接目录、语义 badge 或具体语义关系聚焦控件中；
+- Compiler 校验 Canvas 分组互斥、引用可解析、节点不重复归组、预设数量和全部节点坐标；
+- Compiler 为每个未进入预设语义分组的节点生成确定性的上下文分组和坐标；
+- `changed`、`ambiguous` 和 `missing` 会隔离完整依赖闭包，不把断开来源的内容写入 UI 或 Skill；
+- 完整全景、所有 required 展示、跨书边和最低可用数量满足门槛后才允许 degraded 发布；
+- 发布门槛失败时保留上一份可用产物；
+- 相同输入、固定 ELK 版本和配置重复编译得到相同节点坐标；
+- 知识 UI 只依赖 `dist/data`，Skill 浏览只依赖 `dist/skills`，来源浏览按需依赖
+  `local-sources`；前端不读取 `compiled/` 或 `curation/`；
+- `dist/` 整目录可安全部署，不包含 Book Package、全文、完整章节或全文搜索索引；
+- `local-sources/` 与 `dist/` 平级，默认被 Git 和部署流程排除；
+- `local-sources` 使用按章 JSON，不把整本 `paragraphs.jsonl` 交给浏览器；
+- 发布书籍数据与本地书籍索引具有相同的逐书 `localSourceFingerprint`；
+- 指纹由 source hash、Parser fingerprint、Book Package schema、章节索引和段落切片 manifest
+  确定性生成；
+- Agent 从最终选定的 `skillOutputPath` 加载 Collection Skill；
+- UI 从 `dist/skills/<collectionSlug>--<shortId>` 浏览同一 Skill 的只读副本；
+- Skill 生成前已确定用途、名称、输出目录和是否继续；
+- 已存在同名 Skill 时明确选择 `Update / Overwrite / Rename`；
+- Skill 主目录与 UI 浏览副本的文件 hash 一致；
+- UI 与 Skill 中同一关系引用相同来源；
+- UI 和 Skill 对同一 SourceSpan 使用逐字节相同的 canonical portable quote，单条不超过
+  150 graphemes，每书去重总量符合 `portableExcerptPolicy`；
+- Skill references 只保存逻辑来源引用和逐书指纹，不包含本机路径；Resolver 不可用时明确
+  降级而不猜测来源；
+- 生成物安全扫描覆盖本项目实际 Skill 目录、UI JSON、symlink、frontmatter 和越权指令形状；
+- 可执行指导层出现阻断项时不发布；来源引用中的高风险文本被转义并隔离为不可信内容；
+- Gate 1 在正式 UI 开发前完成至少 3 条跨书关联的一次性回源与增量价值验证；
+- 计入 Gate 1 的关系必须由两端原文支持具体关系类型，并说明另一端新增的机制、条件、证据、
+  行动、尺度或反例；
+- Gate 1 至少包含一条 `complementary_combination`、`condition_limits`、`diverges` 或
+  `knowledge_to_action`，并形成至少一条跨书可执行组合；
+- Gate 1 的 Prompt/策展策略实质调整不超过 3 轮；仍失败时先由用户确认替换样书，再决定是否
+  重新审视产品命题；
+- P0-C 只生成策展 YAML 和真实 anchor locks，不生成运行时 Canvas preset、坐标或 UI JSON；
+- P0-D1 生成 nodes、edges、sources、`dist/data`、`local-sources` 和 identity ledger 候选；
+- P0-D2 生成运行时预设、MethodChain 和 ELK 坐标；
+- P0-D3 生成 Skill 双出口并执行隔离、安全扫描和原子发布；
+- `identity.lock.next.json` 只有在 D3 全部检查通过时才提交为权威 `identity.lock.json`；
+- 保留 `curation/` 时，删除 `compiled/`、`dist/` 和 `local-sources/` 后可以完整重建；
+- 删除 `anchors.lock.json` 属于破坏性操作，需要显式确认并重新核对全部来源声明；
+- 删除 `identity.lock.json` 属于破坏性操作，需要显式确认并重新核对全部知识身份。
+
+## 15. 开源归属
+
+EPUB 格式读取、依赖探测、fallback、文本清理和安全检查基础将复制和改造自
+`book-to-skill`；结构感知章节层、段落锚点和 anchor lock 由本项目新建：
+
+```text
+book-to-skill
+Copyright (c) 2025 virgiliojr94
+Licensed under the MIT License
+```
+
+项目必须：
+
+- 保留原 MIT License 全文；
+- 在第三方声明中注明复制和修改的文件；
+- 在相关源文件头部保留简短 attribution；
+- 在 README 中说明解析器来源；
+- 不将 `book-to-skill` 的 Agent skill 生成逻辑误标为本项目原创解析能力。
+
+## 16. 当前产品决策
+
+1. 首版先做两本谈判书，不做通用学科 Demo；
+2. 使用文件而不是数据库；
+3. Parser 在 Agent 工作流内运行，使用 Parser fingerprint 确定性生成章节、段落和
+   anchorId，Anchor Resolver fingerprint 确定性迁移 source label；
+4. Agent 输出轻量 YAML/Markdown，不维护 UID，节点、关系和来源使用稳定语义 key；
+5. Agent 自动识别每本书的内容类型，只有识别不确定或需要安装解析依赖时才询问；
+6. 解析后一次确认书单、Collection/Skill 名称、Skill 路径、用途、成本和是否完整生成；
+7. 综合模式和 `DEPTH=study` 是首版默认值；`build` 强制执行入库资格预检，`analyze` 可以
+   单独运行且不产生 Agent 策展成本；
+8. 当前项目默认 Skill root 是 `.agents/skills/`，`dist/skills` 只保存供 UI 浏览的同内容副本；
+9. 同名 Skill 支持 `Update / Fold-in`、`Overwrite` 和 `Rename`；
+10. 首版支持包含 1–N 本合格 EPUB 的 Collection，每本书都必须达到 paragraph 粒度和
+    `traceabilityStatus=ready`；
+11. 目录更新通过 source manifest、SHA-256、Parser fingerprint 和 Anchor Resolver
+    fingerprint 检测；
+12. 首版不建设人工检查和处理进度页面；
+13. Agent 在对话中汇报进度，并执行来源回读与语义自检；
+14. Compiler 执行来源、锚点迁移、依赖闭包、结构、引用和 schema 校验；
+15. 同一策展真源同时编译稳定 UI JSON 和固定结构的 Collection Skill；
+16. 一个统一探索页承载 KnowledgeCanvas 与 MethodChainView 两种渲染模式；
+17. 网页默认进入 Collection 列表；
+18. Collection 使用不可变 UUID，Agent 提议 `name` 和 `skill_name` 并向用户确认，`slug` 直接使用 `skill_name`；
+19. URL 使用 `<collectionSlug>--<shortId>`；
+20. UI 不调用 LLM；首版自然语言只支持通过 Agent 打开 `/collections`，不直接操作已有视图；
+21. Collection Skill 页面只浏览静态 Skill 文件内容，Agent 使用 hash 一致的实际 Skill；
+22. 结构性校验失败时中止编译；锚点漂移先隔离依赖闭包，再按发布门槛决定 degraded 发布或
+    保留上一份产物；
+23. UI 采用淡绿画布、白色卡片、绿色编号的轻盈知识卡风格；
+24. 后续再用教材验证 Course Profile，而不是现在预建完整 ontology；
+25. 单书 Collection 从列表进入时直接打开单书知识地图，不显示连接导航；
+26. 多书 Collection 暂无关联时在概览显示“暂无关联”，保留已有书籍卡与单书地图入口，不
+    生成独立可视化预设，也不增加“各书还讲了什么”区块；
+27. 候选关系只存在于 Agent 工作目录，最终 UI 和 Skill 不包含候选、评分或验证状态；
+28. UI 使用 `i18next/react-i18next`，首版支持 `zh-CN` 和 `en-US`，界面语言与内容语言分离；
+29. 每个 KnowledgeNode 必须包含短标题和 1–2 句概要，点击后从节点、关系和来源数据组合详情；
+30. 所有 Canvas 预设共享稳定的书籍颜色和编号，画布不重复完整书名；
+31. 多书 Collection 的完整全景、共答聚焦、分层、多视角和局部桥梁均为同一 KnowledgeCanvas
+    底图的预设，不复制底层 KnowledgeNode；
+32. 主题覆盖位于 Collection 概览；方法链保留独立 MethodChainView；
+33. Compiler 在 Node.js 中使用固定 ELK 版本为每个 Canvas 预设生成全量确定性坐标，客户端
+    只执行位置过渡和 `fitView`；
+34. 画布中的书籍、内容来源和关系类型控件统一称为“聚焦”，V1 只淡化而不移除节点或边；
+35. 阶段折叠、局部动态展开、阶段摘要和聚合边属于 P1；
+36. KnowledgeNode provenance 仅允许 `author_explicit`、`author_implied` 和 `ai_synthesis`，
+    KnowledgeEdge provenance 仅允许 `author_explicit` 和 `agent_curated`；
+37. 所有节点概要均为 AI 生成的压缩表达；知识判断来源由 provenance 表达，标题来源由
+    `titleSource` 表达；
+38. AI 综合节点使用中性灰卡片和渲染层 `AI` 标记；`curated_label` 的 AI 命名标记也只存在
+    于渲染层，不污染标题、UI 数据、Skill 或后续搜索索引；
+39. 实线和虚线只区分书内关系与跨书关系，不表示可信度、候选状态或 provenance；
+40. Demo 数据采用“完整解析、代表性策展”：Parser 完整解析两本样书，Agent 只抽取
+    3–5 个主题或问题对应的可追溯知识切片；
+41. 正式 Demo 的 UI JSON 和 Collection Skill 必须由同一策展真源经 Compiler 生成，不由
+    开发者搜索原书后直接手写运行时数据；
+42. synthetic fixture 用于 P0-A 数据合同和 UI 开发，至少包含 2 个节点、1 条边和 1 个来源，
+    独立存放并明确标记，不能进入正式 Demo 构建；
+43. source label 是 Agent 授予的证据声明身份，anchorId 是由当前解析结果确定性生成的地址；
+44. Agent 单向写策展 YAML，Compiler 单向写 `anchors.lock.json` 和 `identity.lock.json`，
+    机器不回写 Agent YAML；
+45. `compiled/`、`dist/` 和 `local-sources/` 完全可重建，`curation/` 必须保留并进入版本控制；
+46. item key、relation key 和 source label 使用 kebab-case 语义 slug，纯序号 key 被拒绝，
+    已发布或 retired key 不得复用于其他概念；
+47. `quoteHint` 是连续原文摘录，用于迁移后的交叉校验，不是 AI 转述；
+48. 来源上下文指纹只用于同一 spine document 内的重复文本消歧，不参与正文变化判定；
+49. V1 只建设 EPUB 结构感知解析层，其他格式达到 paragraph 粒度后再开放 Collection 入库；
+50. UI 禁止候选、置信度和评分，但允许显示不含评分的来源维护状态；
+51. Canvas 预设未归组节点由 Compiler 放入确定性上下文区；Book Map 的书内逻辑分组仍要求
+    完整且唯一；
+52. UI 与 Skill 使用确定性的 `portableExcerptPolicy` 和同一 canonical portable quote；
+    `quoteHint` 不超过 100、单条可携带引文不超过 150 graphemes，每书去重总量不超过正文
+    2% 且不超过 20,000 graphemes，完整章节和 `full-text.md` 不进入发布产物；
+53. 双出口编译后、原子发布前执行分级生成物安全扫描；
+54. P0 按 P0-A、P0-B、P0-C、P0-D1、P0-D2、P0-D3、P0-E1、P0-E2 和 P0-F 实施，依次经过
+    Gate 0、Gate 1、Gate 2a、Gate 2b、Gate 2c、Gate 3a、Gate 3b 和 Gate 4；
+55. 搜索 UI 和 `search-index.json` 属于 P1；可发布索引只含知识与章节元数据，全文索引只能
+    位于 `local-sources/`；
+56. `dist/` 是唯一可发布目录且整目录部署安全；完整原文只进入与其平级、默认 gitignore 的
+    `local-sources/`；
+57. `SourceSpan` 只保存 `anchorIds`、限长 `quote` 和纯渲染 `display`，不保存 `context`；
+58. 发布数据和本地来源使用逐书 `localSourceFingerprint` 配对，不匹配时禁止原文定位；
+59. 本地来源可用性在浏览器运行时探测，只缓存在内存；
+60. P0-C 只生成真实策展 YAML 和 anchor locks；D1 生成基础知识数据与 identity ledger 候选，
+    D2 生成运行时预设和坐标，D3 生成 Skill 并原子提交账本与三出口；
+61. Gate 1 不只检查回源，还检查具体关系类型和非冗余增量价值，并要求至少一条跨书可执行组合；
+62. i18n 与 a11y 从 P0-E1 第一个组件开始执行，`en-US` 文案和窄屏退化方案仍属于 P0；
+63. Gate 1 的 Prompt/策展策略调整最多 3 轮，仍失败时必须经用户确认换书，换书后仍失败则
+    重新审视产品命题；
+64. 跨书 KnowledgeEdge explanation 必须说明新增理解，不只复述端点或声明相关；
+65. identity ledger 在 D1 只生成候选，D3 全部检查通过后才原子提交；
+66. 节点详情使用同一个可配置 Overlay，桌面为右侧 Drawer，移动端为底部全屏 sheet；
+67. KnowledgeEdge type 分为 14 个语义关系和 `followed_by / branches_to` 两个书内结构关系，
+    `no_reliable_connection` 是独立 Collection 状态；
+68. 单书 Book Map 内部允许短 key；所有 Collection 级引用强制使用
+    `<bookKey>/<localKey>` 或 `collection/<localKey>`，`collection` 是保留 scope。
+69. 引文预算、grapheme 计数、Node.js/ICU 版本和去重算法进入 Compiler/publication
+    fingerprint，不进入 Parser fingerprint，修改发布引文策略不得改变 Book Package 或
+    anchorId；
+70. Skill references 不保存 `localPath`；完整来源通过
+    `resolve --collection <collectionId> --source <sourceKey>` 在可发现原项目的环境中读取；
+71. 远程策展只发送当前任务所需的最少原文并在生成确认中披露，本地模式不产生远程模型请求；
+72. `encryption.xml` 不等于正文 DRM；Parser 必须区分标准字体混淆与受保护正文，产品不提供
+    任何规避访问控制的能力。
