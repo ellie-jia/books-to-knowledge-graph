@@ -1,0 +1,12 @@
+{
+  "page": {
+    "collectionList": "Collections",
+    "overview": "Overview",
+    "book": "Book Map",
+    "graph": "Knowledge Canvas",
+    "connections": "Connections",
+    "explore": "Explore",
+    "skill": "Collection Skill",
+    "sources": "Sources"
+  }
+}

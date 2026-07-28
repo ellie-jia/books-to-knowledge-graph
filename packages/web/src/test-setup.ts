@@ -1,0 +1,27 @@
+import "@testing-library/jest-dom/vitest";
+import type { AxeResults } from "axe-core";
+import * as vitestAxeMatchers from "vitest-axe/matchers";
+import { cleanup } from "@testing-library/react";
+import { afterEach, expect } from "vitest";
+
+/**
+ * vitest-axe@0.1.0 的 dist/matchers.d.ts 把 toHaveNoViolations 错误标注成了
+ * type-only 导出（dist/matchers.js 里的运行时实现其实是个真正的函数），具名 import
+ * 在 verbatimModuleSyntax 下会被拒绝，这里用命名空间导入 + 局部类型断言取运行时值。
+ * 同时 vitest-axe 自带的 "vitest-axe/extend-expect" 运行时是空文件（另一个上游打包
+ * 问题），所以改为在这里手动 expect.extend；对应的 `.toHaveNoViolations()` 类型
+ * 通过 a11y.test.tsx 调用处的局部断言获得，没有走全局 `declare module` 扩展——
+ * 在本仓库的 tsconfig（bundler 解析 + verbatimModuleSyntax）下，`declare module
+ * "vitest"` / `"@vitest/expect"` 会整体顶掉这两个包真正的类型导出，而不是与之合并
+ * （经验证会导致 describe/expect/it 全部"找不到导出"），全局扩展的风险比局部断言更大。
+ */
+type ToHaveNoViolations = (results: AxeResults) => { pass: boolean; message: () => string };
+const { toHaveNoViolations } = vitestAxeMatchers as unknown as {
+  toHaveNoViolations: ToHaveNoViolations;
+};
+expect.extend({ toHaveNoViolations });
+
+// vitest.workspace.ts 没有开启 test.globals，React Testing Library 侦测不到全局
+// afterEach，不会自动在每个测试后卸载已渲染的组件；不显式清理会导致同一 testId
+// 在下一个测试里被判定为“找到多个元素”。
+afterEach(cleanup);

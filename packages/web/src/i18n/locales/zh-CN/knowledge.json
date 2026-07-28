@@ -1,0 +1,17 @@
+{
+  "provenance": { "authorExplicit": "作者观点", "authorImplied": "原文推断", "aiSynthesis": "AI 综合" },
+  "nodeType": {
+    "question": "问题", "claim": "观点", "principle": "原理", "method": "方法", "step": "步骤",
+    "condition": "适用条件", "case": "案例", "limitation": "限制", "objection": "反对意见",
+    "open_question": "未解决问题"
+  },
+  "mark": { "aiNamed": "AI", "aiSynthesis": "AI" },
+  "nodeCard": {
+    "accessibleName": "{{title}}。{{titleSourceNote}}{{nodeType}}，{{provenance}}，来自{{book}}{{bookIndexNote}}",
+    "accessibleNameSynthesis": "{{title}}。{{titleSourceNote}}{{nodeType}}，{{provenance}}，综合自多本书",
+    "aiNamed": "AI 命名，本书未直接使用此名称。",
+    "bookIndexNote": "，第 {{index}} 本",
+    "bookIndexLabel": "第 {{index}} 本"
+  },
+  "source": { "paragraphRange": "段落 {{start}}–{{end}}", "localOnly": "仅本地可用" }
+}

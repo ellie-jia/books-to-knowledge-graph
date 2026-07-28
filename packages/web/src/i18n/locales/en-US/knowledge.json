@@ -1,0 +1,17 @@
+{
+  "provenance": { "authorExplicit": "Author", "authorImplied": "Inferred", "aiSynthesis": "Synthesis" },
+  "nodeType": {
+    "question": "Question", "claim": "Claim", "principle": "Principle", "method": "Method",
+    "step": "Step", "condition": "Condition", "case": "Case", "limitation": "Limitation",
+    "objection": "Objection", "open_question": "Open question"
+  },
+  "mark": { "aiNamed": "AI", "aiSynthesis": "AI" },
+  "nodeCard": {
+    "accessibleName": "{{title}}. {{titleSourceNote}}{{nodeType}}, {{provenance}}, from {{book}}{{bookIndexNote}}",
+    "accessibleNameSynthesis": "{{title}}. {{titleSourceNote}}{{nodeType}}, {{provenance}}, synthesised across books",
+    "aiNamed": "AI-generated name; not used verbatim in this book. ",
+    "bookIndexNote": ", book {{index}}",
+    "bookIndexLabel": "Book {{index}}"
+  },
+  "source": { "paragraphRange": "Paragraphs {{start}}–{{end}}", "localOnly": "Local only" }
+}
