@@ -1,10 +1,26 @@
+# BEGIN books-to-knowledge-graph local sources
+# 本地专属：含实质原文，不进版本控制。见 copyright-and-source-boundaries.md §7.1
+/data/
+/.work/
+/compiled/
+/local-sources/
+# END books-to-knowledge-graph local sources
+
+# dist/ 完全可重建；是否入库由项目策略决定，此处默认忽略
+dist/
+
+# 依赖与构建缓存
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.tsbuildinfo
+*.egg-info/
+
+# 系统文件
 .DS_Store
 
-data/
-compiled/
-dist/
-.work/
-
-.agents/skills/**/references/
 .claude
 .cursor

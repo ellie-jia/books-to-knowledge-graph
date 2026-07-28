@@ -1,0 +1,31 @@
+{
+  "name": "books-to-knowledge-graph",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b packages/schema packages/compiler && tsc -p packages/web/tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "build": "npm run build --workspace @bkg/web"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.10.0",
+    "eslint": "^10.8.0",
+    "eslint-plugin-i18next": "^6.1.5",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.65.0",
+    "vitest": "^2.1.0"
+  },
+  "dependencies": {
+    "zod": "^3.24.0"
+  }
+}
