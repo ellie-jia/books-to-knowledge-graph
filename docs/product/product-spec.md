@@ -2760,10 +2760,16 @@ Parser 必须区分：
 
 - 无加密声明且正文可读：正常解析；
 - 仅标准字体混淆且正文可读：正常解析正文；
-- spine 正文被加密：标记
-  `traceabilityStatus=unsupported_protected_content` 并中止该书；
+- spine 正文被加密：标记 `traceabilityStatus=unsupported`，在本地 `parse-report.json` 写入
+  `unsupportedReason=protected_content`，并中止该书；
 - 未知加密算法或受保护资源导致正文边界不可读：同样标记 unsupported 并中止；
 - 元数据异常但正文可读：写入诊断报告，不擅自作出 DRM 法律判断。
+
+判定「仅标准字体混淆」时，必须逐条解析 `EncryptedData`，把算法与它保护的
+`CipherReference URI` 配对，并**正面确认目标确实是字体**（受控字体扩展名或 manifest
+中声明的字体 media type）。只确认"不在 spine 里"不够——那样图片等资源顶着字体算法也能
+通过，于是我们声称"只混淆了字体"，却从未验证过这一点。已知字体算法指向 spine 正文或
+任何非字体资源，都说明声明本身不可信，一律按受保护正文处理。
 
 错误信息只说明当前文件的受保护正文不受支持，不提供解除保护工具、步骤或变通方法。
 
@@ -2785,6 +2791,11 @@ parser code version
 - `paragraphs.jsonl`；
 - `anchors.json`。
 
+读取 EPUB 内的 XML 与内容文档时按 BOM 与 XML 声明选择编码，只接受 EPUB 3 允许的 UTF-8 与
+UTF-16；其他声明一律拒绝而不是猜测，解码失败也不得用 `errors="replace"` 兜底——猜错或用
+`U+FFFD` 顶替都会产出一份看似 `ready` 实则损坏的来源，宁可让这本书解析失败。Parser 输出
+一律 UTF-8。
+
 为保证 byte-identical：
 
 - 使用固定 UTF-8、LF 和 Unicode normalization；
@@ -2799,16 +2810,21 @@ parser code version
 ```text
 resolver algorithm version
 + resolver normalization version
-+ similarity metric or model version
-+ changed candidate threshold
-+ tie epsilon
-+ candidate search scope
++ candidate ordering and truncation rule version
++ max reported candidates
++ unicode data version
 ```
 
 `anchorResolverFingerprint` 必须写入 source manifest 和 `anchors.lock.json`。任何一项变化都
-触发重新迁移并生成可审查的 lock diff；阈值和并列判定不能是运行时隐式默认值。Parser
-fingerprint 决定当前 Book Package 是否可重复生成，Resolver fingerprint 决定 source label
-如何可重复地迁移到当前地址。
+触发重新迁移并生成可审查的 lock diff。Parser fingerprint 决定当前 Book Package 是否可重复
+生成，Resolver fingerprint 决定 source label 如何可重复地迁移到当前地址。
+
+V1 的迁移**不做语义相似度判断**，因此指纹中没有相似度度量、候选阈值和并列容差（见下方
+「迁移顺序」）。将来引入相似度时，这些配置连同它所依赖的运行时版本一并进入指纹。
+
+Unicode 数据版本必须入指纹：匹配用规范化使用 NFKC，结果随 Unicode 数据版本变化。运行时
+版本只取到 minor——当前算法只用 hashing 与集合运算，没有版本敏感的标准库行为，取到 patch
+会让每次补丁升级都产生无意义 lock diff。
 
 ### 段落地址
 
@@ -2830,17 +2846,38 @@ hash(spineHref, normalizedTextHash, occurrenceIndexAmongSameHash)
   "anchorId": "pa_a81f",
   "spineHref": "text/part0004_split_000.html",
   "fragment": null,
-  "textHash": "sha256:...",
+  "textHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "occurrenceIndexAmongSameHash": 0,
   "previousHash": null,
-  "nextHash": "sha256:...",
-  "chapterKey": "deadlock-strategies",
+  "nextHash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "chapterKey": "ch07",
   "paragraphOrder": 42
 }
 ```
 
 `previousHash` 和 `nextHash` 只用于同文候选消歧，不参与正文是否变化的判定。上下文限定在同一
 spine document；Calibre split 边界或文档首尾没有相邻段落时明确写 `null`。
+
+#### chapterKey 合同
+
+```text
+chapterKey = "ch" + order，至少两位补零
+示例：ch01、ch07、ch99、ch100
+Schema：^ch[0-9]{2,}$
+```
+
+`chapterKey` 是**按当前章节归一化顺序确定性生成的导航键**，不是跨 Parser 版本保持稳定的内容
+身份，也不是显示顺序本身——显示顺序由 `order` 表示，段落身份只由 `anchorId` 承担。
+
+- 章节归一化规则变化时 `chapterKey` 允许改变；旧章节路径由 `localSourceFingerprint`
+  阻止被误用（§8.7 逐书版本配对）；
+- anchor lock 通过 `anchorId` 迁移，不依赖 `chapterKey`；
+- 不使用中文标题 slug：需要音译依赖，且无法保证唯一；
+- 固定形态同时收窄了注入面——`chapterKey` 会被拼进
+  `local-sources/books/<bookKey>/chapters/<chapterKey>.json`。
+
+`chapterKeySchema` 在 `packages/schema/src/primitives.ts` 统一定义，Book Package、
+SourceSpan、local-source 与 Skill reference 一律引用它，不各自写 `z.string().min(1)`。
 
 ### Source label 与 anchor lock
 
@@ -2852,18 +2889,76 @@ curation/books/advantage/
 └── anchors.lock.json
 ```
 
+lock 必须**自足**：`anchorId = hash(spineHref, textHash, occurrenceIndex)` 是单向的，无法
+反推 textHash；而 `compiled/` 可删除重建，parser fingerprint 变化后旧 Book Package 更是无法
+重建。因此旧内容指纹必须存在 lock 里。
+
+lock 把「最后确认的锚定」与「本次迁移尝试」分开：
+
 ```json
 {
   "deadlock-peripheral-issues": {
-    "resolvedAnchorIds": ["pa_a81f", "pa_b23c", "pa_c99d"],
-    "resolvedDisplayRange": "advantage/ch07/p045-p047",
-    "status": "moved",
-    "sourceSha256": "a81f...",
-    "parserFingerprint": "parser_4e91c2",
-    "anchorResolverFingerprint": "resolver_b812d0"
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_a81f",
+          "textHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "previousHash": null,
+          "nextHash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "anchorId": "pa_b23c",
+          "textHash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "previousHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "nextHash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "sourceSha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "parserFingerprint": "parser_old"
+    },
+    "migration": {
+      "status": "changed",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_a81f",
+          "status": "unchanged",
+          "candidateAnchorIds": ["pa_a81f"],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        },
+        {
+          "anchorId": "pa_b23c",
+          "status": "changed",
+          "candidateAnchorIds": ["pa_new"],
+          "candidateBasis": "between_surviving_neighbours",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "parserFingerprint": "parser_new",
+      "anchorResolverFingerprint": "resolver_b812d0"
+    }
   }
 }
 ```
+
+- `unchanged` / `moved`：内容按 hash 精确命中、无歧义，**自动提升**为新的 `confirmed`；
+- `changed` / `ambiguous` / `missing`：`confirmed` **原样保留**，候选只写进 `migration`，由
+  Agent 回读确认后才提升。清空已确认锚定会让 lock 丢掉唯一的迁移依据，下次运行既无法重试
+  也解释不了候选来源；
+- `confirmed.anchors` 使用对象数组而非多个平行数组，字段天然对齐；
+- 一个 source span 的 `confirmed.anchors` 必须位于同一逻辑章节，并按 Book Package 顺序构成
+  连续范围；逻辑章节跨 Calibre split 时允许跨 spine document，但不能跳段、倒序或跨章节；
+- **迁移结果逐 anchor 记录**。一个 span 可能三段中两段 `unchanged`、一段 `changed`；把候选
+  平铺到 span 级会同时产生三个候选，与「`changed` 恰好一个候选」自相矛盾。`anchorOutcomes[]`
+  让「恰好一个候选」这条约束落在单个 anchor 上，也保留了每个 anchor 各自的推断依据；
+- `migration.status` 是 span 级**聚合**，等于全部 `anchorOutcomes` 中最严重的那个；
+- `anchorOutcomes` 与 `confirmed.anchors` **条数必须一致、顺序一一对应**。
+  `anchorOutcomes[].anchorId` 记录的是**迁移前**的地址：隔离状态下 `confirmed` 未被提升，
+  两者的 `anchorId` 必须逐一相等；`unchanged` / `moved` 已提升为新地址，此时只约束条数与顺序；
+- `candidatesTruncated` 只影响诊断输出，**绝不改变 `status`**，也不参与 `quoteHint` 交叉
+  校验与提升——校验必须使用完整候选集，否则一个超过报告上限的有效来源会被误降为
+  `ambiguous`。
 
 `book-map.yaml` 由 Agent 单向写入，Compiler 永不回写。当前位置和迁移状态只写
 `anchors.lock.json`。`compiled/anchors.json` 是当前地址目录，可以确定性重建；
@@ -2879,9 +2974,19 @@ curation/books/advantage/
 
 2. textHash 在当前书中有多个候选
    → 使用同一 spine document 内的 previousHash / nextHash 消歧
+   → 并列一律 ambiguous，不按段落顺序或 anchorId 挑选
 
 3. textHash 无命中
-   → 进入相似度候选，标记 changed
+   → 在幸存邻居之间寻找旧位置上的替代候选
+     窗口必须落在同一 spine document 内，且只取**最近邻**配对：
+     previousHash 原本紧邻其前、nextHash 原本紧邻其后，跨越另一份邻居副本的
+     "窗口"不可能是原来的邻域，两两配对会把幸存邻居自己也算成候选
+     · 间隙 0 段 → missing
+     · 间隙 1 段 → changed，该段为唯一候选
+     · 间隙 >1 段 → ambiguous，全部列为候选
+     · 邻居重复出现导致多个最近邻窗口 → ambiguous，合并全部候选
+     · 两侧邻居分处不同 spine document → 不成窗口，退回单侧规则
+     · 只有单侧邻居幸存 → ambiguous 并给出候选：无法区分"被改写"与"被删除后新插入"
 
 4. 多个候选无法消歧
    → ambiguous
@@ -2890,9 +2995,20 @@ curation/books/advantage/
    → missing
 ```
 
+V1 的第 3 步**不做语义相似度判断**。它不推断"新旧文本语义相似"，只确定性地回答"旧位置
+现在是什么"。因此：
+
+> `changed` 表示**存在唯一、可解释的待核对候选**，不表示系统确认正文语义保持不变。
+
+相似度度量需要旧正文，而把它存进 lock 会占用可携带引文预算（`curation/` 参与去重总量
+计量）；`changed` 本来就必然隔离并交给 Agent 回读，不值得为一个候选提示付出这个代价。
+相似度候选、阈值和并列容差留待 P1，届时可用真实样本校准。
+
 迁移结果为 `unchanged | moved | changed | ambiguous | missing`。当 hash 判定可以迁移时，
 Compiler 还必须把规范化后的 `quoteHint` 与完整 resolved span 交叉校验；`quoteHint` 不在 span
-中时降级为 `ambiguous`，不得静默通过。
+中时降级为 `ambiguous`，不得静默通过。自动提升前还必须重新校验 resolved span 仍然同章、
+顺序正确且连续；任一条件不成立时以 `span_structure_mismatch` 记录为 `ambiguous`，保留旧
+`confirmed` 并交给 Agent 回读。
 
 ### 来源粒度与入库资格
 
@@ -2915,9 +3031,9 @@ V1 的 `ready` 当且仅当：
 - 段落总数和正文字符数通过显式配置的最低门槛，避免只提取到目录或封面；
 - 没有会导致正文或来源边界不可信的解析错误。
 
-覆盖率阈值、最低段落数和最低字符数必须写入 parser config 并进入 parser fingerprint；相似度
-候选阈值、并列容差和候选范围必须进入 Anchor Resolver config 与 fingerprint，不允许由 Agent
-主观判断。未达到 `ready` 的书不能在 V1 加入 Collection 或参与知识策展。
+覆盖率阈值、最低段落数和最低字符数必须写入 parser config 并进入 parser fingerprint；候选
+排序与截断规则以及最大报告候选数必须进入 Anchor Resolver config 与 fingerprint，不允许由
+Agent 主观判断。未达到 `ready` 的书不能在 V1 加入 Collection 或参与知识策展。
 
 ### 自动解析报告
 
@@ -4144,8 +4260,16 @@ Gate 4 通过标准：新增、修改、重命名、删除和未变化书籍均�
 - 相同 source SHA-256 与 parser fingerprint 重复解析时，`chapters.json`、
   `paragraphs.jsonl` 和 `anchors.json` 逐字节一致；
 - parser fingerprint 包含代码版本、anchor schema、normalization 配置、解析后端和相关依赖版本；
-- Anchor Resolver fingerprint 包含算法版本、归一化版本、相似度算法或模型、命中阈值、
-  并列容差和候选范围；
+- Anchor Resolver fingerprint 包含算法版本、归一化版本、候选排序与截断规则版本、
+  最大报告候选数和 Unicode 数据版本；
+- `anchors.lock.json` 分离 `confirmed` 与 `migration`；`changed / ambiguous / missing` 时
+  `confirmed` 保持不变，候选只写入 `migration`；
+- `migration.anchorOutcomes[]` 逐 anchor 记录状态、候选与推断依据，`migration.status` 是其中
+  最严重的一个；诊断截断不参与交叉校验与提升；
+- `anchors.lock.json` 使用同目录临时文件加原子替换写入，中断不会留下损坏的 lock；
+- 首次建立 lock 与后续迁移使用同一套 `quoteHint` 交叉校验，错误或空引文不能成为
+  `confirmed`；
+- 新增的 source label 在迁移时直接建立首个 `confirmed`，不会因为只遍历旧 lock 而丢失；
 - `analyze` 确定性输出 `sourceGranularity`、`traceabilityStatus` 和不合格原因；
 - V1 拒绝把非 paragraph 粒度或非 ready 的书加入 Collection；
 - Parser 完整处理两本样书的全部可用章节和段落，Agent 只策展代表性知识切片；
