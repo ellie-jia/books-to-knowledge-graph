@@ -1,18 +1,73 @@
 {
   "deadlock-peripheral-issues": {
-    "resolvedAnchorIds": ["pa_alpha01", "pa_alpha02"],
-    "resolvedDisplayRange": "fixture-alpha/ch01/p001-p002",
-    "status": "unchanged",
-    "sourceSha256": "sha256:aaaa1111",
-    "parserFingerprint": "parser_fixture0",
-    "anchorResolverFingerprint": "resolver_fixture0"
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_alpha01",
+          "textHash": "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "previousHash": null,
+          "nextHash": "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+        },
+        {
+          "anchorId": "pa_alpha02",
+          "textHash": "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+          "previousHash": "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "nextHash": null
+        }
+      ],
+      "sourceSha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_alpha01",
+          "status": "unchanged",
+          "candidateAnchorIds": ["pa_alpha01"],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        },
+        {
+          "anchorId": "pa_alpha02",
+          "status": "unchanged",
+          "candidateAnchorIds": ["pa_alpha02"],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
   },
   "return-to-core-issue": {
-    "resolvedAnchorIds": ["pa_alpha03"],
-    "resolvedDisplayRange": "fixture-alpha/ch01/p003-p003",
-    "status": "unchanged",
-    "sourceSha256": "sha256:aaaa1111",
-    "parserFingerprint": "parser_fixture0",
-    "anchorResolverFingerprint": "resolver_fixture0"
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_alpha03",
+          "textHash": "sha256:a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+          "previousHash": "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+          "nextHash": null
+        }
+      ],
+      "sourceSha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_alpha03",
+          "status": "unchanged",
+          "candidateAnchorIds": ["pa_alpha03"],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
   }
 }

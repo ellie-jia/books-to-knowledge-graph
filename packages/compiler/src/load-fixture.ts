@@ -36,7 +36,11 @@ export type LoadedFixture = {
   readonly collection: CollectionCuration;
   readonly books: readonly LoadedBook[];
   readonly connections: ReturnType<typeof connectionsSchema.parse>;
+  /** P0-D1 用它计算依赖闭包；P0-B 不把维护状态伪装成结构错误。 */
+  readonly isolatedSourceRefs: readonly string[];
 };
+
+const ISOLATED_MIGRATION_STATUSES = new Set(["changed", "ambiguous", "missing"]);
 
 async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8"));
@@ -97,8 +101,8 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
 
   for (const book of books) {
     validateBookPackageConsistency(book);
-    assertLockCoversSources(book);
   }
+  const isolatedSourceRefs = books.flatMap(inspectLockSources).sort();
 
   const collectionDir = join(root, CURATION_COLLECTIONS_DIR, marker.routeKey);
   const collection = collectionCurationSchema.parse(
@@ -117,25 +121,32 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
     collection,
     books,
     connections,
+    isolatedSourceRefs,
   };
 }
 
-/** 每个 source label 都必须在 lock 中解析到当前书籍存在的 anchorId。 */
-function assertLockCoversSources(book: LoadedBook): void {
+/** 校验可用来源，并返回需要依赖隔离的 scoped source ref。 */
+function inspectLockSources(book: LoadedBook): string[] {
   const knownAnchors = new Set(book.anchors.anchors.map((anchor) => anchor.anchorId));
+  const isolated: string[] = [];
   for (const label of Object.keys(book.bookMap.sources)) {
     const entry = book.anchorsLock[label];
     if (!entry) {
       throw new Error(`${book.manifest.bookKey}：source label ${label} 在 anchors.lock.json 中缺失`);
     }
-    for (const anchorId of entry.resolvedAnchorIds) {
-      if (!knownAnchors.has(anchorId)) {
+    if (ISOLATED_MIGRATION_STATUSES.has(entry.migration.status)) {
+      isolated.push(`${book.manifest.bookKey}/${label}`);
+      continue;
+    }
+    for (const anchor of entry.confirmed.anchors) {
+      if (!knownAnchors.has(anchor.anchorId)) {
         throw new Error(
-          `${book.manifest.bookKey}：source label ${label} 解析到不存在的 anchorId ${anchorId}`,
+          `${book.manifest.bookKey}：source label ${label} 解析到不存在的 anchorId ${anchor.anchorId}`,
         );
       }
     }
   }
+  return isolated;
 }
 
 /**

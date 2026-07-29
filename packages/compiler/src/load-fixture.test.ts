@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
+import { DependencyIsolationRequiredError, buildDistData } from "./emit-dist-data.js";
 import { loadFixture } from "./load-fixture.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, LOCAL_SOURCES_DIR } from "./paths.js";
 
@@ -160,5 +161,29 @@ describe("loadFixture", () => {
     );
 
     await expect(loadFixture(root)).rejects.toThrow(/fixture-alpha/);
+  });
+
+  it("reports an isolated source without classifying it as a structural load error", async () => {
+    const root = await copyFixtureToTemp();
+    const lockPath = join(root, "curation/books/fixture-alpha/anchors.lock.json");
+    const lock = JSON.parse(await readFile(lockPath, "utf8"));
+    const entry = lock["deadlock-peripheral-issues"];
+    entry.migration.status = "changed";
+    entry.migration.anchorOutcomes = entry.confirmed.anchors.map(
+      (anchor: { anchorId: string }) => ({
+        anchorId: anchor.anchorId,
+        status: "changed",
+        candidateAnchorIds: ["pa_alphanew"],
+        candidateBasis: "between_surviving_neighbours",
+        candidatesTruncated: false,
+      }),
+    );
+    await writeFile(lockPath, JSON.stringify(lock, null, 2));
+
+    const fixture = await loadFixture(root);
+    expect(fixture.isolatedSourceRefs).toEqual([
+      "fixture-alpha/deadlock-peripheral-issues",
+    ]);
+    expect(() => buildDistData(fixture)).toThrow(DependencyIsolationRequiredError);
   });
 });

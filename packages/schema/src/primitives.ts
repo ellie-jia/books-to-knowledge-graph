@@ -3,6 +3,9 @@ import { z } from "zod";
 const ORDINAL_KEY = /^[A-Z]?\d+$/;
 const KEBAB_SEMANTIC_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
+/** 带算法前缀的完整 SHA-256，不接受缩短占位值。 */
+export const sha256Schema = z.string().regex(/^sha256:[a-f0-9]{64}$/);
+
 /** 语义 key：拒绝纯序号，要求 kebab-case。见规格 §7.2。 */
 export const semanticKeySchema = z
   .string()

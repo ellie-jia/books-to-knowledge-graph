@@ -1,18 +1,73 @@
 {
   "position-vs-interest": {
-    "resolvedAnchorIds": ["pa_beta01", "pa_beta02"],
-    "resolvedDisplayRange": "fixture-beta/ch01/p001-p002",
-    "status": "unchanged",
-    "sourceSha256": "sha256:bbbb2222",
-    "parserFingerprint": "parser_fixture0",
-    "anchorResolverFingerprint": "resolver_fixture0"
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_beta01",
+          "textHash": "sha256:b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "previousHash": null,
+          "nextHash": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        },
+        {
+          "anchorId": "pa_beta02",
+          "textHash": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "previousHash": "sha256:b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "nextHash": null
+        }
+      ],
+      "sourceSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_beta01",
+          "status": "unchanged",
+          "candidateAnchorIds": ["pa_beta01"],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        },
+        {
+          "anchorId": "pa_beta02",
+          "status": "unchanged",
+          "candidateAnchorIds": ["pa_beta02"],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
   },
   "verify-reframing": {
-    "resolvedAnchorIds": ["pa_beta03"],
-    "resolvedDisplayRange": "fixture-beta/ch01/p003-p003",
-    "status": "unchanged",
-    "sourceSha256": "sha256:bbbb2222",
-    "parserFingerprint": "parser_fixture0",
-    "anchorResolverFingerprint": "resolver_fixture0"
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_beta03",
+          "textHash": "sha256:b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+          "previousHash": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "nextHash": null
+        }
+      ],
+      "sourceSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_beta03",
+          "status": "unchanged",
+          "candidateAnchorIds": ["pa_beta03"],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
   }
 }

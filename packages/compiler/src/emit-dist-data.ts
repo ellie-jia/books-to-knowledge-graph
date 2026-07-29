@@ -32,9 +32,8 @@ export type BuildOptions = {
 };
 
 /**
- * 定位一律走 `anchors.lock.json` 的 resolvedAnchorIds，不做标题匹配、不读 rangeHint、
- * 不用段落序号兜底。P0-A 的 lock 由 fixture 直接提供；P0-B 起由 anchor resolver 生成并
- * 支持 unchanged/moved/changed/ambiguous/missing 迁移。消费端代码不变。
+ * 定位一律走 `anchors.lock.json` 的 `confirmed.anchors`，不做标题匹配、不读 rangeHint、
+ * 不用段落序号兜底。P0-D1 的依赖隔离完成前，含隔离来源的 fixture 不会进入本函数。
  */
 function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
   const paragraphByAnchor = new Map(book.paragraphs.map((p) => [p.anchorId, p]));
@@ -48,7 +47,9 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
   return Object.entries(book.bookMap.sources)
     .sort(([left], [right]) => (left < right ? -1 : 1))
     .map(([label]) => {
-      const anchorIds = book.anchorsLock[label]!.resolvedAnchorIds;
+      const anchorIds = book.anchorsLock[label]!.confirmed.anchors.map(
+        (anchor) => anchor.anchorId,
+      );
       const chapters = new Set(anchorIds.map((id) => chapterByAnchor.get(id)?.chapterKey));
       if (chapters.size !== 1) {
         throw new Error(`source label ${label} 的锚点跨越多个章节，V1 不支持跨章来源范围`);
@@ -72,7 +73,17 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
     });
 }
 
+export class DependencyIsolationRequiredError extends Error {
+  constructor(readonly sourceRefs: readonly string[]) {
+    super(`存在 ${sourceRefs.length} 个待隔离来源；需要 P0-D1 计算依赖闭包后才能生成 dist`);
+    this.name = "DependencyIsolationRequiredError";
+  }
+}
+
 export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}): DistData {
+  if (fixture.isolatedSourceRefs.length > 0) {
+    throw new DependencyIsolationRequiredError(fixture.isolatedSourceRefs);
+  }
   const policy = portableExcerptPolicySchema.parse({
     ...DEFAULT_PORTABLE_EXCERPT_POLICY,
     ...options.portableExcerptPolicy,
