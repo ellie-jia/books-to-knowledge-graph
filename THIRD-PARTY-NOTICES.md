@@ -18,7 +18,7 @@ MIT License 全文见 `licenses/book-to-skill-LICENSE.md`。
 
 | 本项目文件 | 来源文件 | 改造说明 |
 |---|---|---|
-| _(P0-B 填写)_ | | |
+| `parser/books_to_kg/vendor/sanitize.py` | `book_to_skill/sanitize.py` | 仅迁移包路径，无行为改动 |
 
 ## 书籍来源
 
