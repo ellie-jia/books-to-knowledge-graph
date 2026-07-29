@@ -79,6 +79,23 @@ export const anchorMigrationStatusSchema = z.enum([
   "missing",
 ]);
 
+/**
+ * 章节导航键：`"ch" + order`，至少两位补零（ch01、ch07、ch99、ch100）。
+ *
+ * 它是**按当前章节归一化顺序确定性生成的导航地址**，不是跨 Parser 版本稳定的内容身份，
+ * 也不是显示顺序本身——显示顺序由 `order` 表示，段落身份只由 `anchorId` 承担。
+ * 章节归一化规则变化时 `chapterKey` 允许改变，由 `localSourceFingerprint` 阻止旧章节路径
+ * 被误用；anchor lock 通过 `anchorId` 迁移，不依赖 `chapterKey`。
+ *
+ * 收紧到固定形态还有一个作用：`chapterKey` 会被拼进
+ * `local-sources/books/<bookKey>/chapters/<chapterKey>.json`，宽松的字符串会给路径注入
+ * 留出空间。
+ */
+export const chapterKeySchema = z
+  .string()
+  .regex(/^ch[0-9]{2,}$/, "chapterKey 必须是 ch + 至少两位数字，例如 ch01、ch100");
+
+export type ChapterKey = z.infer<typeof chapterKeySchema>;
 export type SemanticKey = z.infer<typeof semanticKeySchema>;
 export type SemanticRelationType = z.infer<typeof semanticRelationTypeSchema>;
 export type StructuralRelationType = z.infer<typeof structuralRelationTypeSchema>;

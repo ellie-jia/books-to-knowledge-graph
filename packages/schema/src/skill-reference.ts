@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { countGraphemes } from "./graphemes.js";
 import { DEFAULT_PORTABLE_EXCERPT_POLICY } from "./excerpt-policy.js";
+import { chapterKeySchema } from "./primitives.js";
 import { collectionIdSchema } from "./runtime.js";
 import { anchorIdSchema } from "./source.js";
 
@@ -9,7 +10,7 @@ export const skillReferenceEntrySchema = z
     sourceKey: z.string().min(1),
     bookKey: z.string().min(1),
     bookTitle: z.string().min(1),
-    chapterKey: z.string().min(1),
+    chapterKey: chapterKeySchema,
     anchorIds: z.array(anchorIdSchema).min(1),
     quote: z
       .string()

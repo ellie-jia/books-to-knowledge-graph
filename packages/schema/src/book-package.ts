@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { anchorIdSchema } from "./source.js";
-import { sourceGranularitySchema, traceabilityStatusSchema } from "./primitives.js";
+import {
+  chapterKeySchema,
+  sourceGranularitySchema,
+  traceabilityStatusSchema,
+} from "./primitives.js";
 
 const sha256Schema = z.string().regex(/^sha256:[a-f0-9]+$/);
 
@@ -22,7 +26,7 @@ export const bookManifestSchema = z
 
 export const chapterSchema = z
   .object({
-    chapterKey: z.string().min(1),
+    chapterKey: chapterKeySchema,
     title: z.string().min(1),
     order: z.number().int().positive(),
     anchorIds: z.array(anchorIdSchema).min(1, "每个规范化章节至少包含 1 个段落"),
@@ -39,7 +43,7 @@ export const chaptersFileSchema = z
 export const paragraphRecordSchema = z
   .object({
     anchorId: anchorIdSchema,
-    chapterKey: z.string().min(1),
+    chapterKey: chapterKeySchema,
     order: z.number().int().positive(),
     text: z.string().min(1),
   })
@@ -54,7 +58,7 @@ export const anchorRecordSchema = z
     occurrenceIndexAmongSameHash: z.number().int().nonnegative(),
     previousHash: sha256Schema.nullable(),
     nextHash: sha256Schema.nullable(),
-    chapterKey: z.string().min(1),
+    chapterKey: chapterKeySchema,
     paragraphOrder: z.number().int().positive(),
   })
   .strict();

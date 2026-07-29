@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { chapterKeySchema } from "./primitives.js";
 import { anchorIdSchema } from "./source.js";
 
 const sha256Schema = z.string().regex(/^sha256:[a-f0-9]+$/);
@@ -15,7 +16,7 @@ export const localSourceBookIndexSchema = z
       .array(
         z
           .object({
-            chapterKey: z.string().min(1),
+            chapterKey: chapterKeySchema,
             title: z.string().min(1),
             path: z.string().regex(/^chapters\/[a-z0-9-]+\.json$/),
             sha256: sha256Schema,
@@ -29,7 +30,7 @@ export const localSourceBookIndexSchema = z
 export const localSourceChapterSchema = z
   .object({
     bookKey: z.string().min(1),
-    chapterKey: z.string().min(1),
+    chapterKey: chapterKeySchema,
     title: z.string().min(1),
     paragraphs: z
       .array(
