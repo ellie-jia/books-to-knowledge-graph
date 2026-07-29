@@ -2,11 +2,10 @@ import { z } from "zod";
 import { anchorIdSchema } from "./source.js";
 import {
   chapterKeySchema,
+  sha256Schema,
   sourceGranularitySchema,
   traceabilityStatusSchema,
 } from "./primitives.js";
-
-const sha256Schema = z.string().regex(/^sha256:[a-f0-9]+$/);
 
 export const bookManifestSchema = z
   .object({

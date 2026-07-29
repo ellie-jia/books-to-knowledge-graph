@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { countGraphemes } from "./graphemes.js";
+import { sha256Schema } from "./primitives.js";
 import { anchorIdSchema } from "./source.js";
 
 export const portableExcerptRegistryEntrySchema = z
@@ -8,7 +9,7 @@ export const portableExcerptRegistryEntrySchema = z
     sourceKeys: z.array(z.string().min(1)).min(1),
     bookKey: z.string().min(1),
     anchorIds: z.array(anchorIdSchema).min(1),
-    normalizedTextHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+    normalizedTextHash: sha256Schema,
     quote: z.string().min(1),
     graphemeCount: z.number().int().positive(),
     usedBy: z.array(z.string().min(1)).min(1),

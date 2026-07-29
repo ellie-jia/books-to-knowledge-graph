@@ -4,7 +4,7 @@
   "author": "Fixture Author B",
   "language": "zh-CN",
   "sourceFile": "fixtures/ui/minimal/books/fixture-beta.txt",
-  "sourceSha256": "sha256:bbbb2222",
+  "sourceSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "parserFingerprint": "parser_fixture0",
   "bookPackageSchemaVersion": 1,
   "sourceGranularity": "paragraph",

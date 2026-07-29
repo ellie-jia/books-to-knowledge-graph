@@ -1,8 +1,6 @@
 import { z } from "zod";
-import { chapterKeySchema } from "./primitives.js";
+import { chapterKeySchema, sha256Schema } from "./primitives.js";
 import { anchorIdSchema } from "./source.js";
-
-const sha256Schema = z.string().regex(/^sha256:[a-f0-9]+$/);
 
 /**
  * 本地来源索引。刻意不含"是否可用"的编译期布尔值：

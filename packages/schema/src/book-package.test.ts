@@ -6,13 +6,17 @@ import {
   anchorsFileSchema,
 } from "./book-package.js";
 
+const SHA_A = `sha256:${"a".repeat(64)}`;
+const SHA_B = `sha256:${"b".repeat(64)}`;
+const SHA_C = `sha256:${"c".repeat(64)}`;
+
 const manifest = {
   bookKey: "fixture-alpha",
   title: "Fixture Alpha",
   author: "Fixture Author A",
   language: "zh-CN",
   sourceFile: "fixtures/ui/minimal/books/fixture-alpha.txt",
-  sourceSha256: "sha256:aaaabbbbcccc",
+  sourceSha256: SHA_A,
   parserFingerprint: "parser_fixture0",
   bookPackageSchemaVersion: 1,
   sourceGranularity: "paragraph",
@@ -85,10 +89,10 @@ describe("anchorsFileSchema", () => {
           anchorId: "pa_alpha01",
           spineHref: "fixture/ch01.xhtml",
           fragment: null,
-          textHash: "sha256:1111",
+          textHash: SHA_A,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,
-          nextHash: "sha256:2222",
+          nextHash: SHA_B,
           chapterKey: "ch01",
           paragraphOrder: 1,
         },
@@ -105,7 +109,7 @@ describe("anchorsFileSchema", () => {
           anchorId: "pa_alpha01",
           spineHref: "fixture/ch01.xhtml",
           fragment: null,
-          textHash: "sha256:1111",
+          textHash: SHA_A,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,
           nextHash: null,
@@ -116,7 +120,7 @@ describe("anchorsFileSchema", () => {
           anchorId: "pa_alpha01",
           spineHref: "fixture/ch01.xhtml",
           fragment: null,
-          textHash: "sha256:3333",
+          textHash: SHA_C,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,
           nextHash: null,

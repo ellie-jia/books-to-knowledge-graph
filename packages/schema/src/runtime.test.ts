@@ -122,7 +122,12 @@ describe("local sources", () => {
       bookKey: "fixture-alpha",
       localSourceFingerprint: "lsrc_7f21a9",
       chapters: [
-        { chapterKey: "ch01", title: "Fixture Alpha 第一章", path: "chapters/ch01.json", sha256: "sha256:cccc" },
+        {
+          chapterKey: "ch01",
+          title: "Fixture Alpha 第一章",
+          path: "chapters/ch01.json",
+          sha256: `sha256:${"c".repeat(64)}`,
+        },
       ],
     };
     expect(localSourceBookIndexSchema.parse(index)).toBeTruthy();
