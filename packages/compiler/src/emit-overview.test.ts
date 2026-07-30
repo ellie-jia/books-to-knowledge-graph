@@ -70,4 +70,45 @@ describe("buildOverview", () => {
       JSON.stringify(buildOverview(input, data)),
     );
   });
+
+  it("compiles the Agent recommendation order without reordering connections", async () => {
+    const input = fixtureToCompileInput(await loadFixture("fixtures/ui/views"));
+    const data = buildDistData(input, {
+      localSourceFingerprints: localSourceFingerprintsFor(input),
+    });
+    const overview = buildOverview(input, data);
+    expect(overview.recommendedConnectionKeys).toEqual(
+      input.views.overview!.recommendedConnectionKeys,
+    );
+    expect(overview.connections.map((item) => item.connectionKey)).toEqual(
+      overview.connections.map((item) => item.connectionKey).slice().sort(),
+    );
+  });
+
+  it("rejects duplicate and unknown recommendation keys", async () => {
+    const { input, data } = await load();
+    const connectionKey = input.connections.connections[0]!.key;
+    const duplicate = {
+      ...input,
+      views: {
+        ...input.views,
+        overview: {
+          type: "overview" as const,
+          recommendedConnectionKeys: [connectionKey, connectionKey],
+        },
+      },
+    };
+    expect(() => buildOverview(duplicate, data)).toThrow(/重复/);
+    const unknown = {
+      ...input,
+      views: {
+        ...input.views,
+        overview: {
+          type: "overview" as const,
+          recommendedConnectionKeys: ["missing-connection"],
+        },
+      },
+    };
+    expect(() => buildOverview(unknown, data)).toThrow(/不存在/);
+  });
 });

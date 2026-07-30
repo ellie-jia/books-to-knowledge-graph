@@ -39,6 +39,7 @@ export const collectionOverviewSchema = z
         })
         .strict(),
     ),
+    recommendedConnectionKeys: z.array(semanticKeySchema),
   })
   .strict();
 

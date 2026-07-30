@@ -7,7 +7,15 @@ import { deriveEdgeId, deriveNodeId } from "./ids.js";
  * Collection 概览数据。不发明"推荐"排序——见规格 §6.2 与 P0-D1 计划决定三：
  * connections 按 connectionKey 字典序，确定性、零判断；语义排序留给 D2 的 views/overview.yaml。
  */
-export function buildOverview(input: CompileInput, data: DistData): CollectionOverview {
+export function buildOverview(
+  input: CompileInput,
+  data: DistData,
+  knownPresentationKeys: readonly string[] = [
+    "full-graph",
+    ...input.views.presets.map((preset) => preset.key),
+    ...input.views.methodChains.map((chain) => chain.key),
+  ],
+): CollectionOverview {
   const nodeById = new Map(data.nodes.map((node) => [node.id, node]));
 
   const themeCoverage = input.books.flatMap((book) => {
@@ -49,10 +57,38 @@ export function buildOverview(input: CompileInput, data: DistData): CollectionOv
       left.connectionKey < right.connectionKey ? -1 : left.connectionKey > right.connectionKey ? 1 : 0,
     );
 
+  const recommendedConnectionKeys = input.views.overview?.recommendedConnectionKeys ?? [];
+  if (
+    input.dataOrigin === "formal_curation" &&
+    connections.length > 0 &&
+    input.views.overview === null
+  ) {
+    throw new Error("存在跨书关系的正式 Collection 必须提供 views/overview.yaml");
+  }
+  if (new Set(recommendedConnectionKeys).size !== recommendedConnectionKeys.length) {
+    throw new Error("views/overview.yaml 的推荐关联存在重复 key");
+  }
+  const connectionKeys = new Set(connections.map((connection) => connection.connectionKey));
+  for (const key of recommendedConnectionKeys) {
+    if (!connectionKeys.has(key)) throw new Error(`views/overview.yaml 推荐了不存在的连接：${key}`);
+  }
+  const presentationKeySet = new Set(knownPresentationKeys);
+  for (const connection of input.connections.connections) {
+    if (
+      connection.recommendedPresetKey &&
+      !presentationKeySet.has(connection.recommendedPresetKey)
+    ) {
+      throw new Error(
+        `连接 ${connection.key} 的 recommendedPresetKey 不存在：${connection.recommendedPresetKey}`,
+      );
+    }
+  }
+
   return {
     schemaVersion: 1,
     routeKey: input.routeKey,
     themeCoverage,
     connections,
+    recommendedConnectionKeys,
   };
 }

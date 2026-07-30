@@ -141,10 +141,17 @@ function computeBookManifestHash(
   });
 }
 
-function computeCollectionManifestHash(input: CompileInput, data: DistData): string {
+function computeCollectionManifestHash(
+  input: CompileInput,
+  data: DistData,
+  presentationKeys: readonly string[],
+): string {
   return hashCanonical({
     collection: input.collection,
     connections: input.connections,
+    synthesis: input.synthesis,
+    views: input.views,
+    presentationKeys: [...presentationKeys].sort(),
     publicationFingerprint: data.excerptRegistry.publicationFingerprint,
   });
 }
@@ -153,6 +160,7 @@ export function buildIdentityCandidates(
   input: CompileInput,
   data: DistData,
   previous: Authoritative,
+  presentationKeys: readonly string[] = [],
 ): IdentityCandidates {
   const books: Record<string, IdentityLock> = {};
   for (const book of input.books) {
@@ -189,7 +197,7 @@ export function buildIdentityCandidates(
     };
   }
 
-  const manifestHash = computeCollectionManifestHash(input, data);
+  const manifestHash = computeCollectionManifestHash(input, data, presentationKeys);
   const collection: IdentityLock = {
     schemaVersion: 1,
     publishedKeys: {
@@ -209,8 +217,13 @@ export function buildIdentityCandidates(
       ),
       // Collection 级没有自己的 source（来源永远归属某本书）。
       sources: {},
-      // D2 编译 Canvas 预设后才会有内容。
-      presentations: {},
+      presentations: buildScope(
+        "collection 的 presentations",
+        presentationKeys,
+        [],
+        previous.collection?.publishedKeys.presentations,
+        manifestHash,
+      ),
     },
   };
 

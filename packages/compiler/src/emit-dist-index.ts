@@ -5,6 +5,7 @@ import type { DistData } from "./emit-dist-data.js";
 export type DistIndexEntry = {
   readonly input: CompileInput;
   readonly data: DistData;
+  readonly presentationCount?: number;
 };
 
 /**
@@ -14,12 +15,12 @@ export type DistIndexEntry = {
  */
 export function buildDistIndex(entries: readonly DistIndexEntry[]): DistIndex {
   const collections = entries
-    .map(({ input, data }) => ({
+    .map(({ input, data, presentationCount = 0 }) => ({
       collectionId: input.collection.id,
       routeKey: input.routeKey,
       name: data.collection.name,
       bookCount: data.books.length,
-      presentationCount: 0,
+      presentationCount,
       crossBookEdgeCount: data.edges.filter((edge) => edge.crossBook).length,
       hasSkill: false,
     }))

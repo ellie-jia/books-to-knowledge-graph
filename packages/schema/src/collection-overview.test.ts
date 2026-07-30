@@ -23,6 +23,7 @@ const overview = {
       nodeIds: ["n_aaaaaa", "n_cccccc"],
     },
   ],
+  recommendedConnectionKeys: ["stalemate-momentum-and-process-control"],
 };
 
 describe("collectionOverviewSchema", () => {
@@ -30,10 +31,10 @@ describe("collectionOverviewSchema", () => {
     expect(collectionOverviewSchema.parse(overview)).toBeTruthy();
   });
 
-  it("has no recommendation field — ordering is a D2 concern", () => {
-    /** 决定三：现在写一个必然被 D2 推翻的字段，只会让 E1 先写一遍分支再删掉。 */
-    const bad = { ...overview, recommendedConnectionKeys: ["x"] };
-    expect(collectionOverviewSchema.safeParse(bad).success).toBe(false);
+  it("carries recommendation keys separately from the canonical connection list", () => {
+    expect(collectionOverviewSchema.parse(overview).recommendedConnectionKeys).toEqual([
+      "stalemate-momentum-and-process-control",
+    ]);
   });
 
   it("requires coverage counts to be consistent with the node id list", () => {
@@ -53,7 +54,7 @@ describe("collectionOverviewSchema", () => {
   });
 
   it("accepts an explicit empty connections list", () => {
-    const empty = { ...overview, connections: [] };
+    const empty = { ...overview, connections: [], recommendedConnectionKeys: [] };
     expect(collectionOverviewSchema.parse(empty)).toBeTruthy();
   });
 });

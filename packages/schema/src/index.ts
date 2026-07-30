@@ -21,5 +21,6 @@ export * from "./collection-synthesis.js";
 export * from "./view-curation.js";
 export * from "./canvas-runtime.js";
 export * from "./method-chain-runtime.js";
+export * from "./view-index.js";
 export * from "./skill-reference.js";
 export * from "./gate-1.js";

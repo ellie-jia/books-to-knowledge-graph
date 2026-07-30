@@ -59,11 +59,10 @@ describe("buildDistIndex", () => {
     );
   });
 
-  it("reports zero presentations in D1 because presets are compiled in D2", async () => {
-    /** 这条断言是阶段边界的书面记录：D2 接手时把它改成非零，而不是怀疑 D1 漏算。 */
+  it("reports the compiled presentation count", async () => {
     const entry = await load();
-    const index = buildDistIndex([entry]);
-    expect(index.collections[0]!.presentationCount).toBe(0);
+    const index = buildDistIndex([{ ...entry, presentationCount: 3 }]);
+    expect(index.collections[0]!.presentationCount).toBe(3);
   });
 
   it("reports hasSkill=false until D3 generates the skill", async () => {
