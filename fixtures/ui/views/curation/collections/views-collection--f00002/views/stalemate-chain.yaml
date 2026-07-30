@@ -1,0 +1,21 @@
+type: method-chain
+key: stalemate-chain
+title: 从核验权限到进入决策链
+goal: 验证阶段测试用方法链，练习跨书 transition 的编译。
+requiredForRelease: false
+entryNodeKeys:
+  - views-alpha/detect-stall
+steps:
+  - nodeKey: views-alpha/detect-stall
+    role: judgment
+  - nodeKey: views-alpha/verify-authority
+    role: method
+  - nodeKey: views-beta/decision-chain
+    role: action
+transitions:
+  - from: views-alpha/detect-stall
+    to: views-alpha/verify-authority
+    edgeKey: views-alpha/detect-before-verify
+  - from: views-alpha/verify-authority
+    to: views-beta/decision-chain
+    edgeKey: collection/authority-to-decision-chain

@@ -172,6 +172,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
     books: [makeBook("advantage", ADVANTAGE_ITEMS), makeBook("harvard", HARVARD_ITEMS)],
     connections: makeConnections(BASE_CONNECTIONS),
     synthesis: { items: [] },
+    views: { sourceFiles: [], presets: [], methodChains: [], overview: null },
     isolatedSourceRefs: [],
     anchorResolverFingerprint: "resolver_deadbeef0000",
     bookPackageContentFingerprints: {

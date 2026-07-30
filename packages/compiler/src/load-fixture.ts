@@ -20,6 +20,7 @@ import {
 import { computeBookPackageContentFingerprint } from "./curation/book-package-content.js";
 import { computeCurationFingerprint } from "./curation/fingerprint.js";
 import { validateBookPackageConsistency } from "./validate-book-package.js";
+import { loadViews, type LoadedViews } from "./views/load-views.js";
 
 export type { LoadedBook } from "./curation/load-curation.js";
 
@@ -37,6 +38,7 @@ export type LoadedFixture = {
   readonly books: readonly LoadedBook[];
   readonly connections: ReturnType<typeof connectionsSchema.parse>;
   readonly synthesis: ReturnType<typeof collectionSynthesisSchema.parse>;
+  readonly views: LoadedViews;
   /** P0-D1 用它计算依赖闭包；P0-B 不把维护状态伪装成结构错误。 */
   readonly isolatedSourceRefs: readonly string[];
   /** 与正式路径共用 computeCurationFingerprint；见 compile-input.ts 的 CompileInput。 */
@@ -126,6 +128,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
   const synthesis = collectionSynthesisSchema.parse(
     await readOptionalYaml(join(collectionDir, "synthesis.yaml")),
   );
+  const views = await loadViews(root, marker.routeKey);
 
   assertCollectionBookKeysMatchLoadedBooks(collection, books);
   assertConnectionsResolve(books, connections.connections);
@@ -138,6 +141,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
     books: orderedBooks,
     connections,
     synthesis,
+    views,
     isolatedSourceRefs,
     anchorResolverFingerprint: FIXTURE_ANCHOR_RESOLVER_FINGERPRINT,
     bookPackageContentFingerprints,
@@ -150,6 +154,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
     books: orderedBooks,
     connections,
     synthesis,
+    views,
     isolatedSourceRefs,
     curationFingerprint,
   };

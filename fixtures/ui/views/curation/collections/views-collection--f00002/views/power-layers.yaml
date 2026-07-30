@@ -1,0 +1,24 @@
+type: canvas-preset
+key: power-layers
+kind: layered
+title: 权力感知与客观标准的层级
+reason: 验证阶段测试用分层预设，练习 custom 分组与跨层高亮边的编译。
+priority: 4
+requiredForRelease: false
+subject: 谈判力量的层级
+grouping:
+  type: custom
+  groups:
+    - key: psychological
+      title: 心理感知层
+      order: 1
+      nodeKeys:
+        - views-alpha/perceived-power
+    - key: objective
+      title: 客观标准层
+      order: 2
+      nodeKeys:
+        - views-beta/objective-standards
+layout: vertical-bands
+highlightEdgeKeys:
+  - collection/power-vs-standards

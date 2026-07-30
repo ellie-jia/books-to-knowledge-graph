@@ -200,3 +200,4 @@ export const bookMapSchema = z
   });
 
 export type BookMap = z.infer<typeof bookMapSchema>;
+export type BookMapTheme = z.infer<typeof bookMapThemeSchema>;

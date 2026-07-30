@@ -1,6 +1,7 @@
 import type { CollectionCuration, CollectionSynthesis, Connections } from "@bkg/schema";
 import type { LoadedBook, LoadedCuration } from "./curation/load-curation.js";
 import type { LoadedFixture } from "./load-fixture.js";
+import type { LoadedViews } from "./views/load-views.js";
 
 /**
  * 编译器的唯一输入形状。fixture 与正式策展各自适配到它，
@@ -14,6 +15,7 @@ export type CompileInput = {
   readonly books: readonly LoadedBook[];
   readonly connections: Connections;
   readonly synthesis: CollectionSynthesis;
+  readonly views: LoadedViews;
   readonly isolatedSourceRefs: readonly string[];
   readonly curationFingerprint: string;
 };
@@ -26,6 +28,7 @@ export function fixtureToCompileInput(fixture: LoadedFixture): CompileInput {
     books: fixture.books,
     connections: fixture.connections,
     synthesis: fixture.synthesis,
+    views: fixture.views,
     isolatedSourceRefs: fixture.isolatedSourceRefs,
     curationFingerprint: fixture.curationFingerprint,
   };
@@ -39,6 +42,7 @@ export function curationToCompileInput(curation: LoadedCuration): CompileInput {
     books: curation.books,
     connections: curation.connections,
     synthesis: curation.synthesis,
+    views: curation.views,
     isolatedSourceRefs: curation.isolatedSourceRefs,
     curationFingerprint: curation.curationFingerprint,
   };

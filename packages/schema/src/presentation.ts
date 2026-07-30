@@ -77,7 +77,13 @@ export const canvasLayoutSchema = z.enum(["containers", "columns", "vertical-ban
 /** 需要 subject 与至少两个自定义分组的预设种类。 */
 const SUBJECT_REQUIRED = new Set(["layered", "multi-perspective"]);
 
-export const canvasSemanticPresetSchema = z
+/**
+ * 拆成"裸形状"与"校验函数"两个导出：`z.discriminatedUnion` 只接受 `ZodObject`
+ * 成员，`.superRefine()` 的返回值是 `ZodEffects`，不能直接进四选一（view-curation.ts
+ * 的 `views/*.yaml` 判别式需要复用这个形状）。`canvasSemanticPresetSchema` 保持原有的
+ * 独立可用形态，供其余调用点继续单独 `.parse()`。
+ */
+export const canvasSemanticPresetObjectSchema = z
   .object({
     key: semanticKeySchema,
     kind: canvasPresetKindSchema,
@@ -91,38 +97,46 @@ export const canvasSemanticPresetSchema = z
     focusNodeKeys: z.array(scopedNodeRefSchema).default([]),
     highlightEdgeKeys: z.array(scopedEdgeRefSchema).default([]),
   })
-  .strict()
-  .superRefine((preset, ctx) => {
-    if (SUBJECT_REQUIRED.has(preset.kind)) {
-      if (!preset.subject) {
+  .strict();
+
+export function refineCanvasSemanticPreset(
+  preset: z.infer<typeof canvasSemanticPresetObjectSchema>,
+  ctx: z.RefinementCtx,
+): void {
+  if (SUBJECT_REQUIRED.has(preset.kind)) {
+    if (!preset.subject) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${preset.kind} 预设必须声明 subject`,
+        path: ["subject"],
+      });
+    }
+    if (preset.grouping.type !== "custom" || preset.grouping.groups.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${preset.kind} 预设必须使用至少两个 custom 分组`,
+        path: ["grouping"],
+      });
+    }
+  }
+  if (preset.grouping.type === "custom") {
+    const seen = new Set<string>();
+    for (const group of preset.grouping.groups) {
+      if (seen.has(group.key)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: `${preset.kind} 预设必须声明 subject`,
-          path: ["subject"],
+          message: `分组 key 重复：${group.key}`,
+          path: ["grouping", "groups"],
         });
       }
-      if (preset.grouping.type !== "custom" || preset.grouping.groups.length < 2) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `${preset.kind} 预设必须使用至少两个 custom 分组`,
-          path: ["grouping"],
-        });
-      }
+      seen.add(group.key);
     }
-    if (preset.grouping.type === "custom") {
-      const seen = new Set<string>();
-      for (const group of preset.grouping.groups) {
-        if (seen.has(group.key)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `分组 key 重复：${group.key}`,
-            path: ["grouping", "groups"],
-          });
-        }
-        seen.add(group.key);
-      }
-    }
-  });
+  }
+}
+
+export const canvasSemanticPresetSchema = canvasSemanticPresetObjectSchema.superRefine(
+  refineCanvasSemanticPreset,
+);
 
 export const methodChainRoleSchema = z.enum(["principle", "judgment", "method", "action"]);
 
@@ -174,7 +188,8 @@ function hasCycle(edges: ReadonlyArray<readonly [string, string]>): boolean {
   return false;
 }
 
-export const methodChainSchema = z
+/** 拆分理由同 canvasSemanticPresetObjectSchema：discriminatedUnion 需要裸 ZodObject。 */
+export const methodChainObjectSchema = z
   .object({
     type: z.literal("method-chain"),
     key: semanticKeySchema,
@@ -199,59 +214,65 @@ export const methodChainSchema = z
     branches: z.array(branchSchema).default([]),
     phases: z.array(phaseSchema).default([]),
   })
-  .strict()
-  .superRefine((chain, ctx) => {
-    const stepKeys = new Set(chain.steps.map((step) => step.nodeKey));
-    const branchKeys = new Set(chain.branches.flatMap((branch) => branch.nodeKeys));
-    const known = new Set([...stepKeys, ...branchKeys]);
+  .strict();
 
-    for (const entry of chain.entryNodeKeys) {
-      if (!stepKeys.has(entry)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `入口节点不在 steps 中：${entry}`,
-          path: ["entryNodeKeys"],
-        });
-      }
-    }
+export function refineMethodChain(
+  chain: z.infer<typeof methodChainObjectSchema>,
+  ctx: z.RefinementCtx,
+): void {
+  const stepKeys = new Set(chain.steps.map((step) => step.nodeKey));
+  const branchKeys = new Set(chain.branches.flatMap((branch) => branch.nodeKeys));
+  const known = new Set([...stepKeys, ...branchKeys]);
 
-    const edges: Array<[string, string]> = [];
-    for (const transition of chain.transitions) {
-      for (const endpoint of [transition.from, transition.to]) {
-        if (!known.has(endpoint)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `转移端点不在 steps 或 branches 中：${endpoint}`,
-            path: ["transitions"],
-          });
-        }
-      }
-      edges.push([transition.from, transition.to]);
-    }
-
-    for (const branch of chain.branches) {
-      if (!known.has(branch.fromNodeKey)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `分支起点不在链路节点中：${branch.fromNodeKey}`,
-          path: ["branches"],
-        });
-      }
-      let previous = branch.fromNodeKey;
-      for (const nodeKey of branch.nodeKeys) {
-        edges.push([previous, nodeKey]);
-        previous = nodeKey;
-      }
-    }
-
-    if (hasCycle(edges)) {
+  for (const entry of chain.entryNodeKeys) {
+    if (!stepKeys.has(entry)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "方法链的主链或分支存在循环依赖",
-        path: ["transitions"],
+        message: `入口节点不在 steps 中：${entry}`,
+        path: ["entryNodeKeys"],
       });
     }
-  });
+  }
+
+  const edges: Array<[string, string]> = [];
+  for (const transition of chain.transitions) {
+    for (const endpoint of [transition.from, transition.to]) {
+      if (!known.has(endpoint)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `转移端点不在 steps 或 branches 中：${endpoint}`,
+          path: ["transitions"],
+        });
+      }
+    }
+    edges.push([transition.from, transition.to]);
+  }
+
+  for (const branch of chain.branches) {
+    if (!known.has(branch.fromNodeKey)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `分支起点不在链路节点中：${branch.fromNodeKey}`,
+        path: ["branches"],
+      });
+    }
+    let previous = branch.fromNodeKey;
+    for (const nodeKey of branch.nodeKeys) {
+      edges.push([previous, nodeKey]);
+      previous = nodeKey;
+    }
+  }
+
+  if (hasCycle(edges)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "方法链的主链或分支存在循环依赖",
+      path: ["transitions"],
+    });
+  }
+}
+
+export const methodChainSchema = methodChainObjectSchema.superRefine(refineMethodChain);
 
 export type CanvasSemanticPreset = z.infer<typeof canvasSemanticPresetSchema>;
 export type MethodChain = z.infer<typeof methodChainSchema>;

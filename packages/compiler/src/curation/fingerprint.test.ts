@@ -107,6 +107,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
     books: [makeBook()],
     connections: { connections: [] },
     synthesis: { items: [] },
+    views: { sourceFiles: [], presets: [], methodChains: [], overview: null },
     isolatedSourceRefs: [],
     anchorResolverFingerprint: "resolver_fixture0",
     bookPackageContentFingerprints: { "book-a": `sha256:${"3".repeat(64)}` },
@@ -270,6 +271,20 @@ describe("computeCurationFingerprint", () => {
             supportedBy: ["book-a/core-item", "book-a/core-item"],
           },
         ],
+      },
+    });
+    expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
+  });
+
+  it("changes when the loaded views change", () => {
+    /** views/*.yaml 是策展内容，改一个预设也必须让 curationFingerprint 变化。 */
+    const base = makeSnapshot();
+    const changed = makeSnapshot({
+      views: {
+        sourceFiles: ["a.yaml"],
+        presets: [],
+        methodChains: [],
+        overview: { type: "overview", recommendedConnectionKeys: [] },
       },
     });
     expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));

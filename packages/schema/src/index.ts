@@ -1,5 +1,6 @@
 export const SCHEMA_VERSION = 1;
 export * from "./primitives.js";
+export * from "./refs.js";
 export * from "./source-display.js";
 export * from "./source.js";
 export * from "./knowledge.js";
@@ -17,5 +18,6 @@ export * from "./excerpt-registry.js";
 export * from "./collection-curation.js";
 export * from "./collection-overview.js";
 export * from "./collection-synthesis.js";
+export * from "./view-curation.js";
 export * from "./skill-reference.js";
 export * from "./gate-1.js";

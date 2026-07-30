@@ -1,0 +1,19 @@
+type: local-bridges
+title: 权限与决策桥梁
+bridges:
+  - key: authority-bridge
+    title: 权限核验通向决策链
+    reason: 两本书的权限判断与决策链条直接衔接。
+    priority: 2
+    requiredForRelease: false
+    coreEdgeKeys:
+      - collection/authority-to-decision-chain
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 0
+      nodeKeys:
+        - views-alpha/detect-stall
+        - views-alpha/verify-authority
+        - views-beta/decision-chain
+      edgeKeys:
+        - views-alpha/detect-before-verify

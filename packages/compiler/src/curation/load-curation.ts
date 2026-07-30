@@ -31,6 +31,7 @@ import {
 import { computeCurationFingerprint } from "./fingerprint.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { validateBookPackageConsistency, verifyAnchorIdentityReproducible } from "../validate-book-package.js";
+import { loadViews, type LoadedViews } from "../views/load-views.js";
 
 export type LoadedBook = {
   readonly manifest: BookManifest;
@@ -47,6 +48,7 @@ export type CurationSnapshot = {
   readonly books: readonly LoadedBook[];
   readonly connections: Connections;
   readonly synthesis: CollectionSynthesis;
+  readonly views: LoadedViews;
   readonly isolatedSourceRefs: readonly string[];
   readonly anchorResolverFingerprint: string;
   readonly bookPackageContentFingerprints: Readonly<Record<string, string>>;
@@ -491,6 +493,7 @@ export async function loadCuration(
   const synthesis = collectionSynthesisSchema.parse(
     (await pathExists(synthesisPath)) ? await readYaml(synthesisPath) : {},
   );
+  const views = await loadViews(workspaceRoot, routeKey);
 
   const snapshot: CurationSnapshot = {
     routeKey,
@@ -498,6 +501,7 @@ export async function loadCuration(
     books,
     connections,
     synthesis,
+    views,
     isolatedSourceRefs,
     anchorResolverFingerprint: options.anchorResolverFingerprint,
     bookPackageContentFingerprints,

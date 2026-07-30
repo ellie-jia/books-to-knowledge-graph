@@ -25,6 +25,7 @@ export function computeCurationFingerprint(snapshot: CurationSnapshot): string {
     books,
     connections: snapshot.connections,
     synthesis: snapshot.synthesis,
+    views: snapshot.views,
     anchorResolverFingerprint: snapshot.anchorResolverFingerprint,
   });
 }
