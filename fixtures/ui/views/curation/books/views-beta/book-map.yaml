@@ -1,0 +1,125 @@
+book: views-beta
+focus_summary: 占位示例书 D，用于验证 Canvas 预设与方法链的编译，聚焦立场与利益区分、客观标准与决策结构。
+
+sources:
+  distinguish-position-evidence:
+    chapterHint: Views Beta 第一章
+    rangeHint: p001-p001
+    quoteHint: 对方提出的具体要求只是表面立场，背后往往有未说明的真实利益。
+  identify-interests-evidence:
+    chapterHint: Views Beta 第一章
+    rangeHint: p002-p002
+    quoteHint: 找到双方立场背后的真实利益，才能发现原本被立场掩盖的共同点。
+  create-options-evidence:
+    chapterHint: Views Beta 第一章
+    rangeHint: p003-p003
+    quoteHint: 围绕共同利益构思多种方案，比在单一立场上拉锯更容易达成一致。
+  objective-standards-evidence:
+    chapterHint: Views Beta 第一章
+    rangeHint: p004-p004
+    quoteHint: 用双方都认可的客观标准来评估方案，能减少单纯较量意志的成分。
+  decision-chain-evidence:
+    chapterHint: Views Beta 第一章
+    rangeHint: p005-p005
+    quoteHint: 找到真正能够拍板的人，方案才能沿着决策链条被最终采纳。
+  trust-and-conflict-evidence:
+    chapterHint: Views Beta 第一章
+    rangeHint: p006-p006
+    quoteHint: 信任不足时，双方更容易把正常分歧误读为恶意对抗。
+
+themes:
+  - key: beta-interests
+    title: 立场与利益的区分
+    sourceRefs:
+      - distinguish-position-evidence
+      - identify-interests-evidence
+      - create-options-evidence
+    itemRefs:
+      - distinguish-position
+      - identify-interests
+      - create-options
+  - key: beta-structure
+    title: 客观标准与决策结构
+    sourceRefs:
+      - objective-standards-evidence
+      - decision-chain-evidence
+      - trust-and-conflict-evidence
+    itemRefs:
+      - objective-standards
+      - decision-chain
+      - trust-and-conflict
+
+items:
+  - key: distinguish-position
+    type: principle
+    title: 区分表面立场与真实利益
+    summary: 对方提出的具体要求只是表面立场，背后往往有未说明的真实利益，需要分开看待。
+    sourceRefs:
+      - distinguish-position-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: identify-interests
+    type: method
+    title: 找出立场背后的真实利益
+    summary: 找到双方立场背后的真实利益，才能发现原本被立场掩盖的共同点。
+    sourceRefs:
+      - identify-interests-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: create-options
+    type: method
+    title: 围绕共同利益构思方案
+    summary: 围绕共同利益构思多种方案，比在单一立场上拉锯更容易达成一致。
+    sourceRefs:
+      - create-options-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: objective-standards
+    type: principle
+    title: 用客观标准评估方案
+    summary: 用双方都认可的客观标准来评估方案，能减少单纯较量意志的成分。
+    sourceRefs:
+      - objective-standards-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: decision-chain
+    type: condition
+    title: 找到真正的决策链条
+    summary: 找到真正能够拍板的人，方案才能沿着决策链条被最终采纳，否则努力可能白费。
+    sourceRefs:
+      - decision-chain-evidence
+    provenance: author_implied
+    titleSource: curated_label
+  - key: trust-and-conflict
+    type: claim
+    title: 信任不足会放大冲突
+    summary: 信任不足时，双方更容易把正常分歧误读为恶意对抗，使谈判更难推进。
+    sourceRefs:
+      - trust-and-conflict-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+
+relations:
+  - key: position-before-interests
+    from: distinguish-position
+    to: identify-interests
+    type: followed_by
+    explanation: 先把表面立场和真实利益分开，才能进一步找出立场背后真正的利益。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - distinguish-position-evidence
+      - identify-interests-evidence
+  - key: interests-enable-options
+    from: identify-interests
+    to: create-options
+    type: followed_by
+    explanation: 只有先识别出双方的真实利益，才能围绕这些利益构思出可行的多种方案。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - identify-interests-evidence
+      - create-options-evidence
+
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

@@ -1,0 +1,27 @@
+{
+  "bookKey": "views-alpha",
+  "chapters": [
+    {
+      "chapterKey": "ch01",
+      "title": "Views Alpha 第一章",
+      "order": 1,
+      "anchorIds": [
+        "pa_vb01",
+        "pa_vb02",
+        "pa_vb03",
+        "pa_vb04",
+        "pa_vb05",
+        "pa_vb06"
+      ]
+    },
+    {
+      "chapterKey": "ch02",
+      "title": "Views Alpha 第二章（占位填充，不用于任何来源）",
+      "order": 2,
+      "anchorIds": [
+        "pa_vb07",
+        "pa_vb08"
+      ]
+    }
+  ]
+}

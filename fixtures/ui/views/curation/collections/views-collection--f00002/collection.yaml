@@ -1,0 +1,17 @@
+id: 019c1e7b-6fc4-7c81-9d52-1f2e3d4c5b6a
+name: Views Collection
+skill_name: views-collection
+slug: views-collection
+contentLocale: zh-CN
+bookKeys:
+  - views-alpha
+  - views-beta
+sourceInputs:
+  - fixtures/ui/views/books
+skillOutputPath: .agents/skills/views-collection/
+purpose: synthesis
+depth: study
+defaultCanvasPresetKey: full-graph
+releasePolicy:
+  minNodeCount: 2
+  minCrossBookEdgeCount: 1

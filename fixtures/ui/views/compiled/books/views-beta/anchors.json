@@ -1,0 +1,93 @@
+{
+  "bookKey": "views-beta",
+  "anchors": [
+    {
+      "anchorId": "pa_vc01",
+      "spineHref": "views-beta/ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": null,
+      "nextHash": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "chapterKey": "ch01",
+      "paragraphOrder": 1
+    },
+    {
+      "anchorId": "pa_vc02",
+      "spineHref": "views-beta/ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "nextHash": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "chapterKey": "ch01",
+      "paragraphOrder": 2
+    },
+    {
+      "anchorId": "pa_vc03",
+      "spineHref": "views-beta/ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "nextHash": "sha256:c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+      "chapterKey": "ch01",
+      "paragraphOrder": 3
+    },
+    {
+      "anchorId": "pa_vc04",
+      "spineHref": "views-beta/ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "nextHash": "sha256:c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+      "chapterKey": "ch01",
+      "paragraphOrder": 4
+    },
+    {
+      "anchorId": "pa_vc05",
+      "spineHref": "views-beta/ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+      "nextHash": "sha256:c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6",
+      "chapterKey": "ch01",
+      "paragraphOrder": 5
+    },
+    {
+      "anchorId": "pa_vc06",
+      "spineHref": "views-beta/ch01.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+      "nextHash": null,
+      "chapterKey": "ch01",
+      "paragraphOrder": 6
+    },
+    {
+      "anchorId": "pa_vc07",
+      "spineHref": "views-beta/ch02.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": null,
+      "nextHash": "sha256:c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8",
+      "chapterKey": "ch02",
+      "paragraphOrder": 7
+    },
+    {
+      "anchorId": "pa_vc08",
+      "spineHref": "views-beta/ch02.xhtml",
+      "fragment": null,
+      "textHash": "sha256:c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8",
+      "occurrenceIndexAmongSameHash": 0,
+      "previousHash": "sha256:c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7",
+      "nextHash": null,
+      "chapterKey": "ch02",
+      "paragraphOrder": 8
+    }
+  ]
+}

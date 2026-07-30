@@ -1,0 +1,188 @@
+{
+  "distinguish-position-evidence": {
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_vc01",
+          "textHash": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+          "previousHash": null,
+          "nextHash": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_vc01",
+          "status": "unchanged",
+          "candidateAnchorIds": [
+            "pa_vc01"
+          ],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
+  },
+  "identify-interests-evidence": {
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_vc02",
+          "textHash": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+          "previousHash": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+          "nextHash": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_vc02",
+          "status": "unchanged",
+          "candidateAnchorIds": [
+            "pa_vc02"
+          ],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
+  },
+  "create-options-evidence": {
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_vc03",
+          "textHash": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+          "previousHash": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+          "nextHash": "sha256:c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4"
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_vc03",
+          "status": "unchanged",
+          "candidateAnchorIds": [
+            "pa_vc03"
+          ],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
+  },
+  "objective-standards-evidence": {
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_vc04",
+          "textHash": "sha256:c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+          "previousHash": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+          "nextHash": "sha256:c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5"
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_vc04",
+          "status": "unchanged",
+          "candidateAnchorIds": [
+            "pa_vc04"
+          ],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
+  },
+  "decision-chain-evidence": {
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_vc05",
+          "textHash": "sha256:c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+          "previousHash": "sha256:c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+          "nextHash": "sha256:c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6"
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_vc05",
+          "status": "unchanged",
+          "candidateAnchorIds": [
+            "pa_vc05"
+          ],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
+  },
+  "trust-and-conflict-evidence": {
+    "confirmed": {
+      "anchors": [
+        {
+          "anchorId": "pa_vc06",
+          "textHash": "sha256:c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6",
+          "previousHash": "sha256:c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+          "nextHash": null
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0"
+    },
+    "migration": {
+      "status": "unchanged",
+      "anchorOutcomes": [
+        {
+          "anchorId": "pa_vc06",
+          "status": "unchanged",
+          "candidateAnchorIds": [
+            "pa_vc06"
+          ],
+          "candidateBasis": "exact_hash",
+          "candidatesTruncated": false
+        }
+      ],
+      "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "parserFingerprint": "parser_fixture0",
+      "anchorResolverFingerprint": "resolver_fixture0"
+    }
+  }
+}

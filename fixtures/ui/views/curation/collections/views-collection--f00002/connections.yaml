@@ -1,0 +1,35 @@
+connections:
+  - key: authority-to-decision-chain
+    title: 核实权限之后才能找到决策链条
+    from: views-alpha/verify-authority
+    to: views-beta/decision-chain
+    type: knowledge_to_action
+    explanation: >-
+      核实对方代表是否拥有决定权，能让谈判者提前判断当前对话是否已经触及真正的决策链条。
+      一旦发现对方权限有限，就应该主动寻找链条上真正能够拍板的人，而不是继续在无权决定的
+      环节上消耗回合。
+    evidenceSourceRefs:
+      - views-alpha/verify-authority-evidence
+      - views-beta/decision-chain-evidence
+  - key: power-vs-standards
+    title: 感知的权力与客观标准处于不同层级
+    from: views-alpha/perceived-power
+    to: views-beta/objective-standards
+    type: different_levels
+    explanation: >-
+      被感知的权力是一种心理层面的印象，会随对方的姿态和场合起伏。客观标准则是双方都认可的
+      外部依据，两者作用在谈判的不同层级上，不能用改变印象的方式替代对客观标准的引用。
+    evidenceSourceRefs:
+      - views-alpha/perceived-power-evidence
+      - views-beta/objective-standards-evidence
+  - key: asymmetry-supports-interests
+    title: 信息优势有助于识别真实利益
+    from: views-alpha/information-asymmetry
+    to: views-beta/identify-interests
+    type: supports
+    explanation: >-
+      掌握对方未掌握的信息，能帮助谈判者更准确地判断对方表面立场背后的真实利益。
+      这为利益识别这一步骤提供支持，使其能更快得出可靠结论。
+    evidenceSourceRefs:
+      - views-alpha/information-asymmetry-evidence
+      - views-beta/identify-interests-evidence

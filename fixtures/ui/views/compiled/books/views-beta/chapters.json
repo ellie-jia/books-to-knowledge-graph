@@ -1,0 +1,27 @@
+{
+  "bookKey": "views-beta",
+  "chapters": [
+    {
+      "chapterKey": "ch01",
+      "title": "Views Beta 第一章",
+      "order": 1,
+      "anchorIds": [
+        "pa_vc01",
+        "pa_vc02",
+        "pa_vc03",
+        "pa_vc04",
+        "pa_vc05",
+        "pa_vc06"
+      ]
+    },
+    {
+      "chapterKey": "ch02",
+      "title": "Views Beta 第二章（占位填充，不用于任何来源）",
+      "order": 2,
+      "anchorIds": [
+        "pa_vc07",
+        "pa_vc08"
+      ]
+    }
+  ]
+}

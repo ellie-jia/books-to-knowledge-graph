@@ -1,0 +1,125 @@
+book: views-alpha
+focus_summary: 占位示例书 C，用于验证 Canvas 预设与方法链的编译，聚焦停滞诊断、权限核验与权力感知。
+
+sources:
+  detect-stall-evidence:
+    chapterHint: Views Alpha 第一章
+    rangeHint: p001-p001
+    quoteHint: 当对方迟迟不给出实质回应时，先确认谈判是否已经陷入停滞。
+  verify-authority-evidence:
+    chapterHint: Views Alpha 第一章
+    rangeHint: p002-p002
+    quoteHint: 核实对方谈判代表是否拥有真正的最终决定权。
+  preserve-room-evidence:
+    chapterHint: Views Alpha 第一章
+    rangeHint: p003-p003
+    quoteHint: 确认权限缺口后，为后续让步保留可调整的空间。
+  perceived-power-evidence:
+    chapterHint: Views Alpha 第一章
+    rangeHint: p004-p004
+    quoteHint: 谈判桌上被感知到的权力，往往比实际拥有的权力更能左右结果。
+  information-asymmetry-evidence:
+    chapterHint: Views Alpha 第一章
+    rangeHint: p005-p005
+    quoteHint: 掌握对方不掌握的信息，会在不知不觉中改变双方的心理优势。
+  concession-tactics-evidence:
+    chapterHint: Views Alpha 第一章
+    rangeHint: p006-p006
+    quoteHint: 每一次让步都应该换取对方相应的回报，而不是单方面示好。
+
+themes:
+  - key: alpha-diagnosis
+    title: 停滞诊断与权限核验
+    sourceRefs:
+      - detect-stall-evidence
+      - verify-authority-evidence
+      - preserve-room-evidence
+    itemRefs:
+      - detect-stall
+      - verify-authority
+      - preserve-room
+  - key: alpha-power
+    title: 权力感知与信息优势
+    sourceRefs:
+      - perceived-power-evidence
+      - information-asymmetry-evidence
+      - concession-tactics-evidence
+    itemRefs:
+      - perceived-power
+      - information-asymmetry
+      - concession-tactics
+
+items:
+  - key: detect-stall
+    type: condition
+    title: 识别谈判已陷入停滞
+    summary: 对方迟迟不给出实质回应时，先确认谈判是否已经陷入停滞，而不是继续重复原有立场。
+    sourceRefs:
+      - detect-stall-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: verify-authority
+    type: method
+    title: 核实对方的真实决定权
+    summary: 核实对方谈判代表是否拥有真正的最终决定权，避免对着一个无法拍板的人反复让步。
+    sourceRefs:
+      - verify-authority-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: preserve-room
+    type: principle
+    title: 为后续让步保留空间
+    summary: 确认权限缺口后，为后续让步保留可调整的空间，不在第一轮就用尽筹码。
+    sourceRefs:
+      - preserve-room-evidence
+    provenance: author_implied
+    titleSource: curated_label
+  - key: perceived-power
+    type: claim
+    title: 被感知的权力比实际权力更重要
+    summary: 谈判桌上被感知到的权力，往往比实际拥有的权力更能左右结果，这一判断需要谨慎验证。
+    sourceRefs:
+      - perceived-power-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: information-asymmetry
+    type: claim
+    title: 信息优势改变心理天平
+    summary: 掌握对方不掌握的信息，会在不知不觉中改变双方的心理优势，即使信息本身并不决定结果。
+    sourceRefs:
+      - information-asymmetry-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: concession-tactics
+    type: method
+    title: 让步应换取对等回报
+    summary: 每一次让步都应该换取对方相应的回报，而不是单方面示好，否则会被视为软弱信号。
+    sourceRefs:
+      - concession-tactics-evidence
+    provenance: author_explicit
+    titleSource: curated_label
+
+relations:
+  - key: detect-before-verify
+    from: detect-stall
+    to: verify-authority
+    type: followed_by
+    explanation: 先确认谈判确实陷入停滞，才有必要核实对方是否拥有真正的决定权。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - detect-stall-evidence
+      - verify-authority-evidence
+  - key: verify-before-preserve
+    from: verify-authority
+    to: preserve-room
+    type: followed_by
+    explanation: 核实权限缺口之后，才知道需要在后续谈判中为多大的让步空间做准备。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - verify-authority-evidence
+      - preserve-room-evidence
+
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

@@ -1,0 +1,6 @@
+{
+  "dataOrigin": "synthetic_fixture",
+  "schemaVersion": 1,
+  "routeKey": "views-collection--f00002",
+  "description": "P0-D2 视图与布局 fixture。内容为占位文本，不来自任何真实书籍，用于练习 Canvas 预设、方法链与编译期布局。"
+}

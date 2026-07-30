@@ -1,0 +1,13 @@
+{
+  "bookKey": "views-beta",
+  "title": "Views Beta",
+  "author": "Fixture Author D",
+  "language": "zh-CN",
+  "sourceFile": "fixtures/ui/views/books/views-beta.txt",
+  "sourceSha256": "sha256:c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+  "parserFingerprint": "parser_fixture0",
+  "bookPackageSchemaVersion": 1,
+  "sourceGranularity": "paragraph",
+  "traceabilityStatus": "ready",
+  "contentType": "text"
+}
