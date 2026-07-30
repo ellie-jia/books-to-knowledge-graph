@@ -1931,8 +1931,9 @@ Expected: FAIL，`ModuleNotFoundError: No module named 'books_to_kg.resolve_loca
 要点：
 
 - `LocalSourceStatus` 用规格 §6.10 的三个名字：`READY` / `UNAVAILABLE` / `MISMATCH`；
-- `find_project_root(start)` 从 `start` 向上找（判据：存在 `dist/data/index.json`），
-  找不到返回 `None`；CLI 拿到 `None` 时按 `UNAVAILABLE` 降级；
+- `find_project_root(start)` 从 `start` 向上找（判据：`package.json` 的 `name` 为
+  `books-to-knowledge-graph`），找不到返回 `None`；不能用 `dist/data/index.json`
+  作为项目标记，否则项目存在但 dist 损坏时会被误报为环境降级；
 - `LocalSourceError` 与降级严格分开：`dist/data` 缺失或损坏、`sourceKey` 不存在、
   指纹相同却缺 `anchorId` 都是结构错误；
 - `collection_id` 先过 UUIDv7 校验，再经 `dist/data/index.json` 映射到 `routeKey`。
@@ -1940,6 +1941,10 @@ Expected: FAIL，`ModuleNotFoundError: No module named 'books_to_kg.resolve_loca
 - `chapterKey` 拼路径前必须过 `^ch[0-9]{2,}$`，`bookKey` 过语义 key 校验：两者都会被拼进
   `local-sources/books/<bookKey>/chapters/<chapterKey>.json`（规格 §8.2 收窄注入面的理由
   就是这个）。
+- 读取章节分片前校验 `localSourceFingerprint`、章节路径 containment、index 中的
+  canonical SHA-256、分片 `bookKey/chapterKey`、段落 anchor 与 order；指纹相同但分片缺失或
+  损坏属于结构错误，不得降级；
+- `context=chapter` 也必须先确认目标 `anchorIds` 全部存在，不能因为返回整章而绕过来源定位。
 
 - [ ] **Step 4: 接线 `cli.py`**
 
@@ -1957,12 +1962,13 @@ _RESOLVE_EXIT_CODES = {
 - [ ] **Step 5: 运行确认通过**
 
 Run: `uv run --directory parser pytest -v`
-Expected: 全部通过，新增 11 tests。
+Expected: 全部通过；Resolver 测试覆盖三态、结构错误、路径约束、分片完整性与 CLI 退出码。
 
 - [ ] **Step 6: 提交**
 
 ```bash
-git add parser/books_to_kg/resolve_local.py parser/books_to_kg/cli.py parser/tests/test_resolve_local.py
+git add parser/books_to_kg/resolve_local.py parser/books_to_kg/cli.py \
+  parser/tests/test_cli.py parser/tests/test_resolve_local.py
 git commit -m "feat(parser): resolve local sources by collection id with explicit degradation"
 ```
 
@@ -2262,3 +2268,27 @@ P0-D1 完成的判据是：`compile e1` 用正式策展数据退出码 0，`test
 它由 P0-D3 在全部检查通过后首次写入。
 
 Gate 2a 通过后，P0-E1 可以开始，P0-D2 可以与 E1 并行。
+
+---
+
+## 实施后独立审查修正
+
+P0-D1 全量实现完成后，独立 code review 追加并验证了以下运行时合同。它们属于
+本阶段完成条件，不推迟到后续阶段：
+
+1. 正式 `compile e1` 必须用当前 curation 重新执行 Gate 1 evaluator，并要求磁盘上的
+   assessment 与 canonical report 完全匹配；旧报告、遗漏评估或失败关系不能进入运行时数据。
+2. `SourceSpan.quote` 从已确认来源的 `quoteHint` 选择核验片段，不机械截取来源范围开头；
+   registry 同时覆盖 curation、UI 与 Skill，并以所有出口中的最长版本去重计量。
+3. `SourceSpan.display.paragraphStart/End` 是章内显示位置，定位仍只使用 `anchorIds`，不暴露或
+   复用全书段落序号。
+4. `compile e1` 接受多个 `--route` 并在一次 staging 替换中生成完整 Collection index；
+   重复 route、同路径不同内容和同 key 不同书籍内容必须失败，不能静默覆盖。
+5. Collection 声明的 `bookKeys` 顺序决定稳定 `displayIndex` 与 `colorToken`；新增书籍采用
+   `book-N` token，不在 Schema 层把通用 Collection 限制为最多六本。
+6. 逐书 identity ledger 的 manifest hash 只绑定该书的 Book Map、来源锁、Book Package 与
+   publication fingerprint；Collection ledger 才绑定 Collection 与跨书连接。
+7. 相对 `--staging` 从 workspace root 解析，不受 npm workspace 改写 `process.cwd()` 影响；
+   `validateOutputs()` 同时校验 `local-sources/index.json`。
+8. publication fingerprint 使用显式 Compiler publication version，不使用阶段名作为长期
+   版本身份。
