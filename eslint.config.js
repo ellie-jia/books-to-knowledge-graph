@@ -36,6 +36,18 @@ export default tseslint.config(
     },
   },
   {
+    // §6.4：V1 浏览器 bundle 不包含 ELK，也不在客户端重新计算知识布局。elkjs 只是
+    // packages/compiler 的依赖；这条规则与 layout.test.ts 的 package.json 断言互为补充——
+    // 后者防不住 workspace hoisting 让 Web 源码仍能 import 到一个未声明的依赖。
+    files: ["packages/web/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: ["elkjs", "elkjs/*"], message: "浏览器 bundle 不得包含 ELK（§6.4）" }] },
+      ],
+    },
+  },
+  {
     // "dist/**" 按 ESLint glob 语义只匹配仓库根的 dist/，不会匹配
     // packages/*/dist/（tsc -b 的编译输出）；这里显式用 "**/dist/**" 覆盖任意深度。
     ignores: ["**/dist/**", "local-sources/**", "compiled/**", "**/node_modules/**"],

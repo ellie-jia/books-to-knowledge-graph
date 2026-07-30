@@ -20,6 +20,21 @@ MIT License 全文见 `licenses/book-to-skill-LICENSE.md`。
 |---|---|---|
 | `parser/books_to_kg/vendor/sanitize.py` | `book_to_skill/sanitize.py` | 仅迁移包路径，无行为改动 |
 
+## elkjs
+
+编译期知识画布布局（`packages/compiler/src/views/layout.ts`）使用 `elkjs` 在 Node.js 中
+运行 Eclipse Layout Kernel，为每个 Canvas 预设计算确定性节点坐标。仅是 `packages/compiler`
+的编译期依赖，不进入 `packages/web` 浏览器产物（见规格 §6.4）。
+
+```
+elkjs
+Version 0.12.0
+Copyright (c) 2019 TypeFox and others
+Licensed under the Eclipse Public License 2.0 (dual-licensed: EPL-2.0 OR GPL-3.0-or-later；本项目选用 EPL-2.0)
+```
+
+EPL-2.0 全文见 `licenses/elkjs-LICENSE.md`。
+
 ## 书籍来源
 
 本项目是处理用户自行提供的书籍文件的本地工具，不提供、不索引、不推荐任何书籍来源，
