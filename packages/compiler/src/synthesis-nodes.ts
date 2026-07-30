@@ -1,4 +1,4 @@
-import type { KnowledgeNode } from "@bkg/schema";
+import type { KnowledgeNode, SupportLink } from "@bkg/schema";
 import type { CompileInput } from "./compile-input.js";
 import { buildNodeIdIndex, deriveNodeId } from "./ids.js";
 
@@ -46,8 +46,6 @@ export function buildSynthesisNodes(input: CompileInput): KnowledgeNode[] {
     };
   });
 }
-
-export type SupportLink = { readonly fromNodeId: string; readonly toSynthesisNodeId: string };
 
 /**
  * `supportedBy` 的 Canvas 汇聚投影。只服务 common-question 的布局与连线渲染（决定三）：

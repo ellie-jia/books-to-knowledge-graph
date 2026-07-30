@@ -1,5 +1,5 @@
 import ELK, { type ElkExtendedEdge, type ElkNode } from "elkjs/lib/elk.bundled.js";
-import type { CanvasLayout, CanvasPresetKind, CanvasRuntimeGroup, KnowledgeEdge } from "@bkg/schema";
+import type { CanvasLayout, CanvasPresetKind, CanvasRuntimeGroup, KnowledgeEdge, SupportLink } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import {
   CENTER_NODE_SIZE,
@@ -14,8 +14,6 @@ import {
 } from "./layout-config.js";
 
 const CENTER_NODE_ID = "layout-center";
-
-export type SupportLink = { readonly fromNodeId: string; readonly toSynthesisNodeId: string };
 
 export type LayoutPreset = {
   readonly kind: CanvasPresetKind;

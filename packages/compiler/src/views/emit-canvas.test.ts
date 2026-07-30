@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { knowledgePresentationSchema } from "@bkg/schema";
+import { fixtureToCompileInput } from "../compile-input.js";
+import { buildDistData } from "../emit-dist-data.js";
+import { loadFixture } from "../load-fixture.js";
+import { localSourceFingerprintsFor } from "../local-source-fingerprints.test-support.js";
+import { buildCanvas } from "./emit-canvas.js";
+
+const ROOT = "fixtures/ui/views";
+const ROUTE = "views-collection--f00002";
+
+async function setup() {
+  const input = fixtureToCompileInput(await loadFixture(ROOT));
+  const data = buildDistData(input, {
+    localSourceFingerprints: localSourceFingerprintsFor(input),
+  });
+  return { input, data };
+}
+
+describe("buildCanvas", () => {
+  it("synthesizes a full graph first with every node and edge", async () => {
+    const { input, data } = await setup();
+    const canvas = await buildCanvas(input, data);
+    const full = canvas.presets[0]!;
+
+    expect(full.key).toBe("full-graph");
+    expect(full.priority).toBe(0);
+    expect(full.dimNonFocus).toBe(false);
+    expect(full.fitNodeIds).toHaveLength(data.nodes.length);
+    expect(full.layoutEdgeIds).toEqual(data.edges.map((edge) => edge.id).sort());
+    expect(Object.keys(full.positions)).toHaveLength(data.nodes.length);
+    expect(() => knowledgePresentationSchema.parse(canvas)).not.toThrow();
+  });
+
+  it("keeps same-named themes scoped below separate book containers", async () => {
+    const { input, data } = await setup();
+    const canvas = await buildCanvas(input, data);
+    const full = canvas.presets[0]!;
+    const bookGroups = full.groups.filter((group) => group.kind === "book");
+
+    expect(bookGroups.map((group) => group.id)).toEqual(input.collection.bookKeys);
+    expect(bookGroups.every((group) => group.nodeIds.length === 0)).toBe(true);
+    expect(
+      full.groups
+        .filter((group) => group.kind === "semantic")
+        .every((group) => group.parentGroupId !== null),
+    ).toBe(true);
+  });
+
+  it("orders equal priorities by key and exposes at most five quick entries", async () => {
+    const { input, data } = await setup();
+    const duplicated = {
+      ...input,
+      views: {
+        ...input.views,
+        presets: input.views.presets.map((preset) => ({ ...preset, priority: 4 })),
+      },
+    };
+    const canvas = await buildCanvas(duplicated, data);
+    const tied = canvas.presets.filter((preset) => preset.priority === 4);
+
+    expect(tied.map((preset) => preset.key)).toEqual(
+      tied.map((preset) => preset.key).slice().sort(),
+    );
+    expect(canvas.presets.filter((preset) => preset.quickAccess).length).toBeLessThanOrEqual(5);
+  });
+
+  it("rejects an unresolved default preset", async () => {
+    const { input, data } = await setup();
+    const invalid = {
+      ...input,
+      collection: { ...input.collection, defaultCanvasPresetKey: "missing-preset" },
+    };
+    await expect(buildCanvas(invalid, data)).rejects.toThrow(/defaultCanvasPresetKey/);
+  });
+});
