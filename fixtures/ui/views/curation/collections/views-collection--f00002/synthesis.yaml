@@ -1,0 +1,9 @@
+items:
+  - key: combined-authority-playbook
+    type: method
+    title: 先核验权限再进入真实决策链
+    summary: 两本书的做法组合后覆盖了从识别权限缺口到接触真正决策者的完整动作。
+    titleSource: curated_label
+    supportedBy:
+      - views-alpha/verify-authority
+      - views-beta/decision-chain

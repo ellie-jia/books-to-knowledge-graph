@@ -24,6 +24,11 @@ export const scopedGroupRefSchema = z
   .string()
   .regex(bookScopedRefPattern, "分组引用只能使用书籍 scope，不能使用 collection");
 
+/** 综合节点的 supportedBy 只能引用书内节点，不能指向另一个综合节点（决定三）。 */
+export const bookScopedNodeRefSchema = z
+  .string()
+  .regex(bookScopedRefPattern, "引用只能使用书籍 scope，不能使用 collection");
+
 export type ScopedRefParts = { readonly scope: string; readonly localKey: string };
 
 export function parseScopedRef(ref: string): ScopedRefParts {

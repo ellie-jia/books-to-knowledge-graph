@@ -8,6 +8,7 @@ import {
   bookMapSchema,
   chaptersFileSchema,
   collectionCurationSchema,
+  collectionSynthesisSchema,
   connectionsSchema,
   paragraphRecordSchema,
   routeKeySchema,
@@ -19,6 +20,7 @@ import {
   type BookMap,
   type ChaptersFile,
   type CollectionCuration,
+  type CollectionSynthesis,
   type Connections,
   type ParagraphRecord,
 } from "@bkg/schema";
@@ -44,6 +46,7 @@ export type CurationSnapshot = {
   readonly collection: CollectionCuration;
   readonly books: readonly LoadedBook[];
   readonly connections: Connections;
+  readonly synthesis: CollectionSynthesis;
   readonly isolatedSourceRefs: readonly string[];
   readonly anchorResolverFingerprint: string;
   readonly bookPackageContentFingerprints: Readonly<Record<string, string>>;
@@ -484,11 +487,17 @@ export async function loadCuration(
   );
   assertConnectionsResolve(books, connections.connections);
 
+  const synthesisPath = join(collectionDir, "synthesis.yaml");
+  const synthesis = collectionSynthesisSchema.parse(
+    (await pathExists(synthesisPath)) ? await readYaml(synthesisPath) : {},
+  );
+
   const snapshot: CurationSnapshot = {
     routeKey,
     collection,
     books,
     connections,
+    synthesis,
     isolatedSourceRefs,
     anchorResolverFingerprint: options.anchorResolverFingerprint,
     bookPackageContentFingerprints,

@@ -5,6 +5,7 @@ import {
   anchorsLockSchema,
   bookMapSchema,
   collectionCurationSchema,
+  collectionSynthesisSchema,
   connectionsSchema,
   type CollectionCuration,
 } from "@bkg/schema";
@@ -35,6 +36,7 @@ export type LoadedFixture = {
   readonly collection: CollectionCuration;
   readonly books: readonly LoadedBook[];
   readonly connections: ReturnType<typeof connectionsSchema.parse>;
+  readonly synthesis: ReturnType<typeof collectionSynthesisSchema.parse>;
   /** P0-D1 用它计算依赖闭包；P0-B 不把维护状态伪装成结构错误。 */
   readonly isolatedSourceRefs: readonly string[];
   /** 与正式路径共用 computeCurationFingerprint；见 compile-input.ts 的 CompileInput。 */
@@ -47,6 +49,16 @@ async function readJson(path: string): Promise<unknown> {
 
 async function readYaml(path: string): Promise<unknown> {
   return parseYaml(await readFile(path, "utf8"));
+}
+
+/** `synthesis.yaml` 是可选文件：没有综合节点的 Collection 不需要它，缺失不是错误。 */
+async function readOptionalYaml(path: string): Promise<unknown> {
+  try {
+    return await readYaml(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
 }
 
 export type LoadOptions = { readonly overrideConnections?: unknown };
@@ -111,6 +123,9 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
   const connections = connectionsSchema.parse(
     options.overrideConnections ?? (await readYaml(join(collectionDir, "connections.yaml"))),
   );
+  const synthesis = collectionSynthesisSchema.parse(
+    await readOptionalYaml(join(collectionDir, "synthesis.yaml")),
+  );
 
   assertCollectionBookKeysMatchLoadedBooks(collection, books);
   assertConnectionsResolve(books, connections.connections);
@@ -122,6 +137,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
     collection,
     books: orderedBooks,
     connections,
+    synthesis,
     isolatedSourceRefs,
     anchorResolverFingerprint: FIXTURE_ANCHOR_RESOLVER_FINGERPRINT,
     bookPackageContentFingerprints,
@@ -133,6 +149,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
     collection,
     books: orderedBooks,
     connections,
+    synthesis,
     isolatedSourceRefs,
     curationFingerprint,
   };

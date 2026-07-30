@@ -15,8 +15,9 @@ import {
 import type { CompileInput } from "./compile-input.js";
 import { assertExcerptBudget, assertQuoteLimits } from "./excerpt-budget.js";
 import { hashCanonical } from "./fingerprint.js";
-import { assertNoIdCollisions, deriveEdgeId, deriveNodeId } from "./ids.js";
+import { assertNoIdCollisions, buildNodeIdIndex, deriveEdgeId, deriveNodeId } from "./ids.js";
 import type { LoadedBook } from "./load-fixture.js";
+import { buildSynthesisNodes } from "./synthesis-nodes.js";
 
 export const COMPILER_PUBLICATION_VERSION = "1.0.0";
 
@@ -89,21 +90,6 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
         },
       } satisfies SourceSpan;
     });
-}
-
-/**
- * 节点 ref（`<bookKey>/<itemKey>`）→ 运行时 nodeId。
- * `connections.yaml` 与 `book-map.yaml` 都用 key 指向节点，而运行时 id 是派生的。
- */
-function buildNodeIdIndex(books: readonly LoadedBook[]): Map<string, string> {
-  const index = new Map<string, string>();
-  for (const book of books) {
-    for (const item of book.bookMap.items) {
-      const bookKey = book.manifest.bookKey;
-      index.set(`${bookKey}/${item.key}`, deriveNodeId(bookKey, item.key));
-    }
-  }
-  return index;
 }
 
 function bookKeyOfRef(ref: string): string {
@@ -262,6 +248,7 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
       });
     }
   }
+  nodes.push(...buildSynthesisNodes(input));
 
   assertNodeSourceKeysResolve(nodes, sources);
 

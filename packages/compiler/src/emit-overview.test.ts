@@ -41,10 +41,12 @@ describe("buildOverview", () => {
   });
 
   it("counts theme coverage across every book in the collection", async () => {
+    /** 只统计书内节点：综合节点不属于任何 Book Map 主题（P0-D2）。minimal 目前没有综合节点，
+        这条公式与 data.nodes.length 在数值上等价，但后者一旦出现综合节点就会假失败。 */
     const { input, data } = await load();
     const overview = buildOverview(input, data);
     const covered = overview.themeCoverage.reduce((total, theme) => total + theme.nodeCount, 0);
-    expect(covered).toBe(data.nodes.length);
+    expect(covered).toBe(data.nodes.filter((node) => node.bookKey !== null).length);
   });
 
   it("reports an explicit empty state instead of omitting the field", async () => {

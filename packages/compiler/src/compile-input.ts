@@ -1,4 +1,4 @@
-import type { CollectionCuration, Connections } from "@bkg/schema";
+import type { CollectionCuration, CollectionSynthesis, Connections } from "@bkg/schema";
 import type { LoadedBook, LoadedCuration } from "./curation/load-curation.js";
 import type { LoadedFixture } from "./load-fixture.js";
 
@@ -13,6 +13,7 @@ export type CompileInput = {
   readonly collection: CollectionCuration;
   readonly books: readonly LoadedBook[];
   readonly connections: Connections;
+  readonly synthesis: CollectionSynthesis;
   readonly isolatedSourceRefs: readonly string[];
   readonly curationFingerprint: string;
 };
@@ -24,6 +25,7 @@ export function fixtureToCompileInput(fixture: LoadedFixture): CompileInput {
     collection: fixture.collection,
     books: fixture.books,
     connections: fixture.connections,
+    synthesis: fixture.synthesis,
     isolatedSourceRefs: fixture.isolatedSourceRefs,
     curationFingerprint: fixture.curationFingerprint,
   };
@@ -36,6 +38,7 @@ export function curationToCompileInput(curation: LoadedCuration): CompileInput {
     collection: curation.collection,
     books: curation.books,
     connections: curation.connections,
+    synthesis: curation.synthesis,
     isolatedSourceRefs: curation.isolatedSourceRefs,
     curationFingerprint: curation.curationFingerprint,
   };

@@ -30,6 +30,7 @@ function fakeLoadedCuration(): LoadedCuration {
     collection,
     books: [],
     connections: { connections: [] },
+    synthesis: { items: [] },
     isolatedSourceRefs: [],
     anchorResolverFingerprint: "resolver_abcdef012345",
     bookPackageContentFingerprints: {},

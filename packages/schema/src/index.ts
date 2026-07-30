@@ -16,5 +16,6 @@ export * from "./excerpt-policy.js";
 export * from "./excerpt-registry.js";
 export * from "./collection-curation.js";
 export * from "./collection-overview.js";
+export * from "./collection-synthesis.js";
 export * from "./skill-reference.js";
 export * from "./gate-1.js";

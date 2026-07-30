@@ -106,6 +106,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
     },
     books: [makeBook()],
     connections: { connections: [] },
+    synthesis: { items: [] },
     isolatedSourceRefs: [],
     anchorResolverFingerprint: "resolver_fixture0",
     bookPackageContentFingerprints: { "book-a": `sha256:${"3".repeat(64)}` },
@@ -248,6 +249,26 @@ describe("computeCurationFingerprint", () => {
       connections: {
         connections: [
           { ...base.connections.connections[0]!, evidenceSourceRefs: ["book-a/core-concept", "book-a/other"] },
+        ],
+      },
+    });
+    expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
+  });
+
+  it("changes when the collection synthesis changes", () => {
+    /** 否则改综合节点不改指纹，账本也就不会注意到综合 item 变了。 */
+    const base = makeSnapshot();
+    const changed = makeSnapshot({
+      synthesis: {
+        items: [
+          {
+            key: "combined-item",
+            type: "method",
+            title: "综合结论",
+            summary: "两本书的做法组合后得到一个新的结论。",
+            titleSource: "curated_label",
+            supportedBy: ["book-a/core-item", "book-a/core-item"],
+          },
         ],
       },
     });

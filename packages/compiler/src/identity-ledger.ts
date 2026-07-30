@@ -193,8 +193,13 @@ export function buildIdentityCandidates(
   const collection: IdentityLock = {
     schemaVersion: 1,
     publishedKeys: {
-      // D1 没有 Collection 级综合 item（跨书语义节点），恒为空。
-      items: {},
+      items: buildScope(
+        "collection 的综合 items",
+        input.synthesis.items.map((item) => item.key),
+        [],
+        previous.collection?.publishedKeys.items,
+        manifestHash,
+      ),
       relations: buildScope(
         "collection 的跨书 relations",
         input.connections.connections.map((connection) => connection.key),
