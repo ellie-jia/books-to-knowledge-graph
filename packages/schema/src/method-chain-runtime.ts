@@ -1,0 +1,54 @@
+import { z } from "zod";
+import { methodChainRoleSchema } from "./presentation.js";
+import { semanticKeySchema } from "./primitives.js";
+
+const runtimeStepSchema = z
+  .object({
+    nodeId: z.string().min(1),
+    role: methodChainRoleSchema,
+  })
+  .strict();
+
+const runtimeTransitionSchema = z
+  .object({
+    fromNodeId: z.string().min(1),
+    toNodeId: z.string().min(1),
+    edgeId: z.string().min(1),
+  })
+  .strict();
+
+const runtimeBranchSchema = z
+  .object({
+    when: z.string().min(1),
+    fromNodeId: z.string().min(1),
+    nodeIds: z.array(z.string().min(1)).min(1),
+    edgeIds: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+
+const runtimePhaseSchema = z
+  .object({
+    key: semanticKeySchema,
+    title: z.string().min(1),
+    nodeIds: z.array(z.string().min(1)).min(1),
+    collapsedByDefault: z.boolean(),
+  })
+  .strict();
+
+export const methodChainRuntimeSchema = z
+  .object({
+    schemaVersion: z.number().int().positive(),
+    type: z.literal("method-chain"),
+    key: semanticKeySchema,
+    title: z.string().min(1),
+    goal: z.string().min(1),
+    requiredForRelease: z.boolean(),
+    entryNodeIds: z.array(z.string().min(1)).min(1),
+    steps: z.array(runtimeStepSchema).min(1),
+    transitions: z.array(runtimeTransitionSchema),
+    branches: z.array(runtimeBranchSchema),
+    phases: z.array(runtimePhaseSchema),
+  })
+  .strict();
+
+export type MethodChainRuntime = z.infer<typeof methodChainRuntimeSchema>;
