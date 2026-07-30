@@ -74,6 +74,13 @@ export const canvasPresetKindSchema = z.enum([
 
 export const canvasLayoutSchema = z.enum(["containers", "columns", "vertical-bands", "radial"]);
 
+export type UngroupedPlacement = z.infer<typeof ungroupedPlacementSchema>;
+export type Ungrouped = z.infer<typeof ungroupedSchema>;
+export type CustomGroup = z.infer<typeof customGroupSchema>;
+export type Grouping = z.infer<typeof groupingSchema>;
+export type CanvasPresetKind = z.infer<typeof canvasPresetKindSchema>;
+export type CanvasLayout = z.infer<typeof canvasLayoutSchema>;
+
 /** 需要 subject 与至少两个自定义分组的预设种类。 */
 const SUBJECT_REQUIRED = new Set(["layered", "multi-perspective"]);
 
