@@ -1,0 +1,42 @@
+connections:
+  - key: impasse-third-party-vs-empathy
+    title: 死胡同未必只能靠第三方
+    from: advantage/impasse-third-party-item
+    to: harvard/empathy-cuban-missile-crisis-item
+    type: diverges
+    explanation: >-
+      《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机
+      说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的
+      情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。
+    evidenceSourceRefs: [advantage/impasse-third-party, harvard/empathy-cuban-missile-crisis]
+  - key: information-gathering-to-icap
+    title: 从情报意识到系统分析框架
+    from: advantage/information-gathering-item
+    to: harvard/icap-analysis-item
+    type: knowledge_to_action
+    explanation: >-
+      《优势谈判》强调谈判前搜集对方信息的重要性，并鼓励谈判者主动提问、承认自己的不确定，但没有给出
+      系统的分析步骤。《哈佛商学院谈判课》的ICAP分析法把这种情报意识转化为可执行的四步框架——利益、
+      约束条件、备选方案与看待问题的角度——让搜集信息的动作有了具体的落点。
+    evidenceSourceRefs: [advantage/information-gathering, harvard/icap-analysis]
+  - key: stalemate-momentum-and-process-control
+    title: 困境破局的具体抓手
+    from: advantage/stalemate-rebuild-momentum-item
+    to: harvard/control-the-process-item
+    type: complementary_combination
+    explanation: >-
+      《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先
+      改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初
+      的提案、重新设定讨论的起点，往往是"改变一个要素"里杠杆最大的一种，能让困境应对从笼统建议变成
+      可执行的优先级。
+    evidenceSourceRefs: [advantage/stalemate-rebuild-momentum, harvard/control-the-process]
+  - key: set-aside-and-audience-framing
+    title: 积累动力与包装观感双管齐下
+    from: advantage/deadlock-set-aside-item
+    to: harvard/audience-behind-the-table-item
+    type: complementary_combination
+    explanation: >-
+      《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众
+      问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同——
+      一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。
+    evidenceSourceRefs: [advantage/deadlock-set-aside, harvard/audience-behind-the-table]
