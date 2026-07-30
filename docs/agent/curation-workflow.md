@@ -1,0 +1,86 @@
+# Agent Curation 工作流
+
+> 状态：v1（P0-C）
+>
+> 适用范围：从确认书单到记录 Gate 1 可行性结论的全过程。
+>
+> 权威关系：本文档描述 Agent 必须遵循的**顺序与自检项**；数据是否合法由 TypeScript Schema
+> 与 Compiler 校验决定，语义是否可信由本文档描述的自检决定。两者互不替代。
+
+## 1. 固定顺序
+
+Curation 必须按以下顺序执行，不得跳步或提前动手：
+
+1. 确认书单、Collection/Skill 名称、未来 Skill 路径、purpose 与 depth。
+2. 用语义 bookKey 逐本分析（`analyze`）显式给出的 EPUB。
+3. 展示真实的 analyze 结果、parser fingerprint、当前配置的模型 provider/mode、预估传输量/
+   成本/耗时，并等待用户明确的生成确认后才能继续。
+4. 先读章节目录（`chapters.json`），再读正文。
+5. 为每本书挑选 3-5 个代表性主题。
+6. 只检视相关章节片段；不得把全文一次性塞进一个 Prompt。
+7. 写 Book Map 语义数据，`quoteHint` 必须是真实连续原文。
+8. 跑 Zod 校验并生成 canonical source manifest。
+9. 从 source manifest 生成 source lock。
+10. 把每个 source 都解析回当前本地原文并核对。
+11. 比较两本书的精简 Book Map，在本地写候选连接。
+12. 在把任何候选连接提升为正式连接之前，重新读两端原文。
+13. 被拒绝的候选保留在 `.work` 中；只把站得住的关系写入 `connections.yaml`。
+14. 对每条正式连接恰好评估一次，计算 `curationFingerprint`，写入绑定的 Gate 1 assessment。
+15. 只有在明确把失败归类为 Prompt/curation 语义失败时才提交尝试记录；`attempt-03` 之后停止。
+
+违反顺序本身不会被程序拒绝，但会导致后续步骤失去意义——例如在完成步骤 8-10（source 已锁定、
+已回读）之前写连接，等于在未经核实的地基上做判断。
+
+## 2. Book Map 自检
+
+写每一条 item 之前，逐项确认：
+
+- 每个 item 陈述一个可执行/可理解的具体想法，不是简单复述章节标题；
+- `author_explicit` 要求原文直接给出这个判断；
+- `author_implied` 必须能从选中的原文片段本身推出，不借用另一本书的内容补全；
+- `titleSource: author_term` 要求标题是原文中确实出现的术语（经规范化后为连续子串）；
+- summary 是 Agent 的转述，任何时候都不能包装成引用；
+- 书内关系（`relations`）可以使用结构或语义类型，但两端必须是同一本书的 item；
+- 不使用纯序号 key（如 `A1`、`H1`）；
+- `quoteHint` 是真实连续摘录，不超过 100 grapheme；
+- 默认每个 item 只声明一个 source，为可携带摘录预算留出余量；只有当第二段原文确实改变了
+  这个 item 的含义或边界时才追加。
+
+## 3. 跨书关系自检
+
+对每一个候选连接，在写入 `connections.yaml` 之前逐条回答：
+
+1. 两个端点各自的含义是否与它们所在 Book Map 的表述一致？
+2. 两端的原文片段是否真的支持这个具体的关系类型（不是泛泛的"都在谈判"）？
+3. B 相对 A 到底补充了哪一类增量——机制、条件、证据、行动、尺度还是反例？
+4. explanation 是否明确说出了这个增量，以及只使用其中一侧会有什么后果？
+5. 如果这条连接会被用在可执行路径里，它建立的是什么路径特定的依赖关系？
+
+只要唯一站得住的表述是"两本书都在讨论谈判"，这条候选就必须被拒绝。
+
+拒绝或未通过增量检查的候选：把 `incrementalContribution.verified` 记为 `false` 并写明具体
+原因；不要因为结果不利就把候选从本地诊断记录里删掉。任何情况下都不能把它提升为正式
+`connections.yaml`。
+
+## 4. 版权与隐私边界
+
+- 完整原文只停留在 `compiled/` 与本地终端输出中；两者都不进入 Git。
+- 只有 `quoteHint`（≤100 grapheme）与跨书 `explanation` 中必要的复述会进入被追踪的 curation
+  文件；不写入更长的原文片段。
+- Gate 1 报告、feasibility 记录只包含 source key 与语义结论，不包含复制的原文段落。
+- 使用远程模型分析书籍内容之前，必须先完成第 1 节步骤 3 描述的生成确认；用户对 Collection
+  名称等元数据的既有共识不能替代这次确认。
+
+## 5. 三次尝试的边界
+
+Gate 1 失败时，先判断这是程序缺陷还是语义失败：
+
+- **程序缺陷**（Parser/Schema/loader/evaluator/CLI 的 bug）：修复后直接重跑 `gate-1`，不消耗
+  任何尝试次数，也不调用 `commit-semantic-attempt`。
+- **Prompt/curation 语义失败**（关系类型选错、增量不成立、路径依赖不成立等）：显式调用
+  `commit-semantic-attempt` 并写明具体原因，只有这一步会真正占用 `attempt-01`/`attempt-02`/
+  `attempt-03` 中的一个编号。
+
+`attempt-03` 之后不得再尝试。如果三次语义尝试都未能通过，向用户提出替换其中一本书的建议，
+并等待用户决定，不擅自更换输入书籍。任何情况下都不允许为了凑够类型分布而给关系乱贴高价值
+标签。
