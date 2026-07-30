@@ -1,0 +1,210 @@
+book: advantage
+focus_summary: 侧重谈判开局定价、僵局与困境的分级诊断、让步与施压战术，以及支撑谈判者个人力量的多种来源。
+sources:
+  high-opening:
+    chapterHint: 第1节 狮子大开口
+    rangeHint: p009-p028
+    quoteHint: 你向对方索取的应远多于你所期望得到的
+  reject-first-offer:
+    chapterHint: 第2节 永远不要接受首次报价
+    rangeHint: p001-p010
+    quoteHint: 它会自动在对方的脑海中触发两个想法
+  vise-technique:
+    chapterHint: 第6节 钳子策略
+    rangeHint: p001-p010
+    quoteHint: 十分抱歉，我想你应该给个更好的价格
+  deadlock-set-aside:
+    chapterHint: 第10节 遇到僵局时怎么办
+    rangeHint: p001-p017
+    quoteHint: 你们关于同一议题的立场产生巨大分歧，而且分歧已经影响谈判的进展
+  stalemate-rebuild-momentum:
+    chapterHint: 第11节 遇到困境时怎么办
+    rangeHint: p001-p019
+    quoteHint: 双方依旧各说各的理，但在解决问题上似乎无法取得丝毫进展
+  impasse-third-party:
+    chapterHint: 第12节 遇到死胡同时怎么办
+    rangeHint: p001-p014
+    quoteHint: 唯一的解决办法是引入第三方——可以起到调解或仲裁作用的人
+  trade-off-reciprocity:
+    chapterHint: 第13节 一定要索取回报
+    rangeHint: p001-p017
+    quoteHint: 在谈判中任何时候对方要求你让步，你都应该要求回报
+  good-guy-bad-guy:
+    chapterHint: 第14节 好人／坏人法
+    rangeHint: p002-p010
+    quoteHint: 好人／坏人法”是最著名的谈判策略之一
+  nibbling:
+    chapterHint: 第15节 蚕食法
+    rangeHint: p001-p010
+    quoteHint: 即使你在谈判中已经认可了全部条款，你仍旧可以得到更多
+  legitimate-power:
+    chapterHint: 第53节 合法力
+    rangeHint: p010-p020
+    quoteHint: 任何有头衔的人都拥有合法力
+  situational-power:
+    chapterHint: 第59节 情境力
+    rangeHint: p001-p010
+    quoteHint: 个人力量的第七要素是情境力
+  information-power:
+    chapterHint: 第60节 信息力
+    rangeHint: p001-p010
+    quoteHint: 共享信息形成一种纽带
+  information-gathering:
+    chapterHint: 第38节 情报的重要性
+    rangeHint: p001-p012
+    quoteHint: 一方能够搜集的关于另一方的情报越多，这一方获胜的机会也就越大
+themes:
+  - key: opening-moves
+    title: 开局定价策略
+    sourceRefs: [high-opening, reject-first-offer, vise-technique]
+    itemRefs: [high-opening-item, reject-first-offer-item, vise-technique-item]
+  - key: breaking-deadlocks
+    title: 僵局、困境与死胡同的分级应对
+    sourceRefs: [deadlock-set-aside, stalemate-rebuild-momentum, impasse-third-party]
+    itemRefs: [deadlock-set-aside-item, stalemate-rebuild-momentum-item, impasse-third-party-item]
+  - key: pressure-concession-gambits
+    title: 让步与施压战术
+    sourceRefs: [trade-off-reciprocity, good-guy-bad-guy, nibbling]
+    itemRefs: [trade-off-reciprocity-item, good-guy-bad-guy-item, nibbling-item]
+  - key: sources-of-power
+    title: 谈判者的个人力量来源
+    sourceRefs: [legitimate-power, situational-power, information-power]
+    itemRefs: [legitimate-power-item, situational-power-item, information-power-item]
+  - key: information-gathering-theme
+    title: 谈判前的情报搜集
+    sourceRefs: [information-gathering]
+    itemRefs: [information-gathering-item]
+items:
+  - key: high-opening-item
+    type: principle
+    title: 狮子大开口与夹叉法
+    summary: >-
+      优势谈判的基本准则是开价应远高于自己实际预期，这样既能留出议价空间、抬高对方对价值的感知，
+      又能避免谈判过早陷入僵局并让对方在成交后觉得自己赢了。用夹叉法（以目标价为中点、按对方开价
+      的对称幅度还价）可以在缺乏可靠依据时判断该开多高的价。
+    sourceRefs: [high-opening]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: reject-first-offer-item
+    type: principle
+    title: 永远不要接受首次报价
+    summary: >-
+      直接接受对方的首次报价或还价，会让对方自动产生"我本可以做得更好"和"这里面是不是有什么问题"
+      两种想法，反而不利于长期合作关系。即使报价已经达到心理预期，也应该先用讨价还价的姿态回应，
+      再决定是否接受。
+    sourceRefs: [reject-first-offer]
+    provenance: author_explicit
+    titleSource: author_term
+  - key: vise-technique-item
+    type: method
+    title: 钳子策略
+    summary: >-
+      钳子策略只用一句"你必须做得更好"回应对方的报价，然后保持沉默，逼迫经验不足的对手主动做出
+      更大让步。如果对方用同样的话反问，可以用追问具体数字的方式把对方锁定在细节上，而不是被动接招。
+    sourceRefs: [vise-technique]
+    provenance: author_explicit
+    titleSource: author_term
+  - key: deadlock-set-aside-item
+    type: condition
+    title: 僵局与搁置术
+    summary: >-
+      僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。
+      遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头
+      处理大问题。
+    sourceRefs: [deadlock-set-aside]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: stalemate-rebuild-momentum-item
+    type: condition
+    title: 困境与动力重建
+    summary: >-
+      困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的"稳态"。
+      走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为
+      谈判注入前进的动力。
+    sourceRefs: [stalemate-rebuild-momentum]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: impasse-third-party-item
+    type: condition
+    title: 死胡同与第三方介入
+    summary: >-
+      死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现，
+      唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力，
+      引入第三方不代表谈判者能力不足。
+    sourceRefs: [impasse-third-party]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: trade-off-reciprocity-item
+    type: method
+    title: 取舍法：让步必须索取回报
+    summary: >-
+      只要对方要求一点让步，就应该当场索取回报，哪怕只是含糊地问一句对方能为自己做什么，这样做既
+      能提升己方让步的价值，也能防止对方得寸进尺地零敲碎打。要求回报时不宜提出具体条件，否则会显
+      得咄咄逼人，容易激化谈判气氛。
+    sourceRefs: [trade-off-reciprocity]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: good-guy-bad-guy-item
+    type: method
+    title: 好人／坏人法
+    summary: >-
+      好人／坏人法是让谈判小组里的一人扮演强硬的"坏人"、另一人扮演通情达理的"好人"，借此在不引发
+      对抗的情况下向对方持续施压。识破这一招最有效的反制方式就是当面点破它，对方通常会因为招数被
+      识破而收敛。
+    sourceRefs: [good-guy-bad-guy]
+    provenance: author_explicit
+    titleSource: author_term
+  - key: nibbling-item
+    type: method
+    title: 蚕食法
+    summary: >-
+      蚕食法利用人在做出决定后会不断为这个决定寻找理由、强化认同的心理倾向，在双方已经就主要条款
+      达成一致后，再一点一点地提出最初被拒绝的小要求。防范被对方蚕食的办法是提前用书面形式列出所
+      有附加项目的收费标准，避免临场被动让步。
+    sourceRefs: [nibbling]
+    provenance: author_explicit
+    titleSource: author_term
+  - key: legitimate-power-item
+    type: principle
+    title: 合法力
+    summary: >-
+      任何拥有头衔、明确市场定位或代表既定行事程序的一方，都会自然获得合法力，让对方在心理上更容
+      易让步。谈判者应善用自己的头衔并选择在自己的主场谈判，但也要提醒自己头衔本身与提议的实际价
+      值无关，不必被对方的头衔吓退。
+    sourceRefs: [legitimate-power]
+    provenance: author_explicit
+    titleSource: author_term
+  - key: situational-power-item
+    type: principle
+    title: 情境力
+    summary: >-
+      情境力是指某些平时并不掌握实权的人，会因为身处特定岗位或流程节点（例如审批、验收）而暂时拥
+      有支配对方的权力，这在大机构和政府部门中尤其常见。遇到对方动用情境力时，与其动怒对抗，不如
+      认清这只是情境使然，体面地做出必要的让步。
+    sourceRefs: [situational-power]
+    provenance: author_explicit
+    titleSource: author_term
+  - key: information-power-item
+    type: principle
+    title: 信息力
+    summary: >-
+      分享信息能拉近与对方的关系，而隐瞒信息则常被用作制造心理压力的手段，但在信息高度透明的网络
+      时代，这种威慑力正在减弱。一旦意识到对方的"稍后讨论"只是心理战术而非真正的信息屏障，这种施
+      压方式就不再能吓倒你。
+    sourceRefs: [information-power]
+    provenance: author_explicit
+    titleSource: author_term
+  - key: information-gathering-item
+    type: method
+    title: 谈判前的情报搜集
+    summary: >-
+      谈判前搜集对方信息的价值毋庸置疑，但大多数人因为不愿承认自己不了解情况，很少在谈判前花时间
+      做功课。优势谈判者会主动承认自己的不确定、大胆提问，即使对方不回答，提问本身也是一种信息搜集。
+    sourceRefs: [information-gathering]
+    provenance: author_explicit
+    titleSource: curated_label
+relations: []
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

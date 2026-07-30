@@ -1,0 +1,18 @@
+id: 019d02d4-8a10-7a68-bc37-12825b7b3caa
+name: 谈判策略
+skill_name: negotiation-strategy
+slug: negotiation-strategy
+contentLocale: zh-CN
+bookKeys:
+  - advantage
+  - harvard
+sourceInputs:
+  - data/books/优势谈判.epub
+  - data/books/哈佛商学院谈判课.epub
+skillOutputPath: .agents/skills/negotiation-strategy/
+purpose: synthesis
+depth: study
+defaultCanvasPresetKey: full-graph
+releasePolicy:
+  minNodeCount: 12
+  minCrossBookEdgeCount: 3
