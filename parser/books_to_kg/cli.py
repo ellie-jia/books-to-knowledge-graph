@@ -13,8 +13,12 @@ import sys
 import time
 from pathlib import Path
 
-from books_to_kg.canonical import dumps_file
+from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock
+from books_to_kg.canonical import dumps, dumps_file
 from books_to_kg.config import DEFAULT_PARSER_CONFIG
+from books_to_kg.curation.book_package import BookPackageReadError
+from books_to_kg.curation.commands import LockInternalError, run_lock_internal
+from books_to_kg.curation.source_hints import SourceHintError
 from books_to_kg.eligibility import EligibilityVerdict, evaluate_eligibility
 from books_to_kg.package_writer import (
     anchors_payload,
@@ -24,6 +28,8 @@ from books_to_kg.package_writer import (
 )
 from books_to_kg.pipeline import file_sha256, parse_epub, with_verdict
 from books_to_kg.report import build_report, write_report
+from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG, resolver_fingerprint
+from books_to_kg.resolver.lock import LockError
 
 class NotImplementedInPhase(RuntimeError):
     """当前阶段尚未实现的能力。"""
@@ -63,6 +69,46 @@ def build_parser() -> argparse.ArgumentParser:
     resolve.add_argument("--collection", required=True, help="不可变 Collection UUID")
     resolve.add_argument("--source", required=True, help="<bookKey/sourceLabel>")
     resolve.add_argument("--context", choices=["span", "chapter"], default="span")
+
+    sub.add_parser(
+        "resolver-fingerprint",
+        help="打印当前 Anchor Resolver 的确定性 fingerprint（不含时间戳或本地路径）",
+    )
+
+    lock_broker = sub.add_parser("hold-book-lock", help=argparse.SUPPRESS)
+    lock_broker.add_argument("--workspace", required=True)
+    lock_broker.add_argument("--book-key", required=True)
+    lock_broker.add_argument("--operation", required=True)
+    lock_broker.add_argument(
+        "--language",
+        choices=["typescript", "python"],
+        default="typescript",
+    )
+
+    curate = sub.add_parser("curate", help="P0-C 内部 curation 工作命令，供 TypeScript 编排层调用")
+    curate_sub = curate.add_subparsers(dest="curate_command", required=True)
+
+    lock_internal = curate_sub.add_parser(
+        "lock-internal",
+        help="内部命令：从 stdin 读取已校验的 source manifest，输出候选 anchors lock 到 stdout",
+    )
+    lock_internal.add_argument("--book-key", required=True)
+    lock_internal.add_argument("--compiled-root", required=True, help="compiled/ 根目录")
+    lock_internal.add_argument(
+        "--previous-lock",
+        help="上一版 anchors.lock.json 路径；缺省或文件不存在时执行 create_lock，否则 migrate_lock",
+    )
+    lock_internal.add_argument(
+        "--confirm",
+        action="append",
+        default=[],
+        help="显式确认迁移结果的 source label（只能确认上一轮处于隔离状态的 label），可重复传入",
+    )
+    lock_internal.add_argument(
+        "--source-manifest-stdin",
+        action="store_true",
+        help="显式声明本次调用从 stdin 读取 source manifest（必须传入，避免误挂起等待交互输入）",
+    )
 
     return parser
 
@@ -130,6 +176,19 @@ def _analyze(args: argparse.Namespace) -> int:
         raise SystemExit("--book-key 只能用于单个输入文件。")
 
     out_root = Path(args.out)
+    # 写锁固定挂在工作区的 `.work/locks/books/`；命令本身不单独接收 `--workspace`，
+    # 而是把 `--out` 的父目录当成工作区根目录——这条派生规则是 analyze 与
+    # lock-book 共用同一把锁的前提，一旦调用者传入一个目录名不叫 compiled 的
+    # `--out`，派生出的工作区就会跟 TypeScript 那边 `--workspace` 实际指向的目录
+    # 对不上，两个进程各自算出不同的锁路径，逐书排他锁形同虚设。因此这里强制要求
+    # `--out` 必须恰好是 `<workspace>/compiled`：目录名固定为 compiled，不接受
+    # 任意自定义输出目录。
+    if out_root.resolve().name != "compiled":
+        raise SystemExit(
+            f"--out 必须指向 <workspace>/compiled（目录名固定为 compiled），"
+            f"当前是 {out_root.resolve()}"
+        )
+    workspace_root = out_root.resolve().parent
     exit_code = 0
     assigned: dict[str, Path] = {}
     prepared: list[tuple[Path, str, Path]] = []
@@ -175,28 +234,32 @@ def _analyze(args: argparse.Namespace) -> int:
 
         result = with_verdict(result, verdict.status, verdict.reason)
 
-        # 只有 ready 才产出可供下游使用的 Book Package。
-        # unsupported / degraded 只写报告——空章节或空 anchors 会违反 Book Package Schema，
-        # 写出去等于给下游一个看似可用实则非法的产物。
-        if verdict.status == "ready":
-            write_book_package(package_dir, result)
-        else:
-            # 上一次可能是 ready 并留下了核心文件；本次不合格就必须清掉，
-            # 否则下游会继续读到已经不成立的来源。
-            for name in CORE_PACKAGE_FILES:
-                (package_dir / name).unlink(missing_ok=True)
-            exit_code = 1
+        # 生产写入与 TypeScript `lock-book` 共用同一把逐书排他锁（协议见
+        # book_write_lock.py），避免 analyze 重新生成 Book Package 的同时
+        # lock-book 正在读取它，读到跨文件不一致的半成品。
+        with book_write_lock(workspace_root, book_key, operation="analyze"):
+            # 只有 ready 才产出可供下游使用的 Book Package。
+            # unsupported / degraded 只写报告——空章节或空 anchors 会违反 Book Package Schema，
+            # 写出去等于给下游一个看似可用实则非法的产物。
+            if verdict.status == "ready":
+                write_book_package(package_dir, result)
+            else:
+                # 上一次可能是 ready 并留下了核心文件；本次不合格就必须清掉，
+                # 否则下游会继续读到已经不成立的来源。
+                for name in CORE_PACKAGE_FILES:
+                    (package_dir / name).unlink(missing_ok=True)
+                exit_code = 1
 
-        write_report(
-            package_dir,
-            build_report(
-                result,
-                verdict,
-                source_path=source,
-                duration_seconds=time.perf_counter() - started,
-                byte_identical_rerun=identical,
-            ),
-        )
+            write_report(
+                package_dir,
+                build_report(
+                    result,
+                    verdict,
+                    source_path=source,
+                    duration_seconds=time.perf_counter() - started,
+                    byte_identical_rerun=identical,
+                ),
+            )
         print(
             f"{book_key}: {verdict.status}"
             f" · {len(result.chapters)} 章 · {len(result.anchors)} 段"
@@ -207,10 +270,88 @@ def _analyze(args: argparse.Namespace) -> int:
     return exit_code
 
 
+def _resolver_fingerprint(_args: argparse.Namespace) -> int:
+    print(dumps({"anchorResolverFingerprint": resolver_fingerprint(DEFAULT_RESOLVER_CONFIG)}))
+    return 0
+
+
+def _hold_book_lock(args: argparse.Namespace) -> int:
+    """Hold the kernel lock until the TypeScript parent's stdin closes."""
+
+    if not BOOK_KEY_PATTERN.fullmatch(args.book_key):
+        sys.stderr.write(f"非法 bookKey：{args.book_key!r}\n")
+        return 2
+    try:
+        with book_write_lock(
+            Path(args.workspace),
+            args.book_key,
+            operation=args.operation,
+            language=args.language,
+        ):
+            print(dumps({"status": "locked"}), flush=True)
+            sys.stdin.buffer.read()
+    except BookLockContentionError as error:
+        sys.stderr.write(f"{error}\n")
+        return 3
+    return 0
+
+
+def _lock_internal(args: argparse.Namespace) -> int:
+    """内部 worker：只读 compiled/ 与 stdin，从不直接写 tracked 文件。
+
+    候选 lock 一律写到 stdout；调用方（TypeScript `lock-book` 编排器）负责原子落盘。
+    这里绝不触碰 book-map.yaml——语义声明只由 TypeScript 校验后转成 source manifest。
+    """
+    if not args.source_manifest_stdin:
+        sys.stderr.write("必须显式传入 --source-manifest-stdin\n")
+        return 2
+    book_key = args.book_key
+    if not BOOK_KEY_PATTERN.fullmatch(book_key):
+        sys.stderr.write(f"非法 bookKey：{book_key!r}\n")
+        return 2
+
+    compiled_root = Path(args.compiled_root).resolve()
+    package_target = (compiled_root / "books" / book_key).resolve()
+    if not package_target.is_relative_to(compiled_root):
+        sys.stderr.write(f"bookKey {book_key!r} 会读到 compiled 根目录之外：{package_target}\n")
+        return 2
+
+    try:
+        raw_stdin = sys.stdin.buffer.read()
+    except OSError as error:
+        sys.stderr.write(f"读取 stdin 失败：{error}\n")
+        return 2
+
+    try:
+        result = run_lock_internal(
+            compiled_root=compiled_root,
+            book_key=book_key,
+            source_manifest_bytes=raw_stdin,
+            previous_lock_path=Path(args.previous_lock) if args.previous_lock else None,
+            confirmed_labels=frozenset(args.confirm),
+        )
+    except (SourceHintError, BookPackageReadError, LockError, LockInternalError, ValueError) as error:
+        sys.stderr.write(f"lock-internal 失败：{error}\n")
+        return 2
+
+    sys.stdout.write(dumps_file(result.lock))
+    if result.isolated_labels:
+        sys.stderr.write(f"隔离来源，需要 Agent 回读确认：{', '.join(result.isolated_labels)}\n")
+        return 1
+    sys.stderr.write(f"全部来源已解析：{', '.join(sorted(result.lock.keys()))}\n")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv if argv is not None else sys.argv[1:])
     if args.command == "analyze":
         return _analyze(args)
+    if args.command == "resolver-fingerprint":
+        return _resolver_fingerprint(args)
+    if args.command == "hold-book-lock":
+        return _hold_book_lock(args)
+    if args.command == "curate" and args.curate_command == "lock-internal":
+        return _lock_internal(args)
     phase = "P0-D1" if args.command == "resolve" else "P0-C"
     raise NotImplementedInPhase(f"`{args.command}` 将在 {phase} 实现。")
 

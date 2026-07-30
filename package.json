@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b packages/schema packages/compiler && tsc -p packages/web/tsconfig.json --noEmit",
     "lint": "eslint .",
-    "build": "npm run build --workspace @bkg/web"
+    "build": "npm run build --workspace @bkg/web",
+    "curate": "tsx packages/compiler/src/curation/cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

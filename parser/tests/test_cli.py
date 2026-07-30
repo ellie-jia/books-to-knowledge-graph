@@ -1,4 +1,6 @@
 import json
+import re
+import sys
 
 import pytest
 
@@ -151,7 +153,7 @@ def test_rejects_book_keys_that_escape_the_output_directory(tmp_path):
     source = _book(tmp_path)
     for bad in ["../escaped", "a/../../b", "Sample", "sample_key", ""]:
         with pytest.raises(SystemExit):
-            main(["analyze", str(source), "--out", str(tmp_path / "out"), "--book-key", bad])
+            main(["analyze", str(source), "--out", str(tmp_path / "compiled"), "--book-key", bad])
 
 
 def test_same_named_epubs_in_different_folders_abort_instead_of_overwriting(tmp_path):
@@ -161,7 +163,7 @@ def test_same_named_epubs_in_different_folders_abort_instead_of_overwriting(tmp_
     second.mkdir()
     _book(first, "same.epub")
     _book(second, "same.epub")
-    out = tmp_path / "out"
+    out = tmp_path / "compiled"
     with pytest.raises(SystemExit, match="bookKey 冲突"):
         main(["analyze", str(first), str(second), "--out", str(out)])
     assert not out.exists(), "批次预检失败前不得写入第一本书的部分产物"
@@ -198,10 +200,189 @@ def test_analyze_never_writes_outside_the_out_directory(tmp_path):
     out = tmp_path / "compiled"
     main(["analyze", str(source), "--out", str(out), "--book-key", "sample"])
     written = {p for p in tmp_path.rglob("*") if p.is_file()}
-    assert all(str(p).startswith(str(out)) or p == source for p in written)
+    persistent_lock = tmp_path / ".work/locks/books/sample.lock"
+    assert all(
+        str(p).startswith(str(out)) or p in {source, persistent_lock}
+        for p in written
+    )
+    assert persistent_lock.read_text(encoding="utf-8") == ""
+
+
+def test_rejects_an_out_directory_not_named_compiled(tmp_path):
+    # 回归测试：workspace_root 是从 --out 的父目录派生的，前提是 --out 恰好是
+    # <workspace>/compiled——TypeScript lock-book 的 --workspace 与这里派生出的
+    # workspace_root 才会指向同一个目录，两侧算出的写锁路径才会一致。一旦调用者
+    # 传入任意自定义输出目录名，两边的锁路径就会各说各话，逐书排他锁形同虚设。
+    source = _book(tmp_path)
+    out = tmp_path / "custom-output-dir"
+    with pytest.raises(SystemExit, match="compiled"):
+        main(["analyze", str(source), "--out", str(out), "--book-key", "sample"])
+    assert not out.exists()
 
 
 def test_build_and_update_still_raise(tmp_path):
     for argv in (["build", "x"], ["update", "x"]):
         with pytest.raises(NotImplementedInPhase):
             main(argv)
+
+
+def _lock_internal_manifest(*, resolver_fp=None, chapter_hint="第1章 占位", quote_hint="占位正文"):
+    from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG, resolver_fingerprint
+
+    return json.dumps(
+        {
+            "schemaVersion": 1,
+            "bookKey": "ready",
+            "bookMapFingerprint": f"sha256:{'a' * 64}",
+            "bookMapFileSha256": f"sha256:{'b' * 64}",
+            "anchorResolverFingerprint": resolver_fp or resolver_fingerprint(DEFAULT_RESOLVER_CONFIG),
+            "sources": [
+                {
+                    "label": "intro",
+                    "chapterHint": chapter_hint,
+                    "rangeHint": "p001-p001",
+                    "quoteHint": quote_hint,
+                }
+            ],
+        }
+    ).encode("utf-8")
+
+
+def _run_with_stdin(argv, data, monkeypatch, capsys):
+    import io
+    import types
+
+    monkeypatch.setattr(sys, "stdin", types.SimpleNamespace(buffer=io.BytesIO(data)))
+    exit_code = main(argv)
+    captured = capsys.readouterr()
+    return exit_code, captured.out, captured.err
+
+
+def test_curate_lock_internal_exits_0_for_a_fully_resolved_manifest(tmp_path, monkeypatch, capsys):
+    source = _ready_book(tmp_path)
+    out = tmp_path / "compiled"
+    main(["analyze", str(source), "--out", str(out), "--book-key", "ready"])
+    capsys.readouterr()  # 丢弃 analyze 的输出，只观察 lock-internal 本身
+
+    exit_code, out_text, err_text = _run_with_stdin(
+        [
+            "curate",
+            "lock-internal",
+            "--book-key",
+            "ready",
+            "--compiled-root",
+            str(out),
+            "--source-manifest-stdin",
+        ],
+        _lock_internal_manifest(),
+        monkeypatch,
+        capsys,
+    )
+    assert exit_code == 0
+    lock = json.loads(out_text)
+    assert lock["intro"]["migration"]["status"] == "unchanged"
+    assert "全部来源已解析" in err_text
+
+
+def test_curate_lock_internal_exits_2_without_the_stdin_flag(tmp_path, monkeypatch, capsys):
+    exit_code, out_text, err_text = _run_with_stdin(
+        ["curate", "lock-internal", "--book-key", "ready", "--compiled-root", str(tmp_path)],
+        b"",
+        monkeypatch,
+        capsys,
+    )
+    assert exit_code == 2
+    assert out_text == ""
+
+
+def test_curate_lock_internal_exits_2_for_an_invalid_book_key(tmp_path, monkeypatch, capsys):
+    exit_code, out_text, _err_text = _run_with_stdin(
+        [
+            "curate",
+            "lock-internal",
+            "--book-key",
+            "../escape",
+            "--compiled-root",
+            str(tmp_path),
+            "--source-manifest-stdin",
+        ],
+        b"",
+        monkeypatch,
+        capsys,
+    )
+    assert exit_code == 2
+    assert out_text == ""
+
+
+def test_curate_lock_internal_exits_2_for_a_malformed_manifest(tmp_path, monkeypatch, capsys):
+    source = _ready_book(tmp_path)
+    out = tmp_path / "compiled"
+    main(["analyze", str(source), "--out", str(out), "--book-key", "ready"])
+    capsys.readouterr()  # 丢弃 analyze 的输出，只观察 lock-internal 本身
+
+    exit_code, out_text, err_text = _run_with_stdin(
+        [
+            "curate",
+            "lock-internal",
+            "--book-key",
+            "ready",
+            "--compiled-root",
+            str(out),
+            "--source-manifest-stdin",
+        ],
+        b"not json",
+        monkeypatch,
+        capsys,
+    )
+    assert exit_code == 2
+    assert out_text == ""
+    assert err_text != ""
+
+
+def test_curate_lock_internal_never_writes_any_file(tmp_path, monkeypatch, capsys):
+    source = _ready_book(tmp_path)
+    out = tmp_path / "compiled"
+    main(["analyze", str(source), "--out", str(out), "--book-key", "ready"])
+    before = {p for p in tmp_path.rglob("*") if p.is_file()}
+
+    _run_with_stdin(
+        [
+            "curate",
+            "lock-internal",
+            "--book-key",
+            "ready",
+            "--compiled-root",
+            str(out),
+            "--source-manifest-stdin",
+        ],
+        _lock_internal_manifest(),
+        monkeypatch,
+        capsys,
+    )
+    after = {p for p in tmp_path.rglob("*") if p.is_file()}
+    assert before == after
+
+
+def test_resolver_fingerprint_prints_canonical_json(capsys):
+    assert main(["resolver-fingerprint"]) == 0
+    out = capsys.readouterr().out.strip()
+    payload = json.loads(out)
+    assert set(payload.keys()) == {"anchorResolverFingerprint"}
+    assert re.fullmatch(r"resolver_[0-9a-f]{12}", payload["anchorResolverFingerprint"])
+    # 无多余空白、键已排序（这里只有一个键，主要验证没有 pretty-print 空格）
+    assert out == json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def test_resolver_fingerprint_is_deterministic(capsys):
+    main(["resolver-fingerprint"])
+    first = capsys.readouterr().out
+    main(["resolver-fingerprint"])
+    second = capsys.readouterr().out
+    assert first == second
+
+
+def test_resolver_fingerprint_contains_no_timestamp_or_local_path(capsys):
+    main(["resolver-fingerprint"])
+    out = capsys.readouterr().out
+    assert "/" not in out
+    assert "\\" not in out
