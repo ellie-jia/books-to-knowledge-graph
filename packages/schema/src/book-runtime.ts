@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { chapterKeySchema, semanticKeySchema } from "./primitives.js";
 import { colorTokenSchema } from "./runtime.js";
+import { canvasRuntimeGroupSchema } from "./canvas-runtime.js";
 
 /**
  * 章节目录条目。只有导航字段——**没有** paragraphs、没有 anchorIds、没有正文。
@@ -23,6 +24,17 @@ const runtimeThemeSchema = z
   })
   .strict();
 
+const pointSchema = z.object({ x: z.number().int(), y: z.number().int() }).strict();
+
+export const bookCanvasSchema = z
+  .object({
+    layout: z.literal("containers"),
+    groups: z.array(canvasRuntimeGroupSchema).min(2),
+    positions: z.record(z.string().min(1), pointSchema),
+    edgeIds: z.array(z.string().min(1)),
+  })
+  .strict();
+
 export const bookRuntimeSchema = z
   .object({
     schemaVersion: z.number().int().positive(),
@@ -38,6 +50,7 @@ export const bookRuntimeSchema = z
     themes: z.array(runtimeThemeSchema).default([]),
     nodeIds: z.array(z.string().min(1)).min(1),
     internalEdgeIds: z.array(z.string().min(1)).default([]),
+    canvas: bookCanvasSchema,
   })
   .strict()
   .superRefine((book, ctx) => {
@@ -64,3 +77,4 @@ export const bookRuntimeSchema = z
   });
 
 export type BookRuntime = z.infer<typeof bookRuntimeSchema>;
+export type BookCanvas = z.infer<typeof bookCanvasSchema>;

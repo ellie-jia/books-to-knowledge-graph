@@ -15,6 +15,35 @@ const bookRuntime = {
   themes: [{ key: "opening-moves", title: "开局定价策略", nodeIds: ["kn_aaaaaa"] }],
   nodeIds: ["kn_aaaaaa"],
   internalEdgeIds: [],
+  canvas: {
+    layout: "containers",
+    groups: [
+      {
+        id: "book/advantage",
+        key: "advantage",
+        bookKey: "advantage",
+        parentGroupId: null,
+        title: "优势谈判",
+        order: 1,
+        kind: "book",
+        placement: null,
+        nodeIds: [],
+      },
+      {
+        id: "advantage/opening-moves",
+        key: "opening-moves",
+        bookKey: "advantage",
+        parentGroupId: "book/advantage",
+        title: "开局定价策略",
+        order: 2,
+        kind: "semantic",
+        placement: null,
+        nodeIds: ["kn_aaaaaa"],
+      },
+    ],
+    positions: { kn_aaaaaa: { x: 10, y: 20 } },
+    edgeIds: [],
+  },
 };
 
 describe("bookRuntimeSchema", () => {

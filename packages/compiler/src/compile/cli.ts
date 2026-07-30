@@ -154,7 +154,7 @@ async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void
       localSources.books.map((book) => [book.bookKey, book.fingerprint]),
     );
     const data = buildDistData(input, { localSourceFingerprints });
-    const bookRuntimes = buildBookRuntimes(input, data);
+    const bookRuntimes = await buildBookRuntimes(input, data);
     const overview = buildOverview(input, data);
     const authoritativeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
     const identityCandidates = buildIdentityCandidates(input, data, authoritativeIdentity);

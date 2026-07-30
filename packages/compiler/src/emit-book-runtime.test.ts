@@ -19,20 +19,20 @@ async function load(): Promise<{ input: CompileInput; data: DistData }> {
 describe("buildBookRuntimes", () => {
   it("satisfies its own runtime schema", async () => {
     const { input, data } = await load();
-    for (const book of buildBookRuntimes(input, data)) {
+    for (const book of await buildBookRuntimes(input, data)) {
       expect(() => bookRuntimeSchema.parse(book)).not.toThrow();
     }
   });
 
   it("emits one runtime document per book, in collection book order", async () => {
     const { input, data } = await load();
-    const runtimes = buildBookRuntimes(input, data);
+    const runtimes = await buildBookRuntimes(input, data);
     expect(runtimes.map((book) => book.key)).toEqual(data.books.map((book) => book.key));
   });
 
   it("carries the curated focus summary and the parser outline together", async () => {
     const { input, data } = await load();
-    const [book] = buildBookRuntimes(input, data);
+    const [book] = await buildBookRuntimes(input, data);
     expect(book!.focusSummary).toBe(input.books[0]!.bookMap.focus_summary);
     expect(book!.outline.map((entry) => entry.chapterKey)).toEqual(
       input.books[0]!.chapters.chapters.map((chapter) => chapter.chapterKey),
@@ -41,7 +41,7 @@ describe("buildBookRuntimes", () => {
 
   it("maps every curated theme onto compiled node ids", async () => {
     const { input, data } = await load();
-    const [book] = buildBookRuntimes(input, data);
+    const [book] = await buildBookRuntimes(input, data);
     const themed = book!.themes.flatMap((theme) => theme.nodeIds);
     // book-map.yaml 已保证每个活跃 item 恰好属于一个主题，编译后必须保持这条不变量
     expect(themed.slice().sort()).toEqual(book!.nodeIds.slice().sort());
@@ -49,7 +49,7 @@ describe("buildBookRuntimes", () => {
 
   it("lists only this book's internal edges", async () => {
     const { input, data } = await load();
-    const runtimes = buildBookRuntimes(input, data);
+    const runtimes = await buildBookRuntimes(input, data);
     const all = runtimes.flatMap((book) => book.internalEdgeIds);
     expect(new Set(all).size).toBe(all.length);
     for (const edge of data.edges.filter((candidate) => candidate.crossBook)) {
@@ -62,13 +62,13 @@ describe("buildBookRuntimes", () => {
 
   it("reuses the same local source fingerprint the collection book card carries", async () => {
     const { input, data } = await load();
-    const [runtime] = buildBookRuntimes(input, data);
+    const [runtime] = await buildBookRuntimes(input, data);
     expect(runtime!.localSourceFingerprint).toBe(data.books[0]!.localSourceFingerprint);
   });
 
   it("never carries paragraph text, only chapter titles", async () => {
     const { input, data } = await load();
-    for (const book of buildBookRuntimes(input, data)) {
+    for (const book of await buildBookRuntimes(input, data)) {
       for (const entry of book.outline) {
         expect(entry).not.toHaveProperty("text");
         expect(entry).not.toHaveProperty("anchorIds");

@@ -2,6 +2,7 @@ import type { BookRuntime } from "@bkg/schema";
 import type { CompileInput } from "./compile-input.js";
 import type { DistData } from "./emit-dist-data.js";
 import { deriveEdgeId, deriveNodeId } from "./ids.js";
+import { buildBookCanvas } from "./emit-book-canvas.js";
 
 /**
  * 单书页运行时数据：§6.3 要求左侧显示原始目录（来自 Parser 的 chapters.json），
@@ -10,10 +11,10 @@ import { deriveEdgeId, deriveNodeId } from "./ids.js";
  * 复用 buildDistData 已经算好的 books/nodes（displayIndex、colorToken、
  * localSourceFingerprint 三者的配对已经在那里做过一次，这里不重算）。
  */
-export function buildBookRuntimes(input: CompileInput, data: DistData): BookRuntime[] {
+export async function buildBookRuntimes(input: CompileInput, data: DistData): Promise<BookRuntime[]> {
   const cardByKey = new Map(data.books.map((book) => [book.key, book]));
 
-  return input.books.map((book) => {
+  return Promise.all(input.books.map(async (book) => {
     const bookKey = book.manifest.bookKey;
     const card = cardByKey.get(bookKey);
     if (!card) throw new Error(`${bookKey}：buildDistData 没有产出对应的 book card`);
@@ -47,6 +48,7 @@ export function buildBookRuntimes(input: CompileInput, data: DistData): BookRunt
       })),
       nodeIds,
       internalEdgeIds: book.bookMap.relations.map((relation) => deriveEdgeId(bookKey, relation.key)),
+      canvas: await buildBookCanvas(input, data, bookKey),
     } satisfies BookRuntime;
-  });
+  }));
 }

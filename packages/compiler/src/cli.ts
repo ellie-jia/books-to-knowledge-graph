@@ -39,7 +39,7 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
   const data = buildDistData(input, {
     localSourceFingerprints: fingerprints,
   });
-  const bookRuntimes = buildBookRuntimes(input, data);
+  const bookRuntimes = await buildBookRuntimes(input, data);
   const overview = buildOverview(input, data);
   const distIndex = buildDistIndex([{ input, data }]);
   // fixture 路径没有真实的权威账本可读（那是 curation/<bookKey>/identity.lock.json，
