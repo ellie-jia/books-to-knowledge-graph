@@ -16,9 +16,18 @@ import {
   readBookPackageFiles,
   type LoadedBook,
 } from "./curation/load-curation.js";
+import { computeBookPackageContentFingerprint } from "./curation/book-package-content.js";
+import { computeCurationFingerprint } from "./curation/fingerprint.js";
 import { validateBookPackageConsistency } from "./validate-book-package.js";
 
 export type { LoadedBook } from "./curation/load-curation.js";
+
+/**
+ * fixture 不校验 Resolver 迁移状态（`inspectLockSources` 是宽松路径，见下），
+ * 因此没有真实的 Resolver 身份可用。固定值只是给 `curationFingerprint` 一个稳定输入，
+ * 不代表任何真实的 Resolver 版本。
+ */
+const FIXTURE_ANCHOR_RESOLVER_FINGERPRINT = "resolver_fixture0000";
 
 export type LoadedFixture = {
   readonly dataOrigin: string;
@@ -28,6 +37,8 @@ export type LoadedFixture = {
   readonly connections: ReturnType<typeof connectionsSchema.parse>;
   /** P0-D1 用它计算依赖闭包；P0-B 不把维护状态伪装成结构错误。 */
   readonly isolatedSourceRefs: readonly string[];
+  /** 与正式路径共用 computeCurationFingerprint；见 compile-input.ts 的 CompileInput。 */
+  readonly curationFingerprint: string;
 };
 
 async function readJson(path: string): Promise<unknown> {
@@ -54,9 +65,10 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
   const bookDirs = await readdir(join(root, COMPILED_BOOKS_DIR));
   const books: LoadedBook[] = [];
   const seenManifestBookKeys = new Set<string>();
+  const bookPackageContentFingerprints: Record<string, string> = {};
   for (const dirName of bookDirs.sort()) {
     const packageDir = join(root, COMPILED_BOOKS_DIR, dirName);
-    const { manifest, chapters, anchors, paragraphs } = await readBookPackageFiles(packageDir);
+    const { manifest, chapters, anchors, paragraphs, rawBytes } = await readBookPackageFiles(packageDir);
 
     // compiled/books/ 下的目录名就是消费方（load-fixture 自身、编译输出路径）拿来当
     // bookKey 用的字符串；manifest.json 内部还各自记录了一份 bookKey。两者一旦不一致，
@@ -71,6 +83,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
       throw new Error(`compiled/books/ 下有多本书声明了相同的 bookKey：${manifest.bookKey}`);
     }
     seenManifestBookKeys.add(manifest.bookKey);
+    bookPackageContentFingerprints[manifest.bookKey] = computeBookPackageContentFingerprint(rawBytes);
 
     books.push({
       manifest,
@@ -101,13 +114,26 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
 
   assertCollectionBookKeysMatchLoadedBooks(collection, books);
   assertConnectionsResolve(books, connections.connections);
+  const bookByKey = new Map(books.map((book) => [book.manifest.bookKey, book]));
+  const orderedBooks = collection.bookKeys.map((bookKey) => bookByKey.get(bookKey)!);
+
+  const curationFingerprint = computeCurationFingerprint({
+    routeKey: marker.routeKey,
+    collection,
+    books: orderedBooks,
+    connections,
+    isolatedSourceRefs,
+    anchorResolverFingerprint: FIXTURE_ANCHOR_RESOLVER_FINGERPRINT,
+    bookPackageContentFingerprints,
+  });
 
   return {
     dataOrigin: marker.dataOrigin,
     routeKey: marker.routeKey,
     collection,
-    books,
+    books: orderedBooks,
     connections,
     isolatedSourceRefs,
+    curationFingerprint,
   };
 }

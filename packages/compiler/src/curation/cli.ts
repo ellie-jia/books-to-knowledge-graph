@@ -1,7 +1,5 @@
-import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
-import { promisify } from "node:util";
 import { gate1AssessmentSchema, routeKeySchema, semanticKeySchema, type Gate1Assessment } from "@bkg/schema";
 import { parse as parseYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
@@ -17,9 +15,10 @@ import {
   type LoadedBook,
 } from "./load-curation.js";
 import { lockBook } from "./lock-book.js";
+import { getCurrentAnchorResolverFingerprint } from "./resolver-fingerprint.js";
 import { buildCanonicalSourceManifest } from "./source-manifest.js";
 
-const execFileAsync = promisify(execFile);
+export { getCurrentAnchorResolverFingerprint } from "./resolver-fingerprint.js";
 
 export type CommandResult = { readonly exitCode: number; readonly messages: readonly string[] };
 
@@ -65,40 +64,6 @@ async function resolveWorkOutputPath(workspaceRoot: string, targetPath: string):
   }
   await mkdir(dirname(resolved), { recursive: true });
   return resolved;
-}
-
-/**
- * 调用 Python 侧确定性命令获取当前 Resolver fingerprint。以参数数组方式调用，不经过
- * shell，避免任何形式的命令注入；`loadCuration`/`loadBookForCuration` 本身从不自行
- * 拉起子进程，全部由 CLI 层显式获取后传入。
- *
- * 特意不传 `cwd`：`--directory parser` 依赖 `npm run curate` 一律从仓库根目录发起
- * 这一惯例（继承 `process.cwd()`），与 `workspaceRoot`（`--workspace` 指向的
- * curation/compiled 根目录）是两个独立概念——保留该参数只是为了匹配
- * `(workspaceRoot: string) => Promise<string>` 这个跨命令共用的注入点签名。
- */
-export async function getCurrentAnchorResolverFingerprint(_workspaceRoot: string): Promise<string> {
-  const { stdout } = await execFileAsync("uv", [
-    "run",
-    "--directory",
-    "parser",
-    "books-to-knowledge-graph",
-    "resolver-fingerprint",
-  ]);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stdout);
-  } catch {
-    throw new Error(`resolver-fingerprint 输出不是合法 JSON：${stdout}`);
-  }
-  const fingerprint =
-    typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)["anchorResolverFingerprint"]
-      : undefined;
-  if (typeof fingerprint !== "string" || !/^resolver_[0-9a-f]{12}$/.test(fingerprint)) {
-    throw new Error(`resolver-fingerprint 输出的 anchorResolverFingerprint 格式无效：${stdout}`);
-  }
-  return fingerprint;
 }
 
 export type ValidateBookOptions = {

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
+import { fixtureToCompileInput } from "./compile-input.js";
 import { DependencyIsolationRequiredError, buildDistData } from "./emit-dist-data.js";
 import { loadFixture } from "./load-fixture.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, LOCAL_SOURCES_DIR } from "./paths.js";
@@ -47,9 +48,11 @@ describe("loadFixture", () => {
     const loaded = await loadFixture(FIXTURE);
     const alpha = loaded.books.find((book) => book.manifest.bookKey === "fixture-alpha");
     expect(alpha?.bookMap.items[0]?.key).toBe("suspend-core-dispute");
-    // fixture-alpha 有意使用 3 段（而非 2 段），让同一章内的两个 source label
-    // 拥有互不相同的锚点范围（p1-p2 与 p3）。见 fixtures/ui/minimal 的 Task 16 设计说明。
-    expect(alpha?.paragraphs).toHaveLength(3);
+    // ch01 有意使用 3 段（而非 2 段），让同一章内的两个 source label 拥有互不相同的
+    // 锚点范围（p1-p2 与 p3）。见 fixtures/ui/minimal 的 Task 16 设计说明。
+    // ch02 的 5 段是 Task 8 补的占位填充正文，不属于任何 source label，只用于让
+    // fixture 的可携带引文预算比例贴近真实书籍规模。
+    expect(alpha?.paragraphs).toHaveLength(8);
   });
 
   it("rejects a connection endpoint that is not a known item", async () => {
@@ -184,6 +187,8 @@ describe("loadFixture", () => {
     expect(fixture.isolatedSourceRefs).toEqual([
       "fixture-alpha/deadlock-peripheral-issues",
     ]);
-    expect(() => buildDistData(fixture)).toThrow(DependencyIsolationRequiredError);
+    expect(() => buildDistData(fixtureToCompileInput(fixture))).toThrow(
+      DependencyIsolationRequiredError,
+    );
   });
 });

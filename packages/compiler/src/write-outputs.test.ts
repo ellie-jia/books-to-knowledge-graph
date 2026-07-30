@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { writeAll } from "./write-outputs.js";
+import { MANAGED_ROOTS, writeAll } from "./write-outputs.js";
 
 let outDir = "";
 
@@ -55,5 +55,12 @@ describe("writeAll", () => {
       ]),
     ).rejects.toThrow();
     expect(await readFile(join(root, "dist/data/index.json"), "utf8").catch(() => null)).toBeNull();
+  });
+
+  it("never manages the curation root", () => {
+    /** writeAll 对每个 managed root 先 rm -rf 再 rename 整棵树。
+        把 curation 加进去会删掉两本书的 Book Map 与 anchor lock。 */
+    expect(MANAGED_ROOTS).not.toContain("curation");
+    expect(MANAGED_ROOTS).not.toContain("compiled");
   });
 });

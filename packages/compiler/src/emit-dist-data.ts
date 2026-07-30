@@ -4,6 +4,7 @@ import {
   truncateToGraphemeBudget,
   type Book,
   type Collection,
+  type Connection,
   type KnowledgeEdge,
   type KnowledgeNode,
   type PortableExcerptPolicy,
@@ -11,11 +12,13 @@ import {
   type SourceSpan,
   portableExcerptPolicySchema,
 } from "@bkg/schema";
+import type { CompileInput } from "./compile-input.js";
+import { assertExcerptBudget, assertQuoteLimits } from "./excerpt-budget.js";
 import { hashCanonical } from "./fingerprint.js";
 import { assertNoIdCollisions, deriveEdgeId, deriveNodeId } from "./ids.js";
-import type { LoadedBook, LoadedFixture } from "./load-fixture.js";
+import type { LoadedBook } from "./load-fixture.js";
 
-const COLOR_TOKENS = ["book-1", "book-2", "book-3", "book-4", "book-5", "book-6"] as const;
+export const COMPILER_PUBLICATION_VERSION = "1.0.0";
 
 export type DistData = {
   readonly collection: Collection;
@@ -46,7 +49,7 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
 
   return Object.entries(book.bookMap.sources)
     .sort(([left], [right]) => (left < right ? -1 : 1))
-    .map(([label]) => {
+    .map(([label, source]) => {
       const anchorIds = book.anchorsLock[label]!.confirmed.anchors.map(
         (anchor) => anchor.anchorId,
       );
@@ -56,33 +59,164 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
       }
       const chapter = chapterByAnchor.get(anchorIds[0]!)!;
       const paragraphs = anchorIds.map((anchorId) => paragraphByAnchor.get(anchorId)!);
-      const orders = paragraphs.map((paragraph) => paragraph.order);
+      const spanText = paragraphs.map((paragraph) => paragraph.text).join("\n\n");
+      if (!spanText.normalize("NFKC").includes(source.quoteHint.normalize("NFKC"))) {
+        throw new Error(`source label ${label} 的 quoteHint 不在已确认来源范围内`);
+      }
+      const chapterRecord = book.chapters.chapters.find(
+        (candidate) => candidate.chapterKey === chapter.chapterKey,
+      )!;
+      const chapterOrders = anchorIds.map((anchorId) => {
+        const index = chapterRecord.anchorIds.indexOf(anchorId);
+        if (index < 0) {
+          throw new Error(`source label ${label} 的锚点 ${anchorId} 不在章节 ${chapter.chapterKey}`);
+        }
+        return index + 1;
+      });
 
       return {
         key: `${book.manifest.bookKey}/${label}`,
         bookKey: book.manifest.bookKey,
         chapterKey: chapter.chapterKey,
         anchorIds: [...anchorIds],
-        quote: truncateToGraphemeBudget(paragraphs.map((p) => p.text).join("\n\n"), quoteBudget),
+        // quoteHint 是 Agent 在确认来源时保存的最短核验文本。复用它能保证卡片短引真正
+        // 命中当前判断，而不是机械截取来源范围的第一段章节导语。
+        quote: truncateToGraphemeBudget(source.quoteHint, quoteBudget),
         display: {
           chapterLabel: chapter.title,
-          paragraphStart: Math.min(...orders),
-          paragraphEnd: Math.max(...orders),
+          paragraphStart: Math.min(...chapterOrders),
+          paragraphEnd: Math.max(...chapterOrders),
         },
       } satisfies SourceSpan;
     });
 }
 
+/**
+ * 节点 ref（`<bookKey>/<itemKey>`）→ 运行时 nodeId。
+ * `connections.yaml` 与 `book-map.yaml` 都用 key 指向节点，而运行时 id 是派生的。
+ */
+function buildNodeIdIndex(books: readonly LoadedBook[]): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const book of books) {
+    for (const item of book.bookMap.items) {
+      const bookKey = book.manifest.bookKey;
+      index.set(`${bookKey}/${item.key}`, deriveNodeId(bookKey, item.key));
+    }
+  }
+  return index;
+}
+
+function bookKeyOfRef(ref: string): string {
+  return ref.slice(0, ref.indexOf("/"));
+}
+
+function resolveNodeRef(
+  nodeIdByRef: ReadonlyMap<string, string>,
+  ref: string,
+  context: string,
+  endpoint: "from" | "to",
+): string {
+  const id = nodeIdByRef.get(ref);
+  if (!id) {
+    throw new Error(`${context} 的 ${endpoint} 端引用的节点不存在：${ref}`);
+  }
+  return id;
+}
+
+/** 每个节点的 sourceKeys 都必须有一条实际生成的 SourceSpan。 */
+function assertNodeSourceKeysResolve(
+  nodes: readonly KnowledgeNode[],
+  sources: readonly SourceSpan[],
+): void {
+  const known = new Set(sources.map((span) => span.key));
+  for (const node of nodes) {
+    for (const key of node.sourceKeys) {
+      if (!known.has(key)) {
+        throw new Error(`节点 ${node.id}（${node.title}）的 sourceKeys 指向不存在的来源：${key}`);
+      }
+    }
+  }
+}
+
+/**
+ * 跨书关系的证据必须同时来自两端书籍。
+ * Gate 1 检过一次，但它是一次性开发门禁；策展改动后重新编译时没有它兜底。
+ */
+function assertCrossBookEvidenceCoversBothEnds(connection: Connection): void {
+  const books = new Set(connection.evidenceSourceRefs.map(bookKeyOfRef));
+  for (const endpoint of [connection.from, connection.to]) {
+    if (!books.has(bookKeyOfRef(endpoint))) {
+      throw new Error(
+        `跨书关系 ${connection.key} 的证据没有覆盖两端书籍：缺少 ${bookKeyOfRef(endpoint)}`,
+      );
+    }
+  }
+}
+
+function buildEdges(
+  input: CompileInput,
+  nodeIdByRef: ReadonlyMap<string, string>,
+): KnowledgeEdge[] {
+  const edges: KnowledgeEdge[] = [];
+
+  // 书内关系：作用域是书，crossBook=false。
+  // from/to 是书内局部 key，两端必然同书——这里没有可检查的跨书条件。
+  for (const book of input.books) {
+    const bookKey = book.manifest.bookKey;
+    for (const relation of book.bookMap.relations) {
+      const context = `书内关系 ${bookKey}/${relation.key}`;
+      edges.push({
+        id: deriveEdgeId(bookKey, relation.key),
+        from: resolveNodeRef(nodeIdByRef, `${bookKey}/${relation.from}`, context, "from"),
+        to: resolveNodeRef(nodeIdByRef, `${bookKey}/${relation.to}`, context, "to"),
+        type: relation.type,
+        explanation: relation.explanation,
+        // Agent 声明的依据，不是编译器推导的并集（决定七）
+        evidenceSourceKeys: relation.evidenceSourceRefs.map((ref) => `${bookKey}/${ref}`).sort(),
+        provenance: relation.provenance,
+        crossBook: false,
+      });
+    }
+  }
+
+  // 跨书关系：作用域是 Collection，crossBook=true。
+  // 这里的 from/to 是 scoped ref，两端属于不同书才是真实约束。
+  for (const connection of input.connections.connections) {
+    const context = `跨书关系 ${connection.key}`;
+    if (bookKeyOfRef(connection.from) === bookKeyOfRef(connection.to)) {
+      throw new Error(`${context} 的两端必须在不同书`);
+    }
+    assertCrossBookEvidenceCoversBothEnds(connection);
+    edges.push({
+      id: deriveEdgeId(input.collection.id, connection.key),
+      from: resolveNodeRef(nodeIdByRef, connection.from, context, "from"),
+      to: resolveNodeRef(nodeIdByRef, connection.to, context, "to"),
+      type: connection.type,
+      explanation: connection.explanation,
+      evidenceSourceKeys: [...connection.evidenceSourceRefs],
+      provenance: "agent_curated",
+      crossBook: true,
+    });
+  }
+
+  // 排序只影响产物字节稳定性，不影响语义
+  return edges.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+}
+
 export class DependencyIsolationRequiredError extends Error {
   constructor(readonly sourceRefs: readonly string[]) {
-    super(`存在 ${sourceRefs.length} 个待隔离来源；需要 P0-D1 计算依赖闭包后才能生成 dist`);
+    // 阶段归属按规格 §13：锚点漂移依赖隔离与 degraded 发布门槛属于 P0-D3。
+    super(
+      `存在 ${sourceRefs.length} 个待隔离来源；依赖闭包与 degraded 门槛由 P0-D3 实现，` +
+        `当前阶段拒绝生成 dist`,
+    );
     this.name = "DependencyIsolationRequiredError";
   }
 }
 
-export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}): DistData {
-  if (fixture.isolatedSourceRefs.length > 0) {
-    throw new DependencyIsolationRequiredError(fixture.isolatedSourceRefs);
+export function buildDistData(input: CompileInput, options: BuildOptions = {}): DistData {
+  if (input.isolatedSourceRefs.length > 0) {
+    throw new DependencyIsolationRequiredError(input.isolatedSourceRefs);
   }
   const policy = portableExcerptPolicySchema.parse({
     ...DEFAULT_PORTABLE_EXCERPT_POLICY,
@@ -90,9 +224,15 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
   });
   const quoteBudget = policy.sourceSpanQuoteMaxGraphemes;
 
-  const books: Book[] = fixture.books.map((book, index) => {
-    const colorToken = COLOR_TOKENS[index];
-    if (!colorToken) throw new Error("V1 画布同时最多显示 6 本书");
+  const books: Book[] = input.books.map((book, index) => {
+    const colorToken = `book-${index + 1}` as const;
+    const localSourceFingerprint = options.localSourceFingerprints?.[book.manifest.bookKey];
+    if (!localSourceFingerprint) {
+      throw new Error(
+        `${book.manifest.bookKey}：缺少 localSourceFingerprint。` +
+          `逐书版本配对（规格 §8.7）不接受默认值——兜底值会让 dist 与 local-sources 永久对不上。`,
+      );
+    }
     return {
       key: book.manifest.bookKey,
       displayIndex: index + 1,
@@ -101,14 +241,13 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
       language: book.manifest.language,
       focusSummary: book.bookMap.focus_summary,
       colorToken,
-      localSourceFingerprint:
-        options.localSourceFingerprints?.[book.manifest.bookKey] ?? "lsrc_000000000000",
+      localSourceFingerprint,
     };
   });
 
   const nodes: KnowledgeNode[] = [];
   const sources: SourceSpan[] = [];
-  for (const book of fixture.books) {
+  for (const book of input.books) {
     sources.push(...buildSourceSpans(book, quoteBudget));
     for (const item of book.bookMap.items) {
       nodes.push({
@@ -124,26 +263,10 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
     }
   }
 
-  const nodeIdByRef = new Map<string, string>();
-  for (const book of fixture.books) {
-    for (const item of book.bookMap.items) {
-      nodeIdByRef.set(
-        `${book.manifest.bookKey}/${item.key}`,
-        deriveNodeId(book.manifest.bookKey, item.key),
-      );
-    }
-  }
+  assertNodeSourceKeysResolve(nodes, sources);
 
-  const edges: KnowledgeEdge[] = fixture.connections.connections.map((connection) => ({
-    id: deriveEdgeId(fixture.collection.id, connection.key),
-    from: nodeIdByRef.get(connection.from)!,
-    to: nodeIdByRef.get(connection.to)!,
-    type: connection.type,
-    explanation: connection.explanation,
-    evidenceSourceKeys: [...connection.evidenceSourceRefs],
-    provenance: "agent_curated",
-    crossBook: true,
-  }));
+  const nodeIdByRef = buildNodeIdIndex(input.books);
+  const edges = buildEdges(input, nodeIdByRef);
 
   assertNoIdCollisions([
     ...nodes.map((node) => ({ id: node.id, source: `node ${node.title}` })),
@@ -151,7 +274,7 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
   ]);
 
   const publicationFingerprint = hashCanonical({
-    compilerContract: "p0-a",
+    compilerVersion: COMPILER_PUBLICATION_VERSION,
     portableExcerptPolicy: policy,
     graphemeAlgorithm: "intl-segmenter-v1",
     nodeVersion: process.versions.node,
@@ -161,7 +284,12 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
   type RegistryEntry = PortableExcerptRegistry["books"][number]["entries"][number];
   const entriesByBook = new Map<string, Map<string, RegistryEntry>>();
   for (const span of sources) {
-    const normalizedTextHash = hashCanonical(span.quote.normalize("NFC"));
+    const book = input.books.find((candidate) => candidate.manifest.bookKey === span.bookKey)!;
+    const sourceLabel = span.key.slice(span.bookKey.length + 1);
+    // Registry 记录所有出口中的最长版本。即使 UI quoteBudget 被调低，curation 中的
+    // quoteHint 仍然存在，不能因 UI 截断而低估可携带总量。
+    const portableQuote = book.bookMap.sources[sourceLabel]!.quoteHint;
+    const normalizedTextHash = hashCanonical(portableQuote.normalize("NFC"));
     const identity = `${span.anchorIds.join(",")}\0${normalizedTextHash}`;
     const excerptKey = `ex_${hashCanonical({
       bookKey: span.bookKey,
@@ -181,11 +309,12 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
       bookKey: span.bookKey,
       anchorIds: [...span.anchorIds],
       normalizedTextHash,
-      quote: span.quote,
-      graphemeCount: countGraphemes(span.quote),
+      quote: portableQuote,
+      graphemeCount: countGraphemes(portableQuote),
       usedBy: [
-        `dist/data/collections/${fixture.routeKey}/sources.json`,
-        `dist/skills/${fixture.routeKey}/references/index.json`,
+        `curation-book-map:${span.bookKey}`,
+        `dist/data/collections/${input.routeKey}/sources.json`,
+        `dist/skills/${input.routeKey}/references/index.json`,
       ],
     });
     entriesByBook.set(span.bookKey, entries);
@@ -194,8 +323,8 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
   const excerptRegistry: PortableExcerptRegistry = {
     schemaVersion: 1,
     publicationFingerprint,
-    books: fixture.books.map((book) => {
-    const normalizedBodyGraphemeCount = countGraphemes(
+    books: input.books.map((book) => {
+      const normalizedBodyGraphemeCount = countGraphemes(
         book.paragraphs.map((paragraph) => paragraph.text).join("\n\n"),
       );
       const entries = [...(entriesByBook.get(book.manifest.bookKey)?.values() ?? [])].sort(
@@ -216,17 +345,22 @@ export function buildDistData(fixture: LoadedFixture, options: BuildOptions = {}
     }),
   };
 
+  // 引文预算是版权风险护栏，必须在产物出现的那一刻生效——D1 已经产出可携带的
+  // dist/data，"只报告不阻断"意味着一份超预算的可发布产物已经躺在盘上了。
+  assertQuoteLimits(sources, policy);
+  assertExcerptBudget(excerptRegistry);
+
   return {
     collection: {
-      id: fixture.collection.id,
-      name: fixture.collection.name,
-      slug: fixture.collection.slug,
-      routeKey: fixture.routeKey,
-      contentLocale: fixture.collection.contentLocale,
-      skillName: fixture.collection.skill_name,
-      skillBrowsePath: `dist/skills/${fixture.routeKey}`,
-      bookKeys: [...fixture.collection.bookKeys],
-      defaultCanvasPresetKey: fixture.collection.defaultCanvasPresetKey,
+      id: input.collection.id,
+      name: input.collection.name,
+      slug: input.collection.slug,
+      routeKey: input.routeKey,
+      contentLocale: input.collection.contentLocale,
+      skillName: input.collection.skill_name,
+      skillBrowsePath: `dist/skills/${input.routeKey}`,
+      bookKeys: [...input.collection.bookKeys],
+      defaultCanvasPresetKey: input.collection.defaultCanvasPresetKey,
       sourceMaintenanceStatus: null,
       schemaVersion: 1,
     },

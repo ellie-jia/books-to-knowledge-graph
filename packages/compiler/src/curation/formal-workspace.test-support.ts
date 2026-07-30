@@ -198,6 +198,7 @@ export type WorkspaceOptions = {
   readonly skipBookBLock?: boolean;
   readonly extraLockLabel?: boolean;
   readonly bookAAnchors?: readonly BuiltAnchor[];
+  readonly bookBAnchors?: readonly BuiltAnchor[];
   readonly bookAQuoteHint?: string;
   readonly bookAItemTitleSource?: "author_term" | "curated_label";
   readonly bookAItemTitle?: string;
@@ -211,6 +212,7 @@ export type WorkspaceOptions = {
 /** 写出一个真实、可复现的两书正式 curation workspace；覆盖项用于逐个构造反例。 */
 export async function writeFormalWorkspace(root: string, options: WorkspaceOptions = {}): Promise<void> {
   const bookAAnchors = options.bookAAnchors ?? BOOK_A_ANCHORS;
+  const bookBAnchors = options.bookBAnchors ?? BOOK_B_ANCHORS;
   const routeKey = options.routeKey ?? ROUTE_KEY;
 
   await mkdir(join(root, "compiled/books/book-a"), { recursive: true });
@@ -232,11 +234,11 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
   await writeFile(join(root, "compiled/books/book-a/paragraphs.jsonl"), paragraphsPayload(bookAAnchors), "utf8");
 
   await writeJson(join(root, "compiled/books/book-b/manifest.json"), manifestPayload("book-b", "Book B"));
-  await writeJson(join(root, "compiled/books/book-b/chapters.json"), chaptersPayload("book-b", BOOK_B_ANCHORS));
-  await writeJson(join(root, "compiled/books/book-b/anchors.json"), anchorsPayload("book-b", BOOK_B_ANCHORS));
+  await writeJson(join(root, "compiled/books/book-b/chapters.json"), chaptersPayload("book-b", bookBAnchors));
+  await writeJson(join(root, "compiled/books/book-b/anchors.json"), anchorsPayload("book-b", bookBAnchors));
   await writeFile(
     join(root, "compiled/books/book-b/paragraphs.jsonl"),
-    paragraphsPayload(BOOK_B_ANCHORS),
+    paragraphsPayload(bookBAnchors),
     "utf8",
   );
 
@@ -284,7 +286,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
 
   if (!options.skipBookBLock) {
     await writeJson(join(root, "curation/books/book-b/anchors.lock.json"), {
-      "application-scenario": lockEntry([BOOK_B_ANCHORS[0]!]),
+      "application-scenario": lockEntry([bookBAnchors[0]!]),
     });
   }
 

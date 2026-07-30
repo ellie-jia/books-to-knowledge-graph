@@ -108,6 +108,7 @@ function makeBook(bookKey: string, items: readonly ItemSpec[], relations: readon
         type: "followed_by",
         explanation: "占位书内关系说明。",
         provenance: "agent_curated",
+        evidenceSourceRefs: [`${relation.from}-source`],
       })),
       retiredKeys: { items: [], relations: [], sources: [] },
     },

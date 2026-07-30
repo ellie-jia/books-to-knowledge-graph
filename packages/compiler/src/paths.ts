@@ -6,6 +6,8 @@ export const DIST_DIR = "dist";
 export const DIST_DATA_DIR = "dist/data";
 export const DIST_SKILLS_DIR = "dist/skills";
 export const LOCAL_SOURCES_DIR = "local-sources";
+/** identity ledger 候选。只进 staging，权威账本由 D3 原子替换 curation/ 中的对应文件。 */
+export const IDENTITY_NEXT_DIR = "identity-next";
 
 export const COMPILED_BOOKS_DIR = "compiled/books";
 export const CURATION_BOOKS_DIR = "curation/books";

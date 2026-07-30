@@ -452,7 +452,9 @@ export async function loadCuration(
   const books: LoadedBook[] = [];
   const bookPackageContentFingerprints: Record<string, string> = {};
 
-  for (const bookKey of [...collection.bookKeys].sort()) {
+  // Collection 声明顺序决定稳定的 displayIndex 与书籍色。新增书必须追加，
+  // 不能因词典序重排而让已有书的视觉身份漂移。
+  for (const bookKey of collection.bookKeys) {
     const loaded = await loadBookForCuration(workspaceRoot, bookKey);
     const anchorsLock = await loadBookLock(workspaceRoot, bookKey);
     if (!anchorsLock) {

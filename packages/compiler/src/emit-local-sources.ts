@@ -1,7 +1,8 @@
 import type { LocalSourceBookIndex, LocalSourceChapter } from "@bkg/schema";
 import { canonicalJsonFile } from "./canonical-json.js";
+import type { CompileInput } from "./compile-input.js";
 import { computeLocalSourceFingerprint, computeShardsManifestHash, hashCanonical } from "./fingerprint.js";
-import type { LoadedBook, LoadedFixture } from "./load-fixture.js";
+import type { LoadedBook } from "./load-fixture.js";
 
 export type ChapterOutput = {
   readonly path: string;
@@ -75,8 +76,8 @@ function buildBook(book: LoadedBook): LocalSourceBook {
   };
 }
 
-export function buildLocalSources(fixture: LoadedFixture): LocalSources {
-  const books = fixture.books.map(buildBook);
+export function buildLocalSources(input: CompileInput): LocalSources {
+  const books = input.books.map(buildBook);
   return {
     rootIndex: {
       books: books.map((book) => ({

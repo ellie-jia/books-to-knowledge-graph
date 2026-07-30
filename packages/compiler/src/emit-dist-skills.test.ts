@@ -1,14 +1,20 @@
 import { countGraphemes, skillReferenceIndexSchema } from "@bkg/schema";
 import { describe, expect, it } from "vitest";
+import { fixtureToCompileInput } from "./compile-input.js";
 import { buildSkillFiles } from "./emit-dist-skills.js";
 import { buildDistData } from "./emit-dist-data.js";
 import { loadFixture } from "./load-fixture.js";
+import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 
 async function build() {
   const fixture = await loadFixture(FIXTURE);
-  return buildSkillFiles(fixture, buildDistData(fixture));
+  const input = fixtureToCompileInput(fixture);
+  return buildSkillFiles(
+    fixture,
+    buildDistData(input, { localSourceFingerprints: localSourceFingerprintsFor(input) }),
+  );
 }
 
 describe("buildSkillFiles", () => {
@@ -46,7 +52,8 @@ describe("buildSkillFiles", () => {
 
   it("reuses the exact canonical portable quote from dist/data", async () => {
     const fixture = await loadFixture(FIXTURE);
-    const data = buildDistData(fixture);
+    const input = fixtureToCompileInput(fixture);
+    const data = buildDistData(input, { localSourceFingerprints: localSourceFingerprintsFor(input) });
     const files = buildSkillFiles(fixture, data);
     const index = JSON.parse(files.find((file) => file.path === "references/index.json")!.contents);
     for (const span of data.sources) {

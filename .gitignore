@@ -9,6 +9,9 @@
 # dist/ 完全可重建；是否入库由项目策略决定，此处默认忽略
 dist/
 
+# identity ledger 候选：编译期内部状态，权威账本由 D3 原子替换 curation/ 中的对应文件
+/identity-next/
+
 # 依赖与构建缓存
 node_modules/
 __pycache__/

@@ -3,8 +3,16 @@ import { dirname, join, resolve, sep } from "node:path";
 
 export type OutputFile = { readonly path: string; readonly contents: string };
 
-/** 顶层产物目录。整棵树替换，避免上次构建的文件残留成为幽灵产物。 */
-const MANAGED_ROOTS = ["dist", "local-sources"] as const;
+/**
+ * 顶层产物目录。整棵树替换，避免上次构建的文件残留成为幽灵产物。
+ *
+ * 绝对不要把 "curation" 加进来：writeAll 对每个 managed root 先 `rm(published,
+ * { recursive: true, force: true })` 再 rename 整棵树——加进去就会删掉真实的
+ * curation/（两本书的 Book Map、anchor lock、collection.yaml、connections.yaml
+ * 全在里面，都是版本控制中的策展真源），只留下 identity-next 那两个 .next 文件。
+ * identity-next/ 是自己的根，整树替换正是想要的语义，且下面没有任何不可重建的东西。
+ */
+export const MANAGED_ROOTS = ["dist", "identity-next", "local-sources"] as const;
 
 /**
  * 把 file.path 解析到 staging 内的绝对路径，并校验结果确实还在 staging 之下。

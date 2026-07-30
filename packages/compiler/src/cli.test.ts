@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { compile } from "./cli.js";
+import { DIST_DATA_DIR, DIST_DIR, LOCAL_SOURCES_DIR } from "./paths.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 let outDir = "";
@@ -67,6 +68,27 @@ describe("compile", () => {
     const published = JSON.parse(await readFile(join(out, "dist/data/books/fixture-alpha.json"), "utf8"));
     const local = JSON.parse(await readFile(join(out, "local-sources/books/fixture-alpha/index.json"), "utf8"));
     expect(published.localSourceFingerprint).toBe(local.localSourceFingerprint);
+  });
+
+  it("writes the same fingerprint into dist and local-sources for every book", async () => {
+    const out = await compileToTemp();
+    const rootIndex = JSON.parse(
+      await readFile(join(out, LOCAL_SOURCES_DIR, "index.json"), "utf8"),
+    ) as { books: Array<{ bookKey: string; path: string }> };
+    for (const entry of rootIndex.books) {
+      const local = JSON.parse(await readFile(join(out, LOCAL_SOURCES_DIR, entry.path), "utf8"));
+      const runtime = JSON.parse(
+        await readFile(join(out, DIST_DATA_DIR, "books", `${entry.bookKey}.json`), "utf8"),
+      );
+      expect(runtime.localSourceFingerprint).toBe(local.localSourceFingerprint);
+      expect(runtime.localSourceFingerprint).not.toBe("lsrc_000000000000");
+    }
+  });
+
+  it("keeps local-sources out of dist so `deploy dist/` needs no exclusion rules", async () => {
+    const out = await compileToTemp();
+    const inside = await readdir(join(out, DIST_DIR), { recursive: true });
+    expect(inside.some((name) => String(name).includes("local-sources"))).toBe(false);
   });
 
   it("produces a byte-identical tree on a second run", async () => {
