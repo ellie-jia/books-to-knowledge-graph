@@ -42,21 +42,6 @@ def test_resolve_requires_collection_source_and_context():
     assert args.context == "span"
 
 
-def test_resolve_fails_loudly_until_p0_d1():
-    argv = [
-        "resolve",
-        "--collection",
-        "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
-        "--source",
-        "fixture-alpha/deadlock-peripheral-issues",
-        "--context",
-        "span",
-    ]
-    with pytest.raises(NotImplementedInPhase) as excinfo:
-        main(argv)
-    assert "P0-D1" in str(excinfo.value)
-
-
 def _book(tmp_path, name="sample.epub"):
     """只有 3 段，默认门槛（50 段 / 20000 字）下必然 degraded。"""
     return build_epub(

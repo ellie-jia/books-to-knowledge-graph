@@ -1,6 +1,6 @@
 """books-to-knowledge-graph 命令行入口。
 
-P0-B 落地 `analyze`；`build` / `update` 在 P0-C 起接线，`resolve` 在 P0-D1。
+P0-B 落地 `analyze`；`resolve` 在 P0-D1 落地；`build` / `update` 仍在 P0-F 才接线。
 未实现的命令显式抛错，不返回看似成功的空结果。
 """
 
@@ -28,6 +28,12 @@ from books_to_kg.package_writer import (
 )
 from books_to_kg.pipeline import file_sha256, parse_epub, with_verdict
 from books_to_kg.report import build_report, write_report
+from books_to_kg.resolve_local import (
+    LocalSourceError,
+    LocalSourceStatus,
+    find_project_root,
+    resolve_local_source,
+)
 from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG, resolver_fingerprint
 from books_to_kg.resolver.lock import LockError
 
@@ -275,6 +281,48 @@ def _resolver_fingerprint(_args: argparse.Namespace) -> int:
     return 0
 
 
+#: 降级状态各自的 exit code（规格 §6.10）。READY 与其它两种状态的编号刻意不连续，
+#: 调用脚本可以直接用退出码分支，不必再解析 stdout。
+_RESOLVE_EXIT_CODES = {
+    LocalSourceStatus.READY: 0,
+    LocalSourceStatus.UNAVAILABLE: 3,
+    LocalSourceStatus.MISMATCH: 4,
+}
+#: 结构错误（LocalSourceError）与降级严格分开：降级是"这台机器没有本地原文"，
+#: 结构错误是"产物或策展本身有问题"。两者的 exit code 不能撞在一起，否则调用方
+#: 没法区分该不该继续在别的机器上重试。
+_RESOLVE_STRUCTURAL_ERROR_EXIT_CODE = 2
+
+
+def _resolve(args: argparse.Namespace) -> int:
+    root = find_project_root(Path.cwd())
+    if root is None:
+        sys.stderr.write(
+            "无法发现项目：从当前目录向上未找到 books-to-knowledge-graph 项目根。\n"
+            "请在项目目录（或其子目录）内运行。\n"
+        )
+        return _RESOLVE_EXIT_CODES[LocalSourceStatus.UNAVAILABLE]
+
+    try:
+        result = resolve_local_source(
+            root, collection_id=args.collection, source=args.source, context=args.context
+        )
+    except LocalSourceError as error:
+        sys.stderr.write(f"{error}\n")
+        return _RESOLVE_STRUCTURAL_ERROR_EXIT_CODE
+
+    if result.status is not LocalSourceStatus.READY:
+        sys.stderr.write(f"本地来源不可用（{result.status.value}）：{args.source}\n")
+        return _RESOLVE_EXIT_CODES[result.status]
+
+    if result.chapter_title:
+        print(f"# {result.chapter_title}\n")
+    for paragraph in result.paragraphs:
+        print(paragraph)
+        print()
+    return 0
+
+
 def _hold_book_lock(args: argparse.Namespace) -> int:
     """Hold the kernel lock until the TypeScript parent's stdin closes."""
 
@@ -348,12 +396,13 @@ def main(argv: list[str] | None = None) -> int:
         return _analyze(args)
     if args.command == "resolver-fingerprint":
         return _resolver_fingerprint(args)
+    if args.command == "resolve":
+        return _resolve(args)
     if args.command == "hold-book-lock":
         return _hold_book_lock(args)
     if args.command == "curate" and args.curate_command == "lock-internal":
         return _lock_internal(args)
-    phase = "P0-D1" if args.command == "resolve" else "P0-C"
-    raise NotImplementedInPhase(f"`{args.command}` 将在 {phase} 实现。")
+    raise NotImplementedInPhase(f"`{args.command}` 将在 P0-F 实现。")
 
 
 if __name__ == "__main__":  # pragma: no cover
