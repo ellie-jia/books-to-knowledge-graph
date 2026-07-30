@@ -5,7 +5,23 @@
       "chapterKey": "ch01",
       "title": "Fixture Beta 第一章",
       "order": 1,
-      "anchorIds": ["pa_beta01", "pa_beta02", "pa_beta03"]
+      "anchorIds": [
+        "pa_beta01",
+        "pa_beta02",
+        "pa_beta03"
+      ]
+    },
+    {
+      "chapterKey": "ch02",
+      "title": "Fixture Beta 第二章（占位填充，不用于任何来源）",
+      "order": 2,
+      "anchorIds": [
+        "pa_beta04",
+        "pa_beta05",
+        "pa_beta06",
+        "pa_beta07",
+        "pa_beta08"
+      ]
     }
   ]
 }

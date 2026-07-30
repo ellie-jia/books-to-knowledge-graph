@@ -4,14 +4,7 @@ export const routeKeySchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]*--[a-z0-9]{6}$/, "routeKey 必须是 <slug>--<shortId>");
 
-export const colorTokenSchema = z.enum([
-  "book-1",
-  "book-2",
-  "book-3",
-  "book-4",
-  "book-5",
-  "book-6",
-]);
+export const colorTokenSchema = z.string().regex(/^book-[1-9][0-9]*$/);
 
 const sourceMaintenanceStatusSchema = z
   .object({
@@ -49,7 +42,7 @@ export const collectionSchema = z
 export const bookSchema = z
   .object({
     key: z.string().min(1),
-    displayIndex: z.number().int().positive().max(6),
+    displayIndex: z.number().int().positive(),
     title: z.string().min(1),
     author: z.string().min(1),
     language: z.string().min(2),
@@ -66,6 +59,9 @@ export const distIndexSchema = z
       .array(
         z
           .object({
+            // resolve --collection <collectionId> 收的是不可变 UUID（规格 §14），
+            // 但产物路径用 routeKey；这个映射必须由 index.json 提供，CLI 不能靠猜。
+            collectionId: collectionIdSchema,
             routeKey: routeKeySchema,
             name: z.string().min(1),
             bookCount: z.number().int().positive(),

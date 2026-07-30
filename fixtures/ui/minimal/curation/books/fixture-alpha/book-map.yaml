@@ -45,6 +45,8 @@ relations:
     type: followed_by
     explanation: 先搁置核心争议恢复推进，再回到核心议题前确认问题一致。
     provenance: agent_curated
+    evidenceSourceRefs:
+      - return-to-core-issue
 
 retiredKeys:
   items: []

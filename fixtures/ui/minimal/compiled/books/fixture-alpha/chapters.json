@@ -5,7 +5,23 @@
       "chapterKey": "ch01",
       "title": "Fixture Alpha 第一章",
       "order": 1,
-      "anchorIds": ["pa_alpha01", "pa_alpha02", "pa_alpha03"]
+      "anchorIds": [
+        "pa_alpha01",
+        "pa_alpha02",
+        "pa_alpha03"
+      ]
+    },
+    {
+      "chapterKey": "ch02",
+      "title": "Fixture Alpha 第二章（占位填充，不用于任何来源）",
+      "order": 2,
+      "anchorIds": [
+        "pa_alpha04",
+        "pa_alpha05",
+        "pa_alpha06",
+        "pa_alpha07",
+        "pa_alpha08"
+      ]
     }
   ]
 }

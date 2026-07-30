@@ -225,3 +225,78 @@ describe("bookMapSchema", () => {
     }
   });
 });
+
+describe("bookMapSchema relation evidence", () => {
+  // 独立于顶层 bookMap 常量构造：顶层 fixture 只有一个 item，多处测试依赖"用单元素数组
+  // 整体替换 items/themes 仍然自洽"这一点。这里另开一份两 item + 一条 relation 的 fixture，
+  // 不影响那些测试。
+  const withRelation = {
+    ...bookMap,
+    sources: {
+      ...bookMap.sources,
+      "return-to-core-issue": {
+        chapterHint: "Fixture Alpha 第一章",
+        rangeHint: "p003-p003",
+        quoteHint: "重新开始时应先确认双方仍在同一议题上。",
+      },
+    },
+    themes: [
+      {
+        ...bookMap.themes[0]!,
+        itemRefs: [...bookMap.themes[0]!.itemRefs, "confirm-shared-issue"],
+      },
+    ],
+    items: [
+      ...bookMap.items,
+      {
+        key: "confirm-shared-issue",
+        type: "condition" as const,
+        title: "回到核心议题前先对齐问题",
+        summary: "恢复讨论时确认双方仍在同一议题上，否则外围共识无法迁移。",
+        sourceRefs: ["return-to-core-issue"],
+        provenance: "author_implied" as const,
+        titleSource: "curated_label" as const,
+      },
+    ],
+    relations: [
+      {
+        key: "suspend-before-confirm",
+        from: "suspend-core-dispute",
+        to: "confirm-shared-issue",
+        type: "followed_by" as const,
+        explanation: "先搁置核心争议恢复推进，再回到核心议题前确认问题一致。",
+        provenance: "agent_curated" as const,
+        evidenceSourceRefs: ["return-to-core-issue"],
+      },
+    ],
+  };
+
+  it("accepts a relation that declares its evidence", () => {
+    expect(bookMapSchema.parse(withRelation)).toBeTruthy();
+  });
+
+  it("requires evidence on every book-internal relation", () => {
+    const bad = {
+      ...withRelation,
+      relations: [{ ...withRelation.relations[0]!, evidenceSourceRefs: [] }],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("requires evidence on structural relations too", () => {
+    /** 决定七：两端来源的并集证明不了先后关系。 */
+    const structural: Record<string, unknown> = { ...withRelation.relations[0]! };
+    delete structural["evidenceSourceRefs"];
+    expect(
+      bookMapSchema.safeParse({ ...withRelation, relations: [structural] }).success,
+    ).toBe(false);
+  });
+
+  it("rejects relation evidence pointing at an unknown source label", () => {
+    const bad = {
+      ...withRelation,
+      relations: [{ ...withRelation.relations[0]!, evidenceSourceRefs: ["nope"] }],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+});

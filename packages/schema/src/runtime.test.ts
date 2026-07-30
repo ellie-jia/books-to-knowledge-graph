@@ -82,8 +82,8 @@ describe("bookSchema", () => {
     expect(bookSchema.safeParse({ ...book, sourceFile: "data/books/a.epub" }).success).toBe(false);
   });
 
-  it("rejects a colorToken outside the six-book palette", () => {
-    const bad = {
+  it("supports stable generated color tokens beyond six books", () => {
+    const seventh = {
       key: "fixture-alpha",
       displayIndex: 1,
       title: "Fixture Alpha",
@@ -93,26 +93,40 @@ describe("bookSchema", () => {
       colorToken: "book-7",
       localSourceFingerprint: "lsrc_7f21a9",
     };
-    expect(bookSchema.safeParse(bad).success).toBe(false);
+    expect(bookSchema.safeParse(seventh).success).toBe(true);
+    expect(bookSchema.safeParse({ ...seventh, colorToken: "book-0" }).success).toBe(false);
   });
 });
 
 describe("distIndexSchema", () => {
+  const entry = {
+    collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+    routeKey: "fixture-collection--f00001",
+    name: "Fixture Collection",
+    bookCount: 2,
+    presentationCount: 1,
+    crossBookEdgeCount: 1,
+    hasSkill: true,
+  };
+
   it("accepts a collection listing entry", () => {
+    const index = { schemaVersion: 1, collections: [entry] };
+    expect(distIndexSchema.parse(index)).toBeTruthy();
+  });
+
+  it("requires a collectionId so resolve --collection <uuid> can find the route", () => {
+    /** resolve 的公开合同收 UUID（规格 §14），产物路径用 routeKey；映射必须在 index.json 里。 */
+    const { collectionId: _omitted, ...withoutCollectionId } = entry;
+    const index = { schemaVersion: 1, collections: [withoutCollectionId] };
+    expect(distIndexSchema.safeParse(index).success).toBe(false);
+  });
+
+  it("rejects a collectionId that is not a UUIDv7", () => {
     const index = {
       schemaVersion: 1,
-      collections: [
-        {
-          routeKey: "fixture-collection--f00001",
-          name: "Fixture Collection",
-          bookCount: 2,
-          presentationCount: 1,
-          crossBookEdgeCount: 1,
-          hasSkill: true,
-        },
-      ],
+      collections: [{ ...entry, collectionId: "not-a-uuid" }],
     };
-    expect(distIndexSchema.parse(index)).toBeTruthy();
+    expect(distIndexSchema.safeParse(index).success).toBe(false);
   });
 });
 

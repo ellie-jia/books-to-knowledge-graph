@@ -70,6 +70,11 @@ export const bookMapRelationSchema = z
     type: knowledgeEdgeTypeSchema,
     explanation: z.string().min(1),
     provenance: provenanceEdgeSchema,
+    /**
+     * 决定七：所有书内关系都必须显式声明依据，结构关系也不例外。
+     * 两端节点各自的来源只能证明两个知识点存在，证明不了它们之间的先后或分支关系。
+     */
+    evidenceSourceRefs: z.array(semanticKeySchema).min(1),
   })
   .strict();
 
@@ -173,6 +178,7 @@ export const bookMapSchema = z
           });
         }
       }
+      requireSourceRefs(relation.evidenceSourceRefs, "relations");
     }
 
     const conflicts: Array<[readonly string[], Set<string>, string]> = [
