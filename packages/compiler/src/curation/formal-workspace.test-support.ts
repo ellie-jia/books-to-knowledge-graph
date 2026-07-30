@@ -1,0 +1,318 @@
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { stringify as stringifyYaml } from "yaml";
+
+/**
+ * 供 curation 相关测试共用的真实、可复现两书 workspace 构造器。不是产品代码——只有
+ * `*.test.ts` 会 import 它。哈希计算独立于 validate-book-package.ts 的私有实现，
+ * 但已在该文件的黄金向量测试中与 Python parser/books_to_kg/anchors.py 逐字节比对过。
+ */
+
+export const ROUTE_KEY = "curation-test--a00001";
+// 必须匹配 `resolver_[0-9a-f]{12}`（Python 与 TypeScript 两侧共用同一正则）——
+// lock-book.test.ts 会把它送进真实的 uv 子进程，那里做的是格式校验，不是占位比较。
+export const RESOLVER_FINGERPRINT = "resolver_deadbeef0000";
+export const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
+
+function sha256OfText(text: string): string {
+  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+}
+
+function computeAnchorId(spineHref: string, textHash: string, occurrenceIndex: number): string {
+  const payload = [spineHref, textHash, String(occurrenceIndex)].join("\0");
+  return `pa_${createHash("sha256").update(payload, "utf8").digest("hex").slice(0, 12)}`;
+}
+
+export type BuiltAnchor = {
+  readonly anchorId: string;
+  readonly spineHref: string;
+  readonly textHash: string;
+  readonly occurrenceIndexAmongSameHash: number;
+  readonly previousHash: string | null;
+  readonly nextHash: string | null;
+  readonly chapterKey: string;
+  readonly paragraphOrder: number;
+  readonly text: string;
+};
+
+export function buildAnchors(
+  paragraphs: readonly { readonly spineHref: string; readonly chapterKey: string; readonly text: string }[],
+): BuiltAnchor[] {
+  const hashes = paragraphs.map((p) => sha256OfText(p.text));
+  const seen = new Map<string, number>();
+  const occurrences = paragraphs.map((p, index) => {
+    const key = `${p.spineHref}\0${hashes[index]}`;
+    const occurrence = seen.get(key) ?? 0;
+    seen.set(key, occurrence + 1);
+    return occurrence;
+  });
+  return paragraphs.map((p, index) => {
+    const previousSameDoc = index > 0 && paragraphs[index - 1]!.spineHref === p.spineHref;
+    const nextSameDoc = index + 1 < paragraphs.length && paragraphs[index + 1]!.spineHref === p.spineHref;
+    return {
+      anchorId: computeAnchorId(p.spineHref, hashes[index]!, occurrences[index]!),
+      spineHref: p.spineHref,
+      textHash: hashes[index]!,
+      occurrenceIndexAmongSameHash: occurrences[index]!,
+      previousHash: previousSameDoc ? hashes[index - 1]! : null,
+      nextHash: nextSameDoc ? hashes[index + 1]! : null,
+      chapterKey: p.chapterKey,
+      paragraphOrder: index + 1,
+      text: p.text,
+    };
+  });
+}
+
+export const BOOK_A_ANCHORS = buildAnchors([
+  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第一段正文，介绍核心概念。" },
+  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第二段正文，给出具体方法。" },
+]);
+export const BOOK_B_ANCHORS = buildAnchors([
+  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第一段正文，讨论应用场景。" },
+  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第二段正文，给出补充建议。" },
+]);
+
+type ManifestOverrides = Partial<Record<string, unknown>>;
+
+function manifestPayload(bookKey: string, title: string, overrides: ManifestOverrides = {}) {
+  return {
+    bookKey,
+    title,
+    author: "Test Author",
+    language: "zh-CN",
+    sourceFile: `data/books/${bookKey}.epub`,
+    sourceSha256: `sha256:${"7".repeat(64)}`,
+    parserFingerprint: "parser_test000001",
+    bookPackageSchemaVersion: 1,
+    sourceGranularity: "paragraph",
+    traceabilityStatus: "ready",
+    contentType: "text",
+    ...overrides,
+  };
+}
+
+function chaptersPayload(bookKey: string, anchors: readonly BuiltAnchor[]) {
+  return {
+    bookKey,
+    chapters: [{ chapterKey: "ch01", title: "第一章", order: 1, anchorIds: anchors.map((a) => a.anchorId) }],
+  };
+}
+
+function anchorsPayload(bookKey: string, anchors: readonly BuiltAnchor[]) {
+  return {
+    bookKey,
+    anchors: anchors.map((a) => ({
+      anchorId: a.anchorId,
+      spineHref: a.spineHref,
+      fragment: null,
+      textHash: a.textHash,
+      occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
+      previousHash: a.previousHash,
+      nextHash: a.nextHash,
+      chapterKey: a.chapterKey,
+      paragraphOrder: a.paragraphOrder,
+    })),
+  };
+}
+
+function paragraphsPayload(anchors: readonly BuiltAnchor[]): string {
+  return anchors
+    .map((a) =>
+      JSON.stringify({ anchorId: a.anchorId, chapterKey: a.chapterKey, order: a.paragraphOrder, text: a.text }),
+    )
+    .join("\n");
+}
+
+export function lockEntry(
+  anchors: readonly BuiltAnchor[],
+  overrides: Partial<{
+    status: string;
+    resolverFingerprint: string;
+    sourceSha256: string;
+    parserFingerprint: string;
+  }> = {},
+) {
+  const status = overrides.status ?? "unchanged";
+  const confirmedAnchors = anchors.map((a) => ({
+    anchorId: a.anchorId,
+    textHash: a.textHash,
+    previousHash: a.previousHash,
+    nextHash: a.nextHash,
+  }));
+  return {
+    confirmed: {
+      anchors: confirmedAnchors,
+      sourceSha256: overrides.sourceSha256 ?? `sha256:${"7".repeat(64)}`,
+      parserFingerprint: overrides.parserFingerprint ?? "parser_test000001",
+    },
+    migration: {
+      status,
+      anchorOutcomes: anchors.map((a) => ({
+        anchorId: a.anchorId,
+        status,
+        candidateAnchorIds: [a.anchorId],
+        candidateBasis: "exact_hash",
+        candidatesTruncated: false,
+      })),
+      sourceSha256: overrides.sourceSha256 ?? `sha256:${"7".repeat(64)}`,
+      parserFingerprint: overrides.parserFingerprint ?? "parser_test000001",
+      anchorResolverFingerprint: overrides.resolverFingerprint ?? RESOLVER_FINGERPRINT,
+    },
+  };
+}
+
+function bookMapYaml(bookKey: string, sourceLabel: string, itemKey: string, quoteHint: string) {
+  return {
+    book: bookKey,
+    focus_summary: "测试用占位摘要。",
+    sources: { [sourceLabel]: { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint } },
+    themes: [{ key: "main-theme", title: "主题", sourceRefs: [sourceLabel], itemRefs: [itemKey] }],
+    items: [
+      {
+        key: itemKey,
+        type: "claim",
+        title: "测试节点",
+        summary: "用于测试的占位节点。",
+        sourceRefs: [sourceLabel],
+        provenance: "author_explicit",
+        titleSource: "curated_label",
+      },
+    ],
+    relations: [],
+    retiredKeys: { items: [], relations: [], sources: [] },
+  };
+}
+
+async function writeJson(path: string, value: unknown): Promise<void> {
+  await writeFile(path, `${JSON.stringify(value)}\n`, "utf8");
+}
+
+async function writeYaml(path: string, value: unknown): Promise<void> {
+  await writeFile(path, stringifyYaml(value), "utf8");
+}
+
+export type WorkspaceOptions = {
+  readonly bookAManifestOverrides?: ManifestOverrides;
+  readonly bookALockOverrides?: Parameters<typeof lockEntry>[1];
+  readonly skipBookBLock?: boolean;
+  readonly extraLockLabel?: boolean;
+  readonly bookAAnchors?: readonly BuiltAnchor[];
+  readonly bookAQuoteHint?: string;
+  readonly bookAItemTitleSource?: "author_term" | "curated_label";
+  readonly bookAItemTitle?: string;
+  readonly bookAGranularity?: string;
+  readonly bookATraceability?: string;
+  readonly includeUnrelatedBook?: boolean;
+  readonly collectionBookKeys?: readonly string[];
+  readonly routeKey?: string;
+};
+
+/** 写出一个真实、可复现的两书正式 curation workspace；覆盖项用于逐个构造反例。 */
+export async function writeFormalWorkspace(root: string, options: WorkspaceOptions = {}): Promise<void> {
+  const bookAAnchors = options.bookAAnchors ?? BOOK_A_ANCHORS;
+  const routeKey = options.routeKey ?? ROUTE_KEY;
+
+  await mkdir(join(root, "compiled/books/book-a"), { recursive: true });
+  await mkdir(join(root, "compiled/books/book-b"), { recursive: true });
+  await mkdir(join(root, "curation/books/book-a"), { recursive: true });
+  await mkdir(join(root, "curation/books/book-b"), { recursive: true });
+  await mkdir(join(root, `curation/collections/${routeKey}`), { recursive: true });
+
+  await writeJson(
+    join(root, "compiled/books/book-a/manifest.json"),
+    manifestPayload("book-a", "Book A", {
+      sourceGranularity: options.bookAGranularity ?? "paragraph",
+      traceabilityStatus: options.bookATraceability ?? "ready",
+      ...options.bookAManifestOverrides,
+    }),
+  );
+  await writeJson(join(root, "compiled/books/book-a/chapters.json"), chaptersPayload("book-a", bookAAnchors));
+  await writeJson(join(root, "compiled/books/book-a/anchors.json"), anchorsPayload("book-a", bookAAnchors));
+  await writeFile(join(root, "compiled/books/book-a/paragraphs.jsonl"), paragraphsPayload(bookAAnchors), "utf8");
+
+  await writeJson(join(root, "compiled/books/book-b/manifest.json"), manifestPayload("book-b", "Book B"));
+  await writeJson(join(root, "compiled/books/book-b/chapters.json"), chaptersPayload("book-b", BOOK_B_ANCHORS));
+  await writeJson(join(root, "compiled/books/book-b/anchors.json"), anchorsPayload("book-b", BOOK_B_ANCHORS));
+  await writeFile(
+    join(root, "compiled/books/book-b/paragraphs.jsonl"),
+    paragraphsPayload(BOOK_B_ANCHORS),
+    "utf8",
+  );
+
+  if (options.includeUnrelatedBook) {
+    await mkdir(join(root, "compiled/books/book-unrelated"), { recursive: true });
+    await writeJson(
+      join(root, "compiled/books/book-unrelated/manifest.json"),
+      manifestPayload("book-unrelated", "Unrelated"),
+    );
+    await writeJson(
+      join(root, "compiled/books/book-unrelated/chapters.json"),
+      chaptersPayload("book-unrelated", BOOK_B_ANCHORS),
+    );
+    await writeJson(
+      join(root, "compiled/books/book-unrelated/anchors.json"),
+      anchorsPayload("book-unrelated", BOOK_B_ANCHORS),
+    );
+    await writeFile(
+      join(root, "compiled/books/book-unrelated/paragraphs.jsonl"),
+      paragraphsPayload(BOOK_B_ANCHORS),
+      "utf8",
+    );
+  }
+
+  const bookAMap = bookMapYaml("book-a", "core-concept", "core-concept-item", options.bookAQuoteHint ?? "核心概念");
+  if (options.bookAItemTitleSource) {
+    (bookAMap.items[0] as { titleSource: string }).titleSource = options.bookAItemTitleSource;
+  }
+  if (options.bookAItemTitle) {
+    (bookAMap.items[0] as { title: string }).title = options.bookAItemTitle;
+  }
+  await writeYaml(join(root, "curation/books/book-a/book-map.yaml"), bookAMap);
+  await writeYaml(
+    join(root, "curation/books/book-b/book-map.yaml"),
+    bookMapYaml("book-b", "application-scenario", "application-scenario-item", "应用场景"),
+  );
+
+  const bookALock: Record<string, unknown> = {
+    "core-concept": lockEntry([bookAAnchors[0]!], options.bookALockOverrides),
+  };
+  if (options.extraLockLabel) {
+    bookALock["undeclared-label"] = lockEntry([bookAAnchors[0]!], options.bookALockOverrides);
+  }
+  await writeJson(join(root, "curation/books/book-a/anchors.lock.json"), bookALock);
+
+  if (!options.skipBookBLock) {
+    await writeJson(join(root, "curation/books/book-b/anchors.lock.json"), {
+      "application-scenario": lockEntry([BOOK_B_ANCHORS[0]!]),
+    });
+  }
+
+  await writeYaml(join(root, `curation/collections/${routeKey}/collection.yaml`), {
+    id: COLLECTION_ID,
+    name: "Curation Test Collection",
+    skill_name: "curation-test",
+    slug: "curation-test",
+    contentLocale: "zh-CN",
+    bookKeys: options.collectionBookKeys ?? ["book-a", "book-b"],
+    sourceInputs: ["data/books/book-a.epub", "data/books/book-b.epub"],
+    skillOutputPath: ".agents/skills/curation-test/",
+    purpose: "synthesis",
+    depth: "study",
+    defaultCanvasPresetKey: "full-graph",
+    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 },
+  });
+  await writeYaml(join(root, `curation/collections/${routeKey}/connections.yaml`), {
+    connections: [
+      {
+        key: "core-concept-enables-scenario",
+        title: "核心概念如何应用",
+        from: "book-a/core-concept-item",
+        to: "book-b/application-scenario-item",
+        type: "knowledge_to_action",
+        explanation: "前者给出核心概念，后者说明该概念在具体场景下如何应用。",
+        evidenceSourceRefs: ["book-a/core-concept", "book-b/application-scenario"],
+      },
+    ],
+  });
+}

@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "main": "./src/cli.ts",
+  "scripts": {
+    "curate": "tsx src/curation/cli.ts"
+  },
   "dependencies": {
     "@bkg/schema": "*",
     "yaml": "^2.9.0",

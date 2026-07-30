@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { LoadedBook } from "./load-fixture.js";
 
 /**
@@ -69,18 +70,26 @@ export function validateBookPackageConsistency(book: LoadedBook): void {
     paragraphById.set(paragraph.anchorId, paragraph);
   }
 
-  // 同一章节内段落序号（paragraphOrder）必须唯一，否则 SourceSpan 的
-  // paragraphStart/paragraphEnd 范围无法确定唯一的段落顺序。
-  const seenOrderByChapter = new Map<string, Set<number>>();
+  // 段落序号（paragraphOrder）必须是全书唯一且连续的 1..N：parser/books_to_kg/
+  // anchors.py::build_anchors 按解析顺序把它赋值为全书 position + 1，不是逐章节
+  // 各自从 1 计数。verifyAnchorIdentityReproducible 按这个全书顺序对 anchors 排序
+  // 后取相邻关系来重算 previousHash/nextHash；如果只检查"同一章节内唯一"，两个
+  // 不同章节的锚点完全可以共享同一个 paragraphOrder 值，届时那次全书排序里的
+  // 并列关系会按 anchors.json 的原始数组顺序（Array.sort 的稳定排序）打破，可能
+  // 把本不相邻的两个段落错误地判定为相邻，让重算结果"恰好"通过校验，但并不
+  // 反映真实解析顺序——这正是 Book Package 应该但没能检测出的篡改路径。
+  const totalAnchors = book.anchors.anchors.length;
+  const seenOrders = new Set<number>();
   for (const anchor of book.anchors.anchors) {
-    const seenOrders = seenOrderByChapter.get(anchor.chapterKey) ?? new Set<number>();
     if (seenOrders.has(anchor.paragraphOrder)) {
-      throw new Error(
-        `${bookKey}：章节 ${anchor.chapterKey} 内的段落序号（paragraphOrder）重复：${anchor.paragraphOrder}`,
-      );
+      throw new Error(`${bookKey}：全书段落序号（paragraphOrder）重复：${anchor.paragraphOrder}`);
     }
     seenOrders.add(anchor.paragraphOrder);
-    seenOrderByChapter.set(anchor.chapterKey, seenOrders);
+  }
+  for (let expected = 1; expected <= totalAnchors; expected += 1) {
+    if (!seenOrders.has(expected)) {
+      throw new Error(`${bookKey}：全书段落序号（paragraphOrder）不连续，缺少 ${expected}`);
+    }
   }
 
   for (const chapter of book.chapters.chapters) {
@@ -140,4 +149,85 @@ export function validateBookPackageConsistency(book: LoadedBook): void {
       );
     }
   }
+}
+
+function sha256OfText(text: string): string {
+  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+}
+
+/** parser/books_to_kg/anchors.py::compute_anchor_id 的逐字节 TypeScript 镜像。 */
+function computeAnchorId(spineHref: string, textHash: string, occurrenceIndex: number): string {
+  const payload = [spineHref, textHash, String(occurrenceIndex)].join("\0");
+  const digest = createHash("sha256").update(payload, "utf8").digest("hex");
+  return `pa_${digest.slice(0, 12)}`;
+}
+
+/**
+ * 当前段落正文必须能重新推出 anchors.json 记录的锚点身份（textHash / occurrenceIndex /
+ * anchorId / previousHash / nextHash）。这是 parser/books_to_kg/anchors.py::build_anchors
+ * 的 TypeScript 镜像，只用于正式 curation 加载路径——`validateBookPackageConsistency`
+ * 保持不变，因为它同时也被使用占位哈希的 synthetic fixture 消费。
+ *
+ * occurrenceIndex/previousHash/nextHash 只在同一 spineHref 内计数/相邻，与章节归属无关，
+ * 因此必须按全书 canonical 顺序（paragraphOrder 升序，即 Parser 原始解析顺序）重建，
+ * 不能按章节分别处理。
+ */
+export function verifyAnchorIdentityReproducible(book: LoadedBook): void {
+  const bookKey = book.manifest.bookKey;
+  const paragraphByAnchorId = new Map(book.paragraphs.map((paragraph) => [paragraph.anchorId, paragraph]));
+  const orderedAnchors = [...book.anchors.anchors].sort(
+    (left, right) => left.paragraphOrder - right.paragraphOrder,
+  );
+
+  const textHashes = orderedAnchors.map((anchorRecord) => {
+    const paragraph = paragraphByAnchorId.get(anchorRecord.anchorId);
+    if (!paragraph) {
+      throw new Error(`${bookKey}：anchorId ${anchorRecord.anchorId} 缺少对应的段落正文`);
+    }
+    return sha256OfText(paragraph.text);
+  });
+
+  const occurrenceSeen = new Map<string, number>();
+  orderedAnchors.forEach((anchorRecord, index) => {
+    const textHash = textHashes[index]!;
+    const occurrenceKey = `${anchorRecord.spineHref}\0${textHash}`;
+    const occurrenceIndex = occurrenceSeen.get(occurrenceKey) ?? 0;
+    occurrenceSeen.set(occurrenceKey, occurrenceIndex + 1);
+
+    if (textHash !== anchorRecord.textHash) {
+      throw new Error(
+        `${bookKey}：anchorId ${anchorRecord.anchorId} 的当前段落正文重算 textHash 与 anchors.json 不一致`,
+      );
+    }
+    if (occurrenceIndex !== anchorRecord.occurrenceIndexAmongSameHash) {
+      throw new Error(
+        `${bookKey}：anchorId ${anchorRecord.anchorId} 的 occurrenceIndexAmongSameHash 重算结果` +
+          `（${occurrenceIndex}）与 anchors.json 记录（${anchorRecord.occurrenceIndexAmongSameHash}）不一致`,
+      );
+    }
+    const recomputedAnchorId = computeAnchorId(anchorRecord.spineHref, textHash, occurrenceIndex);
+    if (recomputedAnchorId !== anchorRecord.anchorId) {
+      throw new Error(
+        `${bookKey}：anchorId ${anchorRecord.anchorId} 无法由当前段落正文重新推出（重算得到 ${recomputedAnchorId}）`,
+      );
+    }
+
+    const previousSameDoc =
+      index > 0 && orderedAnchors[index - 1]!.spineHref === anchorRecord.spineHref;
+    const nextSameDoc =
+      index + 1 < orderedAnchors.length &&
+      orderedAnchors[index + 1]!.spineHref === anchorRecord.spineHref;
+    const expectedPreviousHash = previousSameDoc ? textHashes[index - 1]! : null;
+    const expectedNextHash = nextSameDoc ? textHashes[index + 1]! : null;
+    if (anchorRecord.previousHash !== expectedPreviousHash) {
+      throw new Error(
+        `${bookKey}：anchorId ${anchorRecord.anchorId} 的 previousHash 与当前段落正文重算结果不一致`,
+      );
+    }
+    if (anchorRecord.nextHash !== expectedNextHash) {
+      throw new Error(
+        `${bookKey}：anchorId ${anchorRecord.anchorId} 的 nextHash 与当前段落正文重算结果不一致`,
+      );
+    }
+  });
 }

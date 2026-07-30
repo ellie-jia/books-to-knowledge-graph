@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { LoadedBook } from "./load-fixture.js";
-import { validateBookPackageConsistency } from "./validate-book-package.js";
+import {
+  validateBookPackageConsistency,
+  verifyAnchorIdentityReproducible,
+} from "./validate-book-package.js";
 
 function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
   return {
@@ -240,5 +243,243 @@ describe("validateBookPackageConsistency", () => {
       },
     });
     expect(() => validateBookPackageConsistency(book)).toThrow(/段落序号（paragraphOrder）重复/);
+  });
+
+  it("rejects a paragraphOrder reused across two different chapters", () => {
+    // parser/books_to_kg/anchors.py::build_anchors 把 paragraphOrder 赋值为全书
+    // position + 1，不是逐章节各自从 1 计数——两个不同章节共享同一个
+    // paragraphOrder 值不可能出自真实解析结果。旧版校验只检查"同一章节内唯一"，
+    // 这种跨章节重复会被放过，但 verifyAnchorIdentityReproducible 按全书顺序对
+    // anchors 排序时，这类并列会被 Array.sort 的稳定排序按原始数组顺序打破，
+    // 可能把本不相邻的段落错误判定为相邻。
+    const base = makeBook();
+    const book = makeBook({
+      chapters: {
+        ...base.chapters,
+        chapters: [
+          ...base.chapters.chapters,
+          { chapterKey: "ch02", title: "第二章", order: 2, anchorIds: ["pa_alpha03"] },
+        ],
+      },
+      anchors: {
+        ...base.anchors,
+        anchors: [
+          ...base.anchors.anchors,
+          {
+            anchorId: "pa_alpha03",
+            spineHref: "fixture/ch02.xhtml",
+            fragment: null,
+            textHash: "sha256:a3a3",
+            occurrenceIndexAmongSameHash: 0,
+            previousHash: null,
+            nextHash: null,
+            chapterKey: "ch02",
+            // 与 ch01 第二段的 paragraphOrder 相同，但属于不同章节。
+            paragraphOrder: 2,
+          },
+        ],
+      },
+      paragraphs: [...base.paragraphs, { anchorId: "pa_alpha03", chapterKey: "ch02", order: 2, text: "第三段。" }],
+    });
+    expect(() => validateBookPackageConsistency(book)).toThrow(/全书段落序号（paragraphOrder）重复/);
+  });
+
+  it("rejects a non-continuous paragraphOrder sequence", () => {
+    const base = makeBook();
+    const book = makeBook({
+      anchors: {
+        ...base.anchors,
+        anchors: [base.anchors.anchors[0]!, { ...base.anchors.anchors[1]!, paragraphOrder: 3 }],
+      },
+    });
+    expect(() => validateBookPackageConsistency(book)).toThrow(/全书段落序号（paragraphOrder）不连续/);
+  });
+});
+
+/**
+ * 由 `uv run --directory parser python3` 直接调用 parser/books_to_kg/anchors.py::build_anchors
+ * 生成的真实黄金向量，覆盖 ASCII、中文、同一 spine 内重复正文（occurrence index）、
+ * 跨 spine 相同正文（不同 anchorId，occurrence index 各自从 0 计数）。
+ * TypeScript 侧的重算逻辑必须能从这些真实段落正文精确重新推出这四条记录。
+ */
+type GoldenAnchorRow = {
+  readonly anchorId: string;
+  readonly spineHref: string;
+  readonly textHash: string;
+  readonly occurrenceIndexAmongSameHash: number;
+  readonly previousHash: string | null;
+  readonly nextHash: string | null;
+  readonly chapterKey: string;
+  readonly paragraphOrder: number;
+  readonly text: string;
+};
+
+const GOLDEN_ANCHOR_ROWS: readonly GoldenAnchorRow[] = [
+  {
+    anchorId: "pa_5bb1da484cf0",
+    spineHref: "text/ch01.xhtml",
+    textHash: "sha256:aa3ec16e6acc809d8b2818662276256abfd2f1b441cb51574933f3d4bd115d11",
+    occurrenceIndexAmongSameHash: 0,
+    previousHash: null,
+    nextHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
+    chapterKey: "ch01",
+    paragraphOrder: 1,
+    text: "Hello world.",
+  },
+  {
+    anchorId: "pa_ca43e1d86240",
+    spineHref: "text/ch01.xhtml",
+    textHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
+    occurrenceIndexAmongSameHash: 0,
+    previousHash: "sha256:aa3ec16e6acc809d8b2818662276256abfd2f1b441cb51574933f3d4bd115d11",
+    nextHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
+    chapterKey: "ch01",
+    paragraphOrder: 2,
+    text: "核心问题无法推进时先处理外围问题。",
+  },
+  {
+    anchorId: "pa_928511a8c5df",
+    spineHref: "text/ch01.xhtml",
+    textHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
+    occurrenceIndexAmongSameHash: 1,
+    previousHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
+    nextHash: null,
+    chapterKey: "ch01",
+    paragraphOrder: 3,
+    text: "核心问题无法推进时先处理外围问题。",
+  },
+  {
+    anchorId: "pa_1167d40ec7b7",
+    spineHref: "text/ch02.xhtml",
+    textHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
+    occurrenceIndexAmongSameHash: 0,
+    previousHash: null,
+    nextHash: null,
+    chapterKey: "ch02",
+    paragraphOrder: 4,
+    text: "核心问题无法推进时先处理外围问题。",
+  },
+];
+
+function makeGoldenBook(overrides: {
+  readonly anchors?: readonly GoldenAnchorRow[];
+  readonly paragraphTextOverride?: Readonly<Record<string, string>>;
+} = {}): LoadedBook {
+  const rows = overrides.anchors ?? GOLDEN_ANCHOR_ROWS;
+  const base = makeBook();
+  const anchorIdsByChapter = new Map<string, string[]>();
+  for (const row of rows) {
+    const list = anchorIdsByChapter.get(row.chapterKey) ?? [];
+    list.push(row.anchorId);
+    anchorIdsByChapter.set(row.chapterKey, list);
+  }
+  return {
+    ...base,
+    chapters: {
+      bookKey: base.manifest.bookKey,
+      chapters: [...anchorIdsByChapter.entries()].map(([chapterKey, anchorIds], index) => ({
+        chapterKey,
+        title: chapterKey,
+        order: index + 1,
+        anchorIds,
+      })),
+    },
+    anchors: {
+      bookKey: base.manifest.bookKey,
+      anchors: rows.map((row) => ({
+        anchorId: row.anchorId,
+        spineHref: row.spineHref,
+        fragment: null,
+        textHash: row.textHash,
+        occurrenceIndexAmongSameHash: row.occurrenceIndexAmongSameHash,
+        previousHash: row.previousHash,
+        nextHash: row.nextHash,
+        chapterKey: row.chapterKey,
+        paragraphOrder: row.paragraphOrder,
+      })),
+    },
+    paragraphs: rows.map((row) => ({
+      anchorId: row.anchorId,
+      chapterKey: row.chapterKey,
+      order: row.paragraphOrder,
+      text: overrides.paragraphTextOverride?.[row.anchorId] ?? row.text,
+    })),
+  };
+}
+
+describe("verifyAnchorIdentityReproducible", () => {
+  it("accepts a book whose current paragraph text reproduces the golden anchor vectors", () => {
+    expect(() => verifyAnchorIdentityReproducible(makeGoldenBook())).not.toThrow();
+  });
+
+  it("rejects when ASCII paragraph text was edited after anchors.json was generated", () => {
+    const book = makeGoldenBook({
+      paragraphTextOverride: { pa_5bb1da484cf0: "Hello world, edited." },
+    });
+    expect(() => verifyAnchorIdentityReproducible(book)).toThrow(/pa_5bb1da484cf0/);
+  });
+
+  it("rejects when Chinese paragraph text was edited after anchors.json was generated", () => {
+    // 篡改的是中间锚点，相邻锚点的 previousHash/nextHash 检查可能先于该锚点自身的
+    // textHash 检查触发——具体是哪个 anchorId 被点名不重要，重要的是必须抛错。
+    const book = makeGoldenBook({
+      paragraphTextOverride: { pa_ca43e1d86240: "核心问题无法推进时先处理别的问题。" },
+    });
+    expect(() => verifyAnchorIdentityReproducible(book)).toThrow(/不一致/);
+  });
+
+  it("accepts duplicate text within one spine disambiguated by occurrence index", () => {
+    // pa_ca43e1d86240（occurrence 0）与 pa_928511a8c5df（occurrence 1）文本相同、spine 相同。
+    const book = makeGoldenBook();
+    expect(() => verifyAnchorIdentityReproducible(book)).not.toThrow();
+  });
+
+  it("rejects a tampered occurrenceIndexAmongSameHash", () => {
+    const rows = GOLDEN_ANCHOR_ROWS.map((row) =>
+      row.anchorId === "pa_928511a8c5df" ? { ...row, occurrenceIndexAmongSameHash: 0 } : row,
+    );
+    const book = makeGoldenBook({ anchors: rows });
+    expect(() => verifyAnchorIdentityReproducible(book)).toThrow(
+      /occurrenceIndexAmongSameHash/,
+    );
+  });
+
+  it("accepts identical text across different spines carrying distinct anchorIds", () => {
+    // pa_928511a8c5df（text/ch01.xhtml）与 pa_1167d40ec7b7（text/ch02.xhtml）文本相同、
+    // spineHref 不同：各自的 occurrence index 独立从 0 计数，anchorId 也不同。
+    expect(() => verifyAnchorIdentityReproducible(makeGoldenBook())).not.toThrow();
+    const ids = new Set(GOLDEN_ANCHOR_ROWS.map((row) => row.anchorId));
+    expect(ids.size).toBe(GOLDEN_ANCHOR_ROWS.length);
+  });
+
+  it("rejects a tampered previousHash", () => {
+    const rows = GOLDEN_ANCHOR_ROWS.map((row) =>
+      row.anchorId === "pa_ca43e1d86240" ? { ...row, previousHash: null } : row,
+    );
+    const book = makeGoldenBook({ anchors: rows });
+    expect(() => verifyAnchorIdentityReproducible(book)).toThrow(/previousHash/);
+  });
+
+  it("rejects a tampered nextHash", () => {
+    const rows = GOLDEN_ANCHOR_ROWS.map((row) =>
+      row.anchorId === "pa_5bb1da484cf0" ? { ...row, nextHash: null } : row,
+    );
+    const book = makeGoldenBook({ anchors: rows });
+    expect(() => verifyAnchorIdentityReproducible(book)).toThrow(/nextHash/);
+  });
+
+  it("rejects an anchorId that does not match its recomputed identity", () => {
+    const rows = GOLDEN_ANCHOR_ROWS.map((row) =>
+      row.anchorId === "pa_1167d40ec7b7" ? { ...row, anchorId: "pa_wrongwrongw1" } : row,
+    );
+    const book = makeGoldenBook({ anchors: rows });
+    expect(() => verifyAnchorIdentityReproducible(book)).toThrow(/无法由当前段落正文重新推出/);
+  });
+
+  it("does not require verifyAnchorIdentityReproducible for the placeholder-hash synthetic fixture", () => {
+    // validateBookPackageConsistency 本身保持不变，继续接受占位哈希；
+    // 只有正式 curation 加载路径才额外调用 verifyAnchorIdentityReproducible。
+    expect(() => validateBookPackageConsistency(makeBook())).not.toThrow();
+    expect(() => verifyAnchorIdentityReproducible(makeBook())).toThrow();
   });
 });
