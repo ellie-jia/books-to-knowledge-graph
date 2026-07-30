@@ -10,8 +10,17 @@
 ## 评估身份
 
 - 日期：2026-07-30
-- 最终 `curationFingerprint`：`sha256:4134055dd3d5d66ad9e507bce4fb9c23ef840a19b2e38e91908dc1b4c1c08533`
+- 最终 `curationFingerprint`：`sha256:44fbce2081c388308ecb57e1292b29c70cae124b65d5f4ffc5393ed7f7361397`
 - 最终 `gateEvaluatorFingerprint`：`sha256:dcd5d2c6c1b4eae620baf1e431e524b2bd2f31b44eaffcd1aa174d0985cc75d4`
+
+> `curationFingerprint` 在 P0-D1 Task 2 重新计算过一次：`bookMapRelationSchema` 新增了
+> `evidenceSourceRefs`（书内关系必须显式声明依据，不得由编译器从两端节点来源推导并集），
+> `harvard/control-process-then-manage-audience` 因此补充了 `evidenceSourceRefs:
+> [process-before-substance]`——第八章原文明确主张"谈判流程先于实质内容"，是书中直接谈到
+> 两阶段先后顺序的段落。这是 Schema 缺陷修复，不是策展语义变更：四条跨书关系与可执行路径的
+> 判断均未改变，用同一份 `gate-1-assessment.yaml` 重新评估后仍然 `passed: true`、
+> `gateEvaluatorFingerprint` 不变。按 P0-C 的规则，Schema 缺陷修复不消耗 Gate 1 的三轮策展
+> 额度，本次仍是第 1 轮（attempt 1）。
 
 ## 规模统计
 

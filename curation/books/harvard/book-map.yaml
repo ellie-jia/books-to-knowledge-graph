@@ -178,6 +178,11 @@ relations:
       掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定，
       接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。
     provenance: agent_curated
+    # 第八章原文明确主张"谈判流程先于实质内容"（谈判实质之前先谈流程），是书中直接谈到
+    # 两阶段先后顺序的段落，而不是从 control-the-process / audience-behind-the-table
+    # 两端来源反推出的并集。
+    evidenceSourceRefs:
+      - process-before-substance
 retiredKeys:
   items: []
   relations: []
