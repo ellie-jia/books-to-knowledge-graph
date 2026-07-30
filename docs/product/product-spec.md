@@ -2163,7 +2163,7 @@ JSON。
   "parserVersion": "1.0.0",
   "parserConfigHash": "cfg_781ac2",
   "parserFingerprint": "parser_4e91c2",
-  "anchorResolverFingerprint": "resolver_b812d0",
+  "anchorResolverFingerprint": "resolver_b812d0e4a1c2",
   "scannedAt": "2026-07-27T10:10:00+08:00",
   "files": [
     {
@@ -2625,7 +2625,7 @@ Skill 路径：.agents/skills/negotiation-strategy/
 
 解析结果：<analyze 实际章节数> 章 · <analyze 实际段落数> 段 · paragraph · ready
 Parser fingerprint：parser_4e91c2
-Anchor Resolver fingerprint：resolver_b812d0
+Anchor Resolver fingerprint：resolver_b812d0e4a1c2
 处理模式：本地模型 | 远程模型
 模型提供方：<remote 时显示实际 provider>
 内容传输：远程模式只发送生成当前知识项所需的相关原文
@@ -2639,7 +2639,8 @@ Anchor Resolver fingerprint：resolver_b812d0
 - Collection 名称和 Skill 名称由 Agent 提议；
 - `slug` 直接等于最终 `skill_name`，不单独询问；
 - 用途默认使用综合模式，包含探索比较、实际应用、课程学习和快速查询；
-- `DEPTH` 默认使用 `study`；
+- `DEPTH` 取值为 `reference | study`，默认使用 `study`；
+- `reference` 生成偏向快速查找的精简内容，`study` 保留更多推理、例子与学习路径；
 - 用户选择“修改配置”时可以修改名称、用途和 Skill 路径；
 - 书籍范围不明确时，在生成确认前先确认实际书单。
 - 远程模式必须在用户确认后才发送原文；确认信息必须来自实际模型提供方和当前配置，不能推测
@@ -2936,7 +2937,7 @@ lock 把「最后确认的锚定」与「本次迁移尝试」分开：
       ],
       "sourceSha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
       "parserFingerprint": "parser_new",
-      "anchorResolverFingerprint": "resolver_b812d0"
+      "anchorResolverFingerprint": "resolver_b812d0e4a1c2"
     }
   }
 }
@@ -3242,6 +3243,10 @@ Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和�
 
 - 所有参与 Collection 的书均为 `sourceGranularity=paragraph` 且 `traceabilityStatus=ready`；
 - source SHA-256 与 parser fingerprint 对应的核心解析文件通过 byte-identical 复跑；
+- `paragraphs.jsonl` 的当前正文必须重新计算出与 `anchors.json` 一致的 `textHash`、
+  `occurrenceIndexAmongSameHash`、`previousHash`、`nextHash` 和 `anchorId`；
+- `chapters.json`、`anchors.json`、`paragraphs.jsonl` 的逐文件内容 hash 汇总为
+  `bookPackageContentFingerprint`，并进入 Collection 策展快照指纹；
 - 所有 source label 都存在于 `book-map.yaml`，并能通过 `anchors.lock.json` 解析；
 - `quoteHint` 经归一化后是完整 resolved span 的连续子串；
 - 所有 resolved anchorId 存在于当前 `anchors.json`，且 anchorId 无碰撞；
@@ -3827,7 +3832,7 @@ compiled/collections/<collectionId>/source-manifest.json
   "parserVersion": "1.0.0",
   "parserConfigHash": "cfg_781ac2",
   "parserFingerprint": "parser_4e91c2",
-  "anchorResolverFingerprint": "resolver_b812d0",
+  "anchorResolverFingerprint": "resolver_b812d0e4a1c2",
   "files": [
     {
       "relativePath": "优势谈判.epub",
@@ -4011,6 +4016,8 @@ Gate 1 对每条计入门槛的跨书关系检查：
 Compiler 尚未完成时，使用确定性脚本直接统计 `connections.yaml` 的 type 分布。Gate 1 要求：
 
 - 至少 3 条关系通过上述回源和增量价值检查；
+- 首个谈判 Demo 的 Gate profile 同时要求 `releasePolicy.minNodeCount >= 12` 和
+  `releasePolicy.minCrossBookEdgeCount >= 3`，修改配置不得降低该 profile 的最低门槛；
 - 至少 1 条属于 `complementary_combination`、`condition_limits`、`diverges` 或
   `knowledge_to_action`；
 - 如果绝大多数关系只是 `shared_domain` 或 `convergent_conclusion`，视为产品命题尚未通过，
@@ -4018,6 +4025,9 @@ Compiler 尚未完成时，使用确定性脚本直接统计 `connections.yaml` 
 
 关系类型分布是观察信号，不代替语义回源检查。该 Gate 是首个 Demo 的一次性开发可行性门禁，
 不是产品内人工审核流程，也不新增审核 UI。
+
+Gate evaluation 与语义尝试计数分离。Parser、Schema、Compiler 或 evaluator 缺陷修复不消耗
+Prompt/策展轮次；只有 Agent 明确分类并提交为 Prompt/策展语义调整时才计入最多三次的尝试记录。
 
 Gate 1 失败时按固定顺序处理：
 
@@ -4382,8 +4392,8 @@ Licensed under the MIT License
 4. Agent 输出轻量 YAML/Markdown，不维护 UID，节点、关系和来源使用稳定语义 key；
 5. Agent 自动识别每本书的内容类型，只有识别不确定或需要安装解析依赖时才询问；
 6. 解析后一次确认书单、Collection/Skill 名称、Skill 路径、用途、成本和是否完整生成；
-7. 综合模式和 `DEPTH=study` 是首版默认值；`build` 强制执行入库资格预检，`analyze` 可以
-   单独运行且不产生 Agent 策展成本；
+7. 综合模式和 `DEPTH=study` 是首版默认值；`DEPTH` 支持 `reference | study`，`build`
+   强制执行入库资格预检，`analyze` 可以单独运行且不产生 Agent 策展成本；
 8. 当前项目默认 Skill root 是 `.agents/skills/`，`dist/skills` 只保存供 UI 浏览的同内容副本；
 9. 同名 Skill 支持 `Update / Fold-in`、`Overwrite` 和 `Rename`；
 10. 首版支持包含 1–N 本合格 EPUB 的 Collection，每本书都必须达到 paragraph 粒度和

@@ -6,6 +6,11 @@ contentLocale: zh-CN
 bookKeys:
   - fixture-alpha
   - fixture-beta
+sourceInputs:
+  - fixtures/ui/minimal/books
+skillOutputPath: .agents/skills/fixture-collection/
+purpose: synthesis
+depth: study
 defaultCanvasPresetKey: full-graph
 releasePolicy:
   minNodeCount: 2

@@ -11,7 +11,14 @@ sources:
     rangeHint: p003-p003
     quoteHint: 重新定义之后需要检查双方是否接受新的问题表述。
 
-themes: []
+themes:
+  - key: reframing
+    title: 问题重构
+    sourceRefs:
+      - position-vs-interest
+    itemRefs:
+      - reframe-position-as-interest
+      - verify-new-framing
 
 items:
   - key: reframe-position-as-interest

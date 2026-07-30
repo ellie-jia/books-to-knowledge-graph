@@ -16,6 +16,9 @@ themes:
     title: 僵局处理
     sourceRefs:
       - deadlock-peripheral-issues
+    itemRefs:
+      - suspend-core-dispute
+      - confirm-shared-issue
 
 items:
   - key: suspend-core-dispute

@@ -5,14 +5,19 @@ import {
   knowledgeEdgeTypeSchema,
   nodeTypeSchema,
   provenanceEdgeSchema,
-  provenanceNodeSchema,
   semanticKeySchema,
   titleSourceSchema,
 } from "./primitives.js";
+import { countSentences } from "./sentences.js";
 
 /** quoteHint 只用于迁移交叉校验，不是原文存档。见版权边界。 */
 const QUOTE_HINT_MAX = DEFAULT_PORTABLE_EXCERPT_POLICY.quoteHintMaxGraphemes;
 const SUMMARY_MAX_GRAPHEMES = 280;
+const SUMMARY_MIN_SENTENCES = 1;
+const SUMMARY_MAX_SENTENCES = 2;
+
+/** Book Map item 节点级 provenance：`ai_synthesis` 只属于后续阶段的 Collection 综合节点。 */
+export const bookMapNodeProvenanceSchema = z.enum(["author_explicit", "author_implied"]);
 
 /** 长度限制一律用 countGraphemes()，不用 z.max()（按 UTF-16 code unit 计数）。 */
 const summarySchema = z
@@ -20,7 +25,14 @@ const summarySchema = z
   .min(1)
   .refine((value) => countGraphemes(value) <= SUMMARY_MAX_GRAPHEMES, {
     message: `summary 不超过 ${SUMMARY_MAX_GRAPHEMES} 个 grapheme`,
-  });
+  })
+  .refine(
+    (value) => {
+      const sentences = countSentences(value);
+      return sentences >= SUMMARY_MIN_SENTENCES && sentences <= SUMMARY_MAX_SENTENCES;
+    },
+    { message: `summary 必须是 ${SUMMARY_MIN_SENTENCES}-${SUMMARY_MAX_SENTENCES} 句话` },
+  );
 
 export const sourceDeclarationSchema = z
   .object({
@@ -41,7 +53,7 @@ export const bookMapItemSchema = z
     title: z.string().min(1),
     summary: summarySchema,
     sourceRefs: z.array(semanticKeySchema).min(1),
-    provenance: provenanceNodeSchema,
+    provenance: bookMapNodeProvenanceSchema,
     titleSource: titleSourceSchema,
     details: z.string().optional(),
     steps: z.array(z.string()).optional(),
@@ -66,6 +78,7 @@ export const bookMapThemeSchema = z
     key: semanticKeySchema,
     title: z.string().min(1),
     sourceRefs: z.array(semanticKeySchema).min(1),
+    itemRefs: z.array(semanticKeySchema).min(1),
   })
   .strict();
 
@@ -90,6 +103,7 @@ export const bookMapSchema = z
     const sourceLabels = new Set(Object.keys(map.sources));
     const itemKeys = new Set<string>();
     const relationKeys = new Set<string>();
+    const themeKeys = new Set<string>();
 
     const requireUnique = (key: string, seen: Set<string>, label: string, path: string) => {
       if (seen.has(key)) {
@@ -114,11 +128,40 @@ export const bookMapSchema = z
       }
     };
 
-    for (const theme of map.themes) requireSourceRefs(theme.sourceRefs, "themes");
     for (const item of map.items) {
       requireUnique(item.key, itemKeys, "item", "items");
       requireSourceRefs(item.sourceRefs, "items");
     }
+
+    // 分组（themes）是本书稳定的逻辑分区：每个活跃 item 必须恰好属于一个分组，
+    // 否则后续的单书地图既可能漏掉节点，也可能把同一节点重复呈现在两个分组下。
+    const groupMembershipCount = new Map<string, number>();
+    for (const theme of map.themes) {
+      requireUnique(theme.key, themeKeys, "theme", "themes");
+      requireSourceRefs(theme.sourceRefs, "themes");
+      for (const itemRef of theme.itemRefs) {
+        if (!itemKeys.has(itemRef)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `分组引用了不存在的 item key：${itemRef}`,
+            path: ["themes"],
+          });
+          continue;
+        }
+        groupMembershipCount.set(itemRef, (groupMembershipCount.get(itemRef) ?? 0) + 1);
+      }
+    }
+    for (const item of map.items) {
+      const membershipCount = groupMembershipCount.get(item.key) ?? 0;
+      if (membershipCount !== 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `item 必须恰好属于一个分组，当前 ${membershipCount} 个：${item.key}`,
+          path: ["themes"],
+        });
+      }
+    }
+
     for (const relation of map.relations) {
       requireUnique(relation.key, relationKeys, "relation", "relations");
       for (const endpoint of [relation.from, relation.to]) {

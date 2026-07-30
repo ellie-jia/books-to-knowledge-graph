@@ -85,4 +85,5 @@ export const anchorsFileSchema = z
 export type BookManifest = z.infer<typeof bookManifestSchema>;
 export type ChaptersFile = z.infer<typeof chaptersFileSchema>;
 export type ParagraphRecord = z.infer<typeof paragraphRecordSchema>;
+export type AnchorRecord = z.infer<typeof anchorRecordSchema>;
 export type AnchorsFile = z.infer<typeof anchorsFileSchema>;

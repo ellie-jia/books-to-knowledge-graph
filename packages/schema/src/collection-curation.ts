@@ -7,17 +7,27 @@ import {
   scopedNodeRefSchema,
   scopedSourceRefSchema,
 } from "./refs.js";
+import { collectionIdSchema } from "./runtime.js";
+import { countSentences } from "./sentences.js";
 
 const CROSS_BOOK_EXPLANATION_MAX = 500;
+const CROSS_BOOK_EXPLANATION_MIN_SENTENCES = 1;
+const CROSS_BOOK_EXPLANATION_MAX_SENTENCES = 3;
 
+/** 通用 Collection 构建设置；本 Demo 的具体取值（Skill 根、purpose 字符串等）由 Task 8 断言，不是 Schema 不变量。 */
 export const collectionCurationSchema = z
   .object({
-    id: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+    // 与运行时 collectionSchema 共用同一个 UUIDv7 约束，见 runtime.ts 的注释。
+    id: collectionIdSchema,
     name: z.string().min(1),
     skill_name: semanticKeySchema,
     slug: semanticKeySchema,
     contentLocale: z.string().min(2),
-    bookKeys: z.array(z.string().min(1)).min(1),
+    bookKeys: z.array(semanticKeySchema).min(1),
+    sourceInputs: z.array(z.string().min(1)).min(1),
+    skillOutputPath: z.string().min(1),
+    purpose: z.string().min(1),
+    depth: z.enum(["reference", "study"]),
     defaultCanvasPresetKey: semanticKeySchema,
     releasePolicy: z
       .object({
@@ -41,6 +51,15 @@ export const collectionCurationSchema = z
         message: "bookKeys 不得重复",
         path: ["bookKeys"],
       });
+    }
+    for (const bookKey of collection.bookKeys) {
+      if (bookKey === RESERVED_COLLECTION_SCOPE) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `bookKeys 不能使用保留 scope：${RESERVED_COLLECTION_SCOPE}`,
+          path: ["bookKeys"],
+        });
+      }
     }
   });
 
@@ -76,10 +95,33 @@ export const connectionSchema = z
         path: ["to"],
       });
     }
+    // "至少两条来源"不等于"两端各至少一条"：两条都来自同一端点书籍时，
+    // 另一端点的语义关联完全没有来源支持。
+    const evidenceScopes = new Set(
+      connection.evidenceSourceRefs.map((ref) => parseScopedRef(ref).scope),
+    );
+    if (!evidenceScopes.has(fromBook) || !evidenceScopes.has(toBook)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "跨书关系必须至少包含一条来自每个端点书籍的来源",
+        path: ["evidenceSourceRefs"],
+      });
+    }
     if (countGraphemes(connection.explanation) > CROSS_BOOK_EXPLANATION_MAX) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: `跨书 explanation 不超过 ${CROSS_BOOK_EXPLANATION_MAX} 个 grapheme`,
+        path: ["explanation"],
+      });
+    }
+    const explanationSentences = countSentences(connection.explanation);
+    if (
+      explanationSentences < CROSS_BOOK_EXPLANATION_MIN_SENTENCES ||
+      explanationSentences > CROSS_BOOK_EXPLANATION_MAX_SENTENCES
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `跨书 explanation 必须是 ${CROSS_BOOK_EXPLANATION_MIN_SENTENCES}-${CROSS_BOOK_EXPLANATION_MAX_SENTENCES} 句话`,
         path: ["explanation"],
       });
     }
@@ -104,3 +146,4 @@ export const connectionsSchema = z
 
 export type CollectionCuration = z.infer<typeof collectionCurationSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
+export type Connections = z.infer<typeof connectionsSchema>;
