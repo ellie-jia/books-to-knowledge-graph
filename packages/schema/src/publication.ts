@@ -6,6 +6,20 @@ export const SKILL_TEMPLATE_VERSION = "skill-template-1";
 export const ARTIFACT_SCAN_RULES_VERSION = "scan-rules-1";
 export const PUBLICATION_TRANSACTION_SCHEMA_VERSION = 1;
 
+/** Keep schema ordering aligned with compiler manifests for non-BMP Unicode path segments. */
+function compareCodePoints(left: string, right: string): number {
+  let leftIndex = 0;
+  let rightIndex = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    const leftPoint = left.codePointAt(leftIndex)!;
+    const rightPoint = right.codePointAt(rightIndex)!;
+    if (leftPoint !== rightPoint) return leftPoint < rightPoint ? -1 : 1;
+    leftIndex += leftPoint > 0xffff ? 2 : 1;
+    rightIndex += rightPoint > 0xffff ? 2 : 1;
+  }
+  return leftIndex === left.length ? (rightIndex === right.length ? 0 : -1) : 1;
+}
+
 function strictlySortedUnique<T>(
   values: readonly T[],
   key: (value: T) => string,
@@ -14,7 +28,7 @@ function strictlySortedUnique<T>(
     if (index === 0) return true;
     const previous = key(values[index - 1]!);
     const current = key(value);
-    return previous < current;
+    return compareCodePoints(previous, current) < 0;
   });
 }
 
