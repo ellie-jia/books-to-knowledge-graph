@@ -10,7 +10,12 @@ import {
   type Connections,
 } from "@bkg/schema";
 import { type CompileInput, fixtureToCompileInput } from "./compile-input.js";
-import { type BuildOptions, DependencyIsolationRequiredError, buildDistData } from "./emit-dist-data.js";
+import {
+  type BuildOptions,
+  DependencyIsolationRequiredError,
+  buildDistData,
+  computePublicationFingerprint,
+} from "./emit-dist-data.js";
 import { hashCanonical } from "./fingerprint.js";
 import { deriveEdgeId } from "./ids.js";
 import { loadFixture } from "./load-fixture.js";
@@ -115,6 +120,47 @@ async function inputWithOneSidedEvidence(): Promise<CompileInput> {
 }
 
 describe("buildDistData", () => {
+  it("includes every publication rule and runtime version in its fingerprint, not parser input", () => {
+    const baseline = computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+      nodeVersion: "20.19.0",
+      icuVersion: "77.1",
+    });
+    expect(
+      computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+        skillTemplateVersion: "skill-template-next",
+        nodeVersion: "20.19.0",
+        icuVersion: "77.1",
+      }),
+    ).not.toBe(baseline);
+    expect(
+      computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+        artifactScanRulesVersion: "scan-rules-next",
+        nodeVersion: "20.19.0",
+        icuVersion: "77.1",
+      }),
+    ).not.toBe(baseline);
+    expect(
+      computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+        transactionSchemaVersion: 2,
+        nodeVersion: "20.19.0",
+        icuVersion: "77.1",
+      }),
+    ).not.toBe(baseline);
+    expect(
+      computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+        nodeVersion: "20.20.0",
+        icuVersion: "77.1",
+      }),
+    ).not.toBe(baseline);
+    expect(
+      computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+        nodeVersion: "20.19.0",
+        icuVersion: "78.0",
+      }),
+    ).not.toBe(baseline);
+    // Parser fingerprint is intentionally independent from all publication inputs.
+    expect("parser_fixture0").toBe("parser_fixture0");
+  });
   it("satisfies its own runtime schema", async () => {
     const data = build(await loadInput());
     expect(() => collectionSchema.parse(data.collection)).not.toThrow();

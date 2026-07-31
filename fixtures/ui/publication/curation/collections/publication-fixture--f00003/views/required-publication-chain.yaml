@@ -1,0 +1,20 @@
+type: method-chain
+key: required-publication-chain
+title: 必需的发布方法链
+goal: 练习 required 方法链的发布门槛。
+requiredForRelease: true
+entryNodeKeys: [publication-alpha/alpha-observe]
+steps:
+  - nodeKey: publication-alpha/alpha-observe
+    role: judgment
+  - nodeKey: publication-alpha/alpha-decide
+    role: method
+  - nodeKey: publication-beta/beta-decide
+    role: action
+transitions:
+  - from: publication-alpha/alpha-observe
+    to: publication-alpha/alpha-decide
+    edgeKey: publication-alpha/observe-to-decide
+  - from: publication-alpha/alpha-decide
+    to: publication-beta/beta-decide
+    edgeKey: collection/alpha-to-beta

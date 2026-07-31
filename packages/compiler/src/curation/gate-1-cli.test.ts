@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
 import { runCommitSemanticAttempt, runGate1 } from "./cli.js";
 import { attemptsRootFor } from "./attempt-store.js";
-import { buildAnchors, type BuiltAnchor } from "./formal-workspace.test-support.js";
+import {
+  buildAnchors,
+  TEST_PARSER_DESCRIPTOR,
+  TEST_PARSER_FINGERPRINT,
+  type BuiltAnchor,
+} from "./formal-workspace.test-support.js";
 
 const ROUTE_KEY = "negotiation-gate1--b00001";
 const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-000000000001";
@@ -63,9 +68,10 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
     author: "Test Author",
     language: "zh-CN",
     sourceFile: `data/books/${bookKey}.epub`,
-    sourceSha256: `sha256:${"7".repeat(64)}`,
-    parserFingerprint: "parser_test000001",
-    bookPackageSchemaVersion: 1,
+        sourceSha256: `sha256:${"7".repeat(64)}`,
+        parserFingerprint: TEST_PARSER_FINGERPRINT,
+        parserDescriptor: TEST_PARSER_DESCRIPTOR,
+        bookPackageSchemaVersion: 2,
     sourceGranularity: "paragraph",
     traceabilityStatus: "ready",
     contentType: "text",
@@ -130,7 +136,7 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
       confirmed: {
         anchors: [{ anchorId: anchor.anchorId, textHash: anchor.textHash, previousHash: anchor.previousHash, nextHash: anchor.nextHash }],
         sourceSha256: `sha256:${"7".repeat(64)}`,
-        parserFingerprint: "parser_test000001",
+        parserFingerprint: TEST_PARSER_FINGERPRINT,
       },
       migration: {
         status: "unchanged",
@@ -144,7 +150,7 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
           },
         ],
         sourceSha256: `sha256:${"7".repeat(64)}`,
-        parserFingerprint: "parser_test000001",
+        parserFingerprint: TEST_PARSER_FINGERPRINT,
         anchorResolverFingerprint: FAKE_RESOLVER_FINGERPRINT,
       },
     };

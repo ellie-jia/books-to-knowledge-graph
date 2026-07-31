@@ -5,6 +5,7 @@
 /compiled/
 /local-sources/
 # END books-to-knowledge-graph local sources
+/build-report.json
 
 # dist/ 完全可重建；是否入库由项目策略决定，此处默认忽略
 dist/

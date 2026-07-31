@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { collectionSkillManifestSchema } from "./collection-skill-manifest.js";
+import { artifactManifestSchema, buildReportSchema } from "./publication.js";
+import { publicationSourceManifestSchema } from "./publication-source-manifest.js";
+
+const hash = (letter: string) => `sha256:${letter.repeat(64)}`;
+
+function sourceManifest() {
+  return {
+    collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+    sourceInputs: ["data/books"], parserVersion: "1", parserConfigHash: "cfg_a",
+    parserFingerprint: "parser_a", anchorResolverFingerprint: "resolver_a",
+    scannedAt: "2026-07-31T12:00:00.000Z",
+    files: [{ sourceKey: "source-a", relativePath: "a.epub", format: "epub", size: 1, modifiedAt: "2026-07-31T12:00:00.000Z", sha256: hash("a"), bookKey: "book-a", sourceGranularity: "paragraph", traceabilityStatus: "ready" }],
+  };
+}
+
+function report() {
+  return {
+    schemaVersion: 1,
+    generatedAt: "2026-07-31T12:00:00.000Z",
+    status: "published",
+    publicationFingerprint: "pub_123456789abc",
+    inputSnapshotHash: hash("a"),
+    outputManifestHash: hash("b"),
+    collections: [
+      {
+        collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+        routeKey: "negotiation-strategy--a13f2c",
+        isolatedSourceCount: 0,
+        isolatedNodeCount: 0,
+        isolatedEdgeCount: 0,
+        nodeCount: 25,
+        crossBookEdgeCount: 4,
+        presentationCount: 8,
+        skillManifestHash: hash("c"),
+      },
+    ],
+    excerptBudget: { bookCount: 2, usedGraphemes: 3000, maxGraphemes: 6000 },
+    securityScan: { rulesVersion: "scan-rules-1", blockingFindingCount: 0, findingCount: 0, findings: [] },
+    versions: { node: "20.19.0", icu: "77.1", compiler: "1.2.0" },
+  };
+}
+
+describe("publication schemas", () => {
+  it("accepts a canonical published build report", () => {
+    expect(() => buildReportSchema.parse(report())).not.toThrow();
+  });
+
+  it("rejects unknown fields, unsafe published reports, and invalid hashes", () => {
+    expect(buildReportSchema.safeParse({ ...report(), unexpected: true }).success).toBe(false);
+    expect(
+      buildReportSchema.safeParse({
+        ...report(),
+        securityScan: {
+          rulesVersion: "scan-rules-1",
+          blockingFindingCount: 1,
+          findingCount: 1,
+          findings: [{ severity: "block", ruleId: "rule", path: "out.md", line: 1, message: "blocked" }],
+        },
+      }).success,
+    ).toBe(false);
+    expect(buildReportSchema.safeParse({ ...report(), inputSnapshotHash: "sha256:short" }).success).toBe(false);
+  });
+
+  it("requires unique artifact paths", () => {
+    expect(
+      artifactManifestSchema.safeParse({
+        schemaVersion: 1,
+        files: [
+          { path: "a", bytes: 1, sha256: hash("a") },
+          { path: "a", bytes: 2, sha256: hash("b") },
+        ],
+        manifestHash: hash("c"),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("permits source-only or edge-only degraded isolation", () => {
+    const degraded = report();
+    degraded.status = "degraded";
+    degraded.collections[0]!.isolatedSourceCount = 1;
+    degraded.collections[0]!.isolatedEdgeCount = 2;
+    expect(buildReportSchema.safeParse(degraded).success).toBe(true);
+  });
+
+  it("keeps source and skill manifests portable, sorted, and strict", () => {
+    expect(
+      publicationSourceManifestSchema.safeParse(sourceManifest()).success,
+    ).toBe(true);
+    expect(
+      collectionSkillManifestSchema.safeParse({
+        key: "publication-fixture", name: "Publication Fixture",
+        collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa", sourceBookKeys: ["book-a", "book-b"],
+        skillBrowsePath: "dist/skills/publication-fixture--f00003", entryFile: "SKILL.md", moduleKeys: ["first", "second"],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects unsorted or duplicate source inputs and empty source files", () => {
+    expect(
+      publicationSourceManifestSchema.safeParse({
+        ...sourceManifest(), sourceInputs: ["z-input", "a-input"],
+      }).success,
+    ).toBe(false);
+    expect(
+      publicationSourceManifestSchema.safeParse({
+        ...sourceManifest(), sourceInputs: ["same-input", "same-input"],
+      }).success,
+    ).toBe(false);
+    expect(publicationSourceManifestSchema.safeParse({ ...sourceManifest(), files: [] }).success).toBe(false);
+  });
+});

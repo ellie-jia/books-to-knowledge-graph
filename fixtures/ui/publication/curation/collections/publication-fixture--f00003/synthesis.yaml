@@ -1,0 +1,7 @@
+items:
+  - key: combined-synthetic-action
+    type: method
+    title: 合成联合行动
+    summary: 用于发布 fixture 的合成节点。
+    titleSource: curated_label
+    supportedBy: [publication-alpha/alpha-act, publication-beta/beta-act]

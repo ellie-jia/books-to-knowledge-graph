@@ -22,6 +22,7 @@ def manifest_payload(result: ParseResult) -> dict:
         "sourceFile": result.source_file,
         "sourceSha256": result.source_sha256,
         "parserFingerprint": result.parser_fingerprint,
+        "parserDescriptor": result.parser_descriptor,
         "bookPackageSchemaVersion": BOOK_PACKAGE_SCHEMA_VERSION,
         "sourceGranularity": "paragraph",
         "traceabilityStatus": result.traceability_status,

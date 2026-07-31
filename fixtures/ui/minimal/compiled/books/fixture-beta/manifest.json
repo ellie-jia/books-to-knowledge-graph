@@ -5,8 +5,9 @@
   "language": "zh-CN",
   "sourceFile": "fixtures/ui/minimal/books/fixture-beta.txt",
   "sourceSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "parserFingerprint": "parser_fixture0",
-  "bookPackageSchemaVersion": 1,
+  "parserFingerprint": "parser_7e9faefd4772",
+  "parserDescriptor": {"parserCodeVersion":"fixture-1","anchorSchemaVersion":1,"bookPackageSchemaVersion":2,"parserConfigHash":"cfg_c9199f86f469","extractionBackend":"fixture-parser","normalizationConfig":{"unicode_normalization":"NFC","extraction_backend":"fixture-parser","min_paragraph_characters":2,"min_paragraph_count":1,"min_body_character_count":2,"min_nav_coverage_ratio":0.6,"min_chapter_paragraphs":1,"max_archive_entries":5000,"max_entry_uncompressed_bytes":52428800,"max_total_uncompressed_bytes":314572800,"max_compression_ratio":200},"pythonVersion":"3.12.0","unicodeVersion":"15.0.0","parserFingerprint":"parser_7e9faefd4772"},
+  "bookPackageSchemaVersion": 2,
   "sourceGranularity": "paragraph",
   "traceabilityStatus": "ready",
   "contentType": "text"

@@ -1,0 +1,8 @@
+connections:
+  - key: alpha-to-beta
+    title: 合成跨书连接
+    from: publication-alpha/alpha-decide
+    to: publication-beta/beta-decide
+    type: complementary_combination
+    explanation: 两个合成方法节点构成跨书连接。
+    evidenceSourceRefs: [publication-alpha/alpha-two, publication-beta/beta-two]

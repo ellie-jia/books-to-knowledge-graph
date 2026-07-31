@@ -71,6 +71,8 @@ def test_manifest_records_fingerprint_and_granularity(tmp_path):
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["bookKey"] == "fixture-book"
     assert manifest["parserFingerprint"].startswith("parser_")
+    assert manifest["parserDescriptor"]["parserFingerprint"] == manifest["parserFingerprint"]
+    assert manifest["parserDescriptor"]["extractionBackend"] == DEFAULT_PARSER_CONFIG.extraction_backend
     assert manifest["sourceSha256"].startswith("sha256:")
     assert manifest["sourceGranularity"] == "paragraph"
     assert "sourceFile" in manifest

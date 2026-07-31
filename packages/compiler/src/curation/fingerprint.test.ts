@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { computeCurationFingerprint } from "./fingerprint.js";
 import type { CurationSnapshot, LoadedBook } from "./load-curation.js";
 
+const parserDescriptor = {
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 2 as const,
+  parserConfigHash: "cfg_123456789abc", extractionBackend: "test-parser",
+  normalizationConfig: { unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1 },
+  pythonVersion: "3.12.0", unicodeVersion: "15.0.0", parserFingerprint: "parser_test000001",
+};
+
 function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
   return {
     manifest: {
@@ -12,7 +19,8 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
       sourceFile: "data/books/book-a.epub",
       sourceSha256: `sha256:${"1".repeat(64)}`,
       parserFingerprint: "parser_test000001",
-      bookPackageSchemaVersion: 1,
+      parserDescriptor,
+      bookPackageSchemaVersion: 2,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       contentType: "text",
@@ -342,7 +350,7 @@ describe("computeCurationFingerprint", () => {
   it("changes when a book's Book Package schema version changes", () => {
     const base = makeSnapshot();
     const changed = makeSnapshot({
-      books: [makeBook({ manifest: { ...base.books[0]!.manifest, bookPackageSchemaVersion: 2 } })],
+      books: [makeBook({ manifest: { ...base.books[0]!.manifest, bookPackageSchemaVersion: 3 as never } })],
     });
     expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
   });

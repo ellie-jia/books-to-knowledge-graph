@@ -11,6 +11,9 @@ import {
   type PortableExcerptRegistry,
   type SourceSpan,
   portableExcerptPolicySchema,
+  ARTIFACT_SCAN_RULES_VERSION,
+  PUBLICATION_TRANSACTION_SCHEMA_VERSION,
+  SKILL_TEMPLATE_VERSION,
 } from "@bkg/schema";
 import type { CompileInput } from "./compile-input.js";
 import { assertExcerptBudget, assertQuoteLimits } from "./excerpt-budget.js";
@@ -34,6 +37,33 @@ export type BuildOptions = {
   readonly portableExcerptPolicy?: Partial<PortableExcerptPolicy>;
   readonly localSourceFingerprints?: Readonly<Record<string, string>>;
 };
+
+export type PublicationFingerprintOptions = {
+  readonly skillTemplateVersion?: string;
+  readonly artifactScanRulesVersion?: string;
+  readonly transactionSchemaVersion?: number;
+  readonly nodeVersion?: string;
+  readonly icuVersion?: string;
+};
+
+/** 只包含 Compiler/publication 合同；Parser fingerprint 的输入绝不能流入这里。 */
+export function computePublicationFingerprint(
+  policy: PortableExcerptPolicy,
+  options: PublicationFingerprintOptions = {},
+): string {
+  return hashCanonical({
+    compilerVersion: COMPILER_PUBLICATION_VERSION,
+    portableExcerptPolicy: policy,
+    graphemeAlgorithm: "intl-segmenter-v1",
+    dedupeAlgorithm: "book-anchor-text-v1",
+    skillTemplateVersion: options.skillTemplateVersion ?? SKILL_TEMPLATE_VERSION,
+    artifactScanRulesVersion: options.artifactScanRulesVersion ?? ARTIFACT_SCAN_RULES_VERSION,
+    transactionSchemaVersion:
+      options.transactionSchemaVersion ?? PUBLICATION_TRANSACTION_SCHEMA_VERSION,
+    nodeVersion: options.nodeVersion ?? process.versions.node,
+    icuVersion: options.icuVersion ?? process.versions.icu ?? "unknown",
+  });
+}
 
 /**
  * 定位一律走 `anchors.lock.json` 的 `confirmed.anchors`，不做标题匹配、不读 rangeHint、
@@ -260,14 +290,7 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
     ...edges.map((edge) => ({ id: edge.id, source: `edge ${edge.id}` })),
   ]);
 
-  const publicationFingerprint = hashCanonical({
-    compilerVersion: COMPILER_PUBLICATION_VERSION,
-    portableExcerptPolicy: policy,
-    graphemeAlgorithm: "intl-segmenter-v1",
-    nodeVersion: process.versions.node,
-    icuVersion: process.versions.icu ?? "unknown",
-    dedupeAlgorithm: "book-anchor-text-v1",
-  });
+  const publicationFingerprint = computePublicationFingerprint(policy);
   type RegistryEntry = PortableExcerptRegistry["books"][number]["entries"][number];
   const entriesByBook = new Map<string, Map<string, RegistryEntry>>();
   for (const span of sources) {

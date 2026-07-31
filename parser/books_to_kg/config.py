@@ -13,13 +13,13 @@ from dataclasses import asdict, dataclass
 from books_to_kg.canonical import dumps
 
 #: 解析器代码版本。任何影响输出的实现改动都必须递增。
-PARSER_CODE_VERSION = "1.0.0"
+PARSER_CODE_VERSION = "1.1.0"
 
 #: anchors.json / chapters.json / paragraphs.jsonl 的结构版本。
 ANCHOR_SCHEMA_VERSION = 1
 
 #: Book Package 结构版本，写入 manifest.bookPackageSchemaVersion。
-BOOK_PACKAGE_SCHEMA_VERSION = 1
+BOOK_PACKAGE_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -51,21 +51,37 @@ DEFAULT_PARSER_CONFIG = ParserConfig()
 
 
 def fingerprint_payload(config: ParserConfig) -> dict:
-    """覆盖代码版本、anchor schema、规范化配置、后端与相关依赖版本。"""
+    """产生并持久化的完整 Parser 历史描述；它本身就是 fingerprint 输入。"""
+    # JSON descriptor 是跨语言合同；Python 的 json 会把 200.0 写成 `200.0`，而
+    # TypeScript 解析为 number 后 canonical JSON 是 `200`。先把整数浮点归一为 int，
+    # 保证两端从持久化 descriptor 重算相同 hash。
+    normalization_config = {
+        key: int(value) if isinstance(value, float) and value.is_integer() else value
+        for key, value in asdict(config).items()
+    }
+    config_digest = hashlib.sha256(dumps(normalization_config).encode("utf-8")).hexdigest()
     return {
         "parserCodeVersion": PARSER_CODE_VERSION,
         "anchorSchemaVersion": ANCHOR_SCHEMA_VERSION,
         "bookPackageSchemaVersion": BOOK_PACKAGE_SCHEMA_VERSION,
-        "normalizationConfig": asdict(config),
+        "parserConfigHash": f"cfg_{config_digest[:12]}",
+        "extractionBackend": config.extraction_backend,
+        "normalizationConfig": normalization_config,
         # Parser 依赖 html.parser、ElementTree 和 zipfile，补丁版本可能改变解析行为，
         # 因此取完整 patch 版本。Resolver 只用 hashing 与集合运算，那边取到 minor 即可。
         "pythonVersion": (
             f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
         ),
-        "unicodedataVersion": __import__("unicodedata").unidata_version,
+        "unicodeVersion": __import__("unicodedata").unidata_version,
     }
 
 
 def parser_fingerprint(config: ParserConfig) -> str:
     digest = hashlib.sha256(dumps(fingerprint_payload(config)).encode("utf-8")).hexdigest()
     return f"parser_{digest[:12]}"
+
+
+def parser_descriptor(config: ParserConfig) -> dict:
+    """返回产生 fingerprint 的同一 canonical payload，绝不从以后运行时反推。"""
+    payload = fingerprint_payload(config)
+    return {**payload, "parserFingerprint": parser_fingerprint(config)}

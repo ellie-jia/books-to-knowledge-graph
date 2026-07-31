@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
+import { parserConfigHash, parserDescriptorFingerprint } from "@bkg/schema";
 
 /**
  * 供 curation 相关测试共用的真实、可复现两书 workspace 构造器。不是产品代码——只有
@@ -14,6 +15,22 @@ export const ROUTE_KEY = "curation-test--a00001";
 // lock-book.test.ts 会把它送进真实的 uv 子进程，那里做的是格式校验，不是占位比较。
 export const RESOLVER_FINGERPRINT = "resolver_deadbeef0000";
 export const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
+const TEST_PARSER_CONFIG = {
+  unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2,
+  min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6,
+  min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1,
+  max_total_uncompressed_bytes: 1, max_compression_ratio: 1,
+};
+const TEST_PARSER_DESCRIPTOR_PAYLOAD = {
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 2 as const,
+  parserConfigHash: parserConfigHash(TEST_PARSER_CONFIG), extractionBackend: "test-parser",
+  normalizationConfig: TEST_PARSER_CONFIG, pythonVersion: "3.12.0", unicodeVersion: "15.0.0",
+};
+export const TEST_PARSER_FINGERPRINT = parserDescriptorFingerprint(TEST_PARSER_DESCRIPTOR_PAYLOAD);
+export const TEST_PARSER_DESCRIPTOR = {
+  ...TEST_PARSER_DESCRIPTOR_PAYLOAD,
+  parserFingerprint: TEST_PARSER_FINGERPRINT,
+};
 
 function sha256OfText(text: string): string {
   return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
@@ -83,8 +100,9 @@ function manifestPayload(bookKey: string, title: string, overrides: ManifestOver
     language: "zh-CN",
     sourceFile: `data/books/${bookKey}.epub`,
     sourceSha256: `sha256:${"7".repeat(64)}`,
-    parserFingerprint: "parser_test000001",
-    bookPackageSchemaVersion: 1,
+    parserFingerprint: TEST_PARSER_FINGERPRINT,
+    parserDescriptor: TEST_PARSER_DESCRIPTOR,
+    bookPackageSchemaVersion: 2,
     sourceGranularity: "paragraph",
     traceabilityStatus: "ready",
     contentType: "text",
@@ -144,7 +162,7 @@ export function lockEntry(
     confirmed: {
       anchors: confirmedAnchors,
       sourceSha256: overrides.sourceSha256 ?? `sha256:${"7".repeat(64)}`,
-      parserFingerprint: overrides.parserFingerprint ?? "parser_test000001",
+      parserFingerprint: overrides.parserFingerprint ?? TEST_PARSER_FINGERPRINT,
     },
     migration: {
       status,
@@ -156,7 +174,7 @@ export function lockEntry(
         candidatesTruncated: false,
       })),
       sourceSha256: overrides.sourceSha256 ?? `sha256:${"7".repeat(64)}`,
-      parserFingerprint: overrides.parserFingerprint ?? "parser_test000001",
+      parserFingerprint: overrides.parserFingerprint ?? TEST_PARSER_FINGERPRINT,
       anchorResolverFingerprint: overrides.resolverFingerprint ?? RESOLVER_FINGERPRINT,
     },
   };

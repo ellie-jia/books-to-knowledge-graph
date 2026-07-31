@@ -1,0 +1,14 @@
+id: 019c1e7b-6fc4-7c81-9d52-1f2e3d4c5b6a
+name: Publication Fixture
+skill_name: publication-fixture
+slug: publication-fixture
+contentLocale: zh-CN
+bookKeys: [publication-alpha, publication-beta]
+sourceInputs: [fixtures/ui/publication/books]
+skillOutputPath: .agents/skills/publication-fixture/
+purpose: synthesis
+depth: study
+defaultCanvasPresetKey: required-publication-preset
+releasePolicy:
+  minNodeCount: 4
+  minCrossBookEdgeCount: 1

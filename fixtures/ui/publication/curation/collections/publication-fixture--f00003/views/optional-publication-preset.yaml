@@ -1,0 +1,21 @@
+type: canvas-preset
+key: optional-publication-preset
+kind: layered
+title: 可选的发布预设
+reason: 隔离时可移除的合成视图。
+priority: 2
+requiredForRelease: false
+subject: 合成观察
+grouping:
+  type: custom
+  groups:
+    - key: alpha
+      title: Alpha
+      order: 1
+      nodeKeys: [publication-alpha/alpha-observe]
+    - key: beta
+      title: Beta
+      order: 2
+      nodeKeys: [publication-beta/beta-observe]
+layout: vertical-bands
+highlightEdgeKeys: [collection/alpha-to-beta]

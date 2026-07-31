@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from books_to_kg.anchors import Anchor, ParagraphInput, build_anchors
-from books_to_kg.config import ParserConfig, parser_fingerprint
+from books_to_kg.config import ParserConfig, parser_descriptor
 from books_to_kg.epub.blocks import extract_blocks
 from books_to_kg.epub.chapters import NormalizedChapter, normalize_chapters
 from books_to_kg.epub.container import read_container
@@ -25,6 +25,8 @@ class ParseResult:
     source_file: str
     source_sha256: str
     parser_fingerprint: str
+    #: 创建 parser_fingerprint 的完整 canonical payload，作为历史事实持久化。
+    parser_descriptor: dict
     title: str
     author: str
     language: str
@@ -68,7 +70,8 @@ def _file_sha256(path: Path) -> str:
 
 
 def parse_epub(path: Path, *, book_key: str, config: ParserConfig) -> ParseResult:
-    fingerprint = parser_fingerprint(config)
+    descriptor = parser_descriptor(config)
+    fingerprint = descriptor["parserFingerprint"]
     source_sha = _file_sha256(path)
     container = read_container(path, config)
     verdict = classify_encryption(container)
@@ -78,6 +81,7 @@ def parse_epub(path: Path, *, book_key: str, config: ParserConfig) -> ParseResul
         source_file=path.name,
         source_sha256=source_sha,
         parser_fingerprint=fingerprint,
+        parser_descriptor=descriptor,
         title=container.title,
         author=container.author,
         language=container.language,

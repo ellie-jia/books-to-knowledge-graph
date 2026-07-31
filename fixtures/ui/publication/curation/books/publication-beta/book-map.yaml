@@ -1,0 +1,61 @@
+book: publication-beta
+focus_summary: 合成 Beta 书用于安全发布测试。
+sources:
+  beta-one:
+    chapterHint: Synthetic Beta
+    rangeHint: p001-p001
+    quoteHint: 合成乙句一。
+  beta-two:
+    chapterHint: Synthetic Beta
+    rangeHint: p002-p002
+    quoteHint: 合成乙句二。
+  beta-three:
+    chapterHint: Synthetic Beta
+    rangeHint: p003-p003
+    quoteHint: 合成乙句三。
+themes:
+  - key: beta-theme
+    title: 合成 Beta 主题
+    sourceRefs: [beta-one, beta-two, beta-three]
+    itemRefs: [beta-observe, beta-decide, beta-act]
+items:
+  - key: beta-observe
+    type: condition
+    title: 观察乙信号
+    summary: 合成乙节点一。
+    sourceRefs: [beta-one]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: beta-decide
+    type: method
+    title: 形成乙判断
+    summary: 合成乙节点二。
+    sourceRefs: [beta-two]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: beta-act
+    type: step
+    title: 执行乙动作
+    summary: 合成乙节点三。
+    sourceRefs: [beta-three]
+    provenance: author_implied
+    titleSource: curated_label
+relations:
+  - key: observe-to-decide
+    from: beta-observe
+    to: beta-decide
+    type: followed_by
+    explanation: 合成乙顺序一。
+    provenance: agent_curated
+    evidenceSourceRefs: [beta-one, beta-two]
+  - key: decide-to-act
+    from: beta-decide
+    to: beta-act
+    type: followed_by
+    explanation: 合成乙顺序二。
+    provenance: agent_curated
+    evidenceSourceRefs: [beta-two, beta-three]
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

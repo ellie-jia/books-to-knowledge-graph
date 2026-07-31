@@ -1,4 +1,9 @@
-from tests.generate_golden import GOLDEN_DIR, generate
+from tests.generate_golden import (
+    FRACTIONAL_EXPONENT_DIR,
+    GOLDEN_DIR,
+    generate,
+    generate_fractional_exponent,
+)
 
 CORE_FILES = ("manifest.json", "chapters.json", "paragraphs.jsonl", "anchors.json")
 
@@ -25,3 +30,11 @@ def test_lock_golden_is_committed_and_reproducible(tmp_path):
     regenerated.mkdir()
     generate_lock(regenerated, tmp_path)
     assert (regenerated / LOCK_NAME).read_bytes() == (GOLDEN_DIR / LOCK_NAME).read_bytes()
+
+
+def test_fractional_exponent_descriptor_golden_is_reproducible(tmp_path):
+    regenerated = tmp_path / "pkg"
+    generate_fractional_exponent(regenerated, tmp_path)
+    assert (regenerated / "manifest.json").read_bytes() == (
+        FRACTIONAL_EXPONENT_DIR / "manifest.json"
+    ).read_bytes()

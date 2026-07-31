@@ -10,6 +10,7 @@ import {
 } from "./index.js";
 
 const GOLDEN = "fixtures/book-package/contract";
+const FRACTIONAL_EXPONENT_GOLDEN = "fixtures/book-package/fractional-exponent";
 
 function readJson(name: string): unknown {
   return JSON.parse(readFileSync(join(GOLDEN, name), "utf8"));
@@ -21,6 +22,13 @@ describe("python book package satisfies the typescript contract", () => {
     expect(manifest.bookKey).toBe("contract-book");
     expect(manifest.sourceGranularity).toBe("paragraph");
     expect(manifest.traceabilityStatus).toBe("ready");
+  });
+
+  it("parses Python's fractional-exponent parser descriptor", () => {
+    const manifest = bookManifestSchema.parse(
+      JSON.parse(readFileSync(join(FRACTIONAL_EXPONENT_GOLDEN, "manifest.json"), "utf8")),
+    );
+    expect(manifest.parserDescriptor.normalizationConfig.min_nav_coverage_ratio).toBe(1e-7);
   });
 
   it("chapters parse and reference real anchors", () => {

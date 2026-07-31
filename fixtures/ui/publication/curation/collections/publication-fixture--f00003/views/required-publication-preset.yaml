@@ -1,0 +1,21 @@
+type: canvas-preset
+key: required-publication-preset
+kind: layered
+title: 必需的发布预设
+reason: 发布门槛必须保留此预设。
+priority: 1
+requiredForRelease: true
+subject: 合成发布路径
+grouping:
+  type: custom
+  groups:
+    - key: alpha
+      title: Alpha
+      order: 1
+      nodeKeys: [publication-alpha/alpha-decide]
+    - key: beta
+      title: Beta
+      order: 2
+      nodeKeys: [publication-beta/beta-decide]
+layout: vertical-bands
+highlightEdgeKeys: [collection/alpha-to-beta]

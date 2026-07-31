@@ -1,0 +1,61 @@
+book: publication-alpha
+focus_summary: 合成 Alpha 书用于安全发布测试。
+sources:
+  alpha-one:
+    chapterHint: Synthetic Alpha
+    rangeHint: p001-p001
+    quoteHint: 合成句子一。
+  alpha-two:
+    chapterHint: Synthetic Alpha
+    rangeHint: p002-p002
+    quoteHint: 合成句子二。
+  alpha-three:
+    chapterHint: Synthetic Alpha
+    rangeHint: p003-p003
+    quoteHint: 合成句子三。
+themes:
+  - key: alpha-theme
+    title: 合成 Alpha 主题
+    sourceRefs: [alpha-one, alpha-two, alpha-three]
+    itemRefs: [alpha-observe, alpha-decide, alpha-act]
+items:
+  - key: alpha-observe
+    type: condition
+    title: 观察合成信号
+    summary: 合成节点一。
+    sourceRefs: [alpha-one]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: alpha-decide
+    type: method
+    title: 形成合成判断
+    summary: 合成节点二。
+    sourceRefs: [alpha-two]
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: alpha-act
+    type: step
+    title: 执行合成动作
+    summary: 合成节点三。
+    sourceRefs: [alpha-three]
+    provenance: author_implied
+    titleSource: curated_label
+relations:
+  - key: observe-to-decide
+    from: alpha-observe
+    to: alpha-decide
+    type: followed_by
+    explanation: 合成顺序一。
+    provenance: agent_curated
+    evidenceSourceRefs: [alpha-one, alpha-two]
+  - key: decide-to-act
+    from: alpha-decide
+    to: alpha-act
+    type: followed_by
+    explanation: 合成顺序二。
+    provenance: agent_curated
+    evidenceSourceRefs: [alpha-two, alpha-three]
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

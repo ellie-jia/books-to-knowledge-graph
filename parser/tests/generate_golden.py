@@ -16,6 +16,10 @@ GOLDEN_CONFIG = replace(
     DEFAULT_PARSER_CONFIG, min_paragraph_count=3, min_body_character_count=10, min_nav_coverage_ratio=0.5
 )
 GOLDEN_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "book-package" / "contract"
+FRACTIONAL_EXPONENT_CONFIG = replace(GOLDEN_CONFIG, min_nav_coverage_ratio=1e-7)
+FRACTIONAL_EXPONENT_DIR = (
+    Path(__file__).resolve().parents[2] / "fixtures" / "book-package" / "fractional-exponent"
+)
 
 
 def build_source(tmp_dir: Path) -> Path:
@@ -39,6 +43,15 @@ def build_source(tmp_dir: Path) -> Path:
 def generate(target: Path, tmp_dir: Path) -> None:
     result = parse_epub(build_source(tmp_dir), book_key="contract-book", config=GOLDEN_CONFIG)
     verdict = evaluate_eligibility(result, GOLDEN_CONFIG)
+    write_book_package(target, with_verdict(result, verdict.status, verdict.reason))
+
+
+def generate_fractional_exponent(target: Path, tmp_dir: Path) -> None:
+    """Pins Python's `1e-07` descriptor spelling for the TypeScript verifier."""
+    result = parse_epub(
+        build_source(tmp_dir), book_key="fractional-exponent-book", config=FRACTIONAL_EXPONENT_CONFIG
+    )
+    verdict = evaluate_eligibility(result, FRACTIONAL_EXPONENT_CONFIG)
     write_book_package(target, with_verdict(result, verdict.status, verdict.reason))
 
 
@@ -76,4 +89,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         generate(GOLDEN_DIR, Path(tmp))
         generate_lock(GOLDEN_DIR, Path(tmp))
+        generate_fractional_exponent(FRACTIONAL_EXPONENT_DIR, Path(tmp))
     print(f"golden written to {GOLDEN_DIR}")
