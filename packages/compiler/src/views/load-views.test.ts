@@ -95,8 +95,8 @@ describe("loadViews", () => {
   });
 
   it("rejects a method chain key that would collide with a reserved runtime file", async () => {
-    /** views/<key>.json 会和 views/overview.json、views/index.json 撞路径。 */
-    for (const key of ["overview", "index"]) {
+    /** 前两项撞文件；knowledge-canvas 会让统一探索路由的 viewKey 产生歧义。 */
+    for (const key of ["overview", "index", "knowledge-canvas"]) {
       const root = await copyFixtureToTemp();
       await writeFile(
         join(viewsDir(root), "zzz-reserved.yaml"),

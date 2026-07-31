@@ -26,6 +26,7 @@ export const ungroupedSchema = z
           })
           .strict(),
       )
+      .max(1)
       .optional(),
   })
   .strict();

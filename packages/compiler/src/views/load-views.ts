@@ -10,8 +10,11 @@ import {
 } from "@bkg/schema";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 
-/** views/<methodChainKey>.json 会和 views/overview.json、views/index.json（Task 9）撞路径。 */
-const RESERVED_METHOD_CHAIN_KEYS = new Set(["overview", "index"]);
+/**
+ * overview/index 会撞运行时文件；knowledge-canvas 会让统一探索路由的 viewKey 同时指向
+ * Canvas 与 MethodChain。三者都不能作为方法链 key。
+ */
+const RESERVED_METHOD_CHAIN_KEYS = new Set(["overview", "index", "knowledge-canvas"]);
 
 export type AuthoredCanvasPreset = Readonly<{ authoring: "canvas-preset" } & Omit<CanvasPresetFile, "type">>;
 export type AuthoredBridgePreset = Readonly<{

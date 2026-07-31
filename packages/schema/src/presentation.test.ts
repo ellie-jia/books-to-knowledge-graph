@@ -46,6 +46,25 @@ describe("canvasSemanticPresetSchema", () => {
     expect(canvasSemanticPresetSchema.safeParse(bad).success).toBe(false);
   });
 
+  it("rejects duplicate ai-synthesis placement overrides", () => {
+    expect(
+      canvasSemanticPresetSchema.safeParse({
+        ...bookColumnsPreset,
+        grouping: {
+          type: "book-columns",
+          bookKeys: ["fixture-alpha"],
+          ungrouped: {
+            placement: "side-column",
+            overrides: [
+              { match: "ai-synthesis", placement: "below-convergence" },
+              { match: "ai-synthesis", placement: "context-periphery" },
+            ],
+          },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects an unqualified node reference", () => {
     const bad = { ...bookColumnsPreset, focusNodeKeys: ["suspend-core-dispute"] };
     expect(canvasSemanticPresetSchema.safeParse(bad).success).toBe(false);

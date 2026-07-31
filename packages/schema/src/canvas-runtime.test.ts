@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvasRuntimeGroupSchema } from "./canvas-runtime.js";
+import { canvasRuntimeGroupSchema, canvasRuntimePresetSchema } from "./canvas-runtime.js";
 
 const semanticGroup = {
   id: "views-alpha/alpha-diagnosis",
@@ -57,5 +57,88 @@ describe("canvasRuntimeGroupSchema", () => {
         placement: "below-convergence",
       }),
     ).toBeTruthy();
+  });
+});
+
+const runtimePreset = {
+  key: "full-graph",
+  kind: "full-graph",
+  title: "完整全景",
+  reason: "显示全部知识节点。",
+  priority: 0,
+  requiredForRelease: true,
+  groups: [
+    { ...semanticGroup, nodeIds: ["n_abc123"] },
+    { ...semanticGroup, id: "second", key: "second", order: 2, nodeIds: ["n_def456"] },
+  ],
+  focusNodeIds: [],
+  highlightEdgeIds: [],
+  layoutEdgeIds: [],
+  supportLinks: [],
+  positions: {
+    n_abc123: { x: 0, y: 0 },
+    n_def456: { x: 10, y: 10 },
+  },
+  fitNodeIds: ["n_abc123", "n_def456"],
+  fitPadding: 48,
+  dimNonFocus: false,
+  quickAccess: true,
+};
+
+describe("canvasRuntimePresetSchema", () => {
+  it("accepts positions that exactly cover uniquely grouped nodes", () => {
+    expect(canvasRuntimePresetSchema.parse(runtimePreset)).toBeTruthy();
+  });
+
+  it("rejects a duplicate grouped node even when the total count still matches positions", () => {
+    const duplicate = {
+      ...runtimePreset,
+      groups: [
+        runtimePreset.groups[0],
+        { ...runtimePreset.groups[1], nodeIds: ["n_abc123"] },
+      ],
+    };
+    expect(canvasRuntimePresetSchema.safeParse(duplicate).success).toBe(false);
+  });
+
+  it("rejects positions with a substituted node id", () => {
+    const substituted = {
+      ...runtimePreset,
+      positions: {
+        n_abc123: { x: 0, y: 0 },
+        n_unknown: { x: 10, y: 10 },
+      },
+    };
+    expect(canvasRuntimePresetSchema.safeParse(substituted).success).toBe(false);
+  });
+
+  it("rejects focus and support references to nodes outside the preset", () => {
+    expect(
+      canvasRuntimePresetSchema.safeParse({
+        ...runtimePreset,
+        focusNodeIds: ["n_unknown"],
+        supportLinks: [{ fromNodeId: "n_abc123", toSynthesisNodeId: "n_unknown" }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a missing or non-book parent group", () => {
+    const badParent = {
+      ...runtimePreset,
+      groups: [
+        runtimePreset.groups[0],
+        { ...runtimePreset.groups[1], parentGroupId: runtimePreset.groups[0]!.id },
+      ],
+    };
+    expect(canvasRuntimePresetSchema.safeParse(badParent).success).toBe(false);
+    expect(
+      canvasRuntimePresetSchema.safeParse({
+        ...runtimePreset,
+        groups: [
+          runtimePreset.groups[0],
+          { ...runtimePreset.groups[1], parentGroupId: "missing-parent" },
+        ],
+      }).success,
+    ).toBe(false);
   });
 });

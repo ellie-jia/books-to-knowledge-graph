@@ -181,6 +181,39 @@ describe("normalizeGrouping", () => {
     expect(convergence.placement).toBe("below-convergence");
   });
 
+  it("honors an explicit ai-synthesis placement override outside common-question", () => {
+    const synthesisNode = node("n_synth", null, "ai_synthesis");
+    const context: GroupingContext = {
+      nodes: [node("n_a", "b1"), synthesisNode],
+      bookKeys: ["b1"],
+      bookTitles: new Map([["b1", "Book One"]]),
+      refIndex: makeRefIndex({
+        nodeIdByRef: { "b1/item-a": "n_a" },
+        knownScopes: ["b1", "collection"],
+      }),
+    };
+    const groups = normalizeGrouping(
+      {
+        key: "layered-with-synthesis",
+        kind: "layered",
+        grouping: {
+          type: "custom",
+          groups: [{ key: "core", title: "核心", order: 1, nodeKeys: ["b1/item-a"] }],
+          ungrouped: {
+            placement: "trailing-band",
+            overrides: [{ match: "ai-synthesis", placement: "below-convergence" }],
+          },
+        },
+      },
+      context,
+    );
+
+    expect(groups.find((group) => group.kind === "convergence")).toMatchObject({
+      nodeIds: [synthesisNode.id],
+      placement: "below-convergence",
+    });
+  });
+
   it("rejects a node listed in two custom groups", () => {
     const nodes = [node("n_a", "b1")];
     const preset: NormalizableGrouping = {

@@ -86,14 +86,92 @@ export const canvasRuntimePresetSchema = z
   })
   .strict()
   .superRefine((preset, ctx) => {
-    const totalGroupedNodes = preset.groups.reduce((total, group) => total + group.nodeIds.length, 0);
-    if (Object.keys(preset.positions).length !== totalGroupedNodes) {
+    const groupIds = new Set<string>();
+    const groupedNodeIds = new Set<string>();
+    preset.groups.forEach((group, groupIndex) => {
+      if (groupIds.has(group.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `分组 id 重复：${group.id}`,
+          path: ["groups", groupIndex, "id"],
+        });
+      }
+      groupIds.add(group.id);
+      group.nodeIds.forEach((nodeId, nodeIndex) => {
+        if (groupedNodeIds.has(nodeId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `知识节点重复归组：${nodeId}`,
+            path: ["groups", groupIndex, "nodeIds", nodeIndex],
+          });
+        }
+        groupedNodeIds.add(nodeId);
+      });
+    });
+    preset.groups.forEach((group, groupIndex) => {
+      if (group.kind === "book" && group.parentGroupId !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "书籍容器必须是顶层分组",
+          path: ["groups", groupIndex, "parentGroupId"],
+        });
+      }
+      if (group.parentGroupId !== null && !groupIds.has(group.parentGroupId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `父分组不存在：${group.parentGroupId}`,
+          path: ["groups", groupIndex, "parentGroupId"],
+        });
+      } else if (group.parentGroupId !== null) {
+        const parent = preset.groups.find((candidate) => candidate.id === group.parentGroupId);
+        if (parent?.kind !== "book") {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `父分组必须是书籍容器：${group.parentGroupId}`,
+            path: ["groups", groupIndex, "parentGroupId"],
+          });
+        }
+      }
+    });
+
+    const positionedNodeIds = new Set(Object.keys(preset.positions));
+    if (
+      positionedNodeIds.size !== groupedNodeIds.size ||
+      [...positionedNodeIds].some((nodeId) => !groupedNodeIds.has(nodeId))
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "positions 的条目数必须等于当前预设归组节点总数",
+        message: "positions 必须恰好覆盖每个已归组节点一次",
         path: ["positions"],
       });
     }
+
+    for (const [field, nodeIds] of [
+      ["focusNodeIds", preset.focusNodeIds],
+      ["fitNodeIds", preset.fitNodeIds],
+    ] as const) {
+      nodeIds.forEach((nodeId, index) => {
+        if (!positionedNodeIds.has(nodeId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${field} 引用了未布局节点：${nodeId}`,
+            path: [field, index],
+          });
+        }
+      });
+    }
+    preset.supportLinks.forEach((link, index) => {
+      if (
+        !positionedNodeIds.has(link.fromNodeId) ||
+        !positionedNodeIds.has(link.toSynthesisNodeId)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "supportLink 的两个端点都必须是当前预设中的已布局节点",
+          path: ["supportLinks", index],
+        });
+      }
+    });
   });
 
 /** `dist/data/collections/<routeKey>/knowledge-canvas.json` 的完整形状。 */

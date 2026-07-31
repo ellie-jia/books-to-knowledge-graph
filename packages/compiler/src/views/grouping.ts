@@ -208,10 +208,13 @@ function buildSystemGroups(
 ): DraftGroup[] {
   const unassigned = context.nodes.filter((node) => !assigned.has(node.id));
   const usesConvergence = CONVERGENCE_KINDS.has(preset.kind);
-  const synthesisUnassigned = usesConvergence
+  const synthesisPlacement =
+    preset.grouping.ungrouped?.overrides?.find((override) => override.match === "ai-synthesis")
+      ?.placement ?? (usesConvergence ? "below-convergence" : null);
+  const synthesisUnassigned = synthesisPlacement !== null
     ? unassigned.filter((node) => node.provenance === "ai_synthesis")
     : [];
-  const restUnassigned = usesConvergence
+  const restUnassigned = synthesisPlacement !== null
     ? unassigned.filter((node) => node.provenance !== "ai_synthesis")
     : unassigned;
 
@@ -239,7 +242,7 @@ function buildSystemGroups(
       parentGroupId: null,
       title: "综合结论",
       kind: "convergence",
-      placement: "below-convergence",
+      placement: synthesisPlacement,
       nodeIds: synthesisUnassigned.map((node) => node.id),
     });
   }

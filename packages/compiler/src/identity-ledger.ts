@@ -191,7 +191,7 @@ export function buildIdentityCandidates(
           previousLedger?.publishedKeys.sources,
           manifestHash,
         ),
-        // D1 不编译 Collection 综合节点对应的预设，presentations 恒为空。
+        // 书籍级账本只管理书内知识身份；Collection 展示身份统一进入下方 Collection 账本。
         presentations: {},
       },
     };

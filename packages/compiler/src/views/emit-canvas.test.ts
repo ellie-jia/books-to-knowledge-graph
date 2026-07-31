@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { knowledgePresentationSchema } from "@bkg/schema";
-import { fixtureToCompileInput } from "../compile-input.js";
+import { fixtureToCompileInput, type CompileInput } from "../compile-input.js";
 import { buildDistData } from "../emit-dist-data.js";
+import { deriveNodeId } from "../ids.js";
 import { loadFixture } from "../load-fixture.js";
 import { localSourceFingerprintsFor } from "../local-source-fingerprints.test-support.js";
 import { buildCanvas } from "./emit-canvas.js";
@@ -71,5 +72,59 @@ describe("buildCanvas", () => {
       collection: { ...input.collection, defaultCanvasPresetKey: "missing-preset" },
     };
     await expect(buildCanvas(invalid, data)).rejects.toThrow(/defaultCanvasPresetKey/);
+  });
+
+  it("keeps support links scoped to the synthesis node focused by one common question", async () => {
+    const { input } = await setup();
+    const secondSynthesis = {
+      ...input.synthesis.items[0]!,
+      key: "second-synthesis",
+      title: "另一个综合结论",
+      supportedBy: ["views-alpha/preserve-room", "views-beta/objective-standards"],
+    };
+    const expanded: CompileInput = {
+      ...input,
+      synthesis: { items: [...input.synthesis.items, secondSynthesis] },
+      views: {
+        ...input.views,
+        presets: [
+          ...input.views.presets,
+          {
+            authoring: "canvas-preset",
+            key: "authority-question",
+            kind: "common-question",
+            title: "如何核验决策权限？",
+            reason: "验证一个共答预设只显示自己聚焦的综合连线。",
+            priority: 7,
+            requiredForRelease: true,
+            subject: "决策权限",
+            grouping: { type: "book-columns", bookKeys: ["views-alpha", "views-beta"] },
+            layout: "columns",
+            focusNodeKeys: [
+              "views-alpha/verify-authority",
+              "views-beta/decision-chain",
+              "collection/combined-authority-playbook",
+            ],
+            highlightEdgeKeys: [],
+          },
+        ],
+      },
+    };
+    const data = buildDistData(expanded, {
+      localSourceFingerprints: localSourceFingerprintsFor(expanded),
+    });
+    const canvas = await buildCanvas(expanded, data);
+    const commonQuestion = canvas.presets.find((preset) => preset.kind === "common-question")!;
+    const focused = new Set(commonQuestion.focusNodeIds);
+
+    expect(commonQuestion.supportLinks.length).toBeGreaterThan(0);
+    expect(
+      commonQuestion.supportLinks.every((link) => focused.has(link.toSynthesisNodeId)),
+    ).toBe(true);
+    expect(
+      commonQuestion.supportLinks.some(
+        (link) => link.toSynthesisNodeId === deriveNodeId(input.collection.id, "second-synthesis"),
+      ),
+    ).toBe(false);
   });
 });

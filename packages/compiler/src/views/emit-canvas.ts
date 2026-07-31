@@ -142,7 +142,13 @@ export async function buildCanvas(
       preset.highlightEdgeKeys,
       `预设 ${preset.key} 的 highlightEdgeKeys`,
     );
-    const supportLinks = preset.kind === "common-question" ? allSupportLinks : [];
+    const focusedNodeIds = new Set(focusNodeIds);
+    const supportLinks = preset.kind === "common-question"
+      ? allSupportLinks.filter((link) => focusedNodeIds.has(link.toSynthesisNodeId))
+      : [];
+    if (preset.kind === "common-question" && supportLinks.length === 0) {
+      throw new Error(`共答聚焦预设 ${preset.key} 必须聚焦至少一个有书内节点支持的综合节点`);
+    }
     const laidOut = await layoutPreset(
       {
         kind: preset.kind,
