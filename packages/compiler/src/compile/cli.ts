@@ -1,3 +1,4 @@
+import { DEFAULT_PORTABLE_EXCERPT_POLICY } from "@bkg/schema";
 import { readdir, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,13 +11,18 @@ import { buildBookRuntimes } from "../emit-book-runtime.js";
 import { buildDistData } from "../emit-dist-data.js";
 import { buildDistIndex } from "../emit-dist-index.js";
 import { buildLocalSources } from "../emit-local-sources.js";
+import { buildCollectionSkill } from "../emit-dist-skills.js";
 import { buildOverview } from "../emit-overview.js";
 import {
   buildIdentityCandidates,
   loadAuthoritativeIdentity,
 } from "../identity-ledger.js";
 import { loadFixture } from "../load-fixture.js";
-import { DIST_DATA_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
+import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
+import {
+  assertPortablePublication,
+  registerSkillExcerptUsage,
+} from "../publication/portable-budget.js";
 import { validateOutputs } from "../validate-outputs.js";
 import { buildCanvas } from "../views/emit-canvas.js";
 import { buildMethodChains } from "../views/emit-method-chain.js";
@@ -111,8 +117,8 @@ async function loadInput(
 
 /**
  * 内部编译命令：编译到 staging 供本地 E1/E2 开发读取，不是发布。
- * 不生成 Skill（P0-D3 的范围）；权威 identity.lock.json 一个字节都不碰，
- * 只写 .next 候选（决定四）。
+ * 同步生成 Skill 浏览镜像并执行 workspace 引文预算；权威 identity.lock.json 一个字节都不碰，
+ * 只写 .next 候选（决定四）。Agent Skill 的真实发布仍由后续原子发布任务负责。
  */
 async function runStaging(args: readonly string[], deps: CompileStagingDeps): Promise<void> {
   const routeKeys = readFlags(args, "route");
@@ -156,13 +162,30 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
     const localSourceFingerprints = Object.fromEntries(
       localSources.books.map((book) => [book.bookKey, book.fingerprint]),
     );
-    const data = buildDistData(input, { localSourceFingerprints });
-    const bookRuntimes = await buildBookRuntimes(input, data);
-    const canvas = await buildCanvas(input, data);
-    const methodChains = buildMethodChains(input, data);
+    const initialData = buildDistData(input, { localSourceFingerprints });
+    const bookRuntimes = await buildBookRuntimes(input, initialData);
+    const canvas = await buildCanvas(input, initialData);
+    const methodChains = buildMethodChains(input, initialData);
     const viewIndex = buildViewIndex(input, canvas, methodChains);
     const keys = presentationKeys(canvas, methodChains);
-    const overview = buildOverview(input, data, keys);
+    const overview = buildOverview(input, initialData, keys);
+    const skill = buildCollectionSkill({
+      input,
+      data: initialData,
+      books: bookRuntimes,
+      canvas,
+      methodChains,
+      viewIndex,
+    });
+    const data = {
+      ...initialData,
+      excerptRegistry: registerSkillExcerptUsage(
+        initialData.excerptRegistry,
+        skill,
+        input.collection.id,
+        input.routeKey,
+      ),
+    };
     const authoritativeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
     const identityCandidates = buildIdentityCandidates(input, data, authoritativeIdentity, keys);
     builds.push({
@@ -174,9 +197,21 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
       methodChains,
       viewIndex,
       overview,
+      skill,
       identityCandidates,
     });
   }
+
+  assertPortablePublication(
+    builds.map(({ input, data, skill }) => ({
+      collectionId: input.collection.id,
+      routeKey: input.routeKey,
+      registry: data.excerptRegistry,
+      sources: data.sources,
+      skill,
+    })),
+    DEFAULT_PORTABLE_EXCERPT_POLICY,
+  );
 
   const distIndex = buildDistIndex(
     builds.map(({ input, data, canvas, methodChains }) => ({
@@ -236,6 +271,7 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
       methodChains,
       viewIndex,
       overview,
+      skill,
       identityCandidates,
     } = build;
     const collectionDir = `${DIST_DATA_DIR}/collections/${input.routeKey}`;
@@ -257,6 +293,10 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
         path: `${collectionDir}/views/index.json`,
         contents: canonicalJsonFile(viewIndex),
       },
+      {
+        path: `${collectionDir}/skill.json`,
+        contents: canonicalJsonFile(skill.collectionSkillManifest),
+      },
       ...methodChains.map((chain) => ({
         path: `${collectionDir}/views/${chain.key}.json`,
         contents: canonicalJsonFile(chain),
@@ -264,6 +304,10 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
       ...bookRuntimes.map((book) => ({
         path: `${DIST_DATA_DIR}/books/${book.key}.json`,
         contents: canonicalJsonFile(book),
+      })),
+      ...skill.files.map((file) => ({
+        path: `${DIST_SKILLS_DIR}/${input.routeKey}/${file.path}`,
+        contents: file.contents,
       })),
       ...Object.entries(identityCandidates.books).map(([bookKey, ledger]) => ({
         path: `${IDENTITY_NEXT_DIR}/books/${bookKey}/identity.lock.next.json`,

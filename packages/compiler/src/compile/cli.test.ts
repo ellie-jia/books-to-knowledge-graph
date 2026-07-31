@@ -12,7 +12,7 @@ import {
   type BuiltAnchor,
   type WorkspaceOptions,
 } from "../curation/formal-workspace.test-support.js";
-import { DIST_DATA_DIR } from "../paths.js";
+import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { main, type CompileStagingDeps } from "./cli.js";
 
 /**
@@ -119,6 +119,30 @@ describe("compile staging", () => {
         stat(join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, relativePath)),
       ).resolves.toBeTruthy();
     }
+  });
+
+  it("writes Skill outputs and their logical outlets into the emitted registry", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    const stagingDir = await freshStaging();
+    expect(
+      await main(
+        ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
+        compileDeps(workspaceRoot),
+      ),
+    ).toBe(0);
+    await expect(
+      stat(join(stagingDir, DIST_SKILLS_DIR, ROUTE_KEY, "references/index.json")),
+    ).resolves.toBeTruthy();
+    const registry = JSON.parse(
+      await readFile(
+        join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, "excerpt-registry.json"),
+        "utf8",
+      ),
+    ) as { books: Array<{ entries: Array<{ usedBy: string[] }> }> };
+    const usedBy = registry.books.flatMap((book) => book.entries).flatMap((entry) => entry.usedBy);
+    expect(usedBy).toContain(`dist/skills/${ROUTE_KEY}/references/index.json`);
+    expect(usedBy.some((usage) => usage.startsWith("agent-skill:") && usage.endsWith("/references/index.json"))).toBe(true);
   });
 
   it("does not keep the old e1 command as an alias", async () => {

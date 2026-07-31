@@ -4,6 +4,7 @@ import {
   portableExcerptBookRegistrySchema,
   portableExcerptRegistryEntrySchema,
   portableExcerptRegistrySchema,
+  PORTABLE_EXCERPT_REGISTRY_SCHEMA_VERSION,
 } from "./excerpt-registry.js";
 
 const quote = "外围问题先行推进。";
@@ -14,7 +15,7 @@ const validEntry = {
   bookKey: "fixture-alpha",
   anchorIds: ["pa_alpha01"],
   normalizedTextHash: `sha256:${"a".repeat(64)}`,
-  quote,
+  meteringQuote: quote,
   graphemeCount: countGraphemes(quote),
   usedBy: ["fixture-alpha/suspend-core-dispute"],
 };
@@ -28,7 +29,7 @@ describe("portableExcerptRegistryEntrySchema", () => {
     expect(portableExcerptRegistryEntrySchema.safeParse(entry).success).toBe(true);
   });
 
-  it("rejects a graphemeCount that doesn't match the actual grapheme count of the quote", () => {
+  it("rejects a graphemeCount that doesn't match meteringQuote", () => {
     const bad = { ...validEntry, graphemeCount: validEntry.graphemeCount + 1 };
     expect(portableExcerptRegistryEntrySchema.safeParse(bad).success).toBe(false);
   });
@@ -98,10 +99,40 @@ describe("portableExcerptBookRegistrySchema", () => {
       entries: [validEntry],
     };
     const dupBookRegistry = {
-      schemaVersion: 1 as const,
+      schemaVersion: PORTABLE_EXCERPT_REGISTRY_SCHEMA_VERSION,
       publicationFingerprint: "pub_fixture0",
       books: [validBook, validBook],
     };
     expect(portableExcerptRegistrySchema.safeParse(dupBookRegistry).success).toBe(false);
+  });
+
+  it("accepts only schema version 2 and strictly rejects the legacy quote field", () => {
+    const validBook = {
+      bookKey: "fixture-alpha",
+      normalizedBodyGraphemeCount: 500,
+      maxPortableGraphemes: 100,
+      totalUniqueGraphemes: validEntry.graphemeCount,
+      entries: [validEntry],
+    };
+    expect(
+      portableExcerptRegistrySchema.safeParse({
+        schemaVersion: 2,
+        publicationFingerprint: "pub_fixture0",
+        books: [validBook],
+      }).success,
+    ).toBe(true);
+    expect(
+      portableExcerptRegistrySchema.safeParse({
+        schemaVersion: 1,
+        publicationFingerprint: "pub_fixture0",
+        books: [validBook],
+      }).success,
+    ).toBe(false);
+    expect(
+      portableExcerptRegistryEntrySchema.safeParse({
+        ...validEntry,
+        quote: validEntry.meteringQuote,
+      }).success,
+    ).toBe(false);
   });
 });

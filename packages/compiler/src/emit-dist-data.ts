@@ -12,6 +12,7 @@ import {
   type SourceSpan,
   portableExcerptPolicySchema,
   ARTIFACT_SCAN_RULES_VERSION,
+  PORTABLE_EXCERPT_REGISTRY_SCHEMA_VERSION,
   PUBLICATION_TRANSACTION_SCHEMA_VERSION,
   SKILL_TEMPLATE_VERSION,
 } from "@bkg/schema";
@@ -39,6 +40,7 @@ export type BuildOptions = {
 };
 
 export type PublicationFingerprintOptions = {
+  readonly excerptRegistrySchemaVersion?: number;
   readonly skillTemplateVersion?: string;
   readonly artifactScanRulesVersion?: string;
   readonly transactionSchemaVersion?: number;
@@ -56,6 +58,8 @@ export function computePublicationFingerprint(
     portableExcerptPolicy: policy,
     graphemeAlgorithm: "intl-segmenter-v1",
     dedupeAlgorithm: "book-anchor-text-v1",
+    excerptRegistrySchemaVersion:
+      options.excerptRegistrySchemaVersion ?? PORTABLE_EXCERPT_REGISTRY_SCHEMA_VERSION,
     skillTemplateVersion: options.skillTemplateVersion ?? SKILL_TEMPLATE_VERSION,
     artifactScanRulesVersion: options.artifactScanRulesVersion ?? ARTIFACT_SCAN_RULES_VERSION,
     transactionSchemaVersion:
@@ -319,19 +323,18 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
       bookKey: span.bookKey,
       anchorIds: [...span.anchorIds],
       normalizedTextHash,
-      quote: portableQuote,
+      meteringQuote: portableQuote,
       graphemeCount: countGraphemes(portableQuote),
       usedBy: [
         `curation-book-map:${span.bookKey}`,
         `dist/data/collections/${input.routeKey}/sources.json`,
-        `dist/skills/${input.routeKey}/references/index.json`,
       ],
     });
     entriesByBook.set(span.bookKey, entries);
   }
 
   const excerptRegistry: PortableExcerptRegistry = {
-    schemaVersion: 1,
+    schemaVersion: PORTABLE_EXCERPT_REGISTRY_SCHEMA_VERSION,
     publicationFingerprint,
     books: input.books.map((book) => {
       const normalizedBodyGraphemeCount = countGraphemes(

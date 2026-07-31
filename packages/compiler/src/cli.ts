@@ -1,3 +1,4 @@
+import { DEFAULT_PORTABLE_EXCERPT_POLICY } from "@bkg/schema";
 import { assertPartitions } from "./assert-partitions.js";
 import { canonicalJsonFile } from "./canonical-json.js";
 import { fixtureToCompileInput } from "./compile-input.js";
@@ -9,6 +10,10 @@ import { buildCollectionSkill } from "./emit-dist-skills.js";
 import { buildOverview } from "./emit-overview.js";
 import { buildIdentityCandidates } from "./identity-ledger.js";
 import { loadFixture } from "./load-fixture.js";
+import {
+  assertPortablePublication,
+  registerSkillExcerptUsage,
+} from "./publication/portable-budget.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "./paths.js";
 import { validateOutputs } from "./validate-outputs.js";
 import { buildCanvas } from "./views/emit-canvas.js";
@@ -39,31 +44,50 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
   const fingerprints = Object.fromEntries(
     localSources.books.map((book) => [book.bookKey, book.fingerprint]),
   );
-  const data = buildDistData(input, {
+  const initialData = buildDistData(input, {
     localSourceFingerprints: fingerprints,
   });
-  const bookRuntimes = await buildBookRuntimes(input, data);
-  const canvas = await buildCanvas(input, data);
-  const methodChains = buildMethodChains(input, data);
+  const bookRuntimes = await buildBookRuntimes(input, initialData);
+  const canvas = await buildCanvas(input, initialData);
+  const methodChains = buildMethodChains(input, initialData);
   const viewIndex = buildViewIndex(input, canvas, methodChains);
   const keys = presentationKeys(canvas, methodChains);
-  const overview = buildOverview(input, data, keys);
-  const distIndex = buildDistIndex([{
-    input,
-    data,
-    presentationCount: canvas.presets.length + methodChains.length,
-  }]);
+  const overview = buildOverview(input, initialData, keys);
   // fixture 路径没有真实的权威账本可读（那是 curation/<bookKey>/identity.lock.json，
   // 只在正式 curation 工作区存在），首次构建按规格 §7.2 全部记为首发。
-  const identityCandidates = buildIdentityCandidates(input, data, {}, keys);
   const skill = buildCollectionSkill({
     input,
-    data,
+    data: initialData,
     books: bookRuntimes,
     canvas,
     methodChains,
     viewIndex,
   });
+  const data = {
+    ...initialData,
+    excerptRegistry: registerSkillExcerptUsage(
+      initialData.excerptRegistry,
+      skill,
+      input.collection.id,
+      input.routeKey,
+    ),
+  };
+  assertPortablePublication(
+    [{
+      collectionId: input.collection.id,
+      routeKey: input.routeKey,
+      registry: data.excerptRegistry,
+      sources: data.sources,
+      skill,
+    }],
+    DEFAULT_PORTABLE_EXCERPT_POLICY,
+  );
+  const distIndex = buildDistIndex([{
+    input,
+    data,
+    presentationCount: canvas.presets.length + methodChains.length,
+  }]);
+  const identityCandidates = buildIdentityCandidates(input, data, {}, keys);
 
   validateOutputs(
     data,

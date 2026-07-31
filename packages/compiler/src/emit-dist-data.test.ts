@@ -127,6 +127,13 @@ describe("buildDistData", () => {
     });
     expect(
       computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+        excerptRegistrySchemaVersion: 3,
+        nodeVersion: "20.19.0",
+        icuVersion: "77.1",
+      }),
+    ).not.toBe(baseline);
+    expect(
+      computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
         skillTemplateVersion: "skill-template-next",
         nodeVersion: "20.19.0",
         icuVersion: "77.1",
@@ -222,9 +229,10 @@ describe("buildDistData", () => {
     expect(entry.usedBy).toEqual([
       "curation-book-map:fixture-alpha",
       "dist/data/collections/fixture-collection--f00001/sources.json",
-      "dist/skills/fixture-collection--f00001/references/index.json",
     ]);
-    expect(entry.graphemeCount).toBe(countGraphemes(entry.quote));
+    expect(entry.graphemeCount).toBe(countGraphemes(entry.meteringQuote));
+    expect(data.excerptRegistry.schemaVersion).toBe(2);
+    expect(entry).not.toHaveProperty("quote");
   });
 
   it("never emits a context field on source spans", async () => {

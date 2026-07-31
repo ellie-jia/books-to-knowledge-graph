@@ -170,6 +170,7 @@ export type SkillBuild = {
   readonly manifest: ArtifactManifest;
   readonly collectionSkillManifest: CollectionSkillManifest;
   readonly referencedSourceKeys: readonly string[];
+  readonly referenceIndex: SkillReferenceIndex;
 };
 
 type BuildContext = SkillBuildInput & {
@@ -721,5 +722,6 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
     manifest: buildArtifactManifest(files),
     collectionSkillManifest,
     referencedSourceKeys: sortedUnique(Object.keys(references.index.references)),
+    referenceIndex: references.index,
   };
 }

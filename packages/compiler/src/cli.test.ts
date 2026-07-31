@@ -70,6 +70,32 @@ describe("compile", () => {
     expect(await exists(join(out, "local-sources/books/fixture-alpha/chapters/ch01.json"))).toBe(true);
   });
 
+  it("writes the Skill-registered excerpt registry used by the actual compile output", async () => {
+    const out = await compileToTemp();
+    const registry = JSON.parse(
+      await readFile(
+        join(out, "dist/data/collections/fixture-collection--f00001/excerpt-registry.json"),
+        "utf8",
+      ),
+    ) as { books: Array<{ entries: Array<{ sourceKeys: string[]; usedBy: string[] }> }> };
+    for (const entry of registry.books.flatMap((book) => book.entries)) {
+      expect(entry.usedBy).toContain(
+        "dist/skills/fixture-collection--f00001/references/index.json",
+      );
+      expect(entry.usedBy).toContain(
+        "agent-skill:019c1e7a-4db2-7a68-bc37-12825b7b3c9a/references/index.json",
+      );
+      for (const sourceKey of entry.sourceKeys) {
+        expect(entry.usedBy).toContain(
+          `dist/skills/fixture-collection--f00001/references/books/${sourceKey}.md`,
+        );
+        expect(entry.usedBy).toContain(
+          `agent-skill:019c1e7a-4db2-7a68-bc37-12825b7b3c9a/references/books/${sourceKey}.md`,
+        );
+      }
+    }
+  });
+
   it("keeps local-sources outside dist", async () => {
     const out = await compileToTemp();
     expect(await exists(join(out, "dist/local-sources"))).toBe(false);

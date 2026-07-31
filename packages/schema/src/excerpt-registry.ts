@@ -3,6 +3,8 @@ import { countGraphemes } from "./graphemes.js";
 import { sha256Schema } from "./primitives.js";
 import { anchorIdSchema } from "./source.js";
 
+export const PORTABLE_EXCERPT_REGISTRY_SCHEMA_VERSION = 2 as const;
+
 export const portableExcerptRegistryEntrySchema = z
   .object({
     excerptKey: z.string().regex(/^ex_[a-f0-9]{12}$/),
@@ -10,16 +12,16 @@ export const portableExcerptRegistryEntrySchema = z
     bookKey: z.string().min(1),
     anchorIds: z.array(anchorIdSchema).min(1),
     normalizedTextHash: sha256Schema,
-    quote: z.string().min(1),
+    meteringQuote: z.string().min(1),
     graphemeCount: z.number().int().positive(),
     usedBy: z.array(z.string().min(1)).min(1),
   })
   .strict()
   .superRefine((entry, ctx) => {
-    if (entry.graphemeCount !== countGraphemes(entry.quote)) {
+    if (entry.graphemeCount !== countGraphemes(entry.meteringQuote)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "graphemeCount 必须等于 canonical quote 的实际 grapheme 数",
+        message: "graphemeCount 必须等于 meteringQuote 的实际 grapheme 数",
         path: ["graphemeCount"],
       });
     }
@@ -78,7 +80,7 @@ export const portableExcerptBookRegistrySchema = z
 
 export const portableExcerptRegistrySchema = z
   .object({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(PORTABLE_EXCERPT_REGISTRY_SCHEMA_VERSION),
     publicationFingerprint: z.string().min(1),
     books: z.array(portableExcerptBookRegistrySchema),
   })
