@@ -2083,7 +2083,7 @@ curation/collections/<routeKey>/
 ```
 
 书级账本记录 source label、item 和书内 relation；Collection 级账本记录综合 item、跨书
-relation、Canvas preset 和 method-chain key。Compiler 只在成功原子发布后更新账本：
+relation、Canvas preset 和 method-chain key。Compiler 只在成功完成安全发布事务后更新账本：
 
 - 当前 YAML 中首次出现的 key 追加为 `active`；
 - 曾发布但从当前 YAML 消失的 key 自动转为 `retired`，即使 Agent 忘记写入 `retiredKeys`；
@@ -2210,6 +2210,12 @@ JSON。
 }
 ```
 
+每个 Book Package manifest 必须持久化产生当前 `parserFingerprint` 的完整
+`parserDescriptor`，至少包含 Parser code version、config hash、extraction backend、Python/Unicode
+版本和 fingerprint。SourceManifest 的 Parser 元数据只能从历史 Book Package descriptor 聚合，不能
+读取当前 Parser 默认值冒充旧包配置。V1 要求同一 Collection 的书使用相同 descriptor；混合时先
+重建 Book Package。
+
 #### Book
 
 ```json
@@ -2290,8 +2296,11 @@ portableExcerptPolicy:
 - Compiler 为每个 SourceSpan 生成一份 canonical portable quote；UI、Skill 浏览副本和实际
   Skill 复用逐字节相同的 150-grapheme 以内引文，不允许各出口独立选择或扩写；
 - portable excerpt registry 以 `bookKey + anchorIds + normalizedTextHash` 标识唯一原文范围，
-  记录 `graphemeCount` 和全部 `usedBy` 出口；
-- 同一 canonical quote 出现在多个出口时只计一次；相同文字来自不同来源范围时分别计量；
+  记录只用于预算核算的 `meteringQuote`、对应的 `normalizedTextHash`、`graphemeCount` 和全部
+  `usedBy` 出口；`meteringQuote` 不得作为 UI、Skill 或 resolver 的展示引文；
+- `meteringQuote` 合同使用 portable excerpt registry schema version 2，该版本进入
+  Compiler/publication fingerprint，不进入 Parser fingerprint；
+- 同一 `meteringQuote` 出现在多个出口时只计一次；相同文字来自不同来源范围时分别计量；
 - 如果未来允许不同出口选择同一 span 的不同文字范围，按范围并集计量，不能简单取最长；
 - `curation/`、`dist/data/`、`dist/skills/` 和实际 Skill 输出都参与扫描，不能通过拆文件、
   重复 source label 或多个 module 绕过总预算；
@@ -2681,10 +2690,12 @@ Anchor Resolver fingerprint：resolver_b812d0e4a1c2
 Agent 探测当前 host 可以发现的 Skill roots：
 
 ```text
-个人目录：~/.agents/skills、~/.copilot/skills、~/.claude/skills 等
 项目目录：.agents/skills、.github/skills、.claude/skills 等
 ```
 
+- V1 只支持工作区内、经过 allowlist 的项目目录；个人目录 Skill root 推迟到 P1；
+- 个人目录可能位于工作区和文件系统之外，需要独立的跨根事务、recovery、Git 与 `EXDEV` 合同，
+  不能复用 V1 的项目发布协议；
 - 有效 root 必须是当前 host 支持的约定路径、是目录、可写，并能被当前 Agent 发现；
 - 当前项目固定使用 `/Users/yijing/projects/books-to-knowledge-graph/.agents/skills/` 作为默认 root；
 - 当前项目默认 root 不存在时，在第一次完整生成前直接创建；
@@ -3272,6 +3283,10 @@ Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和�
 ### 确定性校验
 
 - 所有参与 Collection 的书均为 `sourceGranularity=paragraph` 且 `traceabilityStatus=ready`；
+- 当前 `sourceInputs` 中每个原始文件的 SHA-256 必须等于对应 Book Package
+  `manifest.sourceSha256`，否则先重建 Book Package；
+- Book Package `parserDescriptor` 必须存在、与顶层 `parserFingerprint` 自洽，且同一 Collection
+  内完全一致；
 - source SHA-256 与 parser fingerprint 对应的核心解析文件通过 byte-identical 复跑；
 - `paragraphs.jsonl` 的当前正文必须重新计算出与 `anchors.json` 一致的 `textHash`、
   `occurrenceIndexAmongSameHash`、`previousHash`、`nextHash` 和 `anchorId`；
@@ -3343,9 +3358,12 @@ Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和�
 - `quoteHint` 不超过 100 graphemes，SourceSpan 与 Skill 的单条可携带引文都不超过
   150 graphemes；
 - 每本书去重后的唯一可携带引文总量不超过正文的 2%，且不超过 20,000 graphemes；
-- UI 与 Skill 对同一 SourceSpan 使用逐字节相同的 canonical portable quote；
+- UI、Skill index 与逐 source Markdown 对同一 SourceSpan 使用逐字节相同的 quote；
+- portable excerpt registry 的 `meteringQuote` 是同一 anchor span 在 `quoteHint`、SourceSpan 和 Skill
+  实际出口中出现的最长规范化前缀；存在非前缀变体时阻断，不能用“取最长”低估总量；
 - portable excerpt registry 覆盖 `curation/`、`dist/data/`、`dist/skills/` 和实际 Skill
-  输出，相同输入的计数、截断和 `usedBy` 结果确定性一致；
+  输出，并逐项登记 `references/index.json` 与实际含 quote 的
+  `references/books/<bookKey>/<sourceLabel>.md`；相同输入的计数、截断和 `usedBy` 结果确定性一致；
 - 可携带产物不包含完整章节、本机绝对路径、`localPath` 或指向 `data/`、`compiled/`、
   `.work/`、`local-sources/` 的项目路径；
 - `portableExcerptPolicy`、grapheme 计数和去重算法只进入 Compiler/publication
@@ -3394,7 +3412,8 @@ Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和�
 `sourceMaintenanceStatus`，例如“部分内容因原文变化暂不可用”。该通知只披露来源维护事实，
 不显示候选、置信度或评分。
 
-Compiler 必须在临时目录完成隔离、依赖闭包、双出口编译与校验，最后再原子替换正式产物。
+Compiler 必须在临时目录完成隔离、依赖闭包、双出口编译与校验，最后通过带 journal、backup 和
+recovery 的发布事务替换正式产物。
 
 ### Agent 语义自检
 
@@ -3669,15 +3688,22 @@ Collection Skill 相比单书 Skill 的优势是：
 4. 可以给出跨书组合流程；
 5. 每个重要判断都能加载本地来源。
 
-## 8.8 阶段七：生成物安全扫描与原子发布
+## 8.8 阶段七：生成物安全扫描与可恢复发布
 
 安全检查分为输入解析安全和生成物安全两层。EPUB 容器、路径穿越、压缩炸弹和异常文件大小
-由 Parser 层处理；双出口编译完成后，Compiler 在临时目录扫描将要写入 UI 和 Collection
-Skill 的全部生成物。
+由 Parser 层处理；双出口编译完成后，Compiler 扫描将要写入 UI 和 Collection Skill 的全部生成物，
+并从同一 immutable authority inventory 扫描可携带 curation。`quoteHint` 使用 quoted 策略，
+Book Map、connections、synthesis 和 views 的其它字段使用 portable/generated 策略；扫描器不得在
+校验后重新读取磁盘上的另一版 curation。
 
 书级和 Collection 级 identity ledger 在临时目录先写为 `identity.lock.next.json`。只有本节
-全部扫描、发布门槛和 hash 校验通过后，才与其他产物一起原子替换为权威
+全部扫描、发布门槛和 hash 校验通过后，才与其他产物一起在发布事务中提交为权威
 `identity.lock.json`；任何失败都不得提前消耗或退休语义 key。
+
+degraded 发布的 identity candidate 必须同时读取原始策展输入、隔离后的发布投影和上一版权威
+账本：只有从原始策展输入中真正删除的 key 才退休；上一版已经 active、但本次因来源漂移临时
+隔离的 key 继续保持 active；首次出现但本次未进入发布投影的 key 暂不激活。来源修复后，这些
+临时隔离 key 可以重新进入正常发布，不得被误判为 retired key 复用。
 
 生成物扫描复制并改造 `book-to-skill/tools/scan_generated_skill.py`，至少检查：
 
@@ -3692,14 +3718,14 @@ Skill 的全部生成物。
 
 | 文件类型 | 默认策略 |
 |---|---|
-| `SKILL.md`、`modules/`、`patterns.md`、`cheatsheet.md` | 可执行指导层，命中指令注入形状或越权声明即阻止发布 |
-| `books/`、`references/`、`glossary.md` | 来源引用层，允许书中原本讨论提示注入，但必须标记为不可信引用、转义展示且不能进入 Skill 指令区 |
+| `SKILL.md`、`modules/`、`books/`、`glossary.md`、`patterns.md`、`cheatsheet.md` | 生成内容与可执行指导层，命中指令注入形状或越权声明即阻止发布 |
+| 类型化 JSON `quote` 字段、`references/books/` 中由 Compiler 生成并明确标记的不可信引用块 | 来源引用层，允许原文讨论提示注入，但引用边界必须由数据结构或 Compiler 标记确定，不能仅按文件路径降级 |
 | `dist/data/*.json` | UI 数据层，必须通过 schema、字符串转义和禁止原始可执行 HTML 校验 |
 | `local-sources/**/*.json` | 本地原文层，允许原书文本但必须是不可执行纯文本、通过 JSON 转义且不进入 Agent 指令上下文 |
 
 扫描器必须递归覆盖本项目实际生成目录，不能只沿用参考项目的 `chapters/*.md` 范围。扫描报告
 写入临时发布目录；包含阻断项时保留上一份可用产物并由 Agent 修复。全部结构校验、摘录预算、
-安全扫描和 UI/Skill 文件 hash 校验通过后，Compiler 才原子替换。发布扫描还必须确定性验证：
+安全扫描和 UI/Skill 文件 hash 校验通过后，Compiler 才启动发布事务。发布扫描还必须确定性验证：
 
 - `dist/` 中不存在 Book Package、`full-text.md`、完整章节或全文搜索索引；
 - `curation/`、`dist/data/sources.json`、`dist/skills/**/references/` 和实际 Skill 输出均符合
@@ -3710,23 +3736,41 @@ Skill 的全部生成物。
 - `dist/data/books/<bookKey>.json` 与本地书籍索引的 `localSourceFingerprint` 来自同一次
   Compiler 输入。
 
-如果项目位于 Git worktree，发布前还必须验证：
+如果项目位于 Git worktree，候选构建前和最终 CAS 后、创建 ACTIVE journal 前都必须验证：
 
-- `git check-ignore -q` 对 `data/`、`.work/`、`compiled/` 和 `local-sources/` 均返回 `0`；
+- `git check-ignore --no-index -q --` 对 `data/`、`.work/`、`compiled/`、`local-sources/` 和
+  `build-report.json` 均返回 `0`，目录参数使用尾部 `/`；
   返回 `1` 表示未忽略，大于 `1` 表示命令错误，两者都阻止发布；
-- `git ls-files data .work compiled local-sources` 输出为空，防止 `.gitignore` 无法保护已经
-  被跟踪的原文；
+- `git ls-files -- data .work compiled local-sources build-report.json` 输出为空，防止
+  `.gitignore` 无法保护已经被跟踪的本地文件；
 - 初始化器默认忽略可重建的 `dist/`，但不得单独忽略
-  `.agents/skills/**/references/`。
+  本次实际 `skillOutputPath` 下的 `references/`；检查必须从 ValidatedTarget 派生，不能硬编码
+  `.agents/skills/`。
 
-通过后原子替换：
+通过后在带 journal、backup 和 recovery 的发布事务中替换：
 
 - `dist/data`；
 - `local-sources`；
 - Agent 使用的 Collection Skill；
 - UI Skill 浏览副本；
-- `anchors.lock.json` 与 `identity.lock.json`；
+- `identity.lock.json`；
 - source manifest。
+
+`anchors.lock.json` 是 D3 发布快照的 authority 输入：发布过程必须在跨语言逐书 kernel lock 内
+读取并在提交前执行 CAS，但没有发生锚点迁移时不重写相同 bytes。只有 `build/update` 的锚点迁移
+阶段产生新 lock 时，才把新 `anchors.lock.json` 作为该次更新事务的候选目标。
+
+V1 的多根文件系统事务承诺是：发布命令成功返回后，或下一次启动完成 recovery 后，全部目标属于
+同一个版本；捕获到的失败必须立即回滚。普通文件系统无法保证多个独立根目录对无锁读者具有同一
+瞬时可见性，因此不宣称 rename 过程中所有读者永远看不到短暂中间状态。Publisher 在完整事务期间
+持有 exclusive publication kernel lock；Compiler、Resolver 和本地服务端在整个多文件读取期间持有
+shared publication kernel lock。active-journal 检查只用于诊断，不能替代持锁。若未来要求不参与锁
+协议的读者也持续无间隙原子可见，需要升级为版本化 release root 与单一 CURRENT 指针。
+
+候选目录以 `0700` 创建，并在第一次目标 rename 前 bottom-up fsync 全部文件和目录、重新封存 tree
+hash。固定 ACTIVE pointer、write-ahead journal、COMMITTED 和 CLEANUP_COMPLETE marker 共同定义
+恢复状态；ACTIVE 只能在 backup 已清理且 CLEANUP_COMPLETE 持久化后删除，所有 unlink 后都必须
+fsync 父目录。
 
 ## 9. 自然语言唤起机制
 
@@ -3876,6 +3920,8 @@ compiled/collections/<collectionId>/source-manifest.json
 ```
 
 修改时间和文件大小用于快速筛选，SHA-256 是最终变更依据。
+`parserVersion`、`parserConfigHash` 和 `parserFingerprint` 从参与 Collection 的 Book Package
+`parserDescriptor` 聚合；V1 只接受完全相同的 descriptor，不能从当前运行时补写旧包缺失的元数据。
 
 ### 11.1 变更分类
 
@@ -3918,7 +3964,8 @@ Book Package 标记为 `rebuild-required`。
 → 更新受影响的 Canvas 预设、方法链和 Collection Skill 模块
 → 自动校验并检查 degraded 发布门槛
 → 扫描 UI、Skill 与本地来源生成物
-→ 通过后原子替换 Book Package、UI 数据、Skill、local-sources、locks 和 source manifest
+→ 通过后在可恢复发布事务中替换 Book Package、UI 数据、Skill、local-sources、
+  本次确实发生变化的 locks 和 source manifest
 ```
 
 删除书籍不会静默执行。用户确认删除后，Compiler 标记并重建：
@@ -4059,6 +4106,23 @@ Compiler 尚未完成时，使用确定性脚本直接统计 `connections.yaml` 
 Gate evaluation 与语义尝试计数分离。Parser、Schema、Compiler 或 evaluator 缺陷修复不消耗
 Prompt/策展轮次；只有 Agent 明确分类并提交为 Prompt/策展语义调整时才计入最多三次的尝试记录。
 
+Gate 1 assessment 同时记录两种绑定：
+
+- 完整 `curationFingerprint` 用于正常、无漂移的正式编译；
+- `gate1SemanticFingerprint` 只覆盖 Collection/Book Map/connection 的语义声明、每条关系的端点
+  与 evidence source refs，以及各 source lock 的稳定 confirmed 语义身份；该身份由
+  `bookKey + sourceLabel + ordered confirmed textHashes` 计算，不包含 anchorId、display range、
+  source SHA、Parser/Resolver fingerprint、`migration.status` 或候选诊断。
+
+完整 fingerprint 仅因纯 `moved` 地址或 Parser/Resolver 元数据变化时，Collection 仍可 normal
+发布；发生需要隔离的来源漂移时可以 degraded 发布。两者都不能直接接受 stale 完整 fingerprint，
+也不要求对未变化关系重新做一次人工策展判断。Compiler 必须先验证原 assessment/report 与
+`gate1SemanticFingerprint` 仍匹配，再通过明确的 projected Gate adapter 处理原始 LoadedCuration
+与发布 CompileInput，确认 projection 保留的每个 source 仍通过当前 exact lock/text/context 校验，
+并对剩余关系重新执行确定性的 Gate floor、类型分布与可执行路径检查。
+任何关系定义、端点、evidence refs 或上一版 confirmed 身份变化仍会使语义绑定失效，必须重新生成
+Gate 1 assessment/report。
+
 Gate 1 失败时按固定顺序处理：
 
 1. Parser、Schema 或程序错误直接修复，不计入 Prompt 调整轮次；
@@ -4113,11 +4177,11 @@ P0-E2 的 Canvas、连接目录和 MethodChain 部分依赖 Gate 2b。
 #### P0-D3：Skill 双出口与发布安全
 
 - 从同一策展真源生成 Agent 使用的固定结构 Collection Skill 和 `dist/skills` 浏览副本；
-- 实施 Skill 出口摘录预算、canonical quote 跨出口一致性、每书去重总量、锚点漂移依赖隔离
+- 实施 Skill 出口摘录预算、`SourceSpan.quote` 跨出口一致性、每书去重总量、锚点漂移依赖隔离
   和 degraded 发布门槛；
 - 独立实施生成物分级安全扫描，覆盖 UI JSON、Skill 和本地原文投影；
 - 校验 Agent Skill 与 UI 浏览副本文件 hash 一致；
-- 实施临时目录构建和原子替换；
+- 实施临时目录构建、write-ahead journal、rollback 和 crash recovery；
 - 全部检查通过后，将 `identity.lock.next.json` 与其他产物一起提交为权威
   `identity.lock.json`；D1、D2 或 D3 失败时不得提前更新账本；
 - 发布成功后写入本地 `build-report.json`，记录 `generatedAt`、`publicationFingerprint`、
@@ -4395,7 +4459,7 @@ Gate 4 通过标准：新增、修改、重命名、删除和未变化书籍均�
 - P0-C 只生成策展 YAML 和真实 anchor locks，不生成运行时 Canvas preset、坐标或 UI JSON；
 - P0-D1 生成 nodes、edges、sources、`dist/data`、`local-sources` 和 identity ledger 候选；
 - P0-D2 生成运行时预设、MethodChain 和 ELK 坐标；
-- P0-D3 生成 Skill 双出口并执行隔离、安全扫描和原子发布；
+- P0-D3 生成 Skill 双出口并执行隔离、安全扫描和可恢复发布；
 - `identity.lock.next.json` 只有在 D3 全部检查通过时才提交为权威 `identity.lock.json`；
 - 保留 `curation/` 时，删除 `compiled/`、`dist/` 和 `local-sources/` 后可以完整重建；
 - 删除 `anchors.lock.json` 属于破坏性操作，需要显式确认并重新核对全部来源声明；
@@ -4490,10 +4554,10 @@ Licensed under the MIT License
 50. UI 禁止候选、置信度和评分，但允许显示不含评分的来源维护状态；
 51. Canvas 预设未归组节点由 Compiler 放入确定性上下文区；Book Map 的书内逻辑分组仍要求
     完整且唯一；
-52. UI 与 Skill 使用确定性的 `portableExcerptPolicy` 和同一 canonical portable quote；
+52. UI 与 Skill 使用确定性的 `portableExcerptPolicy` 和同一 `SourceSpan.quote`；
     `quoteHint` 不超过 100、单条可携带引文不超过 150 graphemes，每书去重总量不超过正文
     2% 且不超过 20,000 graphemes，完整章节和 `full-text.md` 不进入发布产物；
-53. 双出口编译后、原子发布前执行分级生成物安全扫描；
+53. 双出口编译后、启动发布事务前执行分级生成物安全扫描；
 54. P0 按 P0-A、P0-B、P0-C、P0-D1、P0-D2、P0-D3、P0-E1、P0-E2 和 P0-F 实施，依次经过
     Gate 0、Gate 1、Gate 2a、Gate 2b、Gate 2c、Gate 3a、Gate 3b 和 Gate 4；
 55. 搜索 UI 和 `search-index.json` 属于 P1；可发布索引只含知识与章节元数据，全文索引只能
@@ -4504,13 +4568,13 @@ Licensed under the MIT License
 58. 发布数据和本地来源使用逐书 `localSourceFingerprint` 配对，不匹配时禁止原文定位；
 59. 本地来源可用性在浏览器运行时探测，只缓存在内存；
 60. P0-C 只生成真实策展 YAML 和 anchor locks；D1 生成基础知识数据与 identity ledger 候选，
-    D2 生成运行时预设和坐标，D3 生成 Skill 并原子提交账本与三出口；
+    D2 生成运行时预设和坐标，D3 生成 Skill 并通过可恢复事务提交账本与三出口；
 61. Gate 1 不只检查回源，还检查具体关系类型和非冗余增量价值，并要求至少一条跨书可执行组合；
 62. i18n 与 a11y 从 P0-E1 第一个组件开始执行，`en-US` 文案和窄屏退化方案仍属于 P0；
 63. Gate 1 的 Prompt/策展策略调整最多 3 轮，仍失败时必须经用户确认换书，换书后仍失败则
     重新审视产品命题；
 64. 跨书 KnowledgeEdge explanation 必须说明新增理解，不只复述端点或声明相关；
-65. identity ledger 在 D1 只生成候选，D3 全部检查通过后才原子提交；
+65. identity ledger 在 D1 只生成候选，D3 全部检查通过后才通过发布事务提交；
 66. 节点详情使用同一个可配置 Overlay，桌面为右侧 Drawer，移动端为底部全屏 sheet；
 67. KnowledgeEdge type 分为 14 个语义关系和 `followed_by / branches_to` 两个书内结构关系，
     `no_reliable_connection` 是独立 Collection 状态；
@@ -4526,3 +4590,24 @@ Licensed under the MIT License
     任何规避访问控制的能力。
 73. P0-E1 的单书知识地图使用主题分组卡片，不依赖 KnowledgeCanvas；主题与 `itemRefs`
     顺序仅用于稳定展示，不推导书内关系，P0-E2 再提供单书图形化知识结构。
+74. degraded identity candidate 同时读取原始策展输入、发布投影和上一版权威账本；临时隔离不
+    退休已发布 key，首次出现但未发布的隔离 key 不激活；
+75. D3 发布复用跨语言 POSIX kernel lock：publisher 先获取 exclusive workspace publication lock，
+    恢复 journal 并发现书单，再按 `bookKey` 排序获取全部逐书锁；Reader 在完整多文件读取期间
+    持有 shared publication lock；
+76. V1 多根发布通过 durable candidate、固定 ACTIVE pointer、write-ahead journal、tree hash、
+    COMMITTED/CLEANUP_COMPLETE marker、fsync 和 recovery 保证命令完成或恢复后版本一致，不
+    宣称 rename 期间对无锁读者瞬时原子可见；
+77. quoted 安全策略只适用于 Schema 识别的 `quote` 字段和 Compiler 明确生成的不可信引用块，
+    不能把整个 `books/`、`glossary.md` 或 `references/` 目录降级为引用内容；
+78. `compile publish --dry-run` 必须执行完整构建、预算、分区和扫描，但不得启动发布事务或推进
+    identity ledger；未知参数必须失败，不能被静默忽略；
+79. Gate 1 同时保存完整策展 fingerprint 与语义 fingerprint；来源漂移只能复用未变化的语义判断，
+    关系定义、端点、evidence refs 或 confirmed source 身份变化必须重新评估。
+80. V1 只发布到工作区内 allowlisted 项目 Skill roots；个人 Skill roots 推迟到 P1；
+81. 每个 Book Package 持久化完整 parser descriptor；SourceManifest 不从短 fingerprint 或当前
+    Parser 运行时反推历史版本和配置；
+82. 可携带 curation 与候选产物合并进入同一 canonical scan report；`quoteHint` 以外的策展字段不
+    享受 quoted 降级；
+83. 所有 `OutputFile.path` 在任何写盘前完成 containment 校验；dry-run 在 `finally` 删除含正文的
+    完整 candidate，只保留限长且已扫描的 preview。

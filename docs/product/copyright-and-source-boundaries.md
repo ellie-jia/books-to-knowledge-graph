@@ -118,25 +118,42 @@ publication fingerprint 还必须记录 Node.js 与 ICU 版本，不能只记录
 
 ### 3.2 去重计量
 
-每本书的总量按可携带产物中的唯一原文范围计量，而不是简单累加文件大小。Compiler 为每个
-SourceSpan 只生成一份 canonical portable quote；`dist/data`、`dist/skills` 和实际 Skill
-输出复用同一段文本，不允许各出口独立选择或扩写引文。
+每本书的总量按可携带产物中的唯一原文范围计量，而不是简单累加文件大小。UI、Skill index 与逐
+source Markdown 对同一 SourceSpan 复用逐字节相同的 quote，不允许 Skill 独立选择或扩写引文。
+registry 的 `meteringQuote` 是同一 anchor span 在 `quoteHint`、SourceSpan 和 Skill 实际出口中
+出现的最长规范化前缀；较短版本必须是该文本的前缀，否则 V1 阻断，不能用“取最长”近似非前缀
+范围。`meteringQuote` 只用于预算核算；UI 与 Skill 实际展示的引文仍逐字节复用
+`SourceSpan.quote`。
 
 Compiler 建立 portable excerpt registry：
 
 ```json
 {
-  "bookKey": "advantage",
-  "entries": [
+  "schemaVersion": 2,
+  "publicationFingerprint": "pub_...",
+  "books": [
     {
-      "excerptKey": "ex_7f21a9",
-      "sourceKeys": ["advantage/deadlock-peripheral-issues"],
-      "anchorIds": ["pa_a81f", "pa_b23c"],
-      "normalizedTextHash": "sha256:...",
-      "graphemeCount": 126,
-      "usedBy": [
-        "dist/data/sources.json",
-        "dist/skills/references/index.json"
+      "bookKey": "advantage",
+      "normalizedBodyGraphemeCount": 198363,
+      "maxPortableGraphemes": 3967,
+      "totalUniqueGraphemes": 126,
+      "entries": [
+        {
+          "excerptKey": "ex_7f21a9",
+          "sourceKeys": ["advantage/deadlock-peripheral-issues"],
+          "bookKey": "advantage",
+          "anchorIds": ["pa_a81f", "pa_b23c"],
+          "meteringQuote": "用于计量的最长规范化前缀",
+          "normalizedTextHash": "sha256:...",
+          "graphemeCount": 126,
+          "usedBy": [
+            "dist/data/sources.json",
+            "dist/skills/references/index.json",
+            "dist/skills/references/books/advantage/deadlock-peripheral-issues.md",
+            "agent-skill:<collectionId>/references/index.json",
+            "agent-skill:<collectionId>/references/books/advantage/deadlock-peripheral-issues.md"
+          ]
+        }
       ]
     }
   ]
@@ -147,11 +164,11 @@ Compiler 建立 portable excerpt registry：
 
 - 同一书、同一规范化文本、同一来源范围只计一次；
 - 相同文字来自不同来源范围时分别计量；
-- 同一 canonical quote 出现在多个可携带出口时只按其完整 grapheme 数计量一次，`usedBy`
+- 同一 `meteringQuote` 出现在多个可携带出口时只按其完整 grapheme 数计量一次，`usedBy`
   记录全部出口；
-- 如果未来允许不同出口选择同一 span 的不同文字范围，总量必须按这些范围的并集计算，
-  不能简单取最长或任选一个出口；
-- `curation/`、`dist/data/`、`dist/skills/` 和 `.agents/skills/` 都必须扫描；
+- 如果未来允许非前缀的不同文字范围，总量必须升级为按范围并集计算，不能简单取最长或任选
+  一个出口；
+- `curation/`、`dist/data/`、`dist/skills/` 和本次实际项目 Skill target 都必须扫描；
 - 镜像 Skill 可以共享 registry 计量结果，但仍需逐文件检查，防止输出端扩写引文；
 - 不能通过拆分文件、重复 source label 或多个 Skill module 绕过每书总预算；
 - 即使总量未超限，也不得自动选择作品中具有高度替代性的关键段落。
@@ -338,25 +355,26 @@ Parser 至少区分：
 
 - 初始化器只维护受管理区块，不覆盖用户的其他 `.gitignore` 内容；
 - Compiler 不在每次构建时盲目重写 `.gitignore`；
-- `.agents/skills/` 是可携带输出，不应通过 `.gitignore` 规避检查；
+- 实际项目 Skill target 是可携带输出，不应通过 `.gitignore` 规避检查；
 - `dist/` 是可携带且完全可重建的生成目录，初始化器默认将其加入 `.gitignore`；项目可以因
   静态部署需要显式调整，但其整个目录始终必须满足发布安全要求；
-- 不得单独忽略 `.agents/skills/**/references/`，否则会绕过扫描并破坏 Skill 镜像完整性。
+- 不得单独忽略本次实际项目 Skill target 下的 `references/`，否则会绕过扫描并破坏 Skill 镜像
+  完整性；检查路径从 ValidatedTarget 派生，不能硬编码 `.agents/skills/`。
 
 ### 7.2 构建前预检
 
 如果项目位于 Git worktree，发布前执行等价检查：
 
 ```fish
-for path in data .work compiled local-sources
-  git check-ignore -q $path; or exit $status
+for path in data/ .work/ compiled/ local-sources/ build-report.json
+  git check-ignore --no-index -q -- $path; or exit $status
 end
-git ls-files data .work compiled local-sources
+git ls-files -- data .work compiled local-sources build-report.json
 ```
 
 必须满足：
 
-- `git check-ignore -q <path>` 返回 `0` 表示路径已被忽略；返回 `1` 表示未被忽略；
+- `git check-ignore --no-index -q -- <path>` 返回 `0` 表示路径已被忽略；返回 `1` 表示未被忽略；
   大于 `1` 表示命令错误。必须逐路径执行；一次传入多个路径只能证明至少有一个命中，不能证明
   全部目录都被忽略。任一目录返回非 `0` 时阻止发布；
 - 所有本地专属目录都被忽略；
@@ -436,7 +454,7 @@ anchorId。
 | 本地来源指纹不匹配 | 显示版本错误；禁止序号兜底 |
 | 单条引文超限 | 编译失败并指出文件、字段和 sourceKey |
 | 每书总预算超限 | 编译失败并输出贡献最大的唯一 excerpt 列表 |
-| 可携带产物发现完整章节 | 阻止原子发布，保留上一份可用产物 |
+| 可携带产物发现完整章节 | 阻止发布事务，保留上一份可用产物 |
 | 本地专属文件已被 Git 跟踪 | 阻止发布，不自动修改 Git 历史 |
 | 正文受保护或加密 | 标记 unsupported 并中止该书处理 |
 | 远程模式未取得用户确认 | 不启动策展 |
@@ -477,9 +495,12 @@ anchorId。
 - 生成锚点化 Skill references；
 - 实现单条与每书总引文预算；
 - 实现去重 registry；
-- 扫描全部可携带分区；
+- 扫描全部可携带分区；curation 必须从 immutable inventory 扫描，只有 `quoteHint`、通过 Schema
+  识别的 `quote` 字段和 Compiler 明确生成的不可信引用块使用 quoted 策略，Skill 和 curation 的
+  其它字段一律按生成内容或可执行指导扫描；
 - 执行 Git 预检；
-- 通过后原子发布。
+- 通过后执行带 journal、backup 和 recovery 的发布事务；V1 保证券命令完成或 recovery 后多根一致，
+  不承诺多个独立根目录对无锁读者具有同一瞬时可见性。
 - 发布成功后写入本地 `build-report.json`，记录 `generatedAt`、`publicationFingerprint`、
   输入与输出 hash、引文预算结果、安全扫描结果、degraded/发布状态，以及 Node、ICU 和
   Compiler 版本。该文件不进入 `dist/`，不属于确定性可携带产物，也不参与逐字节一致性比较。
@@ -506,7 +527,9 @@ anchorId。
 - [ ] `quoteHint` 不超过 100 graphemes；
 - [ ] `SourceSpan.quote` 不超过 150 graphemes；
 - [ ] Skill 每条引文不超过 150 graphemes；
-- [ ] UI 与 Skill 对同一 SourceSpan 使用逐字节相同的 canonical portable quote；
+- [ ] UI、Skill index 与逐 source Markdown 对同一 SourceSpan 使用逐字节相同的 quote；
+- [ ] registry `meteringQuote` 覆盖 `quoteHint` 和全部实际出口，非前缀变体在 V1 被阻断；
+- [ ] registry schema version 2 进入 Compiler/publication fingerprint，不进入 Parser fingerprint；
 - [ ] 每书唯一引文总量不超过正文的 2%，且不超过 20,000 graphemes；
 - [ ] 所有超限错误可以定位到文件、字段、bookKey 和 sourceKey；
 - [ ] 同一输入重复编译得到相同截断和计量结果。
@@ -539,7 +562,8 @@ anchorId。
 
 - `portableExcerptPolicy` 使用 `quoteHint=100`、`SourceSpan.quote=150`、Skill quote=150；
 - 每书唯一可携带引文总量不超过正文的 2%，且不超过 20,000 graphemes；
-- 每个 SourceSpan 只生成一份由 UI 与 Skill 复用的 canonical portable quote；
+- UI、Skill index 与逐 source Markdown 对同一 SourceSpan 复用同一 quote，registry 另以最长前缀
+  计量 `quoteHint` 和实际出口；
 - Skill references 不含 `localPath`，Resolver 使用 `collectionId + sourceKey`；
 - 引文策略进入 Compiler/publication fingerprint，不进入 Parser fingerprint；
 - `local-sources/`、结构化 `display` 和无 `context` 的 SourceSpan 保持不变。
