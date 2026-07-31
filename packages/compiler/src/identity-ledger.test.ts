@@ -5,12 +5,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { identityLockSchema, type IdentityLock } from "@bkg/schema";
 import { canonicalJsonFile } from "./canonical-json.js";
 import { compile } from "./cli.js";
-import { fixtureToCompileInput, type CompileInput } from "./compile-input.js";
+import { fixtureToCompileInput, type CompileInput, type PublicationProjection } from "./compile-input.js";
 import { buildDistData, type DistData } from "./emit-dist-data.js";
-import { type Authoritative, buildIdentityCandidates } from "./identity-ledger.js";
+import {
+  type Authoritative,
+  buildIdentityCandidates,
+  buildPublicationIdentityCandidates,
+} from "./identity-ledger.js";
 import { loadFixture } from "./load-fixture.js";
 import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
 import { DIST_DIR, IDENTITY_NEXT_DIR } from "./paths.js";
+import { buildIsolationPlan, projectCompileInput } from "./publication/isolation.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 
@@ -203,5 +208,260 @@ describe("identity ledger candidates", () => {
     const out = await compileToTemp();
     const all = (await readdir(out, { recursive: true })).map(String);
     expect(all.filter((name) => name.endsWith("identity.lock.json"))).toEqual([]);
+  });
+});
+
+describe("publication-aware identity candidates", () => {
+  function asProjection(input: CompileInput): PublicationProjection {
+    return { ...input, isolatedSourceRefs: [] };
+  }
+
+  function projectedPresentationKeys(projected: PublicationProjection): string[] {
+    return [
+      "full-graph",
+      ...projected.views.presets.map((preset) => preset.key),
+      ...projected.views.methodChains.map((chain) => chain.key),
+    ];
+  }
+
+  it("keeps temporarily isolated active keys through degraded and repaired publications", async () => {
+    const original = await loadInput();
+    const normalProjection = asProjection(original);
+    const normalData = build(normalProjection);
+    const presentationKeys = ["full-graph"];
+    const published = buildPublicationIdentityCandidates(
+      original,
+      normalProjection,
+      normalData,
+      {},
+      presentationKeys,
+    );
+    const drifted = {
+      ...original,
+      isolatedSourceRefs: ["fixture-alpha/deadlock-peripheral-issues"],
+    };
+    const degradedProjection = projectCompileInput(drifted, buildIsolationPlan(drifted));
+    const degraded = buildPublicationIdentityCandidates(
+      drifted,
+      degradedProjection,
+      build(degradedProjection),
+      published,
+      presentationKeys,
+    );
+
+    expect(
+      degraded.books["fixture-alpha"]!.publishedKeys.items["suspend-core-dispute"]!.status,
+    ).toBe("active");
+    expect(
+      degraded.books["fixture-alpha"]!.publishedKeys.sources["deadlock-peripheral-issues"]!
+        .status,
+    ).toBe("active");
+    const repaired = buildPublicationIdentityCandidates(
+      original,
+      normalProjection,
+      normalData,
+      degraded,
+      presentationKeys,
+    );
+    expect(repaired.books["fixture-alpha"]!.publishedKeys.items["suspend-core-dispute"]!.status).toBe(
+      "active",
+    );
+  });
+
+  it("retires only keys that disappeared from the original curation", async () => {
+    const original = await loadInput();
+    const previous: Authoritative = {
+      books: { "fixture-alpha": ledgerWith({ items: { "truly-removed": active() } }) },
+    };
+    const projected = asProjection(original);
+    const next = buildPublicationIdentityCandidates(
+      original,
+      projected,
+      build(projected),
+      previous,
+      projectedPresentationKeys(projected),
+    );
+
+    expect(next.books["fixture-alpha"]!.publishedKeys.items["truly-removed"]!.status).toBe("retired");
+  });
+
+  it("does not activate a new key that is isolated before its first publication", async () => {
+    const input = await loadInput();
+    const alpha = input.books[0]!;
+    const newSource = alpha.bookMap.sources["deadlock-peripheral-issues"]!;
+    const newItem = {
+      key: "isolated-before-first-publish",
+      type: "claim" as const,
+      title: "首次发布前隔离",
+      summary: "这个新 key 尚未进入任何成功 publication projection。",
+      sourceRefs: ["new-isolated-source"],
+      provenance: "author_explicit" as const,
+      titleSource: "curated_label" as const,
+    };
+    const original: CompileInput = {
+      ...input,
+      books: [
+        {
+          ...alpha,
+          bookMap: {
+            ...alpha.bookMap,
+            sources: { ...alpha.bookMap.sources, "new-isolated-source": newSource },
+            items: [...alpha.bookMap.items, newItem],
+            themes: alpha.bookMap.themes.map((theme, index) =>
+              index === 0
+                ? {
+                    ...theme,
+                    sourceRefs: [...theme.sourceRefs, "new-isolated-source"],
+                    itemRefs: [...theme.itemRefs, newItem.key],
+                  }
+                : theme,
+            ),
+          },
+        },
+        input.books[1]!,
+      ],
+      isolatedSourceRefs: ["fixture-alpha/new-isolated-source"],
+    };
+    const projected = projectCompileInput(original, buildIsolationPlan(original));
+    const next = buildPublicationIdentityCandidates(
+      original,
+      projected,
+      build(projected),
+      {},
+      projectedPresentationKeys(projected),
+    );
+
+    expect(
+      next.books["fixture-alpha"]!.publishedKeys.items["isolated-before-first-publish"],
+    ).toBeUndefined();
+    expect(
+      next.books["fixture-alpha"]!.publishedKeys.sources["new-isolated-source"],
+    ).toBeUndefined();
+  });
+
+  it("rejects a retired key that reappears in original even when projection isolates it", async () => {
+    const original = await loadInput();
+    const drifted = {
+      ...original,
+      isolatedSourceRefs: ["fixture-alpha/deadlock-peripheral-issues"],
+    };
+    const projected = projectCompileInput(drifted, buildIsolationPlan(drifted));
+    const previous: Authoritative = {
+      books: {
+        "fixture-alpha": ledgerWith({ items: { "suspend-core-dispute": retired() } }),
+      },
+    };
+
+    expect(() =>
+      buildPublicationIdentityCandidates(
+        drifted,
+        projected,
+        build(projected),
+        previous,
+        projectedPresentationKeys(projected),
+      ),
+    ).toThrow(/退休/);
+  });
+
+  it("rejects every omitted compiler, Canvas, and MethodChain presentation key", async () => {
+    const original = fixtureToCompileInput(await loadFixture("fixtures/ui/publication"));
+    const projected = asProjection({ ...original, isolatedSourceRefs: [] });
+    const expected = projectedPresentationKeys(projected);
+    const data = buildDistData(projected, {
+      localSourceFingerprints: localSourceFingerprintsFor(projected),
+      portableExcerptPolicy: { portableQuoteMaxRatioPerBook: 1 },
+    });
+
+    for (const omitted of expected) {
+      expect(() =>
+        buildPublicationIdentityCandidates(
+          original,
+          projected,
+          data,
+          {},
+          expected.filter((key) => key !== omitted),
+        ),
+      ).toThrow(new RegExp(`presentationKeys.*缺少.*${omitted}`));
+    }
+  });
+
+  it("rejects presentation keys that contain an extra key", async () => {
+    const original = await loadInput();
+    const projected = asProjection(original);
+
+    expect(() =>
+      buildPublicationIdentityCandidates(
+        original,
+        projected,
+        build(projected),
+        {},
+        ["full-graph", "not-in-projection"],
+      ),
+    ).toThrow(/presentationKeys.*多余.*not-in-projection/);
+  });
+
+  it("rejects presentation keys inconsistent with projected Canvas and MethodChain keys", async () => {
+    const original = fixtureToCompileInput(await loadFixture("fixtures/ui/publication"));
+    const projected = asProjection({ ...original, isolatedSourceRefs: [] });
+    const expected = projectedPresentationKeys(projected);
+    const inconsistent = expected.map((key) =>
+      key === "required-publication-chain" ? "wrong-method-chain" : key,
+    );
+
+    expect(() =>
+      buildPublicationIdentityCandidates(
+        original,
+        projected,
+        buildDistData(projected, {
+          localSourceFingerprints: localSourceFingerprintsFor(projected),
+          portableExcerptPolicy: { portableQuoteMaxRatioPerBook: 1 },
+        }),
+        {},
+        inconsistent,
+      ),
+    ).toThrow(/presentationKeys.*缺少.*required-publication-chain.*多余.*wrong-method-chain/);
+  });
+
+  it("rejects duplicate presentation keys", async () => {
+    const original = await loadInput();
+    const projected = asProjection(original);
+
+    expect(() =>
+      buildPublicationIdentityCandidates(
+        original,
+        projected,
+        build(projected),
+        {},
+        ["full-graph", "full-graph"],
+      ),
+    ).toThrow(/presentationKeys.*重复.*full-graph/);
+  });
+
+  it("rejects duplicate keys inside projected Canvas and MethodChain declarations", async () => {
+    const original = fixtureToCompileInput(await loadFixture("fixtures/ui/publication"));
+    const projected = asProjection({ ...original, isolatedSourceRefs: [] });
+    const duplicateProjection: PublicationProjection = {
+      ...projected,
+      views: {
+        ...projected.views,
+        methodChains: projected.views.methodChains.map((chain) => ({
+          ...chain,
+          key: "required-publication-preset",
+        })),
+      },
+    };
+
+    expect(() =>
+      buildPublicationIdentityCandidates(
+        original,
+        duplicateProjection,
+        buildDistData(projected, {
+          localSourceFingerprints: localSourceFingerprintsFor(projected),
+          portableExcerptPolicy: { portableQuoteMaxRatioPerBook: 1 },
+        }),
+        {},
+        projectedPresentationKeys(projected),
+      ),
+    ).toThrow(/projection 重复.*required-publication-preset/);
   });
 });

@@ -1,7 +1,7 @@
 import { identityLockSchema, type IdentityLock } from "@bkg/schema";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { CompileInput } from "./compile-input.js";
+import type { CompileInput, PublicationProjection } from "./compile-input.js";
 import { hashCanonical } from "./fingerprint.js";
 import type { DistData } from "./emit-dist-data.js";
 
@@ -125,6 +125,50 @@ function buildScope(
   return entries;
 }
 
+function buildPublicationScope(
+  scopeName: string,
+  originalKeys: readonly string[],
+  projectedKeys: readonly string[],
+  declaredRetired: readonly string[],
+  previous: ScopeKeys | undefined,
+  manifestHash: string,
+): ScopeKeys {
+  const original = new Set(originalKeys);
+  const projected = new Set(projectedKeys);
+  const entries: Record<string, PublishedKeyEntry> = {};
+
+  for (const key of projected) {
+    if (!original.has(key)) throw new Error(`${scopeName} 的 projection 出现原始策展中不存在的 key：${key}`);
+  }
+  for (const key of [...original].sort()) {
+    const before = previous?.[key];
+    if (before?.status === "retired") {
+      throw new Error(
+        `${scopeName} 中已退休的 key 重新出现：${key}。` +
+          `V1 不允许退休 key 静默指向新概念；请换一个 key 或显式恢复。`,
+      );
+    }
+    if (projected.has(key)) {
+      entries[key] = {
+        status: "active",
+        firstPublishedManifestHash: before?.firstPublishedManifestHash ?? manifestHash,
+      };
+    } else if (before?.status === "active") {
+      entries[key] = before;
+    }
+  }
+
+  const vanished = Object.keys(previous ?? {}).filter((key) => !original.has(key));
+  for (const key of [...new Set([...declaredRetired, ...vanished])].sort()) {
+    if (original.has(key)) continue;
+    entries[key] = {
+      status: "retired",
+      firstPublishedManifestHash: previous?.[key]?.firstPublishedManifestHash ?? manifestHash,
+    };
+  }
+  return entries;
+}
+
 /** 逐书身份不能绑定 Collection，否则同一本书加入第二个 Collection 会生成冲突账本。 */
 function computeBookManifestHash(
   book: CompileInput["books"][number],
@@ -154,6 +198,38 @@ function computeCollectionManifestHash(
     presentationKeys: [...presentationKeys].sort(),
     publicationFingerprint: data.excerptRegistry.publicationFingerprint,
   });
+}
+
+function assertPublicationPresentationKeys(
+  projected: PublicationProjection,
+  presentationKeys: readonly string[],
+): void {
+  const expected = [
+    "full-graph",
+    ...projected.views.presets.map((preset) => preset.key),
+    ...projected.views.methodChains.map((chain) => chain.key),
+  ];
+  const expectedSet = new Set(expected);
+  const providedSet = new Set(presentationKeys);
+  const duplicateKeys = (keys: readonly string[]) =>
+    [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))].sort();
+  const projectionDuplicates = duplicateKeys(expected);
+  const duplicates = duplicateKeys(presentationKeys);
+  const missing = expected.filter((key) => !providedSet.has(key)).sort();
+  const extra = presentationKeys.filter((key) => !expectedSet.has(key)).sort();
+
+  if (
+    projectionDuplicates.length > 0 ||
+    duplicates.length > 0 ||
+    missing.length > 0 ||
+    extra.length > 0
+  ) {
+    throw new Error(
+      "presentationKeys 与 publication projection 不一致：" +
+        `缺少 [${missing.join(", ")}]；多余 [${extra.join(", ")}]；` +
+        `重复 [${duplicates.join(", ")}]；projection 重复 [${projectionDuplicates.join(", ")}]`,
+    );
+  }
 }
 
 export function buildIdentityCandidates(
@@ -219,6 +295,97 @@ export function buildIdentityCandidates(
       sources: {},
       presentations: buildScope(
         "collection 的 presentations",
+        presentationKeys,
+        [],
+        previous.collection?.publishedKeys.presentations,
+        manifestHash,
+      ),
+    },
+  };
+
+  return { books, collection };
+}
+
+export function buildPublicationIdentityCandidates(
+  original: CompileInput,
+  projected: PublicationProjection,
+  data: DistData,
+  previous: Authoritative,
+  presentationKeys: readonly string[],
+): IdentityCandidates {
+  assertPublicationPresentationKeys(projected, presentationKeys);
+  const projectedBooks = new Map(projected.books.map((book) => [book.manifest.bookKey, book]));
+  const books: Record<string, IdentityLock> = {};
+  for (const originalBook of original.books) {
+    const bookKey = originalBook.manifest.bookKey;
+    const projectedBook = projectedBooks.get(bookKey);
+    if (!projectedBook) throw new Error(`publication projection 缺少原始书籍：${bookKey}`);
+    const manifestHash = computeBookManifestHash(projectedBook, data);
+    const previousLedger = previous.books?.[bookKey];
+    books[bookKey] = {
+      schemaVersion: 1,
+      publishedKeys: {
+        items: buildPublicationScope(
+          `${bookKey} 的 items`,
+          originalBook.bookMap.items.map((item) => item.key),
+          projectedBook.bookMap.items.map((item) => item.key),
+          originalBook.bookMap.retiredKeys.items,
+          previousLedger?.publishedKeys.items,
+          manifestHash,
+        ),
+        relations: buildPublicationScope(
+          `${bookKey} 的书内 relations`,
+          originalBook.bookMap.relations.map((relation) => relation.key),
+          projectedBook.bookMap.relations.map((relation) => relation.key),
+          originalBook.bookMap.retiredKeys.relations,
+          previousLedger?.publishedKeys.relations,
+          manifestHash,
+        ),
+        sources: buildPublicationScope(
+          `${bookKey} 的 sources`,
+          Object.keys(originalBook.bookMap.sources),
+          Object.keys(projectedBook.bookMap.sources),
+          originalBook.bookMap.retiredKeys.sources,
+          previousLedger?.publishedKeys.sources,
+          manifestHash,
+        ),
+        presentations: {},
+      },
+    };
+  }
+  if (projectedBooks.size !== original.books.length) {
+    throw new Error("publication projection 包含原始策展中不存在的书籍");
+  }
+
+  const manifestHash = computeCollectionManifestHash(projected, data, presentationKeys);
+  const originalPresentationKeys = [
+    "full-graph",
+    ...original.views.presets.map((preset) => preset.key),
+    ...original.views.methodChains.map((chain) => chain.key),
+  ];
+  const collection: IdentityLock = {
+    schemaVersion: 1,
+    publishedKeys: {
+      items: buildPublicationScope(
+        "collection 的综合 items",
+        original.synthesis.items.map((item) => item.key),
+        projected.synthesis.items.map((item) => item.key),
+        [],
+        previous.collection?.publishedKeys.items,
+        manifestHash,
+      ),
+      relations: buildPublicationScope(
+        "collection 的跨书 relations",
+        original.connections.connections.map((connection) => connection.key),
+        projected.connections.connections.map((connection) => connection.key),
+        [],
+        previous.collection?.publishedKeys.relations,
+        manifestHash,
+      ),
+      sources: {},
+      presentations: buildPublicationScope(
+        "collection 的 presentations",
+        originalPresentationKeys,
         presentationKeys,
         [],
         previous.collection?.publishedKeys.presentations,

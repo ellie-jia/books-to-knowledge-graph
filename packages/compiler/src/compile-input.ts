@@ -20,6 +20,11 @@ export type CompileInput = {
   readonly curationFingerprint: string;
 };
 
+/** Publication-only derived input. It is never written back to authoritative curation. */
+export type PublicationProjection = Omit<CompileInput, "isolatedSourceRefs"> & {
+  readonly isolatedSourceRefs: readonly [];
+};
+
 export function fixtureToCompileInput(fixture: LoadedFixture): CompileInput {
   return {
     dataOrigin: "synthetic_fixture",
