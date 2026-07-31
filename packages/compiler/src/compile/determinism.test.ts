@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { main, type CompileE1Deps } from "./cli.js";
+import { main, type CompileStagingDeps } from "./cli.js";
 
 const FIXTURE_WORKSPACE = "fixtures/ui/minimal";
 const FIXTURE_ROUTE = "fixture-collection--f00001";
@@ -38,14 +38,14 @@ async function snapshotTree(root: string): Promise<Record<string, string>> {
 }
 
 async function compileFixture(outRoot: string): Promise<void> {
-  const deps: CompileE1Deps = {
+  const deps: CompileStagingDeps = {
     workspaceRoot: FIXTURE_WORKSPACE,
     getAnchorResolverFingerprint: async () => "resolver_fixture000001",
     assertGate1Passed: async () => {},
   };
   const code = await main(
     [
-      "e1",
+      "staging",
       "--route",
       FIXTURE_ROUTE,
       "--staging",
@@ -57,7 +57,7 @@ async function compileFixture(outRoot: string): Promise<void> {
   expect(code).toBe(0);
 }
 
-describe("compile e1 determinism", () => {
+describe("compile staging determinism", () => {
   it("produces byte-identical output from the same input", async () => {
     const first = await freshOutput("first");
     const second = await freshOutput("second");

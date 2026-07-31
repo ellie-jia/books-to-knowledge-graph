@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 
 /**
@@ -189,6 +189,7 @@ async function writeJson(path: string, value: unknown): Promise<void> {
 }
 
 async function writeYaml(path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
   await writeFile(path, stringifyYaml(value), "utf8");
 }
 
@@ -316,5 +317,9 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
         evidenceSourceRefs: ["book-a/core-concept", "book-b/application-scenario"],
       },
     ],
+  });
+  await writeYaml(join(root, `curation/collections/${routeKey}/views/overview.yaml`), {
+    type: "overview",
+    recommendedConnectionKeys: ["core-concept-enables-scenario"],
   });
 }

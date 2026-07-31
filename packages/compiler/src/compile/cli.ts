@@ -18,11 +18,14 @@ import {
 import { loadFixture } from "../load-fixture.js";
 import { DIST_DATA_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
 import { validateOutputs } from "../validate-outputs.js";
+import { buildCanvas } from "../views/emit-canvas.js";
+import { buildMethodChains } from "../views/emit-method-chain.js";
+import { buildViewIndex, presentationKeys } from "../views/emit-view-index.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import { assertCurrentGate1Passed } from "./gate-1-binding.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
 
-export type CompileE1Deps = {
+export type CompileStagingDeps = {
   readonly workspaceRoot: string;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly assertGate1Passed: (
@@ -75,8 +78,8 @@ async function pathExists(path: string): Promise<boolean> {
 
 /**
  * 加载编译输入：workspaceRoot 下存在 `fixture.json` 时是 synthetic fixture，
- * 需要显式 `--allow-fixture` 才允许继续——`compile e1` 面向正式策展，
- * 误把占位数据编译进本地 staging 会让 E1 开发对着假数据调试。
+ * 需要显式 `--allow-fixture` 才允许继续——`compile staging` 面向正式策展，
+ * 误把占位数据编译进本地 staging 会让 E1/E2 开发对着假数据调试。
  * dataOrigin 的判断依据与既有 `--release` 规则一致（规格 §7.5），只是提前到加载阶段。
  */
 async function loadInput(
@@ -88,7 +91,7 @@ async function loadInput(
   const isFixtureWorkspace = await pathExists(join(workspaceRoot, "fixture.json"));
   if (isFixtureWorkspace && !allowFixture) {
     throw new Error(
-      `${workspaceRoot} 是 synthetic fixture（存在 fixture.json）。compile e1 面向正式策展，` +
+      `${workspaceRoot} 是 synthetic fixture（存在 fixture.json）。compile staging 面向正式策展，` +
         `需要显式传入 --allow-fixture 才能编译 fixture 数据。`,
     );
   }
@@ -107,11 +110,11 @@ async function loadInput(
 }
 
 /**
- * D1 内部编译命令：编译到 staging 供本地 E1 开发读取，不是发布。
+ * 内部编译命令：编译到 staging 供本地 E1/E2 开发读取，不是发布。
  * 不生成 Skill（P0-D3 的范围）；权威 identity.lock.json 一个字节都不碰，
  * 只写 .next 候选（决定四）。
  */
-async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void> {
+async function runStaging(args: readonly string[], deps: CompileStagingDeps): Promise<void> {
   const routeKeys = readFlags(args, "route");
   if (routeKeys.length === 0) throw new Error("缺少必需参数 --route");
   if (new Set(routeKeys).size !== routeKeys.length) throw new Error("--route 不得重复");
@@ -130,7 +133,7 @@ async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void
     const requestedRoutes = [...routeKeys].sort();
     if (JSON.stringify(declaredRoutes) !== JSON.stringify(requestedRoutes)) {
       throw new Error(
-        "正式 E1 编译必须在一次原子 staging 中包含全部 Collection。" +
+        "正式 staging 编译必须在一次原子输出中包含全部 Collection。" +
           `当前声明：${declaredRoutes.join(", ")}；本次请求：${requestedRoutes.join(", ")}`,
       );
     }
@@ -155,13 +158,33 @@ async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void
     );
     const data = buildDistData(input, { localSourceFingerprints });
     const bookRuntimes = await buildBookRuntimes(input, data);
-    const overview = buildOverview(input, data);
+    const canvas = await buildCanvas(input, data);
+    const methodChains = buildMethodChains(input, data);
+    const viewIndex = buildViewIndex(input, canvas, methodChains);
+    const keys = presentationKeys(canvas, methodChains);
+    const overview = buildOverview(input, data, keys);
     const authoritativeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
-    const identityCandidates = buildIdentityCandidates(input, data, authoritativeIdentity);
-    builds.push({ input, localSources, data, bookRuntimes, overview, identityCandidates });
+    const identityCandidates = buildIdentityCandidates(input, data, authoritativeIdentity, keys);
+    builds.push({
+      input,
+      localSources,
+      data,
+      bookRuntimes,
+      canvas,
+      methodChains,
+      viewIndex,
+      overview,
+      identityCandidates,
+    });
   }
 
-  const distIndex = buildDistIndex(builds.map(({ input, data }) => ({ input, data })));
+  const distIndex = buildDistIndex(
+    builds.map(({ input, data, canvas, methodChains }) => ({
+      input,
+      data,
+      presentationCount: canvas.presets.length + methodChains.length,
+    })),
+  );
   for (const build of builds) {
     validateOutputs(
       build.data,
@@ -170,6 +193,9 @@ async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void
       build.overview,
       distIndex,
       build.identityCandidates,
+      build.canvas,
+      build.methodChains,
+      build.viewIndex,
     );
   }
 
@@ -202,7 +228,16 @@ async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void
   });
 
   for (const build of builds) {
-    const { input, data, bookRuntimes, overview, identityCandidates } = build;
+    const {
+      input,
+      data,
+      bookRuntimes,
+      canvas,
+      methodChains,
+      viewIndex,
+      overview,
+      identityCandidates,
+    } = build;
     const collectionDir = `${DIST_DATA_DIR}/collections/${input.routeKey}`;
     for (const file of [
       { path: `${collectionDir}/collection.json`, contents: canonicalJsonFile(data.collection) },
@@ -214,6 +249,18 @@ async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void
         contents: canonicalJsonFile(data.excerptRegistry),
       },
       { path: `${collectionDir}/views/overview.json`, contents: canonicalJsonFile(overview) },
+      {
+        path: `${collectionDir}/knowledge-canvas.json`,
+        contents: canonicalJsonFile(canvas),
+      },
+      {
+        path: `${collectionDir}/views/index.json`,
+        contents: canonicalJsonFile(viewIndex),
+      },
+      ...methodChains.map((chain) => ({
+        path: `${collectionDir}/views/${chain.key}.json`,
+        contents: canonicalJsonFile(chain),
+      })),
       ...bookRuntimes.map((book) => ({
         path: `${DIST_DATA_DIR}/books/${book.key}.json`,
         contents: canonicalJsonFile(book),
@@ -251,23 +298,23 @@ async function runE1(args: readonly string[], deps: CompileE1Deps): Promise<void
   await writeAll(stagingRoot, files);
 
   console.log(
-    `compile e1: 已将 ${routeKeys.join(", ")} 写入 staging 目录（${stagingRoot}）。` +
-      `这只是本地 staging 输出，供 E1 开发读取，不是发布——原子替换与权威账本推进属于 P0-D3。`,
+    `compile staging: 已将 ${routeKeys.join(", ")} 写入 staging 目录（${stagingRoot}）。` +
+      `这只是本地 staging 输出，供 E1/E2 开发读取，不是发布——原子替换与权威账本推进属于 P0-D3。`,
   );
 }
 
 async function refuse(command: string): Promise<never> {
   throw new Error(
-    `${command} 尚未实现（P0-F 才接线）。当前只提供内部编译命令 e1（写 staging，不发布）。`,
+    `${command} 尚未实现（P0-F 才接线）。当前只提供内部编译命令 staging（写 staging，不发布）。`,
   );
 }
 
-export async function main(argv: readonly string[], deps: CompileE1Deps): Promise<number> {
+export async function main(argv: readonly string[], deps: CompileStagingDeps): Promise<number> {
   const [command, ...rest] = argv;
   try {
     switch (command) {
-      case "e1":
-        await runE1(rest, deps);
+      case "staging":
+        await runStaging(rest, deps);
         return 0;
       case "build":
         await refuse("build");
@@ -276,7 +323,7 @@ export async function main(argv: readonly string[], deps: CompileE1Deps): Promis
         await refuse("update");
         break;
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：e1, build, update`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, build, update`);
     }
     return 0;
   } catch (error) {

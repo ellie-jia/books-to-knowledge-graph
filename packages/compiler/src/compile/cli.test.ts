@@ -13,7 +13,7 @@ import {
   type WorkspaceOptions,
 } from "../curation/formal-workspace.test-support.js";
 import { DIST_DATA_DIR } from "../paths.js";
-import { main, type CompileE1Deps } from "./cli.js";
+import { main, type CompileStagingDeps } from "./cli.js";
 
 /**
  * BOOK_A_ANCHORS/BOOK_B_ANCHORS 各只有 2 段极短占位正文，真实 2% 可携带引文预算下
@@ -64,12 +64,12 @@ async function freshStaging(): Promise<string> {
 }
 
 const fakeResolverFingerprint = async (): Promise<string> => RESOLVER_FINGERPRINT;
-const fakeGate1Passed: CompileE1Deps["assertGate1Passed"] = async () => {};
+const fakeGate1Passed: CompileStagingDeps["assertGate1Passed"] = async () => {};
 
 function compileDeps(
   workspaceRoot: string,
-  overrides: Partial<CompileE1Deps> = {},
-): CompileE1Deps {
+  overrides: Partial<CompileStagingDeps> = {},
+): CompileStagingDeps {
   return {
     workspaceRoot,
     getAnchorResolverFingerprint: fakeResolverFingerprint,
@@ -81,7 +81,7 @@ function compileDeps(
 /** main() 只用 console.log/console.error 通信；测试用 spy 把它们捕获成字符串。 */
 async function run(
   argv: readonly string[],
-  deps: CompileE1Deps,
+  deps: CompileStagingDeps,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
   const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -98,18 +98,39 @@ async function run(
   }
 }
 
-describe("compile e1", () => {
+describe("compile staging", () => {
   it("compiles the formal route into a staging directory", async () => {
     const workspaceRoot = await freshRoot();
     await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
     const stagingDir = await freshStaging();
     const deps = compileDeps(workspaceRoot);
 
-    const { code } = await run(["e1", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
+    const { code } = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
     expect(code).toBe(0);
     await expect(
       stat(join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, "nodes.json")),
     ).resolves.toBeTruthy();
+    for (const relativePath of [
+      "knowledge-canvas.json",
+      "views/index.json",
+      "views/overview.json",
+    ]) {
+      await expect(
+        stat(join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, relativePath)),
+      ).resolves.toBeTruthy();
+    }
+  });
+
+  it("does not keep the old e1 command as an alias", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    const stagingDir = await freshStaging();
+    const { code, stderr } = await run(
+      ["e1", "--route", ROUTE_KEY, "--staging", stagingDir],
+      compileDeps(workspaceRoot),
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("未知命令");
   });
 
   it("resolves a relative staging path from the workspace, never process cwd", async () => {
@@ -118,7 +139,7 @@ describe("compile e1", () => {
 
     expect(
       await main(
-        ["e1", "--route", ROUTE_KEY, "--staging", ".work/staging/e1"],
+        ["staging", "--route", ROUTE_KEY, "--staging", ".work/staging/e1"],
         compileDeps(workspaceRoot),
       ),
     ).toBe(0);
@@ -146,7 +167,7 @@ describe("compile e1", () => {
 
     expect(
       await main(
-        ["e1", "--route", ROUTE_KEY, "--staging", stagingDir],
+        ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
         compileDeps(workspaceRoot),
       ),
     ).toBe(0);
@@ -166,7 +187,7 @@ describe("compile e1", () => {
     const stagingDir = await freshStaging();
     const { code, stderr } = await run(
       [
-        "e1",
+        "staging",
         "--route",
         ROUTE_KEY,
         "--route",
@@ -198,7 +219,7 @@ describe("compile e1", () => {
     const stagingDir = await freshStaging();
 
     const incomplete = await run(
-      ["e1", "--route", ROUTE_KEY, "--staging", stagingDir],
+      ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
       compileDeps(workspaceRoot),
     );
     expect(incomplete.code).toBe(1);
@@ -207,7 +228,7 @@ describe("compile e1", () => {
     expect(
       await main(
         [
-          "e1",
+          "staging",
           "--route",
           ROUTE_KEY,
           "--route",
@@ -245,7 +266,7 @@ describe("compile e1", () => {
         return RESOLVER_FINGERPRINT;
       },
     });
-    await main(["e1", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
+    await main(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
     expect(seen).toEqual(["called"]);
   });
 
@@ -262,7 +283,7 @@ describe("compile e1", () => {
     });
 
     const { code, stderr } = await run(
-      ["e1", "--route", ROUTE_KEY, "--staging", stagingDir],
+      ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
       deps,
     );
     expect(code).toBe(1);
@@ -295,7 +316,7 @@ describe("compile e1", () => {
     const stagingDir = await freshStaging();
     const deps = compileDeps(workspaceRoot);
 
-    expect(await main(["e1", "--route", ROUTE_KEY, "--staging", stagingDir], deps)).toBe(0);
+    expect(await main(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps)).toBe(0);
     const candidate = JSON.parse(
       await readFile(
         join(stagingDir, "identity-next/books/book-a/identity.lock.next.json"),
@@ -318,14 +339,14 @@ describe("compile e1", () => {
     const deps = compileDeps(workspaceRoot, {
       getAnchorResolverFingerprint: async () => "resolver_000000000000",
     });
-    const code = await main(["e1", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
+    const code = await main(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
     expect(code).toBe(1);
   });
 
   it("refuses a synthetic fixture on the formal route without --allow-fixture", async () => {
     const stagingDir = await freshStaging();
     const deps = compileDeps(FIXTURE_WORKSPACE);
-    expect(await main(["e1", "--route", FIXTURE_ROUTE, "--staging", stagingDir], deps)).toBe(1);
+    expect(await main(["staging", "--route", FIXTURE_ROUTE, "--staging", stagingDir], deps)).toBe(1);
   });
 
   it("says clearly that staging is not a publish", async () => {
@@ -333,7 +354,7 @@ describe("compile e1", () => {
     await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
     const stagingDir = await freshStaging();
     const deps = compileDeps(workspaceRoot);
-    const { stdout } = await run(["e1", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
+    const { stdout } = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
     expect(stdout).toContain("staging");
     expect(stdout).not.toContain("published");
   });
@@ -343,7 +364,7 @@ describe("compile e1", () => {
     await writeFormalWorkspace(workspaceRoot, { bookALockOverrides: { status: "changed" } });
     const stagingDir = await freshStaging();
     const deps = compileDeps(workspaceRoot);
-    const { code, stderr } = await run(["e1", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
+    const { code, stderr } = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
     expect(code).toBe(1);
     expect(stderr).toContain("P0-D3");
   });

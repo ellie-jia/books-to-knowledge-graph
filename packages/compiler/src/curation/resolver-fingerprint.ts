@@ -20,8 +20,8 @@ const PARSER_DIR = resolve(REPO_ROOT, "parser");
  * 独立成模块、不放在 curation/cli.ts 里：curation/cli.ts 顶层有 `isEntrypoint` 副作用
  * 代码，依据的是 `process.argv[1]?.endsWith("cli.ts")`——而 compile/cli.ts 自己的文件名
  * 也以 "cli.ts" 结尾。如果 compile/cli.ts 直接从 "../curation/cli.js" 导入这个函数，
- * 运行 `compile e1` 时会把 curation/cli.ts 当模块加载一遍，其 isEntrypoint 判断对同一个
- * process.argv[1] 也会判真，静默把 compile e1 的参数当成 curation CLI 的子命令来解析。
+ * 运行 `compile staging` 时会把 curation/cli.ts 当模块加载一遍，其 isEntrypoint 判断对同一个
+ * process.argv[1] 也会判真，静默把 compile staging 的参数当成 curation CLI 的子命令来解析。
  *
  * `_workspaceRoot` 特意不用于定位 parser/：它是 `--workspace` 指向的 curation/compiled
  * 根目录，与"这份源码自己装在哪里"是两个独立概念——保留这个参数只是为了匹配

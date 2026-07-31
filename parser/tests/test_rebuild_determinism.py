@@ -72,7 +72,7 @@ def _analyze_and_compile(staging: Path) -> None:
             "--import",
             "tsx",
             "packages/compiler/src/compile/cli.ts",
-            "e1",
+            "staging",
             "--route",
             ROUTE,
             "--staging",

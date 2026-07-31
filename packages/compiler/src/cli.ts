@@ -11,6 +11,9 @@ import { buildIdentityCandidates } from "./identity-ledger.js";
 import { loadFixture } from "./load-fixture.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "./paths.js";
 import { validateOutputs } from "./validate-outputs.js";
+import { buildCanvas } from "./views/emit-canvas.js";
+import { buildMethodChains } from "./views/emit-method-chain.js";
+import { buildViewIndex, presentationKeys } from "./views/emit-view-index.js";
 import { writeAll, type OutputFile } from "./write-outputs.js";
 
 export type CompileOptions = {
@@ -40,13 +43,31 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
     localSourceFingerprints: fingerprints,
   });
   const bookRuntimes = await buildBookRuntimes(input, data);
-  const overview = buildOverview(input, data);
-  const distIndex = buildDistIndex([{ input, data }]);
+  const canvas = await buildCanvas(input, data);
+  const methodChains = buildMethodChains(input, data);
+  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const keys = presentationKeys(canvas, methodChains);
+  const overview = buildOverview(input, data, keys);
+  const distIndex = buildDistIndex([{
+    input,
+    data,
+    presentationCount: canvas.presets.length + methodChains.length,
+  }]);
   // fixture 路径没有真实的权威账本可读（那是 curation/<bookKey>/identity.lock.json，
   // 只在正式 curation 工作区存在），首次构建按规格 §7.2 全部记为首发。
-  const identityCandidates = buildIdentityCandidates(input, data, {});
+  const identityCandidates = buildIdentityCandidates(input, data, {}, keys);
 
-  validateOutputs(data, localSources, bookRuntimes, overview, distIndex, identityCandidates);
+  validateOutputs(
+    data,
+    localSources,
+    bookRuntimes,
+    overview,
+    distIndex,
+    identityCandidates,
+    canvas,
+    methodChains,
+    viewIndex,
+  );
 
   const collectionDir = `${DIST_DATA_DIR}/collections/${fixture.routeKey}`;
 
@@ -61,6 +82,12 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
       contents: canonicalJsonFile(data.excerptRegistry),
     },
     { path: `${collectionDir}/views/overview.json`, contents: canonicalJsonFile(overview) },
+    { path: `${collectionDir}/knowledge-canvas.json`, contents: canonicalJsonFile(canvas) },
+    { path: `${collectionDir}/views/index.json`, contents: canonicalJsonFile(viewIndex) },
+    ...methodChains.map((chain) => ({
+      path: `${collectionDir}/views/${chain.key}.json`,
+      contents: canonicalJsonFile(chain),
+    })),
     ...bookRuntimes.map((book) => ({
       path: `${DIST_DATA_DIR}/books/${book.key}.json`,
       contents: canonicalJsonFile(book),
