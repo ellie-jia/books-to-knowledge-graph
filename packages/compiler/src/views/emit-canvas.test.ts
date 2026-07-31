@@ -7,7 +7,6 @@ import { localSourceFingerprintsFor } from "../local-source-fingerprints.test-su
 import { buildCanvas } from "./emit-canvas.js";
 
 const ROOT = "fixtures/ui/views";
-const ROUTE = "views-collection--f00002";
 
 async function setup() {
   const input = fixtureToCompileInput(await loadFixture(ROOT));
