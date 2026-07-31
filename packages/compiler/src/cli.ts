@@ -5,7 +5,7 @@ import { buildBookRuntimes } from "./emit-book-runtime.js";
 import { buildDistData } from "./emit-dist-data.js";
 import { buildDistIndex } from "./emit-dist-index.js";
 import { buildLocalSources } from "./emit-local-sources.js";
-import { buildSkillFiles } from "./emit-dist-skills.js";
+import { buildCollectionSkill } from "./emit-dist-skills.js";
 import { buildOverview } from "./emit-overview.js";
 import { buildIdentityCandidates } from "./identity-ledger.js";
 import { loadFixture } from "./load-fixture.js";
@@ -56,6 +56,14 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
   // fixture 路径没有真实的权威账本可读（那是 curation/<bookKey>/identity.lock.json，
   // 只在正式 curation 工作区存在），首次构建按规格 §7.2 全部记为首发。
   const identityCandidates = buildIdentityCandidates(input, data, {}, keys);
+  const skill = buildCollectionSkill({
+    input,
+    data,
+    books: bookRuntimes,
+    canvas,
+    methodChains,
+    viewIndex,
+  });
 
   validateOutputs(
     data,
@@ -84,6 +92,10 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
     { path: `${collectionDir}/views/overview.json`, contents: canonicalJsonFile(overview) },
     { path: `${collectionDir}/knowledge-canvas.json`, contents: canonicalJsonFile(canvas) },
     { path: `${collectionDir}/views/index.json`, contents: canonicalJsonFile(viewIndex) },
+    {
+      path: `${collectionDir}/skill.json`,
+      contents: canonicalJsonFile(skill.collectionSkillManifest),
+    },
     ...methodChains.map((chain) => ({
       path: `${collectionDir}/views/${chain.key}.json`,
       contents: canonicalJsonFile(chain),
@@ -92,7 +104,7 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
       path: `${DIST_DATA_DIR}/books/${book.key}.json`,
       contents: canonicalJsonFile(book),
     })),
-    ...buildSkillFiles(fixture, data).map((file) => ({
+    ...skill.files.map((file) => ({
       path: `${DIST_SKILLS_DIR}/${fixture.routeKey}/${file.path}`,
       contents: file.contents,
     })),

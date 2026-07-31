@@ -54,6 +54,19 @@ describe("compile", () => {
     expect(await exists(join(out, "dist/data/collections/fixture-collection--f00001/nodes.json"))).toBe(true);
     expect(await exists(join(out, "dist/data/collections/fixture-collection--f00001/excerpt-registry.json"))).toBe(true);
     expect(await exists(join(out, "dist/skills/fixture-collection--f00001/SKILL.md"))).toBe(true);
+    expect(
+      await exists(
+        join(out, "dist/data/collections/fixture-collection--f00001/skill.json"),
+      ),
+    ).toBe(true);
+    expect(
+      await exists(
+        join(
+          out,
+          "dist/skills/fixture-collection--f00001/references/books/fixture-alpha/deadlock-peripheral-issues.md",
+        ),
+      ),
+    ).toBe(true);
     expect(await exists(join(out, "local-sources/books/fixture-alpha/chapters/ch01.json"))).toBe(true);
   });
 
