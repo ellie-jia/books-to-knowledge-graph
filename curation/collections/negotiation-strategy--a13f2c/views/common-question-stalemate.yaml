@@ -1,0 +1,26 @@
+type: canvas-preset
+key: restart-stalled-negotiation
+kind: common-question
+title: 如何让停滞的谈判重新推进？
+reason: 两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。
+priority: 1
+requiredForRelease: true
+subject: 如何让停滞的谈判重新推进
+grouping:
+  type: book-columns
+  bookKeys: [advantage, harvard]
+  ungrouped:
+    placement: below-convergence
+focusNodeKeys:
+  - advantage/deadlock-set-aside-item
+  - advantage/stalemate-rebuild-momentum-item
+  - advantage/impasse-third-party-item
+  - harvard/reframe-not-concede-item
+  - harvard/control-the-process-item
+  - harvard/empathy-cuban-missile-crisis-item
+  - collection/restart-stalled-negotiation-synthesis
+layout: columns
+highlightEdgeKeys:
+  - collection/impasse-third-party-vs-empathy
+  - collection/stalemate-momentum-and-process-control
+  - collection/set-aside-and-audience-framing

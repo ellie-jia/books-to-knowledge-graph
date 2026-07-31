@@ -1,0 +1,16 @@
+items:
+  - key: restart-stalled-negotiation-synthesis
+    type: principle
+    title: 从判断停滞程度到组合破局
+    summary: >-
+      让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同，再选择对应动作：
+      搁置争议以积累动力、改变流程要素、重构表达或理解对方动机；第三方介入是极端情形的选项，
+      但不是所有严重冲突的唯一答案。
+    titleSource: curated_label
+    supportedBy:
+      - advantage/deadlock-set-aside-item
+      - advantage/stalemate-rebuild-momentum-item
+      - advantage/impasse-third-party-item
+      - harvard/control-the-process-item
+      - harvard/reframe-not-concede-item
+      - harvard/empathy-cuban-missile-crisis-item

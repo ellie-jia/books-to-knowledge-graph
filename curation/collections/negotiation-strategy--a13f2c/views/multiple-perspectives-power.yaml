@@ -1,0 +1,45 @@
+type: canvas-preset
+key: sources-of-negotiation-power
+kind: multi-perspective
+title: 谈判力量来自哪里？
+reason: 两本书从个人所处位置、信息与情境，以及架构、流程和同理心三组并列视角解释谈判力量。
+priority: 2
+requiredForRelease: false
+subject: 谈判力量的来源
+grouping:
+  type: custom
+  groups:
+    - key: personal-position
+      title: 个人位置与情境
+      order: 1
+      nodeKeys:
+        - advantage/legitimate-power-item
+        - advantage/situational-power-item
+        - advantage/information-power-item
+    - key: framing-and-process
+      title: 架构与流程
+      order: 2
+      nodeKeys:
+        - harvard/reframe-not-concede-item
+        - harvard/control-the-process-item
+        - harvard/process-before-substance-item
+    - key: understanding-others
+      title: 理解对方
+      order: 3
+      nodeKeys:
+        - advantage/information-gathering-item
+        - harvard/empathy-cuban-missile-crisis-item
+        - harvard/icap-analysis-item
+layout: radial
+focusNodeKeys:
+  - advantage/legitimate-power-item
+  - advantage/situational-power-item
+  - advantage/information-power-item
+  - advantage/information-gathering-item
+  - harvard/reframe-not-concede-item
+  - harvard/control-the-process-item
+  - harvard/process-before-substance-item
+  - harvard/empathy-cuban-missile-crisis-item
+  - harvard/icap-analysis-item
+highlightEdgeKeys:
+  - collection/information-gathering-to-icap

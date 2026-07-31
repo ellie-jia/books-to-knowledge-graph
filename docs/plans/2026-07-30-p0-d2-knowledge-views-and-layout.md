@@ -1456,7 +1456,7 @@ transitions:
 
 ```bash
 npm run curate -w @bkg/compiler -- gate-1 \
-  --workspace . \
+  --workspace ../.. \
   --route-key negotiation-strategy--a13f2c \
   --assessment .work/collections/019d02d4-8a10-7a68-bc37-12825b7b3caa/gate-1-assessment.yaml \
   --out .work/collections/019d02d4-8a10-7a68-bc37-12825b7b3caa/gate-1-report.json

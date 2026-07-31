@@ -1,0 +1,59 @@
+type: local-bridges
+title: 书间桥梁
+bridges:
+  - key: stalemate-process-bridge
+    title: 从重建动力到掌控流程
+    reason: 将“改变一个要素”的建议落实为优先重设谈判流程。
+    priority: 3
+    requiredForRelease: true
+    coreEdgeKeys: [collection/stalemate-momentum-and-process-control]
+    defaultContext:
+      upstreamDepth: 0
+      downstreamDepth: 1
+      nodeKeys:
+        - advantage/stalemate-rebuild-momentum-item
+        - harvard/control-the-process-item
+        - harvard/audience-behind-the-table-item
+      edgeKeys:
+        - harvard/control-process-then-manage-audience
+  - key: set-aside-audience-bridge
+    title: 从积累动力到照顾幕后听众
+    reason: 把谈判节奏调整与协议观感重构组合起来。
+    priority: 4
+    requiredForRelease: false
+    coreEdgeKeys: [collection/set-aside-and-audience-framing]
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 0
+      nodeKeys:
+        - advantage/deadlock-set-aside-item
+        - harvard/control-the-process-item
+        - harvard/audience-behind-the-table-item
+      edgeKeys:
+        - harvard/control-process-then-manage-audience
+  - key: information-icap-bridge
+    title: 从情报意识到 ICAP 分析
+    reason: 把主动搜集信息的原则落实为利益、约束、备选方案和角度四项分析。
+    priority: 5
+    requiredForRelease: false
+    coreEdgeKeys: [collection/information-gathering-to-icap]
+    defaultContext:
+      upstreamDepth: 0
+      downstreamDepth: 0
+      nodeKeys:
+        - advantage/information-gathering-item
+        - harvard/icap-analysis-item
+      edgeKeys: []
+  - key: impasse-empathy-bridge
+    title: 第三方介入与同理心反例
+    reason: 对照死胡同必须引入第三方的断言与没有第三方也能化解极端危机的案例。
+    priority: 6
+    requiredForRelease: false
+    coreEdgeKeys: [collection/impasse-third-party-vs-empathy]
+    defaultContext:
+      upstreamDepth: 0
+      downstreamDepth: 0
+      nodeKeys:
+        - advantage/impasse-third-party-item
+        - harvard/empathy-cuban-missile-crisis-item
+      edgeKeys: []

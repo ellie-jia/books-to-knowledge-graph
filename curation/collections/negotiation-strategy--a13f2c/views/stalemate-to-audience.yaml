@@ -1,0 +1,20 @@
+type: method-chain
+key: stalemate-to-audience
+title: 从困境诊断到双方体面收场
+goal: 让停滞的谈判恢复推进，并让双方都能向各自的幕后听众交差。
+requiredForRelease: true
+entryNodeKeys: [advantage/stalemate-rebuild-momentum-item]
+steps:
+  - nodeKey: advantage/stalemate-rebuild-momentum-item
+    role: judgment
+  - nodeKey: harvard/control-the-process-item
+    role: method
+  - nodeKey: harvard/audience-behind-the-table-item
+    role: action
+transitions:
+  - from: advantage/stalemate-rebuild-momentum-item
+    to: harvard/control-the-process-item
+    edgeKey: collection/stalemate-momentum-and-process-control
+  - from: harvard/control-the-process-item
+    to: harvard/audience-behind-the-table-item
+    edgeKey: harvard/control-process-then-manage-audience

@@ -9,6 +9,7 @@ connections:
       说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的
       情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。
     evidenceSourceRefs: [advantage/impasse-third-party, harvard/empathy-cuban-missile-crisis]
+    recommendedPresetKey: impasse-empathy-bridge
   - key: information-gathering-to-icap
     title: 从情报意识到系统分析框架
     from: advantage/information-gathering-item
@@ -19,6 +20,7 @@ connections:
       系统的分析步骤。《哈佛商学院谈判课》的ICAP分析法把这种情报意识转化为可执行的四步框架——利益、
       约束条件、备选方案与看待问题的角度——让搜集信息的动作有了具体的落点。
     evidenceSourceRefs: [advantage/information-gathering, harvard/icap-analysis]
+    recommendedPresetKey: information-icap-bridge
   - key: stalemate-momentum-and-process-control
     title: 困境破局的具体抓手
     from: advantage/stalemate-rebuild-momentum-item
@@ -30,6 +32,7 @@ connections:
       的提案、重新设定讨论的起点，往往是"改变一个要素"里杠杆最大的一种，能让困境应对从笼统建议变成
       可执行的优先级。
     evidenceSourceRefs: [advantage/stalemate-rebuild-momentum, harvard/control-the-process]
+    recommendedPresetKey: stalemate-process-bridge
   - key: set-aside-and-audience-framing
     title: 积累动力与包装观感双管齐下
     from: advantage/deadlock-set-aside-item
@@ -40,3 +43,4 @@ connections:
       问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同——
       一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。
     evidenceSourceRefs: [advantage/deadlock-set-aside, harvard/audience-behind-the-table]
+    recommendedPresetKey: set-aside-audience-bridge
