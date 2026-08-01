@@ -2176,8 +2176,9 @@ JSON。
 得到逐字节一致的 `dist/`。需要展示“最近生成时间”时，Agent 或本地工具读取构建报告，前端
 知识数据不承担该职责。
 
-`build-report.json` 由 P0-D3 在发布成功后生成，不进入 `dist/`，也不参与 `dist/` 的逐字节
-一致性比较。
+`build-report.json` 由 P0-D3 在发布成功后生成，写入工作区根目录（与 `curation/`、
+`compiled/` 同级，不在 `dist/` 之下），被 `.gitignore` 排除、不进入版本控制，也不参与
+`dist/` 的逐字节一致性比较。
 
 正常产物的 `sourceMaintenanceStatus` 为 `null`。degraded 发布时写入
 `{"state":"degraded","isolatedNodeCount":3,"messageKey":"collection.sourceChanged"}`；
@@ -3653,7 +3654,10 @@ description: "Cross-book negotiation knowledge from Advantage Negotiation and Ha
 ## Related Modules
 ```
 
-模块不能只写“共识”。如果不同书籍没有共同答案，应保留并列视角、适用条件或明确的暂无连接。
+模块不能只写”共识”。如果不同书籍没有共同答案，应保留并列视角、适用条件或明确的暂无连接。
+`Conditions and Limits` 或 `Worked Scenario` 等小节没有策展来源支持时，Compiler 写入固定的
+边界文案（例如”当前策展数据未声明额外分支条件或限制”），不得由 Compiler 自行编造案例或
+条件来填满小节。
 
 #### Supporting Files
 

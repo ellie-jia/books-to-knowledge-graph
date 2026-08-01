@@ -448,7 +448,7 @@ parser/books_to_kg/
 - Modify: shared Book Package test builders and inline manifest fixtures found by `rg 'parserFingerprint'`
 - Modify: `.gitignore`
 
-- [ ] **Step 1：写失败测试，固定发布合同**
+- [x] **Step 1：写失败测试，固定发布合同**
 
 ```ts
 it("accepts a canonical published build report", () => {
@@ -479,7 +479,7 @@ it("accepts a canonical published build report", () => {
 path。`degraded` 允许 `isolatedNodeCount=0`，因为 source-only 或 edge-only 隔离仍可能成立；
 报告同时记录 `isolatedSourceCount` 与 `isolatedEdgeCount`。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -489,7 +489,7 @@ npm test -- packages/schema/src/publication.test.ts
 
 Expected: FAIL，`publication.ts` 尚不存在。
 
-- [ ] **Step 3：实现最小 Schema**
+- [x] **Step 3：实现最小 Schema**
 
 定义并导出：
 
@@ -533,7 +533,7 @@ Book Package Schema 增加严格 `parserDescriptor`，Parser 从创建当前 `pa
 canonical payload 写入 descriptor，不允许 D3 从当前运行时补造。提升 Book Package schema version，
 测试 descriptor fingerprint 与顶层 `parserFingerprint` 一致，并拒绝缺失、未知字段或内部不一致。
 
-- [ ] **Step 4：重建正式 Book Package 并迁移 locks**
+- [x] **Step 4：重建正式 Book Package 并迁移 locks**
 
 descriptor 是 Book Package 的历史事实，因此必须重建而不是手改 manifest：
 
@@ -547,7 +547,7 @@ uv run --directory parser books-to-knowledge-graph analyze "../data/books/哈佛
 发生语义变化。Parser/Schema 修复不消耗 Gate 1 语义轮次；Gate 1 artifact 在 Task 13 用新
 fingerprints 正式刷新。
 
-- [ ] **Step 5：从 `fixtures/ui/views` 复制结构，创建 publication fixture**
+- [x] **Step 5：从 `fixtures/ui/views` 复制结构，创建 publication fixture**
 
 fixture 必须包含：
 
@@ -561,7 +561,7 @@ fixture 必须包含：
 
 不要复制真实样书文字；仅使用 `synthetic_fixture` 合成短句。
 
-- [ ] **Step 6：忽略本地 build report**
+- [x] **Step 6：忽略本地 build report**
 
 在 `.gitignore` 受管理区块后增加：
 
@@ -569,7 +569,7 @@ fixture 必须包含：
 /build-report.json
 ```
 
-- [ ] **Step 7：运行 Schema 回归**
+- [x] **Step 7：运行 Schema 回归**
 
 Run:
 
@@ -580,7 +580,7 @@ uv run --directory parser pytest -q tests/test_package_writer.py tests/test_gate
 
 Expected: PASS。
 
-- [ ] **Step 8：提交**
+- [x] **Step 8：提交**
 
 ```text
 git add .gitignore fixtures/ui packages/schema/src packages/compiler/src parser
@@ -597,7 +597,7 @@ git commit -m "feat(schema): define safe publication contracts"
 - Create: `packages/compiler/src/skill/manifest.test.ts`
 - Modify: `packages/compiler/src/compile/cli.ts`
 
-- [ ] **Step 1：写路径和 manifest 失败测试**
+- [x] **Step 1：写路径和 manifest 失败测试**
 
 覆盖：
 
@@ -625,7 +625,7 @@ for (const value of [
 目标互为父子、Skill 目标与其它发布目标重叠时均报错；`buildArtifactManifest()` 对相同 bytes 与
 不同数组输入顺序产生相同结果；同 path 不同 bytes 报错。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -635,7 +635,7 @@ npm test -- packages/compiler/src/skill/manifest.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：实现路径 containment**
+- [x] **Step 3：实现路径 containment**
 
 ```ts
 const APPROVED_SKILL_ROOTS = [
@@ -663,7 +663,7 @@ export async function resolveSkillDestination(
 `ValidatedTarget` 只保存逻辑 id 与规范化相对路径。transaction 和 recovery 每次使用前都重新
 `lstat` 全部已有祖先；journal 不保存可直接使用的绝对路径。
 
-- [ ] **Step 4：实现 canonical manifest**
+- [x] **Step 4：实现 canonical manifest**
 
 `buildArtifactManifest(files)`：
 
@@ -673,7 +673,7 @@ export async function resolveSkillDestination(
 - `manifestHash=hashCanonical({schemaVersion:1,files})`；
 - 不包含生成时间、绝对路径或 transaction id。
 
-- [ ] **Step 5：运行测试**
+- [x] **Step 5：运行测试**
 
 Run:
 
@@ -684,7 +684,7 @@ npm run typecheck
 
 Expected: PASS。
 
-- [ ] **Step 6：提交**
+- [x] **Step 6：提交**
 
 ```text
 git add packages/compiler/src/skill packages/compiler/src/compile/cli.ts
@@ -705,12 +705,12 @@ git commit -m "feat(compiler): validate skill destinations and manifests"
 - Modify: `packages/compiler/src/cli.ts`
 - Modify: `packages/compiler/src/cli.test.ts`
 
-- [ ] **Step 1：先写 Markdown 安全序列化测试**
+- [x] **Step 1：先写 Markdown 安全序列化测试**
 
 覆盖 YAML frontmatter 引号/换行、Markdown 标题转义、稳定空行、末尾单一换行。特别验证 node title
 中的 `---`、`<script>` 和反引号不会成为 frontmatter 或 raw HTML。
 
-- [ ] **Step 2：写 Skill 固定结构失败测试**
+- [x] **Step 2：写 Skill 固定结构失败测试**
 
 ```ts
 const skill = buildCollectionSkill(publicationInput);
@@ -748,7 +748,7 @@ expect(read(skill, "modules/method-chain.md")).toContain("## Combined Workflow")
 - 两次生成逐字节一致；
 - renderer 不读取文件系统。
 
-- [ ] **Step 3：运行并确认失败**
+- [x] **Step 3：运行并确认失败**
 
 Run:
 
@@ -758,7 +758,7 @@ npm test -- packages/compiler/src/skill/markdown.test.ts packages/compiler/src/s
 
 Expected: FAIL。
 
-- [ ] **Step 4：实现 renderer 输入**
+- [x] **Step 4：实现 renderer 输入**
 
 ```ts
 export type SkillBuildInput = {
@@ -780,7 +780,7 @@ export type SkillBuild = {
 
 禁止传 `LoadedFixture`；fixture 和 formal 两条路径必须先转成同一个 `CompileInput`。
 
-- [ ] **Step 5：实现固定文件投影**
+- [x] **Step 5：实现固定文件投影**
 
 规则写入纯函数：
 
@@ -799,7 +799,7 @@ export type SkillBuild = {
 books-to-knowledge-graph resolve --collection <collectionId> --source <sourceKey> --context span
 ```
 
-- [ ] **Step 6：将旧入口改为兼容 re-export**
+- [x] **Step 6：将旧入口改为兼容 re-export**
 
 `emit-dist-skills.ts` 不再含第二套逻辑：
 
@@ -810,7 +810,7 @@ export { buildCollectionSkill } from "./skill/build-skill.js";
 更新现有 `packages/compiler/src/cli.ts` 的 `buildSkillFiles()` 调用和 fixture CLI 测试，避免旧测试
 和正式发布走不同 renderer；不能只 re-export 新函数后留下不兼容调用签名。
 
-- [ ] **Step 7：运行测试**
+- [x] **Step 7：运行测试**
 
 Run:
 
@@ -821,7 +821,7 @@ npm run typecheck
 
 Expected: PASS。
 
-- [ ] **Step 8：提交**
+- [x] **Step 8：提交**
 
 ```text
 git add packages/compiler/src
@@ -842,7 +842,7 @@ git commit -m "feat(compiler): render deterministic collection skills"
 - Modify: `packages/compiler/src/emit-dist-data.ts`
 - Modify: `packages/compiler/src/emit-dist-data.test.ts`
 
-- [ ] **Step 1：写失败测试**
+- [x] **Step 1：写失败测试**
 
 从现有合法 registry 基线出发，测试同一 span 被 UI、Skill mirror、Agent Skill 使用时：
 
@@ -873,7 +873,7 @@ expect(book.totalUniqueGraphemes).toBe(countGraphemes(entry.meteringQuote));
   所有生产者统一改写 `meteringQuote`；
 - registry schema version 进入 publication fingerprint，版本变化不进入 Parser fingerprint。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -883,7 +883,7 @@ npm test -- packages/compiler/src/publication/portable-budget.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：迁移 registry Schema 并实现合并**
+- [x] **Step 3：迁移 registry Schema 并实现合并**
 
 ```ts
 export function registerSkillExcerptUsage(
@@ -904,7 +904,7 @@ D1 producer、fixture、测试和 publication fingerprint。
 也不得只登记 `references/index.json` 而漏掉实际含 quote 的逐 source Markdown。返回新对象，
 不 mutate D1 registry。
 
-- [ ] **Step 4：统一预算入口**
+- [x] **Step 4：统一预算入口**
 
 新增：
 
@@ -920,7 +920,7 @@ export function assertPortablePublication(
 总预算。返回的 workspace 汇总只进入本地 build report，不新增一份泄露跨 Collection 配置的 portable
 文件。
 
-- [ ] **Step 5：运行回归**
+- [x] **Step 5：运行回归**
 
 Run:
 
@@ -930,7 +930,7 @@ npm test -- packages/compiler/src/publication/portable-budget.test.ts packages/c
 
 Expected: PASS。
 
-- [ ] **Step 6：提交**
+- [x] **Step 6：提交**
 
 ```text
 git add packages/schema/src/excerpt-registry.ts packages/schema/src/excerpt-registry.test.ts packages/compiler/src
@@ -948,7 +948,7 @@ git commit -m "feat(compiler): enforce cross-output excerpt budgets"
 - Modify: `packages/compiler/src/identity-ledger.ts`
 - Modify: `packages/compiler/src/identity-ledger.test.ts`
 
-- [ ] **Step 1：写完整依赖闭包测试**
+- [x] **Step 1：写完整依赖闭包测试**
 
 以 publication fixture 为基线，分别隔离：
 
@@ -979,7 +979,7 @@ git commit -m "feat(compiler): enforce cross-output excerpt budgets"
 同一对象只能出现一次，排序稳定。第二个 Collection 不得因第一个 Collection 的 optional view
 被隔离而丢失无关对象。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -989,7 +989,7 @@ npm test -- packages/compiler/src/publication/isolation.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：实现 `buildIsolationPlan()`**
+- [x] **Step 3：实现 `buildIsolationPlan()`**
 
 使用 scoped refs，不用 runtime hash ID 反查语义身份。核心集合传播：
 
@@ -1002,7 +1002,7 @@ const invalidViews = viewsReferencing(removedNodes, removedEdges, removedSynthes
 
 synthesis 一旦任一声明 support 失效，整节点移除，不缩小 `supportedBy` 后保留。
 
-- [ ] **Step 4：实现 `projectCompileInput()`**
+- [x] **Step 4：实现 `projectCompileInput()`**
 
 返回合法的新 `CompileInput`：
 
@@ -1014,7 +1014,7 @@ synthesis 一旦任一声明 support 失效，整节点移除，不缩小 `suppo
 - `isolatedSourceRefs=[]`，表明隔离已经显式完成；
 - 原始 input 保持深度不变。
 
-- [ ] **Step 5：实现 publication-aware identity candidate**
+- [x] **Step 5：实现 publication-aware identity candidate**
 
 扩展入口：
 
@@ -1032,12 +1032,12 @@ export function buildPublicationIdentityCandidates(
 修复后不会触发 retired-key reuse。真正从 original 删除的 key 才退休；首次出现但 projected 未发布
 的 key 不写入 ledger；previous retired 在 original 重新出现仍失败。
 
-- [ ] **Step 6：验证投影仍过正式 Schema**
+- [x] **Step 6：验证投影仍过正式 Schema**
 
 测试将 projection 再送入 `buildDistData`、`buildCanvas`、`buildMethodChains` 和
 `validateOutputs`，不能靠 `as unknown as` 绕过。
 
-- [ ] **Step 7：运行测试**
+- [x] **Step 7：运行测试**
 
 Run:
 
@@ -1048,7 +1048,7 @@ npm run typecheck
 
 Expected: PASS。
 
-- [ ] **Step 8：提交**
+- [x] **Step 8：提交**
 
 ```text
 git add packages/compiler/src/publication/isolation* packages/compiler/src/compile-input.ts packages/compiler/src/identity-ledger*
@@ -1063,7 +1063,7 @@ git commit -m "feat(compiler): isolate source-drift dependency closures"
 - Create: `packages/compiler/src/publication/release-gate.ts`
 - Create: `packages/compiler/src/publication/release-gate.test.ts`
 
-- [ ] **Step 1：写判定表测试**
+- [x] **Step 1：写判定表测试**
 
 | 场景 | 预期 |
 |---|---|
@@ -1083,7 +1083,7 @@ git commit -m "feat(compiler): isolate source-drift dependency closures"
 { code: "required_presentation_isolated", objectKey: "method-chain", detail: "..." }
 ```
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1093,7 +1093,7 @@ npm test -- packages/compiler/src/publication/release-gate.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：实现 gate**
+- [x] **Step 3：实现 gate**
 
 ```ts
 export function evaluateRelease(
@@ -1106,7 +1106,7 @@ export function evaluateRelease(
 `isolatedNodeCount` 由 plan 中具体知识节点计数，不含 group/container；presentationCount 包括 Canvas
 和 MethodChain；所有 floor 从 Collection `releasePolicy` 读取。
 
-- [ ] **Step 4：为 runtime 写 maintenance status**
+- [x] **Step 4：为 runtime 写 maintenance status**
 
 不要 mutate `DistData`。提供：
 
@@ -1119,7 +1119,7 @@ export function applyPublicationStatus(
 
 仅 degraded 写固定 `messageKey=collection.sourceChanged`。
 
-- [ ] **Step 5：运行测试**
+- [x] **Step 5：运行测试**
 
 Run:
 
@@ -1129,7 +1129,7 @@ npm test -- packages/compiler/src/publication/release-gate.test.ts packages/comp
 
 Expected: PASS。
 
-- [ ] **Step 6：提交**
+- [x] **Step 6：提交**
 
 ```text
 git add packages/compiler/src/publication/release-gate*
@@ -1145,7 +1145,7 @@ git commit -m "feat(compiler): gate degraded collection publication"
 - Create: `packages/compiler/src/publication/artifact-scan.test.ts`
 - Modify: `THIRD-PARTY-NOTICES.md`
 
-- [ ] **Step 1：先复制参考规则测试语料**
+- [x] **Step 1：先复制参考规则测试语料**
 
 从 MIT 项目的
 `/Users/yijing/projects/OpenSourceProjects/book-to-skill/tests/test_scan_generated_skill.py`
@@ -1165,7 +1165,7 @@ git commit -m "feat(compiler): gate degraded collection publication"
 `references/books/` 固定标题下且每行均由 Compiler 加 `> ` 的引用块时才为 `quote`。伪造标题、
 提前结束 blockquote 或把 quote 复制到正文都必须 block。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1175,7 +1175,7 @@ npm test -- packages/compiler/src/publication/artifact-scan.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：实现扫描规则**
+- [x] **Step 3：实现扫描规则**
 
 文件头保留：
 
@@ -1206,7 +1206,7 @@ connections、synthesis 和 views：`sources.*.quoteHint` 使用 quoted 策略�
 portable/generated 策略。它与 candidate tree report 合并、排序并生成一个 canonical scan report；
 不能在扫描时重新读取 `curation/`。
 
-- [ ] **Step 4：增加 UI JSON 危险内容检查**
+- [x] **Step 4：增加 UI JSON 危险内容检查**
 
 阻断：
 
@@ -1221,12 +1221,12 @@ onclick=
 但只对 string value 判断，不把合法 JSON 属性名或 escaped chapter title 误当作 HTML。增加合法
 `<` 比较符和书中讨论“JavaScript”不触发的负例。
 
-- [ ] **Step 5：更新 MIT attribution**
+- [x] **Step 5：更新 MIT attribution**
 
 `THIRD-PARTY-NOTICES.md` 明确文件来源、原项目 URL、MIT license 和本项目修改范围。不要把 ELK
 EPL 条目覆盖掉。
 
-- [ ] **Step 6：运行测试**
+- [x] **Step 6：运行测试**
 
 Run:
 
@@ -1237,7 +1237,7 @@ npm run lint
 
 Expected: PASS。
 
-- [ ] **Step 7：提交**
+- [x] **Step 7：提交**
 
 ```text
 git add packages/compiler/src/publication/artifact-scan* THIRD-PARTY-NOTICES.md
@@ -1254,7 +1254,7 @@ git commit -m "feat(compiler): scan generated artifacts by trust tier"
 - Modify: `packages/compiler/src/assert-partitions.ts`
 - Modify: `packages/compiler/src/assert-partitions.test.ts`
 
-- [ ] **Step 1：写 Git exit-code 测试**
+- [x] **Step 1：写 Git exit-code 测试**
 
 依赖注入：
 
@@ -1274,7 +1274,7 @@ type RunGit = (args: readonly string[], cwd: string) =>
 - 不在 Git worktree 时返回 `not_applicable`，不假装成功；
 - 不执行 `git rm`、不修改 `.gitignore`。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1284,7 +1284,7 @@ npm test -- packages/compiler/src/publication/git-preflight.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：实现 `runGitPreflight()`**
+- [x] **Step 3：实现 `runGitPreflight()`**
 
 使用 `execFile("git", args, {cwd})`，禁止 shell string。错误消息给 fish 可执行命令，例如：
 
@@ -1293,7 +1293,7 @@ git check-ignore -v data
 git ls-files data .work compiled local-sources
 ```
 
-- [ ] **Step 4：强化 portable partition**
+- [x] **Step 4：强化 portable partition**
 
 `assertPortableTree()` 递归检查候选；所有 `OutputFile.path` 在任何写盘前先拒绝绝对路径、空路径、
 `.`、`..` segment、NUL、反斜杠和规范化后越界：
@@ -1307,7 +1307,7 @@ git ls-files data .work compiled local-sources
 Git preflight 在候选构建前运行一次，并在创建 ACTIVE journal 前、最终 CAS 后再运行一次，防止
 构建期间 Git index 或 ignore 配置变化。
 
-- [ ] **Step 5：运行测试**
+- [x] **Step 5：运行测试**
 
 Run:
 
@@ -1317,7 +1317,7 @@ npm test -- packages/compiler/src/publication/git-preflight.test.ts packages/com
 
 Expected: PASS。
 
-- [ ] **Step 6：提交**
+- [x] **Step 6：提交**
 
 ```text
 git add packages/compiler/src/publication/git-preflight* packages/compiler/src/assert-partitions*
@@ -1340,7 +1340,7 @@ git commit -m "feat(compiler): enforce publication partition preflight"
 - Modify: `packages/compiler/src/identity-ledger.ts`
 - Modify: `packages/compiler/src/identity-ledger.test.ts`
 
-- [ ] **Step 1：写 inventory 竞态测试**
+- [x] **Step 1：写 inventory 竞态测试**
 
 inventory 覆盖：
 
@@ -1358,7 +1358,7 @@ anchorResolverFingerprint
 before/after inventory 必须不一致，候选不能进入 commit。加载后再修改也必须被最终 CAS 拦截。
 mtime 单独变化但 bytes/hash 与成员不变时，authority CAS 不失败；SourceManifest 仍记录最新 stat。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1368,7 +1368,7 @@ npm test -- packages/compiler/src/publication/authority-inventory.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：实现 byte inventory**
+- [x] **Step 3：实现 byte inventory**
 
 ```ts
 export type AuthorityFile =
@@ -1410,7 +1410,7 @@ authority equality 只比较目录成员、缺失状态、size、内容 hash 和
 当作内容变化。若 before/after 只有 mtime 变化，则使用 after 的 stat 生成 SourceManifest；候选仍
 绑定相同内容 hash。最终 CAS 使用同一规则，不能因 mtime-only 变化制造无意义阻断。
 
-- [ ] **Step 4：让所有正式 loader 使用统一 AuthorityReader**
+- [x] **Step 4：让所有正式 loader 使用统一 AuthorityReader**
 
 新增 reader interface：
 
@@ -1426,7 +1426,7 @@ views/synthesis loader、Gate 1 assessment/report loader 和 identity ledger loa
 同一个 reader，不能在内部回退到 `readFile/readdir`。测试给磁盘和 inventory 放入不同合法 bytes，
 逐个证明所有解析结果只来自 inventory；candidate 的 `curationFingerprint` 也必须来自这些 bytes。
 
-- [ ] **Step 5：实现产品 SourceManifest**
+- [x] **Step 5：实现产品 SourceManifest**
 
 新模块使用 Task 1 的严格 Schema，完整生成：
 
@@ -1447,7 +1447,7 @@ files[].sourceKey/relativePath/format/size/modifiedAt/sha256/bookKey/
 内每本书的 `parserDescriptor` 必须存在、与顶层 fingerprint 自洽且完全相同；SourceManifest 只能
 从这些历史 descriptor 生成 Parser 元数据，不能使用当前 Parser 运行时默认值。
 
-- [ ] **Step 6：运行测试**
+- [x] **Step 6：运行测试**
 
 Run:
 
@@ -1458,7 +1458,7 @@ npm test -- packages/compiler/src/views/load-views.test.ts packages/compiler/src
 
 Expected: PASS。
 
-- [ ] **Step 7：提交**
+- [x] **Step 7：提交**
 
 ```text
 git add packages/compiler/src/publication/authority-inventory* packages/compiler/src/publication/source-manifest*
@@ -1484,7 +1484,7 @@ git commit -m "feat(compiler): bind publication to immutable source inventories"
 - Modify: `parser/tests/test_book_write_lock.py`
 - Modify: `parser/tests/test_resolve_local.py`
 
-- [ ] **Step 1：写并发测试**
+- [x] **Step 1：写并发测试**
 
 覆盖：
 
@@ -1500,7 +1500,7 @@ git commit -m "feat(compiler): bind publication to immutable source inventories"
 - publish 持有全部逐书锁期间，Python analyze 与 TS lock-book 都不能取得相关书锁；
 - 不存在 PID、lease、stale directory 或 `.acquiring` 逻辑。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1510,7 +1510,7 @@ npm test -- packages/compiler/src/publication/publication-lock.test.ts packages/
 
 Expected: FAIL，尚无 workspace publication kernel lock。
 
-- [ ] **Step 3：泛化现有 kernel lock broker**
+- [x] **Step 3：泛化现有 kernel lock broker**
 
 Python broker 增加受限 `--resource publication|book` 和 `--mode shared|exclusive`；
 publication 资源路径固定为持久普通文件：
@@ -1527,7 +1527,7 @@ shared reader 不得复用现有 `_write_holder()` 去 truncate 同一个持久 
 holder 可以并存，写诊断内容会互相覆盖。V1 shared 模式不写 holder metadata，exclusive 模式才可在
 持锁后写诊断并在释放前清空。
 
-- [ ] **Step 4：实现固定锁顺序**
+- [x] **Step 4：实现固定锁顺序**
 
 不能使用预先传入 `bookKeys` 的单阶段 helper。实现：
 
@@ -1549,7 +1549,7 @@ Compiler staging、Python Resolver 和本地服务 adapter 的多文件读取入
 analyze 和 lock-book 无需增加 publication lock 的 check-then-act 预检查；它们已经参加逐书 kernel
 协议。不得让普通 writer 先取 publication 再取 book，避免相反锁顺序。
 
-- [ ] **Step 5：运行压力测试**
+- [x] **Step 5：运行压力测试**
 
 Run:
 
@@ -1560,7 +1560,7 @@ uv run --directory parser pytest -q tests/test_book_write_lock.py
 
 Expected: PASS，broker crash 后无需删除任何 lock file 即可立即重取。
 
-- [ ] **Step 6：提交**
+- [x] **Step 6：提交**
 
 ```text
 git add packages/compiler/src/publication/publication-lock* packages/compiler/src/curation/book-write-lock*
@@ -1582,7 +1582,7 @@ git commit -m "feat(compiler): serialize workspace publication"
 - Modify: `parser/books_to_kg/resolve_local.py`
 - Modify: `parser/tests/test_resolve_local.py`
 
-- [ ] **Step 1：写故障注入测试**
+- [x] **Step 1：写故障注入测试**
 
 先用注入的 FS adapter 覆盖普通异常，再由真实子进程在以下每个边界接受 SIGKILL：
 
@@ -1607,7 +1607,7 @@ COMMITTED marker 持久化前，下一次 `recoverPublication()` 必须恢复全
 另用手写 journal 覆盖恶意或损坏输入：未知 target id、绝对路径、`.git` 路径、`..`、symlink
 ancestor、特殊文件、重复目标、互为父子目标和 old/new hash 不匹配都必须阻断且不得触碰目标。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1617,7 +1617,7 @@ npm test -- packages/compiler/src/publication/transaction.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：实现 journal schema 与原子写**
+- [x] **Step 3：实现 journal schema 与原子写**
 
 ```ts
 type TransactionTarget = {
@@ -1643,7 +1643,7 @@ journal 不保存可执行绝对路径；recovery 从 allowlisted target id + �
 `active | cleanup_intent | cleanup_complete`；ACTIVE、journal、COMMITTED、CLEANUP_COMPLETE 都用
 temp + file fsync + rename + parent fsync 写入。
 
-- [ ] **Step 4：实现 promote 与逆序 rollback**
+- [x] **Step 4：实现 promote 与逆序 rollback**
 
 目录和文件统一使用 rename。目标不存在时记录 `destinationExisted=false`。recovery 通过 intent、
 磁盘位置和 old/new hash 识别 rename 后 journal 尚未更新的“磁盘领先”状态。rollback：
@@ -1653,7 +1653,7 @@ temp + file fsync + rename + parent fsync 写入。
 - 原目标不存在则保持不存在；
 - 每恢复一步更新 journal。
 
-- [ ] **Step 5：实现启动恢复**
+- [x] **Step 5：实现启动恢复**
 
 `recoverPublication(workspaceRoot)` 在每次 publish 获取锁后首先运行：
 
@@ -1666,7 +1666,7 @@ temp + file fsync + rename + parent fsync 写入。
 - journal 无法解析 → 阻断并打印 journal path，不猜；
 - 路径或 hash 无法唯一判断 → 阻断，不能删除证据。
 
-- [ ] **Step 6：给 `writeAll()` 加边界守卫**
+- [x] **Step 6：给 `writeAll()` 加边界守卫**
 
 测试明确 `writeAll()` 仍只管理 staging 根，且正式 `compile staging --staging` 只接受
 `.work/staging/<semantic-name>`：拒绝绝对路径、`.`、`dist`、`..` 和 symlink ancestor。D3
@@ -1676,7 +1676,7 @@ transaction 不调用它发布；注释不宣称跨根原子。
 Resolver 和后续本地服务读取必须使用 Task 10 的 shared publication lock 覆盖整个多文件读取。
 若诊断发现 ACTIVE，返回结构化 `publication_in_progress`，但不能用一次性检查替代持锁。
 
-- [ ] **Step 7：运行测试**
+- [x] **Step 7：运行测试**
 
 Run:
 
@@ -1687,7 +1687,7 @@ uv run --directory parser pytest -q tests/test_resolve_local.py
 
 Expected: PASS。
 
-- [ ] **Step 8：提交**
+- [x] **Step 8：提交**
 
 ```text
 git add packages/compiler/src/publication/transaction* packages/compiler/src/write-outputs* parser/books_to_kg/resolve_local.py parser/tests/test_resolve_local.py
@@ -1707,7 +1707,7 @@ git commit -m "feat(compiler): publish with rollback and crash recovery"
 - Create: `packages/compiler/src/validate-outputs.test.ts`
 - Modify: `packages/compiler/src/emit-dist-index.ts`
 
-- [ ] **Step 1：写完整 candidate 测试**
+- [x] **Step 1：写完整 candidate 测试**
 
 以 publication fixture 断言候选包含：
 
@@ -1726,7 +1726,7 @@ build-report.json
 `identity-next` 不进入最终 `dist`；Agent Skill 与 dist mirror manifest hash 相同；正常候选
 `hasSkill=true`。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1736,7 +1736,7 @@ npm test -- packages/compiler/src/publication/build-candidate.test.ts
 
 Expected: FAIL。
 
-- [ ] **Step 3：抽取 D1/D2 共享 builder**
+- [x] **Step 3：抽取 D1/D2 共享 builder**
 
 把 `compile/cli.ts` 中逐 Collection 的构造提取为：
 
@@ -1746,7 +1746,7 @@ export async function buildCollectionRuntime(input: CompileInput): Promise<Colle
 
 `staging` 和 `publish` 共用它；不得复制 `buildDistData → buildCanvas` 链。
 
-- [ ] **Step 4：按隔离决策构建候选**
+- [x] **Step 4：按隔离决策构建候选**
 
 顺序固定：
 
@@ -1774,18 +1774,18 @@ parse original from immutable inventory
 durable-tree sealing。scan report 合并 candidate tree 与 Task 7 的 curation authority scan，不能只
 扫描 `.work/releases/.../candidate`。
 
-- [ ] **Step 5：生成 build report**
+- [x] **Step 5：生成 build report**
 
 `generatedAt` 通过注入 `clock()` 获取；versions 通过注入 `runtimeVersions()` 获取，测试不依赖本机值。
 output manifest hash 覆盖 portable、本地来源、Skill、CollectionSkillManifest、完整
 PublicationSourceManifest 与 identity candidate，但不覆盖 `build-report.json` 自己，避免自引用循环。
 
-- [ ] **Step 6：扩展 `validateOutputs()`**
+- [x] **Step 6：扩展 `validateOutputs()`**
 
 增加 Skill reference、artifact manifest、scan report、build report、source manifest 和 degraded
 runtime 校验。不能把 `unknown` 直接写盘后再指望 scanner 发现。
 
-- [ ] **Step 7：运行测试**
+- [x] **Step 7：运行测试**
 
 Run:
 
@@ -1796,7 +1796,7 @@ npm run typecheck
 
 Expected: PASS。
 
-- [ ] **Step 8：提交**
+- [x] **Step 8：提交**
 
 ```text
 git add packages/compiler/src
@@ -1820,7 +1820,7 @@ git commit -m "feat(compiler): assemble validated publication candidates"
 - Modify: `packages/compiler/package.json`
 - Modify: `docs/product/gate-1-negotiation-demo.md`
 
-- [ ] **Step 1：写 CLI E2E 失败测试**
+- [x] **Step 1：写 CLI E2E 失败测试**
 
 命令合同：
 
@@ -1849,7 +1849,7 @@ npm run compile --workspace @bkg/compiler -- publish \
   `files[].modifiedAt` 与 build-report 的 `generatedAt` 可以变化，确定性比较规范化这些观测字段后
   其余字段一致。
 
-- [ ] **Step 2：运行并确认失败**
+- [x] **Step 2：运行并确认失败**
 
 Run:
 
@@ -1859,7 +1859,7 @@ npm test -- packages/compiler/src/compile/cli.test.ts
 
 Expected: FAIL，未知命令 `publish`。
 
-- [ ] **Step 3：实现 publish 编排**
+- [x] **Step 3：实现 publish 编排**
 
 ```ts
 case "publish":
@@ -1888,7 +1888,7 @@ case "publish":
 
 错误输出不得包含原文 quote，只输出 sourceKey/object key/rule id/path。
 
-- [ ] **Step 4：实现 drift-aware Gate 1 binding**
+- [x] **Step 4：实现 drift-aware Gate 1 binding**
 
 Gate 1 Schema 增加 `gate1SemanticFingerprint`，并为 curate CLI 增加输出/刷新该 fingerprint 的
 确定性命令。新增明确 adapter：
@@ -1931,7 +1931,7 @@ Expected: `passed=true`，attempt 编号不变，不创建新的 semantic-attemp
 同步更新 `docs/product/gate-1-negotiation-demo.md` 中的完整 fingerprint、semantic fingerprint 和
 刷新原因，但不改写已经确认的关系语义结论。
 
-- [ ] **Step 5：identity candidate 映射到权威路径**
+- [x] **Step 5：identity candidate 映射到权威路径**
 
 ```text
 candidate identity/books/advantage/identity.lock.json
@@ -1946,14 +1946,14 @@ candidate source-manifests/<collectionId>/source-manifest.json
 
 只有 transaction commit 能写这些路径；`build-candidate` 和 scanner 无权直接写 curation。
 
-- [ ] **Step 6：实现 dry-run preview 生命周期**
+- [x] **Step 6：实现 dry-run preview 生命周期**
 
 dry-run preview 固定写入 `.work/releases/dry-run/<inventoryHash>/preview/`，只包含可携带 Skill 和
 canonical scan/build summary，不复制 `local-sources`。相同 inventory 覆盖同一 preview，未知旧
 preview 文件通过整树替换清除。完整 candidate 只用于校验，必须在 `finally` 删除；即使扫描或
 preview 写入失败，也不能残留正文。CLI 返回前明确打印 preview 路径。
 
-- [ ] **Step 7：增加根脚本**
+- [x] **Step 7：增加根脚本**
 
 保持用户命令 fish-compatible：
 
@@ -1963,7 +1963,7 @@ preview 写入失败，也不能残留正文。CLI 返回前明确打印 preview
 
 不使用 shell 变量、activation 或 Bash heredoc。
 
-- [ ] **Step 8：运行 CLI 回归**
+- [x] **Step 8：运行 CLI 回归**
 
 Run:
 
@@ -1975,7 +1975,7 @@ npm run lint
 
 Expected: PASS。
 
-- [ ] **Step 9：提交**
+- [x] **Step 9：提交**
 
 ```text
 git add package.json packages/compiler packages/schema docs/product/gate-1-negotiation-demo.md
@@ -1990,7 +1990,7 @@ git commit -m "feat(compiler): publish collections through a guarded transaction
 - Create: `packages/compiler/src/publication/gate-2c.test.ts`
 - Create: `docs/product/gate-2c-safe-publication.md`
 
-- [ ] **Step 1：写 Gate 2c fixture acceptance test**
+- [x] **Step 1：写 Gate 2c fixture acceptance test**
 
 单个测试文件覆盖三条独立 workspace：
 
@@ -2011,7 +2011,7 @@ publication SourceManifest bytes
 build-report status
 ```
 
-- [ ] **Step 2：运行 fixture Gate 2c**
+- [x] **Step 2：运行 fixture Gate 2c**
 
 Run:
 
@@ -2021,7 +2021,7 @@ npm test -- packages/compiler/src/publication/gate-2c.test.ts
 
 Expected: PASS。
 
-- [ ] **Step 3：使用 Task 13 已实现的 strict dry-run**
+- [x] **Step 3：使用 Task 13 已实现的 strict dry-run**
 
 完成 load/build/gates/scans，输出 preview/report，不执行 transaction、不推进 identity。运行：
 
@@ -2041,7 +2041,7 @@ blocking findings: 0
 publication: skipped (dry-run)
 ```
 
-- [ ] **Step 4：人工检查正式 Skill 内容**
+- [x] **Step 4：人工检查正式 Skill 内容**
 
 检查以下文件，不修改生成物：
 
@@ -2065,7 +2065,7 @@ preview 是限长、已扫描的本地诊断副本，不包含 `local-sources` �
 inventoryHash 整树替换，不残留旧文件。命令成功和故障注入失败后都断言
 `.work/releases/dry-run/<inventoryHash>/candidate/` 不存在，只有 preview 可以保留。
 
-- [ ] **Step 5：执行正式发布**
+- [x] **Step 5：执行正式发布**
 
 Run:
 
@@ -2076,7 +2076,7 @@ npm run compile -- publish \
 
 Expected: `published`，Gate 2c 摘要全部通过。
 
-- [ ] **Step 6：验证正式产物**
+- [x] **Step 6：验证正式产物**
 
 Run:
 
@@ -2099,7 +2099,7 @@ Expected:
 - `dist/` 无 `.epub`、`full-text.md`、`paragraphs.jsonl`；
 - `build-report.json` 存在且不在 `dist/`。
 
-- [ ] **Step 7：写 Gate 2c 报告**
+- [x] **Step 7：写 Gate 2c 报告**
 
 `docs/product/gate-2c-safe-publication.md` 记录：
 
@@ -2114,7 +2114,7 @@ Expected:
 - `dist` 原文扫描结果；
 - 不记录原文 quote。
 
-- [ ] **Step 8：提交可携带权威产物与报告**
+- [x] **Step 8：提交可携带权威产物与报告**
 
 ```text
 git add packages/compiler/src/publication/gate-2c.test.ts docs/product/gate-2c-safe-publication.md
@@ -2137,7 +2137,7 @@ git commit -m "test: verify safe publication gate"
 - Modify: `docs/product/copyright-and-source-boundaries.md`
 - Modify: `docs/plans/2026-07-31-p0-d3-skill-export-and-safe-publication.md`
 
-- [ ] **Step 1：运行完整 TypeScript 回归**
+- [x] **Step 1：运行完整 TypeScript 回归**
 
 Run:
 
@@ -2150,7 +2150,7 @@ npm run build
 
 Expected: 全部 PASS。
 
-- [ ] **Step 2：运行 Parser 回归**
+- [x] **Step 2：运行 Parser 回归**
 
 Run:
 
@@ -2161,7 +2161,7 @@ uv run --directory parser ruff check .
 
 Expected: 299+ tests PASS，Ruff clean。
 
-- [ ] **Step 3：验证确定性**
+- [x] **Step 3：验证确定性**
 
 在两个空临时 workspace 分别执行同一 fixture dry-run，去掉 build report 后递归比较：
 
@@ -2179,7 +2179,7 @@ Expected: portable、Skill、identity 和 scan report byte-identical；SourceMan
 删除，因此该比较由注入的 in-memory candidate manifest 或测试 hook 完成，不能依赖命令结束后读取
 已经不存在的目录。
 
-- [ ] **Step 4：验证版权和仓库边界**
+- [x] **Step 4：验证版权和仓库边界**
 
 Run:
 
@@ -2197,7 +2197,7 @@ Expected:
 - Task 14 已明确 stage 并提交这些 identity ledgers，不能只在此处观察到它们；
 - 当前 `ValidatedTarget.relativePath` 是可携带 Skill，可按项目策略提交，但提交前必须再次扫描。
 
-- [ ] **Step 5：只同步已落地的产品合同**
+- [x] **Step 5：只同步已落地的产品合同**
 
 在 `product-spec.md` 明确：
 
@@ -2220,12 +2220,12 @@ curation、Agent Skill 与浏览镜像、build report 不属于可携带产物�
 
 不把实现类名、测试路径或 temporary transaction id 写入产品规格。
 
-- [ ] **Step 6：检查计划执行完整性**
+- [x] **Step 6：检查计划执行完整性**
 
 逐项确认 Task 1–15 checkbox、Gate 2c 报告、MIT attribution、测试数和实际提交一致。删除执行过程中
 产生的临时 debug 文件，但不删除 `.work/releases` 中用于恢复的 active journal。
 
-- [ ] **Step 7：提交文档同步**
+- [x] **Step 7：提交文档同步**
 
 ```text
 git add docs/product docs/plans/2026-07-31-p0-d3-skill-export-and-safe-publication.md

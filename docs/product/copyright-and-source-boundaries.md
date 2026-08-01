@@ -499,8 +499,8 @@ anchorId。
   识别的 `quote` 字段和 Compiler 明确生成的不可信引用块使用 quoted 策略，Skill 和 curation 的
   其它字段一律按生成内容或可执行指导扫描；
 - 执行 Git 预检；
-- 通过后执行带 journal、backup 和 recovery 的发布事务；V1 保证券命令完成或 recovery 后多根一致，
-  不承诺多个独立根目录对无锁读者具有同一瞬时可见性。
+- 通过后执行带 journal、backup 和 recovery 的发布事务；内部命令为 `compile publish`，V1 保证
+  该命令完成或 recovery 后多根一致，不承诺多个独立根目录对无锁读者具有同一瞬时可见性。
 - 发布成功后写入本地 `build-report.json`，记录 `generatedAt`、`publicationFingerprint`、
   输入与输出 hash、引文预算结果、安全扫描结果、degraded/发布状态，以及 Node、ICU 和
   Compiler 版本。该文件不进入 `dist/`，不属于确定性可携带产物，也不参与逐字节一致性比较。
