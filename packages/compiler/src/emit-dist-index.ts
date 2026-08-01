@@ -6,19 +6,21 @@ export type DistIndexEntry = {
   readonly input: CompileInput;
   readonly data: DistData;
   readonly presentationCount?: number;
+  /** True only once a Skill candidate has passed every publication check (Decision 2). */
+  readonly hasSkill?: boolean;
 };
 
-/** D2 传入展示数量；未传时兼容没有视图的最小 fixture。D3 生成真实 Skill 后再更新 hasSkill。 */
+/** D2 传入展示数量；未传时兼容没有视图的最小 fixture。 */
 export function buildDistIndex(entries: readonly DistIndexEntry[]): DistIndex {
   const collections = entries
-    .map(({ input, data, presentationCount = 0 }) => ({
+    .map(({ input, data, presentationCount = 0, hasSkill = false }) => ({
       collectionId: input.collection.id,
       routeKey: input.routeKey,
       name: data.collection.name,
       bookCount: data.books.length,
       presentationCount,
       crossBookEdgeCount: data.edges.filter((edge) => edge.crossBook).length,
-      hasSkill: false,
+      hasSkill,
     }))
     .sort((left, right) =>
       left.routeKey < right.routeKey ? -1 : left.routeKey > right.routeKey ? 1 : 0,

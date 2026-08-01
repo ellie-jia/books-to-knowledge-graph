@@ -7,27 +7,17 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import { curationToCompileInput, fixtureToCompileInput, type CompileInput } from "../compile-input.js";
 import { loadCuration } from "../curation/load-curation.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
-import { buildBookRuntimes } from "../emit-book-runtime.js";
-import { buildDistData } from "../emit-dist-data.js";
 import { buildDistIndex } from "../emit-dist-index.js";
-import { buildLocalSources } from "../emit-local-sources.js";
-import { buildCollectionSkill } from "../emit-dist-skills.js";
-import { buildOverview } from "../emit-overview.js";
 import {
   buildIdentityCandidates,
   loadAuthoritativeIdentity,
 } from "../identity-ledger.js";
 import { loadFixture } from "../load-fixture.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
+import { buildCollectionRuntime } from "../publication/build-candidate.js";
 import { withPublicationReadLock } from "../publication/publication-lock.js";
-import {
-  assertPortablePublication,
-  registerSkillExcerptUsage,
-} from "../publication/portable-budget.js";
+import { assertPortablePublication } from "../publication/portable-budget.js";
 import { validateOutputs } from "../validate-outputs.js";
-import { buildCanvas } from "../views/emit-canvas.js";
-import { buildMethodChains } from "../views/emit-method-chain.js";
-import { buildViewIndex, presentationKeys } from "../views/emit-view-index.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import { assertCurrentGate1Passed } from "./gate-1-binding.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
@@ -160,46 +150,24 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
         await deps.assertGate1Passed(workspaceRoot, loadedInput.formalCuration);
       }
 
-      const localSources = buildLocalSources(input);
-      const localSourceFingerprints = Object.fromEntries(
-        localSources.books.map((book) => [book.bookKey, book.fingerprint]),
-      );
-      const initialData = buildDistData(input, { localSourceFingerprints });
-      const bookRuntimes = await buildBookRuntimes(input, initialData);
-      const canvas = await buildCanvas(input, initialData);
-      const methodChains = buildMethodChains(input, initialData);
-      const viewIndex = buildViewIndex(input, canvas, methodChains);
-      const keys = presentationKeys(canvas, methodChains);
-      const overview = buildOverview(input, initialData, keys);
-      const skill = buildCollectionSkill({
-        input,
-        data: initialData,
-        books: bookRuntimes,
-        canvas,
-        methodChains,
-        viewIndex,
-      });
-      const data = {
-        ...initialData,
-        excerptRegistry: registerSkillExcerptUsage(
-          initialData.excerptRegistry,
-          skill,
-          input.collection.id,
-          input.routeKey,
-        ),
-      };
+      const runtime = await buildCollectionRuntime(input);
       const authoritativeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
-      const identityCandidates = buildIdentityCandidates(input, data, authoritativeIdentity, keys);
+      const identityCandidates = buildIdentityCandidates(
+        input,
+        runtime.data,
+        authoritativeIdentity,
+        runtime.presentationKeys,
+      );
       builds.push({
         input,
-        localSources,
-        data,
-        bookRuntimes,
-        canvas,
-        methodChains,
-        viewIndex,
-        overview,
-        skill,
+        localSources: runtime.localSources,
+        data: runtime.data,
+        bookRuntimes: runtime.bookRuntimes,
+        canvas: runtime.canvas,
+        methodChains: runtime.methodChains,
+        viewIndex: runtime.viewIndex,
+        overview: runtime.overview,
+        skill: runtime.skill,
         identityCandidates,
       });
     }

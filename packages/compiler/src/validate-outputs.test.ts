@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import { fixtureToCompileInput, type CompileInput } from "./compile-input.js";
+import { buildBookRuntimes } from "./emit-book-runtime.js";
+import { buildDistData } from "./emit-dist-data.js";
+import { buildDistIndex } from "./emit-dist-index.js";
+import { buildLocalSources } from "./emit-local-sources.js";
+import { buildOverview } from "./emit-overview.js";
+import { buildIdentityCandidates } from "./identity-ledger.js";
+import { loadFixture } from "./load-fixture.js";
+import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
+import { buildCollectionSkill, type SkillBuild } from "./skill/build-skill.js";
+import { validateOutputs } from "./validate-outputs.js";
+import { buildCanvas } from "./views/emit-canvas.js";
+import { buildMethodChains } from "./views/emit-method-chain.js";
+import { buildViewIndex, presentationKeys } from "./views/emit-view-index.js";
+
+const FIXTURE = "fixtures/ui/publication";
+
+async function buildFullPipeline() {
+  const input: CompileInput = { ...fixtureToCompileInput(await loadFixture(FIXTURE)), isolatedSourceRefs: [] };
+  const data = buildDistData(input, {
+    localSourceFingerprints: localSourceFingerprintsFor(input),
+    portableExcerptPolicy: { portableQuoteMaxRatioPerBook: 1 },
+  });
+  const localSources = buildLocalSources(input);
+  const bookRuntimes = await buildBookRuntimes(input, data);
+  const canvas = await buildCanvas(input, data);
+  const methodChains = buildMethodChains(input, data);
+  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const keys = presentationKeys(canvas, methodChains);
+  const overview = buildOverview(input, data, keys);
+  const skill = buildCollectionSkill({ input, data, books: bookRuntimes, canvas, methodChains, viewIndex });
+  const distIndex = buildDistIndex([
+    { input, data, presentationCount: canvas.presets.length + methodChains.length, hasSkill: true },
+  ]);
+  const identityCandidates = buildIdentityCandidates(input, data, {}, keys);
+  return { input, data, localSources, bookRuntimes, canvas, methodChains, viewIndex, overview, skill, distIndex, identityCandidates };
+}
+
+describe("validateOutputs (existing 9-argument contract)", () => {
+  it("passes for a valid pipeline without publicationExtras", async () => {
+    const p = await buildFullPipeline();
+    expect(() =>
+      validateOutputs(p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex),
+    ).not.toThrow();
+  });
+});
+
+describe("validateOutputs publicationExtras", () => {
+  it("accepts a valid Skill build: manifest, CollectionSkillManifest, and reference index", async () => {
+    const p = await buildFullPipeline();
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { skill: p.skill },
+      ),
+    ).not.toThrow();
+  });
+
+  it("rejects a Skill whose CollectionSkillManifest.moduleKeys drifted from its actual module files", async () => {
+    const p = await buildFullPipeline();
+    const tampered: SkillBuild = {
+      ...p.skill,
+      collectionSkillManifest: { ...p.skill.collectionSkillManifest, moduleKeys: [...p.skill.collectionSkillManifest.moduleKeys, "phantom-module"] },
+    };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { skill: tampered },
+      ),
+    ).toThrow(/moduleKeys/);
+  });
+
+  it("rejects a Skill artifact manifest that fails its own schema", async () => {
+    const p = await buildFullPipeline();
+    const tampered: SkillBuild = { ...p.skill, manifest: { ...p.skill.manifest, manifestHash: "not-a-hash" as never } };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { skill: tampered },
+      ),
+    ).toThrow();
+  });
+
+  it("accepts a schema-valid scan report and rejects a malformed one", async () => {
+    const p = await buildFullPipeline();
+    const validReport = { rulesVersion: "scan-rules-1", blockingFindingCount: 0, findingCount: 0, findings: [] };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { scanReport: validReport },
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { scanReport: { ...validReport, blockingFindingCount: 1 } }, // findings array says 0 blocking
+      ),
+    ).toThrow();
+  });
+
+  it("accepts a schema-valid build report and rejects a malformed one", async () => {
+    const p = await buildFullPipeline();
+    const validReport = {
+      schemaVersion: 1,
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      status: "published",
+      publicationFingerprint: "pub_aaaaaaaaaaaa",
+      inputSnapshotHash: `sha256:${"1".repeat(64)}`,
+      outputManifestHash: `sha256:${"2".repeat(64)}`,
+      collections: [],
+      excerptBudget: { bookCount: 0, usedGraphemes: 0, maxGraphemes: 0 },
+      securityScan: { rulesVersion: "scan-rules-1", blockingFindingCount: 0, findingCount: 0, findings: [] },
+      versions: { node: "20.0.0", icu: "77.1", compiler: "1.2.0" },
+    };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { buildReport: validReport },
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { buildReport: { ...validReport, status: "published", securityScan: { ...validReport.securityScan, blockingFindingCount: 1 } } },
+      ),
+    ).toThrow();
+  });
+
+  it("accepts a schema-valid source manifest and rejects a malformed one", async () => {
+    const p = await buildFullPipeline();
+    const validManifest = {
+      collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+      sourceInputs: ["data/books/a.epub"],
+      parserVersion: "1.1.0",
+      parserConfigHash: "cfg_7af56bd1b73b",
+      parserFingerprint: "parser_35b539008452",
+      anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
+      scannedAt: "2026-01-01T00:00:00.000Z",
+      files: [
+        {
+          sourceKey: "book-a",
+          relativePath: "data/books/a.epub",
+          format: "epub",
+          size: 10,
+          modifiedAt: "2026-01-01T00:00:00.000Z",
+          sha256: `sha256:${"1".repeat(64)}`,
+          bookKey: "book-a",
+          sourceGranularity: "paragraph",
+          traceabilityStatus: "ready",
+        },
+      ],
+    };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { sourceManifest: validManifest },
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { sourceManifest: { ...validManifest, files: [] } }, // files requires min(1)
+      ),
+    ).toThrow();
+  });
+
+  it("ignores keys that were not supplied in publicationExtras", async () => {
+    const p = await buildFullPipeline();
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        {},
+      ),
+    ).not.toThrow();
+  });
+});

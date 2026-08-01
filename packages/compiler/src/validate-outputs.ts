@@ -1,8 +1,12 @@
 import {
+  artifactManifestSchema,
+  artifactScanReportSchema,
   bookRuntimeSchema,
   bookSchema,
+  buildReportSchema,
   collectionOverviewSchema,
   collectionSchema,
+  collectionSkillManifestSchema,
   distIndexSchema,
   identityLockSchema,
   knowledgeEdgeSchema,
@@ -12,6 +16,8 @@ import {
   localSourceChapterSchema,
   localSourceRootIndexSchema,
   portableExcerptRegistrySchema,
+  publicationSourceManifestSchema,
+  skillReferenceIndexSchema,
   sourceSpanSchema,
   methodChainRuntimeSchema,
   viewIndexSchema,
@@ -23,6 +29,19 @@ import {
 import type { DistData } from "./emit-dist-data.js";
 import type { LocalSources } from "./emit-local-sources.js";
 import type { IdentityCandidates } from "./identity-ledger.js";
+import type { SkillBuild } from "./skill/build-skill.js";
+
+/**
+ * Optional publish-only payload: `compile staging` never has these (no Skill scan, no build
+ * report yet), so they stay a separate bag rather than widening the required parameter list every
+ * existing caller must pass.
+ */
+export type PublicationValidationExtras = {
+  readonly skill?: SkillBuild;
+  readonly scanReport?: unknown;
+  readonly buildReport?: unknown;
+  readonly sourceManifest?: unknown;
+};
 
 /**
  * 写盘前用运行时 Schema 复校一次。
@@ -46,6 +65,7 @@ export function validateOutputs(
   canvas?: KnowledgePresentation,
   methodChains: readonly MethodChainRuntime[] = [],
   viewIndex?: ViewIndex,
+  publicationExtras?: PublicationValidationExtras,
 ): void {
   collectionSchema.parse(data.collection);
   for (const book of data.books) bookSchema.parse(book);
@@ -66,4 +86,26 @@ export function validateOutputs(
     localSourceBookIndexSchema.parse(book.index);
     for (const chapter of book.chapters) localSourceChapterSchema.parse(chapter.shard);
   }
+
+  if (publicationExtras?.skill) {
+    const skill = publicationExtras.skill;
+    artifactManifestSchema.parse(skill.manifest);
+    collectionSkillManifestSchema.parse(skill.collectionSkillManifest);
+    skillReferenceIndexSchema.parse(skill.referenceIndex);
+    // moduleKeys must exactly match the module files the renderer actually produced — a stale
+    // manifest key (or a missing one) would silently break the Skill's own module index.
+    const moduleFileKeys = skill.files
+      .filter((file) => file.path.startsWith("modules/") && file.path.endsWith(".md"))
+      .map((file) => file.path.slice("modules/".length, -".md".length))
+      .sort();
+    const manifestModuleKeys = [...skill.collectionSkillManifest.moduleKeys].sort();
+    if (JSON.stringify(moduleFileKeys) !== JSON.stringify(manifestModuleKeys)) {
+      throw new Error(
+        `CollectionSkillManifest.moduleKeys 与实际 module 文件不一致：manifest=[${manifestModuleKeys.join(",")}] files=[${moduleFileKeys.join(",")}]`,
+      );
+    }
+  }
+  if (publicationExtras?.scanReport) artifactScanReportSchema.parse(publicationExtras.scanReport);
+  if (publicationExtras?.buildReport) buildReportSchema.parse(publicationExtras.buildReport);
+  if (publicationExtras?.sourceManifest) publicationSourceManifestSchema.parse(publicationExtras.sourceManifest);
 }
