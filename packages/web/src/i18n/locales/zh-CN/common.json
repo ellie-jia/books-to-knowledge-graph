@@ -26,5 +26,23 @@
     "skillAvailable": "已生成 Collection Skill",
     "skillUnavailable": "暂无 Collection Skill",
     "bookSeparator": "、"
+  },
+  "collection": {
+    "sourceChanged_one": "{{count}} 个知识点因原文来源变化暂时不可用，正在等待重新核对。",
+    "sourceChanged_other": "{{count}} 个知识点因原文来源变化暂时不可用，正在等待重新核对。"
+  },
+  "collectionOverview": {
+    "booksHeading": "这个书单包含什么",
+    "themeCoverageHeading": "主题覆盖",
+    "connectionsHeading": "书间关联",
+    "bookNodeCount_one": "{{count}} 个核心知识点",
+    "bookNodeCount_other": "{{count}} 个核心知识点",
+    "viewBookMap": "查看单书地图",
+    "noReliableConnections": "暂无可靠的书间关联。",
+    "connectionsAwaitingDirectory_one": "共 {{count}} 个来源可追溯关联，完整列表由 P0-E2 提供连接目录。",
+    "connectionsAwaitingDirectory_other": "共 {{count}} 个来源可追溯关联，完整列表由 P0-E2 提供连接目录。"
+  },
+  "themeCoverage": {
+    "barAccessibleName": "第 {{bookIndex}} 本书在《{{theme}}》主题下有 {{count}} 个知识点"
   }
 }

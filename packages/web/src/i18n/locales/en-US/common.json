@@ -26,5 +26,23 @@
     "skillAvailable": "Collection Skill available",
     "skillUnavailable": "No Collection Skill yet",
     "bookSeparator": ", "
+  },
+  "collection": {
+    "sourceChanged_one": "{{count}} knowledge item is temporarily unavailable because its source changed and is awaiting review.",
+    "sourceChanged_other": "{{count}} knowledge items are temporarily unavailable because their sources changed and are awaiting review."
+  },
+  "collectionOverview": {
+    "booksHeading": "What's in this collection",
+    "themeCoverageHeading": "Theme coverage",
+    "connectionsHeading": "Connections between books",
+    "bookNodeCount_one": "{{count}} core knowledge item",
+    "bookNodeCount_other": "{{count}} core knowledge items",
+    "viewBookMap": "View book map",
+    "noReliableConnections": "No reliable connections between books yet.",
+    "connectionsAwaitingDirectory_one": "{{count}} traceable connection in total; the full directory ships in P0-E2.",
+    "connectionsAwaitingDirectory_other": "{{count}} traceable connections in total; the full directory ships in P0-E2."
+  },
+  "themeCoverage": {
+    "barAccessibleName": "Book {{bookIndex}} has {{count}} knowledge items under the theme \"{{theme}}\""
   }
 }

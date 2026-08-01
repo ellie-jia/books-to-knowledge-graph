@@ -12,5 +12,6 @@
   "supports": "Supports",
   "diverges": "Diverges",
   "contradicts": "Contradicts",
-  "partialOverlap": "Partial overlap"
+  "partialOverlap": "Partial overlap",
+  "connectionMeta": "Relation: {{relation}} · {{bookA}} × {{bookB}}"
 }

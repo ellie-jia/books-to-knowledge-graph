@@ -215,6 +215,119 @@ main {
   margin: 0 0 var(--space-3);
 }
 
+/* Collection overview (product-spec.md §6.2) */
+
+.book-summary-list,
+.connection-summary-list {
+  list-style: none;
+  margin: var(--space-3) 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.book-summary-card {
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--green-mid);
+  border-radius: var(--radius-card);
+}
+
+.book-summary-card h3 {
+  margin: 0 0 var(--space-2);
+}
+
+.connection-summary-card {
+  padding: var(--space-4);
+  background: var(--surface-soft);
+  border-radius: var(--radius-card);
+}
+
+.connection-summary-meta {
+  color: var(--text-muted);
+}
+
+@media (min-width: 48rem) {
+  .book-summary-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .book-summary-list > .book-summary-card-item {
+    flex: 1 1 16rem;
+  }
+}
+
+.theme-coverage-list {
+  list-style: none;
+  margin: var(--space-3) 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.theme-coverage-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.theme-coverage-title {
+  font-weight: 600;
+}
+
+.theme-coverage-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.theme-coverage-bar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.book-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--text);
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.theme-coverage-bar-track {
+  flex: 1 1 auto;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--green-line);
+  overflow: hidden;
+}
+
+.theme-coverage-bar-fill {
+  height: 100%;
+  background: var(--green-strong);
+  border-radius: 999px;
+}
+
+.theme-coverage-count {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  min-width: 1.5rem;
+  text-align: right;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

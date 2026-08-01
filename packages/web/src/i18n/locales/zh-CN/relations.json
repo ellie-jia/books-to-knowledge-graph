@@ -12,5 +12,6 @@
   "supports": "提供佐证",
   "diverges": "观点分歧",
   "contradicts": "相互矛盾",
-  "partialOverlap": "部分交叉"
+  "partialOverlap": "部分交叉",
+  "connectionMeta": "关系：{{relation}} · {{bookA}} × {{bookB}}"
 }
