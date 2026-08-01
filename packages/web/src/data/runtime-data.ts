@@ -7,9 +7,15 @@ import { z } from "zod";
 import { bookRuntimeSchema, type BookRuntime } from "@bkg/schema/src/book-runtime.js";
 import { collectionOverviewSchema, type CollectionOverview } from "@bkg/schema/src/collection-overview.js";
 import { knowledgeEdgeSchema, knowledgeNodeSchema, type KnowledgeEdge, type KnowledgeNode } from "@bkg/schema/src/knowledge.js";
+import {
+  localSourceBookIndexSchema,
+  localSourceRootIndexSchema,
+  type LocalSourceBookIndex,
+  type LocalSourceRootIndex,
+} from "@bkg/schema/src/local-source.js";
 import { collectionSchema, distIndexSchema, type Collection, type DistIndex } from "@bkg/schema/src/runtime.js";
 import { sourceSpanSchema, type SourceSpan } from "@bkg/schema/src/source.js";
-import { DIST_DATA_BASE } from "../data-paths.js";
+import { DIST_DATA_BASE, LOCAL_SOURCES_BASE } from "../data-paths.js";
 import { fetchJson } from "./fetch-json.js";
 
 const knowledgeNodesSchema = z.array(knowledgeNodeSchema);
@@ -46,4 +52,16 @@ export function loadSources(routeKey: string, signal?: AbortSignal): Promise<rea
 
 export function loadOverview(routeKey: string, signal?: AbortSignal): Promise<CollectionOverview> {
   return fetchJson(`${collectionDir(routeKey)}/views/overview.json`, collectionOverviewSchema, signal);
+}
+
+export function loadLocalSourceRootIndex(signal?: AbortSignal): Promise<LocalSourceRootIndex> {
+  return fetchJson(`${LOCAL_SOURCES_BASE}/index.json`, localSourceRootIndexSchema, signal);
+}
+
+export function loadLocalSourceBookIndex(bookKey: string, signal?: AbortSignal): Promise<LocalSourceBookIndex> {
+  return fetchJson(
+    `${LOCAL_SOURCES_BASE}/books/${encodeURIComponent(bookKey)}/index.json`,
+    localSourceBookIndexSchema,
+    signal,
+  );
 }

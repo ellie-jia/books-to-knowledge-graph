@@ -23,7 +23,28 @@ export const localSourceBookIndexSchema = z
       )
       .default([]),
   })
-  .strict();
+  .strict()
+  .superRefine((index, ctx) => {
+    const seen = new Set<string>();
+    index.chapters.forEach((chapter, position) => {
+      const expectedPath = `chapters/${chapter.chapterKey}.json`;
+      if (chapter.path !== expectedPath) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `path 必须等于 ${expectedPath}`,
+          path: ["chapters", position, "path"],
+        });
+      }
+      if (seen.has(chapter.chapterKey)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `重复的 chapterKey：${chapter.chapterKey}`,
+          path: ["chapters", position, "chapterKey"],
+        });
+      }
+      seen.add(chapter.chapterKey);
+    });
+  });
 
 export const localSourceChapterSchema = z
   .object({
@@ -57,7 +78,29 @@ export const localSourceRootIndexSchema = z
       )
       .default([]),
   })
-  .strict();
+  .strict()
+  .superRefine((index, ctx) => {
+    const seen = new Set<string>();
+    index.books.forEach((book, position) => {
+      const expectedPath = `books/${book.bookKey}/index.json`;
+      if (book.path !== expectedPath) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `path 必须等于 ${expectedPath}`,
+          path: ["books", position, "path"],
+        });
+      }
+      if (seen.has(book.bookKey)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `重复的 bookKey：${book.bookKey}`,
+          path: ["books", position, "bookKey"],
+        });
+      }
+      seen.add(book.bookKey);
+    });
+  });
 
 export type LocalSourceBookIndex = z.infer<typeof localSourceBookIndexSchema>;
 export type LocalSourceChapter = z.infer<typeof localSourceChapterSchema>;
+export type LocalSourceRootIndex = z.infer<typeof localSourceRootIndexSchema>;
