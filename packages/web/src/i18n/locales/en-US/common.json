@@ -1,1 +1,14 @@
-{ "appName": "Books to Knowledge Graph", "open": "Open", "back": "Back" }
+{
+  "appName": "Books to Knowledge Graph",
+  "open": "Open",
+  "back": "Back",
+  "skipToContent": "Skip to main content",
+  "loading": "Loading",
+  "routeError": {
+    "notFoundTitle": "We couldn't find this page",
+    "notFoundDescription": "Check the link, or go back to the Collections list to start over.",
+    "loadFailedTitle": "Failed to load data",
+    "loadFailedDescription": "Please try again shortly; check your network connection if this keeps happening.",
+    "backToCollections": "Back to Collections"
+  }
+}

@@ -1,1 +1,14 @@
-{ "appName": "Books to Knowledge Graph", "open": "打开", "back": "返回" }
+{
+  "appName": "Books to Knowledge Graph",
+  "open": "打开",
+  "back": "返回",
+  "skipToContent": "跳到主要内容",
+  "loading": "正在加载",
+  "routeError": {
+    "notFoundTitle": "找不到这个页面",
+    "notFoundDescription": "请检查链接是否正确，或返回 Collection 列表重新开始。",
+    "loadFailedTitle": "数据加载失败",
+    "loadFailedDescription": "请稍后重试；如果问题持续出现，请检查网络连接。",
+    "backToCollections": "返回 Collections"
+  }
+}

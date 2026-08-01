@@ -1,27 +1,72 @@
 import { render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
 import { routes } from "./routes.js";
 import { DIST_DATA_BASE, LOCAL_SOURCES_BASE } from "./data-paths.js";
+import { i18nReady } from "./i18n/index.js";
+
+beforeAll(async () => {
+  await i18nReady;
+});
+
+type FakeResponse = { readonly ok: boolean; readonly status: number; readonly json: () => Promise<unknown> };
+
+function okResponse(body: unknown): FakeResponse {
+  return { ok: true, status: 200, json: () => Promise.resolve(body) };
+}
+
+function notFoundResponse(): FakeResponse {
+  return { ok: false, status: 404, json: () => Promise.reject(new Error("should not be called")) };
+}
 
 function renderAt(path: string) {
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("routes", () => {
-  it("lands on the collection list", () => {
+  it("lands on the collection list, backed by a real loader against /data/index.json", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({ schemaVersion: 1, collections: [] })),
+    );
     renderAt("/collections");
-    expect(screen.getByTestId("page-collection-list")).toBeTruthy();
+    expect(await screen.findByTestId("page-collection-list")).toBeTruthy();
+    expect(await screen.findByTestId("collection-count")).toHaveTextContent("0");
   });
 
-  it("redirects the root to the collection list", () => {
+  it("redirects the root to the collection list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({ schemaVersion: 1, collections: [] })),
+    );
     renderAt("/");
-    expect(screen.getByTestId("page-collection-list")).toBeTruthy();
+    expect(await screen.findByTestId("page-collection-list")).toBeTruthy();
   });
 
-  it("routes the canvas through the unified explore page", () => {
+  it("routes the canvas through the unified explore page (still Placeholder, no loader)", () => {
     renderAt("/collections/fixture-collection--f00001/explore/knowledge-canvas?preset=full-graph");
     expect(screen.getByTestId("page-explore")).toBeTruthy();
+  });
+
+  it("renders RouteErrorPage inside the AppShell chrome when a loader gets a 404", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => notFoundResponse()),
+    );
+    renderAt("/collections/does-not-exist--000000");
+    expect(await screen.findByRole("link", { name: "返回 Collections" })).toBeTruthy();
+    // AppShell chrome (its own nav landmark) must still be present — the error only replaced Outlet content.
+    expect(screen.getByRole("navigation")).toBeTruthy();
+  });
+
+  it("renders RouteErrorPage for a completely unmatched path, still inside AppShell", () => {
+    renderAt("/this-path-does-not-exist");
+    expect(screen.getByRole("link", { name: "返回 Collections" })).toBeTruthy();
+    expect(screen.getByRole("navigation")).toBeTruthy();
   });
 
   it("exposes every spec route", () => {

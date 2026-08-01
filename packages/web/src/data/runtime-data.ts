@@ -1,20 +1,14 @@
 import { z } from "zod";
-import {
-  bookRuntimeSchema,
-  collectionOverviewSchema,
-  collectionSchema,
-  distIndexSchema,
-  knowledgeEdgeSchema,
-  knowledgeNodeSchema,
-  sourceSpanSchema,
-  type BookRuntime,
-  type Collection,
-  type CollectionOverview,
-  type DistIndex,
-  type KnowledgeEdge,
-  type KnowledgeNode,
-  type SourceSpan,
-} from "@bkg/schema";
+// Imported from each schema submodule directly, not the "@bkg/schema" barrel: the barrel's
+// `export *` chain also re-exports book-package.ts, which imports node:crypto for a
+// parser-fingerprint helper the Web app never calls. Vite still tries to statically validate that
+// externalized-for-browser import, and code-splitting across the four lazy E1 routes was enough to
+// defeat Rollup's cross-chunk tree-shaking of that dead import, hard-failing `vite build`.
+import { bookRuntimeSchema, type BookRuntime } from "@bkg/schema/src/book-runtime.js";
+import { collectionOverviewSchema, type CollectionOverview } from "@bkg/schema/src/collection-overview.js";
+import { knowledgeEdgeSchema, knowledgeNodeSchema, type KnowledgeEdge, type KnowledgeNode } from "@bkg/schema/src/knowledge.js";
+import { collectionSchema, distIndexSchema, type Collection, type DistIndex } from "@bkg/schema/src/runtime.js";
+import { sourceSpanSchema, type SourceSpan } from "@bkg/schema/src/source.js";
 import { DIST_DATA_BASE } from "../data-paths.js";
 import { fetchJson } from "./fetch-json.js";
 
