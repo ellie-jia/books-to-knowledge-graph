@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -435,10 +435,30 @@ describe("compile staging", () => {
   });
 });
 
+/** `compile publish` now requires a real, captureable `packages/web/dist` Web shell (Task 3). */
+async function writeMinimalWebDist(workspaceRoot: string): Promise<void> {
+  const distRoot = join(workspaceRoot, "packages/web/dist");
+  await mkdir(join(distRoot, ".vite"), { recursive: true });
+  await mkdir(join(distRoot, "assets"), { recursive: true });
+  await writeFile(
+    join(distRoot, "index.html"),
+    '<!doctype html><html><body><div id="root"></div>' +
+      '<script type="module" crossorigin src="/assets/index-cli.js"></script></body></html>',
+    "utf8",
+  );
+  await writeFile(
+    join(distRoot, ".vite/manifest.json"),
+    JSON.stringify({ "src/main.tsx": { file: "assets/index-cli.js", isEntry: true } }),
+    "utf8",
+  );
+  await writeFile(join(distRoot, "assets/index-cli.js"), "console.log('cli test build');", "utf8");
+}
+
 describe("compile publish — argv parsing", () => {
   it("dispatches to runPublish and succeeds for a well-formed invocation", async () => {
     const workspaceRoot = await freshRoot();
     await writeFormalWorkspace(workspaceRoot, { ...WORKSPACE_WITH_BUDGET_HEADROOM, writeSourceFiles: true });
+    await writeMinimalWebDist(workspaceRoot);
     const { code } = await run(["publish", "--route", ROUTE_KEY], compileDeps(workspaceRoot));
     expect(code).toBe(0);
   });
@@ -446,6 +466,7 @@ describe("compile publish — argv parsing", () => {
   it("accepts --allow-fixture and --dry-run as known boolean flags", async () => {
     const workspaceRoot = await freshRoot();
     await writeFormalWorkspace(workspaceRoot, { ...WORKSPACE_WITH_BUDGET_HEADROOM, writeSourceFiles: true });
+    await writeMinimalWebDist(workspaceRoot);
     const { code } = await run(["publish", "--route", ROUTE_KEY, "--dry-run"], compileDeps(workspaceRoot));
     expect(code).toBe(0);
   });

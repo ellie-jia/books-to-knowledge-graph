@@ -114,6 +114,19 @@ const FORBIDDEN_PARTITION_SUBSTRINGS = [
 ] as const;
 const ABSOLUTE_PATH_PATTERN = /(^|[\s("'`])(\/(?:Users|home|etc|var|tmp)\/|[A-Za-z]:\\)/;
 
+/**
+ * The Web shell legitimately fetches `/data/...` and `/local-sources/...` at runtime (Decision 5),
+ * so the generic FORBIDDEN_PARTITION_SUBSTRINGS list (which flags any `local-sources/` substring)
+ * would false-positive on that literal fetch prefix baked into the compiled bundle. Only the
+ * build-time-only partitions stay forbidden here.
+ */
+const WEB_STATIC_FORBIDDEN_PARTITION_SUBSTRINGS = ["compiled/", "curation/", ".work/"] as const;
+const WEB_STATIC_HTML_RULES: readonly ContentRule[] = HTML_RULES.filter(
+  (rule) => rule.ruleId !== "html.script_tag",
+);
+/** A `<script>` tag with no `src` attribute carries inline code; Vite's own output always uses an external src. */
+const WEB_STATIC_INLINE_SCRIPT_PATTERN = /<script(?![^>]*\bsrc\s*=)[^>]*>/i;
+
 const INVISIBLE_CODEPOINTS = new Set([0x200b, 0x200c, 0x200d, 0x2060, 0xfeff]);
 
 function isInvisible(codePoint: number): boolean {
@@ -271,6 +284,46 @@ function scanLocalPathValue(path: string, value: string): ArtifactScanFinding[] 
   return findings;
 }
 
+function scanWebStaticPathValue(path: string, text: string): ArtifactScanFinding[] {
+  const findings: ArtifactScanFinding[] = [];
+  for (const forbidden of WEB_STATIC_FORBIDDEN_PARTITION_SUBSTRINGS) {
+    if (text.includes(forbidden)) {
+      findings.push(
+        makeFinding(path, null, "path.forbidden_partition_reference", "block", `references a non-portable partition path: ${forbidden}`),
+      );
+      break;
+    }
+  }
+  if (ABSOLUTE_PATH_PATTERN.test(text)) {
+    findings.push(makeFinding(path, null, "path.local_absolute", "block", "references an absolute local filesystem path"));
+  }
+  return findings;
+}
+
+/**
+ * `dist/index.html` and `dist/assets/*.{js,css}` (the Vite-built Web shell). Allows the
+ * externally-referenced `<script type="module" src="/assets/...">` Vite always emits, and the
+ * `/data`/`/local-sources` runtime fetch prefixes; blocks inline script, event handlers,
+ * `javascript:` URIs, iframes, absolute local paths, references to build-time-only partitions,
+ * and embedded NUL bytes.
+ */
+function scanWebStaticText(path: string, text: string): ArtifactScanFinding[] {
+  const findings: ArtifactScanFinding[] = [];
+  if (path.endsWith(".html")) {
+    if (WEB_STATIC_INLINE_SCRIPT_PATTERN.test(text)) {
+      findings.push(makeFinding(path, null, "html.inline_script", "block", "contains an inline <script> without an external src"));
+    }
+    for (const rule of WEB_STATIC_HTML_RULES) {
+      if (rule.pattern.test(text)) findings.push(makeFinding(path, null, rule.ruleId, "block", rule.message));
+    }
+  }
+  findings.push(...scanWebStaticPathValue(path, text));
+  if (text.includes(String.fromCharCode(0))) {
+    findings.push(makeFinding(path, null, "encoding.nul_byte", "block", "contains a NUL byte"));
+  }
+  return findings;
+}
+
 function escapeJsonPointerSegment(segment: string): string {
   return segment.replace(/~/g, "~0").replace(/\//g, "~1");
 }
@@ -331,7 +384,9 @@ const AUTHORITY_QUOTE_KEYS = new Set(["quoteHint"]);
  * local-sources/ 一样只做 JSON 合法性检查，不做 portable 内容检查（不会因为记录了
  * `data/books/...` 这类本机路径而被判定为路径泄露）。
  */
-function classifyFile(relativePath: string): "skill-quoted" | "skill-executable" | "portable-json" | "local-json" {
+function classifyFile(
+  relativePath: string,
+): "skill-quoted" | "skill-executable" | "portable-json" | "local-json" | "web-static" {
   const segments = relativePath.split("/");
   if (
     segments[0] === "local-sources" ||
@@ -340,6 +395,11 @@ function classifyFile(relativePath: string): "skill-quoted" | "skill-executable"
     relativePath.includes("/compiled/")
   ) {
     return relativePath.endsWith(".json") ? "local-json" : "skill-executable";
+  }
+  // The Vite-built Web shell: everything directly under dist/ that is not the dist/data or
+  // dist/skills partitions (e.g. dist/index.html, dist/assets/*.{js,css}).
+  if (segments[0] === "dist" && segments[1] !== "data" && segments[1] !== "skills") {
+    return "web-static";
   }
   if (/(?:^|\/)references\/books\/.+\.md$/.test(relativePath)) return "skill-quoted";
   if (relativePath.endsWith(".json")) return "portable-json";
@@ -447,6 +507,8 @@ export async function scanArtifactTree(
     } else if (tier === "local-json") {
       // 允许原书文本：local-sources/ 从不进入发布包或 Agent Skill，只需要合法 JSON 与无 symlink。
       parseJsonStrict(text, file.relativePath);
+    } else if (tier === "web-static") {
+      findings.push(...scanWebStaticText(file.relativePath, text));
     } else {
       const value = parseJsonStrict(text, file.relativePath);
       findings.push(

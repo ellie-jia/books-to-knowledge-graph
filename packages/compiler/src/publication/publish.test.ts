@@ -15,9 +15,33 @@ import {
 } from "../curation/formal-workspace.test-support.js";
 import { PublishError, runPublish, type RunPublishDeps, type RunPublishOptions } from "./publish.js";
 
+/**
+ * `finishPublish` now captures `packages/web/dist` via `captureWebAssetInventory` before it will
+ * build a candidate at all — every workspace this file scaffolds needs one, exactly like the
+ * curation/compiled/data/books files `writeFormalWorkspaceRaw` already writes.
+ */
+async function writeMinimalWebDist(workspaceRoot: string): Promise<void> {
+  const distRoot = join(workspaceRoot, "packages/web/dist");
+  await mkdir(join(distRoot, ".vite"), { recursive: true });
+  await mkdir(join(distRoot, "assets"), { recursive: true });
+  await writeFile(
+    join(distRoot, "index.html"),
+    '<!doctype html><html><body><div id="root"></div>' +
+      '<script type="module" crossorigin src="/assets/index-test.js"></script></body></html>',
+    "utf8",
+  );
+  await writeFile(
+    join(distRoot, ".vite/manifest.json"),
+    JSON.stringify({ "src/main.tsx": { file: "assets/index-test.js", isEntry: true } }),
+    "utf8",
+  );
+  await writeFile(join(distRoot, "assets/index-test.js"), "console.log('test build');", "utf8");
+}
+
 /** compile publish reads through captureAuthorityInventory/buildPublicationSourceManifest, so every workspace here needs real, hash-matched data/books/*.epub files. */
 async function writeFormalWorkspace(root: string, options: WorkspaceOptions = {}): Promise<void> {
   await writeFormalWorkspaceRaw(root, { ...options, writeSourceFiles: true });
+  await writeMinimalWebDist(root);
 }
 
 /** 与 compile/cli.test.ts 的 withFiller 同一手法：撑起正文规模，避开与本文件测试目标无关的引文预算超支。 */
@@ -286,6 +310,62 @@ describe("runPublish — formal publish, normal", () => {
       await readFile(join(workspaceRoot, "curation/books/book-a/identity.lock.json"), "utf8"),
     ) as { publishedKeys: { items: Record<string, unknown> } };
     expect(Object.keys(ledger.publishedKeys.items)).toContain("core-concept-item");
+  });
+});
+
+describe("runPublish — Web shell atomic assembly", () => {
+  it("blocks and leaves the previous dist/ unchanged when packages/web/dist is missing", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await runPublish(options(), deps(workspaceRoot));
+    const before = await readFile(join(workspaceRoot, "dist/index.html"), "utf8");
+
+    await rm(join(workspaceRoot, "packages/web/dist"), { recursive: true, force: true });
+    await expect(runPublish(options(), deps(workspaceRoot))).rejects.toThrow();
+
+    const after = await readFile(join(workspaceRoot, "dist/index.html"), "utf8");
+    expect(after).toBe(before);
+  });
+
+  it("blocks and leaves the previous dist/ unchanged when the Web shell changes during publish", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await runPublish(options(), deps(workspaceRoot));
+    const before = await readFile(join(workspaceRoot, "dist/index.html"), "utf8");
+
+    let fingerprintCalls = 0;
+    await expect(
+      runPublish(
+        options(),
+        deps(workspaceRoot, {
+          getAnchorResolverFingerprint: async () => {
+            fingerprintCalls += 1;
+            // Call #3 is captureAuthorityInventory's Step-11 final check, immediately before this
+            // publish's own final Web asset re-capture — mutating the shell here simulates a build
+            // landing in packages/web/dist mid-publish, after the candidate already used the old bytes.
+            if (fingerprintCalls === 3) {
+              await writeFile(join(workspaceRoot, "packages/web/dist/assets/index-test.js"), "console.log('changed');", "utf8");
+            }
+            return RESOLVER_FINGERPRINT;
+          },
+        }),
+      ),
+    ).rejects.toThrow(/Web shell/);
+
+    const after = await readFile(join(workspaceRoot, "dist/index.html"), "utf8");
+    expect(after).toBe(before);
+  });
+
+  it("publishes dist/index.html and dist/assets/*.js from the captured Web shell", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+
+    await runPublish(options(), deps(workspaceRoot));
+
+    const indexHtml = await readFile(join(workspaceRoot, "dist/index.html"), "utf8");
+    expect(indexHtml).toContain("/assets/index-test.js");
+    const asset = await readFile(join(workspaceRoot, "dist/assets/index-test.js"), "utf8");
+    expect(asset).toBe("console.log('test build');");
   });
 });
 

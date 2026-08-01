@@ -47,7 +47,11 @@ import {
   sealPublicationCandidate,
   type PublicationTransactionHandle,
 } from "./transaction.js";
+import { captureWebAssetInventory } from "./web-assets.js";
 import type { BuildReport } from "@bkg/schema";
+
+/** Vite always builds the Web shell to this fixed, gitignored path (never the repo-root dist/). */
+const WEB_DIST_RELATIVE_PATH = "packages/web/dist";
 
 export class PublishError extends Error {
   constructor(message: string) {
@@ -535,9 +539,14 @@ async function finishPublish(args: FinishPublishArgs): Promise<void> {
   let commitStarted = false;
   let committed = false;
   try {
+    // Web shell inventory-before: captured after the lock, before the candidate is assembled,
+    // mirroring the authority inventory CAS pattern (Decision 4).
+    const webAssetsBefore = await captureWebAssetInventory(join(workspaceRoot, WEB_DIST_RELATIVE_PATH));
+
     const result = await buildPublicationCandidate(collectionInputs, {
       candidateRoot: handle.candidateRoot,
       portableAuthorityDocuments,
+      webAssets: webAssetsBefore,
       portableExcerptPolicy: DEFAULT_PORTABLE_EXCERPT_POLICY,
     });
 
@@ -586,6 +595,17 @@ async function finishPublish(args: FinishPublishArgs): Promise<void> {
       });
       assertAuthorityInventoryUnchanged(finalInventoryCheck.inventoryBefore, inventoryFinal);
     }
+
+    // Web shell inventory-after: same CAS semantics as authority inventory (Decision 4) — a Web
+    // shell that changed on disk during this publish must block commit and leave dist/ untouched,
+    // never race a half-old, half-new bundle into the atomically-committed candidate.
+    const webAssetsFinal = await captureWebAssetInventory(join(workspaceRoot, WEB_DIST_RELATIVE_PATH));
+    if (webAssetsFinal.inventoryHash !== webAssetsBefore.inventoryHash) {
+      throw new PublishError(
+        `Web shell（${WEB_DIST_RELATIVE_PATH}）在发布期间发生变化，阻断发布并保留上一版 dist/`,
+      );
+    }
+
     await runGitPreflight(workspaceRoot, skillTargets, { runGit });
 
     if (dryRun) {

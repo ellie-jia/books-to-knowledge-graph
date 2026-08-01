@@ -3,19 +3,54 @@ import { fileURLToPath } from "node:url";
 import sirv from "sirv";
 import { defineConfig, type Plugin } from "vite";
 
-/** 把仓库根 local-sources/ 只挂载到开发服务器；vite build 不复制该目录。 */
-function localSourcesPlugin(): Plugin {
+/**
+ * 仓库根两个只读运行时挂载点：`dist/data`（Compiler 已发布的静态合同）与
+ * `local-sources`（完整原文，永不进入 build）。只在开发服务器生效；`vite build`
+ * 绝不读取或复制这两个目录（Decision 1、规格 §8.7）。
+ */
+export function repositoryStaticRoots(): { readonly data: string; readonly localSources: string } {
   return {
-    name: "books-to-knowledge-graph-local-sources",
+    data: fileURLToPath(new URL("../../dist/data/", import.meta.url)),
+    localSources: fileURLToPath(new URL("../../local-sources/", import.meta.url)),
+  };
+}
+
+export type RepositoryStaticRoots = ReturnType<typeof repositoryStaticRoots>;
+
+/**
+ * `sirv` deliberately calls `next` for a miss. These repository roots must instead be terminal:
+ * otherwise Vite's HTML fallback turns a missing JSON file into index.html with a misleading 200.
+ */
+function serveStaticRoot(root: string) {
+  const serve = sirv(root, { dev: true, etag: true });
+  return (request: Parameters<typeof serve>[0], response: Parameters<typeof serve>[1]) => {
+    serve(request, response, () => {
+      response.statusCode = 404;
+      response.end();
+    });
+  };
+}
+
+/** `apply: "serve"` is what guarantees `vite build` never invokes configureServer. */
+export function repositoryStaticRootsPlugin(roots: RepositoryStaticRoots = repositoryStaticRoots()): Plugin {
+  return {
+    name: "books-to-knowledge-graph-repository-static-roots",
     apply: "serve",
     configureServer(server) {
-      const root = fileURLToPath(new URL("../../local-sources/", import.meta.url));
-      server.middlewares.use("/local-sources", sirv(root, { dev: true, etag: true }));
+      server.middlewares.use("/data", serveStaticRoot(roots.data));
+      server.middlewares.use("/local-sources", serveStaticRoot(roots.localSources));
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), localSourcesPlugin()],
+  plugins: [react(), repositoryStaticRootsPlugin()],
+  build: {
+    // 保持 packages/web/dist：仓库根 dist/ 是 D3 publication transaction 的唯一原子 target，
+    // Vite 绝不能直接写它。build.outDir 默认已经是这个值，这里显式声明避免以后被意外改动。
+    outDir: "dist",
+    manifest: true,
+    sourcemap: false,
+  },
   test: { environment: "jsdom", setupFiles: ["./src/test-setup.ts"] },
 });

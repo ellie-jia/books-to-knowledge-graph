@@ -23,7 +23,7 @@ import {
   type Authoritative,
   type IdentityCandidates,
 } from "../identity-ledger.js";
-import { DIST_DATA_DIR, DIST_SKILLS_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
+import { DIST_DATA_DIR, DIST_DIR, DIST_SKILLS_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
 import { buildCollectionSkill, type SkillBuild } from "../skill/build-skill.js";
 import { validateOutputs } from "../validate-outputs.js";
 import { buildCanvas } from "../views/emit-canvas.js";
@@ -41,6 +41,7 @@ import { assertPortablePublication, registerSkillExcerptUsage } from "./portable
 import { applyPublicationStatus, evaluateRelease } from "./release-gate.js";
 import type { TransactionTarget } from "./transaction.js";
 import { hashCanonical } from "../fingerprint.js";
+import type { WebAssetInventory } from "./web-assets.js";
 
 export class BuildCandidateError extends Error {
   constructor(message: string) {
@@ -179,6 +180,8 @@ export type BuildCandidateResult = {
 export type BuildCandidateOptions = {
   readonly candidateRoot: string;
   readonly portableAuthorityDocuments: readonly PortableAuthorityDocument[];
+  /** Immutable bytes captured by `captureWebAssetInventory`; never re-read from disk here. */
+  readonly webAssets: WebAssetInventory;
   readonly portableExcerptPolicy?: Partial<PortableExcerptPolicy>;
   readonly scanLimits?: ArtifactScanLimits;
 };
@@ -232,6 +235,9 @@ export async function buildPublicationCandidate(
   options: BuildCandidateOptions,
 ): Promise<BuildCandidateResult> {
   if (collections.length === 0) throw new BuildCandidateError("候选至少需要一个 Collection");
+  if (!options.webAssets.assets.some((asset) => asset.path === "index.html")) {
+    throw new BuildCandidateError("webAssets 缺少 index.html：候选不能在没有可部署 Web shell 的情况下提交");
+  }
   // assertPortablePublication (unlike buildDistData) requires a fully-populated policy: a
   // caller-supplied partial override must be merged onto the default, never used bare.
   const policy: PortableExcerptPolicy = { ...DEFAULT_PORTABLE_EXCERPT_POLICY, ...options.portableExcerptPolicy };
@@ -352,7 +358,7 @@ export async function buildPublicationCandidate(
         ? "degraded"
         : "published";
 
-  await writeCandidateTree(options.candidateRoot, distIndex, runtimes, identityByRoute, collections);
+  await writeCandidateTree(options.candidateRoot, distIndex, runtimes, identityByRoute, collections, options.webAssets);
 
   const treeScan = await scanArtifactTree(options.candidateRoot, options.scanLimits);
   const authorityScan = scanPortableAuthority(options.portableAuthorityDocuments);
@@ -389,7 +395,14 @@ async function writeCandidateTree(
   }[],
   identityByRoute: Readonly<Record<string, IdentityCandidates>>,
   originalCollections: readonly BuildCandidateCollectionInput[],
+  webAssets: WebAssetInventory,
 ): Promise<void> {
+  // Decision 4: the Web shell is immutable captured bytes, written as-is — never re-read from
+  // `packages/web/dist` here, so a build that changes mid-publish can never silently leak in.
+  for (const asset of webAssets.assets) {
+    await writeCandidateFile(candidateRoot, `${DIST_DIR}/${asset.path}`, asset.contents);
+  }
+
   await writeCandidateFile(candidateRoot, `${DIST_DATA_DIR}/index.json`, canonicalJsonFile(distIndex));
 
   const localBooks = new Map<string, { bookKey: string; fingerprint: string; index: unknown; chapters: readonly { path: string; contents: string }[] }>();

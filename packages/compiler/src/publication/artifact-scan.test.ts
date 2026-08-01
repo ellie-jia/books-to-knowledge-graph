@@ -557,6 +557,117 @@ describe("scanArtifactTree", () => {
       scanArtifactTree(root, { ...DEFAULT_ARTIFACT_SCAN_LIMITS, maxFiles: 1 }),
     ).rejects.toThrow(/文件数超过上限/);
   });
+
+  describe("web-static tier (dist/index.html, dist/assets/*.{js,css})", () => {
+    it("allows a clean Vite-built index.html with an externally-referenced module script", async () => {
+      const root = await freshRoot();
+      await write(
+        root,
+        "dist/index.html",
+        '<!doctype html><html><head></head><body><div id="root"></div>' +
+          '<script type="module" crossorigin src="/assets/index-abc123.js"></script>' +
+          '<link rel="stylesheet" href="/assets/index-def456.css">' +
+          "</body></html>",
+      );
+      await write(root, "dist/assets/index-abc123.js", "console.log('hello');");
+      await write(root, "dist/assets/index-def456.css", "body{margin:0}");
+
+      const report = await scanArtifactTree(root);
+
+      expect(report.findings).toEqual([]);
+    });
+
+    it("allows the /data and /local-sources runtime fetch prefixes inside compiled JS", async () => {
+      const root = await freshRoot();
+      await write(root, "dist/index.html", "<!doctype html><html></html>");
+      await write(
+        root,
+        "dist/assets/index-abc123.js",
+        'fetch("/data/index.json");fetch("/local-sources/index.json");',
+      );
+
+      const report = await scanArtifactTree(root);
+
+      expect(report.findings).toEqual([]);
+    });
+
+    it("blocks an inline <script> without an external src", async () => {
+      const root = await freshRoot();
+      await write(root, "dist/index.html", '<!doctype html><html><body><script>alert(1)</script></body></html>');
+
+      const report = await scanArtifactTree(root);
+
+      expect(report.findings.map((finding) => finding.ruleId)).toContain("html.inline_script");
+      expect(report.blockingFindingCount).toBeGreaterThan(0);
+    });
+
+    it("still blocks iframe, javascript: URIs, and event handlers in dist/index.html", async () => {
+      const root = await freshRoot();
+      await write(
+        root,
+        "dist/index.html",
+        '<!doctype html><html><body><iframe src="x"></iframe>' +
+          '<a href="javascript:alert(1)">x</a><img onload="steal()"></body></html>',
+      );
+
+      const report = await scanArtifactTree(root);
+      const ruleIds = new Set(report.findings.map((finding) => finding.ruleId));
+
+      expect(ruleIds).toContain("html.iframe_tag");
+      expect(ruleIds).toContain("html.javascript_uri");
+      expect(ruleIds).toContain("html.event_handler");
+      // A src-bearing <script> tag must not also be flagged as inline.
+      expect(ruleIds).not.toContain("html.script_tag");
+    });
+
+    it("blocks references to build-time-only partitions from compiled JS", async () => {
+      const root = await freshRoot();
+      await write(root, "dist/index.html", "<!doctype html><html></html>");
+      await write(root, "dist/assets/index-abc123.js", 'const x = "curation/books/book-a/book-map.yaml";');
+
+      const report = await scanArtifactTree(root);
+
+      expect(report.findings.map((finding) => finding.ruleId)).toContain("path.forbidden_partition_reference");
+    });
+
+    it("blocks an absolute local filesystem path leaking into compiled JS", async () => {
+      const root = await freshRoot();
+      await write(root, "dist/index.html", "<!doctype html><html></html>");
+      await write(root, "dist/assets/index-abc123.js", 'const x = "/Users/example/books/book-a.epub";');
+
+      const report = await scanArtifactTree(root);
+
+      expect(report.findings.map((finding) => finding.ruleId)).toContain("path.local_absolute");
+    });
+
+    it("blocks an embedded NUL byte in a web-static asset", async () => {
+      const root = await freshRoot();
+      await write(root, "dist/index.html", "<!doctype html><html></html>");
+      const target = join(root, "dist/assets/index-abc123.js");
+      await mkdir(join(target, ".."), { recursive: true });
+      await writeFile(target, `console.log("ok");${String.fromCharCode(0)}`, "utf8");
+
+      const report = await scanArtifactTree(root);
+
+      expect(report.findings.map((finding) => finding.ruleId)).toContain("encoding.nul_byte");
+    });
+
+    it("still scans dist/data and dist/skills under their existing tiers, not as web-static", async () => {
+      const root = await freshRoot();
+      await write(root, "dist/index.html", "<!doctype html><html></html>");
+      await write(
+        root,
+        "dist/data/collections/route-a/nodes.json",
+        JSON.stringify([{ id: "n1", title: "<script>alert(1)</script>" }]),
+      );
+      await writeCleanSkill(root);
+
+      const report = await scanArtifactTree(root);
+
+      // The portable-JSON tier's html.script_tag rule still fires for dist/data content.
+      expect(report.findings.map((finding) => finding.ruleId)).toContain("html.script_tag");
+    });
+  });
 });
 
 describe("scanPortableAuthority", () => {

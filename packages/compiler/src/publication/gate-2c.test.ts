@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -93,6 +93,25 @@ async function padBookBody(root: string, bookKey: string, letter: string): Promi
   await writeFile(paragraphsPath, `${existingParagraphsRaw.trimEnd()}\n${fillerParagraphLines.join("\n")}\n`, "utf8");
 }
 
+/** `finishPublish` now requires a real, captureable `packages/web/dist` Web shell before it will build a candidate. */
+async function writeMinimalWebDist(root: string): Promise<void> {
+  const distRoot = join(root, "packages/web/dist");
+  await mkdir(join(distRoot, ".vite"), { recursive: true });
+  await mkdir(join(distRoot, "assets"), { recursive: true });
+  await writeFile(
+    join(distRoot, "index.html"),
+    '<!doctype html><html><body><div id="root"></div>' +
+      '<script type="module" crossorigin src="/assets/index-gate2c.js"></script></body></html>',
+    "utf8",
+  );
+  await writeFile(
+    join(distRoot, ".vite/manifest.json"),
+    JSON.stringify({ "src/main.tsx": { file: "assets/index-gate2c.js", isEntry: true } }),
+    "utf8",
+  );
+  await writeFile(join(distRoot, "assets/index-gate2c.js"), "console.log('gate 2c fixture build');", "utf8");
+}
+
 /**
  * The checked-in fixture ships with `publication-alpha/alpha-three` already isolated
  * (`migration.status: "changed"`) — it doubles as the pre-built "optional drift" fixture for
@@ -107,6 +126,7 @@ async function freshFixtureCopy(): Promise<string> {
   await padBookBody(root, "publication-alpha", "A");
   await padBookBody(root, "publication-beta", "B");
   await setLockIsolated(root, "publication-alpha", "alpha-three", false);
+  await writeMinimalWebDist(root);
   return root;
 }
 
