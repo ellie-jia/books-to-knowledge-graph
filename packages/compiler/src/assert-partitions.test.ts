@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { countGraphemes, type LocalSourceChapter } from "@bkg/schema";
+import { assertPortableTree } from "./assert-partitions.js";
 import { compile } from "./cli.js";
 import { DIST_DIR, LOCAL_SOURCES_DIR } from "./paths.js";
-import { MANAGED_ROOTS } from "./write-outputs.js";
+import { MANAGED_ROOTS, type OutputFile } from "./write-outputs.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 
@@ -114,5 +115,102 @@ describe("three-tier artifact partition", () => {
     } finally {
       await rm(workspace, { recursive: true, force: true });
     }
+  });
+});
+
+describe("assertPortableTree", () => {
+  function cleanCandidate(): OutputFile[] {
+    return [
+      { path: "dist/data/books/book-a.json", contents: JSON.stringify({ key: "book-a", localSourceFingerprint: "fp_abc" }) },
+      { path: "dist/skills/route-a/SKILL.md", contents: "# Safe Reference\n" },
+      {
+        path: "dist/skills/route-a/references/index.json",
+        contents: JSON.stringify({ schemaVersion: 1, references: {} }),
+      },
+      {
+        path: "local-sources/books/book-a/index.json",
+        contents: JSON.stringify({ bookKey: "book-a", localSourceFingerprint: "fp_abc" }),
+      },
+      { path: "local-sources/books/book-a/chapters/ch01.json", contents: JSON.stringify({ text: "compiled/ mentioned safely here" }) },
+    ];
+  }
+
+  it("accepts a well-formed candidate with matching local-source fingerprints", () => {
+    expect(() => assertPortableTree(cleanCandidate())).not.toThrow();
+  });
+
+  it.each([
+    ["absolute path", "/dist/data/books/book-a.json"],
+    ["empty path", ""],
+    ["parent-traversal segment", "dist/../secrets.json"],
+    ["current-dir segment", "dist/./book-a.json"],
+    ["NUL byte", "dist/data/books/book-a\0.json"],
+    ["backslash", "dist\\data\\books\\book-a.json"],
+  ])("rejects a candidate file path that is a %s", (_label, path) => {
+    expect(() => assertPortableTree([{ path, contents: "{}" }])).toThrow();
+  });
+
+  it.each([
+    "dist/skills/route-a/full-text.md",
+    "dist/data/books/book-a/paragraphs.jsonl",
+    "dist/local-sources-mirror/book-a.epub",
+    "dist/data/search-index.json",
+  ])("rejects a full-text artifact under dist/: %s", (path) => {
+    expect(() => assertPortableTree([{ path, contents: "{}" }])).toThrow(/全文产物/);
+  });
+
+  it.each(["compiled/", "curation/", "data/books/", ".work/", "local-sources/"])(
+    "rejects a portable file whose text references the forbidden partition path %s",
+    (forbidden) => {
+      expect(() =>
+        assertPortableTree([{ path: "dist/skills/route-a/SKILL.md", contents: `see ${forbidden}book-a` }]),
+      ).toThrow(/不应出现的路径引用/);
+    },
+  );
+
+  it("rejects a portable file containing an absolute local filesystem path", () => {
+    expect(() =>
+      assertPortableTree([
+        { path: "dist/skills/route-a/SKILL.md", contents: "resolved at /Users/example/books/book-a.epub" },
+      ]),
+    ).toThrow(/本机绝对路径/);
+  });
+
+  it("allows local-sources/ text to contain the same substrings, since original text is expected there", () => {
+    expect(() =>
+      assertPortableTree([
+        {
+          path: "local-sources/books/book-a/chapters/ch01.json",
+          contents: JSON.stringify({ text: "The manuscript was compiled/ curated at /Users/example/desk." }),
+        },
+      ]),
+    ).not.toThrow();
+  });
+
+  it("rejects a portable JSON file that carries a localPath field", () => {
+    expect(() =>
+      assertPortableTree([
+        {
+          path: "dist/skills/route-a/references/index.json",
+          contents: JSON.stringify({ references: { "book-a/source-a": { sourceKey: "book-a/source-a", localPath: "book-a.epub" } } }),
+        },
+      ]),
+    ).toThrow(/localPath/);
+  });
+
+  it("rejects mismatched localSourceFingerprint between local-sources and dist book runtime", () => {
+    const files = cleanCandidate().map((file) =>
+      file.path === "dist/data/books/book-a.json"
+        ? { ...file, contents: JSON.stringify({ key: "book-a", localSourceFingerprint: "fp_DIFFERENT" }) }
+        : file,
+    );
+
+    expect(() => assertPortableTree(files)).toThrow(/localSourceFingerprint 不一致/);
+  });
+
+  it("does not require a dist book runtime file to be present to pass", () => {
+    const files = cleanCandidate().filter((file) => file.path !== "dist/data/books/book-a.json");
+
+    expect(() => assertPortableTree(files)).not.toThrow();
   });
 });

@@ -32,7 +32,7 @@ function normalizePosixSlashes(path: string): string {
   return path.replace(/\/{2,}/g, "/").replace(/\/+$/, "");
 }
 
-function assertSafeRelativePath(path: string, subject: string): void {
+export function assertSafeRelativePath(path: string, subject: string): void {
   if (
     path.length === 0 ||
     path.includes("\0") ||
