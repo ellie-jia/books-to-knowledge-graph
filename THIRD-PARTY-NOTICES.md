@@ -19,6 +19,7 @@ MIT License 全文见 `licenses/book-to-skill-LICENSE.md`。
 | 本项目文件 | 来源文件 | 改造说明 |
 |---|---|---|
 | `parser/books_to_kg/vendor/sanitize.py` | `book_to_skill/sanitize.py` | 仅迁移包路径，无行为改动 |
+| `packages/compiler/src/publication/artifact-scan.ts` | `book-to-skill/tools/scan_generated_skill.py` | 从 Python 移植到 TypeScript；保留原始 prompt-injection / 隐藏 Unicode / frontmatter 授权规则与规则 ID 命名，新增按内容用途（executable / quoted / portable-json / local-json）分级的信任层判定，原脚本对整个生成目录只有单一 advisory 严重度 |
 
 ## elkjs
 
