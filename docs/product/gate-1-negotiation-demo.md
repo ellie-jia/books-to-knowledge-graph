@@ -9,8 +9,9 @@
 
 ## 评估身份
 
-- 日期：2026-07-30
-- 最终 `curationFingerprint`：`sha256:5a93678f09ba48e198afcd0cbb85e0bcca4108d9712146acc8ac0b5c21d2b6e4`
+- 日期：2026-07-30（最近一次刷新：2026-08-01，见下方 P0-D3 说明）
+- 最终 `curationFingerprint`：`sha256:52104358e8753e85b817aaef5f7abe6b17f629bd78955423632a2e6f44c51490`
+- 最终 `gate1SemanticFingerprint`：`sha256:a53932d1413d754b3be4b90ba404b1ec8b0ee49861d2db70fddfddcfc0e9152e`
 - 最终 `gateEvaluatorFingerprint`：`sha256:dcd5d2c6c1b4eae620baf1e431e524b2bd2f31b44eaffcd1aa174d0985cc75d4`
 
 > `curationFingerprint` 在 P0-D1 Task 2 重新计算过一次：`bookMapRelationSchema` 新增了
@@ -26,6 +27,15 @@
 > 导航字段后，再次刷新了 `curationFingerprint`。四条跨书关系的端点、类型、依据、增量判断和
 > 可执行路径均未改变；同一 assessment 绑定新快照后仍然 `passed: true`，
 > `gateEvaluatorFingerprint` 不变。这是展示策展接线，不是 Gate 1 语义重试，仍不消耗策展轮次。
+
+> P0-D3 重建了两本书的 Book Package（`parserDescriptor` 新增字段），`curationFingerprint`
+> 因此第三次刷新；同一批 Task 还给 Gate 1 Schema 加了 `gate1SemanticFingerprint`
+> （decision ten 的漂移感知语义身份：覆盖 Book Map/connection 语义与上一版 confirmed 来源
+> 身份，排除 anchorId、display range、sourceSha、Parser/Resolver fingerprint 与迁移诊断），
+> 这里一并写入。两者都是 evaluator/schema 层面的修复——四条跨书关系的端点、类型、依据、
+> 增量判断和可执行路径均未改变，用同一份 `gate-1-assessment.yaml`（补上新字段、更新完整
+> fingerprint）重新评估后仍然 `passed: true`，`gateEvaluatorFingerprint` 不变，attempt
+> 仍是第 1 轮，没有产生新的 semantic-attempt 提交。
 
 ## 规模统计
 

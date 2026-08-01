@@ -8,6 +8,7 @@ import {
   TransactionError,
   beginPublicationTransaction,
   commitPublicationTransaction,
+  commitPublicationTransactionSafely,
   discardPublicationCandidate,
   recoverPublication,
   sealPublicationCandidate,
@@ -215,6 +216,65 @@ describe("commitPublicationTransaction (happy path)", () => {
   });
 });
 
+describe("commitPublicationTransactionSafely", () => {
+  it("discards an unactivated candidate when commit fails before ACTIVE is written", async () => {
+    const root = await freshRoot();
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+    await writeText(
+      root,
+      `.work/releases/transactions/${handle.transactionId}/journal.json`,
+      "{invalid journal",
+    );
+
+    await expect(commitPublicationTransactionSafely(root, handle)).rejects.toThrow(/journal/);
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+
+  it("rolls back to the previous version when a normal exception interrupts commit before COMMITTED", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    await writeText(root, "dist/data.json", '{"marker":"old"}');
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+
+    await expect(
+      commitPublicationTransactionSafely(root, handle, {
+        onStep(label) {
+          if (label === "target:file-target:promote_rename") throw new Error("injected commit failure");
+        },
+      }),
+    ).rejects.toThrow("injected commit failure");
+
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"old"}');
+    expect(await readText(root, "dist/data.json")).toBe('{"marker":"old"}');
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+
+  it("finishes the committed version when cleanup throws after COMMITTED is durable", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    await writeText(root, "dist/data.json", '{"marker":"old"}');
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+
+    await expect(
+      commitPublicationTransactionSafely(root, handle, {
+        onStep(label) {
+          if (label === "committed") throw new Error("injected cleanup failure");
+        },
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+    expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+});
+
 describe("discardPublicationCandidate", () => {
   it("removes the candidate without ever touching the destination or writing ACTIVE.json", async () => {
     const root = await freshRoot();
@@ -227,6 +287,22 @@ describe("discardPublicationCandidate", () => {
     expect(await readText(root, "build-report.json")).toBe('{"marker":"old"}');
     expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
     expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+
+  it("refuses to discard a transaction after ACTIVE has made it recoverable", async () => {
+    const root = await freshRoot();
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+    await expect(
+      commitPublicationTransaction(root, handle, {
+        onStep(label) {
+          if (label === "active_pointer_written") throw new Error("stop after ACTIVE");
+        },
+      }),
+    ).rejects.toThrow("stop after ACTIVE");
+
+    await expect(discardPublicationCandidate(root, handle)).rejects.toThrow(/ACTIVE/);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(true);
   });
 });
 
@@ -384,6 +460,27 @@ describe("recoverPublication: malicious or corrupted journal", () => {
     );
 
     await expect(recoverPublication(root)).rejects.toThrow(/overlap/);
+  });
+
+  it("blocks and preserves evidence when destination bytes match neither old nor new hash", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    const handle = await beginPublicationTransaction(root, [FILE_TARGET]);
+    await writeText(handle.candidateRoot, "build-report.json", '{"marker":"new"}');
+    await sealPublicationCandidate(root, handle);
+    await expect(
+      commitPublicationTransaction(root, handle, {
+        onStep(label) {
+          if (label === "active_pointer_written") throw new Error("stop after ACTIVE");
+        },
+      }),
+    ).rejects.toThrow("stop after ACTIVE");
+    await writeText(root, "build-report.json", '{"marker":"unknown"}');
+
+    await expect(recoverPublication(root)).rejects.toThrow(/hash|唯一判断/);
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"unknown"}');
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(true);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(true);
   });
 });
 

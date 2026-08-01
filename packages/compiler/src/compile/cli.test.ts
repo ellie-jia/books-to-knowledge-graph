@@ -14,7 +14,7 @@ import {
 } from "../curation/formal-workspace.test-support.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { withPublicationWriteLock } from "../publication/publication-lock.js";
-import { main, type CompileStagingDeps } from "./cli.js";
+import { main, type CompileCliDeps } from "./cli.js";
 
 /**
  * BOOK_A_ANCHORS/BOOK_B_ANCHORS 各只有 2 段极短占位正文，真实 2% 可携带引文预算下
@@ -65,16 +65,18 @@ async function freshStaging(): Promise<string> {
 }
 
 const fakeResolverFingerprint = async (): Promise<string> => RESOLVER_FINGERPRINT;
-const fakeGate1Passed: CompileStagingDeps["assertGate1Passed"] = async () => {};
+const fakeGate1Passed: CompileCliDeps["assertGate1Passed"] = async () => {};
+const fakeGate1PassedForPublish: CompileCliDeps["assertGate1PassedForPublish"] = async () => {};
 
 function compileDeps(
   workspaceRoot: string,
-  overrides: Partial<CompileStagingDeps> = {},
-): CompileStagingDeps {
+  overrides: Partial<CompileCliDeps> = {},
+): CompileCliDeps {
   return {
     workspaceRoot,
     getAnchorResolverFingerprint: fakeResolverFingerprint,
     assertGate1Passed: fakeGate1Passed,
+    assertGate1PassedForPublish: fakeGate1PassedForPublish,
     ...overrides,
   };
 }
@@ -82,7 +84,7 @@ function compileDeps(
 /** main() 只用 console.log/console.error 通信；测试用 spy 把它们捕获成字符串。 */
 async function run(
   argv: readonly string[],
-  deps: CompileStagingDeps,
+  deps: CompileCliDeps,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
   const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -430,5 +432,85 @@ describe("compile staging", () => {
 
     const succeeded = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
     expect(succeeded.code).toBe(0);
+  });
+});
+
+describe("compile publish — argv parsing", () => {
+  it("dispatches to runPublish and succeeds for a well-formed invocation", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, { ...WORKSPACE_WITH_BUDGET_HEADROOM, writeSourceFiles: true });
+    const { code } = await run(["publish", "--route", ROUTE_KEY], compileDeps(workspaceRoot));
+    expect(code).toBe(0);
+  });
+
+  it("accepts --allow-fixture and --dry-run as known boolean flags", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, { ...WORKSPACE_WITH_BUDGET_HEADROOM, writeSourceFiles: true });
+    const { code } = await run(["publish", "--route", ROUTE_KEY, "--dry-run"], compileDeps(workspaceRoot));
+    expect(code).toBe(0);
+  });
+
+  it("rejects an unknown flag before touching the workspace", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(
+      ["publish", "--route", ROUTE_KEY, "--bogus-flag"],
+      compileDeps(workspaceRoot),
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("未知参数");
+  });
+
+  it("rejects --dry-run=false (this project never supports the --flag=value form)", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(
+      ["publish", "--route", ROUTE_KEY, "--dry-run=false"],
+      compileDeps(workspaceRoot),
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("未知参数");
+  });
+
+  it("rejects a misspelled flag", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(["publish", "--rotue", ROUTE_KEY], compileDeps(workspaceRoot));
+    expect(code).toBe(1);
+    expect(stderr).toContain("未知参数");
+  });
+
+  it("rejects --staging, since it is not a publish flag (unlike staging)", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(
+      ["publish", "--route", ROUTE_KEY, "--staging", "some-dir"],
+      compileDeps(workspaceRoot),
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("未知参数");
+  });
+
+  it("rejects a repeated singleton flag", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(
+      ["publish", "--route", ROUTE_KEY, "--workspace", workspaceRoot, "--workspace", workspaceRoot],
+      compileDeps(workspaceRoot),
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("不得重复");
+  });
+
+  it("rejects a missing --route", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(["publish"], compileDeps(workspaceRoot));
+    expect(code).toBe(1);
+    expect(stderr).toContain("--route");
+  });
+
+  it("rejects a duplicated --route", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(
+      ["publish", "--route", ROUTE_KEY, "--route", ROUTE_KEY],
+      compileDeps(workspaceRoot),
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("不得重复");
   });
 });

@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { main, type CompileStagingDeps } from "./cli.js";
+import { main, type CompileCliDeps } from "./cli.js";
 
 const FIXTURE_WORKSPACE = "fixtures/ui/views";
 const FIXTURE_ROUTE = "views-collection--f00002";
@@ -38,10 +38,11 @@ async function snapshotTree(root: string): Promise<Record<string, string>> {
 }
 
 async function compileFixture(outRoot: string): Promise<void> {
-  const deps: CompileStagingDeps = {
+  const deps: CompileCliDeps = {
     workspaceRoot: FIXTURE_WORKSPACE,
     getAnchorResolverFingerprint: async () => "resolver_fixture000001",
     assertGate1Passed: async () => {},
+    assertGate1PassedForPublish: async () => {},
   };
   const code = await main(
     [

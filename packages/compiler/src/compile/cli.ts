@@ -15,20 +15,27 @@ import {
 import { loadFixture } from "../load-fixture.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
 import { buildCollectionRuntime } from "../publication/build-candidate.js";
+import type { RunGit } from "../publication/git-preflight.js";
 import { withPublicationReadLock } from "../publication/publication-lock.js";
 import { assertPortablePublication } from "../publication/portable-budget.js";
+import { runPublish, type RunPublishDeps } from "../publication/publish.js";
+import type { BuildReportVersions } from "../publication/build-report.js";
 import { validateOutputs } from "../validate-outputs.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
-import { assertCurrentGate1Passed } from "./gate-1-binding.js";
+import { assertCurrentGate1Passed, assertCurrentGate1PassedForPublish } from "./gate-1-binding.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
 
-export type CompileStagingDeps = {
+export type CompileCliDeps = {
   readonly workspaceRoot: string;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly assertGate1Passed: (
     workspaceRoot: string,
     loaded: LoadedCuration,
   ) => Promise<void>;
+  readonly assertGate1PassedForPublish: RunPublishDeps["assertGate1PassedForPublish"];
+  readonly runGit?: RunGit;
+  readonly clock?: () => string;
+  readonly runtimeVersions?: () => BuildReportVersions;
 };
 
 function readFlag(args: readonly string[], name: string): string | undefined {
@@ -54,6 +61,54 @@ function requireFlag(args: readonly string[], name: string): string {
   const value = readFlag(args, name);
   if (value === undefined) throw new Error(`缺少必需参数 --${name}`);
   return value;
+}
+
+/**
+ * 每个命令允许的 flag 集合（声明式 schema）。`--workspace` 出现在每个命令里是因为真实入口
+ * （文件末尾的 isEntrypoint 分支）总是把它原样留在传给 main() 的 argv 里，即使各命令自己的
+ * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
+ */
+const REPEATED_FLAGS = new Set(["route"]);
+const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run"]);
+const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
+  staging: ["route", "staging", "allow-fixture", "workspace"],
+  publish: ["route", "allow-fixture", "dry-run", "workspace"],
+  build: ["workspace"],
+  update: ["workspace"],
+};
+
+/**
+ * 严格解析：未知 flag、拼错的 flag（含 `--foo=bar` 这种本项目从不支持的写法，因为
+ * `foo=bar` 整体会被当成一个不存在的 flag 名）、重复的 singleton flag、多余的位置参数
+ * 全部在这里统一拒绝，四个命令共用同一套规则，不必各自重新实现一遍。
+ */
+function assertWellFormedArgs(command: string, args: readonly string[]): void {
+  const allowed = new Set(KNOWN_FLAGS[command] ?? []);
+  const seenSingleton = new Set<string>();
+  let index = 0;
+  while (index < args.length) {
+    const token = args[index]!;
+    if (!token.startsWith("--")) {
+      throw new Error(`${command}：无法识别的参数：${token}`);
+    }
+    const name = token.slice(2);
+    if (!allowed.has(name)) {
+      throw new Error(`${command}：未知参数 --${name}`);
+    }
+    if (BOOLEAN_FLAGS.has(name)) {
+      index += 1;
+      continue;
+    }
+    const value = args[index + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new Error(`${command}：--${name} 缺少参数值`);
+    }
+    if (!REPEATED_FLAGS.has(name)) {
+      if (seenSingleton.has(name)) throw new Error(`${command}：--${name} 不得重复`);
+      seenSingleton.add(name);
+    }
+    index += 2;
+  }
 }
 
 function addOutputFile(files: Map<string, string>, file: OutputFile): void {
@@ -111,7 +166,8 @@ async function loadInput(
  * 同步生成 Skill 浏览镜像并执行 workspace 引文预算；权威 identity.lock.json 一个字节都不碰，
  * 只写 .next 候选（决定四）。Agent Skill 的真实发布仍由后续原子发布任务负责。
  */
-async function runStaging(args: readonly string[], deps: CompileStagingDeps): Promise<void> {
+async function runStaging(args: readonly string[], deps: CompileCliDeps): Promise<void> {
+  assertWellFormedArgs("staging", args);
   const routeKeys = readFlags(args, "route");
   if (routeKeys.length === 0) throw new Error("缺少必需参数 --route");
   if (new Set(routeKeys).size !== routeKeys.length) throw new Error("--route 不得重复");
@@ -320,25 +376,50 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
 
 async function refuse(command: string): Promise<never> {
   throw new Error(
-    `${command} 尚未实现（P0-F 才接线）。当前只提供内部编译命令 staging（写 staging，不发布）。`,
+    `${command} 尚未实现（P0-F 才接线）。当前提供 staging（写 staging，不发布）与 publish（原子发布）。`,
   );
 }
 
-export async function main(argv: readonly string[], deps: CompileStagingDeps): Promise<number> {
+/** `compile publish`：把已解析的 argv 转成结构化选项，再委托给 publication/publish.ts 的编排。 */
+async function runPublishCommand(args: readonly string[], deps: CompileCliDeps): Promise<void> {
+  assertWellFormedArgs("publish", args);
+  const routeKeys = readFlags(args, "route");
+  const allowFixture = args.includes("--allow-fixture");
+  const dryRun = args.includes("--dry-run");
+
+  await runPublish(
+    { routeKeys, allowFixture, dryRun },
+    {
+      workspaceRoot: deps.workspaceRoot,
+      getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+      assertGate1PassedForPublish: deps.assertGate1PassedForPublish,
+      ...(deps.runGit ? { runGit: deps.runGit } : {}),
+      ...(deps.clock ? { clock: deps.clock } : {}),
+      ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),
+    },
+  );
+}
+
+export async function main(argv: readonly string[], deps: CompileCliDeps): Promise<number> {
   const [command, ...rest] = argv;
   try {
     switch (command) {
       case "staging":
         await runStaging(rest, deps);
         return 0;
+      case "publish":
+        await runPublishCommand(rest, deps);
+        return 0;
       case "build":
+        assertWellFormedArgs("build", rest);
         await refuse("build");
         break;
       case "update":
+        assertWellFormedArgs("update", rest);
         await refuse("update");
         break;
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, build, update`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, build, update`);
     }
     return 0;
   } catch (error) {
@@ -362,6 +443,7 @@ if (isEntrypoint) {
     workspaceRoot,
     getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
     assertGate1Passed: assertCurrentGate1Passed,
+    assertGate1PassedForPublish: assertCurrentGate1PassedForPublish,
   }).then((code) => {
     process.exitCode = code;
   });

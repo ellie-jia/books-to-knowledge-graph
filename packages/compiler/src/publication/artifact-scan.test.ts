@@ -491,6 +491,29 @@ describe("scanArtifactTree", () => {
     await expect(scanArtifactTree(root)).rejects.toThrow(ArtifactScanError);
   });
 
+  it("allows a SourceManifest under compiled/ to record real data/books/ paths, since that is its job", async () => {
+    const root = await freshRoot();
+    await write(
+      root,
+      "compiled/collections/019c1e7a-4db2-7a68-bc37-12825b7b3c9a/source-manifest.json",
+      JSON.stringify({
+        sourceInputs: ["data/books/book-a.epub"],
+        files: [{ relativePath: "data/books/book-a.epub" }],
+      }),
+    );
+
+    const report = await scanArtifactTree(root);
+
+    expect(report.findings).toEqual([]);
+  });
+
+  it("fails closed on invalid JSON under compiled/", async () => {
+    const root = await freshRoot();
+    await write(root, "compiled/collections/some-id/source-manifest.json", "{not valid json");
+
+    await expect(scanArtifactTree(root)).rejects.toThrow(ArtifactScanError);
+  });
+
   it("rejects a symlink inside local-sources/", async () => {
     const root = await freshRoot();
     await write(root, "local-sources/books/book-a/index.json", "{}");

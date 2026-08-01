@@ -324,9 +324,21 @@ function scanJsonValue(
 const PORTABLE_JSON_QUOTE_KEYS = new Set(["quote", "meteringQuote"]);
 const AUTHORITY_QUOTE_KEYS = new Set(["quoteHint"]);
 
+/**
+ * `local-sources/` 与 `compiled/` 都属于 git-preflight.ts 的 LOCAL_ONLY_DIRECTORIES 层级：
+ * 两者都不进版本控制、都不随 Skill 分发。`compiled/collections/[id]/source-manifest.json`
+ * 依产品定义必须记录 sourceInputs/files[].relativePath 这些本机相对路径，所以和
+ * local-sources/ 一样只做 JSON 合法性检查，不做 portable 内容检查（不会因为记录了
+ * `data/books/...` 这类本机路径而被判定为路径泄露）。
+ */
 function classifyFile(relativePath: string): "skill-quoted" | "skill-executable" | "portable-json" | "local-json" {
   const segments = relativePath.split("/");
-  if (segments[0] === "local-sources" || relativePath.includes("/local-sources/")) {
+  if (
+    segments[0] === "local-sources" ||
+    relativePath.includes("/local-sources/") ||
+    segments[0] === "compiled" ||
+    relativePath.includes("/compiled/")
+  ) {
     return relativePath.endsWith(".json") ? "local-json" : "skill-executable";
   }
   if (/(?:^|\/)references\/books\/.+\.md$/.test(relativePath)) return "skill-quoted";

@@ -274,6 +274,10 @@ export async function captureAuthorityInventory(
   const bookKeys = new Set<string>();
   const collectionIds = new Set<string>();
 
+  // The root membership is authority too: a route added after discovery must invalidate the
+  // snapshot even though it was not present in the caller's original routeKeys array.
+  await captureDirectory(root, capture, CURATION_COLLECTIONS_DIR);
+
   for (const routeKey of routeKeys) {
     routeKeySchema.parse(routeKey);
     const collectionDir = `${CURATION_COLLECTIONS_DIR}/${routeKey}`;

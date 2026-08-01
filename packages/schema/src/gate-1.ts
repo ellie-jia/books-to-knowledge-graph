@@ -55,6 +55,14 @@ export const gate1AssessmentSchema = z
     collectionId: collectionIdSchema,
     routeKey: routeKeySchema,
     curationFingerprint: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+    /**
+     * 覆盖 Book Map/connection 语义、端点、evidence refs 和上一版 confirmed 来源的稳定语义
+     * 身份，但排除 anchorId、display range、sourceSha、Parser/Resolver fingerprint、
+     * migration.status 与候选诊断。用于漂移感知的 publish 绑定（decision ten）：完整
+     * curationFingerprint 因地址迁移或诊断变化而不再匹配时，这个字段仍可能匹配，允许复用
+     * 同一份 assessment 而不必重新走一遍语义评估。
+     */
+    gate1SemanticFingerprint: z.string().regex(/^sha256:[0-9a-f]{64}$/),
     attempt: z.number().int().min(1).max(3),
     connections: z.array(gate1ConnectionAssessmentSchema).default([]),
     executablePath: z

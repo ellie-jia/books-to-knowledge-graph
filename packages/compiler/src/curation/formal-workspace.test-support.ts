@@ -213,7 +213,9 @@ async function writeYaml(path: string, value: unknown): Promise<void> {
 
 export type WorkspaceOptions = {
   readonly bookAManifestOverrides?: ManifestOverrides;
+  readonly bookBManifestOverrides?: ManifestOverrides;
   readonly bookALockOverrides?: Parameters<typeof lockEntry>[1];
+  readonly bookBLockOverrides?: Parameters<typeof lockEntry>[1];
   readonly skipBookBLock?: boolean;
   readonly extraLockLabel?: boolean;
   readonly bookAAnchors?: readonly BuiltAnchor[];
@@ -226,6 +228,19 @@ export type WorkspaceOptions = {
   readonly includeUnrelatedBook?: boolean;
   readonly collectionBookKeys?: readonly string[];
   readonly routeKey?: string;
+  /**
+   * 额外写出 data/books/book-a.epub、book-b.epub 两份内容确定的哑文件，并把两本书的
+   * manifest.sourceSha256 与 lock 的 confirmed/migration.sourceSha256 一并改写成与它们
+   * 真正匹配的哈希（覆盖 lockEntry() 自身的固定占位值）。只有会调用
+   * captureAuthorityInventory/buildPublicationSourceManifest 的测试（例如 compile publish）
+   * 才需要它——formal_curation 的 loadCuration/curate CLI 系列测试从不读这两个文件。
+   */
+  readonly writeSourceFiles?: boolean;
+};
+
+const SOURCE_FILE_BYTES: Readonly<Record<"book-a" | "book-b", string>> = {
+  "book-a": "book-a 占位原始输入。",
+  "book-b": "book-b 占位原始输入。",
 };
 
 /** 写出一个真实、可复现的两书正式 curation workspace；覆盖项用于逐个构造反例。 */
@@ -233,6 +248,12 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
   const bookAAnchors = options.bookAAnchors ?? BOOK_A_ANCHORS;
   const bookBAnchors = options.bookBAnchors ?? BOOK_B_ANCHORS;
   const routeKey = options.routeKey ?? ROUTE_KEY;
+  const sourceHashes = options.writeSourceFiles
+    ? {
+        "book-a": sha256OfText(SOURCE_FILE_BYTES["book-a"]),
+        "book-b": sha256OfText(SOURCE_FILE_BYTES["book-b"]),
+      }
+    : null;
 
   await mkdir(join(root, "compiled/books/book-a"), { recursive: true });
   await mkdir(join(root, "compiled/books/book-b"), { recursive: true });
@@ -240,11 +261,18 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
   await mkdir(join(root, "curation/books/book-b"), { recursive: true });
   await mkdir(join(root, `curation/collections/${routeKey}`), { recursive: true });
 
+  if (sourceHashes) {
+    await mkdir(join(root, "data/books"), { recursive: true });
+    await writeFile(join(root, "data/books/book-a.epub"), SOURCE_FILE_BYTES["book-a"], "utf8");
+    await writeFile(join(root, "data/books/book-b.epub"), SOURCE_FILE_BYTES["book-b"], "utf8");
+  }
+
   await writeJson(
     join(root, "compiled/books/book-a/manifest.json"),
     manifestPayload("book-a", "Book A", {
       sourceGranularity: options.bookAGranularity ?? "paragraph",
       traceabilityStatus: options.bookATraceability ?? "ready",
+      ...(sourceHashes ? { sourceSha256: sourceHashes["book-a"] } : {}),
       ...options.bookAManifestOverrides,
     }),
   );
@@ -252,7 +280,13 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
   await writeJson(join(root, "compiled/books/book-a/anchors.json"), anchorsPayload("book-a", bookAAnchors));
   await writeFile(join(root, "compiled/books/book-a/paragraphs.jsonl"), paragraphsPayload(bookAAnchors), "utf8");
 
-  await writeJson(join(root, "compiled/books/book-b/manifest.json"), manifestPayload("book-b", "Book B"));
+  await writeJson(
+    join(root, "compiled/books/book-b/manifest.json"),
+    manifestPayload("book-b", "Book B", {
+      ...(sourceHashes ? { sourceSha256: sourceHashes["book-b"] } : {}),
+      ...options.bookBManifestOverrides,
+    }),
+  );
   await writeJson(join(root, "compiled/books/book-b/chapters.json"), chaptersPayload("book-b", bookBAnchors));
   await writeJson(join(root, "compiled/books/book-b/anchors.json"), anchorsPayload("book-b", bookBAnchors));
   await writeFile(
@@ -295,17 +329,25 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     bookMapYaml("book-b", "application-scenario", "application-scenario-item", "应用场景"),
   );
 
+  const bookALockOverrides = {
+    ...(sourceHashes ? { sourceSha256: sourceHashes["book-a"] } : {}),
+    ...options.bookALockOverrides,
+  };
+  const bookBLockOverrides = {
+    ...(sourceHashes ? { sourceSha256: sourceHashes["book-b"] } : {}),
+    ...options.bookBLockOverrides,
+  };
   const bookALock: Record<string, unknown> = {
-    "core-concept": lockEntry([bookAAnchors[0]!], options.bookALockOverrides),
+    "core-concept": lockEntry([bookAAnchors[0]!], bookALockOverrides),
   };
   if (options.extraLockLabel) {
-    bookALock["undeclared-label"] = lockEntry([bookAAnchors[0]!], options.bookALockOverrides);
+    bookALock["undeclared-label"] = lockEntry([bookAAnchors[0]!], bookALockOverrides);
   }
   await writeJson(join(root, "curation/books/book-a/anchors.lock.json"), bookALock);
 
   if (!options.skipBookBLock) {
     await writeJson(join(root, "curation/books/book-b/anchors.lock.json"), {
-      "application-scenario": lockEntry([bookBAnchors[0]!]),
+      "application-scenario": lockEntry([bookBAnchors[0]!], bookBLockOverrides),
     });
   }
 

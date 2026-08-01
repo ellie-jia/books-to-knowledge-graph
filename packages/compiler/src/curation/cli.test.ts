@@ -146,6 +146,7 @@ describe("runValidate", () => {
     });
     expect(result.exitCode).toBe(0);
     expect(result.messages.some((m) => m.startsWith("curationFingerprint:"))).toBe(true);
+    expect(result.messages.some((m) => m.startsWith("gate1SemanticFingerprint:"))).toBe(true);
   });
 
   it("exits 1 when isolated sources remain", async () => {

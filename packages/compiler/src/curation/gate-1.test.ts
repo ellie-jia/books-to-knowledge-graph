@@ -1,11 +1,20 @@
 import type { AnchorsLock, BookMap, Gate1Assessment } from "@bkg/schema";
 import { describe, expect, it } from "vitest";
-import { Gate1InputError, computeGateEvaluatorFingerprint, evaluateGate1 } from "./gate-1.js";
+import type { CompileInput } from "../compile-input.js";
+import { buildIsolationPlan, projectCompileInput } from "../publication/isolation.js";
+import {
+  Gate1InputError,
+  computeGate1SemanticFingerprint,
+  computeGateEvaluatorFingerprint,
+  evaluateGate1,
+  evaluateProjectedGate1,
+} from "./gate-1.js";
 import type { CurationSnapshot, LoadedBook, LoadedCuration } from "./load-curation.js";
 
 const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
 const ROUTE_KEY = "negotiation-strategy--a13f2c";
 const FINGERPRINT = `sha256:${"a".repeat(64)}`;
+const SEMANTIC_FINGERPRINT_PLACEHOLDER = `sha256:${"b".repeat(64)}`;
 const parserDescriptor = {
   parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 2 as const,
   parserConfigHash: "cfg_123456789abc", extractionBackend: "test-parser",
@@ -233,6 +242,7 @@ function makeAssessment(overrides: Partial<Gate1Assessment> = {}): Gate1Assessme
     collectionId: COLLECTION_ID,
     routeKey: ROUTE_KEY,
     curationFingerprint: FINGERPRINT,
+    gate1SemanticFingerprint: SEMANTIC_FINGERPRINT_PLACEHOLDER,
     attempt: 1,
     connections: BASE_CONNECTIONS.map((spec) => passingConnectionAssessment(spec.key)),
     executablePath: BASE_EXECUTABLE_PATH,
@@ -688,5 +698,310 @@ describe("evaluateGate1 — executable path", () => {
     });
     const result = evaluateGate1(makeLoaded(), assessment);
     expect(result.hasExecutablePath).toBe(false);
+  });
+});
+
+function toCompileInput(overrides: Partial<CurationSnapshot> = {}): CompileInput {
+  const snapshot = makeSnapshot(overrides);
+  return {
+    dataOrigin: "formal_curation",
+    routeKey: snapshot.routeKey,
+    collection: snapshot.collection,
+    books: snapshot.books,
+    connections: snapshot.connections,
+    synthesis: snapshot.synthesis,
+    views: snapshot.views,
+    isolatedSourceRefs: snapshot.isolatedSourceRefs,
+    curationFingerprint: FINGERPRINT,
+  };
+}
+
+function withSourceDeclarations(
+  snapshot: CurationSnapshot,
+  transform: (declaration: BookMap["sources"][string]) => BookMap["sources"][string],
+): CurationSnapshot {
+  return {
+    ...snapshot,
+    books: snapshot.books.map((book) => ({
+      ...book,
+      bookMap: {
+        ...book.bookMap,
+        sources: Object.fromEntries(
+          Object.entries(book.bookMap.sources).map(([label, declaration]) => [label, transform(declaration)]),
+        ),
+      },
+    })),
+  };
+}
+
+function withLockEntries(
+  snapshot: CurationSnapshot,
+  transform: (entry: AnchorsLock[string]) => AnchorsLock[string],
+): CurationSnapshot {
+  return {
+    ...snapshot,
+    books: snapshot.books.map((book) => ({
+      ...book,
+      anchorsLock: Object.fromEntries(
+        Object.entries(book.anchorsLock).map(([label, entry]) => [label, transform(entry)]),
+      ),
+    })),
+  };
+}
+
+describe("computeGate1SemanticFingerprint", () => {
+  it("is deterministic for the same books and connections", () => {
+    expect(computeGate1SemanticFingerprint(makeSnapshot())).toBe(
+      computeGate1SemanticFingerprint(makeSnapshot()),
+    );
+    expect(computeGate1SemanticFingerprint(makeSnapshot())).toMatch(/^sha256:[0-9a-f]{64}$/);
+  });
+
+  it("is unchanged when only chapterHint/rangeHint (display coordinates) change", () => {
+    const base = computeGate1SemanticFingerprint(makeSnapshot());
+    const moved = withSourceDeclarations(makeSnapshot(), (declaration) => ({
+      ...declaration,
+      chapterHint: "第九章",
+      rangeHint: "p099-p099",
+    }));
+    expect(computeGate1SemanticFingerprint(moved)).toBe(base);
+  });
+
+  it("is unchanged when only anchorId changes but confirmed textHash stays the same (a pure 'moved' relock)", () => {
+    const base = computeGate1SemanticFingerprint(makeSnapshot());
+    const moved = withLockEntries(makeSnapshot(), (entry) => ({
+      ...entry,
+      confirmed: {
+        ...entry.confirmed,
+        anchors: entry.confirmed.anchors.map((anchor) => ({ ...anchor, anchorId: "pa_movedaddress01" })),
+      },
+    }));
+    expect(computeGate1SemanticFingerprint(moved)).toBe(base);
+  });
+
+  it("is unchanged when only migration diagnostics (status, resolver fingerprint) change", () => {
+    const base = computeGate1SemanticFingerprint(makeSnapshot());
+    const rediagnosed = withLockEntries(makeSnapshot(), (entry) => ({
+      ...entry,
+      migration: { ...entry.migration, status: "moved", anchorResolverFingerprint: "resolver_ffffffffffff" },
+    }));
+    expect(computeGate1SemanticFingerprint(rediagnosed)).toBe(base);
+  });
+
+  it("changes when a confirmed textHash changes (a real re-confirmation, not just a moved address)", () => {
+    const base = computeGate1SemanticFingerprint(makeSnapshot());
+    const changed = withLockEntries(makeSnapshot(), (entry) => ({
+      ...entry,
+      confirmed: {
+        ...entry.confirmed,
+        anchors: entry.confirmed.anchors.map((anchor) => ({ ...anchor, textHash: `sha256:${"f".repeat(64)}` })),
+      },
+    }));
+    expect(computeGate1SemanticFingerprint(changed)).not.toBe(base);
+  });
+
+  it("changes when quoteHint changes (a curator asserting different evidence text)", () => {
+    const base = computeGate1SemanticFingerprint(makeSnapshot());
+    const retargeted = withSourceDeclarations(makeSnapshot(), (declaration) => ({
+      ...declaration,
+      quoteHint: "完全不同的引用提示",
+    }));
+    expect(computeGate1SemanticFingerprint(retargeted)).not.toBe(base);
+  });
+
+  it("changes when connections.yaml changes", () => {
+    const base = computeGate1SemanticFingerprint(makeSnapshot());
+    const retitled = computeGate1SemanticFingerprint(
+      makeSnapshot({ connections: makeConnections(BASE_CONNECTIONS.slice(0, 3)) }),
+    );
+    expect(retitled).not.toBe(base);
+  });
+});
+
+const PROJECTED_SEMANTIC_FINGERPRINT = computeGate1SemanticFingerprint(makeSnapshot());
+
+describe("evaluateProjectedGate1 — input binding", () => {
+  it("throws Gate1InputError on collectionId mismatch", () => {
+    const original = makeLoaded();
+    const assessment = makeAssessment({
+      collectionId: "019d02d4-8a10-7a68-bc37-000000000000",
+      gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT,
+    });
+    expect(() =>
+      evaluateProjectedGate1({ original, projected: toCompileInput(), assessment, mode: "normal" }),
+    ).toThrow(Gate1InputError);
+  });
+
+  it("throws Gate1InputError on routeKey mismatch", () => {
+    const original = makeLoaded();
+    const assessment = makeAssessment({
+      routeKey: "other-route--000000",
+      gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT,
+    });
+    expect(() =>
+      evaluateProjectedGate1({ original, projected: toCompileInput(), assessment, mode: "normal" }),
+    ).toThrow(Gate1InputError);
+  });
+
+  it("throws Gate1InputError when the semantic fingerprint does not match the current snapshot", () => {
+    const original = makeLoaded();
+    const assessment = makeAssessment({ gate1SemanticFingerprint: `sha256:${"9".repeat(64)}` });
+    expect(() =>
+      evaluateProjectedGate1({ original, projected: toCompileInput(), assessment, mode: "normal" }),
+    ).toThrow(Gate1InputError);
+  });
+
+  it("throws Gate1InputError when relation/endpoint/evidence identity actually drifted (a real re-confirmation)", () => {
+    const changedSnapshot = withLockEntries(makeSnapshot(), (entry) => ({
+      ...entry,
+      confirmed: {
+        ...entry.confirmed,
+        anchors: entry.confirmed.anchors.map((anchor) => ({ ...anchor, textHash: `sha256:${"f".repeat(64)}` })),
+      },
+    }));
+    const original: LoadedCuration = { ...changedSnapshot, curationFingerprint: FINGERPRINT };
+    const assessment = makeAssessment({ gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT });
+    expect(() =>
+      evaluateProjectedGate1({
+        original,
+        projected: toCompileInput(),
+        assessment,
+        mode: "normal",
+      }),
+    ).toThrow(Gate1InputError);
+  });
+
+  it("throws Gate1InputError when projected still carries isolatedSourceRefs (caller must project first)", () => {
+    const original = makeLoaded();
+    const assessment = makeAssessment({ gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT });
+    const projected = { ...toCompileInput(), isolatedSourceRefs: ["advantage/adv-1-source"] };
+    expect(() => evaluateProjectedGate1({ original, projected, assessment, mode: "normal" })).toThrow(
+      Gate1InputError,
+    );
+  });
+
+  it("throws Gate1InputError when mode=normal but original actually isolated a source", () => {
+    const original = makeLoaded({ isolatedSourceRefs: ["advantage/adv-1-source"] });
+    const assessment = makeAssessment({ gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT });
+    expect(() =>
+      evaluateProjectedGate1({ original, projected: toCompileInput(), assessment, mode: "normal" }),
+    ).toThrow(Gate1InputError);
+  });
+
+  it("throws Gate1InputError when mode=degraded but original isolated nothing", () => {
+    const original = makeLoaded();
+    const assessment = makeAssessment({ gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT });
+    expect(() =>
+      evaluateProjectedGate1({ original, projected: toCompileInput(), assessment, mode: "degraded" }),
+    ).toThrow(Gate1InputError);
+  });
+});
+
+describe("evaluateProjectedGate1 — normal mode (moved addresses, unchanged semantics)", () => {
+  it("passes when nothing was isolated and the semantic fingerprint matches, even though anchorId moved", () => {
+    const moved = withLockEntries(makeSnapshot(), (entry) => ({
+      ...entry,
+      confirmed: {
+        ...entry.confirmed,
+        anchors: entry.confirmed.anchors.map((anchor) => ({ ...anchor, anchorId: "pa_movedaddress01" })),
+      },
+      migration: { ...entry.migration, status: "moved" as const },
+    }));
+    const original: LoadedCuration = { ...moved, curationFingerprint: `sha256:${"c".repeat(64)}` };
+    const assessment = makeAssessment({
+      curationFingerprint: FINGERPRINT, // deliberately stale; the drift-aware path never checks this
+      gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT,
+    });
+    const result = evaluateProjectedGate1({
+      original,
+      projected: toCompileInput(),
+      assessment,
+      mode: "normal",
+    });
+    expect(result.passed).toBe(true);
+    expect(result.passingConnectionKeys).toEqual(["c1", "c2", "c3", "c4"]);
+  });
+});
+
+describe("evaluateProjectedGate1 — degraded mode", () => {
+  it("filters out a connection whose evidence was isolated and still passes on the remaining relations", () => {
+    const original = makeLoaded({ isolatedSourceRefs: ["advantage/adv-1-source"] });
+    const plan = buildIsolationPlan(toCompileInput({ isolatedSourceRefs: ["advantage/adv-1-source"] }));
+    const projected = projectCompileInput(
+      toCompileInput({ isolatedSourceRefs: ["advantage/adv-1-source"] }),
+      plan,
+    );
+    // c1 depended on advantage/adv-1, which the isolation plan just removed; route the executable
+    // path through c2/adv-2/har-2 instead so this test isolates the connection-filtering behavior
+    // from the (separately tested) executable-path-lost-its-nodes case.
+    const assessment = makeAssessment({
+      gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT,
+      executablePath: {
+        title: "绕开被隔离的节点",
+        goal: "占位目标。",
+        steps: [
+          { nodeRef: "advantage/adv-2", action: "a" },
+          { nodeRef: "harvard/har-2", action: "b" },
+        ],
+        transitions: [
+          {
+            from: "advantage/adv-2",
+            to: "harvard/har-2",
+            edgeRef: "collection/c2",
+            dependency: { verified: true, rationale: "占位" },
+          },
+        ],
+      },
+    });
+
+    const result = evaluateProjectedGate1({ original, projected, assessment, mode: "degraded" });
+    expect(result.passed).toBe(true);
+    expect(result.passingConnectionKeys).toEqual(["c2", "c3", "c4"]);
+    expect(result.failures).toEqual([]);
+  });
+
+  it("fails when isolation removes the only executable path's nodes", () => {
+    const original = makeLoaded({ isolatedSourceRefs: ["advantage/adv-1-source"] });
+    const plan = buildIsolationPlan(toCompileInput({ isolatedSourceRefs: ["advantage/adv-1-source"] }));
+    const projected = projectCompileInput(
+      toCompileInput({ isolatedSourceRefs: ["advantage/adv-1-source"] }),
+      plan,
+    );
+    const assessment = makeAssessment({ gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT });
+
+    const result = evaluateProjectedGate1({ original, projected, assessment, mode: "degraded" });
+    expect(result.passed).toBe(false);
+    expect(result.hasExecutablePath).toBe(false);
+    expect(result.failures.map((f) => f.code)).toContain("missing_executable_path");
+  });
+
+  it("fails when isolation removes enough nodes to drop below the node floor", () => {
+    const isolatedRefs = ["advantage/adv-5-source", "advantage/adv-6-source", "advantage/adv-7-source"];
+    const original = makeLoaded({ isolatedSourceRefs: isolatedRefs });
+    const plan = buildIsolationPlan(toCompileInput({ isolatedSourceRefs: isolatedRefs }));
+    const projected = projectCompileInput(toCompileInput({ isolatedSourceRefs: isolatedRefs }), plan);
+    const assessment = makeAssessment({
+      gate1SemanticFingerprint: PROJECTED_SEMANTIC_FINGERPRINT,
+      executablePath: {
+        title: "绕开被隔离的节点",
+        goal: "占位目标。",
+        steps: [
+          { nodeRef: "advantage/adv-2", action: "a" },
+          { nodeRef: "harvard/har-2", action: "b" },
+        ],
+        transitions: [
+          {
+            from: "advantage/adv-2",
+            to: "harvard/har-2",
+            edgeRef: "collection/c2",
+            dependency: { verified: true, rationale: "占位" },
+          },
+        ],
+      },
+    });
+
+    const result = evaluateProjectedGate1({ original, projected, assessment, mode: "degraded" });
+    expect(result.passed).toBe(false);
+    expect(result.failures.map((f) => f.code)).toContain("release_node_floor");
   });
 });

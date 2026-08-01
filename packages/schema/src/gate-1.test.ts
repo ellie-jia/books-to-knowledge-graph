@@ -4,6 +4,7 @@ import { gate1AssessmentSchema, gate1ConnectionAssessmentSchema } from "./gate-1
 const VALID_COLLECTION_ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
 const VALID_ROUTE_KEY = "negotiation-strategy--a13f2c";
 const VALID_FINGERPRINT = `sha256:${"a".repeat(64)}`;
+const VALID_SEMANTIC_FINGERPRINT = `sha256:${"b".repeat(64)}`;
 
 const validConnectionAssessment = {
   connectionKey: "suspend-supports-reframe",
@@ -43,6 +44,7 @@ const validAssessment = {
   collectionId: VALID_COLLECTION_ID,
   routeKey: VALID_ROUTE_KEY,
   curationFingerprint: VALID_FINGERPRINT,
+  gate1SemanticFingerprint: VALID_SEMANTIC_FINGERPRINT,
   attempt: 1,
   connections: [validConnectionAssessment],
   executablePath: validExecutablePath,
@@ -185,6 +187,21 @@ describe("gate1AssessmentSchema", () => {
     expect(
       gate1AssessmentSchema.safeParse({ ...validAssessment, curationFingerprint: "sha256:abc" })
         .success,
+    ).toBe(false);
+  });
+
+  it("rejects a missing gate1SemanticFingerprint", () => {
+    const bad = { ...validAssessment } as Record<string, unknown>;
+    delete bad["gate1SemanticFingerprint"];
+    expect(gate1AssessmentSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a malformed gate1SemanticFingerprint", () => {
+    expect(
+      gate1AssessmentSchema.safeParse({
+        ...validAssessment,
+        gate1SemanticFingerprint: "sha256:abc",
+      }).success,
     ).toBe(false);
   });
 

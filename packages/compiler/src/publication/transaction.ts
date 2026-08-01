@@ -474,13 +474,41 @@ function withTargetState(
   };
 }
 
+async function treeHashIfPresent(path: string): Promise<string | null> {
+  const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+    if (isEnoent(error)) return null;
+    throw error;
+  });
+  return info === null ? null : computeTreeHash(path);
+}
+
+function requireTreeHash(
+  targetId: string,
+  location: string,
+  actual: string | null,
+  expected: string | null,
+): void {
+  if (actual === expected) return;
+  throw new TransactionError(
+    `目标 ${targetId} 的 ${location} hash 无法唯一判断事务状态：期望 ${String(expected)}，实际 ${String(actual)}`,
+  );
+}
+
 /** Idempotent: performs `dest → backup` only if it has not already happened. */
 async function ensureBackedUp(workspaceRoot: string, txnDir: string, target: JournalTarget): Promise<void> {
   if (!target.destinationExisted) return;
   const destinationPath = destinationPathFor(workspaceRoot, target);
   const backupPath = backupPathFor(txnDir, target);
-  const destExists = (await lstat(destinationPath).catch(() => null)) !== null;
-  if (!destExists) return; // already moved to backup (disk ahead of journal)
+  const [destinationHash, backupHash] = await Promise.all([
+    treeHashIfPresent(destinationPath),
+    treeHashIfPresent(backupPath),
+  ]);
+  if (destinationHash === null) {
+    requireTreeHash(target.id, "backup", backupHash, target.oldTreeHash);
+    return; // already moved to backup (disk ahead of journal)
+  }
+  requireTreeHash(target.id, "destination", destinationHash, target.oldTreeHash);
+  requireTreeHash(target.id, "backup", backupHash, null);
   await mkdir(dirname(backupPath), { recursive: true });
   await renameDurable(destinationPath, backupPath);
 }
@@ -493,8 +521,16 @@ async function ensurePromoted(
 ): Promise<void> {
   const candidatePath = candidatePathFor(handle, target);
   const destinationPath = destinationPathFor(workspaceRoot, target);
-  const candidateExists = (await lstat(candidatePath).catch(() => null)) !== null;
-  if (!candidateExists) return; // already promoted (disk ahead of journal)
+  const [candidateHash, destinationHash] = await Promise.all([
+    treeHashIfPresent(candidatePath),
+    treeHashIfPresent(destinationPath),
+  ]);
+  if (candidateHash === null) {
+    requireTreeHash(target.id, "destination", destinationHash, target.newTreeHash);
+    return; // already promoted (disk ahead of journal)
+  }
+  requireTreeHash(target.id, "candidate", candidateHash, target.newTreeHash);
+  requireTreeHash(target.id, "destination", destinationHash, null);
   await mkdir(dirname(destinationPath), { recursive: true });
   await renameDurable(candidatePath, destinationPath);
 }
@@ -649,6 +685,66 @@ export async function commitPublicationTransaction(
 }
 
 /**
+ * Normal I/O exceptions still unwind JavaScript, unlike SIGKILL. Recover while the caller keeps
+ * the exclusive publication lock: before COMMITTED this restores the previous version and
+ * rethrows the original failure; after COMMITTED it finishes the new version and succeeds.
+ * Recovery failures preserve the active transaction and expose both errors for diagnosis.
+ */
+export async function commitPublicationTransactionSafely(
+  workspaceRoot: string,
+  handle: PublicationTransactionHandle,
+  options: { readonly onStep?: TransactionStepHook } = {},
+): Promise<void> {
+  let committedWasDurable = false;
+  const onStep: TransactionStepHook = async (label) => {
+    if (label === "committed") committedWasDurable = true;
+    await options.onStep?.(label);
+  };
+  try {
+    await commitPublicationTransaction(workspaceRoot, handle, { onStep });
+    return;
+  } catch (commitError) {
+    let activeId: string | null;
+    try {
+      activeId = await readActivePointer(workspaceRoot);
+    } catch (activePointerError) {
+      throw new AggregateError(
+        [commitError, activePointerError],
+        `发布事务 ${handle.transactionId} 失败且 ACTIVE 无法诊断；已保留 journal 与 candidate`,
+        { cause: activePointerError },
+      );
+    }
+    if (activeId === null) {
+      if (committedWasDurable) {
+        try {
+          await recoverPublication(workspaceRoot);
+        } catch (recoveryError) {
+          throw new AggregateError(
+            [commitError, recoveryError],
+            `已提交事务 ${handle.transactionId} 的最终清理未完成；已保留可诊断证据`,
+            { cause: recoveryError },
+          );
+        }
+        return;
+      }
+      await discardPublicationCandidate(workspaceRoot, handle);
+      throw commitError;
+    }
+    try {
+      await recoverPublication(workspaceRoot);
+    } catch (recoveryError) {
+      throw new AggregateError(
+        [commitError, recoveryError],
+        `发布事务 ${handle.transactionId} 失败且自动恢复未完成；已保留 ACTIVE、journal 与 backup`,
+        { cause: recoveryError },
+      );
+    }
+    if (committedWasDurable) return;
+    throw commitError;
+  }
+}
+
+/**
  * Discards a sealed or unsealed candidate that will never be committed (e.g. the release gate
  * decided `blocked`). Safe because `ACTIVE.json` is never written before this point — nothing
  * outside the transaction directory has been touched.
@@ -657,6 +753,12 @@ export async function discardPublicationCandidate(
   workspaceRoot: string,
   handle: { readonly transactionId: string },
 ): Promise<void> {
+  const activeId = await readActivePointer(workspaceRoot);
+  if (activeId !== null) {
+    throw new TransactionError(
+      `ACTIVE 事务存在（${activeId}），不得 discard ${handle.transactionId}；必须通过 recovery 处理`,
+    );
+  }
   await rm(transactionDir(workspaceRoot, handle.transactionId), { recursive: true, force: true });
 }
 
@@ -665,37 +767,57 @@ async function rollbackOneTarget(workspaceRoot: string, txnDir: string, target: 
   const destinationPath = destinationPathFor(workspaceRoot, target);
   const backupPath = backupPathFor(txnDir, target);
 
-  const candidateExists = (await lstat(candidatePath).catch(() => null)) !== null;
-  const destExists = (await lstat(destinationPath).catch(() => null)) !== null;
+  const [initialCandidateHash, destinationHash, backupHash] = await Promise.all([
+    treeHashIfPresent(candidatePath),
+    treeHashIfPresent(destinationPath),
+    treeHashIfPresent(backupPath),
+  ]);
+  let candidateHash = initialCandidateHash;
 
-  if (!candidateExists && !destExists) {
+  if (candidateHash === null && destinationHash === null) {
     throw new TransactionError(
       `目标 ${target.id} 的 candidate 与 destination 都不存在，无法安全判断状态，阻断恢复`,
     );
   }
 
-  if (destExists) {
+  if (destinationHash !== null) {
     // Either untouched (destination still holds the pre-transaction tree, backup_intent never
     // ran) or fully promoted (destination holds the new candidate tree). Disambiguate by hash.
-    const destinationHash = await computeTreeHash(destinationPath);
     if (destinationHash === target.newTreeHash) {
+      requireTreeHash(target.id, "candidate", candidateHash, null);
       // Promoted: move the wrongly-promoted new tree back to its candidate slot.
       await mkdir(dirname(candidatePath), { recursive: true });
       await renameDurable(destinationPath, candidatePath);
-    } else {
+      candidateHash = target.newTreeHash;
+    } else if (target.destinationExisted && destinationHash === target.oldTreeHash) {
+      requireTreeHash(target.id, "candidate", candidateHash, target.newTreeHash);
+      requireTreeHash(target.id, "backup", backupHash, null);
       // Untouched: nothing to unwind for this target.
       return;
+    } else {
+      throw new TransactionError(
+        `目标 ${target.id} 的 destination hash 既不是 oldTreeHash 也不是 newTreeHash，无法唯一判断，阻断恢复`,
+      );
     }
   }
 
   if (target.destinationExisted) {
-    const backupExists = (await lstat(backupPath).catch(() => null)) !== null;
-    if (backupExists) {
-      await mkdir(dirname(destinationPath), { recursive: true });
-      await renameDurable(backupPath, destinationPath);
-    }
-    // If backup does not exist and destination does not exist either, backup_intent never
-    // started; nothing to restore.
+    requireTreeHash(target.id, "candidate", candidateHash, target.newTreeHash);
+    requireTreeHash(target.id, "backup", backupHash, target.oldTreeHash);
+    await mkdir(dirname(destinationPath), { recursive: true });
+    await renameDurable(backupPath, destinationPath);
+  } else {
+    requireTreeHash(target.id, "candidate", candidateHash, target.newTreeHash);
+    requireTreeHash(target.id, "backup", backupHash, null);
+  }
+}
+
+async function assertCommittedTargets(workspaceRoot: string, txnDir: string, journal: PublicationJournal): Promise<void> {
+  for (const target of journal.targets) {
+    const destinationHash = await treeHashIfPresent(destinationPathFor(workspaceRoot, target));
+    const candidateHash = await treeHashIfPresent(backupCandidatePath(txnDir, target));
+    requireTreeHash(target.id, "committed destination", destinationHash, target.newTreeHash);
+    requireTreeHash(target.id, "committed candidate", candidateHash, null);
   }
 }
 
@@ -764,11 +886,12 @@ export async function recoverPublication(
         options.onStep,
       );
     }
+    await assertCommittedTargets(workspaceRoot, txnDir, resumedJournal);
     await runCleanup(workspaceRoot, { transactionId: activeId }, options.onStep);
     return { action: "committed_resumed", transactionId: activeId };
   }
 
-  for (const target of journal.targets) {
+  for (const target of [...journal.targets].reverse()) {
     await rollbackOneTarget(workspaceRoot, txnDir, target);
   }
   await clearActivePointer(workspaceRoot);

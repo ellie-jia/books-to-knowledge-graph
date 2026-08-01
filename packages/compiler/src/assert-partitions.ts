@@ -70,10 +70,22 @@ function assertNoLocalPathField(path: string, value: unknown): void {
 }
 
 /**
+ * git-preflight.ts 把 `compiled/` 与 `local-sources/` 划进同一个 LOCAL_ONLY_DIRECTORIES 层级
+ * （两者都不进版本控制、都不随 Skill 分发）；SourceManifest（compiled/collections/[id]/
+ * source-manifest.json）依产品定义必须记录 sourceInputs/files[].relativePath 这些本机相对
+ * 路径本身，因此与 local-sources/ 一样，是内容检查的豁免分区，而不是"portable"内容的一部分。
+ */
+const LOCAL_ONLY_CONTENT_PREFIXES = [LOCAL_SOURCES_DIR, "compiled"] as const;
+
+function isLocalOnlyContentPath(path: string): boolean {
+  return LOCAL_ONLY_CONTENT_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+/**
  * 发布候选（Task 12 的 build-candidate）写盘前的最后一道校验：
  * - 每个 OutputFile.path 必须是安全相对路径（拒绝绝对路径、空路径、`.`/`..` segment、NUL、反斜杠）；
  * - dist/ 不含全文产物（原始 EPUB、完整段落 shard、全文搜索索引）；
- * - local-sources/ 之外的所有文本（"portable" 内容：dist、Skill 出口、identity、source-manifest）
+ * - local-sources/、compiled/ 之外的所有文本（"portable" 内容：dist、Skill 出口、identity）
  *   不含本机绝对路径或指向 compiled/curation/.work/local-sources 的路径引用；
  * - portable JSON 不含 localPath 字段（Skill references 一律通过 Resolver 命令定位，不携带路径）；
  * - local-sources 逐书 localSourceFingerprint 与 dist book runtime 完全相等。
@@ -91,7 +103,7 @@ export function assertPortableTree(files: readonly OutputFile[]): void {
   const byPath = new Map(files.map((file) => [file.path, file.contents] as const));
 
   for (const file of files) {
-    if (file.path === LOCAL_SOURCES_DIR || file.path.startsWith(`${LOCAL_SOURCES_DIR}/`)) continue;
+    if (isLocalOnlyContentPath(file.path)) continue;
 
     for (const forbidden of FORBIDDEN_PORTABLE_SUBSTRINGS) {
       if (file.contents.includes(forbidden)) {

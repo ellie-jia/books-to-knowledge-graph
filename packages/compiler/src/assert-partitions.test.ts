@@ -187,6 +187,17 @@ describe("assertPortableTree", () => {
     ).not.toThrow();
   });
 
+  it("allows compiled/ SourceManifest content to record real data/books/ paths, since that is its job", () => {
+    expect(() =>
+      assertPortableTree([
+        {
+          path: "compiled/collections/019c1e7a-4db2-7a68-bc37-12825b7b3c9a/source-manifest.json",
+          contents: JSON.stringify({ sourceInputs: ["data/books/book-a.epub"], files: [{ relativePath: "data/books/book-a.epub" }] }),
+        },
+      ]),
+    ).not.toThrow();
+  });
+
   it("rejects a portable JSON file that carries a localPath field", () => {
     expect(() =>
       assertPortableTree([

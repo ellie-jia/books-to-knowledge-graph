@@ -5,7 +5,7 @@ import { parse as parseYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { CURATION_BOOKS_DIR } from "../paths.js";
 import { AttemptStoreError, commitSemanticAttempt } from "./attempt-store.js";
-import { Gate1InputError, evaluateGate1, type Gate1Result } from "./gate-1.js";
+import { Gate1InputError, computeGate1SemanticFingerprint, evaluateGate1, type Gate1Result } from "./gate-1.js";
 import {
   checkLockLabelsMatchBookMap,
   inspectFormalLockSources,
@@ -149,6 +149,7 @@ export async function runValidate(options: ValidateOptions): Promise<CommandResu
     `source locks: ${loaded.isolatedSourceRefs.length === 0 ? "all resolved" : `${loaded.isolatedSourceRefs.length} isolated`}`,
     `declared cross-book connections: ${loaded.connections.connections.length}`,
     `curationFingerprint: ${loaded.curationFingerprint}`,
+    `gate1SemanticFingerprint: ${computeGate1SemanticFingerprint(loaded)}`,
   ];
 
   if (loaded.isolatedSourceRefs.length > 0) {

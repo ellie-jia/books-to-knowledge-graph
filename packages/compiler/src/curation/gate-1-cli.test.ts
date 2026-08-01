@@ -17,6 +17,10 @@ const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-000000000001";
 // gate-1/commit-semantic-attempt 从不自己拉起 Python 子进程，这里的值只需要在
 // lock 与 loadCuration 之间保持内部一致，不需要匹配真实当前 Resolver fingerprint。
 const FAKE_RESOLVER_FINGERPRINT = "resolver_ca1e00000001";
+// runGate1/runCommitSemanticAttempt 只走 evaluateGate1 的精确 curationFingerprint 路径，从不
+// 触达漂移感知的 evaluateProjectedGate1，所以这个字段的具体取值在本文件里无关紧要——只要
+// 是合法形状即可，schema 要求它必须存在。
+const PLACEHOLDER_SEMANTIC_FINGERPRINT = `sha256:${"b".repeat(64)}`;
 
 let tempRoot = "";
 
@@ -216,6 +220,7 @@ function passingAssessmentYaml(curationFingerprint: string, attempt = 1): string
     collectionId: COLLECTION_ID,
     routeKey: ROUTE_KEY,
     curationFingerprint,
+    gate1SemanticFingerprint: PLACEHOLDER_SEMANTIC_FINGERPRINT,
     attempt,
     connections: CONNECTIONS.map((spec) => passingEntry(spec.key)),
     executablePath: {
@@ -318,6 +323,7 @@ describe("gate-1 CLI (end-to-end)", () => {
       collectionId: COLLECTION_ID,
       routeKey: ROUTE_KEY,
       curationFingerprint: fingerprint,
+      gate1SemanticFingerprint: PLACEHOLDER_SEMANTIC_FINGERPRINT,
       attempt: 1,
       connections: [
         { ...passingEntry("c1"), incrementalContribution: { verified: false, reason: "两段来源只是在重复同一个论点。" } },
@@ -352,6 +358,7 @@ describe("gate-1 CLI (end-to-end)", () => {
       collectionId: COLLECTION_ID,
       routeKey: ROUTE_KEY,
       curationFingerprint: fingerprint,
+      gate1SemanticFingerprint: PLACEHOLDER_SEMANTIC_FINGERPRINT,
       attempt: 1,
       connections: [
         { ...passingEntry("c1"), relationTypeSupportedBySources: false },
@@ -495,6 +502,7 @@ describe("commit-semantic-attempt CLI (end-to-end)", () => {
       collectionId: COLLECTION_ID,
       routeKey: ROUTE_KEY,
       curationFingerprint: fingerprint,
+      gate1SemanticFingerprint: PLACEHOLDER_SEMANTIC_FINGERPRINT,
       attempt,
       connections: [
         { ...passingEntry("c1"), incrementalContribution: { verified: false, reason: `第 ${attempt} 次尝试仍未建立增量。` } },
@@ -587,6 +595,7 @@ describe("commit-semantic-attempt CLI (end-to-end)", () => {
         collectionId: COLLECTION_ID,
         routeKey: ROUTE_KEY,
         curationFingerprint: fingerprint,
+        gate1SemanticFingerprint: PLACEHOLDER_SEMANTIC_FINGERPRINT,
         attempt: 1,
         connections: [
           { ...passingEntry("c1"), incrementalContribution: { verified: false, reason: "尚未建立增量。" } },
