@@ -13,5 +13,6 @@
   "diverges": "Diverges",
   "contradicts": "Contradicts",
   "partialOverlap": "Partial overlap",
-  "connectionMeta": "Relation: {{relation}} · {{bookA}} × {{bookB}}"
+  "connectionMeta": "Relation: {{relation}} · {{bookA}} × {{bookB}}",
+  "structure": { "followedBy": "In-book order: followed by", "branchesTo": "In-book order: branches to" }
 }

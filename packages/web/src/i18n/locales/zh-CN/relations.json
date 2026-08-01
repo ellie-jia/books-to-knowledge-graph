@@ -13,5 +13,6 @@
   "diverges": "观点分歧",
   "contradicts": "相互矛盾",
   "partialOverlap": "部分交叉",
-  "connectionMeta": "关系：{{relation}} · {{bookA}} × {{bookB}}"
+  "connectionMeta": "关系：{{relation}} · {{bookA}} × {{bookB}}",
+  "structure": { "followedBy": "书内顺序：接续", "branchesTo": "书内顺序：分支" }
 }

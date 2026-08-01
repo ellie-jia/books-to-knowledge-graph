@@ -1,9 +1,10 @@
 import type { BookRuntime, KnowledgeEdge, KnowledgeNode, SourceSpan } from "@bkg/schema";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
 import { BookOutline } from "../components/BookOutline.js";
 import type { NodeCardModel } from "../components/KnowledgeNodeCard.js";
+import { NodeDetails, type RelationView } from "../components/NodeDetails.js";
 import { Overlay } from "../components/Overlay.js";
 import { ThemeNodeGrid, type ThemeGroup } from "../components/ThemeNodeGrid.js";
 import { loadBook, loadCollection, loadEdges, loadNodes, loadSources } from "../data/runtime-data.js";
@@ -48,6 +49,15 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<B
     }
   }
 
+  // 只校验触及本书节点的关系——节点详情面板会渲染这些关系的另一端，边界校验必须在这里
+  // 而不是渲染期间静默跳过（规格"路由 loader 负责边界校验，组件只接收可渲染模型"）。
+  const bookNodeIdSet = new Set(book.nodeIds);
+  for (const edge of edges) {
+    if (!bookNodeIdSet.has(edge.from) && !bookNodeIdSet.has(edge.to)) continue;
+    if (!nodeById.has(edge.from)) throw new Error(`关系 ${edge.id} 引用了不存在的节点：${edge.from}`);
+    if (!nodeById.has(edge.to)) throw new Error(`关系 ${edge.id} 引用了不存在的节点：${edge.to}`);
+  }
+
   return { routeKey, book, nodes, edges, sources };
 }
 
@@ -64,22 +74,51 @@ function toCardModel(node: KnowledgeNode, book: BookRuntime): NodeCardModel {
   };
 }
 
+/** 只筛选真实 edge endpoints：edge.from/to 命中打开节点的条目，方向按本节点是 from 还是 to 决定。 */
+function buildRelations(
+  node: KnowledgeNode,
+  edges: readonly KnowledgeEdge[],
+  nodeById: ReadonlyMap<string, KnowledgeNode>,
+  currentBookKey: string,
+): RelationView[] {
+  const relations: RelationView[] = [];
+  for (const edge of edges) {
+    if (edge.from !== node.id && edge.to !== node.id) continue;
+    const direction: "outgoing" | "incoming" = edge.from === node.id ? "outgoing" : "incoming";
+    const otherId = direction === "outgoing" ? edge.to : edge.from;
+    // loader 已校验触及本书节点的关系两端都存在于 nodeById，这里不需要再兜底。
+    const otherNode = nodeById.get(otherId)!;
+    relations.push({
+      edgeId: edge.id,
+      type: edge.type,
+      direction,
+      explanation: edge.explanation,
+      otherNode: { id: otherNode.id, title: otherNode.title, bookKey: otherNode.bookKey },
+      sameBook: otherNode.bookKey === currentBookKey,
+    });
+  }
+  return relations;
+}
+
 /**
  * P0-E1 的主题分组卡片单书地图。不读取 book.canvas 或任何 knowledge-canvas runtime——那是
  * P0-E2 的图形化呈现，同一批节点和书内关系届时才会交给 KnowledgeCanvas（规格 §6.3）。
  */
 export function BookMapPage() {
   const { t } = useTranslation();
-  const { routeKey, book, nodes, sources } = useLoaderData() as BookMapLoaderData;
+  const { routeKey, book, nodes, edges, sources } = useLoaderData() as BookMapLoaderData;
   const [searchParams, setSearchParams] = useSearchParams();
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);
 
   const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const sourceBySpanKey = useMemo(() => new Map(sources.map((source) => [source.key, source])), [sources]);
   const chapterKeyBySourceKey = useMemo(
     () => new Map(sources.map((source) => [source.key, source.chapterKey])),
     [sources],
   );
   const validChapterKeys = useMemo(() => new Set(book.outline.map((entry) => entry.chapterKey)), [book.outline]);
+  const bookNodeIdSet = useMemo(() => new Set(book.nodeIds), [book.nodeIds]);
 
   const requestedChapter = searchParams.get("chapter");
   const isInvalidChapter = requestedChapter !== null && !validChapterKeys.has(requestedChapter);
@@ -98,6 +137,24 @@ export function BookMapPage() {
       { replace: true },
     );
   }, [isInvalidChapter, setSearchParams]);
+
+  const requestedNodeId = searchParams.get("node");
+  // 有效 node 必须属于本书自己的策展节点集合——本页是"这本书的地图"，不代理渲染别的书的
+  // 节点详情；跨书关系另一端节点通过独立的链接跳到它自己的书页（见 NodeDetails）。
+  const isInvalidNode = requestedNodeId !== null && !bookNodeIdSet.has(requestedNodeId);
+  const openNode = requestedNodeId !== null && !isInvalidNode ? nodeById.get(requestedNodeId) : undefined;
+
+  useEffect(() => {
+    if (!isInvalidNode) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("node");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [isInvalidNode, setSearchParams]);
 
   function nodeMatchesChapter(node: KnowledgeNode): boolean {
     if (activeChapter === null) return true;
@@ -133,6 +190,7 @@ export function BookMapPage() {
   }
 
   function handleOpenNode(nodeId: string): void {
+    nodeDetailsTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -140,6 +198,19 @@ export function BookMapPage() {
         return next;
       },
       { replace: false },
+    );
+  }
+
+  // 关闭意图（关闭按钮、Escape、backdrop）和无效 node 规范化都用 replace 删除参数：直接深链
+  // ?node= 打开后关闭，必须停在当前书页，不触发 navigate(-1) 跳到深链之前不存在的历史记录。
+  function handleCloseNode(): void {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("node");
+        return next;
+      },
+      { replace: true },
     );
   }
 
@@ -195,6 +266,20 @@ export function BookMapPage() {
           ) : null}
         </div>
       </div>
+
+      {openNode ? (
+        <NodeDetails
+          node={openNode}
+          bookTitle={openNode.bookKey === null ? null : book.title}
+          relations={buildRelations(openNode, edges, nodeById, book.key)}
+          sources={openNode.sourceKeys.map((sourceKey) => sourceBySpanKey.get(sourceKey)!)}
+          localSourceFingerprint={book.localSourceFingerprint}
+          routeKey={routeKey}
+          onClose={handleCloseNode}
+          onOpenNode={handleOpenNode}
+          restoreFocusTo={nodeDetailsTriggerRef.current}
+        />
+      ) : null}
     </div>
   );
 }

@@ -15,3 +15,12 @@ export const RELATION_TYPE_KEYS = {
   contradicts: "relations.contradicts",
   partial_overlap: "relations.partialOverlap",
 } as const;
+
+/**
+ * StructuralRelationType → translation key（规格 §6.10 行 662-667）。结构关系不进入语义关系
+ * 筛选或 badge，不复用 RELATION_TYPE_KEYS 的"互补搭配"一类文案，只用于无障碍说明。
+ */
+export const STRUCTURAL_RELATION_KEYS = {
+  followed_by: "relations.structure.followedBy",
+  branches_to: "relations.structure.branchesTo",
+} as const;

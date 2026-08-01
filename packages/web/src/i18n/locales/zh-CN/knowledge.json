@@ -10,6 +10,8 @@
     "accessibleName": "{{title}}。{{titleSourceNote}}{{nodeType}}，{{provenance}}，来自{{book}}{{bookIndexNote}}",
     "accessibleNameSynthesis": "{{title}}。{{titleSourceNote}}{{nodeType}}，{{provenance}}，综合自多本书",
     "aiNamed": "AI 命名，本书未直接使用此名称。",
+    "titleSourceAuthorTerm": "使用原书自己的表述。",
+    "summaryDisclaimer": "概要为 AI 生成，不是原文引用。",
     "bookIndexNote": "，第 {{index}} 本",
     "bookIndexLabel": "第 {{index}} 本"
   },

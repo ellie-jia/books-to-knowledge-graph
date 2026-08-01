@@ -10,6 +10,8 @@
     "accessibleName": "{{title}}. {{titleSourceNote}}{{nodeType}}, {{provenance}}, from {{book}}{{bookIndexNote}}",
     "accessibleNameSynthesis": "{{title}}. {{titleSourceNote}}{{nodeType}}, {{provenance}}, synthesised across books",
     "aiNamed": "AI-generated name; not used verbatim in this book. ",
+    "titleSourceAuthorTerm": "Uses the book's own wording.",
+    "summaryDisclaimer": "This summary is AI-generated, not a verbatim quote.",
     "bookIndexNote": ", book {{index}}",
     "bookIndexLabel": "Book {{index}}"
   },

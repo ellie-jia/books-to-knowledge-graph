@@ -58,5 +58,21 @@
     "chapterEmpty": "本章暂无已策展知识点。",
     "bookEmpty": "这本书暂无已策展知识点。",
     "viewFullChapter": "查看完整章节"
+  },
+  "nodeDetails": {
+    "relationsHeading": "相关知识点",
+    "noRelations": "暂无关联知识点。",
+    "relationToward": "指向",
+    "relationFrom": "来自",
+    "crossBookNote": "跨书",
+    "sourcesHeading": "来源",
+    "expandContext": "展开前后文",
+    "collapseContext": "收起前后文",
+    "viewChapter": "查看本章",
+    "sourceUnavailable": "完整原文仅在本地可用。",
+    "sourceMismatch": "本地原文版本不匹配，请重新生成。",
+    "sourceCorrupted": "本地来源数据损坏，请重新生成。",
+    "contextLoading": "正在加载前后文…",
+    "contextLoadFailed": "前后文加载失败，请重试。"
   }
 }

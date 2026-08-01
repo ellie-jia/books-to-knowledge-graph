@@ -58,5 +58,21 @@
     "chapterEmpty": "No curated knowledge items in this chapter yet.",
     "bookEmpty": "No curated knowledge items in this book yet.",
     "viewFullChapter": "View full chapter"
+  },
+  "nodeDetails": {
+    "relationsHeading": "Related knowledge",
+    "noRelations": "No related knowledge yet.",
+    "relationToward": "Points to",
+    "relationFrom": "From",
+    "crossBookNote": "Cross-book",
+    "sourcesHeading": "Sources",
+    "expandContext": "Expand context",
+    "collapseContext": "Collapse context",
+    "viewChapter": "View full chapter",
+    "sourceUnavailable": "Full text is only available locally.",
+    "sourceMismatch": "Local text version doesn't match; please regenerate.",
+    "sourceCorrupted": "Local source data is corrupted; please regenerate.",
+    "contextLoading": "Loading context…",
+    "contextLoadFailed": "Couldn't load context; please try again."
   }
 }

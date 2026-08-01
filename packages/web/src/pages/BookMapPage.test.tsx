@@ -1,8 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { AppShell } from "../components/AppShell.js";
+import { resetLocalSourceCache } from "../data/local-source-availability.js";
+import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
 import { RouteErrorPage } from "./RouteErrorPage.js";
 import { BookMapPage, loader } from "./BookMapPage.js";
@@ -69,6 +71,16 @@ const SOURCES = [
   { key: "advantage/s3", bookKey: BOOK_KEY, chapterKey: "ch02", anchorIds: ["pa_3"], quote: "q3", display: { chapterLabel: "第二章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_3"] },
 ];
 
+const LOCAL_SOURCE_ROOT_INDEX = { books: [{ bookKey: BOOK_KEY, path: `books/${BOOK_KEY}/index.json` }] };
+const LOCAL_SOURCE_BOOK_INDEX = {
+  bookKey: BOOK_KEY,
+  localSourceFingerprint: "lsrc_7f21a9", // matches BOOK.localSourceFingerprint below — the "ready" happy path.
+  chapters: [
+    { chapterKey: "ch01", title: "第一章", path: "chapters/ch01.json", sha256: `sha256:${"a".repeat(64)}` },
+    { chapterKey: "ch02", title: "第二章", path: "chapters/ch02.json", sha256: `sha256:${"b".repeat(64)}` },
+  ],
+};
+
 const MINIMAL_CANVAS = {
   layout: "containers" as const,
   groups: [
@@ -108,6 +120,8 @@ function fetchRouter(url: string): FakeResponse {
   if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okResponse(NODES);
   if (url === `/data/collections/${ROUTE_KEY}/edges.json`) return okResponse(EDGES);
   if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return okResponse(SOURCES);
+  if (url === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
+  if (url === `/local-sources/books/${BOOK_KEY}/index.json`) return okResponse(LOCAL_SOURCE_BOOK_INDEX);
   throw new Error(`unexpected fetch: ${url}`);
 }
 
@@ -146,6 +160,11 @@ function renderPage(initialPath = `/collections/${ROUTE_KEY}/books/${BOOK_KEY}`)
 
 beforeAll(async () => {
   await i18nReady;
+});
+
+beforeEach(() => {
+  resetLocalSourceCache();
+  stubMatchMedia(true); // desktop placement by default; NodeDetails' own placement logic has dedicated tests.
 });
 
 afterEach(() => {
@@ -305,5 +324,201 @@ describe("BookMapPage", () => {
     renderPage();
 
     expect(await screen.findByText("数据加载失败")).toBeTruthy();
+  });
+
+  it("fails closed when an edge touching this book's nodes references a node missing from nodes.json", async () => {
+    stubFetch({
+      [`/data/collections/${ROUTE_KEY}/edges.json`]: [{ ...EDGES[0], to: "n_missing" }],
+    });
+    renderPage();
+
+    expect(await screen.findByText("数据加载失败")).toBeTruthy();
+  });
+});
+
+describe("BookMapPage — NodeDetails", () => {
+  it("opens with title, summary, disclaimer, type/provenance/book, a same-book relation, and an immediately visible portable quote", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+
+    // The theme grid stays rendered behind the Overlay, so every assertion below is scoped to
+    // the dialog — several of these strings (provenance label, book title, node titles) also
+    // appear in the underlying KnowledgeNodeCard grid and would otherwise match twice.
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByTestId("node-details-title")).toHaveTextContent("开局定价");
+    expect(within(dialog).getByTestId("node-details-summary")).toHaveTextContent("开局定价 概要");
+    expect(within(dialog).getByText("概要为 AI 生成，不是原文引用。")).toBeTruthy();
+    expect(within(dialog).getByText("方法")).toBeTruthy();
+    expect(within(dialog).getByText("作者观点")).toBeTruthy();
+    expect(within(dialog).getByText("优势谈判")).toBeTruthy();
+
+    // e_1: n_1 --followed_by--> n_2, so opening n_1 shows an outgoing structural relation to n_2.
+    const relations = within(dialog).getByTestId("node-details-relations");
+    expect(within(relations).getByText("指向")).toBeTruthy();
+    expect(within(relations).getByText("书内顺序：接续")).toBeTruthy();
+    expect(within(relations).getByText("拒绝首次报价")).toBeTruthy();
+
+    // Portable quote for n_1's only source (advantage/s1) is visible without any extra click.
+    expect(within(dialog).getByText("q1")).toBeTruthy();
+  });
+
+  it("shows an honest empty state when the open node has zero relations", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    renderPage();
+
+    const [card] = await screen.findAllByRole("button", { name: /暂时搁置争议/ });
+    await user.click(card!);
+
+    expect(screen.getByTestId("node-details-no-relations")).toHaveTextContent("暂无关联知识点");
+  });
+
+  it("clicking a same-book relation swaps to that node's details via push, not replace", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "拒绝首次报价" }));
+
+    expect(within(screen.getByRole("dialog")).getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
+    expect(router.state.location.search).toContain("node=n_2");
+  });
+
+  it("closes via the close button using replace", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+    await user.click(screen.getByRole("button", { name: "关闭" }));
+
+    expect(router.state.location.search).not.toContain("node");
+    expect(screen.queryByTestId("node-details-title")).toBeNull();
+  });
+
+  it("corrects an invalid node param with replace and never renders NodeDetails", async () => {
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}?node=does-not-exist`);
+
+    await screen.findByText("优势谈判");
+    expect(screen.queryByTestId("node-details-title")).toBeNull();
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("history journey: open, Escape, then Back does not reopen it", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+    expect(router.state.location.search).toContain("node=n_1");
+
+    await user.keyboard("{Escape}");
+    expect(router.state.location.search).not.toContain("node");
+
+    router.navigate(-1);
+    await vi.waitFor(() => expect(router.state.location.search).not.toContain("node"));
+    expect(screen.queryByTestId("node-details-title")).toBeNull();
+  });
+
+  it("history journey: browser Back after opening closes it naturally", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+    expect(await screen.findByTestId("node-details-title")).toBeTruthy();
+
+    router.navigate(-1);
+
+    await vi.waitFor(() => expect(screen.queryByTestId("node-details-title")).toBeNull());
+    expect(router.state.location.search).not.toContain("node");
+  });
+
+  it("history journey: a direct ?node= deep link closes back onto the same book page instead of navigating away", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}?node=n_1`);
+
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("开局定价");
+    await user.click(screen.getByRole("button", { name: "关闭" }));
+
+    expect(screen.queryByTestId("node-details-title")).toBeNull();
+    expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}`);
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("enables both full-text entry points once the local source probe resolves ready", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+
+    const expandButton = await screen.findByRole("button", { name: "展开前后文" });
+    await vi.waitFor(() => expect(expandButton).toBeEnabled());
+    expect(screen.getByRole("link", { name: "查看本章" })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/sources?book=${BOOK_KEY}&chapter=ch01&source=advantage%2Fs1`,
+    );
+  });
+
+  it("disables both full-text entry points and explains why when the local source root is unavailable", async () => {
+    const user = userEvent.setup();
+    stubFetch({ "/local-sources/index.json": { books: [] } });
+    renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+
+    await screen.findByText("完整原文仅在本地可用。");
+    expect(screen.getByRole("button", { name: "展开前后文" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "查看本章" })).toBeDisabled();
+  });
+
+  it("disables both full-text entry points and explains why the local source fingerprint doesn't match", async () => {
+    const user = userEvent.setup();
+    stubFetch({
+      [`/local-sources/books/${BOOK_KEY}/index.json`]: { ...LOCAL_SOURCE_BOOK_INDEX, localSourceFingerprint: "lsrc_stale00" },
+    });
+    renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+
+    await screen.findByText("本地原文版本不匹配，请重新生成。");
+    expect(screen.getByRole("button", { name: "展开前后文" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "查看本章" })).toBeDisabled();
+  });
+
+  it("disables both full-text entry points and reports corruption, not unavailability, on a malformed local source index", async () => {
+    const user = userEvent.setup();
+    stubFetch({
+      // Violates localSourceBookIndexSchema's cross-field refine (path must equal
+      // chapters/<chapterKey>.json) — a genuine schema failure, not just an absent/empty book.
+      [`/local-sources/books/${BOOK_KEY}/index.json`]: {
+        ...LOCAL_SOURCE_BOOK_INDEX,
+        chapters: [{ ...LOCAL_SOURCE_BOOK_INDEX.chapters[0], path: "chapters/wrong-chapter.json" }],
+      },
+    });
+    renderPage();
+
+    const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
+    await user.click(firstCard!);
+
+    await screen.findByText("本地来源数据损坏，请重新生成。");
+    expect(screen.getByRole("button", { name: "展开前后文" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "查看本章" })).toBeDisabled();
   });
 });

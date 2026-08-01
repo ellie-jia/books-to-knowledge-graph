@@ -15,7 +15,7 @@ export type NodeCardModel = {
   titleSource: TitleSource;
 };
 
-const PROVENANCE_KEYS: Record<ProvenanceNode, string> = {
+export const PROVENANCE_KEYS: Record<ProvenanceNode, string> = {
   author_explicit: "knowledge:provenance.authorExplicit",
   author_implied: "knowledge:provenance.authorImplied",
   ai_synthesis: "knowledge:provenance.aiSynthesis",
