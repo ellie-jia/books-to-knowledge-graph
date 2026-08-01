@@ -44,5 +44,8 @@
   },
   "themeCoverage": {
     "barAccessibleName": "Book {{bookIndex}} has {{count}} knowledge items under the theme \"{{theme}}\""
+  },
+  "overlay": {
+    "close": "Close"
   }
 }

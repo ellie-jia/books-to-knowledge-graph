@@ -44,5 +44,8 @@
   },
   "themeCoverage": {
     "barAccessibleName": "第 {{bookIndex}} 本书在《{{theme}}》主题下有 {{count}} 个知识点"
+  },
+  "overlay": {
+    "close": "关闭"
   }
 }

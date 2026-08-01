@@ -33,18 +33,33 @@ const synthesisNode: NodeCardModel = {
 
 describe("Overlay", () => {
   it("renders the same component in both placements", () => {
-    const { rerender } = render(<Overlay placement="side" open labelledBy="t"><p id="t">内容</p></Overlay>);
+    const onClose = () => {};
+    const { rerender } = render(
+      <Overlay placement="side" open labelledBy="t" onClose={onClose}>
+        <p id="t">内容</p>
+      </Overlay>,
+    );
     expect(screen.getByRole("dialog").getAttribute("data-placement")).toBe("side");
-    rerender(<Overlay placement="bottom-sheet" open labelledBy="t"><p id="t">内容</p></Overlay>);
+    rerender(
+      <Overlay placement="bottom-sheet" open labelledBy="t" onClose={onClose}>
+        <p id="t">内容</p>
+      </Overlay>,
+    );
     expect(screen.getByRole("dialog").getAttribute("data-placement")).toBe("bottom-sheet");
   });
 
   it("has no axe violations", async () => {
-    const { container } = render(<Overlay placement="side" open labelledBy="t"><p id="t">内容</p></Overlay>);
+    render(
+      <Overlay placement="side" open labelledBy="t" onClose={() => {}}>
+        <p id="t">内容</p>
+      </Overlay>,
+    );
     // toHaveNoViolations 在运行时由 test-setup.ts 的 expect.extend 注册；
     // 没有走全局 declare module 补类型（见 test-setup.ts 顶部注释：会顶掉 vitest 自身
     // 的类型导出），这里用局部断言而不是把风险扩大到整个项目。
-    const result = (expect(await axe(container)) as unknown as { toHaveNoViolations(): void });
+    // Overlay 现在用 createPortal 挂到 document.body，用 axe(document.body) 而不是
+    // render() 返回的 container（后者只指向已被 portal 搬空的原始挂载点）。
+    const result = (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void });
     result.toHaveNoViolations();
   });
 });
