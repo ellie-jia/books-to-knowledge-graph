@@ -43,6 +43,7 @@ async function scaffoldMinimalWorkspace(root: string): Promise<void> {
     [
       `id: ${COLLECTION_ID}`,
       "name: Fixture",
+      "description: 用于 authority inventory 测试的合成 fixture Collection。",
       "skill_name: fixture",
       "slug: fixture",
       "contentLocale: zh-CN",

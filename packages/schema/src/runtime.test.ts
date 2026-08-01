@@ -5,6 +5,7 @@ import { localSourceBookIndexSchema, localSourceChapterSchema } from "./local-so
 const collection = {
   id: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
   name: "Fixture Collection",
+  description: "两本虚构样书的互补方法比较，仅用于测试。",
   slug: "fixture-collection",
   routeKey: "fixture-collection--f00001",
   contentLocale: "zh-CN",
@@ -62,6 +63,12 @@ describe("collectionSchema", () => {
     // variant 位非 [89ab]
     expect(collectionSchema.safeParse({ ...collection, id: "019c1e7a-4db2-7a68-1c37-12825b7b3c9a" }).success).toBe(false);
   });
+
+  it("requires a non-empty description so the list page never falls back to blank cards", () => {
+    const { description: _omitted, ...withoutDescription } = collection;
+    expect(collectionSchema.safeParse(withoutDescription).success).toBe(false);
+    expect(collectionSchema.safeParse({ ...collection, description: "" }).success).toBe(false);
+  });
 });
 
 describe("bookSchema", () => {
@@ -103,6 +110,11 @@ describe("distIndexSchema", () => {
     collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
     routeKey: "fixture-collection--f00001",
     name: "Fixture Collection",
+    description: "两本虚构样书的互补方法比较，仅用于测试。",
+    books: [
+      { bookKey: "fixture-alpha", title: "Fixture Alpha" },
+      { bookKey: "fixture-beta", title: "Fixture Beta" },
+    ],
     bookCount: 2,
     presentationCount: 1,
     crossBookEdgeCount: 1,
@@ -126,6 +138,45 @@ describe("distIndexSchema", () => {
       schemaVersion: 1,
       collections: [{ ...entry, collectionId: "not-a-uuid" }],
     };
+    expect(distIndexSchema.safeParse(index).success).toBe(false);
+  });
+
+  it("requires a non-empty description so the list page has card copy without a fan-out request", () => {
+    const { description: _omitted, ...withoutDescription } = entry;
+    const index = { schemaVersion: 1, collections: [withoutDescription] };
+    expect(distIndexSchema.safeParse(index).success).toBe(false);
+    expect(
+      distIndexSchema.safeParse({
+        schemaVersion: 1,
+        collections: [{ ...entry, description: "" }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires at least one book summary", () => {
+    const index = { schemaVersion: 1, collections: [{ ...entry, books: [] }] };
+    expect(distIndexSchema.safeParse(index).success).toBe(false);
+  });
+
+  it("rejects a book summary missing a title", () => {
+    const index = {
+      schemaVersion: 1,
+      collections: [{ ...entry, books: [{ bookKey: "fixture-alpha" }] }],
+    };
+    expect(distIndexSchema.safeParse(index).success).toBe(false);
+  });
+
+  it("rejects bookCount that disagrees with the number of published book summaries", () => {
+    const index = { schemaVersion: 1, collections: [{ ...entry, bookCount: 3 }] };
+    const result = distIndexSchema.safeParse(index);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => issue.message.includes("bookCount"))).toBe(true);
+    }
+  });
+
+  it("does not accept a generatedAt timestamp on the deterministic portable index", () => {
+    const index = { schemaVersion: 1, generatedAt: new Date().toISOString(), collections: [entry] };
     expect(distIndexSchema.safeParse(index).success).toBe(false);
   });
 });

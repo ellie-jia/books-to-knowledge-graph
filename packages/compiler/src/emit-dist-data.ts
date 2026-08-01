@@ -69,11 +69,14 @@ export function computePublicationFingerprint(
   });
 }
 
+/** buildSourceSpans 产出的 span 尚不知道自己被哪些节点引用，反向索引要等全部节点生成后才能建立。 */
+type SourceSpanWithoutReferences = Omit<SourceSpan, "referencedByNodeIds">;
+
 /**
  * 定位一律走 `anchors.lock.json` 的 `confirmed.anchors`，不做标题匹配、不读 rangeHint、
  * 不用段落序号兜底。P0-D1 的依赖隔离完成前，含隔离来源的 fixture 不会进入本函数。
  */
-function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
+function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpanWithoutReferences[] {
   const paragraphByAnchor = new Map(book.paragraphs.map((p) => [p.anchorId, p]));
   const chapterByAnchor = new Map<string, { chapterKey: string; title: string }>();
   for (const chapter of book.chapters.chapters) {
@@ -122,8 +125,34 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpan[] {
           paragraphStart: Math.min(...chapterOrders),
           paragraphEnd: Math.max(...chapterOrders),
         },
-      } satisfies SourceSpan;
+      } satisfies SourceSpanWithoutReferences;
     });
+}
+
+/**
+ * 按 node.sourceKeys 建立去重、按 node id 排序的反向索引。只反映"知识项引用"，
+ * 不混入 theme sourceRefs 或 edge evidence（规格 §6.10）；没有节点引用的 source
+ * 精确得到 `[]`，仍然发布。
+ */
+function attachReferencedByNodeIds(
+  sources: readonly SourceSpanWithoutReferences[],
+  nodes: readonly KnowledgeNode[],
+): SourceSpan[] {
+  const nodeIdsBySourceKey = new Map<string, Set<string>>();
+  for (const node of nodes) {
+    for (const sourceKey of node.sourceKeys) {
+      const existing = nodeIdsBySourceKey.get(sourceKey);
+      if (existing) {
+        existing.add(node.id);
+      } else {
+        nodeIdsBySourceKey.set(sourceKey, new Set([node.id]));
+      }
+    }
+  }
+  return sources.map((span) => ({
+    ...span,
+    referencedByNodeIds: [...(nodeIdsBySourceKey.get(span.key) ?? [])].sort(),
+  }));
 }
 
 function bookKeyOfRef(ref: string): string {
@@ -146,7 +175,7 @@ function resolveNodeRef(
 /** 每个节点的 sourceKeys 都必须有一条实际生成的 SourceSpan。 */
 function assertNodeSourceKeysResolve(
   nodes: readonly KnowledgeNode[],
-  sources: readonly SourceSpan[],
+  sources: readonly SourceSpanWithoutReferences[],
 ): void {
   const known = new Set(sources.map((span) => span.key));
   for (const node of nodes) {
@@ -266,9 +295,9 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
   });
 
   const nodes: KnowledgeNode[] = [];
-  const sources: SourceSpan[] = [];
+  const sourceSpansWithoutReferences: SourceSpanWithoutReferences[] = [];
   for (const book of input.books) {
-    sources.push(...buildSourceSpans(book, quoteBudget));
+    sourceSpansWithoutReferences.push(...buildSourceSpans(book, quoteBudget));
     for (const item of book.bookMap.items) {
       nodes.push({
         id: deriveNodeId(book.manifest.bookKey, item.key),
@@ -284,7 +313,7 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
   }
   nodes.push(...buildSynthesisNodes(input));
 
-  assertNodeSourceKeysResolve(nodes, sources);
+  assertNodeSourceKeysResolve(nodes, sourceSpansWithoutReferences);
 
   const nodeIdByRef = buildNodeIdIndex(input.books);
   const edges = buildEdges(input, nodeIdByRef);
@@ -297,7 +326,7 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
   const publicationFingerprint = computePublicationFingerprint(policy);
   type RegistryEntry = PortableExcerptRegistry["books"][number]["entries"][number];
   const entriesByBook = new Map<string, Map<string, RegistryEntry>>();
-  for (const span of sources) {
+  for (const span of sourceSpansWithoutReferences) {
     const book = input.books.find((candidate) => candidate.manifest.bookKey === span.bookKey)!;
     const sourceLabel = span.key.slice(span.bookKey.length + 1);
     // Registry 记录所有出口中的最长版本。即使 UI quoteBudget 被调低，curation 中的
@@ -358,6 +387,10 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
     }),
   };
 
+  // 反向引用索引要等全部节点（含综合节点）都生成后才能建立，因此放在这里，
+  // 紧邻返回值组装之前。
+  const sources: SourceSpan[] = attachReferencedByNodeIds(sourceSpansWithoutReferences, nodes);
+
   // 引文预算是版权风险护栏，必须在产物出现的那一刻生效——D1 已经产出可携带的
   // dist/data，"只报告不阻断"意味着一份超预算的可发布产物已经躺在盘上了。
   assertQuoteLimits(sources, policy);
@@ -367,6 +400,7 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
     collection: {
       id: input.collection.id,
       name: input.collection.name,
+      description: input.collection.description,
       slug: input.collection.slug,
       routeKey: input.routeKey,
       contentLocale: input.collection.contentLocale,

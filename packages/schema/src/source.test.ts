@@ -12,6 +12,7 @@ const validSpan = {
     paragraphStart: 1,
     paragraphEnd: 2,
   },
+  referencedByNodeIds: ["n_1a2b3c"],
 };
 
 describe("sourceSpanSchema", () => {
@@ -37,6 +38,18 @@ describe("sourceSpanSchema", () => {
   it("rejects a quote longer than 150 graphemes", () => {
     const tooLong = { ...validSpan, quote: "字".repeat(151) };
     expect(sourceSpanSchema.safeParse(tooLong).success).toBe(false);
+  });
+
+  it("requires referencedByNodeIds but allows it to be empty", () => {
+    const { referencedByNodeIds: _omitted, ...withoutField } = validSpan;
+    expect(sourceSpanSchema.safeParse(withoutField).success).toBe(false);
+    expect(sourceSpanSchema.safeParse({ ...validSpan, referencedByNodeIds: [] }).success).toBe(true);
+  });
+
+  it("rejects a malformed node id in referencedByNodeIds", () => {
+    expect(
+      sourceSpanSchema.safeParse({ ...validSpan, referencedByNodeIds: ["not-a-node-id"] }).success,
+    ).toBe(false);
   });
 });
 

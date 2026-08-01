@@ -17,6 +17,10 @@ export function buildDistIndex(entries: readonly DistIndexEntry[]): DistIndex {
       collectionId: input.collection.id,
       routeKey: input.routeKey,
       name: data.collection.name,
+      description: data.collection.description,
+      // data.books 已经是 buildDistData() 按 Collection bookKeys/displayIndex 顺序排好的结果；
+      // 这里只投影最小 portable 字段，不重新读取策展 YAML。
+      books: data.books.map((book) => ({ bookKey: book.key, title: book.title })),
       bookCount: data.books.length,
       presentationCount,
       crossBookEdgeCount: data.edges.filter((edge) => edge.crossBook).length,

@@ -4,6 +4,7 @@ import { collectionCurationSchema, connectionSchema, connectionsSchema } from ".
 const validCollection = {
   id: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
   name: "Fixture Collection",
+  description: "两本虚构样书的互补方法比较，仅用于测试。",
   skill_name: "fixture-collection",
   slug: "fixture-collection",
   contentLocale: "zh-CN",
@@ -93,6 +94,14 @@ describe("collectionCurationSchema", () => {
     // v4 UUID：版本位是 4，不是 7
     const bad = { ...validCollection, id: "019c1e7a-4db2-4a68-bc37-12825b7b3c9a" };
     expect(collectionCurationSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("requires a non-empty description", () => {
+    const { description: _omitted, ...withoutDescription } = validCollection;
+    expect(collectionCurationSchema.safeParse(withoutDescription).success).toBe(false);
+    expect(collectionCurationSchema.safeParse({ ...validCollection, description: "" }).success).toBe(
+      false,
+    );
   });
 });
 

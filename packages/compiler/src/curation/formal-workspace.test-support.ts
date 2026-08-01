@@ -354,6 +354,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
   await writeYaml(join(root, `curation/collections/${routeKey}/collection.yaml`), {
     id: COLLECTION_ID,
     name: "Curation Test Collection",
+    description: "用于正式策展工作区加载测试的合成 fixture Collection。",
     skill_name: "curation-test",
     slug: "curation-test",
     contentLocale: "zh-CN",

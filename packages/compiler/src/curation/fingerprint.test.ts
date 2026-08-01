@@ -101,6 +101,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
     collection: {
       id: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
       name: "Curation Test",
+      description: "用于指纹计算测试的合成 fixture Collection。",
       skill_name: "curation-test",
       slug: "curation-test",
       contentLocale: "zh-CN",
@@ -142,6 +143,7 @@ describe("computeCurationFingerprint", () => {
       id: c.id,
       releasePolicy: c.releasePolicy,
       name: c.name,
+      description: c.description,
       depth: c.depth,
       skill_name: c.skill_name,
       slug: c.slug,

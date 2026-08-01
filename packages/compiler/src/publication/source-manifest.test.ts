@@ -62,6 +62,7 @@ function collection(sourceInputs: readonly string[], bookKeys: readonly string[]
   return {
     id: COLLECTION_ID,
     name: "Source Manifest Fixture",
+    description: "用于 source manifest 测试的合成 fixture Collection。",
     skill_name: "source-manifest-fixture",
     slug: "source-manifest-fixture",
     contentLocale: "zh-CN",
@@ -88,6 +89,7 @@ async function inventoryWithSourceInputs(root: string, sourceInputs: readonly st
   const collectionYaml = [
     `id: ${COLLECTION_ID}`,
     "name: Source Manifest Fixture",
+    "description: 用于 source manifest 测试的合成 fixture Collection。",
     "skill_name: source-manifest-fixture",
     "slug: source-manifest-fixture",
     "contentLocale: zh-CN",

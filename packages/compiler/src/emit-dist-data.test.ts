@@ -17,7 +17,7 @@ import {
   computePublicationFingerprint,
 } from "./emit-dist-data.js";
 import { hashCanonical } from "./fingerprint.js";
-import { deriveEdgeId } from "./ids.js";
+import { deriveEdgeId, deriveNodeId } from "./ids.js";
 import { loadFixture } from "./load-fixture.js";
 import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
 
@@ -117,6 +117,54 @@ async function inputWithOneSidedEvidence(): Promise<CompileInput> {
     })),
   };
   return { ...input, connections };
+}
+
+/** 新增一个只被书内 relation.evidenceSourceRefs 引用、不被任何节点 sourceRefs 引用的 source。 */
+async function inputWithEvidenceOnlySource(): Promise<CompileInput> {
+  const input = await loadInput();
+  const books = input.books.map((book) => {
+    if (book.manifest.bookKey !== "fixture-alpha") return book;
+    return {
+      ...book,
+      anchorsLock: {
+        ...book.anchorsLock,
+        "evidence-only-source": book.anchorsLock["deadlock-peripheral-issues"]!,
+      },
+      bookMap: {
+        ...book.bookMap,
+        sources: {
+          ...book.bookMap.sources,
+          "evidence-only-source": book.bookMap.sources["deadlock-peripheral-issues"]!,
+        },
+        relations: book.bookMap.relations.map((relation) =>
+          relation.key === "suspend-before-confirm"
+            ? { ...relation, evidenceSourceRefs: ["evidence-only-source"] }
+            : relation,
+        ),
+      },
+    };
+  });
+  return { ...input, books };
+}
+
+/** 两个节点共享同一个 source label，用于验证 referencedByNodeIds 去重排序。 */
+async function inputWithSharedSourceAcrossNodes(): Promise<CompileInput> {
+  const input = await loadInput();
+  const books = input.books.map((book) => {
+    if (book.manifest.bookKey !== "fixture-alpha") return book;
+    return {
+      ...book,
+      bookMap: {
+        ...book.bookMap,
+        items: book.bookMap.items.map((item) =>
+          item.key === "confirm-shared-issue"
+            ? { ...item, sourceRefs: ["deadlock-peripheral-issues"] }
+            : item,
+        ),
+      },
+    };
+  });
+  return { ...input, books };
 }
 
 describe("buildDistData", () => {
@@ -351,5 +399,46 @@ describe("buildDistData", () => {
         portableExcerptPolicy: { portableQuoteMaxGraphemesPerBook: 1 },
       }),
     ).toThrow(/超出每书可携带引文预算/);
+  });
+
+  it("projects the curated description onto the published collection", async () => {
+    const input = await loadInput();
+    const data = build(input);
+    expect(data.collection.description).toBe(input.collection.description);
+  });
+
+  it("publishes a source referenced only by relation evidence, with an empty reverse node index", async () => {
+    /** sources.json 发布所有声明的 source，不因为没有节点引用而被剔除或漏计（规格 §6.10）。 */
+    const input = await inputWithEvidenceOnlySource();
+    const data = build(input);
+    const evidenceOnly = data.sources.find(
+      (span) => span.key === "fixture-alpha/evidence-only-source",
+    );
+    expect(evidenceOnly).toBeDefined();
+    expect(evidenceOnly!.referencedByNodeIds).toEqual([]);
+  });
+
+  it("dedupes and sorts referencedByNodeIds when multiple nodes share a source", async () => {
+    const input = await inputWithSharedSourceAcrossNodes();
+    const data = build(input);
+    const shared = data.sources.find(
+      (span) => span.key === "fixture-alpha/deadlock-peripheral-issues",
+    )!;
+    const expectedIds = [
+      deriveNodeId("fixture-alpha", "suspend-core-dispute"),
+      deriveNodeId("fixture-alpha", "confirm-shared-issue"),
+    ].sort();
+    expect(shared.referencedByNodeIds).toEqual(expectedIds);
+    expect(new Set(shared.referencedByNodeIds).size).toBe(shared.referencedByNodeIds.length);
+  });
+
+  it("never derives referencedByNodeIds from theme sourceRefs or edge evidence alone", async () => {
+    /** deadlock-peripheral-issues 出现在 theme.sourceRefs 且是 relation 的 evidence，
+        但只有 suspend-core-dispute 这一个节点通过 sourceRefs 引用它。 */
+    const data = build(await loadInput());
+    const span = data.sources.find(
+      (candidate) => candidate.key === "fixture-alpha/deadlock-peripheral-issues",
+    )!;
+    expect(span.referencedByNodeIds).toEqual([deriveNodeId("fixture-alpha", "suspend-core-dispute")]);
   });
 });

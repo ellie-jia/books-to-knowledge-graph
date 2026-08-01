@@ -1,5 +1,6 @@
 id: 019c1e7b-6fc4-7c81-9d52-1f2e3d4c5b6a
 name: Publication Fixture
+description: 用于发布与隔离流程测试的合成 fixture Collection，非真实策展内容。
 skill_name: publication-fixture
 slug: publication-fixture
 contentLocale: zh-CN

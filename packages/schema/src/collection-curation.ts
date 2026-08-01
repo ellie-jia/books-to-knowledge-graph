@@ -20,6 +20,7 @@ export const collectionCurationSchema = z
     // 与运行时 collectionSchema 共用同一个 UUIDv7 约束，见 runtime.ts 的注释。
     id: collectionIdSchema,
     name: z.string().min(1),
+    description: z.string().min(1),
     skill_name: semanticKeySchema,
     slug: semanticKeySchema,
     contentLocale: z.string().min(2),

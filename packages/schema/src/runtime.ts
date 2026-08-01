@@ -27,6 +27,7 @@ export const collectionSchema = z
     // 1–5，会误拒 v7。这里显式约束版本位为 7、variant 为 [89ab]。
     id: collectionIdSchema,
     name: z.string().min(1),
+    description: z.string().min(1),
     slug: z.string().min(1),
     routeKey: routeKeySchema,
     contentLocale: z.string().min(2),
@@ -52,6 +53,13 @@ export const bookSchema = z
   })
   .strict();
 
+const distIndexBookSummarySchema = z
+  .object({
+    bookKey: z.string().min(1),
+    title: z.string().min(1),
+  })
+  .strict();
+
 export const distIndexSchema = z
   .object({
     schemaVersion: z.number().int().positive(),
@@ -64,12 +72,25 @@ export const distIndexSchema = z
             collectionId: collectionIdSchema,
             routeKey: routeKeySchema,
             name: z.string().min(1),
+            description: z.string().min(1),
+            // 最小 portable 书籍摘要，保持 Collection bookKeys/displayIndex 顺序，供列表卡直接
+            // 渲染书名，不代表完整 Book 详情（规格 §6.1）。
+            books: z.array(distIndexBookSummarySchema).min(1),
             bookCount: z.number().int().positive(),
             presentationCount: z.number().int().nonnegative(),
             crossBookEdgeCount: z.number().int().nonnegative(),
             hasSkill: z.boolean(),
           })
-          .strict(),
+          .strict()
+          .superRefine((entry, ctx) => {
+            if (entry.bookCount !== entry.books.length) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "bookCount 必须等于 books.length",
+                path: ["bookCount"],
+              });
+            }
+          }),
       )
       .default([]),
   })

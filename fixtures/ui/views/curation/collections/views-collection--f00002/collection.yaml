@@ -1,5 +1,6 @@
 id: 019c1e7b-6fc4-7c81-9d52-1f2e3d4c5b6a
 name: Views Collection
+description: 用于知识视图与 Canvas 预设编译测试的合成 fixture Collection，非真实策展内容。
 skill_name: views-collection
 slug: views-collection
 contentLocale: zh-CN

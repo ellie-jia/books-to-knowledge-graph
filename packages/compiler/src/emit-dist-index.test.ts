@@ -86,4 +86,28 @@ describe("buildDistIndex", () => {
     const keys = index.collections.map((collection) => collection.routeKey);
     expect(keys).toEqual(keys.slice().sort());
   });
+
+  it("aggregates the description straight from the compiled collection, not from re-read YAML", async () => {
+    const entry = await load();
+    const index = buildDistIndex([entry]);
+    expect(index.collections[0]!.description).toBe(entry.data.collection.description);
+  });
+
+  it("aggregates a minimal portable book summary per book, in displayIndex order", async () => {
+    const entry = await load();
+    const index = buildDistIndex([entry]);
+    expect(index.collections[0]!.books).toEqual(
+      entry.data.books.map((book) => ({ bookKey: book.key, title: book.title })),
+    );
+    expect(index.collections[0]!.books.map((book) => book.bookKey)).toEqual([
+      "fixture-alpha",
+      "fixture-beta",
+    ]);
+  });
+
+  it("keeps bookCount equal to the number of published book summaries", async () => {
+    const entry = await load();
+    const index = buildDistIndex([entry]);
+    expect(index.collections[0]!.bookCount).toBe(index.collections[0]!.books.length);
+  });
 });

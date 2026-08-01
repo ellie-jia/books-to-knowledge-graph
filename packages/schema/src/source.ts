@@ -25,6 +25,9 @@ export const sourceSpanSchema = z
     anchorIds: z.array(anchorIdSchema).min(1),
     quote: z.string().min(1),
     display: sourceDisplaySchema,
+    // Compiler 在所有节点生成后，按 node.sourceKeys 建立的去重、按 node id 排序的反向索引。
+    // 只反映"知识项引用"，不混入 theme sourceRefs 或 edge evidence（规格 §6.10）。
+    referencedByNodeIds: z.array(z.string().regex(/^n_[a-z0-9_]+$/)),
   })
   .strict()
   .refine((value) => countGraphemes(value.quote) <= SOURCE_SPAN_QUOTE_MAX, {

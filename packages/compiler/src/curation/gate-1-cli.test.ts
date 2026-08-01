@@ -179,6 +179,7 @@ async function writeGateFixtureWorkspace(root: string): Promise<void> {
   await writeYamlFile(join(root, `curation/collections/${ROUTE_KEY}/collection.yaml`), {
     id: COLLECTION_ID,
     name: "谈判策略",
+    description: "用于 Gate 1 CLI 测试的合成 fixture Collection。",
     skill_name: "negotiation-gate1",
     slug: "negotiation-gate1",
     contentLocale: "zh-CN",

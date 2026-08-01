@@ -1,5 +1,6 @@
 id: 019c1e7a-4db2-7a68-bc37-12825b7b3c9a
 name: Fixture Collection
+description: 用于最小 UI 合同测试的合成 fixture Collection，非真实策展内容。
 skill_name: fixture-collection
 slug: fixture-collection
 contentLocale: zh-CN

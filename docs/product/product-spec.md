@@ -2119,7 +2119,9 @@ dist/data/collections/<routeKey>/
   `paragraphs.jsonl`；
 - 左侧书籍与章节树来自 `local-sources/books/<bookKey>/index.json`；
 - 正文和段落锚点来自当前 `chapters/<chapterKey>.json`，只按需加载当前章节；
-- “被几个知识项引用”由 Compiler 根据 `sources.json` 的反向引用索引计算；
+- “被几个知识项引用”读取 `sources.json` 中每条 `SourceSpan` 自带的 `referencedByNodeIds`
+  （§7.3）；该反向索引由 Compiler 在编译期写入，Web 只展示其数组长度，不在运行时重新聚合、
+  缓存或用它参与来源身份判断；
 - 从节点 Drawer 进入时，使用 URL 参数携带 source key，并以 `anchorIds` 定位和高亮段落；
 - 开发服务器为 `local-sources/` 配置独立 static root；生产部署 `dist/` 时不会包含该目录。
 
@@ -2428,7 +2430,8 @@ manifest；UI 通过 `bookKey` 与 `localSourceFingerprint` 使用来源，不�
     "chapterLabel": "第10节 遇到僵局时怎么办",
     "paragraphStart": 42,
     "paragraphEnd": 44
-  }
+  },
+  "referencedByNodeIds": ["n_1a2b3c", "n_7d8e9f"]
 }
 ```
 
@@ -2436,6 +2439,13 @@ manifest；UI 通过 `bookKey` 与 `localSourceFingerprint` 使用来源，不�
 `t('source.paragraphRange', {start, end})` 组合，不保存拼死的本地化标签。`display` 只用于
 渲染，不参与来源身份、迁移、UID 生成或任何兜底定位。运行时来源有效性只由 `anchorIds` 及其
 对应的 lock 解析状态决定。
+
+`referencedByNodeIds` 是 Compiler 在所有节点生成后、按 `node.sourceKeys` 建立的去重、按 node id
+排序的反向索引，随 `sources.json` 一起写入发布产物；Web 只读取展示（§6.10 的“被 N 个核心知识点
+引用”），不在运行时重新聚合或缓存另一份计数。它只反映知识项引用，不混入 theme `sourceRefs`
+或 edge `evidenceSourceRefs`；没有节点引用的 source 精确得到空数组，仍然正常发布。字段本身
+不参与来源身份、锚点迁移或摘录预算——一个来源是否可携带、是否需要重新锚定，与它被多少个
+知识项引用无关。
 
 实现时将运行时对象拆成只读类型：
 

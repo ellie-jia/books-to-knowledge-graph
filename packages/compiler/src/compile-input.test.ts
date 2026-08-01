@@ -14,6 +14,7 @@ function fakeLoadedCuration(): LoadedCuration {
   const collection: CollectionCuration = {
     id: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
     name: "Fake Collection",
+    description: "用于验证 compile-input 字段映射的合成 fixture Collection。",
     skill_name: "fake-collection",
     slug: "fake-collection",
     contentLocale: "zh-CN",

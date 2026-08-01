@@ -174,6 +174,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
     collection: {
       id: COLLECTION_ID,
       name: "谈判策略",
+      description: "用于 Gate 1 测试的合成 fixture Collection。",
       skill_name: "negotiation-strategy",
       slug: "negotiation-strategy",
       contentLocale: "zh-CN",
