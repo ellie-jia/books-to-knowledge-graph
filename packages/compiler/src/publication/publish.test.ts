@@ -66,6 +66,38 @@ function options(overrides: Partial<RunPublishOptions> = {}): RunPublishOptions 
   return { routeKeys: [ROUTE_KEY], allowFixture: false, dryRun: false, ...overrides };
 }
 
+async function listFilesRecursively(root: string): Promise<string[]> {
+  const results: string[] = [];
+  async function walk(dir: string, relativePath: string): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (!entries) return;
+    for (const entry of entries) {
+      const absoluteChild = join(dir, entry.name);
+      const relativeChild = relativePath ? `${relativePath}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await walk(absoluteChild, relativeChild);
+      else results.push(relativeChild);
+    }
+  }
+  await walk(root, "");
+  return results.sort();
+}
+
+/** Asserts two directory trees have the same file set and byte-identical content, file by file. */
+async function assertTreesByteIdentical(rootA: string, rootB: string, label: string): Promise<void> {
+  const [filesA, filesB] = await Promise.all([listFilesRecursively(rootA), listFilesRecursively(rootB)]);
+  expect(filesB, `${label}: file set differs`).toEqual(filesA);
+  for (const relativePath of filesA) {
+    const [contentA, contentB] = await Promise.all([
+      readFile(join(rootA, relativePath), "utf8"),
+      readFile(join(rootB, relativePath), "utf8"),
+    ]);
+    expect(contentB, `${label}: ${relativePath} differs`).toBe(contentA);
+  }
+}
+
 async function fileExists(path: string): Promise<boolean> {
   try {
     await stat(path);
@@ -338,32 +370,74 @@ describe("runPublish — dry-run", () => {
 });
 
 describe("runPublish — determinism", () => {
-  it("produces byte-identical portable outputs across two independent publishes of the same input", async () => {
+  it("produces byte-identical dist, local-sources, both Skill outlets, identity, SourceManifest, and build-report across two independent publishes of the same input", async () => {
     const firstRoot = await mkdtemp(join(tmpdir(), "bkg-publish-det-first-"));
     const secondRoot = await mkdtemp(join(tmpdir(), "bkg-publish-det-second-"));
     try {
       await writeFormalWorkspace(firstRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
       await writeFormalWorkspace(secondRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+      // Both publishes use the same injected clock, so build-report's generatedAt and
+      // SourceManifest's scannedAt are already frozen to the same value on both sides. The one
+      // remaining source of divergence is files[].modifiedAt, which captureAuthorityInventory
+      // reads from the *real* filesystem mtime of each root's own data/books/*.epub — two
+      // sequential writeFile calls a few milliseconds apart never share one. Pin both roots' dummy
+      // source files to the same fixed mtime so this mirrors what "same input" actually means for
+      // a real two-machine rebuild (copying the identical file, mtime included) — that lets every
+      // downstream artifact, including the ones that hash the whole candidate tree, compare fully
+      // byte-identical with no field-by-field normalization.
+      const fixedMtime = new Date("2026-01-01T00:00:00.000Z");
+      for (const root of [firstRoot, secondRoot]) {
+        for (const bookKey of ["book-a", "book-b"]) {
+          await utimes(join(root, `data/books/${bookKey}.epub`), fixedMtime, fixedMtime);
+        }
+      }
 
       await runPublish(options(), deps(firstRoot));
       await runPublish(options(), deps(secondRoot));
 
-      const nodesFirst = await readFile(join(firstRoot, `dist/data/collections/${ROUTE_KEY}/nodes.json`), "utf8");
-      const nodesSecond = await readFile(join(secondRoot, `dist/data/collections/${ROUTE_KEY}/nodes.json`), "utf8");
-      expect(nodesSecond).toBe(nodesFirst);
+      await assertTreesByteIdentical(join(firstRoot, "dist"), join(secondRoot, "dist"), "dist/");
+      await assertTreesByteIdentical(
+        join(firstRoot, "local-sources"),
+        join(secondRoot, "local-sources"),
+        "local-sources/",
+      );
+      await assertTreesByteIdentical(
+        join(firstRoot, ".agents/skills/curation-test"),
+        join(secondRoot, ".agents/skills/curation-test"),
+        "Agent Skill outlet",
+      );
+      for (const bookKey of ["book-a", "book-b"]) {
+        const [identityFirst, identitySecond] = await Promise.all([
+          readFile(join(firstRoot, `curation/books/${bookKey}/identity.lock.json`), "utf8"),
+          readFile(join(secondRoot, `curation/books/${bookKey}/identity.lock.json`), "utf8"),
+        ]);
+        expect(identitySecond, `${bookKey} identity ledger differs`).toBe(identityFirst);
+      }
+      const [collectionIdentityFirst, collectionIdentitySecond] = await Promise.all([
+        readFile(join(firstRoot, `curation/collections/${ROUTE_KEY}/identity.lock.json`), "utf8"),
+        readFile(join(secondRoot, `curation/collections/${ROUTE_KEY}/identity.lock.json`), "utf8"),
+      ]);
+      expect(collectionIdentitySecond, "collection identity ledger differs").toBe(collectionIdentityFirst);
 
-      const skillFirst = await readFile(join(firstRoot, `dist/skills/${ROUTE_KEY}/SKILL.md`), "utf8");
-      const skillSecond = await readFile(join(secondRoot, `dist/skills/${ROUTE_KEY}/SKILL.md`), "utf8");
-      expect(skillSecond).toBe(skillFirst);
+      const [sourceManifestFirst, sourceManifestSecond] = await Promise.all([
+        readFile(join(firstRoot, `compiled/collections/${COLLECTION_ID}/source-manifest.json`), "utf8"),
+        readFile(join(secondRoot, `compiled/collections/${COLLECTION_ID}/source-manifest.json`), "utf8"),
+      ]);
+      expect(sourceManifestSecond, "SourceManifest differs").toBe(sourceManifestFirst);
 
-      const identityFirst = await readFile(join(firstRoot, "curation/books/book-a/identity.lock.json"), "utf8");
-      const identitySecond = await readFile(join(secondRoot, "curation/books/book-a/identity.lock.json"), "utf8");
-      expect(identitySecond).toBe(identityFirst);
+      const [buildReportFirst, buildReportSecond] = await Promise.all([
+        readFile(join(firstRoot, "build-report.json"), "utf8"),
+        readFile(join(secondRoot, "build-report.json"), "utf8"),
+      ]);
+      expect(buildReportSecond, "build-report.json differs").toBe(buildReportFirst);
+      const scanReport = (JSON.parse(buildReportFirst) as { securityScan: { blockingFindingCount: number } })
+        .securityScan;
+      expect(scanReport.blockingFindingCount).toBe(0);
     } finally {
       await rm(firstRoot, { recursive: true, force: true });
       await rm(secondRoot, { recursive: true, force: true });
     }
-  });
+  }, 20_000);
 });
 
 describe("runPublish — fixture mode", () => {
