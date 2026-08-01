@@ -1,0 +1,549 @@
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  TransactionError,
+  beginPublicationTransaction,
+  commitPublicationTransaction,
+  discardPublicationCandidate,
+  recoverPublication,
+  sealPublicationCandidate,
+  assertNoActivePublication,
+  type TransactionTarget,
+} from "./transaction.js";
+
+let tempRoot = "";
+
+afterEach(async () => {
+  if (tempRoot) await rm(tempRoot, { recursive: true, force: true });
+  tempRoot = "";
+});
+
+async function freshRoot(): Promise<string> {
+  tempRoot = await mkdtemp(join(tmpdir(), "bkg-transaction-"));
+  return tempRoot;
+}
+
+async function writeText(root: string, relativePath: string, contents: string): Promise<void> {
+  const target = join(root, ...relativePath.split("/"));
+  await mkdir(join(target, ".."), { recursive: true });
+  await writeFile(target, contents, "utf8");
+}
+
+async function readText(root: string, relativePath: string): Promise<string | null> {
+  try {
+    return await readFile(join(root, ...relativePath.split("/")), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await readFile(path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EISDIR") return true;
+    return false;
+  }
+}
+
+const FILE_TARGET: TransactionTarget = { id: "file-target", kind: "build-report", relativePath: "build-report.json" };
+const DIR_TARGET: TransactionTarget = { id: "dir-target", kind: "dist", relativePath: "dist" };
+
+async function writeCandidate(root: string, targets: readonly TransactionTarget[] = [FILE_TARGET, DIR_TARGET]) {
+  const handle = await beginPublicationTransaction(root, targets);
+  await writeText(handle.candidateRoot, "build-report.json", '{"marker":"new"}');
+  await writeText(handle.candidateRoot, "dist/data.json", '{"marker":"new"}');
+  return handle;
+}
+
+describe("beginPublicationTransaction validation", () => {
+  it("rejects an empty target list", async () => {
+    const root = await freshRoot();
+    await expect(beginPublicationTransaction(root, [])).rejects.toThrow(TransactionError);
+  });
+
+  it("rejects a duplicate target id", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [FILE_TARGET, { ...FILE_TARGET, relativePath: "other.json" }]),
+    ).rejects.toThrow(/重复/);
+  });
+
+  it.each([
+    ["absolute path", "/etc/passwd"],
+    ["empty path", ""],
+    ["parent traversal", "../escape.json"],
+    ["current-dir segment", "./x.json"],
+    [".git path", ".git/hooks/pre-commit"],
+    [".work path", ".work/locks/publication.lock"],
+  ])("rejects a target with %s", async (_label, relativePath) => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [{ id: "bad", kind: "build-report", relativePath }]),
+    ).rejects.toThrow();
+  });
+
+  it("rejects overlapping targets (parent/child)", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [
+        { id: "a", kind: "dist", relativePath: "dist" },
+        { id: "b", kind: "dist", relativePath: "dist/data" },
+      ]),
+    ).rejects.toThrow(/overlap/);
+  });
+
+  it("rejects a target whose existing ancestor is a symlink", async () => {
+    const root = await freshRoot();
+    const outside = join(tempRoot, "outside");
+    await mkdir(outside, { recursive: true });
+    const linked = await symlink(outside, join(root, "linked-dir")).then(
+      () => true,
+      () => false,
+    );
+    if (!linked) return;
+
+    await expect(
+      beginPublicationTransaction(root, [{ id: "a", kind: "dist", relativePath: "linked-dir/inner" }]),
+    ).rejects.toThrow(/symbolic link/);
+  });
+
+  it("creates a private (0700) candidate directory", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [FILE_TARGET]);
+    const { stat } = await import("node:fs/promises");
+    const info = await stat(handle.candidateRoot);
+    expect(info.mode & 0o777).toBe(0o700);
+  });
+});
+
+describe("sealPublicationCandidate", () => {
+  it("throws when a target's candidate content was never written", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [FILE_TARGET]);
+    await expect(sealPublicationCandidate(root, handle)).rejects.toThrow(/未写入/);
+  });
+
+  it("records destinationExisted=false and oldTreeHash=null for a first-ever publish", async () => {
+    const root = await freshRoot();
+    const handle = await writeCandidate(root);
+    const journal = await sealPublicationCandidate(root, handle);
+    for (const target of journal.targets) {
+      expect(target.destinationExisted).toBe(false);
+      expect(target.oldTreeHash).toBeNull();
+      expect(target.state).toBe("pending");
+    }
+  });
+
+  it("records destinationExisted=true and a matching oldTreeHash when content already exists", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    const handle = await writeCandidate(root);
+    const journal = await sealPublicationCandidate(root, handle);
+    const fileTarget = journal.targets.find((target) => target.id === "file-target")!;
+    expect(fileTarget.destinationExisted).toBe(true);
+    expect(fileTarget.oldTreeHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+  });
+
+  it("is deterministic: sealing twice with identical candidate bytes yields the same newTreeHash", async () => {
+    const root = await freshRoot();
+    const handle = await writeCandidate(root);
+    const journal = await sealPublicationCandidate(root, handle);
+
+    const root2 = await freshRoot();
+    tempRoot = root; // keep the first root's cleanup registered too
+    const handle2 = await writeCandidate(root2);
+    const journal2 = await sealPublicationCandidate(root2, handle2);
+
+    expect(journal.targets.map((t) => t.newTreeHash).sort()).toEqual(
+      journal2.targets.map((t) => t.newTreeHash).sort(),
+    );
+    await rm(root2, { recursive: true, force: true });
+  });
+});
+
+describe("commitPublicationTransaction (happy path)", () => {
+  it("promotes a first-ever publish with no prior destination", async () => {
+    const root = await freshRoot();
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+    expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+  });
+
+  it("backs up and replaces existing content, and leaves no backup after cleanup", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    await writeText(root, "dist/data.json", '{"marker":"old"}');
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+    expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+
+    const txnDir = join(root, ".work/releases/transactions", handle.transactionId);
+    expect(await exists(txnDir)).toBe(false);
+  });
+
+  it("removes the transaction directory and ACTIVE.json entirely on success", async () => {
+    const root = await freshRoot();
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+
+  it("leaves an unrelated file untouched", async () => {
+    const root = await freshRoot();
+    await writeText(root, "curation/books/book-a/book-map.yaml", "book: book-a\n");
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+
+    expect(await readText(root, "curation/books/book-a/book-map.yaml")).toBe("book: book-a\n");
+  });
+});
+
+describe("discardPublicationCandidate", () => {
+  it("removes the candidate without ever touching the destination or writing ACTIVE.json", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+
+    await discardPublicationCandidate(root, handle);
+
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"old"}');
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+});
+
+describe("recoverPublication: no active transaction", () => {
+  it("is a no-op when ACTIVE.json does not exist and there is no leftover transaction directory", async () => {
+    const root = await freshRoot();
+    const result = await recoverPublication(root);
+    expect(result).toEqual({ action: "none" });
+  });
+
+  it("cleans up an orphan transaction directory with a legitimate CLEANUP_COMPLETE marker", async () => {
+    const root = await freshRoot();
+    const txnDir = join(root, ".work/releases/transactions/txn_orphan01");
+    await mkdir(txnDir, { recursive: true });
+    await writeText(
+      root,
+      ".work/releases/transactions/txn_orphan01/CLEANUP_COMPLETE",
+      JSON.stringify({ schemaVersion: 1, transactionId: "txn_orphan01" }),
+    );
+
+    const result = await recoverPublication(root);
+    expect(result).toEqual({ action: "none" });
+    expect(await exists(txnDir)).toBe(false);
+  });
+
+  it("blocks and preserves evidence for an unexplained leftover transaction directory", async () => {
+    const root = await freshRoot();
+    const txnDir = join(root, ".work/releases/transactions/txn_mystery1");
+    await mkdir(txnDir, { recursive: true });
+    await writeText(root, ".work/releases/transactions/txn_mystery1/journal.json", "{}");
+
+    await expect(recoverPublication(root)).rejects.toThrow(TransactionError);
+    expect(await exists(txnDir)).toBe(true);
+  });
+
+  it("blocks when CLEANUP_COMPLETE's recorded transactionId does not match its directory name", async () => {
+    const root = await freshRoot();
+    const txnDir = join(root, ".work/releases/transactions/txn_orphan02");
+    await mkdir(txnDir, { recursive: true });
+    await writeText(
+      root,
+      ".work/releases/transactions/txn_orphan02/CLEANUP_COMPLETE",
+      JSON.stringify({ schemaVersion: 1, transactionId: "txn_different" }),
+    );
+
+    await expect(recoverPublication(root)).rejects.toThrow(TransactionError);
+    expect(await exists(txnDir)).toBe(true);
+  });
+});
+
+describe("recoverPublication: malicious or corrupted journal", () => {
+  async function activeTransactionWithBadJournal(root: string, journalContents: string): Promise<string> {
+    const id = "txn_bad00000001";
+    await writeText(root, ".work/releases/ACTIVE.json", JSON.stringify({ transactionId: id }));
+    await writeText(root, `.work/releases/transactions/${id}/journal.json`, journalContents);
+    return id;
+  }
+
+  it("blocks on an unparsable journal and prints the journal path, not a guess", async () => {
+    const root = await freshRoot();
+    await activeTransactionWithBadJournal(root, "{not valid json");
+    await expect(recoverPublication(root)).rejects.toThrow(/journal/);
+  });
+
+  it.each([
+    ["absolute relativePath", "/etc/passwd"],
+    ["parent traversal", "../escape"],
+    [".git path", ".git/config"],
+    ["malformed newTreeHash", "build-report.json"],
+  ])("blocks on a hand-written journal with %s and does not touch the destination", async (_label, badPath) => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    const targets =
+      badPath === "build-report.json"
+        ? [
+            {
+              id: "file-target",
+              kind: "build-report",
+              relativePath: "build-report.json",
+              state: "pending",
+              destinationExisted: true,
+              oldTreeHash: `sha256:${"1".repeat(64)}`,
+              newTreeHash: "not-a-valid-hash",
+            },
+          ]
+        : [
+            {
+              id: "file-target",
+              kind: "build-report",
+              relativePath: badPath,
+              state: "pending",
+              destinationExisted: false,
+              oldTreeHash: null,
+              newTreeHash: `sha256:${"1".repeat(64)}`,
+            },
+          ];
+    await activeTransactionWithBadJournal(
+      root,
+      JSON.stringify({ schemaVersion: 1, transactionId: "txn_bad00000001", status: "active", targets }),
+    );
+
+    await expect(recoverPublication(root)).rejects.toThrow(TransactionError);
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"old"}');
+  });
+
+  it("blocks on duplicate target ids within the journal", async () => {
+    const root = await freshRoot();
+    const target = {
+      id: "dup",
+      kind: "build-report",
+      relativePath: "build-report.json",
+      state: "pending",
+      destinationExisted: false,
+      oldTreeHash: null,
+      newTreeHash: `sha256:${"1".repeat(64)}`,
+    };
+    await activeTransactionWithBadJournal(
+      root,
+      JSON.stringify({
+        schemaVersion: 1,
+        transactionId: "txn_bad00000001",
+        status: "active",
+        targets: [target, { ...target, relativePath: "other.json" }],
+      }),
+    );
+
+    await expect(recoverPublication(root)).rejects.toThrow(/重复/);
+  });
+
+  it("blocks on overlapping targets within the journal", async () => {
+    const root = await freshRoot();
+    const targets = [
+      {
+        id: "a",
+        kind: "dist",
+        relativePath: "dist",
+        state: "pending",
+        destinationExisted: false,
+        oldTreeHash: null,
+        newTreeHash: `sha256:${"1".repeat(64)}`,
+      },
+      {
+        id: "b",
+        kind: "dist",
+        relativePath: "dist/data",
+        state: "pending",
+        destinationExisted: false,
+        oldTreeHash: null,
+        newTreeHash: `sha256:${"2".repeat(64)}`,
+      },
+    ];
+    await activeTransactionWithBadJournal(
+      root,
+      JSON.stringify({ schemaVersion: 1, transactionId: "txn_bad00000001", status: "active", targets }),
+    );
+
+    await expect(recoverPublication(root)).rejects.toThrow(/overlap/);
+  });
+});
+
+describe("recoverPublication: idempotence", () => {
+  it("running recovery twice after a clean commit is a no-op the second time", async () => {
+    const root = await freshRoot();
+    const handle = await writeCandidate(root);
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+
+    expect(await recoverPublication(root)).toEqual({ action: "none" });
+    expect(await recoverPublication(root)).toEqual({ action: "none" });
+  });
+});
+
+describe("assertNoActivePublication", () => {
+  it("does not throw when there is no active transaction", async () => {
+    const root = await freshRoot();
+    await expect(assertNoActivePublication(root)).resolves.toBeUndefined();
+  });
+
+  it("throws a diagnostic error when ACTIVE.json is present", async () => {
+    const root = await freshRoot();
+    await writeText(root, ".work/releases/ACTIVE.json", JSON.stringify({ transactionId: "txn_diag00000001" }));
+    await expect(assertNoActivePublication(root)).rejects.toThrow(/publication_in_progress/);
+  });
+});
+
+describe("real-process crash recovery (SIGKILL at every durable boundary)", () => {
+  const holderScript = fileURLToPath(new URL("./transaction-crash-holder.ts", import.meta.url));
+
+  async function runUntilReadyThenKill(root: string, stopAfterLabel: string): Promise<void> {
+    const child = spawn(process.execPath, ["--import", "tsx", holderScript, root, stopAfterLabel], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const marker = `READY:${stopAfterLabel}`;
+    await new Promise<void>((resolvePromise, reject) => {
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8");
+        if (stdout.includes(marker)) {
+          child.kill("SIGKILL");
+          resolvePromise();
+        }
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.once("error", reject);
+      child.once("close", (code) => {
+        if (!stdout.includes(marker)) {
+          reject(new Error(`holder exited before ${marker} (exit ${String(code)}); stdout=${stdout}; stderr=${stderr}`));
+        }
+      });
+    });
+    await new Promise<void>((resolvePromise) => child.once("close", () => resolvePromise()));
+  }
+
+  async function setupPriorContent(root: string): Promise<void> {
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    await writeText(root, "dist/data.json", '{"marker":"old"}');
+  }
+
+  const ROLLED_BACK_LABELS = [
+    "active_pointer_written",
+    "target:file-target:backup_intent",
+    "target:file-target:backup_rename",
+    "target:file-target:backed_up",
+    "target:file-target:promote_intent",
+    "target:file-target:promote_rename",
+    "target:file-target:promoted", // only file-target done; dir-target never started — must still fully roll back
+  ];
+
+  it.each(ROLLED_BACK_LABELS)(
+    "rolls back to the prior content when killed right after '%s'",
+    async (label) => {
+      const root = await freshRoot();
+      await setupPriorContent(root);
+      await runUntilReadyThenKill(root, label);
+
+      const result = await recoverPublication(root);
+      expect(result.action).toBe("rolled_back");
+
+      expect(await readText(root, "build-report.json")).toBe('{"marker":"old"}');
+      expect(await readText(root, "dist/data.json")).toBe('{"marker":"old"}');
+      expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+
+      // idempotent: a second recovery pass is a clean no-op
+      expect(await recoverPublication(root)).toEqual({ action: "none" });
+    },
+    20_000,
+  );
+
+  const COMMITTED_RESUMED_LABELS = ["committed", "cleanup_intent", "backup_deleted:file-target", "cleanup_complete"];
+
+  it.each(COMMITTED_RESUMED_LABELS)(
+    "resumes to completion (never rolls back) when killed right after '%s'",
+    async (label) => {
+      const root = await freshRoot();
+      await setupPriorContent(root);
+      await runUntilReadyThenKill(root, label);
+
+      const result = await recoverPublication(root);
+      expect(result.action).toBe("committed_resumed");
+
+      expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+      expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+      expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+
+      expect(await recoverPublication(root)).toEqual({ action: "none" });
+    },
+    20_000,
+  );
+
+  it(
+    "cleans up an orphan left by a kill right after 'active_pointer_cleared' (ACTIVE.json gone, directory not yet removed)",
+    async () => {
+      const root = await freshRoot();
+      await setupPriorContent(root);
+      await runUntilReadyThenKill(root, "active_pointer_cleared");
+
+      expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+      const result = await recoverPublication(root);
+      expect(result).toEqual({ action: "none" });
+
+      expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+      expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+    },
+    20_000,
+  );
+
+  it(
+    "requires no recovery at all when killed after 'transaction_dir_removed' (fully done already)",
+    async () => {
+      const root = await freshRoot();
+      await setupPriorContent(root);
+      await runUntilReadyThenKill(root, "transaction_dir_removed");
+
+      expect(await recoverPublication(root)).toEqual({ action: "none" });
+      expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+      expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+    },
+    20_000,
+  );
+
+  it("commits cleanly to completion when never interrupted", async () => {
+    const root = await freshRoot();
+    await setupPriorContent(root);
+    const child = spawn(process.execPath, ["--import", "tsx", holderScript, root, "__never__"], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const stdout = await new Promise<string>((resolvePromise, reject) => {
+      let out = "";
+      child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString("utf8")));
+      child.once("error", reject);
+      child.once("close", () => resolvePromise(out));
+    });
+    expect(stdout).toContain("DONE");
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+    expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+  });
+});

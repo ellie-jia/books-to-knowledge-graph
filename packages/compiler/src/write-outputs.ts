@@ -1,7 +1,46 @@
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 
 export type OutputFile = { readonly path: string; readonly contents: string };
+
+/**
+ * Validates that `stagingRoot` is exactly `<workspaceRoot>/.work/staging/<semantic-name>`:
+ * rejects an absolute-looking staging root not under `workspaceRoot`, a `.`/`..` component, a
+ * name of `dist` (reserved for the real publish target, never a staging label), and an existing
+ * symlink anywhere in the ancestor chain. `writeAll()` itself stays root-agnostic (fixture and
+ * test callers pass arbitrary temp directories); this guard is for the real `compile staging`
+ * CLI path specifically to call before resolving its `--staging` flag, so a hostile or malformed
+ * flag value can never be handed to `writeAll()`'s destructive `rm(published, { recursive: true
+ * })` step (see the MANAGED_ROOTS note below) against an unintended directory.
+ */
+export async function assertValidStagingRoot(workspaceRoot: string, stagingRoot: string): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const candidate = resolve(stagingRoot);
+  if (candidate !== root && !candidate.startsWith(root + sep)) {
+    throw new Error(`staging 根目录必须在工作区之内：${candidate}`);
+  }
+  const relative = candidate === root ? "" : candidate.slice(root.length + 1);
+  const segments = relative.split(sep).filter((segment) => segment.length > 0);
+  if (segments.length !== 3 || segments[0] !== ".work" || segments[1] !== "staging") {
+    throw new Error(`staging 根目录必须是 <workspaceRoot>/.work/staging/<name>：${candidate}`);
+  }
+  const name = segments[2]!;
+  if (name === "." || name === ".." || name === "dist") {
+    throw new Error(`staging 名称不合法：${name}`);
+  }
+
+  let current = root;
+  for (const segment of segments) {
+    current = join(current, segment);
+    const info = await lstat(current).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (info?.isSymbolicLink()) {
+      throw new Error(`staging 根目录的祖先不得是 symbolic link：${current}`);
+    }
+  }
+}
 
 /**
  * 顶层产物目录。整棵树替换，避免上次构建的文件残留成为幽灵产物。
