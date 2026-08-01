@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock
+from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock, publication_lock
 from books_to_kg.canonical import dumps, dumps_file
 from books_to_kg.config import DEFAULT_PARSER_CONFIG
 from books_to_kg.curation.book_package import BookPackageReadError
@@ -86,6 +86,16 @@ def build_parser() -> argparse.ArgumentParser:
     lock_broker.add_argument("--book-key", required=True)
     lock_broker.add_argument("--operation", required=True)
     lock_broker.add_argument(
+        "--language",
+        choices=["typescript", "python"],
+        default="typescript",
+    )
+
+    publication_lock_broker = sub.add_parser("hold-publication-lock", help=argparse.SUPPRESS)
+    publication_lock_broker.add_argument("--workspace", required=True)
+    publication_lock_broker.add_argument("--mode", choices=["shared", "exclusive"], required=True)
+    publication_lock_broker.add_argument("--operation", required=True)
+    publication_lock_broker.add_argument(
         "--language",
         choices=["typescript", "python"],
         default="typescript",
@@ -292,6 +302,9 @@ _RESOLVE_EXIT_CODES = {
 #: 结构错误是"产物或策展本身有问题"。两者的 exit code 不能撞在一起，否则调用方
 #: 没法区分该不该继续在别的机器上重试。
 _RESOLVE_STRUCTURAL_ERROR_EXIT_CODE = 2
+#: 发布事务正在进行（exclusive publication lock 被占用）。这是"稍后重试"的瞬时状态，
+#: 既不是降级也不是结构错误，因此不能复用上面任何一个 exit code。
+_RESOLVE_PUBLICATION_IN_PROGRESS_EXIT_CODE = 5
 
 
 def _resolve(args: argparse.Namespace) -> int:
@@ -310,6 +323,9 @@ def _resolve(args: argparse.Namespace) -> int:
     except LocalSourceError as error:
         sys.stderr.write(f"{error}\n")
         return _RESOLVE_STRUCTURAL_ERROR_EXIT_CODE
+    except BookLockContentionError as error:
+        sys.stderr.write(f"发布事务正在进行，请稍后重试：{error}\n")
+        return _RESOLVE_PUBLICATION_IN_PROGRESS_EXIT_CODE
 
     if result.status is not LocalSourceStatus.READY:
         sys.stderr.write(f"本地来源不可用（{result.status.value}）：{args.source}\n")
@@ -333,6 +349,24 @@ def _hold_book_lock(args: argparse.Namespace) -> int:
         with book_write_lock(
             Path(args.workspace),
             args.book_key,
+            operation=args.operation,
+            language=args.language,
+        ):
+            print(dumps({"status": "locked"}), flush=True)
+            sys.stdin.buffer.read()
+    except BookLockContentionError as error:
+        sys.stderr.write(f"{error}\n")
+        return 3
+    return 0
+
+
+def _hold_publication_lock(args: argparse.Namespace) -> int:
+    """Hold the workspace publication lock (shared or exclusive) until stdin closes."""
+
+    try:
+        with publication_lock(
+            Path(args.workspace),
+            mode=args.mode,
             operation=args.operation,
             language=args.language,
         ):
@@ -400,6 +434,8 @@ def main(argv: list[str] | None = None) -> int:
         return _resolve(args)
     if args.command == "hold-book-lock":
         return _hold_book_lock(args)
+    if args.command == "hold-publication-lock":
+        return _hold_publication_lock(args)
     if args.command == "curate" and args.curate_command == "lock-internal":
         return _lock_internal(args)
     raise NotImplementedInPhase(f"`{args.command}` 将在 P0-F 实现。")

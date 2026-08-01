@@ -7,6 +7,11 @@
 # END books-to-knowledge-graph local sources
 /build-report.json
 
+# .work/ 不加根锚点：publication/book kernel lock 文件（.work/locks/...）与 Gate 1
+# 产物在测试中会直接以 fixtures/ui/* 作为 workspaceRoot 生成，同名目录不存在任何
+# 应该入库的内容（没有任何 fixture 依赖被跟踪的 .work/ 文件）。
+.work/
+
 # dist/ 完全可重建；是否入库由项目策略决定，此处默认忽略
 dist/
 

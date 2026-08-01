@@ -171,20 +171,33 @@ describe("withBookWriteLock", () => {
   it("rejects a concurrent operation without entering its callback", async () => {
     const root = await freshRoot();
     const order: string[] = [];
+    // subprocess broker startup is not instant; synchronize on the lock actually being held
+    // instead of a fixed sleep, or this assertion races the first acquisition under load.
+    let signalHeld!: () => void;
+    const held = new Promise<void>((resolvePromise) => {
+      signalHeld = resolvePromise;
+    });
+    let releaseHold!: () => void;
+    const canRelease = new Promise<void>((resolvePromise) => {
+      releaseHold = resolvePromise;
+    });
 
     const first = withBookWriteLock(root, "book-a", "first", async () => {
       order.push("first-start");
-      await sleep(250);
+      signalHeld();
+      await canRelease;
       order.push("first-end");
     });
-    await sleep(100);
+    await held;
     const second = withBookWriteLock(root, "book-a", "second", async () => {
       order.push("second-start");
     }).catch((error: unknown) => {
       expect(error).toBeInstanceOf(BookLockContentionError);
     });
+    await second;
+    releaseHold();
 
-    await Promise.all([first, second]);
+    await first;
     expect(order).toEqual(["first-start", "first-end"]);
   });
 });

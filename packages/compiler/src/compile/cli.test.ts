@@ -13,6 +13,7 @@ import {
   type WorkspaceOptions,
 } from "../curation/formal-workspace.test-support.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
+import { withPublicationWriteLock } from "../publication/publication-lock.js";
 import { main, type CompileStagingDeps } from "./cli.js";
 
 /**
@@ -397,5 +398,37 @@ describe("compile staging", () => {
     const deps = compileDeps(".");
     expect(await main(["build"], deps)).toBe(1);
     expect(await main(["update"], deps)).toBe(1);
+  });
+
+  it("cannot read while an exclusive publication lock is held, and succeeds once it is released", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    const stagingDir = await freshStaging();
+    const deps = compileDeps(workspaceRoot);
+
+    let signalHeld!: () => void;
+    const held = new Promise<void>((resolvePromise) => {
+      signalHeld = resolvePromise;
+    });
+    let releaseHold!: () => void;
+    const canRelease = new Promise<void>((resolvePromise) => {
+      releaseHold = resolvePromise;
+    });
+
+    const publish = withPublicationWriteLock(workspaceRoot, async () => {
+      signalHeld();
+      await canRelease;
+    });
+    await held;
+
+    const blocked = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toMatch(/publication/i);
+
+    releaseHold();
+    await publish;
+
+    const succeeded = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
+    expect(succeeded.code).toBe(0);
   });
 });

@@ -2,9 +2,12 @@
 
 import json
 import hashlib
+import threading
 
 import pytest
 
+import books_to_kg.resolve_local as resolve_local_module
+from books_to_kg.book_write_lock import BookLockContentionError, publication_lock
 from books_to_kg.resolve_local import (
     LocalSourceError,
     LocalSourceStatus,
@@ -259,3 +262,65 @@ def test_no_workspace_flag_is_exposed():
         if action[0] == "resolve"
     )[1]
     assert "--workspace" not in resolve.format_help()
+
+
+def test_resolve_raises_contention_while_an_exclusive_publish_is_in_progress(tmp_path):
+    """决定七：publisher 持有 exclusive publication lock 期间，reader 必须立即失败，
+    不能读到发布事务重命名到一半的中间状态。"""
+    workspace = _workspace(tmp_path)
+    with publication_lock(workspace, mode="exclusive", operation="publish"):
+        with pytest.raises(BookLockContentionError):
+            _resolve(workspace, context="span")
+
+
+def test_resolve_succeeds_while_another_shared_reader_holds_the_lock(tmp_path):
+    """多个 shared reader（Resolver、本地服务、其它并发 resolve 调用）必须能并存。"""
+    workspace = _workspace(tmp_path)
+    holder_ready = threading.Event()
+    release_holder = threading.Event()
+
+    def hold_shared() -> None:
+        with publication_lock(workspace, mode="shared", operation="other-reader"):
+            holder_ready.set()
+            release_holder.wait(timeout=5)
+
+    holder = threading.Thread(target=hold_shared)
+    holder.start()
+    try:
+        assert holder_ready.wait(timeout=5)
+        result = _resolve(workspace, context="span")
+        assert result.status is LocalSourceStatus.READY
+    finally:
+        release_holder.set()
+        holder.join(timeout=5)
+
+
+def test_resolve_holds_the_shared_lock_for_its_entire_multi_file_read(tmp_path, monkeypatch):
+    """锁必须覆盖完整读取区间，不是只包在某一次文件读取外面。"""
+    workspace = _workspace(tmp_path)
+    entered_locked_region = threading.Event()
+    release_locked_region = threading.Event()
+    real_find_chapter_entry = resolve_local_module._find_chapter_entry
+
+    def paused_find_chapter_entry(*args, **kwargs):
+        entered_locked_region.set()
+        release_locked_region.wait(timeout=5)
+        return real_find_chapter_entry(*args, **kwargs)
+
+    monkeypatch.setattr(resolve_local_module, "_find_chapter_entry", paused_find_chapter_entry)
+
+    resolve_thread = threading.Thread(target=lambda: _resolve(workspace, context="span"))
+    resolve_thread.start()
+    try:
+        assert entered_locked_region.wait(timeout=5)
+        # resolve_local_source 仍在它自己的 shared 区间内部：并发 exclusive 尝试必须失败。
+        with pytest.raises(BookLockContentionError):
+            with publication_lock(workspace, mode="exclusive", operation="publish"):
+                pass  # pragma: no cover
+    finally:
+        release_locked_region.set()
+        resolve_thread.join(timeout=5)
+
+    # resolve 完成、锁已释放后，exclusive 必须能立刻拿到。
+    with publication_lock(workspace, mode="exclusive", operation="publish"):
+        pass

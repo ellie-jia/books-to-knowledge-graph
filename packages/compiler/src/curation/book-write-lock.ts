@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const BROKER_CONTENTION_EXIT_CODE = 3;
 
+/** Raised for any kernel-lock contention: a per-book write lock or the workspace publication lock. */
 export class BookLockContentionError extends Error {
   constructor(message: string) {
     super(message);
@@ -19,7 +20,8 @@ export function bookWriteLockDir(workspaceRoot: string, bookKey: string): string
   return join(resolve(workspaceRoot), ".work/locks/books", `${bookKey}.lock`);
 }
 
-export type BookWriteLockHandle = { readonly release: () => Promise<void> };
+export type LockBrokerHandle = { readonly release: () => Promise<void> };
+export type BookWriteLockHandle = LockBrokerHandle;
 
 export type AcquireBookWriteLockOptions = {
   readonly operation: string;
@@ -30,10 +32,9 @@ type BrokerState =
   | { readonly status: "held" }
   | { readonly status: "closed"; readonly code: number | null; readonly stderr: string };
 
-function startLockBroker(
-  workspaceRoot: string,
-  bookKey: string,
-  operation: string,
+function spawnLockBroker(
+  args: readonly string[],
+  options: { readonly resourceLabel: string; readonly contentionMessage: string },
 ): {
   readonly child: ChildProcessWithoutNullStreams;
   readonly ready: Promise<void>;
@@ -42,21 +43,7 @@ function startLockBroker(
 } {
   const child = spawn(
     "uv",
-    [
-      "run",
-      "--directory",
-      "parser",
-      "books-to-knowledge-graph",
-      "hold-book-lock",
-      "--workspace",
-      resolve(workspaceRoot),
-      "--book-key",
-      bookKey,
-      "--operation",
-      operation,
-      "--language",
-      "typescript",
-    ],
+    ["run", "--directory", "parser", "books-to-knowledge-graph", ...args],
     { cwd: REPOSITORY_ROOT, stdio: ["pipe", "pipe", "pipe"] },
   );
 
@@ -74,11 +61,11 @@ function startLockBroker(
       currentState = { status: "closed", code, stderr };
       if (!stdout.includes('"status":"locked"')) {
         if (code === BROKER_CONTENTION_EXIT_CODE) {
-          rejectReady(
-            new BookLockContentionError(`${bookKey}：写锁被占用，请稍后重试（${bookWriteLockDir(workspaceRoot, bookKey)}）`),
-          );
+          rejectReady(new BookLockContentionError(options.contentionMessage));
         } else {
-          rejectReady(new Error(`逐书写锁 broker 在获取锁前退出（exit ${String(code)}）：${stderr.trim()}`));
+          rejectReady(
+            new Error(`${options.resourceLabel} lock broker 在获取锁前退出（exit ${String(code)}）：${stderr.trim()}`),
+          );
         }
       }
       resolvePromise({ code, stderr });
@@ -103,21 +90,21 @@ function startLockBroker(
 }
 
 /**
- * Acquire the cross-language per-book lock without waiting.
+ * Generic cross-language kernel-lock acquisition, shared by the per-book write lock (always
+ * exclusive) and the workspace publication lock (shared or exclusive): spawns the given parser
+ * CLI subcommand, waits for its `{"status":"locked"}` stdout marker, and returns a handle whose
+ * `release()` closes stdin and waits for the broker to exit cleanly.
  *
- * Node does not expose POSIX flock in the supported runtime, so a lightweight
- * parser subprocess holds the same kernel lock used by Python writers. The
- * broker reads stdin until release; if the TypeScript parent crashes, the pipe
- * closes and the operating system releases the lock when the broker exits.
+ * Node does not expose POSIX flock in the supported runtime, so a lightweight parser subprocess
+ * holds the same kernel lock used by Python writers/readers. The broker reads stdin until
+ * release; if the TypeScript parent crashes, the pipe closes and the operating system releases
+ * the lock when the broker exits — no stale-lock recovery is ever needed.
  */
-export async function acquireBookWriteLock(
-  workspaceRoot: string,
-  bookKey: string,
-  options: AcquireBookWriteLockOptions,
-): Promise<BookWriteLockHandle> {
-  await mkdir(join(resolve(workspaceRoot), ".work/locks/books"), { recursive: true });
-
-  const broker = startLockBroker(workspaceRoot, bookKey, options.operation);
+export async function acquireLockBroker(
+  args: readonly string[],
+  options: { readonly resourceLabel: string; readonly contentionMessage: string },
+): Promise<LockBrokerHandle> {
+  const broker = spawnLockBroker(args, options);
   try {
     await broker.ready;
   } catch (error) {
@@ -133,16 +120,42 @@ export async function acquireBookWriteLock(
       const stateBeforeRelease = broker.state();
       if (stateBeforeRelease.status === "closed") {
         throw new Error(
-          `逐书写锁 broker 在 release 前意外退出（exit ${String(stateBeforeRelease.code)}）：${stateBeforeRelease.stderr.trim()}`,
+          `${options.resourceLabel} lock broker 在 release 前意外退出（exit ${String(stateBeforeRelease.code)}）：${stateBeforeRelease.stderr.trim()}`,
         );
       }
       broker.child.stdin.end();
       const result = await broker.closed;
       if (result.code !== 0) {
-        throw new Error(`逐书写锁 broker 释放失败（exit ${String(result.code)}）：${result.stderr.trim()}`);
+        throw new Error(`${options.resourceLabel} lock broker 释放失败（exit ${String(result.code)}）：${result.stderr.trim()}`);
       }
     },
   };
+}
+
+export async function acquireBookWriteLock(
+  workspaceRoot: string,
+  bookKey: string,
+  options: AcquireBookWriteLockOptions,
+): Promise<BookWriteLockHandle> {
+  await mkdir(join(resolve(workspaceRoot), ".work/locks/books"), { recursive: true });
+
+  return acquireLockBroker(
+    [
+      "hold-book-lock",
+      "--workspace",
+      resolve(workspaceRoot),
+      "--book-key",
+      bookKey,
+      "--operation",
+      options.operation,
+      "--language",
+      "typescript",
+    ],
+    {
+      resourceLabel: bookKey,
+      contentionMessage: `${bookKey}：写锁被占用，请稍后重试（${bookWriteLockDir(workspaceRoot, bookKey)}）`,
+    },
+  );
 }
 
 export async function withBookWriteLock<T>(

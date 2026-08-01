@@ -19,6 +19,7 @@ import {
 } from "../identity-ledger.js";
 import { loadFixture } from "../load-fixture.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
+import { withPublicationReadLock } from "../publication/publication-lock.js";
 import {
   assertPortablePublication,
   registerSkillExcerptUsage,
@@ -128,223 +129,225 @@ async function runStaging(args: readonly string[], deps: CompileStagingDeps): Pr
   const allowFixture = args.includes("--allow-fixture");
   const workspaceRoot = resolve(deps.workspaceRoot);
   const stagingRoot = resolve(workspaceRoot, stagingFlag);
-  const isFixtureWorkspace = await pathExists(join(workspaceRoot, "fixture.json"));
-  if (!isFixtureWorkspace) {
-    const declaredRoutes = (
-      await readdir(join(workspaceRoot, "curation", "collections"), { withFileTypes: true })
-    )
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-    const requestedRoutes = [...routeKeys].sort();
-    if (JSON.stringify(declaredRoutes) !== JSON.stringify(requestedRoutes)) {
-      throw new Error(
-        "正式 staging 编译必须在一次原子输出中包含全部 Collection。" +
-          `当前声明：${declaredRoutes.join(", ")}；本次请求：${requestedRoutes.join(", ")}`,
-      );
-    }
-  }
-
-  const builds = [];
-  for (const routeKey of routeKeys) {
-    const loadedInput = await loadInput(
-      workspaceRoot,
-      routeKey,
-      allowFixture,
-      deps.getAnchorResolverFingerprint,
-    );
-    const { input } = loadedInput;
-    if (loadedInput.formalCuration) {
-      await deps.assertGate1Passed(workspaceRoot, loadedInput.formalCuration);
-    }
-
-    const localSources = buildLocalSources(input);
-    const localSourceFingerprints = Object.fromEntries(
-      localSources.books.map((book) => [book.bookKey, book.fingerprint]),
-    );
-    const initialData = buildDistData(input, { localSourceFingerprints });
-    const bookRuntimes = await buildBookRuntimes(input, initialData);
-    const canvas = await buildCanvas(input, initialData);
-    const methodChains = buildMethodChains(input, initialData);
-    const viewIndex = buildViewIndex(input, canvas, methodChains);
-    const keys = presentationKeys(canvas, methodChains);
-    const overview = buildOverview(input, initialData, keys);
-    const skill = buildCollectionSkill({
-      input,
-      data: initialData,
-      books: bookRuntimes,
-      canvas,
-      methodChains,
-      viewIndex,
-    });
-    const data = {
-      ...initialData,
-      excerptRegistry: registerSkillExcerptUsage(
-        initialData.excerptRegistry,
-        skill,
-        input.collection.id,
-        input.routeKey,
-      ),
-    };
-    const authoritativeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
-    const identityCandidates = buildIdentityCandidates(input, data, authoritativeIdentity, keys);
-    builds.push({
-      input,
-      localSources,
-      data,
-      bookRuntimes,
-      canvas,
-      methodChains,
-      viewIndex,
-      overview,
-      skill,
-      identityCandidates,
-    });
-  }
-
-  assertPortablePublication(
-    builds.map(({ input, data, skill }) => ({
-      collectionId: input.collection.id,
-      routeKey: input.routeKey,
-      registry: data.excerptRegistry,
-      sources: data.sources,
-      skill,
-    })),
-    DEFAULT_PORTABLE_EXCERPT_POLICY,
-  );
-
-  const distIndex = buildDistIndex(
-    builds.map(({ input, data, canvas, methodChains }) => ({
-      input,
-      data,
-      presentationCount: canvas.presets.length + methodChains.length,
-    })),
-  );
-  for (const build of builds) {
-    validateOutputs(
-      build.data,
-      build.localSources,
-      build.bookRuntimes,
-      build.overview,
-      distIndex,
-      build.identityCandidates,
-      build.canvas,
-      build.methodChains,
-      build.viewIndex,
-    );
-  }
-
-  const localBooks = new Map<
-    string,
-    (typeof builds)[number]["localSources"]["books"][number]
-  >();
-  for (const build of builds) {
-    for (const book of build.localSources.books) {
-      const existing = localBooks.get(book.bookKey);
-      if (existing && existing.fingerprint !== book.fingerprint) {
-        throw new Error(`多个 Collection 使用了内容不同的同名书籍：${book.bookKey}`);
+  await withPublicationReadLock(workspaceRoot, async () => {
+    const isFixtureWorkspace = await pathExists(join(workspaceRoot, "fixture.json"));
+    if (!isFixtureWorkspace) {
+      const declaredRoutes = (
+        await readdir(join(workspaceRoot, "curation", "collections"), { withFileTypes: true })
+      )
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+      const requestedRoutes = [...routeKeys].sort();
+      if (JSON.stringify(declaredRoutes) !== JSON.stringify(requestedRoutes)) {
+        throw new Error(
+          "正式 staging 编译必须在一次原子输出中包含全部 Collection。" +
+            `当前声明：${declaredRoutes.join(", ")}；本次请求：${requestedRoutes.join(", ")}`,
+        );
       }
-      localBooks.set(book.bookKey, book);
     }
-  }
 
-  const filesByPath = new Map<string, string>();
-  addOutputFile(filesByPath, {
-    path: `${DIST_DATA_DIR}/index.json`,
-    contents: canonicalJsonFile(distIndex),
-  });
-  addOutputFile(filesByPath, {
-    path: `${LOCAL_SOURCES_DIR}/index.json`,
-    contents: canonicalJsonFile({
-      books: [...localBooks.values()]
-        .sort((left, right) => left.bookKey.localeCompare(right.bookKey))
-        .map((book) => ({ bookKey: book.bookKey, path: `books/${book.bookKey}/index.json` })),
-    }),
-  });
+    const builds = [];
+    for (const routeKey of routeKeys) {
+      const loadedInput = await loadInput(
+        workspaceRoot,
+        routeKey,
+        allowFixture,
+        deps.getAnchorResolverFingerprint,
+      );
+      const { input } = loadedInput;
+      if (loadedInput.formalCuration) {
+        await deps.assertGate1Passed(workspaceRoot, loadedInput.formalCuration);
+      }
 
-  for (const build of builds) {
-    const {
-      input,
-      data,
-      bookRuntimes,
-      canvas,
-      methodChains,
-      viewIndex,
-      overview,
-      skill,
-      identityCandidates,
-    } = build;
-    const collectionDir = `${DIST_DATA_DIR}/collections/${input.routeKey}`;
-    for (const file of [
-      { path: `${collectionDir}/collection.json`, contents: canonicalJsonFile(data.collection) },
-      { path: `${collectionDir}/nodes.json`, contents: canonicalJsonFile(data.nodes) },
-      { path: `${collectionDir}/edges.json`, contents: canonicalJsonFile(data.edges) },
-      { path: `${collectionDir}/sources.json`, contents: canonicalJsonFile(data.sources) },
-      {
-        path: `${collectionDir}/excerpt-registry.json`,
-        contents: canonicalJsonFile(data.excerptRegistry),
-      },
-      { path: `${collectionDir}/views/overview.json`, contents: canonicalJsonFile(overview) },
-      {
-        path: `${collectionDir}/knowledge-canvas.json`,
-        contents: canonicalJsonFile(canvas),
-      },
-      {
-        path: `${collectionDir}/views/index.json`,
-        contents: canonicalJsonFile(viewIndex),
-      },
-      {
-        path: `${collectionDir}/skill.json`,
-        contents: canonicalJsonFile(skill.collectionSkillManifest),
-      },
-      ...methodChains.map((chain) => ({
-        path: `${collectionDir}/views/${chain.key}.json`,
-        contents: canonicalJsonFile(chain),
-      })),
-      ...bookRuntimes.map((book) => ({
-        path: `${DIST_DATA_DIR}/books/${book.key}.json`,
-        contents: canonicalJsonFile(book),
-      })),
-      ...skill.files.map((file) => ({
-        path: `${DIST_SKILLS_DIR}/${input.routeKey}/${file.path}`,
-        contents: file.contents,
-      })),
-      ...Object.entries(identityCandidates.books).map(([bookKey, ledger]) => ({
-        path: `${IDENTITY_NEXT_DIR}/books/${bookKey}/identity.lock.next.json`,
-        contents: canonicalJsonFile(ledger),
-      })),
-      {
-        path: `${IDENTITY_NEXT_DIR}/collections/${input.routeKey}/identity.lock.next.json`,
-        contents: canonicalJsonFile(identityCandidates.collection),
-      },
-    ]) {
-      addOutputFile(filesByPath, file);
-    }
-  }
-  for (const book of localBooks.values()) {
-    addOutputFile(filesByPath, {
-      path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/index.json`,
-      contents: canonicalJsonFile(book.index),
-    });
-    for (const chapter of book.chapters) {
-      addOutputFile(filesByPath, {
-        path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/${chapter.path}`,
-        contents: chapter.contents,
+      const localSources = buildLocalSources(input);
+      const localSourceFingerprints = Object.fromEntries(
+        localSources.books.map((book) => [book.bookKey, book.fingerprint]),
+      );
+      const initialData = buildDistData(input, { localSourceFingerprints });
+      const bookRuntimes = await buildBookRuntimes(input, initialData);
+      const canvas = await buildCanvas(input, initialData);
+      const methodChains = buildMethodChains(input, initialData);
+      const viewIndex = buildViewIndex(input, canvas, methodChains);
+      const keys = presentationKeys(canvas, methodChains);
+      const overview = buildOverview(input, initialData, keys);
+      const skill = buildCollectionSkill({
+        input,
+        data: initialData,
+        books: bookRuntimes,
+        canvas,
+        methodChains,
+        viewIndex,
+      });
+      const data = {
+        ...initialData,
+        excerptRegistry: registerSkillExcerptUsage(
+          initialData.excerptRegistry,
+          skill,
+          input.collection.id,
+          input.routeKey,
+        ),
+      };
+      const authoritativeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
+      const identityCandidates = buildIdentityCandidates(input, data, authoritativeIdentity, keys);
+      builds.push({
+        input,
+        localSources,
+        data,
+        bookRuntimes,
+        canvas,
+        methodChains,
+        viewIndex,
+        overview,
+        skill,
+        identityCandidates,
       });
     }
-  }
-  const files: OutputFile[] = [...filesByPath]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([path, contents]) => ({ path, contents }));
 
-  assertPartitions(files);
+    assertPortablePublication(
+      builds.map(({ input, data, skill }) => ({
+        collectionId: input.collection.id,
+        routeKey: input.routeKey,
+        registry: data.excerptRegistry,
+        sources: data.sources,
+        skill,
+      })),
+      DEFAULT_PORTABLE_EXCERPT_POLICY,
+    );
 
-  await writeAll(stagingRoot, files);
+    const distIndex = buildDistIndex(
+      builds.map(({ input, data, canvas, methodChains }) => ({
+        input,
+        data,
+        presentationCount: canvas.presets.length + methodChains.length,
+      })),
+    );
+    for (const build of builds) {
+      validateOutputs(
+        build.data,
+        build.localSources,
+        build.bookRuntimes,
+        build.overview,
+        distIndex,
+        build.identityCandidates,
+        build.canvas,
+        build.methodChains,
+        build.viewIndex,
+      );
+    }
 
-  console.log(
-    `compile staging: 已将 ${routeKeys.join(", ")} 写入 staging 目录（${stagingRoot}）。` +
-      `这只是本地 staging 输出，供 E1/E2 开发读取，不是发布——原子替换与权威账本推进属于 P0-D3。`,
-  );
+    const localBooks = new Map<
+      string,
+      (typeof builds)[number]["localSources"]["books"][number]
+    >();
+    for (const build of builds) {
+      for (const book of build.localSources.books) {
+        const existing = localBooks.get(book.bookKey);
+        if (existing && existing.fingerprint !== book.fingerprint) {
+          throw new Error(`多个 Collection 使用了内容不同的同名书籍：${book.bookKey}`);
+        }
+        localBooks.set(book.bookKey, book);
+      }
+    }
+
+    const filesByPath = new Map<string, string>();
+    addOutputFile(filesByPath, {
+      path: `${DIST_DATA_DIR}/index.json`,
+      contents: canonicalJsonFile(distIndex),
+    });
+    addOutputFile(filesByPath, {
+      path: `${LOCAL_SOURCES_DIR}/index.json`,
+      contents: canonicalJsonFile({
+        books: [...localBooks.values()]
+          .sort((left, right) => left.bookKey.localeCompare(right.bookKey))
+          .map((book) => ({ bookKey: book.bookKey, path: `books/${book.bookKey}/index.json` })),
+      }),
+    });
+
+    for (const build of builds) {
+      const {
+        input,
+        data,
+        bookRuntimes,
+        canvas,
+        methodChains,
+        viewIndex,
+        overview,
+        skill,
+        identityCandidates,
+      } = build;
+      const collectionDir = `${DIST_DATA_DIR}/collections/${input.routeKey}`;
+      for (const file of [
+        { path: `${collectionDir}/collection.json`, contents: canonicalJsonFile(data.collection) },
+        { path: `${collectionDir}/nodes.json`, contents: canonicalJsonFile(data.nodes) },
+        { path: `${collectionDir}/edges.json`, contents: canonicalJsonFile(data.edges) },
+        { path: `${collectionDir}/sources.json`, contents: canonicalJsonFile(data.sources) },
+        {
+          path: `${collectionDir}/excerpt-registry.json`,
+          contents: canonicalJsonFile(data.excerptRegistry),
+        },
+        { path: `${collectionDir}/views/overview.json`, contents: canonicalJsonFile(overview) },
+        {
+          path: `${collectionDir}/knowledge-canvas.json`,
+          contents: canonicalJsonFile(canvas),
+        },
+        {
+          path: `${collectionDir}/views/index.json`,
+          contents: canonicalJsonFile(viewIndex),
+        },
+        {
+          path: `${collectionDir}/skill.json`,
+          contents: canonicalJsonFile(skill.collectionSkillManifest),
+        },
+        ...methodChains.map((chain) => ({
+          path: `${collectionDir}/views/${chain.key}.json`,
+          contents: canonicalJsonFile(chain),
+        })),
+        ...bookRuntimes.map((book) => ({
+          path: `${DIST_DATA_DIR}/books/${book.key}.json`,
+          contents: canonicalJsonFile(book),
+        })),
+        ...skill.files.map((file) => ({
+          path: `${DIST_SKILLS_DIR}/${input.routeKey}/${file.path}`,
+          contents: file.contents,
+        })),
+        ...Object.entries(identityCandidates.books).map(([bookKey, ledger]) => ({
+          path: `${IDENTITY_NEXT_DIR}/books/${bookKey}/identity.lock.next.json`,
+          contents: canonicalJsonFile(ledger),
+        })),
+        {
+          path: `${IDENTITY_NEXT_DIR}/collections/${input.routeKey}/identity.lock.next.json`,
+          contents: canonicalJsonFile(identityCandidates.collection),
+        },
+      ]) {
+        addOutputFile(filesByPath, file);
+      }
+    }
+    for (const book of localBooks.values()) {
+      addOutputFile(filesByPath, {
+        path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/index.json`,
+        contents: canonicalJsonFile(book.index),
+      });
+      for (const chapter of book.chapters) {
+        addOutputFile(filesByPath, {
+          path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/${chapter.path}`,
+          contents: chapter.contents,
+        });
+      }
+    }
+    const files: OutputFile[] = [...filesByPath]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([path, contents]) => ({ path, contents }));
+
+    assertPartitions(files);
+
+    await writeAll(stagingRoot, files);
+
+    console.log(
+      `compile staging: 已将 ${routeKeys.join(", ")} 写入 staging 目录（${stagingRoot}）。` +
+        `这只是本地 staging 输出，供 E1/E2 开发读取，不是发布——原子替换与权威账本推进属于 P0-D3。`,
+    );
+  });
 }
 
 async function refuse(command: string): Promise<never> {

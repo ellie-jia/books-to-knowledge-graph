@@ -11,6 +11,8 @@ from books_to_kg.book_write_lock import (
     BookLockContentionError,
     book_write_lock,
     book_write_lock_dir,
+    publication_lock,
+    publication_lock_path,
 )
 
 
@@ -154,3 +156,106 @@ def test_concurrent_racers_never_overlap(tmp_path):
 
     assert unexpected_errors == []
     assert max_concurrent_holders == 1
+
+
+def test_publication_lock_exclusive_acquires_and_clears_diagnostics_on_release(tmp_path):
+    lock_path = publication_lock_path(tmp_path)
+    with publication_lock(tmp_path, mode="exclusive", operation="publish") as acquired_path:
+        assert acquired_path == lock_path
+        holder = json.loads(lock_path.read_text(encoding="utf-8"))
+        assert holder["language"] == "python"
+        assert holder["operation"] == "publish"
+
+    assert lock_path.read_text(encoding="utf-8") == ""
+
+
+def test_publication_lock_shared_never_writes_diagnostics(tmp_path):
+    lock_path = publication_lock_path(tmp_path)
+    with publication_lock(tmp_path, mode="shared", operation="resolve"):
+        # 并发 shared holder 会互相覆盖诊断内容；V1 干脆不写，文件内容必须保持为空。
+        assert lock_path.read_text(encoding="utf-8") == ""
+    assert lock_path.read_text(encoding="utf-8") == ""
+
+
+def test_publication_lock_allows_multiple_concurrent_shared_holders(tmp_path):
+    first_acquired = threading.Event()
+    second_acquired = threading.Event()
+    release_all = threading.Event()
+    errors: list[BaseException] = []
+
+    def hold_shared(acquired_event: threading.Event) -> None:
+        try:
+            with publication_lock(tmp_path, mode="shared", operation="reader"):
+                acquired_event.set()
+                release_all.wait(timeout=5)
+        except BaseException as error:  # noqa: BLE001
+            errors.append(error)
+
+    first = threading.Thread(target=hold_shared, args=(first_acquired,))
+    second = threading.Thread(target=hold_shared, args=(second_acquired,))
+    first.start()
+    assert first_acquired.wait(timeout=5)
+    second.start()
+    assert second_acquired.wait(timeout=5)  # 两个 shared holder 必须能同时持有，不是串行
+
+    release_all.set()
+    first.join(timeout=5)
+    second.join(timeout=5)
+    assert errors == []
+
+
+def test_publication_lock_exclusive_excludes_shared_and_vice_versa(tmp_path):
+    with publication_lock(tmp_path, mode="exclusive", operation="publish"):
+        with pytest.raises(BookLockContentionError):
+            with publication_lock(tmp_path, mode="shared", operation="resolve"):
+                pass  # pragma: no cover
+
+    with publication_lock(tmp_path, mode="shared", operation="resolve"):
+        with pytest.raises(BookLockContentionError):
+            with publication_lock(tmp_path, mode="exclusive", operation="publish"):
+                pass  # pragma: no cover
+
+
+def test_publication_lock_exclusive_excludes_a_second_exclusive(tmp_path):
+    with publication_lock(tmp_path, mode="exclusive", operation="first"):
+        with pytest.raises(BookLockContentionError):
+            with publication_lock(tmp_path, mode="exclusive", operation="second"):
+                pass  # pragma: no cover
+
+
+def test_publication_lock_and_book_lock_use_independent_lock_files(tmp_path):
+    # 发布锁与逐书锁是两个完全独立的资源；持有一个不应该影响另一个。
+    with publication_lock(tmp_path, mode="exclusive", operation="publish"):
+        with book_write_lock(tmp_path, "book-a", operation="analyze"):
+            pass
+    assert publication_lock_path(tmp_path) != book_write_lock_dir(tmp_path, "book-a")
+
+
+def test_publication_lock_kernel_releases_when_holder_process_is_killed(tmp_path):
+    script = """
+import sys
+import time
+from pathlib import Path
+from books_to_kg.book_write_lock import publication_lock
+with publication_lock(Path(sys.argv[1]), mode="exclusive", operation="crash-test"):
+    print("LOCKED", flush=True)
+    time.sleep(60)
+"""
+    child = subprocess.Popen(
+        [sys.executable, "-c", script, str(tmp_path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert child.stdout is not None
+        assert child.stdout.readline().strip() == "LOCKED"
+        child.kill()
+        child.wait(timeout=5)
+
+        with publication_lock(tmp_path, mode="exclusive", operation="after-crash"):
+            pass
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=5)
