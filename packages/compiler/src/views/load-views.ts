@@ -1,5 +1,3 @@
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
   viewCurationFileSchema,
@@ -9,6 +7,11 @@ import {
   type OverviewFile,
 } from "@bkg/schema";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
+import {
+  createFilesystemReader,
+  isMissingPathError,
+  type AuthorityReader,
+} from "../publication/authority-inventory.js";
 
 /**
  * overview/index 会撞运行时文件；knowledge-canvas 会让统一探索路由的 viewKey 同时指向
@@ -40,16 +43,6 @@ export type LoadedViews = {
   readonly overview: OverviewFile | null;
 };
 
-async function directoryExists(path: string): Promise<boolean> {
-  try {
-    await readdir(path);
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
-  }
-}
-
 function bridgeToPreset(bridge: BridgeEntry): AuthoredBridgePreset {
   return {
     authoring: "local-bridge",
@@ -70,23 +63,34 @@ function bridgeToPreset(bridge: BridgeEntry): AuthoredBridgePreset {
  * 只做结构性检查（预设 key 在本次加载中互不相同、方法链 key 不撞保留路径）；
  * 引用是否真实解析、展示 key 是否与合成的 full-graph 冲突，分别是 resolve-refs.ts
  * 与 Task 9 的职责。
+ *
+ * 只通过 `reader` 读盘：省略时默认绑定 `root` 的文件系统行为，与 staging 路径的既有行为
+ * 完全一致；publish 路径传入 immutable inventory reader，读到的必须是同一份 byte snapshot。
  */
-export async function loadViews(root: string, routeKey: string): Promise<LoadedViews> {
-  const viewsDir = join(root, CURATION_COLLECTIONS_DIR, routeKey, "views");
-  if (!(await directoryExists(viewsDir))) {
-    return { sourceFiles: [], presets: [], methodChains: [], overview: null };
-  }
+export async function loadViews(
+  root: string,
+  routeKey: string,
+  options: { readonly reader?: AuthorityReader } = {},
+): Promise<LoadedViews> {
+  const reader = options.reader ?? createFilesystemReader(root);
+  const viewsDir = `${CURATION_COLLECTIONS_DIR}/${routeKey}/views`;
 
-  const sourceFiles = (await readdir(viewsDir))
-    .filter((name) => name.endsWith(".yaml"))
-    .sort();
+  let sourceFiles: string[];
+  try {
+    sourceFiles = (await reader.list(viewsDir)).filter((name) => name.endsWith(".yaml")).sort();
+  } catch (error) {
+    if (isMissingPathError(error)) {
+      return { sourceFiles: [], presets: [], methodChains: [], overview: null };
+    }
+    throw error;
+  }
 
   const presets: ViewPreset[] = [];
   const methodChains: MethodChain[] = [];
   let overview: OverviewFile | null = null;
 
   for (const fileName of sourceFiles) {
-    const raw = parseYaml(await readFile(join(viewsDir, fileName), "utf8"));
+    const raw = parseYaml(await reader.readText(`${viewsDir}/${fileName}`));
     const file = viewCurationFileSchema.parse(raw);
 
     switch (file.type) {

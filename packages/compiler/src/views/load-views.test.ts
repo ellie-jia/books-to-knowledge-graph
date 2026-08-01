@@ -2,6 +2,7 @@ import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { captureAuthorityInventory, createInventoryReader } from "../publication/authority-inventory.js";
 import { loadViews } from "./load-views.js";
 
 const FIXTURE = "fixtures/ui/views";
@@ -119,5 +120,40 @@ describe("loadViews", () => {
       await rm(root, { recursive: true, force: true });
       tempRoot = "";
     }
+  });
+});
+
+describe("loadViews bound to an AuthorityReader", () => {
+  it("resolves views/ membership and file bytes from a captured inventory, ignoring a file added to disk afterward", async () => {
+    const root = await copyFixtureToTemp();
+    const inventory = await captureAuthorityInventory(root, [ROUTE], {
+      getAnchorResolverFingerprint: async () => "resolver_aaaaaaaaaaaa",
+    });
+    const reader = createInventoryReader(inventory);
+    const beforeCount = (await loadViews(root, ROUTE, { reader })).sourceFiles.length;
+
+    await writeFile(
+      join(viewsDir(root), "zzz-added-after-capture.yaml"),
+      ["type: method-chain", "key: added-after-capture", "title: 之后添加", "goal: 验证 reader 隔离。", "requiredForRelease: false", "entryNodeKeys: [views-alpha/detect-stall]", "steps:", "  - nodeKey: views-alpha/detect-stall", "    role: judgment", ""].join("\n"),
+      "utf8",
+    );
+
+    const fromDisk = await loadViews(root, ROUTE);
+    const fromInventory = await loadViews(root, ROUTE, { reader });
+
+    expect(fromDisk.sourceFiles.length).toBe(beforeCount + 1);
+    expect(fromInventory.sourceFiles.length).toBe(beforeCount);
+    expect(fromInventory.methodChains.some((chain) => chain.key === "added-after-capture")).toBe(false);
+  });
+
+  it("treats a views/ directory absent from the inventory as no views, matching filesystem behavior", async () => {
+    const inventory = await captureAuthorityInventory("fixtures/ui/minimal", ["fixture-collection--f00001"], {
+      getAnchorResolverFingerprint: async () => "resolver_aaaaaaaaaaaa",
+    });
+    const reader = createInventoryReader(inventory);
+
+    const views = await loadViews("fixtures/ui/minimal", "fixture-collection--f00001", { reader });
+
+    expect(views).toEqual({ sourceFiles: [], presets: [], methodChains: [], overview: null });
   });
 });

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
+import { captureAuthorityInventory, createInventoryReader } from "../publication/authority-inventory.js";
 import { ROUTE_KEY, RESOLVER_FINGERPRINT, writeFormalWorkspace } from "./formal-workspace.test-support.js";
 import { loadCuration } from "./load-curation.js";
 
@@ -174,5 +175,70 @@ describe("loadCuration", () => {
     await expect(loadCuration(root, ROUTE_KEY, validOptions)).rejects.toThrow(
       /book-b.*anchors\.lock\.json|lock-book/,
     );
+  });
+});
+
+describe("loadCuration bound to an AuthorityReader", () => {
+  it("resolves entirely from a captured inventory, ignoring bytes written to disk afterward", async () => {
+    const root = await freshRoot();
+    await writeFormalWorkspace(root);
+    const inventory = await captureAuthorityInventory(root, [ROUTE_KEY], {
+      getAnchorResolverFingerprint: async () => RESOLVER_FINGERPRINT,
+    });
+    const reader = createInventoryReader(inventory);
+
+    // 捕获之后再改磁盘：只改 collection.yaml 的 name，不碰 book-map/paragraphs——
+    // 后两者互相交叉校验（quoteHint 必须是解析范围内的连续原文摘录），单独改一边会让
+    // "从磁盘加载" 的对照组本身就失败，测不出 reader 隔离与否。
+    const collectionPath = join(root, `curation/collections/${ROUTE_KEY}/collection.yaml`);
+    const mutatedCollectionYaml = (await readFile(collectionPath, "utf8")).replace(
+      "Curation Test Collection",
+      "Tampered After Capture",
+    );
+    await writeFile(collectionPath, mutatedCollectionYaml, "utf8");
+
+    const loadedFromDisk = await loadCuration(root, ROUTE_KEY, {
+      anchorResolverFingerprint: RESOLVER_FINGERPRINT,
+    });
+    const loadedFromInventory = await loadCuration(root, ROUTE_KEY, {
+      anchorResolverFingerprint: RESOLVER_FINGERPRINT,
+      reader,
+    });
+
+    // 对照组证明磁盘确实变了（不是测试没生效）。
+    expect(loadedFromDisk.collection.name).toBe("Tampered After Capture");
+    // 通过 reader 加载的结果必须仍是捕获时刻的字节。
+    expect(loadedFromInventory.collection.name).toBe("Curation Test Collection");
+    expect(loadedFromInventory.curationFingerprint).not.toBe(loadedFromDisk.curationFingerprint);
+  });
+
+  it("throws the same missing-lock error via an inventory reader as it does reading the live filesystem", async () => {
+    const root = await freshRoot();
+    await writeFormalWorkspace(root, { skipBookBLock: true });
+    const inventory = await captureAuthorityInventory(root, [ROUTE_KEY], {
+      getAnchorResolverFingerprint: async () => RESOLVER_FINGERPRINT,
+    });
+    const reader = createInventoryReader(inventory);
+
+    await expect(
+      loadCuration(root, ROUTE_KEY, { anchorResolverFingerprint: RESOLVER_FINGERPRINT, reader }),
+    ).rejects.toThrow(/book-b.*anchors\.lock\.json|lock-book/);
+  });
+
+  it("never touches the filesystem when bound to an inventory reader", async () => {
+    const root = await freshRoot();
+    await writeFormalWorkspace(root);
+    const inventory = await captureAuthorityInventory(root, [ROUTE_KEY], {
+      getAnchorResolverFingerprint: async () => RESOLVER_FINGERPRINT,
+    });
+    const reader = createInventoryReader(inventory);
+    await rm(root, { recursive: true, force: true }); // 整个工作区从磁盘消失
+
+    const loaded = await loadCuration(root, ROUTE_KEY, {
+      anchorResolverFingerprint: RESOLVER_FINGERPRINT,
+      reader,
+    });
+
+    expect(loaded.collection.name).toBe("Curation Test Collection");
   });
 });

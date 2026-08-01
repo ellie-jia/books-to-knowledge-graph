@@ -1,9 +1,12 @@
 import { identityLockSchema, type IdentityLock } from "@bkg/schema";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { CompileInput, PublicationProjection } from "./compile-input.js";
 import { hashCanonical } from "./fingerprint.js";
 import type { DistData } from "./emit-dist-data.js";
+import {
+  createFilesystemReader,
+  isMissingPathError,
+  type AuthorityReader,
+} from "./publication/authority-inventory.js";
 
 /**
  * identity ledger 候选。
@@ -24,12 +27,12 @@ export type Authoritative = {
   readonly collection?: IdentityLock;
 };
 
-async function readOptionalLedger(path: string): Promise<IdentityLock | undefined> {
+async function readOptionalLedger(reader: AuthorityReader, path: string): Promise<IdentityLock | undefined> {
   let contents: string;
   try {
-    contents = await readFile(path, "utf8");
+    contents = await reader.readText(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (isMissingPathError(error)) return undefined;
     throw error;
   }
 
@@ -48,28 +51,26 @@ async function readOptionalLedger(path: string): Promise<IdentityLock | undefine
 /**
  * 只读加载已发布的权威 ledger。D1 不修改这些文件，但必须以它们为基线生成候选：
  * 否则每次更新都会重置 firstPublishedManifestHash，也无法发现退休 key 被复用。
+ *
+ * 只通过 `options.reader` 读盘：省略时默认绑定 `workspaceRoot` 的文件系统行为；publish
+ * 路径传入 immutable inventory reader 后，权威 ledger 基线与本次候选读到的是同一份字节。
  */
 export async function loadAuthoritativeIdentity(
   workspaceRoot: string,
   input: CompileInput,
+  options: { readonly reader?: AuthorityReader } = {},
 ): Promise<Authoritative> {
+  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
   const books: Record<string, IdentityLock> = {};
   for (const book of input.books) {
     const bookKey = book.manifest.bookKey;
-    const ledger = await readOptionalLedger(
-      join(workspaceRoot, "curation", "books", bookKey, "identity.lock.json"),
-    );
+    const ledger = await readOptionalLedger(reader, `curation/books/${bookKey}/identity.lock.json`);
     if (ledger) books[bookKey] = ledger;
   }
 
   const collection = await readOptionalLedger(
-    join(
-      workspaceRoot,
-      "curation",
-      "collections",
-      input.routeKey,
-      "identity.lock.json",
-    ),
+    reader,
+    `curation/collections/${input.routeKey}/identity.lock.json`,
   );
   return {
     ...(Object.keys(books).length > 0 ? { books } : {}),

@@ -1,5 +1,5 @@
-import { access, readFile } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
   anchorsFileSchema,
@@ -30,6 +30,11 @@ import {
 } from "./book-package-content.js";
 import { computeCurationFingerprint } from "./fingerprint.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
+import {
+  createFilesystemReader,
+  isMissingPathError,
+  type AuthorityReader,
+} from "../publication/authority-inventory.js";
 import { validateBookPackageConsistency, verifyAnchorIdentityReproducible } from "../validate-book-package.js";
 import { loadViews, type LoadedViews } from "../views/load-views.js";
 
@@ -60,32 +65,13 @@ export type LoadedCuration = CurationSnapshot & {
 
 const ISOLATED_MIGRATION_STATUSES = new Set(["changed", "ambiguous", "missing"]);
 
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function readYaml(path: string): Promise<unknown> {
-  return parseYaml(await readFile(path, "utf8"));
-}
-
 /**
- * 第二道防线：`routeKey`/`bookKey` 已经先过 Schema 的字符集校验（不含 `/`、`.`），
- * 理论上不可能逃出根目录；这里仍显式复核解析后的绝对路径，不假设正则永远不会被改宽。
+ * 底层文件读取 + Zod 解析，不做任何跨文件一致性或强校验；fixture 与正式路径共用。
+ *
+ * 刻意保留直接 `readFile`（不接受 `AuthorityReader`）：调用方（`load-fixture.ts`、
+ * `curation/lock-book.ts`）各自传入已经解析好的绝对 `packageDir`，不经过 `loadCuration`
+ * 的正式发布读取路径，因此不受 Task 9 immutable inventory 合同约束。
  */
-function resolveContained(root: string, segment: string): string {
-  const target = resolve(root, segment);
-  if (target !== root && !target.startsWith(`${root}${sep}`)) {
-    throw new Error(`路径逃出了预期根目录：${target}`);
-  }
-  return target;
-}
-
-/** 底层文件读取 + Zod 解析，不做任何跨文件一致性或强校验；fixture 与正式路径共用。 */
 export async function readBookPackageFiles(packageDir: string): Promise<{
   readonly manifest: BookManifest;
   readonly chapters: ChaptersFile;
@@ -130,22 +116,46 @@ export type LoadedBookPackage = {
  * 加载并交叉校验一本书的 Book Package + Book Map，**不**涉及 anchors.lock.json。
  * `validate-book --allow-missing-lock` 与 `loadCuration` 都以它为基础，
  * 前者允许在第一次生成 lock 之前调用，后者随后单独加载 lock 并做强校验。
+ *
+ * 只通过 `reader` 读盘：省略时默认绑定 `workspaceRoot` 的文件系统行为；publish 路径传入
+ * immutable inventory reader 后，这里读到的字节必须与 authority inventory 完全一致。
  */
 export async function loadBookForCuration(
   workspaceRoot: string,
   bookKey: string,
+  options: { readonly reader?: AuthorityReader } = {},
 ): Promise<LoadedBookPackage> {
   semanticKeySchema.parse(bookKey);
+  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
+  const packageDir = `${COMPILED_BOOKS_DIR}/${bookKey}`;
 
-  const packageDir = resolveContained(resolve(workspaceRoot, COMPILED_BOOKS_DIR), bookKey);
-  if (!(await pathExists(join(packageDir, "manifest.json")))) {
-    throw new Error(`${COMPILED_BOOKS_DIR}/${bookKey} 不存在或尚未编译`);
+  let manifestRaw: string;
+  try {
+    manifestRaw = await reader.readText(`${packageDir}/manifest.json`);
+  } catch (error) {
+    if (isMissingPathError(error)) throw new Error(`${packageDir} 不存在或尚未编译`, { cause: error });
+    throw error;
   }
-  const { manifest, chapters, anchors, paragraphs, rawBytes } = await readBookPackageFiles(packageDir);
+  const [chaptersRaw, anchorsRaw, paragraphsRaw] = await Promise.all([
+    reader.readText(`${packageDir}/chapters.json`),
+    reader.readText(`${packageDir}/anchors.json`),
+    reader.readText(`${packageDir}/paragraphs.jsonl`),
+  ]);
+  const manifest = bookManifestSchema.parse(JSON.parse(manifestRaw));
+  const chapters = chaptersFileSchema.parse(JSON.parse(chaptersRaw));
+  const anchors = anchorsFileSchema.parse(JSON.parse(anchorsRaw));
+  const paragraphs = paragraphsRaw
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => paragraphRecordSchema.parse(JSON.parse(line)));
+  const rawBytes: BookPackageContentBytes = {
+    chaptersJsonBytes: chaptersRaw,
+    anchorsJsonBytes: anchorsRaw,
+    paragraphsJsonlBytes: paragraphsRaw,
+  };
+
   if (manifest.bookKey !== bookKey) {
-    throw new Error(
-      `${COMPILED_BOOKS_DIR}/${bookKey}：manifest.json 的 bookKey（${manifest.bookKey}）与目录名不一致`,
-    );
+    throw new Error(`${packageDir}：manifest.json 的 bookKey（${manifest.bookKey}）与目录名不一致`);
   }
   if (manifest.sourceGranularity !== "paragraph") {
     throw new Error(
@@ -158,8 +168,8 @@ export async function loadBookForCuration(
     );
   }
 
-  const bookMapDir = resolveContained(resolve(workspaceRoot, CURATION_BOOKS_DIR), bookKey);
-  const bookMap = bookMapSchema.parse(await readYaml(join(bookMapDir, "book-map.yaml")));
+  const bookMapPath = `${CURATION_BOOKS_DIR}/${bookKey}/book-map.yaml`;
+  const bookMap = bookMapSchema.parse(parseYaml(await reader.readText(bookMapPath)));
   if (bookMap.book !== bookKey) {
     throw new Error(
       `curation/books/${bookKey}/book-map.yaml 的 book 字段（${bookMap.book}）与目录名不一致`,
@@ -186,12 +196,19 @@ export async function loadBookForCuration(
 export async function loadBookLock(
   workspaceRoot: string,
   bookKey: string,
+  options: { readonly reader?: AuthorityReader } = {},
 ): Promise<AnchorsLock | null> {
   semanticKeySchema.parse(bookKey);
-  const bookMapDir = resolveContained(resolve(workspaceRoot, CURATION_BOOKS_DIR), bookKey);
-  const lockPath = join(bookMapDir, "anchors.lock.json");
-  if (!(await pathExists(lockPath))) return null;
-  return anchorsLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
+  const lockPath = `${CURATION_BOOKS_DIR}/${bookKey}/anchors.lock.json`;
+  let raw: string;
+  try {
+    raw = await reader.readText(lockPath);
+  } catch (error) {
+    if (isMissingPathError(error)) return null;
+    throw error;
+  }
+  return anchorsLockSchema.parse(JSON.parse(raw));
 }
 
 /** 双向核对：Book Map 声明的每个 source label 都有且只有一条对应的 lock 记录。 */
@@ -441,17 +458,22 @@ export function assertConnectionsResolve(
  * 加载并校验一个完整的 route：Collection + 其声明的全部书籍 + connections。
  * 不读取 `fixture.json`，只信任 `collection.bookKeys`；不扫描 `compiled/books/` 目录，
  * 因此属于其他 Collection 的已编译书籍天然被忽略。
+ *
+ * 只通过 `options.reader` 读盘：省略时默认绑定 `workspaceRoot` 的文件系统行为，与既有
+ * staging 调用方（`compile staging`、`curate` CLI）完全兼容；publish 路径传入 immutable
+ * inventory reader 后，`curationFingerprint` 也必然只从这些字节推导。
  */
 export async function loadCuration(
   workspaceRoot: string,
   routeKey: string,
-  options: { readonly anchorResolverFingerprint: string },
+  options: { readonly anchorResolverFingerprint: string; readonly reader?: AuthorityReader },
 ): Promise<LoadedCuration> {
   routeKeySchema.parse(routeKey);
+  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
 
-  const collectionDir = resolveContained(resolve(workspaceRoot, CURATION_COLLECTIONS_DIR), routeKey);
+  const collectionDir = `${CURATION_COLLECTIONS_DIR}/${routeKey}`;
   const collection = collectionCurationSchema.parse(
-    await readYaml(join(collectionDir, "collection.yaml")),
+    parseYaml(await reader.readText(`${collectionDir}/collection.yaml`)),
   );
 
   const books: LoadedBook[] = [];
@@ -460,8 +482,8 @@ export async function loadCuration(
   // Collection 声明顺序决定稳定的 displayIndex 与书籍色。新增书必须追加，
   // 不能因词典序重排而让已有书的视觉身份漂移。
   for (const bookKey of collection.bookKeys) {
-    const loaded = await loadBookForCuration(workspaceRoot, bookKey);
-    const anchorsLock = await loadBookLock(workspaceRoot, bookKey);
+    const loaded = await loadBookForCuration(workspaceRoot, bookKey, { reader });
+    const anchorsLock = await loadBookLock(workspaceRoot, bookKey, { reader });
     if (!anchorsLock) {
       throw new Error(`curation/books/${bookKey}/anchors.lock.json 不存在；请先运行 curate lock-book`);
     }
@@ -485,15 +507,19 @@ export async function loadCuration(
     .sort();
 
   const connections = connectionsSchema.parse(
-    await readYaml(join(collectionDir, "connections.yaml")),
+    parseYaml(await reader.readText(`${collectionDir}/connections.yaml`)),
   );
   assertConnectionsResolve(books, connections.connections);
 
-  const synthesisPath = join(collectionDir, "synthesis.yaml");
-  const synthesis = collectionSynthesisSchema.parse(
-    (await pathExists(synthesisPath)) ? await readYaml(synthesisPath) : {},
-  );
-  const views = await loadViews(workspaceRoot, routeKey);
+  let synthesisRaw: string | null;
+  try {
+    synthesisRaw = await reader.readText(`${collectionDir}/synthesis.yaml`);
+  } catch (error) {
+    if (!isMissingPathError(error)) throw error;
+    synthesisRaw = null;
+  }
+  const synthesis = collectionSynthesisSchema.parse(synthesisRaw ? parseYaml(synthesisRaw) : {});
+  const views = await loadViews(workspaceRoot, routeKey, { reader });
 
   const snapshot: CurationSnapshot = {
     routeKey,

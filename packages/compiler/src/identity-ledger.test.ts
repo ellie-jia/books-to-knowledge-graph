@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,11 +11,13 @@ import {
   type Authoritative,
   buildIdentityCandidates,
   buildPublicationIdentityCandidates,
+  loadAuthoritativeIdentity,
 } from "./identity-ledger.js";
 import { loadFixture } from "./load-fixture.js";
 import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
 import { DIST_DIR, IDENTITY_NEXT_DIR } from "./paths.js";
 import { buildIsolationPlan, projectCompileInput } from "./publication/isolation.js";
+import { createInventoryReader, type AuthorityInventory } from "./publication/authority-inventory.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 
@@ -465,3 +467,102 @@ describe("publication-aware identity candidates", () => {
     ).toThrow(/projection 重复.*required-publication-preset/);
   });
 });
+
+describe("loadAuthoritativeIdentity bound to an AuthorityReader", () => {
+  async function writeLedgerFiles(root: string, input: CompileInput, ledger: IdentityLock): Promise<void> {
+    for (const book of input.books) {
+      const dir = join(root, "curation", "books", book.manifest.bookKey);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "identity.lock.json"), canonicalJsonFile(ledger), "utf8");
+    }
+    const collectionDir = join(root, "curation", "collections", input.routeKey);
+    await mkdir(collectionDir, { recursive: true });
+    await writeFile(join(collectionDir, "identity.lock.json"), canonicalJsonFile(ledger), "utf8");
+  }
+
+  function fakeInventory(files: readonly { path: string; contents: string }[]): AuthorityInventory {
+    return {
+      files: files.map((file) => ({
+        state: "buffered" as const,
+        path: file.path,
+        bytes: Buffer.from(file.contents, "utf8"),
+        size: Buffer.byteLength(file.contents, "utf8"),
+        modifiedAt: "2026-01-01T00:00:00.000Z",
+        sha256: `sha256:${"0".repeat(64)}`,
+      })),
+      directories: [],
+      resolverFingerprint: "resolver_aaaaaaaaaaaa",
+      inventoryHash: `sha256:${"0".repeat(64)}`,
+    };
+  }
+
+  it("resolves from the filesystem by default, matching pre-D3 behavior", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      await writeLedgerFiles(root, input, activeLedger());
+
+      const authoritative = await loadAuthoritativeIdentity(root, input);
+
+      expect(Object.keys(authoritative.books ?? {}).sort()).toEqual(
+        input.books.map((book) => book.manifest.bookKey).sort(),
+      );
+      expect(authoritative.collection).toBeDefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("resolves entirely from an injected AuthorityReader, ignoring what is actually on disk", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      // 磁盘上完全没有任何 ledger 文件——如果实现偷偷回退到 readFile，会得到空 Authoritative。
+      const bookKey = input.books[0]!.manifest.bookKey;
+      const inventory = fakeInventory([
+        {
+          path: `curation/books/${bookKey}/identity.lock.json`,
+          contents: canonicalJsonFile(activeLedger()),
+        },
+        {
+          path: `curation/collections/${input.routeKey}/identity.lock.json`,
+          contents: canonicalJsonFile(activeLedger()),
+        },
+      ]);
+      const reader = createInventoryReader(inventory);
+
+      const authoritative = await loadAuthoritativeIdentity(root, input, { reader });
+
+      expect(authoritative.books?.[bookKey]).toEqual(activeLedger());
+      expect(authoritative.collection).toEqual(activeLedger());
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("omits a book/collection ledger the reader reports as missing, exactly like a first publish", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      const reader = createInventoryReader(fakeInventory([]));
+
+      const authoritative = await loadAuthoritativeIdentity(root, input, { reader });
+
+      expect(authoritative).toEqual({});
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+function activeLedger(): IdentityLock {
+  return {
+    schemaVersion: 1,
+    publishedKeys: {
+      items: { "some-key": { status: "active", firstPublishedManifestHash: `sha256:${"2".repeat(64)}` } },
+      relations: {},
+      sources: {},
+      presentations: {},
+    },
+  };
+}
