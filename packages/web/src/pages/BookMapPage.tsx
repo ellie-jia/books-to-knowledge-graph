@@ -1,22 +1,200 @@
-import type { BookRuntime } from "@bkg/schema";
-import { type LoaderFunctionArgs, useLoaderData } from "react-router-dom";
-import { loadBook } from "../data/runtime-data.js";
+import type { BookRuntime, KnowledgeEdge, KnowledgeNode, SourceSpan } from "@bkg/schema";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
+import { BookOutline } from "../components/BookOutline.js";
+import type { NodeCardModel } from "../components/KnowledgeNodeCard.js";
+import { Overlay } from "../components/Overlay.js";
+import { ThemeNodeGrid, type ThemeGroup } from "../components/ThemeNodeGrid.js";
+import { loadBook, loadCollection, loadEdges, loadNodes, loadSources } from "../data/runtime-data.js";
 
-export type BookMapLoaderData = { readonly book: BookRuntime };
+export type BookMapLoaderData = {
+  readonly routeKey: string;
+  readonly book: BookRuntime;
+  readonly nodes: readonly KnowledgeNode[];
+  readonly edges: readonly KnowledgeEdge[];
+  readonly sources: readonly SourceSpan[];
+};
 
 export async function loader({ params, request }: LoaderFunctionArgs): Promise<BookMapLoaderData> {
-  const book = await loadBook(params.bookKey!, request.signal);
-  return { book };
+  const routeKey = params.routeKey!;
+  const bookKey = params.bookKey!;
+  const signal = request.signal;
+
+  const [collection, book, nodes, edges, sources] = await Promise.all([
+    loadCollection(routeKey, signal),
+    loadBook(bookKey, signal),
+    loadNodes(routeKey, signal),
+    loadEdges(routeKey, signal),
+    loadSources(routeKey, signal),
+  ]);
+
+  if (!collection.bookKeys.includes(bookKey)) {
+    throw new Response("Not Found", { status: 404 });
+  }
+
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  for (const nodeId of book.nodeIds) {
+    if (!nodeById.has(nodeId)) {
+      throw new Error(`单书地图引用了不存在的节点：${bookKey}/${nodeId}`);
+    }
+  }
+  const sourceKeys = new Set(sources.map((source) => source.key));
+  for (const nodeId of book.nodeIds) {
+    for (const sourceKey of nodeById.get(nodeId)!.sourceKeys) {
+      if (!sourceKeys.has(sourceKey)) {
+        throw new Error(`节点 ${nodeId} 引用了不存在的来源：${sourceKey}`);
+      }
+    }
+  }
+
+  return { routeKey, book, nodes, edges, sources };
 }
 
-/** Task 5 stub: title + loader data probe only. Real theme-grouped map lands in Task 9. */
+function toCardModel(node: KnowledgeNode, book: BookRuntime): NodeCardModel {
+  return {
+    id: node.id,
+    type: node.type,
+    title: node.title,
+    summary: node.summary,
+    bookTitle: node.bookKey === null ? null : book.title,
+    displayIndex: node.bookKey === null ? null : book.displayIndex,
+    provenance: node.provenance,
+    titleSource: node.titleSource,
+  };
+}
+
+/**
+ * P0-E1 的主题分组卡片单书地图。不读取 book.canvas 或任何 knowledge-canvas runtime——那是
+ * P0-E2 的图形化呈现，同一批节点和书内关系届时才会交给 KnowledgeCanvas（规格 §6.3）。
+ */
 export function BookMapPage() {
-  const { book } = useLoaderData() as BookMapLoaderData;
+  const { t } = useTranslation();
+  const { routeKey, book, nodes, sources } = useLoaderData() as BookMapLoaderData;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [outlineOpen, setOutlineOpen] = useState(false);
+
+  const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const chapterKeyBySourceKey = useMemo(
+    () => new Map(sources.map((source) => [source.key, source.chapterKey])),
+    [sources],
+  );
+  const validChapterKeys = useMemo(() => new Set(book.outline.map((entry) => entry.chapterKey)), [book.outline]);
+
+  const requestedChapter = searchParams.get("chapter");
+  const isInvalidChapter = requestedChapter !== null && !validChapterKeys.has(requestedChapter);
+  const activeChapter = isInvalidChapter ? null : requestedChapter;
+
+  // chapter 不在 book outline 中：replace 清除参数，不请求 local sources，只显示一次非阻断状态
+  // ——本次渲染仍然算"那一次"，参数清除后重渲染就不再满足 isInvalidChapter。
+  useEffect(() => {
+    if (!isInvalidChapter) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("chapter");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [isInvalidChapter, setSearchParams]);
+
+  function nodeMatchesChapter(node: KnowledgeNode): boolean {
+    if (activeChapter === null) return true;
+    return node.sourceKeys.some((sourceKey) => chapterKeyBySourceKey.get(sourceKey) === activeChapter);
+  }
+
+  // 主题顺序=themes[] 原序；主题内顺序=theme.nodeIds 原序；过滤只看 SourceSpan.chapterKey，
+  // 关系和主题顺序都不参与过滤（规格 §6.3 决定三）。过滤后空主题不进入结果。
+  const themeGroups: ThemeGroup[] = book.themes
+    .map((theme) => ({
+      key: theme.key,
+      title: theme.title,
+      nodes: theme.nodeIds
+        .map((nodeId) => nodeById.get(nodeId))
+        .filter((node): node is KnowledgeNode => node !== undefined)
+        .filter(nodeMatchesChapter)
+        .map((node) => toCardModel(node, book)),
+    }))
+    .filter((group) => group.nodes.length > 0);
+
+  function updateChapterParam(chapterKey: string | null): void {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (chapterKey === null) next.delete("chapter");
+      else next.set("chapter", chapterKey);
+      return next;
+    });
+  }
+
+  function handleSelectChapter(chapterKey: string): void {
+    updateChapterParam(chapterKey);
+    setOutlineOpen(false);
+  }
+
+  function handleOpenNode(nodeId: string): void {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("node", nodeId);
+        return next;
+      },
+      { replace: false },
+    );
+  }
+
+  const activeChapterEntry =
+    activeChapter !== null ? book.outline.find((entry) => entry.chapterKey === activeChapter) : undefined;
 
   return (
     <div data-testid="page-book">
       <h1>{book.title}</h1>
-      <p data-testid="book-node-count">{book.nodeIds.length}</p>
+
+      {isInvalidChapter ? (
+        <p role="status" data-testid="invalid-chapter-notice">
+          {t("common:bookMap.invalidChapter")}
+        </p>
+      ) : null}
+
+      <button type="button" className="book-outline-toggle" onClick={() => setOutlineOpen(true)}>
+        {t("common:bookMap.viewOutline")}
+      </button>
+
+      <Overlay
+        placement="side"
+        open={outlineOpen}
+        labelledBy="book-outline-heading"
+        onClose={() => setOutlineOpen(false)}
+      >
+        <h2 id="book-outline-heading">{t("common:bookMap.outlineHeading")}</h2>
+        <BookOutline chapters={book.outline} activeChapterKey={activeChapter} onSelectChapter={handleSelectChapter} />
+      </Overlay>
+
+      <div className="book-map-layout">
+        <div className="book-outline-desktop">
+          <BookOutline chapters={book.outline} activeChapterKey={activeChapter} onSelectChapter={handleSelectChapter} />
+        </div>
+
+        <div className="book-map-content">
+          {activeChapterEntry ? <h2 data-testid="chapter-title">{activeChapterEntry.title}</h2> : null}
+
+          {themeGroups.length === 0 ? (
+            <p data-testid="theme-node-grid-empty">
+              {activeChapter !== null
+                ? t("common:bookMap.chapterEmpty")
+                : t("common:bookMap.bookEmpty")}
+            </p>
+          ) : (
+            <ThemeNodeGrid themes={themeGroups} onOpenNode={handleOpenNode} />
+          )}
+
+          {activeChapterEntry ? (
+            <Link to={`/collections/${routeKey}/sources?book=${book.key}&chapter=${activeChapterEntry.chapterKey}`}>
+              {t("common:bookMap.viewFullChapter")}
+            </Link>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

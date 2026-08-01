@@ -47,5 +47,16 @@
   },
   "overlay": {
     "close": "关闭"
+  },
+  "bookOutline": {
+    "label": "原书目录"
+  },
+  "bookMap": {
+    "viewOutline": "查看原书目录",
+    "outlineHeading": "原书目录",
+    "invalidChapter": "这个章节不存在，已显示整本书。",
+    "chapterEmpty": "本章暂无已策展知识点。",
+    "bookEmpty": "这本书暂无已策展知识点。",
+    "viewFullChapter": "查看完整章节"
   }
 }

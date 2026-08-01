@@ -47,5 +47,16 @@
   },
   "overlay": {
     "close": "Close"
+  },
+  "bookOutline": {
+    "label": "Table of contents"
+  },
+  "bookMap": {
+    "viewOutline": "View table of contents",
+    "outlineHeading": "Table of contents",
+    "invalidChapter": "That chapter doesn't exist; showing the whole book instead.",
+    "chapterEmpty": "No curated knowledge items in this chapter yet.",
+    "bookEmpty": "No curated knowledge items in this book yet.",
+    "viewFullChapter": "View full chapter"
   }
 }

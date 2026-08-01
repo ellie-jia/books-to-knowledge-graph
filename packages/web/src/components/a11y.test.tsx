@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { Overlay } from "./Overlay.js";
 import { KnowledgeNodeCard, type NodeCardModel } from "./KnowledgeNodeCard.js";
@@ -111,5 +111,21 @@ describe("KnowledgeNodeCard", () => {
     const name = screen.getByRole("button").getAttribute("aria-label") ?? "";
     // 模板决定语序与标点；片段拼接会在 en-US 下产生中文标点
     expect(name).toBe("暂时搁置核心争议。AI 命名，本书未直接使用此名称。方法，作者观点，来自Fixture Alpha，第 1 本");
+  });
+
+  it("keeps the same accessible name, AI mark, and book index contract once onOpen is wired (Task 9)", () => {
+    const onOpen = vi.fn();
+    render(<KnowledgeNodeCard node={node} onOpen={onOpen} />);
+    const button = screen.getByRole("button");
+    expect(button.getAttribute("aria-label")).toContain("暂时搁置核心争议");
+    expect(screen.getByTestId("node-book-index").textContent).toBe("第 1 本");
+    button.click();
+    expect(onOpen).toHaveBeenCalledWith("n_aaaaaa");
+  });
+
+  it("has no axe violations with onOpen wired", async () => {
+    const { container } = render(<KnowledgeNodeCard node={node} onOpen={() => {}} />);
+    const result = (expect(await axe(container)) as unknown as { toHaveNoViolations(): void });
+    result.toHaveNoViolations();
   });
 });

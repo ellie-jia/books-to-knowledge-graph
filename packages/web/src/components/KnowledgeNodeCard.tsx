@@ -21,7 +21,7 @@ const PROVENANCE_KEYS: Record<ProvenanceNode, string> = {
   ai_synthesis: "knowledge:provenance.aiSynthesis",
 };
 
-export function KnowledgeNodeCard({ node }: { node: NodeCardModel }) {
+export function KnowledgeNodeCard({ node, onOpen }: { node: NodeCardModel; onOpen?: (nodeId: string) => void }) {
   const { t } = useTranslation();
   const provenanceLabel = t(PROVENANCE_KEYS[node.provenance]);
   const aiNamed = node.titleSource === "curated_label";
@@ -49,7 +49,12 @@ export function KnowledgeNodeCard({ node }: { node: NodeCardModel }) {
   );
 
   return (
-    <button type="button" className="knowledge-node" aria-label={accessibleName}>
+    <button
+      type="button"
+      className="knowledge-node"
+      aria-label={accessibleName}
+      onClick={onOpen ? () => onOpen(node.id) : undefined}
+    >
       <span data-testid="node-provenance" className="node-provenance">
         {provenanceLabel}
       </span>

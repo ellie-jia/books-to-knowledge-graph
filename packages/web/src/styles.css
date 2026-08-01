@@ -406,6 +406,145 @@ main {
   background: var(--surface-soft);
 }
 
+/* Book map (product-spec.md §6.3): outline + theme-grouped knowledge cards. */
+
+.book-outline-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.book-outline-desktop {
+  display: none;
+}
+
+.book-outline ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.book-outline button {
+  width: 100%;
+  min-height: var(--touch-target-min);
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.book-outline button[aria-current="true"] {
+  background: var(--green-soft);
+  font-weight: 600;
+}
+
+.theme-node-group {
+  margin-bottom: var(--space-5);
+}
+
+.theme-node-grid {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.knowledge-node {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.knowledge-node > * {
+  display: block;
+}
+
+.knowledge-node .node-provenance,
+.knowledge-node .node-book-index {
+  display: inline-flex;
+  align-items: center;
+}
+
+.node-provenance {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.node-book-index {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--text);
+  font-size: 0.75rem;
+}
+
+.node-title {
+  margin-top: var(--space-1);
+  font-weight: 600;
+}
+
+.ai-mark {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.node-summary {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 48rem) {
+  .book-outline-toggle {
+    display: none;
+  }
+
+  .book-map-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-5);
+  }
+
+  .book-outline-desktop {
+    display: block;
+    flex: 0 0 16rem;
+    position: sticky;
+    top: var(--space-4);
+  }
+
+  .book-map-content {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .theme-node-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: var(--space-3);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
