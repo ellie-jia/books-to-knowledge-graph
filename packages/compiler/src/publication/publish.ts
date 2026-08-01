@@ -461,12 +461,15 @@ function sanitizeForPathSegment(value: string): string {
 /**
  * dry-run preview 固定写入 `.work/releases/dry-run/<inventoryHash>/preview/`，只包含可携带 Skill
  * 与 canonical build-report.json，绝不复制 local-sources。相同 inventory 覆盖同一 preview；
- * 整树替换（先删后写）保证不会残留一份旧 preview 遗留的文件。
+ * 整树替换（先删后写）保证不会残留一份旧 preview 遗留的文件。每个 Collection 的 Skill 文件
+ * 去掉 `dist/skills/<routeKey>/` 前缀后直接落在 preview 根（`preview/SKILL.md`），方便人工
+ * 直接打开检查；多 Collection 时改为按 routeKey 分子目录，避免互相覆盖。
  */
 async function writeDryRunPreview(
   workspaceRoot: string,
   inputSnapshotHash: string,
   candidateRoot: string,
+  collections: readonly CollectionMeta[],
 ): Promise<string> {
   const previewRoot = join(
     workspaceRoot,
@@ -477,9 +480,13 @@ async function writeDryRunPreview(
   await rm(previewRoot, { recursive: true, force: true });
   await mkdir(previewRoot, { recursive: true });
 
-  const distSkillsSource = join(candidateRoot, DIST_SKILLS_DIR);
-  if (await pathExists(distSkillsSource)) {
-    await cp(distSkillsSource, join(previewRoot, DIST_SKILLS_DIR), { recursive: true });
+  const flatten = collections.length === 1;
+  for (const collection of collections) {
+    const distSkillsSource = join(candidateRoot, DIST_SKILLS_DIR, collection.routeKey);
+    if (await pathExists(distSkillsSource)) {
+      const destination = flatten ? previewRoot : join(previewRoot, collection.routeKey);
+      await cp(distSkillsSource, destination, { recursive: true });
+    }
   }
   await cp(join(candidateRoot, "build-report.json"), join(previewRoot, "build-report.json"));
 
@@ -582,7 +589,7 @@ async function finishPublish(args: FinishPublishArgs): Promise<void> {
     await runGitPreflight(workspaceRoot, skillTargets, { runGit });
 
     if (dryRun) {
-      const previewRoot = await writeDryRunPreview(workspaceRoot, inputSnapshotHash, handle.candidateRoot);
+      const previewRoot = await writeDryRunPreview(workspaceRoot, inputSnapshotHash, handle.candidateRoot, collections);
       console.log(`compile publish --dry-run：预览已写入 ${previewRoot}（未提交事务，未推进权威账本）`);
       printGate2cSummary(result, buildReport, true);
       return;

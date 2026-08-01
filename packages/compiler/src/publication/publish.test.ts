@@ -300,12 +300,11 @@ describe("runPublish — dry-run", () => {
     const previewRoot = join(dryRunRoot, inventoryDirs[0]!, "preview");
     await expect(stat(join(previewRoot, "build-report.json"))).resolves.toBeTruthy();
     // The preview's whole point is to let a caller inspect the portable Skill before committing;
-    // it must actually contain the Skill bytes, not just the build summary.
-    await expect(
-      stat(join(previewRoot, "dist/skills", ROUTE_KEY, "SKILL.md")),
-    ).resolves.toBeTruthy();
+    // it must actually contain the Skill bytes, not just the build summary. A single-collection
+    // publish flattens the Skill directly under preview/ (preview/SKILL.md) so it's easy to open.
+    await expect(stat(join(previewRoot, "SKILL.md"))).resolves.toBeTruthy();
     expect(await fileExists(join(previewRoot, "local-sources"))).toBe(false);
-    expect(await fileExists(join(previewRoot, "dist/data"))).toBe(false);
+    expect(await fileExists(join(previewRoot, "dist"))).toBe(false);
   });
 
   it("never leaves an active or discarded-but-present transaction behind after a dry-run", async () => {

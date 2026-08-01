@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "build": "npm run build --workspace @bkg/web",
     "curate": "tsx packages/compiler/src/curation/cli.ts",
-    "compile": "npm run compile --workspace @bkg/compiler"
+    "compile": "tsx packages/compiler/src/compile/cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
