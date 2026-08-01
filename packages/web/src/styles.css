@@ -1,0 +1,131 @@
+/**
+ * 全局 design tokens。颜色不承担唯一语义（规格 §5.1）——任何用色的组件必须同时提供文字或图形
+ * 说明。组件不散落 inline style object，样式规则统一放在这里或未来的组件级 CSS 文件。
+ */
+:root {
+  /* 中性背景 */
+  --canvas: #f4faf3;
+  --surface: #ffffff;
+  --surface-soft: #f8fcf7;
+
+  /* 文字层级 */
+  --text: #4c504d;
+  --text-muted: #858c87;
+  --text-on-dark: #ffffff;
+
+  /* 品牌与关系强调色 */
+  --green-strong: #47b85b;
+  --green-mid: #78cd87;
+  --green-soft: #a8dcb0;
+  --green-line: #ddeedf;
+
+  /* AI 综合节点（不归属单书） */
+  --synthesis-border: #8a908c;
+  --synthesis-surface: #f3f5f3;
+
+  /* 书籍色条：book-1..book-6 固定；每本书在 Collection 内的映射由数据层的
+     displayIndex/colorToken 决定，不由前端重新分配（规格 §7.3 Book）。 */
+  --book-1: #c57a24;
+  --book-1-soft: #fff3e2;
+  --book-2: #3f9d68;
+  --book-2-soft: #e9f7ef;
+  --book-3: #3f7fb5;
+  --book-3-soft: #eaf3fb;
+  --book-4: #c86450;
+  --book-4-soft: #fcede9;
+  --book-5: #278e8a;
+  --book-5-soft: #e6f6f5;
+  --book-6: #8b7349;
+  --book-6-soft: #f5f0e7;
+
+  /* 边框 */
+  --border: var(--green-line);
+  --border-strong: #c7d9c9;
+  --radius-card: 16px;
+  --radius-control: 8px;
+
+  /* focus ring：所有可交互元素共用同一视觉合同 */
+  --focus-ring-color: #1a56db;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* 间距：8px 网格 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+
+  /* 阅读与页面宽度 */
+  --content-max-width: 42rem;
+  --page-max-width: 75rem;
+
+  /* 断点合同（product-spec.md §5.3）：< 48rem 移动结构，>= 48rem 桌面结构 */
+  --breakpoint-desktop: 48rem;
+
+  /* 触控目标下限（product-spec.md §6.1） */
+  --touch-target-min: 44px;
+
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", "Helvetica Neue", Arial,
+    sans-serif;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg {
+  max-width: 100%;
+  display: block;
+}
+
+/* 跳过导航链接：AppShell 的第一个可聚焦元素（Task 5），默认视觉隐藏，聚焦时显示。 */
+.visually-hidden:not(:focus-visible):not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
