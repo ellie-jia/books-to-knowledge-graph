@@ -10,5 +10,21 @@
     "loadFailedTitle": "Failed to load data",
     "loadFailedDescription": "Please try again shortly; check your network connection if this keeps happening.",
     "backToCollections": "Back to Collections"
+  },
+  "collectionList": {
+    "emptyTitle": "No collections yet",
+    "emptyDescription": "Publish a Collection to see it listed here."
+  },
+  "collectionCard": {
+    "accessibleName": "Open {{name}}: {{description}}",
+    "bookCount_one": "{{count}} book",
+    "bookCount_other": "{{count}} books",
+    "presentationCount_one": "{{count}} knowledge presentation",
+    "presentationCount_other": "{{count}} knowledge presentations",
+    "crossBookEdgeCount_one": "{{count}} traceable connection",
+    "crossBookEdgeCount_other": "{{count}} traceable connections",
+    "skillAvailable": "Collection Skill available",
+    "skillUnavailable": "No Collection Skill yet",
+    "bookSeparator": ", "
   }
 }

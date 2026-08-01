@@ -119,6 +119,102 @@ svg {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* AppShell */
+
+.app-header {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.app-name {
+  color: var(--green-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-nav {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-nav a {
+  color: var(--text);
+}
+
+main {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+@media (max-width: 47.9375rem) {
+  main {
+    padding: var(--space-3);
+  }
+}
+
+/* Collection list & card (product-spec.md §6.1) */
+
+.collection-card-list {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.collection-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  min-height: var(--touch-target-min);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 28px rgba(56, 96, 62, 0.08);
+  color: inherit;
+  text-decoration: none;
+}
+
+.collection-card-name {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.collection-card-stats,
+.collection-card-books {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+/* Shared empty/error status (Task 5 PageStatus) */
+
+.page-status {
+  max-width: var(--content-max-width);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface-soft);
+}
+
+.page-status--error {
+  border: 1px solid var(--border-strong);
+}
+
+.page-status-title {
+  font-weight: 600;
+  margin: 0 0 var(--space-2);
+}
+
+.page-status-description {
+  color: var(--text-muted);
+  margin: 0 0 var(--space-3);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

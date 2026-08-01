@@ -35,7 +35,8 @@ describe("routes", () => {
     );
     renderAt("/collections");
     expect(await screen.findByTestId("page-collection-list")).toBeTruthy();
-    expect(await screen.findByTestId("collection-count")).toHaveTextContent("0");
+    // Empty collections list renders the shared empty state (Task 6), not a blank page.
+    expect(await screen.findByText("还没有 Collection")).toBeTruthy();
   });
 
   it("redirects the root to the collection list", async () => {

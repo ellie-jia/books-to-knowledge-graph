@@ -10,5 +10,21 @@
     "loadFailedTitle": "数据加载失败",
     "loadFailedDescription": "请稍后重试；如果问题持续出现，请检查网络连接。",
     "backToCollections": "返回 Collections"
+  },
+  "collectionList": {
+    "emptyTitle": "还没有 Collection",
+    "emptyDescription": "发布一个 Collection 后，会出现在这里。"
+  },
+  "collectionCard": {
+    "accessibleName": "打开{{name}}：{{description}}",
+    "bookCount_one": "{{count}} 本书",
+    "bookCount_other": "{{count}} 本书",
+    "presentationCount_one": "{{count}} 个知识展示",
+    "presentationCount_other": "{{count}} 个知识展示",
+    "crossBookEdgeCount_one": "{{count}} 个来源可追溯关联",
+    "crossBookEdgeCount_other": "{{count}} 个来源可追溯关联",
+    "skillAvailable": "已生成 Collection Skill",
+    "skillUnavailable": "暂无 Collection Skill",
+    "bookSeparator": "、"
   }
 }
