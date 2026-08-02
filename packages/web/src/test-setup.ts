@@ -25,3 +25,10 @@ expect.extend({ toHaveNoViolations });
 // afterEach，不会自动在每个测试后卸载已渲染的组件；不显式清理会导致同一 testId
 // 在下一个测试里被判定为“找到多个元素”。
 afterEach(cleanup);
+
+// jsdom 未实现 scrollIntoView（不像 fetch/matchMedia，这里没有随测试变化的行为需要单独
+// mock），source 定位效果会在真实浏览器之外的每个测试里无条件抛出 TypeError，把整棵树
+// 送进 RenderErrorBoundary。全局挂一个空实现即可，不放在具体测试文件里重复。
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}

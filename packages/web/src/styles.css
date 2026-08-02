@@ -424,7 +424,8 @@ main {
   display: none;
 }
 
-.book-outline ul {
+.book-outline ul,
+.source-outline ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -433,7 +434,8 @@ main {
   gap: var(--space-1);
 }
 
-.book-outline button {
+.book-outline button,
+.source-outline button {
   width: 100%;
   min-height: var(--touch-target-min);
   text-align: left;
@@ -444,9 +446,15 @@ main {
   cursor: pointer;
 }
 
-.book-outline button[aria-current="true"] {
+.book-outline button[aria-current="true"],
+.source-outline button[aria-current="true"] {
   background: var(--green-soft);
   font-weight: 600;
+}
+
+.source-outline-book {
+  font-weight: 600;
+  margin: 0 0 var(--space-2);
 }
 
 .theme-node-group {
@@ -681,6 +689,44 @@ main {
 
 .source-quote-context p[data-anchor-match="true"] {
   font-weight: 600;
+}
+
+/* Chapter reader and source-reference info (Task 12, product-spec.md §6.10). */
+
+.chapter-reader h2 {
+  outline: none;
+}
+
+.chapter-paragraph {
+  margin: 0 0 var(--space-3);
+  line-height: 1.7;
+}
+
+/* 不仅靠色相区分：命中的 anchor 额外加粗且换背景，色觉障碍或纯屏幕朗读用户也能感知差异
+   （规格 §5.1 的“颜色不承担唯一语义”原则同样适用于这里）。 */
+.chapter-paragraph--highlighted {
+  background: var(--green-soft);
+  font-weight: 600;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  margin-left: calc(var(--space-3) * -1);
+  margin-right: calc(var(--space-3) * -1);
+}
+
+.source-reference-info {
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  background: var(--surface-soft);
+  border-radius: var(--radius-control);
+}
+
+.source-reference-info ul {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

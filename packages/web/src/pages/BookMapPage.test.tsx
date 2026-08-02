@@ -384,7 +384,7 @@ describe("BookMapPage — NodeDetails", () => {
 
     const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
     await user.click(firstCard!);
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "拒绝首次报价" }));
 
     expect(within(screen.getByRole("dialog")).getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
@@ -426,8 +426,10 @@ describe("BookMapPage — NodeDetails", () => {
     expect(router.state.location.search).not.toContain("node");
 
     router.navigate(-1);
-    await vi.waitFor(() => expect(router.state.location.search).not.toContain("node"));
-    expect(screen.queryByTestId("node-details-title")).toBeNull();
+    await vi.waitFor(() => {
+      expect(router.state.location.search).not.toContain("node");
+      expect(screen.queryByTestId("node-details-title")).toBeNull();
+    });
   });
 
   it("history journey: browser Back after opening closes it naturally", async () => {

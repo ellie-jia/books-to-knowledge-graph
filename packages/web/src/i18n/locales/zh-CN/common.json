@@ -74,5 +74,16 @@
     "sourceCorrupted": "本地来源数据损坏，请重新生成。",
     "contextLoading": "正在加载前后文…",
     "contextLoadFailed": "前后文加载失败，请重试。"
+  },
+  "sourceBrowser": {
+    "outlineLabel": "原文目录",
+    "viewOutline": "查看原文目录",
+    "noReadyBook": "这个 Collection 暂无可用的本地原文。",
+    "backToBookMap": "返回单书地图",
+    "backToOverview": "返回 Collection 概览",
+    "referencedByCount_one": "被 {{count}} 个核心知识点引用",
+    "referencedByCount_other": "被 {{count}} 个核心知识点引用",
+    "viewReferencingNode": "查看引用它的知识点",
+    "viewReferencingNodeOrdinal": "第 {{index}} 个"
   }
 }

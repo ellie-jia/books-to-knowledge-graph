@@ -74,5 +74,16 @@
     "sourceCorrupted": "Local source data is corrupted; please regenerate.",
     "contextLoading": "Loading context…",
     "contextLoadFailed": "Couldn't load context; please try again."
+  },
+  "sourceBrowser": {
+    "outlineLabel": "Source outline",
+    "viewOutline": "View source outline",
+    "noReadyBook": "No local full text is available for this Collection.",
+    "backToBookMap": "Back to book map",
+    "backToOverview": "Back to Collection overview",
+    "referencedByCount_one": "Referenced by {{count}} core knowledge item",
+    "referencedByCount_other": "Referenced by {{count}} core knowledge items",
+    "viewReferencingNode": "View the knowledge item that references it",
+    "viewReferencingNodeOrdinal": "Item {{index}}"
   }
 }

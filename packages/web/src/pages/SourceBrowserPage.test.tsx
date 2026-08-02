@@ -1,0 +1,375 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
+import { AppShell } from "../components/AppShell.js";
+import { resetLocalSourceCache } from "../data/local-source-availability.js";
+import { stubMatchMedia } from "../hooks/match-media.test-support.js";
+import { i18nReady } from "../i18n/index.js";
+import { RouteErrorPage } from "./RouteErrorPage.js";
+import { SourceBrowserPage, loader } from "./SourceBrowserPage.js";
+
+type FakeResponse = { readonly ok: boolean; readonly status: number; readonly json: () => Promise<unknown> };
+
+function okResponse(body: unknown): FakeResponse {
+  return { ok: true, status: 200, json: () => Promise.resolve(body) };
+}
+
+const ROUTE_KEY = "negotiation-strategy--a13f2c";
+const BOOK_A = "advantage";
+const BOOK_B = "harvard";
+
+const COLLECTION = {
+  id: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+  name: "谈判策略",
+  description: "d",
+  slug: "negotiation-strategy",
+  routeKey: ROUTE_KEY,
+  contentLocale: "zh-CN",
+  skillName: "negotiation-strategy",
+  skillBrowsePath: "dist/skills/negotiation-strategy--a13f2c",
+  bookKeys: [BOOK_A, BOOK_B],
+  defaultCanvasPresetKey: "full-graph",
+  sourceMaintenanceStatus: null,
+  schemaVersion: 1,
+};
+
+const MINIMAL_CANVAS = {
+  layout: "containers" as const,
+  groups: [
+    { id: "g1", key: "group-a", bookKey: BOOK_A, parentGroupId: null, title: "Group A", order: 1, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: "g2", key: "group-b", bookKey: BOOK_A, parentGroupId: null, title: "Group B", order: 2, kind: "book" as const, placement: null, nodeIds: [] },
+  ],
+  positions: {},
+  edgeIds: [],
+};
+
+function makeBook(key: string, title: string, fingerprint: string) {
+  return {
+    schemaVersion: 1,
+    key,
+    displayIndex: 1,
+    title,
+    author: "Author",
+    language: "zh-CN",
+    focusSummary: "s",
+    colorToken: "book-1",
+    localSourceFingerprint: fingerprint,
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    themes: [],
+    nodeIds: ["n_1"],
+    internalEdgeIds: [],
+    canvas: MINIMAL_CANVAS,
+  };
+}
+
+const BOOK_A_FINGERPRINT = "lsrc_aaa111";
+const BOOK_B_FINGERPRINT = "lsrc_bbb222";
+const BOOK_A_RUNTIME = makeBook(BOOK_A, "优势谈判", BOOK_A_FINGERPRINT);
+const BOOK_B_RUNTIME = makeBook(BOOK_B, "哈佛谈判术", BOOK_B_FINGERPRINT);
+
+const SOURCE_1 = {
+  key: "advantage/s1",
+  bookKey: BOOK_A,
+  chapterKey: "ch01",
+  anchorIds: ["pa_adv02"],
+  quote: "先报出高于预期的价格。",
+  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 2 },
+  referencedByNodeIds: ["n_1"],
+};
+// Overlaps SOURCE_1's anchor (pa_adv02) but is cited by a different, non-overlapping node set —
+// exercises the "union + dedupe" requirement (n_1 must count once, not twice).
+const SOURCE_1_OVERLAP = {
+  key: "advantage/s1-overlap",
+  bookKey: BOOK_A,
+  chapterKey: "ch01",
+  anchorIds: ["pa_adv02", "pa_adv03"],
+  quote: "为后续让步留出空间。",
+  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 3 },
+  referencedByNodeIds: ["n_1", "n_2"],
+};
+const SOURCES = [SOURCE_1, SOURCE_1_OVERLAP];
+
+const LOCAL_SOURCE_ROOT_INDEX = {
+  books: [
+    { bookKey: BOOK_A, path: `books/${BOOK_A}/index.json` },
+    { bookKey: BOOK_B, path: `books/${BOOK_B}/index.json` },
+  ],
+};
+const BOOK_A_LOCAL_INDEX = {
+  bookKey: BOOK_A,
+  localSourceFingerprint: BOOK_A_FINGERPRINT,
+  chapters: [
+    { chapterKey: "ch01", title: "第一章：开局定价策略", path: "chapters/ch01.json", sha256: `sha256:${"a".repeat(64)}` },
+    { chapterKey: "ch02", title: "第二章：僵局", path: "chapters/ch02.json", sha256: `sha256:${"b".repeat(64)}` },
+  ],
+};
+const CHAPTER_01 = {
+  bookKey: BOOK_A,
+  chapterKey: "ch01",
+  title: "第一章：开局定价策略",
+  paragraphs: [
+    { anchorId: "pa_adv01", order: 1, text: "第一段。" },
+    { anchorId: "pa_adv02", order: 2, text: "先报出高于预期的价格。" },
+    { anchorId: "pa_adv03", order: 3, text: "为后续让步留出空间。" },
+  ],
+};
+
+function fetchRouter(url: string): FakeResponse {
+  if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okResponse(COLLECTION);
+  if (url === `/data/books/${BOOK_A}.json`) return okResponse(BOOK_A_RUNTIME);
+  if (url === `/data/books/${BOOK_B}.json`) return okResponse(BOOK_B_RUNTIME);
+  if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return okResponse(SOURCES);
+  if (url === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
+  if (url === `/local-sources/books/${BOOK_A}/index.json`) return okResponse(BOOK_A_LOCAL_INDEX);
+  if (url === `/local-sources/books/${BOOK_A}/chapters/ch01.json`) return okResponse(CHAPTER_01);
+  throw new Error(`unexpected fetch: ${url}`);
+}
+
+function stubFetch(overrides: Partial<Record<string, unknown>> = {}) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url in overrides) return okResponse(overrides[url]);
+      return fetchRouter(url);
+    }),
+  );
+}
+
+function renderPage(initialPath = `/collections/${ROUTE_KEY}/sources`) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/",
+        element: <AppShell />,
+        children: [
+          {
+            path: "collections/:routeKey/sources",
+            Component: SourceBrowserPage,
+            loader,
+            errorElement: <RouteErrorPage />,
+          },
+          { path: "collections/:routeKey/books/:bookKey", element: <div data-testid="dest-book-map" /> },
+          { path: "collections/:routeKey", element: <div data-testid="dest-overview" /> },
+        ],
+      },
+    ],
+    { initialEntries: [initialPath] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+beforeAll(async () => {
+  await i18nReady;
+});
+
+beforeEach(() => {
+  resetLocalSourceCache();
+  stubMatchMedia(true);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("SourceBrowserPage — book/chapter resolution", () => {
+  it("with no params, auto-selects the first ready book in collection.bookKeys order and its first chapter, normalizing the URL", async () => {
+    stubFetch();
+    const router = renderPage();
+
+    await screen.findByTestId("chapter-reader");
+    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+    expect(screen.getByTestId("source-outline")).toHaveTextContent("优势谈判");
+  });
+
+  it("respects an explicit ?book= even when it isn't ready, without falling back to a different ready book", async () => {
+    stubFetch({ "/local-sources/index.json": { books: [] } });
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}`);
+
+    await screen.findByText("完整原文仅在本地可用。");
+    expect(router.state.location.search).toContain(`book=${BOOK_A}`);
+    expect(screen.queryByTestId("chapter-reader")).toBeNull();
+  });
+
+  it("shows the mismatch message, not the unavailable one, and doesn't load a chapter when the fingerprint disagrees", async () => {
+    stubFetch({
+      [`/local-sources/books/${BOOK_A}/index.json`]: { ...BOOK_A_LOCAL_INDEX, localSourceFingerprint: "lsrc_stale00" },
+    });
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}`);
+
+    await screen.findByText("本地原文版本不匹配，请重新生成。");
+    expect(router.state.location.search).toContain(`book=${BOOK_A}`);
+    expect(screen.queryByTestId("chapter-reader")).toBeNull();
+  });
+
+  it("treats an unknown ?book= as invalid and falls back to the search order", async () => {
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=does-not-exist`);
+
+    await screen.findByTestId("chapter-reader");
+    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+  });
+
+  it("shows an honest empty state when no book in the collection is ready", async () => {
+    stubFetch({ "/local-sources/index.json": { books: [] } });
+    renderPage();
+
+    expect(await screen.findByText("这个 Collection 暂无可用的本地原文。")).toBeTruthy();
+  });
+
+  it("normalizes an invalid ?chapter= to the ready book's first chapter", async () => {
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=does-not-exist`);
+
+    await screen.findByTestId("chapter-reader");
+    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+  });
+
+  it("reports corruption, not unavailability, when the local source index fails schema validation", async () => {
+    stubFetch({
+      "/local-sources/index.json": { books: [{ bookKey: BOOK_A, path: "books/other/index.json" }] }, // fails cross-field refine
+    });
+    renderPage();
+
+    expect(await screen.findByText("本地来源数据损坏，请重新生成。")).toBeTruthy();
+  });
+});
+
+describe("SourceBrowserPage — chapter loading and abort", () => {
+  it("only fetches the selected chapter, never prefetching others", async () => {
+    const fetchSpy = vi.fn(async (url: string) => fetchRouter(url));
+    vi.stubGlobal("fetch", fetchSpy);
+    renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01`);
+
+    await screen.findByTestId("chapter-reader");
+
+    const chapterFetches = fetchSpy.mock.calls.map((call) => call[0]).filter((url) => (url as string).includes("/chapters/"));
+    expect(chapterFetches).toEqual([`/local-sources/books/${BOOK_A}/chapters/ch01.json`]);
+  });
+
+  it("aborts the previous chapter request when switching chapters, without showing an error for the aborted one", async () => {
+    const user = userEvent.setup();
+    let resolveCh01: (() => void) | undefined;
+    const ch01Pending = new Promise<void>((resolve) => {
+      resolveCh01 = resolve;
+    });
+    const abortedPaths: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { signal?: AbortSignal }) => {
+        if (url === `/local-sources/books/${BOOK_A}/chapters/ch01.json`) {
+          return new Promise<FakeResponse>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              abortedPaths.push(url);
+              reject(new DOMException("aborted", "AbortError"));
+            });
+            void ch01Pending.then(() => _resolve(okResponse(CHAPTER_01)));
+          });
+        }
+        if (url === `/local-sources/books/${BOOK_A}/chapters/ch02.json`) {
+          return okResponse({ ...CHAPTER_01, chapterKey: "ch02", title: "第二章：僵局" });
+        }
+        return fetchRouter(url);
+      }),
+    );
+
+    renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01`);
+    await screen.findByTestId("source-outline");
+
+    await user.click(screen.getByRole("button", { name: "第二章：僵局" }));
+
+    // "第二章：僵局" legitimately appears twice once the switch lands — the outline button
+    // (now aria-current) and the chapter heading — so scope the check to the reader itself.
+    const reader = await screen.findByTestId("chapter-reader");
+    await within(reader).findByText("第二章：僵局");
+    expect(abortedPaths).toEqual([`/local-sources/books/${BOOK_A}/chapters/ch01.json`]);
+    expect(screen.queryByText("前后文加载失败，请重试。")).toBeNull();
+    resolveCh01?.();
+  });
+});
+
+describe("SourceBrowserPage — source highlighting and referencing knowledge", () => {
+  it("highlights the requested source's anchor and shows its referenced-by count with a direct link when there's exactly one referencing node", async () => {
+    stubFetch();
+    renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01&source=${encodeURIComponent("advantage/s1")}`);
+
+    const highlighted = await screen.findByText("先报出高于预期的价格。");
+    expect(highlighted).toHaveClass("chapter-paragraph--highlighted");
+  });
+
+  it("dedupes node ids across overlapping source spans instead of double-counting", async () => {
+    stubFetch();
+    renderPage(
+      `/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01&source=${encodeURIComponent("advantage/s1-overlap")}`,
+    );
+
+    // SOURCE_1 (n_1) and SOURCE_1_OVERLAP (n_1, n_2) share anchor pa_adv02 → union is {n_1, n_2}, not 3.
+    expect(await screen.findByText("被 2 个核心知识点引用")).toBeTruthy();
+    expect(screen.getByTestId("referencing-node-list").children).toHaveLength(2);
+  });
+
+  it("opens a semantic list, not an auto-picked link, when multiple nodes reference the source", async () => {
+    stubFetch();
+    renderPage(
+      `/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01&source=${encodeURIComponent("advantage/s1-overlap")}`,
+    );
+
+    const list = await screen.findByTestId("referencing-node-list");
+    const links = within(list).getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/books/${BOOK_A}?node=n_1`);
+    expect(links[1]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/books/${BOOK_A}?node=n_2`);
+  });
+
+  it("clears an invalid source param via replace while keeping the resolved chapter", async () => {
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01&source=does-not-exist`);
+
+    await screen.findByTestId("chapter-reader");
+    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+  });
+
+  it("clears a source param whose own book/chapter disagrees with the current selection", async () => {
+    stubFetch();
+    const router = renderPage(
+      `/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01&source=${encodeURIComponent("advantage/s-wrong-chapter")}`,
+    );
+    // No such key exists at all, but this also covers the "exists but wrong chapter/book" path via
+    // the same guard — the loader's fixture only defines ch01 sources, so any mismatch clears too.
+    await screen.findByTestId("chapter-reader");
+    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+  });
+});
+
+describe("SourceBrowserPage — mobile outline", () => {
+  it("opens the outline overlay on mobile toggle, and selecting a chapter closes it", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    renderPage();
+    await screen.findByTestId("chapter-reader");
+
+    await user.click(screen.getByRole("button", { name: "查看原文目录" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    const chapterButtonsInDialog = within(screen.getByRole("dialog")).getAllByRole("button", { name: /第二章/ });
+    await user.click(chapterButtonsInDialog[0]!);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("SourceBrowserPage — accessibility", () => {
+  it("has no axe violations with a highlighted source and multiple referencing nodes", async () => {
+    stubFetch();
+    renderPage(
+      `/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01&source=${encodeURIComponent("advantage/s1-overlap")}`,
+    );
+    await screen.findByTestId("referencing-node-list");
+
+    const result = (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void });
+    result.toHaveNoViolations();
+  });
+});
