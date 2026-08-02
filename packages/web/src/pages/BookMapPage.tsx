@@ -260,7 +260,9 @@ export function BookMapPage() {
           )}
 
           {activeChapterEntry ? (
-            <Link to={`/collections/${routeKey}/sources?book=${book.key}&chapter=${activeChapterEntry.chapterKey}`}>
+            <Link
+              to={`/collections/${routeKey}/sources?book=${encodeURIComponent(book.key)}&chapter=${encodeURIComponent(activeChapterEntry.chapterKey)}`}
+            >
               {t("common:bookMap.viewFullChapter")}
             </Link>
           ) : null}

@@ -180,7 +180,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
     const router = renderPage();
 
     await screen.findByTestId("chapter-reader");
-    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
     expect(screen.getByTestId("source-outline")).toHaveTextContent("优势谈判");
   });
 
@@ -209,7 +209,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=does-not-exist`);
 
     await screen.findByTestId("chapter-reader");
-    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
   });
 
   it("shows an honest empty state when no book in the collection is ready", async () => {
@@ -224,7 +224,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=does-not-exist`);
 
     await screen.findByTestId("chapter-reader");
-    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
   });
 
   it("reports corruption, not unavailability, when the local source index fails schema validation", async () => {
@@ -329,7 +329,7 @@ describe("SourceBrowserPage — source highlighting and referencing knowledge", 
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01&source=does-not-exist`);
 
     await screen.findByTestId("chapter-reader");
-    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
   });
 
   it("clears a source param whose own book/chapter disagrees with the current selection", async () => {
@@ -339,8 +339,10 @@ describe("SourceBrowserPage — source highlighting and referencing knowledge", 
     );
     // No such key exists at all, but this also covers the "exists but wrong chapter/book" path via
     // the same guard — the loader's fixture only defines ch01 sources, so any mismatch clears too.
+    // The clearing effect fires independently of the chapter-reader render, so wait for the URL
+    // itself to settle rather than asserting synchronously right after the reader first appears.
     await screen.findByTestId("chapter-reader");
-    expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`);
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
   });
 });
 

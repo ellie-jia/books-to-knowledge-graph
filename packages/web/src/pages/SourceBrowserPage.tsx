@@ -253,7 +253,7 @@ export function SourceBrowserPage() {
           variant="empty"
           title={t(messageKey)}
           action={
-            <Link to={`/collections/${routeKey}/books/${bookResolution.bookKey}`}>
+            <Link to={`/collections/${routeKey}/books/${encodeURIComponent(bookResolution.bookKey)}`}>
               {t("common:sourceBrowser.backToBookMap")}
             </Link>
           }
@@ -311,14 +311,14 @@ export function SourceBrowserPage() {
                 <div className="source-reference-info" data-testid="source-reference-info">
                   <p role="status">{t("common:sourceBrowser.referencedByCount", { count: referencingNodeIds.length })}</p>
                   {referencingNodeIds.length === 1 ? (
-                    <Link to={`/collections/${routeKey}/books/${activeBook.key}?node=${encodeURIComponent(referencingNodeIds[0]!)}`}>
+                    <Link to={`/collections/${routeKey}/books/${encodeURIComponent(activeBook.key)}?node=${encodeURIComponent(referencingNodeIds[0]!)}`}>
                       {t("common:sourceBrowser.viewReferencingNode")}
                     </Link>
                   ) : referencingNodeIds.length > 1 ? (
                     <ul data-testid="referencing-node-list">
                       {referencingNodeIds.map((nodeId, index) => (
                         <li key={nodeId}>
-                          <Link to={`/collections/${routeKey}/books/${activeBook.key}?node=${encodeURIComponent(nodeId)}`}>
+                          <Link to={`/collections/${routeKey}/books/${encodeURIComponent(activeBook.key)}?node=${encodeURIComponent(nodeId)}`}>
                             {t("common:sourceBrowser.viewReferencingNodeOrdinal", { index: index + 1 })}
                           </Link>
                         </li>

@@ -13,7 +13,7 @@ export function BookSummaryCard({ book, routeKey }: { book: BookRuntime; routeKe
         <p data-testid="book-summary-node-count">
           {t("common:collectionOverview.bookNodeCount", { count: book.nodeIds.length })}
         </p>
-        <Link to={`/collections/${routeKey}/books/${book.key}`}>
+        <Link to={`/collections/${routeKey}/books/${encodeURIComponent(book.key)}`}>
           {t("common:collectionOverview.viewBookMap")}
         </Link>
       </div>

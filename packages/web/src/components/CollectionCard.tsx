@@ -15,7 +15,7 @@ export type CollectionCardModel = {
 /** Single-book Collections skip the overview page entirely — the list is the only place that decides this. */
 function collectionHref(collection: CollectionCardModel): string {
   if (collection.bookCount === 1) {
-    return `/collections/${collection.routeKey}/books/${collection.books[0]!.bookKey}`;
+    return `/collections/${collection.routeKey}/books/${encodeURIComponent(collection.books[0]!.bookKey)}`;
   }
   return `/collections/${collection.routeKey}`;
 }
