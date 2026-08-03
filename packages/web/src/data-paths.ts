@@ -4,3 +4,4 @@
  */
 export const DIST_DATA_BASE = "/data";
 export const LOCAL_SOURCES_BASE = "/local-sources";
+export const DIST_SKILLS_BASE = "/skills";

@@ -4,14 +4,19 @@ import sirv from "sirv";
 import { defineConfig, type Plugin } from "vite";
 
 /**
- * 仓库根两个只读运行时挂载点：`dist/data`（Compiler 已发布的静态合同）与
- * `local-sources`（完整原文，永不进入 build）。只在开发服务器生效；`vite build`
- * 绝不读取或复制这两个目录（Decision 1、规格 §8.7）。
+ * 仓库根三个只读运行时挂载点：`dist/data`（Compiler 已发布的静态合同）、
+ * `local-sources`（完整原文，永不进入 build）与 `dist/skills`（Collection Skill 浏览文件）。
+ * 只在开发服务器生效；`vite build` 绝不读取或复制这三个目录（Decision 1、规格 §8.7）。
  */
-export function repositoryStaticRoots(): { readonly data: string; readonly localSources: string } {
+export function repositoryStaticRoots(): {
+  readonly data: string;
+  readonly localSources: string;
+  readonly skills: string;
+} {
   return {
     data: fileURLToPath(new URL("../../dist/data/", import.meta.url)),
     localSources: fileURLToPath(new URL("../../local-sources/", import.meta.url)),
+    skills: fileURLToPath(new URL("../../dist/skills/", import.meta.url)),
   };
 }
 
@@ -39,6 +44,7 @@ export function repositoryStaticRootsPlugin(roots: RepositoryStaticRoots = repos
     configureServer(server) {
       server.middlewares.use("/data", serveStaticRoot(roots.data));
       server.middlewares.use("/local-sources", serveStaticRoot(roots.localSources));
+      server.middlewares.use("/skills", serveStaticRoot(roots.skills));
     },
   };
 }

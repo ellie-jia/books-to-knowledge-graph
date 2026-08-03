@@ -14,10 +14,11 @@ import type { Plugin, ViteDevServer } from "vite";
 import { repositoryStaticRoots, repositoryStaticRootsPlugin } from "../vite.config.js";
 
 describe("repositoryStaticRoots", () => {
-  it("resolves both roots to absolute filesystem paths", () => {
+  it("resolves all three roots to absolute filesystem paths", () => {
     const roots = repositoryStaticRoots();
     expect(roots.data.startsWith("/")).toBe(true);
     expect(roots.localSources.startsWith("/")).toBe(true);
+    expect(roots.skills.startsWith("/")).toBe(true);
   });
 
   it("resolves data to the repository root's dist/data directory, not packages/web/dist", () => {
@@ -31,11 +32,19 @@ describe("repositoryStaticRoots", () => {
     expect(roots.localSources.replace(/\/$/, "")).toMatch(/\/local-sources$/);
   });
 
-  it("keeps data and local-sources as siblings under the same repository root", () => {
+  it("resolves skills to the repository root's dist/skills directory, not packages/web/dist", () => {
+    const roots = repositoryStaticRoots();
+    expect(roots.skills.replace(/\/$/, "")).toMatch(/\/dist\/skills$/);
+    expect(roots.skills).not.toContain("packages/web/dist");
+  });
+
+  it("keeps data, local-sources, and skills as siblings under the same repository root", () => {
     const roots = repositoryStaticRoots();
     const repoRootFromData = roots.data.replace(/\/dist\/data\/?$/, "");
     const repoRootFromLocalSources = roots.localSources.replace(/\/local-sources\/?$/, "");
+    const repoRootFromSkills = roots.skills.replace(/\/dist\/skills\/?$/, "");
     expect(repoRootFromData).toBe(repoRootFromLocalSources);
+    expect(repoRootFromData).toBe(repoRootFromSkills);
   });
 });
 
@@ -53,12 +62,12 @@ describe("repositoryStaticRootsPlugin", () => {
     expect(plugin.apply).toBe("serve");
   });
 
-  it("mounts /data and /local-sources as separate middleware routes", () => {
+  it("mounts /data, /local-sources, and /skills as separate middleware routes", () => {
     const plugin = repositoryStaticRootsPlugin();
     const used: string[] = [];
     const fakeMiddlewares = { use: (route: string) => used.push(route) };
     callConfigureServer(plugin, { middlewares: fakeMiddlewares as unknown as ViteDevServer["middlewares"] });
-    expect(used).toEqual(["/data", "/local-sources"]);
+    expect(used).toEqual(["/data", "/local-sources", "/skills"]);
   });
 });
 
@@ -125,16 +134,18 @@ describe("repositoryStaticRootsPlugin static middleware integration", () => {
     await Promise.all(cleanup.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
   });
 
-  it("serves existing files but turns missing /local-sources and /data files into terminal 404s", async () => {
+  it("serves existing files but turns missing /local-sources, /data, and /skills files into terminal 404s", async () => {
     const fixtureRoot = await mkdtemp(join(tmpdir(), "bkg-vite-static-roots-"));
     cleanup.push(fixtureRoot);
     const data = join(fixtureRoot, "data");
     const localSources = join(fixtureRoot, "local-sources");
-    await Promise.all([mkdir(data), mkdir(localSources)]);
+    const skills = join(fixtureRoot, "skills");
+    await Promise.all([mkdir(data), mkdir(localSources), mkdir(skills)]);
     await writeFile(join(localSources, "present.json"), '{"source":"local"}');
+    await writeFile(join(skills, "SKILL.md"), "# Skill");
 
     const app = createMiddlewareApp();
-    const plugin = repositoryStaticRootsPlugin({ data, localSources });
+    const plugin = repositoryStaticRootsPlugin({ data, localSources, skills });
     callConfigureServer(plugin, { middlewares: app.middlewares as unknown as ViteDevServer["middlewares"] });
     app.addSpaFallback();
 
@@ -150,11 +161,18 @@ describe("repositoryStaticRootsPlugin static middleware integration", () => {
       expect(present.status).toBe(200);
       await expect(present.text()).resolves.toBe('{"source":"local"}');
 
+      const skillFile = await fetch(`${baseUrl}/skills/SKILL.md`);
+      expect(skillFile.status).toBe(200);
+      await expect(skillFile.text()).resolves.toBe("# Skill");
+
       const missingLocalSource = await fetch(`${baseUrl}/local-sources/missing.json`);
       expect(missingLocalSource.status).toBe(404);
 
       const missingData = await fetch(`${baseUrl}/data/missing.json`);
       expect(missingData.status).toBe(404);
+
+      const missingSkill = await fetch(`${baseUrl}/skills/missing.md`);
+      expect(missingSkill.status).toBe(404);
 
       expect(app.spaCalls()).toBe(0);
     } finally {

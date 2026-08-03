@@ -5,9 +5,12 @@ import {
   loadCollection,
   loadDistIndex,
   loadEdges,
+  loadKnowledgePresentation,
+  loadMethodChain,
   loadNodes,
   loadOverview,
   loadSources,
+  loadViewIndex,
 } from "./runtime-data.js";
 
 type FakeResponse = { readonly ok: boolean; readonly status: number; readonly json: () => Promise<unknown> };
@@ -149,5 +152,33 @@ describe("typed loader paths", () => {
       "/data/collections/route%2Fwith%20space/collection.json",
       "/data/books/book%20key.json",
     ]);
+  });
+
+  it("builds knowledge-canvas.json/views/index.json/views/<viewKey>.json under the collection directory", async () => {
+    const fetchSpy = vi.fn(async (_path: string) => okResponse({}));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await loadKnowledgePresentation("negotiation-strategy--a13f2c").catch(() => {});
+    await loadViewIndex("negotiation-strategy--a13f2c").catch(() => {});
+    await loadMethodChain("negotiation-strategy--a13f2c", "stalemate-to-audience").catch(() => {});
+
+    const calledPaths = fetchSpy.mock.calls.map((call) => call[0]);
+    expect(calledPaths).toEqual([
+      "/data/collections/negotiation-strategy--a13f2c/knowledge-canvas.json",
+      "/data/collections/negotiation-strategy--a13f2c/views/index.json",
+      "/data/collections/negotiation-strategy--a13f2c/views/stalemate-to-audience.json",
+    ]);
+  });
+
+  it("encodeURIComponent-escapes routeKey and viewKey for loadMethodChain independently, not as one joined path", async () => {
+    const fetchSpy = vi.fn(async (_path: string) => okResponse({}));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await loadMethodChain("route/with space", "chain/with space").catch(() => {});
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/data/collections/route%2Fwith%20space/views/chain%2Fwith%20space.json",
+      expect.anything(),
+    );
   });
 });

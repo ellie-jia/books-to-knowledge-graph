@@ -5,6 +5,7 @@ import { z } from "zod";
 // externalized-for-browser import, and code-splitting across the four lazy E1 routes was enough to
 // defeat Rollup's cross-chunk tree-shaking of that dead import, hard-failing `vite build`.
 import { bookRuntimeSchema, type BookRuntime } from "@bkg/schema/src/book-runtime.js";
+import { knowledgePresentationSchema, type KnowledgePresentation } from "@bkg/schema/src/canvas-runtime.js";
 import { collectionOverviewSchema, type CollectionOverview } from "@bkg/schema/src/collection-overview.js";
 import { knowledgeEdgeSchema, knowledgeNodeSchema, type KnowledgeEdge, type KnowledgeNode } from "@bkg/schema/src/knowledge.js";
 import {
@@ -13,8 +14,10 @@ import {
   type LocalSourceBookIndex,
   type LocalSourceRootIndex,
 } from "@bkg/schema/src/local-source.js";
+import { methodChainRuntimeSchema, type MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js";
 import { collectionSchema, distIndexSchema, type Collection, type DistIndex } from "@bkg/schema/src/runtime.js";
 import { sourceSpanSchema, type SourceSpan } from "@bkg/schema/src/source.js";
+import { viewIndexSchema, type ViewIndex } from "@bkg/schema/src/view-index.js";
 import { DIST_DATA_BASE, LOCAL_SOURCES_BASE } from "../data-paths.js";
 import { fetchJson } from "./fetch-json.js";
 
@@ -52,6 +55,29 @@ export function loadSources(routeKey: string, signal?: AbortSignal): Promise<rea
 
 export function loadOverview(routeKey: string, signal?: AbortSignal): Promise<CollectionOverview> {
   return fetchJson(`${collectionDir(routeKey)}/views/overview.json`, collectionOverviewSchema, signal);
+}
+
+export function loadKnowledgePresentation(
+  routeKey: string,
+  signal?: AbortSignal,
+): Promise<KnowledgePresentation> {
+  return fetchJson(`${collectionDir(routeKey)}/knowledge-canvas.json`, knowledgePresentationSchema, signal);
+}
+
+export function loadViewIndex(routeKey: string, signal?: AbortSignal): Promise<ViewIndex> {
+  return fetchJson(`${collectionDir(routeKey)}/views/index.json`, viewIndexSchema, signal);
+}
+
+export function loadMethodChain(
+  routeKey: string,
+  viewKey: string,
+  signal?: AbortSignal,
+): Promise<MethodChainRuntime> {
+  return fetchJson(
+    `${collectionDir(routeKey)}/views/${encodeURIComponent(viewKey)}.json`,
+    methodChainRuntimeSchema,
+    signal,
+  );
 }
 
 export function loadLocalSourceRootIndex(signal?: AbortSignal): Promise<LocalSourceRootIndex> {
