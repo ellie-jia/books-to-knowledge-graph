@@ -157,12 +157,12 @@ const branchSchema = z
   })
   .strict();
 
+/** P0 阶段分组只有标题，始终展开；折叠状态属于 P1，见规格 §6.6.2。 */
 const phaseSchema = z
   .object({
     key: semanticKeySchema,
     title: z.string().min(1),
     nodeKeys: z.array(scopedNodeRefSchema).min(1),
-    collapsedByDefault: z.boolean(),
   })
   .strict();
 

@@ -185,4 +185,33 @@ describe("methodChainSchema", () => {
   it("rejects an empty goal", () => {
     expect(methodChainSchema.safeParse({ ...chain, goal: "" }).success).toBe(false);
   });
+
+  it("accepts phases that only carry a title and always render expanded", () => {
+    const withPhases = {
+      ...chain,
+      phases: [
+        {
+          key: "diagnosis",
+          title: "评估僵局",
+          nodeKeys: ["fixture-alpha/suspend-core-dispute"],
+        },
+      ],
+    };
+    expect(methodChainSchema.parse(withPhases)).toBeTruthy();
+  });
+
+  it("rejects a phase carrying the removed collapsedByDefault field", () => {
+    const bad = {
+      ...chain,
+      phases: [
+        {
+          key: "diagnosis",
+          title: "评估僵局",
+          nodeKeys: ["fixture-alpha/suspend-core-dispute"],
+          collapsedByDefault: false,
+        },
+      ],
+    };
+    expect(methodChainSchema.safeParse(bad).success).toBe(false);
+  });
 });

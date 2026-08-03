@@ -1,6 +1,61 @@
 import { z } from "zod";
 import { collectionIdSchema } from "./runtime.js";
 
+const MEDIA_TYPE_BY_EXTENSION: Record<string, "text/markdown" | "application/json"> = {
+  ".md": "text/markdown",
+  ".json": "application/json",
+};
+
+/**
+ * 安全 POSIX 相对路径：非空、无前导 `/`、无 `.`/`..` segment、无反斜杠、无 URL scheme、
+ * 无空 segment。只有这样的路径才允许作为 Skill 浏览白名单条目，防止路径穿越或协议注入。
+ */
+function isSafeRelativePath(path: string): boolean {
+  if (path.length === 0) return false;
+  if (path.startsWith("/")) return false;
+  if (path.includes("\\")) return false;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path)) return false;
+  const segments = path.split("/");
+  return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
+}
+
+function extensionOf(path: string): string | null {
+  const lastSegment = path.slice(path.lastIndexOf("/") + 1);
+  const dotIndex = lastSegment.lastIndexOf(".");
+  if (dotIndex <= 0) return null;
+  return lastSegment.slice(dotIndex);
+}
+
+export const skillBrowseFileSchema = z
+  .object({
+    path: z.string().refine(isSafeRelativePath, {
+      message: "path 必须是安全的 POSIX 相对路径：非空、无 ./.. segment、无反斜杠、无绝对路径、无 URL scheme",
+    }),
+    mediaType: z.enum(["text/markdown", "application/json"]),
+  })
+  .strict()
+  .superRefine((file, ctx) => {
+    const extension = extensionOf(file.path);
+    const expected = extension ? MEDIA_TYPE_BY_EXTENSION[extension] : undefined;
+    if (!expected) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `不支持的文件扩展名：${file.path}，只允许 .md 和 .json`,
+        path: ["path"],
+      });
+      return;
+    }
+    if (file.mediaType !== expected) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `mediaType 必须与扩展名一致：${file.path} 期望 ${expected}`,
+        path: ["mediaType"],
+      });
+    }
+  });
+
+export type SkillBrowseFile = z.infer<typeof skillBrowseFileSchema>;
+
 export const collectionSkillManifestSchema = z
   .object({
     key: z.string().min(1),
@@ -9,6 +64,7 @@ export const collectionSkillManifestSchema = z
     sourceBookKeys: z.array(z.string().min(1)).min(1),
     skillBrowsePath: z.string().regex(/^dist\/skills\/[a-z0-9][a-z0-9-]*--[a-z0-9]+$/),
     entryFile: z.literal("SKILL.md"),
+    files: z.array(skillBrowseFileSchema).min(1),
     moduleKeys: z.array(z.string().min(1)),
   })
   .strict()
@@ -19,6 +75,31 @@ export const collectionSkillManifestSchema = z
     ] as const) {
       if (values.some((value, index) => index > 0 && values[index - 1]! >= value)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${field} 必须排序且唯一`, path: [field] });
+      }
+    }
+
+    const paths = manifest.files.map((file) => file.path);
+    if (paths.some((path, index) => index > 0 && paths[index - 1]! >= path)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "files 必须按 path 排序且唯一", path: ["files"] });
+    }
+
+    if (!paths.includes(manifest.entryFile)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `entryFile 必须出现在 files 中：${manifest.entryFile}`,
+        path: ["entryFile"],
+      });
+    }
+
+    const pathSet = new Set(paths);
+    for (const moduleKey of manifest.moduleKeys) {
+      const expectedPath = `modules/${moduleKey}.md`;
+      if (!pathSet.has(expectedPath)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `moduleKeys 中的 ${moduleKey} 必须精确映射到 files 中的 ${expectedPath}`,
+          path: ["moduleKeys"],
+        });
       }
     }
   });

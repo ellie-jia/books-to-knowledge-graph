@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { collectionOverviewSchema } from "./collection-overview.js";
+import { collectionOverviewSchema, connectionPresentationTargetSchema } from "./collection-overview.js";
+
+const canvasTarget = {
+  type: "canvas" as const,
+  viewKey: "knowledge-canvas" as const,
+  presetKey: "stalemate-process-bridge",
+};
+
+const methodChainTarget = {
+  type: "method-chain" as const,
+  viewKey: "stalemate-to-audience",
+  presetKey: null,
+};
 
 const overview = {
   schemaVersion: 1,
@@ -17,14 +29,51 @@ const overview = {
     {
       connectionKey: "stalemate-momentum-and-process-control",
       edgeId: "e_abcdef",
+      title: "困境破局的具体抓手",
       type: "complementary_combination",
       explanation: "占位说明，用于验证 Schema 结构。",
       bookKeys: ["advantage", "harvard"],
       nodeIds: ["n_aaaaaa", "n_cccccc"],
+      target: canvasTarget,
     },
   ],
   recommendedConnectionKeys: ["stalemate-momentum-and-process-control"],
 };
+
+describe("connectionPresentationTargetSchema", () => {
+  it("accepts a canvas target", () => {
+    expect(connectionPresentationTargetSchema.parse(canvasTarget)).toBeTruthy();
+  });
+
+  it("accepts a method-chain target with a null presetKey", () => {
+    expect(connectionPresentationTargetSchema.parse(methodChainTarget)).toBeTruthy();
+  });
+
+  it("rejects a canvas target with a viewKey other than knowledge-canvas", () => {
+    const bad = { ...canvasTarget, viewKey: "something-else" };
+    expect(connectionPresentationTargetSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a canvas target with a null presetKey", () => {
+    const bad = { ...canvasTarget, presetKey: null };
+    expect(connectionPresentationTargetSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a method-chain target with a non-null presetKey", () => {
+    const bad = { ...methodChainTarget, presetKey: "should-not-exist" };
+    expect(connectionPresentationTargetSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects an unknown type discriminator", () => {
+    expect(
+      connectionPresentationTargetSchema.safeParse({
+        type: "book-map",
+        viewKey: "knowledge-canvas",
+        presetKey: "full-graph",
+      }).success,
+    ).toBe(false);
+  });
+});
 
 describe("collectionOverviewSchema", () => {
   it("accepts theme coverage and connection summaries", () => {
@@ -56,5 +105,48 @@ describe("collectionOverviewSchema", () => {
   it("accepts an explicit empty connections list", () => {
     const empty = { ...overview, connections: [], recommendedConnectionKeys: [] };
     expect(collectionOverviewSchema.parse(empty)).toBeTruthy();
+  });
+
+  it("requires a non-empty title", () => {
+    const bad = { ...overview, connections: [{ ...overview.connections[0]!, title: "" }] };
+    expect(collectionOverviewSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("accepts a method-chain target", () => {
+    const value = {
+      ...overview,
+      connections: [{ ...overview.connections[0]!, target: methodChainTarget }],
+    };
+    expect(collectionOverviewSchema.parse(value)).toBeTruthy();
+  });
+
+  it("accepts a null target when no recommendation resolved", () => {
+    const value = {
+      ...overview,
+      connections: [{ ...overview.connections[0]!, target: null }],
+    };
+    expect(collectionOverviewSchema.parse(value)).toBeTruthy();
+  });
+
+  it("requires the target field to be present (not omitted)", () => {
+    const { target: _omitted, ...withoutTarget } = overview.connections[0]!;
+    const bad = { ...overview, connections: [withoutTarget] };
+    expect(collectionOverviewSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a structural relation type on a cross-book connection", () => {
+    const bad = {
+      ...overview,
+      connections: [{ ...overview.connections[0]!, type: "followed_by" }],
+    };
+    expect(collectionOverviewSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects unknown extra fields on a connection entry", () => {
+    const bad = {
+      ...overview,
+      connections: [{ ...overview.connections[0]!, recommendedPresetKey: "full-graph" }],
+    };
+    expect(collectionOverviewSchema.safeParse(bad).success).toBe(false);
   });
 });
