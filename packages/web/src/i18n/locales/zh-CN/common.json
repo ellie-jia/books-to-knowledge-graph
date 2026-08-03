@@ -139,5 +139,13 @@
     "clearFilters": "清空筛选",
     "noConnections": "这个 Collection 暂无可靠的书间关联。",
     "noMatches": "没有符合当前筛选条件的关联。"
+  },
+  "skill": {
+    "heading": "Collection Skill：{{name}}",
+    "fileTreeLabel": "Skill 文件",
+    "toggleFileTree": "目录",
+    "unavailable": "不可用",
+    "imageUnavailable": "图片不可用",
+    "jsonCorrupted": "此文件内容已损坏，无法解析为有效 JSON。"
   }
 }

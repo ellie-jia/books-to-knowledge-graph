@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Navigate, type RouteObject } from "react-router-dom";
 import { AppShell } from "./components/AppShell.js";
-import { Placeholder } from "./pages/Placeholder.js";
 import { RouteErrorPage } from "./pages/RouteErrorPage.js";
 
 /** Shown only while a lazy route's module + loader resolve on the very first navigation to it. */
@@ -17,10 +16,10 @@ function RouteHydrateFallback() {
 /**
  * 路由表对应规格 §4.3。`collections/:routeKey` 是一个 pathless 之外的布局路由
  * （CollectionWorkspaceLayout），承载概览、书籍、连接、探索、Skill、来源共用的工作区导航；
- * 子路由用相对路径挂在它下面。skill 仍是 Placeholder（Task 13 换成真实页面），避免本阶段
- * bundle 或行为扩张。graph/explore 已接入 GraphAliasPage/ExplorePage（Task 10），
- * connections 已接入 ConnectionCatalogPage（Task 12）。每条路由自带 errorElement，错误只
- * 替换其父级 Outlet 的内容，不会连更上层的 chrome 一起消失。
+ * 子路由用相对路径挂在它下面。graph/explore 已接入 GraphAliasPage/ExplorePage（Task 10），
+ * connections 已接入 ConnectionCatalogPage（Task 12），skill 已接入 SkillBrowserPage
+ * （Task 13）。每条路由自带 errorElement，错误只替换其父级 Outlet 的内容，不会连更上层的
+ * chrome 一起消失。
  */
 export const routes: RouteObject[] = [
   {
@@ -92,7 +91,15 @@ export const routes: RouteObject[] = [
               return { Component: ExplorePage, loader };
             },
           },
-          { path: "skill", element: <Placeholder testId="page-skill" /> },
+          {
+            path: "skill",
+            errorElement: <RouteErrorPage />,
+            HydrateFallback: RouteHydrateFallback,
+            lazy: async () => {
+              const { SkillBrowserPage, loader } = await import("./pages/SkillBrowserPage.js");
+              return { Component: SkillBrowserPage, loader };
+            },
+          },
           {
             path: "sources",
             errorElement: <RouteErrorPage />,

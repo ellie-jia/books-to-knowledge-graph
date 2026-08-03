@@ -1007,7 +1007,7 @@ main {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 44px;
+  min-height: var(--touch-target-min);
 }
 
 .connection-catalog-list {
@@ -1037,6 +1037,107 @@ main {
   .connection-catalog-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+}
+
+/* Skill browser (Task 13, product-spec.md §6.9). Same toggle/desktop-column split as the Book
+   Map outline: the tree renders twice, CSS decides which copy is visible at which width. */
+.skill-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.skill-tree-desktop {
+  display: none;
+}
+
+.skill-file-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+}
+
+.skill-file-tree > ul {
+  padding-left: 0;
+}
+
+.skill-file-tree button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.skill-file-tree button[aria-current="true"] {
+  font-weight: 600;
+}
+
+.skill-tree-directory-name {
+  display: block;
+  color: var(--text-muted);
+  margin-top: var(--space-2);
+}
+
+.skill-browser-content {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.skill-browser-content pre {
+  overflow-x: auto;
+}
+
+.skill-link-unavailable {
+  color: var(--text-muted);
+}
+
+.skill-unavailable-badge {
+  margin-left: var(--space-1);
+  font-size: 0.8em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-1);
+}
+
+.skill-image-unavailable {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+}
+
+@media (min-width: 48rem) {
+  .skill-tree-toggle {
+    display: none;
+  }
+
+  .skill-browser-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-5);
+  }
+
+  .skill-tree-desktop {
+    display: block;
+    flex: 0 0 16rem;
+    position: sticky;
+    top: var(--space-4);
+  }
+
+  .skill-browser-content {
+    flex: 1 1 auto;
   }
 }
 

@@ -139,5 +139,13 @@
     "clearFilters": "Clear filters",
     "noConnections": "This collection has no reliable cross-book connections yet.",
     "noMatches": "No connections match the current filters."
+  },
+  "skill": {
+    "heading": "Collection Skill: {{name}}",
+    "fileTreeLabel": "Skill files",
+    "toggleFileTree": "Contents",
+    "unavailable": "unavailable",
+    "imageUnavailable": "Image unavailable",
+    "jsonCorrupted": "This file is corrupted and could not be parsed as valid JSON."
   }
 }

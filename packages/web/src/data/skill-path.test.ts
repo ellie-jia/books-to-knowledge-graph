@@ -155,4 +155,20 @@ describe("resolveSkillLink", () => {
   it("marks a link resolving to a path outside the manifest as unsafe", () => {
     expect(resolveSkillLink("SKILL.md", "modules/does-not-exist.md", FILES)).toEqual({ kind: "unsafe" });
   });
+
+  it("decodes a percent-encoded path separator before resolving it against the manifest", () => {
+    expect(resolveSkillLink("SKILL.md", "modules%2Fbreaking-deadlock.md", FILES)).toEqual({
+      kind: "internal",
+      path: "modules/breaking-deadlock.md",
+      fragment: null,
+    });
+  });
+
+  it("still rejects traversal past the manifest root when the '..' segments are percent-encoded", () => {
+    expect(resolveSkillLink("SKILL.md", "%2e%2e/%2e%2e/%2e%2e/etc/passwd", FILES)).toEqual({ kind: "unsafe" });
+  });
+
+  it("marks a link with a malformed percent-encoding sequence as unsafe rather than throwing", () => {
+    expect(resolveSkillLink("SKILL.md", "books/advantage%.md", FILES)).toEqual({ kind: "unsafe" });
+  });
 });

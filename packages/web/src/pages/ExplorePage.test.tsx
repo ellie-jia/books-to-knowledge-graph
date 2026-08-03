@@ -367,7 +367,8 @@ describe("ExplorePage — canvas", () => {
     // there is no prior entry for Back to test against, and the assertion below is vacuous.
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-canvas");
-    fireEvent.click(screen.getByText("识别谈判僵局"));
+    // findByText, not getByText — see the earlier test in this block for why.
+    fireEvent.click(await screen.findByText("识别谈判僵局"));
     await screen.findByTestId("node-details-title");
 
     await user.click(screen.getByRole("button", { name: "关闭" }));

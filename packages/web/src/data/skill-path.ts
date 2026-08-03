@@ -47,6 +47,22 @@ function splitFragment(href: string): readonly [string, string | null] {
 }
 
 /**
+ * CommonMark's own link-destination normalization percent-encodes non-ASCII characters (e.g. a
+ * Chinese heading fragment) before this ever sees the href — decode defensively so it matches the
+ * heading id it was authored against. A malformed sequence isn't a safety concern for a fragment
+ * (worst case: a harmless scroll-to-heading miss), so fall back to the raw value instead of
+ * rejecting the whole link the way an unparseable *path* segment would be.
+ */
+function decodeFragment(raw: string | null): string | null {
+  if (raw === null) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/**
  * Resolves a Markdown link found inside one Skill file against the already-validated manifest.
  * Rejects (as `unsafe`) anything that isn't a plain relative path within the manifest: absolute
  * schemes, protocol-relative `//`, root-relative `/`, query strings, `..` traversal past the
@@ -58,14 +74,25 @@ export function resolveSkillLink(
   files: readonly SkillBrowseFile[],
 ): SkillLinkResolution {
   if (href.startsWith("#")) {
-    return { kind: "internal", path: currentPath, fragment: href.slice(1) };
+    return { kind: "internal", path: currentPath, fragment: decodeFragment(href.slice(1)) };
   }
   if (HAS_SCHEME.test(href) || href.startsWith("//") || href.startsWith("/")) {
     return { kind: "unsafe" };
   }
 
-  const [pathPart, fragment] = splitFragment(href);
-  if (pathPart.includes("?")) return { kind: "unsafe" };
+  const [rawPathPart, rawFragment] = splitFragment(href);
+  const fragment = decodeFragment(rawFragment);
+  if (rawPathPart.includes("?")) return { kind: "unsafe" };
+
+  // Markdown authors (or an adversary trying to obscure a traversal segment) may percent-encode
+  // path characters, e.g. "modules%2Fstalemate.md" — decode before matching against the manifest
+  // so the safety checks below see the real segments, not an opaque encoded blob.
+  let pathPart: string;
+  try {
+    pathPart = decodeURIComponent(rawPathPart);
+  } catch {
+    return { kind: "unsafe" };
+  }
 
   const stack = currentPath.split("/").slice(0, -1);
   for (const segment of pathPart.split("/")) {
