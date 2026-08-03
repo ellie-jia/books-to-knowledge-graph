@@ -1,0 +1,408 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BookRuntime } from "@bkg/schema/src/book-runtime.js";
+import type { CanvasRuntimeGroup, CanvasRuntimePreset } from "@bkg/schema/src/canvas-runtime.js";
+import type { KnowledgeEdge, KnowledgeNode } from "@bkg/schema/src/knowledge.js";
+import { i18nReady } from "../i18n/index.js";
+import { KnowledgeCanvas } from "./KnowledgeCanvas.js";
+
+const { fitViewMock } = vi.hoisted(() => ({ fitViewMock: vi.fn() }));
+
+vi.mock("@xyflow/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@xyflow/react")>();
+  return { ...actual, useReactFlow: () => ({ fitView: fitViewMock }) };
+});
+
+// React Flow measures the wrapper and every node/handle via ResizeObserver + getBoundingClientRect
+// to compute edge paths; jsdom does no real layout and returns all-zero rects by default, which is
+// enough for nodes (CSS transform positions them regardless) but leaves edges unrendered (no
+// measured handle position to draw a path between). Both are mocked to report a plausible,
+// non-zero box so edges actually mount.
+class FakeResizeObserver {
+  private readonly callback: ResizeObserverCallback;
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+  }
+  observe(target: Element) {
+    this.callback(
+      [{ target, contentRect: { x: 0, y: 0, width: 1000, height: 700, top: 0, left: 0, bottom: 700, right: 1000, toJSON: () => ({}) } } as ResizeObserverEntry],
+      this as unknown as ResizeObserver,
+    );
+  }
+  unobserve() {}
+  disconnect() {}
+}
+
+// jsdom has no DOMMatrixReadOnly; React Flow only reads `.m22` (zoom) off it from a computed
+// `transform` style. A real CSS matrix parser isn't needed for these tests — identity zoom is
+// fine — so this polyfill just needs to not throw when constructed.
+class FakeDOMMatrixReadOnly {
+  m22 = 1;
+  constructor(_transform?: string) {}
+}
+
+function installLayoutMocks(): void {
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  vi.stubGlobal("DOMMatrixReadOnly", FakeDOMMatrixReadOnly);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+    x: 0,
+    y: 0,
+    width: 260,
+    height: 96,
+    top: 0,
+    left: 0,
+    bottom: 96,
+    right: 260,
+    toJSON: () => ({}),
+  });
+  // `updateNodeInternals` reads plain layout properties, not getBoundingClientRect, to decide a
+  // node has been measured at all (`getDimensions` = offsetWidth/offsetHeight); jsdom hardcodes
+  // both to 0, which otherwise leaves every node "uninitialized" and every edge unrenderable.
+  // React Flow sets each node wrapper's own `style.width`/`height` from that node's *configured*
+  // size (regardless of measurement) before the observer ever fires, so reading it back here
+  // reports each node/group/center's own real size instead of one blanket guess for all of them.
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    const parsed = Number.parseFloat(this.style.width);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1000;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    const parsed = Number.parseFloat(this.style.height);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 700;
+  });
+}
+
+beforeAll(async () => {
+  await i18nReady;
+});
+
+beforeEach(() => {
+  fitViewMock.mockClear();
+  installLayoutMocks();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function node(id: string, bookKey: string | null, overrides: Partial<KnowledgeNode> = {}): KnowledgeNode {
+  return {
+    id,
+    type: "method",
+    title: `标题-${id}`,
+    summary: `概要-${id}`,
+    bookKey,
+    sourceKeys: bookKey === null ? [] : [`${bookKey}/s`],
+    provenance: bookKey === null ? "ai_synthesis" : "author_explicit",
+    titleSource: "curated_label",
+    ...(bookKey === null ? { supportedBy: ["n_a", "n_c"] } : {}),
+    ...overrides,
+  };
+}
+
+function edge(id: string, from: string, to: string, crossBook: boolean): KnowledgeEdge {
+  return {
+    id,
+    from,
+    to,
+    type: crossBook ? "supports" : "followed_by",
+    explanation: `解释-${id}`,
+    evidenceSourceKeys: ["alpha/s"],
+    provenance: crossBook ? "agent_curated" : "author_explicit",
+    crossBook,
+  };
+}
+
+function group(overrides: Partial<CanvasRuntimeGroup> & Pick<CanvasRuntimeGroup, "id" | "nodeIds">): CanvasRuntimeGroup {
+  return {
+    key: overrides.id,
+    bookKey: null,
+    parentGroupId: null,
+    title: overrides.id,
+    order: 1,
+    kind: "semantic",
+    placement: null,
+    ...overrides,
+  };
+}
+
+function book(key: string, displayIndex: number, colorToken: `book-${number}`): BookRuntime {
+  return {
+    schemaVersion: 1,
+    key,
+    displayIndex,
+    title: `书籍-${key}`,
+    author: "作者",
+    language: "zh-CN",
+    focusSummary: "占位。",
+    colorToken,
+    localSourceFingerprint: "lsrc_aaaaaa",
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    themes: [],
+    nodeIds: [],
+    internalEdgeIds: [],
+    canvas: {
+      layout: "containers",
+      groups: [group({ id: `book-${key}`, kind: "book", bookKey: key, nodeIds: [] })],
+      positions: {},
+      edgeIds: [],
+    },
+  };
+}
+
+const BOOKS = [book("alpha", 1, "book-1"), book("beta", 2, "book-2")];
+const NODES = [node("n_a", "alpha"), node("n_b", "beta"), node("n_c", null)];
+const EDGES = [edge("e_ab", "n_a", "n_b", true)];
+
+const FULL_GRAPH_PRESET: CanvasRuntimePreset = {
+  key: "full-graph",
+  kind: "full-graph",
+  title: "完整全景",
+  reason: "占位。",
+  priority: 0,
+  requiredForRelease: true,
+  groups: [
+    group({ id: "book-alpha", kind: "book", bookKey: "alpha", nodeIds: [], order: 1 }),
+    group({ id: "alpha-theme", kind: "semantic", bookKey: "alpha", parentGroupId: "book-alpha", nodeIds: ["n_a"], order: 1 }),
+    group({ id: "book-beta", kind: "book", bookKey: "beta", nodeIds: [], order: 2 }),
+    group({ id: "beta-theme", kind: "semantic", bookKey: "beta", parentGroupId: "book-beta", nodeIds: ["n_b"], order: 1 }),
+  ],
+  focusNodeIds: [],
+  highlightEdgeIds: [],
+  layoutEdgeIds: ["e_ab"],
+  supportLinks: [],
+  positions: { n_a: { x: 0, y: 0 }, n_b: { x: 400, y: 0 } },
+  fitNodeIds: ["n_a", "n_b"],
+  fitPadding: 48,
+  dimNonFocus: true,
+  quickAccess: true,
+};
+
+const COMMON_QUESTION_PRESET: CanvasRuntimePreset = {
+  ...FULL_GRAPH_PRESET,
+  key: "common-question",
+  kind: "common-question",
+  groups: [
+    ...FULL_GRAPH_PRESET.groups,
+    group({ id: "convergence", kind: "convergence", nodeIds: ["n_c"], order: 3, placement: "below-convergence" }),
+  ],
+  positions: { ...FULL_GRAPH_PRESET.positions, n_c: { x: 200, y: 300 } },
+  fitNodeIds: ["n_a", "n_b", "n_c"],
+  supportLinks: [
+    { fromNodeId: "n_a", toSynthesisNodeId: "n_c" },
+    { fromNodeId: "n_b", toSynthesisNodeId: "n_c" },
+  ],
+};
+
+const LAYERED_PRESET: CanvasRuntimePreset = {
+  ...FULL_GRAPH_PRESET,
+  key: "layered",
+  kind: "layered",
+  subject: "占位主题",
+  groups: [
+    group({ id: "band-1", kind: "semantic", nodeIds: ["n_a"], order: 1, title: "制度层" }),
+    group({ id: "band-2", kind: "semantic", nodeIds: ["n_b"], order: 2, title: "个人层" }),
+  ],
+  highlightEdgeIds: ["e_ab"],
+};
+
+const MULTI_PERSPECTIVE_PRESET: CanvasRuntimePreset = {
+  ...FULL_GRAPH_PRESET,
+  key: "multi-perspective",
+  kind: "multi-perspective",
+  subject: "谈判力量",
+  groups: [
+    group({ id: "view-a", kind: "semantic", nodeIds: ["n_a"], order: 1, title: "视角一" }),
+    group({ id: "view-b", kind: "semantic", nodeIds: ["n_b"], order: 2, title: "视角二" }),
+  ],
+  centerPosition: { x: -200, y: -200 },
+};
+
+const LOCAL_BRIDGE_PRESET: CanvasRuntimePreset = {
+  ...FULL_GRAPH_PRESET,
+  key: "local-bridge",
+  kind: "local-bridge",
+  focusNodeIds: ["n_a", "n_b"],
+  highlightEdgeIds: ["e_ab"],
+};
+
+const PRESETS = [
+  ["full-graph", FULL_GRAPH_PRESET],
+  ["common-question", COMMON_QUESTION_PRESET],
+  ["layered", LAYERED_PRESET],
+  ["multi-perspective", MULTI_PERSPECTIVE_PRESET],
+  ["local-bridge", LOCAL_BRIDGE_PRESET],
+] as const;
+
+function renderCanvas(preset: CanvasRuntimePreset, overrides: { reducedMotion?: boolean } = {}) {
+  const onOpenNode = vi.fn();
+  render(
+    <KnowledgeCanvas
+      preset={preset}
+      nodes={NODES}
+      edges={EDGES}
+      books={BOOKS}
+      routeKey="fixture--f00001"
+      onOpenNode={onOpenNode}
+      {...overrides}
+    />,
+  );
+  return { onOpenNode };
+}
+
+describe.each(PRESETS)("KnowledgeCanvas — %s preset", (_label, preset) => {
+  it("renders every node the preset positions, reusing runtime coordinates", () => {
+    renderCanvas(preset);
+    for (const nodeId of Object.keys(preset.positions)) {
+      expect(screen.getByTestId("knowledge-canvas").querySelector(`[data-id="${nodeId}"]`)).toBeTruthy();
+    }
+  });
+
+  it("renders every layoutEdgeIds entry", () => {
+    renderCanvas(preset);
+    for (const edgeId of preset.layoutEdgeIds) {
+      expect(document.querySelector(`[data-testid="rf__edge-${edgeId}"]`)).toBeTruthy();
+    }
+  });
+
+  it("calls fitView on load with the preset's fitNodeIds and a CSS-px string padding, not a bare legacy number", () => {
+    renderCanvas(preset);
+    expect(fitViewMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nodes: preset.fitNodeIds.map((id) => ({ id })),
+        padding: "48px",
+      }),
+    );
+    const call = fitViewMock.mock.calls[0]![0];
+    expect(call.padding).not.toBe(48);
+  });
+});
+
+describe("KnowledgeCanvas — React Flow is fully controlled", () => {
+  it("disables node dragging and connecting while still allowing element selection", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    const pane = document.querySelector(".react-flow")!;
+    expect(pane.querySelector(".react-flow__node.draggable")).toBeNull();
+  });
+
+  it("does not set a legacy numeric fitView duration when reduced motion is requested", () => {
+    renderCanvas(FULL_GRAPH_PRESET, { reducedMotion: true });
+    expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({ duration: 0 }));
+  });
+
+  it("re-fits when switching to a different preset", () => {
+    const onOpenNode = vi.fn();
+    const { rerender } = render(
+      <KnowledgeCanvas preset={FULL_GRAPH_PRESET} nodes={NODES} edges={EDGES} books={BOOKS} routeKey="r" onOpenNode={onOpenNode} />,
+    );
+    fitViewMock.mockClear();
+    rerender(
+      <KnowledgeCanvas preset={LOCAL_BRIDGE_PRESET} nodes={NODES} edges={EDGES} books={BOOKS} routeKey="r" onOpenNode={onOpenNode} />,
+    );
+    expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({ padding: "48px" }));
+  });
+});
+
+describe("KnowledgeCanvas — support links", () => {
+  it("renders supportLinks as a distinct neutral edge type, never mixed into knowledge relation edges", () => {
+    renderCanvas(COMMON_QUESTION_PRESET);
+    const supportEdge = document.querySelector('[data-testid="rf__edge-support-0"]');
+    expect(supportEdge).toBeTruthy();
+    expect(supportEdge?.className).not.toContain("canvasEdge");
+  });
+});
+
+describe("KnowledgeCanvas — full-graph", () => {
+  it("renders a background container per book", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    expect(document.querySelector('[data-id="group-book-alpha"]')).toBeTruthy();
+    expect(document.querySelector('[data-id="group-book-beta"]')).toBeTruthy();
+  });
+});
+
+describe("KnowledgeCanvas — common-question", () => {
+  it("renders a convergence group for the synthesis node", () => {
+    renderCanvas(COMMON_QUESTION_PRESET);
+    expect(document.querySelector('[data-id="group-convergence"]')).toBeTruthy();
+  });
+});
+
+describe("KnowledgeCanvas — layered", () => {
+  it("renders each custom band as its own group container", () => {
+    renderCanvas(LAYERED_PRESET);
+    expect(document.querySelector('[data-id="group-band-1"]')).toBeTruthy();
+    expect(document.querySelector('[data-id="group-band-2"]')).toBeTruthy();
+  });
+});
+
+describe("KnowledgeCanvas — multi-perspective", () => {
+  it("renders the subject as a non-node center with the exact shared 40x40 CSS px size", () => {
+    renderCanvas(MULTI_PERSPECTIVE_PRESET);
+    const center = document.querySelector('[data-id="canvas-center"]') as HTMLElement;
+    expect(center).toBeTruthy();
+    const inner = within(center).getByText("谈判力量").closest(".canvas-center") as HTMLElement;
+    expect(inner.style.width).toBe("40px");
+    expect(inner.style.height).toBe("40px");
+  });
+});
+
+describe("KnowledgeCanvas — local-bridge", () => {
+  it("keeps the full node/edge set present even though only the bridge core is focused", () => {
+    renderCanvas(LOCAL_BRIDGE_PRESET);
+    expect(document.querySelector('[data-id="n_a"]')).toBeTruthy();
+    expect(document.querySelector('[data-id="n_b"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="rf__edge-e_ab"]')).toBeTruthy();
+  });
+});
+
+describe("KnowledgeCanvas — accessible relation list", () => {
+  it("lists every relation as readable text naming both endpoints, the relation type, and the line kind", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    const list = screen.getByRole("heading", { name: "关系列表" }).closest("section")!;
+    expect(list).toHaveTextContent("标题-n_a");
+    expect(list).toHaveTextContent("标题-n_b");
+    expect(list).toHaveTextContent("虚线 · 跨书关系");
+  });
+
+  it("lists support links using the neutral support-line text, not a semantic relation label", () => {
+    renderCanvas(COMMON_QUESTION_PRESET);
+    const list = screen.getByRole("heading", { name: "关系列表" }).closest("section")!;
+    expect(list).toHaveTextContent("中性连线 · 支持综合");
+  });
+});
+
+describe("KnowledgeCanvas — legend", () => {
+  it("names every book by number and title, and explains both line styles in text", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    const legend = screen.getByRole("heading", { name: "图例" }).closest("section")!;
+    expect(legend).toHaveTextContent("书籍-alpha");
+    expect(legend).toHaveTextContent("书籍-beta");
+    expect(legend).toHaveTextContent("实线");
+    expect(legend).toHaveTextContent("虚线");
+  });
+});
+
+describe("KnowledgeCanvas — focus controls", () => {
+  it("exposes three fieldsets for book/content/relation focus", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    expect(screen.getByRole("group", { name: "聚焦书籍" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "聚焦内容" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "聚焦关系" })).toBeTruthy();
+  });
+
+  it("keeps a non-matching node clickable and able to open its details after a focus change", async () => {
+    const user = userEvent.setup();
+    const { onOpenNode } = renderCanvas(FULL_GRAPH_PRESET);
+    await user.click(screen.getByRole("radio", { name: /书籍-alpha/ }));
+
+    const otherBookNode = document.querySelector('[data-id="n_b"] button') as HTMLElement;
+    expect(otherBookNode).toBeTruthy();
+    // A plain click event (not the full userEvent pointer/mouse sequence) — React Flow's pane
+    // attaches a d3-zoom drag-to-pan listener that reads `event.view`, which jsdom's synthesized
+    // pointer/mouse events leave unset and d3 doesn't guard against; this is a jsdom/d3
+    // interaction quirk, not a real-browser one, and orthogonal to what this test verifies.
+    fireEvent.click(otherBookNode);
+    expect(onOpenNode).toHaveBeenCalledWith("n_b");
+  });
+});

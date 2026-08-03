@@ -97,5 +97,19 @@
       "zh-CN": "简体中文",
       "en-US": "English"
     }
+  },
+  "canvas": {
+    "focusBookLegend": "Focus book",
+    "focusContentLegend": "Focus content",
+    "focusRelationLegend": "Focus relation",
+    "focusAll": "All",
+    "focusInternal": "Within-book relations",
+    "focusCrossBook": "Cross-book relations",
+    "restorePreset": "Restore preset",
+    "relationsHeading": "Relation list",
+    "relationEntry": "{{from}} → {{to}}: {{relation}} ({{lineKind}})",
+    "supportEntry": "{{from}} → {{to}}: {{lineKind}}",
+    "legendHeading": "Legend",
+    "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text."
   }
 }

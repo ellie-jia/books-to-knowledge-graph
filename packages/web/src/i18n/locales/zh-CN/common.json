@@ -97,5 +97,19 @@
       "zh-CN": "简体中文",
       "en-US": "English"
     }
+  },
+  "canvas": {
+    "focusBookLegend": "聚焦书籍",
+    "focusContentLegend": "聚焦内容",
+    "focusRelationLegend": "聚焦关系",
+    "focusAll": "全部",
+    "focusInternal": "书内关系",
+    "focusCrossBook": "跨书关联",
+    "restorePreset": "恢复预设",
+    "relationsHeading": "关系列表",
+    "relationEntry": "{{from}} → {{to}}：{{relation}}（{{lineKind}}）",
+    "supportEntry": "{{from}} → {{to}}：{{lineKind}}",
+    "legendHeading": "图例",
+    "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。"
   }
 }

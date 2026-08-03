@@ -1,8 +1,8 @@
-import type { KnowledgeEdgeType, KnowledgeNode, SourceSpan } from "@bkg/schema";
+import type { KnowledgeNode, SourceSpan } from "@bkg/schema";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMediaQuery } from "../hooks/use-media-query.js";
-import { RELATION_TYPE_KEYS, STRUCTURAL_RELATION_KEYS } from "../i18n/relation-keys.js";
+import { relationTypeLabel } from "../i18n/relation-label.js";
 import { Overlay } from "./Overlay.js";
 import { PROVENANCE_KEYS } from "./KnowledgeNodeCard.js";
 import { SourceQuoteItem } from "./SourceQuoteItem.js";
@@ -23,20 +23,6 @@ export type NodeDetailsProps = {
   readonly onOpenNode: (nodeId: string) => void;
   readonly restoreFocusTo?: HTMLElement | null;
 };
-
-/**
- * 16 个 KnowledgeEdgeType 都可能出现在书内关系里（规格 §6.10 行 662-667）：14 个语义关系用
- * RELATION_TYPE_KEYS，followed_by/branches_to 两个结构关系用独立的 structure.* 文案，
- * 不套用"互补搭配"一类语义标签。
- */
-function relationTypeLabel(type: KnowledgeEdgeType, t: (key: string) => string): string {
-  if (type in RELATION_TYPE_KEYS) {
-    const key = RELATION_TYPE_KEYS[type as keyof typeof RELATION_TYPE_KEYS];
-    return t(`relations:${key.replace("relations.", "")}`);
-  }
-  const key = STRUCTURAL_RELATION_KEYS[type as keyof typeof STRUCTURAL_RELATION_KEYS];
-  return t(`relations:${key.replace("relations.", "")}`);
-}
 
 function RelationOtherNodeLink({
   relation,

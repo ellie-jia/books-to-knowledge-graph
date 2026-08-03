@@ -1,0 +1,88 @@
+import type { KnowledgeNode } from "@bkg/schema";
+import { CANVAS_NODE_SIZE_PX } from "@bkg/schema/src/canvas-layout-metrics.js";
+import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
+import { useTranslation } from "react-i18next";
+import { PROVENANCE_KEYS } from "../components/KnowledgeNodeCard.js";
+
+export type CanvasNodeData = {
+  readonly node: KnowledgeNode;
+  readonly bookTitle: string | null;
+  readonly displayIndex: number | null;
+  readonly colorToken: string | null;
+  readonly dimmed: boolean;
+  readonly onOpen: (nodeId: string) => void;
+};
+
+export type CanvasFlowNode = Node<CanvasNodeData, "canvasNode">;
+
+const HANDLE_SIDES = [
+  { id: "top", position: Position.Top },
+  { id: "right", position: Position.Right },
+  { id: "bottom", position: Position.Bottom },
+  { id: "left", position: Position.Left },
+] as const;
+
+/**
+ * Fixed 260×96 CSS px box (规格 §6.4「编译期布局」)：the inline size is set directly on the
+ * root element (not only via a CSS class) so a test can compare `element.style` against the
+ * shared constant without a real layout engine, and long content can never grow the box —
+ * truncation is enforced by `overflow: hidden` plus line-clamped inner elements, not by content
+ * length. Handles are invisible and exist on all four sides, both as source and target, because
+ * layouts route edges in every direction (containers/columns go sideways, vertical-bands go down,
+ * radial spokes go outward) and this is a read-only diagram, never a connection-drawing surface.
+ */
+export function CanvasNode({ data }: NodeProps<CanvasFlowNode>) {
+  const { t } = useTranslation();
+  const provenanceLabel = t(PROVENANCE_KEYS[data.node.provenance]);
+  const aiNamed = data.node.titleSource === "curated_label";
+  const bookIndexNote =
+    data.displayIndex !== null ? t("knowledge:nodeCard.bookIndexNote", { index: data.displayIndex }) : "";
+  const accessibleName = t(
+    data.bookTitle === null ? "knowledge:nodeCard.accessibleNameSynthesis" : "knowledge:nodeCard.accessibleName",
+    {
+      title: data.node.title,
+      titleSourceNote: aiNamed ? t("knowledge:nodeCard.aiNamed") : "",
+      nodeType: t(`knowledge:nodeType.${data.node.type}`),
+      provenance: provenanceLabel,
+      book: data.bookTitle ?? "",
+      bookIndexNote,
+    },
+  );
+  const colorClass = data.colorToken !== null ? `canvas-node--${data.colorToken}` : "canvas-node--ai-synthesis";
+
+  return (
+    <button
+      type="button"
+      className={`canvas-node ${colorClass}${data.dimmed ? " canvas-node--dimmed" : ""}`}
+      style={{
+        width: `${CANVAS_NODE_SIZE_PX.width}px`,
+        height: `${CANVAS_NODE_SIZE_PX.height}px`,
+        overflow: "hidden",
+      }}
+      aria-label={accessibleName}
+      data-dimmed={data.dimmed}
+      onClick={() => data.onOpen(data.node.id)}
+    >
+      {HANDLE_SIDES.flatMap(({ id, position }) => [
+        <Handle key={`${id}-source`} id={`${id}-source`} type="source" position={position} className="canvas-node-handle" />,
+        <Handle key={`${id}-target`} id={`${id}-target`} type="target" position={position} className="canvas-node-handle" />,
+      ])}
+      <p className="canvas-node-meta" data-testid="canvas-node-meta">
+        <span className="canvas-node-provenance">{provenanceLabel}</span>
+        {data.displayIndex !== null ? (
+          <span className="canvas-node-book-index">{t("knowledge:nodeCard.bookIndexLabel", { index: data.displayIndex })}</span>
+        ) : (
+          <span className="canvas-node-ai-mark" aria-hidden="true">
+            {t("knowledge:mark.aiSynthesis")}
+          </span>
+        )}
+      </p>
+      <p className="canvas-node-title" data-testid="canvas-node-title">
+        {data.node.title}
+      </p>
+      <p className="canvas-node-summary" data-testid="canvas-node-summary">
+        {data.node.summary}
+      </p>
+    </button>
+  );
+}
