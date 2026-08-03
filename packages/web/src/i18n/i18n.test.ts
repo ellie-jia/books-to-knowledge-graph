@@ -1,11 +1,17 @@
 import { semanticRelationTypeSchema, structuralRelationTypeSchema } from "@bkg/schema/src/primitives.js";
 import { describe, expect, it } from "vitest";
-import { LOCALES, NAMESPACES, resources, missingKeys } from "./index.js";
+import i18next, { LOCALES, NAMESPACES, i18nReady, resources, missingKeys } from "./index.js";
 import { RELATION_TYPE_KEYS, STRUCTURAL_RELATION_KEYS } from "./relation-keys.js";
 
 describe("i18n resources", () => {
   it("ships both locales", () => {
     expect(LOCALES).toEqual(["zh-CN", "en-US"]);
+  });
+
+  it("initializes with a supported locale and keeps <html lang> in sync", async () => {
+    await i18nReady;
+    expect(LOCALES).toContain(i18next.language);
+    expect(document.documentElement.lang).toBe(i18next.language);
   });
 
   it("has no missing keys in any locale", () => {

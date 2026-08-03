@@ -3,6 +3,18 @@ import type { AxeResults } from "axe-core";
 import * as vitestAxeMatchers from "vitest-axe/matchers";
 import { cleanup } from "@testing-library/react";
 import { afterEach, expect } from "vitest";
+import { LOCALE_STORAGE_KEY } from "./i18n/locale-preference.js";
+
+// jsdom 默认把 navigator.languages 设为 ["en-US","en"]，这恰好命中受支持 locale 列表，
+// 会让 i18n/index.ts 的 resolveInitialLocale() 在测试环境里把默认语言从历史上一直是的
+// zh-CN 悄悄换成英文，导致大量硬编码中文文案的既有测试假失败。钉死成不受支持的值，
+// 让测试默认语言保持 zh-CN；需要验证 locale 解析/切换本身的测试自行 stub 这两者。
+// 部分测试文件用 `@vitest-environment node`（例如 vite-static-roots.test.ts），此时
+// 没有 window，这段必须整体跳过。
+if (typeof window !== "undefined") {
+  Object.defineProperty(window.navigator, "languages", { value: ["und"], configurable: true });
+  window.localStorage.removeItem(LOCALE_STORAGE_KEY);
+}
 
 /**
  * vitest-axe@0.1.0 的 dist/matchers.d.ts 把 toHaveNoViolations 错误标注成了

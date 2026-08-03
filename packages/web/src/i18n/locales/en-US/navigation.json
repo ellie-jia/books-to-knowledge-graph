@@ -9,5 +9,9 @@
     "explore": "Explore",
     "skill": "Collection Skill",
     "sources": "Sources"
+  },
+  "workspace": {
+    "label": "Collection navigation",
+    "booksHeading": "Books"
   }
 }

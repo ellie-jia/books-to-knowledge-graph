@@ -15,11 +15,11 @@ function RouteHydrateFallback() {
 }
 
 /**
- * 路由表对应规格 §4.3。四条 E1 路由（collections、collections/:routeKey、
- * collections/:routeKey/books/:bookKey、collections/:routeKey/sources）接了真实
- * lazy-loaded 页面与 loader；E2 路由（graph/connections/explore/skill）继续
- * Placeholder，避免本阶段 bundle 或行为扩张。每条 E1 路由自带 errorElement，
- * 错误只替换 AppShell 的 Outlet 内容，不会连 header/nav 一起消失。
+ * 路由表对应规格 §4.3。`collections/:routeKey` 是一个 pathless 之外的布局路由
+ * （CollectionWorkspaceLayout），承载概览、书籍、连接、探索、Skill、来源共用的工作区导航；
+ * 子路由用相对路径挂在它下面。graph/connections/explore/skill 仍是 Placeholder（E2 后续
+ * Task 会逐个换成真实页面），避免本阶段 bundle 或行为扩张。每条路由自带 errorElement，
+ * 错误只替换其父级 Outlet 的内容，不会连更上层的 chrome 一起消失。
  */
 export const routes: RouteObject[] = [
   {
@@ -42,31 +42,42 @@ export const routes: RouteObject[] = [
         errorElement: <RouteErrorPage />,
         HydrateFallback: RouteHydrateFallback,
         lazy: async () => {
-          const { CollectionOverviewPage, loader } = await import("./pages/CollectionOverviewPage.js");
-          return { Component: CollectionOverviewPage, loader };
+          const { CollectionWorkspaceLayout, loader } = await import("./components/CollectionWorkspaceLayout.js");
+          return { Component: CollectionWorkspaceLayout, loader };
         },
-      },
-      {
-        path: "collections/:routeKey/books/:bookKey",
-        errorElement: <RouteErrorPage />,
-        HydrateFallback: RouteHydrateFallback,
-        lazy: async () => {
-          const { BookMapPage, loader } = await import("./pages/BookMapPage.js");
-          return { Component: BookMapPage, loader };
-        },
-      },
-      { path: "collections/:routeKey/graph", element: <Placeholder testId="page-graph" /> },
-      { path: "collections/:routeKey/connections", element: <Placeholder testId="page-connections" /> },
-      { path: "collections/:routeKey/explore/:viewKey", element: <Placeholder testId="page-explore" /> },
-      { path: "collections/:routeKey/skill", element: <Placeholder testId="page-skill" /> },
-      {
-        path: "collections/:routeKey/sources",
-        errorElement: <RouteErrorPage />,
-        HydrateFallback: RouteHydrateFallback,
-        lazy: async () => {
-          const { SourceBrowserPage, loader } = await import("./pages/SourceBrowserPage.js");
-          return { Component: SourceBrowserPage, loader };
-        },
+        children: [
+          {
+            index: true,
+            errorElement: <RouteErrorPage />,
+            HydrateFallback: RouteHydrateFallback,
+            lazy: async () => {
+              const { CollectionOverviewPage, loader } = await import("./pages/CollectionOverviewPage.js");
+              return { Component: CollectionOverviewPage, loader };
+            },
+          },
+          {
+            path: "books/:bookKey",
+            errorElement: <RouteErrorPage />,
+            HydrateFallback: RouteHydrateFallback,
+            lazy: async () => {
+              const { BookMapPage, loader } = await import("./pages/BookMapPage.js");
+              return { Component: BookMapPage, loader };
+            },
+          },
+          { path: "graph", element: <Placeholder testId="page-graph" /> },
+          { path: "connections", element: <Placeholder testId="page-connections" /> },
+          { path: "explore/:viewKey", element: <Placeholder testId="page-explore" /> },
+          { path: "skill", element: <Placeholder testId="page-skill" /> },
+          {
+            path: "sources",
+            errorElement: <RouteErrorPage />,
+            HydrateFallback: RouteHydrateFallback,
+            lazy: async () => {
+              const { SourceBrowserPage, loader } = await import("./pages/SourceBrowserPage.js");
+              return { Component: SourceBrowserPage, loader };
+            },
+          },
+        ],
       },
       // Catch-all: renders inside AppShell's Outlet (not a sibling route) so an unmatched path
       // still keeps the header/nav chrome instead of a bare full-page swap.

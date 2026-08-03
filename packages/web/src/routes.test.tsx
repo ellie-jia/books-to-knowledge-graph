@@ -48,9 +48,36 @@ describe("routes", () => {
     expect(await screen.findByTestId("page-collection-list")).toBeTruthy();
   });
 
-  it("routes the canvas through the unified explore page (still Placeholder, no loader)", () => {
-    renderAt("/collections/fixture-collection--f00001/explore/knowledge-canvas?preset=full-graph");
-    expect(screen.getByTestId("page-explore")).toBeTruthy();
+  it("routes the canvas through the unified explore page (still Placeholder, no loader of its own)", async () => {
+    const routeKey = "fixture-collection--f00001";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === "/data/index.json") {
+          return okResponse({
+            schemaVersion: 1,
+            collections: [
+              {
+                collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+                routeKey,
+                name: "Fixture",
+                description: "d",
+                books: [{ bookKey: "alpha", title: "Alpha" }, { bookKey: "beta", title: "Beta" }],
+                bookCount: 2,
+                presentationCount: 1,
+                crossBookEdgeCount: 1,
+                hasSkill: false,
+              },
+            ],
+          });
+        }
+        return notFoundResponse();
+      }),
+    );
+    renderAt(`/collections/${routeKey}/explore/knowledge-canvas?preset=full-graph`);
+    expect(await screen.findByTestId("page-explore")).toBeTruthy();
+    // The workspace nav (parent layout) still renders around the Placeholder.
+    expect(screen.getByRole("link", { name: "书间关联" })).toBeTruthy();
   });
 
   it("renders RouteErrorPage inside the AppShell chrome when a loader gets a 404", async () => {
@@ -71,7 +98,16 @@ describe("routes", () => {
   });
 
   it("exposes every spec route", () => {
-    const paths = routes.flatMap((route) => route.children?.map((child) => child.path) ?? []);
+    const topLevel = routes[0]!.children ?? [];
+    const workspace = topLevel.find((route) => route.path === "collections/:routeKey");
+    const workspacePaths = (workspace?.children ?? [])
+      .map((route) => route.path)
+      .filter((path): path is string => path !== undefined)
+      .map((path) => `collections/:routeKey/${path}`);
+    const paths = [
+      ...topLevel.map((route) => route.path).filter((path): path is string => path !== undefined),
+      ...workspacePaths,
+    ];
     expect(paths).toEqual(
       expect.arrayContaining([
         "collections",
@@ -84,6 +120,12 @@ describe("routes", () => {
         "collections/:routeKey/sources",
       ]),
     );
+  });
+
+  it("nests the workspace's overview index route under collections/:routeKey", () => {
+    const topLevel = routes[0]!.children ?? [];
+    const workspace = topLevel.find((route) => route.path === "collections/:routeKey");
+    expect(workspace?.children?.some((route) => route.index === true)).toBe(true);
   });
 });
 

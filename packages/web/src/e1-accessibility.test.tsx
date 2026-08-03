@@ -153,6 +153,7 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
       vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string) => {
+          if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(false));
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
@@ -163,7 +164,9 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
         }),
       );
       renderApp(`/collections/${MULTI_ROUTE_KEY}`);
-      await screen.findByText("无障碍审计多书样例");
+      // The name now also appears in the workspace nav's own title (Task 6); scope to the page's
+      // h1 to keep asserting "the overview page itself rendered", not just any occurrence.
+      await screen.findByRole("heading", { level: 1, name: "无障碍审计多书样例" });
       await expectNoAxeViolations();
     });
 
@@ -171,6 +174,7 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
       vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string) => {
+          if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(true));
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
@@ -294,6 +298,7 @@ const CHAPTER_01_SOLO = {
 };
 
 function soloRouter(url: string): FakeResponse {
+  if (url === "/data/index.json") return okResponse(DIST_INDEX_SOLO);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/collection.json`) return okResponse(COLLECTION_SOLO);
   if (url === `/data/books/${SOLO_BOOK}.json`) return okResponse(BOOK_SOLO);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/nodes.json`) return okResponse([NODE_SOLO]);
@@ -355,11 +360,8 @@ describe("E1 keyboard journey — skip link → Collection → book → node →
     const user = userEvent.setup();
     // CollectionListPage's single-book card links straight to the book map (Task 6), but
     // BookMapPage's own loader still fetches collection.json to validate bookKey membership —
-    // so every soloRouter path, including that one, must stay live for this whole journey.
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) => (url === "/data/index.json" ? okResponse(DIST_INDEX_SOLO) : soloRouter(url))),
-    );
+    // so every soloRouter path, including /data/index.json, must stay live for this whole journey.
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => soloRouter(url)));
     const router = renderApp("/collections");
 
     // 1) Skip link is the very first Tab stop.

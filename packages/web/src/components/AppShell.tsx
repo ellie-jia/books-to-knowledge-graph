@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useNavigation } from "react-router-dom";
+import { LanguageSwitcher } from "./LanguageSwitcher.js";
 
 /**
  * 共享的 header/nav/main 外壳。跳转导航链接是整页第一个可聚焦元素；标题层级从每个
@@ -21,6 +22,7 @@ export function AppShell() {
         <Link to="/collections" className="app-name">
           {t("common:appName")}
         </Link>
+        <LanguageSwitcher />
       </header>
       <nav className="app-nav" aria-label={t("navigation:primaryNavigation")}>
         <Link to="/collections">{t("navigation:page.collectionList")}</Link>

@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
+import { resolveInitialLocale } from "./locale-preference.js";
 
 import zhCommon from "./locales/zh-CN/common.json";
 import zhNavigation from "./locales/zh-CN/navigation.json";
@@ -47,7 +48,7 @@ export function missingKeys(): string[] {
  */
 export const i18nReady = i18next.use(initReactI18next).init({
   resources,
-  lng: "zh-CN",
+  lng: resolveInitialLocale(LOCALES),
   fallbackLng: "zh-CN",
   ns: [...NAMESPACES],
   defaultNS: "common",
@@ -55,5 +56,16 @@ export const i18nReady = i18next.use(initReactI18next).init({
   // 资源内联，无需异步加载；显式声明避免 Suspense 介入渲染时序
   react: { useSuspense: false },
 });
+
+// 初次加载和 LanguageSwitcher 的 changeLanguage() 共用同一处同步，`<html lang>` 不会只在
+// 用户手动切换后才更新（规格 §5.4）。
+if (typeof document !== "undefined") {
+  i18next.on("languageChanged", (language) => {
+    document.documentElement.lang = language;
+  });
+  void i18nReady.then(() => {
+    document.documentElement.lang = i18next.language;
+  });
+}
 
 export default i18next;

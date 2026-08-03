@@ -9,5 +9,9 @@
     "explore": "探索",
     "skill": "Collection Skill",
     "sources": "来源"
+  },
+  "workspace": {
+    "label": "Collection 导航",
+    "booksHeading": "书籍"
   }
 }

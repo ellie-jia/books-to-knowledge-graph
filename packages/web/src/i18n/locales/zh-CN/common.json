@@ -85,5 +85,12 @@
     "referencedByCount_other": "被 {{count}} 个核心知识点引用",
     "viewReferencingNode": "查看引用它的知识点",
     "viewReferencingNodeOrdinal": "第 {{index}} 个"
+  },
+  "languageSwitcher": {
+    "label": "语言",
+    "options": {
+      "zh-CN": "简体中文",
+      "en-US": "English"
+    }
   }
 }
