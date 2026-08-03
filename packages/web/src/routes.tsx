@@ -17,9 +17,10 @@ function RouteHydrateFallback() {
 /**
  * 路由表对应规格 §4.3。`collections/:routeKey` 是一个 pathless 之外的布局路由
  * （CollectionWorkspaceLayout），承载概览、书籍、连接、探索、Skill、来源共用的工作区导航；
- * 子路由用相对路径挂在它下面。graph/connections/explore/skill 仍是 Placeholder（E2 后续
- * Task 会逐个换成真实页面），避免本阶段 bundle 或行为扩张。每条路由自带 errorElement，
- * 错误只替换其父级 Outlet 的内容，不会连更上层的 chrome 一起消失。
+ * 子路由用相对路径挂在它下面。connections/skill 仍是 Placeholder（E2 后续 Task 会逐个换成
+ * 真实页面），避免本阶段 bundle 或行为扩张。graph/explore 已接入 GraphAliasPage/ExplorePage
+ * （Task 10）。每条路由自带 errorElement，错误只替换其父级 Outlet 的内容，不会连更上层的
+ * chrome 一起消失。
  */
 export const routes: RouteObject[] = [
   {
@@ -64,9 +65,25 @@ export const routes: RouteObject[] = [
               return { Component: BookMapPage, loader };
             },
           },
-          { path: "graph", element: <Placeholder testId="page-graph" /> },
+          {
+            path: "graph",
+            errorElement: <RouteErrorPage />,
+            HydrateFallback: RouteHydrateFallback,
+            lazy: async () => {
+              const { GraphAliasPage, loader } = await import("./pages/GraphAliasPage.js");
+              return { Component: GraphAliasPage, loader };
+            },
+          },
           { path: "connections", element: <Placeholder testId="page-connections" /> },
-          { path: "explore/:viewKey", element: <Placeholder testId="page-explore" /> },
+          {
+            path: "explore/:viewKey",
+            errorElement: <RouteErrorPage />,
+            HydrateFallback: RouteHydrateFallback,
+            lazy: async () => {
+              const { ExplorePage, loader } = await import("./pages/ExplorePage.js");
+              return { Component: ExplorePage, loader };
+            },
+          },
           { path: "skill", element: <Placeholder testId="page-skill" /> },
           {
             path: "sources",

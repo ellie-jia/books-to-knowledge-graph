@@ -117,5 +117,10 @@
     "supportHeading": "Supports synthesis",
     "legendHeading": "Legend",
     "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text."
+  },
+  "explore": {
+    "quickViewsLabel": "Quick views",
+    "moreViewsLabel": "More views",
+    "moreViewsPlaceholder": "Choose another view"
   }
 }

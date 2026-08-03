@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import type { Collection } from "@bkg/schema/src/runtime.js";
+import { graphAliasTarget, singleBookRedirectTarget } from "./explore-routing.js";
+
+function collection(overrides: Partial<Collection> = {}): Collection {
+  return {
+    id: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+    name: "谈判策略",
+    description: "d",
+    slug: "negotiation-strategy",
+    routeKey: "negotiation-strategy--a13f2c",
+    contentLocale: "zh-CN",
+    skillName: "negotiation-strategy",
+    skillBrowsePath: "dist/skills/negotiation-strategy--a13f2c",
+    bookKeys: ["advantage", "harvard"],
+    defaultCanvasPresetKey: "full-graph",
+    sourceMaintenanceStatus: null,
+    schemaVersion: 1,
+    ...overrides,
+  };
+}
+
+describe("singleBookRedirectTarget", () => {
+  it("returns null for a multi-book collection", () => {
+    expect(singleBookRedirectTarget(collection())).toBeNull();
+  });
+
+  it("targets the lone book's graph view for a single-book collection", () => {
+    expect(singleBookRedirectTarget(collection({ bookKeys: ["advantage"] }))).toBe(
+      "/collections/negotiation-strategy--a13f2c/books/advantage?view=graph",
+    );
+  });
+
+  it("encodes routeKey and bookKey segments", () => {
+    expect(
+      singleBookRedirectTarget(
+        collection({ routeKey: "a b--a13f2c", bookKeys: ["book one"] }),
+      ),
+    ).toBe("/collections/a%20b--a13f2c/books/book%20one?view=graph");
+  });
+});
+
+describe("graphAliasTarget", () => {
+  it("always points at the full-graph preset, regardless of defaultCanvasPresetKey", () => {
+    expect(graphAliasTarget("negotiation-strategy--a13f2c")).toBe(
+      "/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=full-graph",
+    );
+  });
+
+  it("encodes the routeKey segment", () => {
+    expect(graphAliasTarget("a b--a13f2c")).toBe(
+      "/collections/a%20b--a13f2c/explore/knowledge-canvas?preset=full-graph",
+    );
+  });
+});

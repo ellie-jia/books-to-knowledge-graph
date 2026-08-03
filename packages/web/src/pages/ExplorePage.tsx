@@ -1,0 +1,257 @@
+import type { BookRuntime, KnowledgeEdge, KnowledgeNode, SourceSpan } from "@bkg/schema";
+import type { KnowledgePresentation } from "@bkg/schema/src/canvas-runtime.js";
+import type { MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js";
+import type { Collection } from "@bkg/schema/src/runtime.js";
+import type { ViewIndex } from "@bkg/schema/src/view-index.js";
+import { useEffect, useMemo, useRef } from "react";
+import { Navigate, type LoaderFunctionArgs, useLoaderData, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ViewPicker } from "../components/ViewPicker.js";
+import { NodeDetails } from "../components/NodeDetails.js";
+import { buildRelations } from "../components/node-details-model.js";
+import { validateExplorationDataset, validateMethodChainContract } from "../data/exploration-contracts.js";
+import {
+  loadBook,
+  loadCollection,
+  loadEdges,
+  loadKnowledgePresentation,
+  loadMethodChain,
+  loadNodes,
+  loadSources,
+  loadViewIndex,
+} from "../data/runtime-data.js";
+import { graphAliasTarget, singleBookRedirectTarget } from "../explore/explore-routing.js";
+import { KnowledgeCanvas } from "../explore/KnowledgeCanvas.js";
+import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
+import { useMediaQuery } from "../hooks/use-media-query.js";
+
+type ExploreDataset = {
+  readonly routeKey: string;
+  readonly collection: Collection;
+  readonly books: readonly BookRuntime[];
+  readonly nodes: readonly KnowledgeNode[];
+  readonly edges: readonly KnowledgeEdge[];
+  readonly sources: readonly SourceSpan[];
+  readonly viewIndex: ViewIndex;
+  readonly knowledgePresentation: KnowledgePresentation;
+  /** Non-null exactly when the requested viewKey resolved to a real MethodChain entry. */
+  readonly chain: MethodChainRuntime | null;
+};
+
+export type ExplorePageLoaderData = { readonly kind: "redirect"; readonly targetPath: string } | ({ readonly kind: "dataset" } & ExploreDataset);
+
+/**
+ * 统一探索页（规格 §4.3/§6.6）。单书 Collection 没有第二套探索入口，任何 `/explore/*` 深链
+ * 都 replace 到这本书自己的 Book Map 图形视图；完全不认识的 viewKey 同样 replace 到
+ * `/graph` 别名的固定目标。数据集用 Task 4 的跨文件校验器整体验证一次——Canvas 分支复用
+ * 已加载的 knowledge-canvas.json，MethodChain 分支按 viewKey 单独取它自己的 JSON 并单独
+ * 校验——任何坏引用都在这里失败，组件永远不会收到部分损坏的数据。
+ */
+export async function loader({ params, request }: LoaderFunctionArgs): Promise<ExplorePageLoaderData> {
+  const routeKey = params.routeKey!;
+  const viewKey = params.viewKey!;
+  const signal = request.signal;
+
+  const collection = await loadCollection(routeKey, signal);
+  const singleBookTarget = singleBookRedirectTarget(collection);
+  if (singleBookTarget) return { kind: "redirect", targetPath: singleBookTarget };
+
+  const [books, nodes, edges, sources, knowledgePresentation, viewIndex] = await Promise.all([
+    Promise.all(collection.bookKeys.map((bookKey) => loadBook(bookKey, signal))),
+    loadNodes(routeKey, signal),
+    loadEdges(routeKey, signal),
+    loadSources(routeKey, signal),
+    loadKnowledgePresentation(routeKey, signal),
+    loadViewIndex(routeKey, signal),
+  ]);
+
+  validateExplorationDataset({ collection, books, nodes, edges, sources, knowledgePresentation, viewIndex });
+
+  const base = { routeKey, collection, books, nodes, edges, sources, viewIndex, knowledgePresentation } as const;
+
+  if (viewKey === "knowledge-canvas") {
+    return { kind: "dataset", ...base, chain: null };
+  }
+
+  const entry = viewIndex.entries.find((candidate) => candidate.type === "method-chain" && candidate.viewKey === viewKey);
+  if (!entry) return { kind: "redirect", targetPath: graphAliasTarget(routeKey) };
+
+  const chain = await loadMethodChain(routeKey, viewKey, signal);
+  validateMethodChainContract(chain, { nodes, edges });
+
+  return { kind: "dataset", ...base, chain };
+}
+
+/** Task 11 replaces this with the real MethodChainView; the loader-level validation is already final. */
+function MethodChainPreview({
+  chain,
+  nodeById,
+  onOpenNode,
+}: {
+  chain: MethodChainRuntime;
+  nodeById: ReadonlyMap<string, KnowledgeNode>;
+  onOpenNode: (nodeId: string) => void;
+}) {
+  return (
+    <section className="method-chain-preview" data-testid="method-chain-preview">
+      <h2>{chain.title}</h2>
+      <p>{chain.goal}</p>
+      <ol>
+        {chain.steps.map((step) => (
+          <li key={step.nodeId}>
+            <button type="button" onClick={() => onOpenNode(step.nodeId)}>
+              {nodeById.get(step.nodeId)?.title ?? step.nodeId}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export function ExplorePage() {
+  const data = useLoaderData() as ExplorePageLoaderData;
+  const { routeKey, viewKey } = useParams<{ routeKey: string; viewKey: string }>();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);
+
+  const isCanvasView = data.kind === "dataset" && data.chain === null;
+  const requestedPresetKey = searchParams.get("preset");
+
+  const canvasEntryExists = useMemo(() => {
+    if (data.kind !== "dataset" || !isCanvasView) return false;
+    return data.viewIndex.entries.some((entry) => entry.type === "canvas" && entry.presetKey === requestedPresetKey);
+  }, [data, isCanvasView, requestedPresetKey]);
+  const isInvalidPreset = isCanvasView && !canvasEntryExists;
+
+  useEffect(() => {
+    if (data.kind !== "dataset" || !isInvalidPreset) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("preset", data.collection.defaultCanvasPresetKey);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [data, isInvalidPreset, setSearchParams]);
+
+  const nodeById = useMemo(
+    () => (data.kind === "dataset" ? new Map(data.nodes.map((node) => [node.id, node])) : new Map<string, KnowledgeNode>()),
+    [data],
+  );
+  const bookByKey = useMemo(
+    () => (data.kind === "dataset" ? new Map(data.books.map((book) => [book.key, book])) : new Map<string, BookRuntime>()),
+    [data],
+  );
+  const sourceBySpanKey = useMemo(
+    () => (data.kind === "dataset" ? new Map(data.sources.map((source) => [source.key, source])) : new Map<string, SourceSpan>()),
+    [data],
+  );
+
+  const requestedNodeId = searchParams.get("node");
+  const openNode = requestedNodeId !== null ? nodeById.get(requestedNodeId) : undefined;
+  const isInvalidNode = requestedNodeId !== null && openNode === undefined;
+
+  useEffect(() => {
+    if (!isInvalidNode) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("node");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [isInvalidNode, setSearchParams]);
+
+  function handleOpenNode(nodeId: string): void {
+    // Keep the first external trigger for the whole Drawer session. Relation buttons inside an
+    // already-open NodeDetails replace its content and then unmount, so they are never a valid
+    // final focus-restoration target.
+    if (requestedNodeId === null) {
+      nodeDetailsTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("node", nodeId);
+        return next;
+      },
+      { replace: false },
+    );
+  }
+
+  function handleCloseNode(): void {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("node");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function handleSelectCanvasPreset(presetKey: string): void {
+    const next = new URLSearchParams(searchParams);
+    next.set("preset", presetKey);
+    navigate({ pathname: `/collections/${encodeURIComponent(routeKey!)}/explore/knowledge-canvas`, search: `?${next.toString()}` });
+  }
+
+  function handleSelectMethodChain(nextViewKey: string): void {
+    const next = new URLSearchParams(searchParams);
+    next.delete("preset");
+    const search = next.toString();
+    navigate({
+      pathname: `/collections/${encodeURIComponent(routeKey!)}/explore/${encodeURIComponent(nextViewKey)}`,
+      search: search ? `?${search}` : "",
+    });
+  }
+
+  if (data.kind === "redirect") return <Navigate to={data.targetPath} replace />;
+
+  const effectivePresetKey = isInvalidPreset ? data.collection.defaultCanvasPresetKey : requestedPresetKey;
+  const activePreset = isCanvasView
+    ? data.knowledgePresentation.presets.find((preset) => preset.key === effectivePresetKey)
+    : undefined;
+
+  return (
+    <div data-testid="page-explore">
+      <ViewPicker
+        entries={data.viewIndex.entries}
+        activeViewKey={viewKey!}
+        activePresetKey={isCanvasView ? (effectivePresetKey ?? null) : null}
+        onSelectCanvas={handleSelectCanvasPreset}
+        onSelectMethodChain={handleSelectMethodChain}
+      />
+
+      {isCanvasView && activePreset ? (
+        isDesktop ? (
+          <KnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
+        ) : (
+          <MobileKnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
+        )
+      ) : data.chain ? (
+        <MethodChainPreview chain={data.chain} nodeById={nodeById} onOpenNode={handleOpenNode} />
+      ) : null}
+
+      {openNode ? (
+        <NodeDetails
+          node={openNode}
+          bookTitle={openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.title ?? null)}
+          relations={buildRelations(openNode, data.edges, nodeById, "unified-canvas", null)}
+          sources={openNode.sourceKeys.map((sourceKey) => sourceBySpanKey.get(sourceKey)!)}
+          localSourceFingerprint={
+            openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.localSourceFingerprint ?? null)
+          }
+          routeKey={routeKey!}
+          onClose={handleCloseNode}
+          onOpenNode={handleOpenNode}
+          restoreFocusTo={nodeDetailsTriggerRef.current}
+        />
+      ) : null}
+    </div>
+  );
+}
