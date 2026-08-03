@@ -421,6 +421,12 @@ routeKey: negotiation-playbook--a13f2c
 Canvas 统一使用 `/explore/knowledge-canvas?preset=<presetKey>`。`viewKey` 只决定使用
 `canvas` 或 `method-chain` 渲染模式。
 
+单书 Collection 不建立第二套 Collection 探索入口：工作区隐藏“连接”和“探索”；直接访问其
+`/graph` 或 `/explore/*` 深链时使用 history replace 规范化到
+`/books/<bookKey>?view=graph`。多书 Collection 的 `/graph` 才 replace 到
+`/explore/knowledge-canvas?preset=full-graph`。replace 必须使用路由框架的 replace-state
+语义，不能用普通 302 redirect 冒充。
+
 ### 4.4 页面跳转结构
 
 打开网页默认进入 Collection 列表。因为 Demo 后会继续增加金融类 Collection，不自动跳过列表页。
@@ -1030,6 +1036,9 @@ P0-E1 按主题渲染响应式卡片区：
 
 - 点击章节，筛选并重组为与该章来源有关的主题分组卡片；
 - 点击知识项，打开右侧详情；
+- P0-E2 在没有 `chapter` 参数时提供“主题卡片 / 图形结构”切换，默认主题卡片；图形结构写入
+  `?view=graph`，只渲染 `BookRuntime.canvas` 与显式 `internalEdgeIds`；存在 `chapter` 时固定为
+  主题卡片并移除 `view=graph`，不把来源章节关联伪装成图布局；
 - P0-E1 不显示尚无 Canvas 预设或方法链承接的书间关联入口，也不渲染禁用的假入口；
 - P0-E2 可以标记哪些核心知识点已参与书间关联，并从有效入口进入对应探索页。
 
@@ -1299,6 +1308,20 @@ dimNonFocus: true
 
 `positions`、`fitNodeIds` 和 `fitPadding` 只存在于 Compiler 输出，不由 Agent 编写。运行时
 不保存固定 `defaultViewport`；客户端根据容器尺寸对 `fitNodeIds` 调用 `fitView`。
+`fitPadding` 的数值单位固定为 CSS px；例如 runtime 的 `48` 必须作为 React Flow 的
+`"48px"` 传入，不能直接传 legacy numeric padding `48`。
+
+Compiler 与 Web 从 browser-safe 的 `@bkg/schema/src/canvas-layout-metrics.ts` 共用唯一布局指标：
+
+```ts
+CANVAS_NODE_SIZE_PX = { width: 260, height: 96 }
+CANVAS_CENTER_NODE_SIZE_PX = { width: 40, height: 40 }
+CANVAS_FIT_PADDING_PX = 48
+```
+
+ELK 输入、layout fingerprint、Web 节点 DOM 和 group bounds 都使用这些常量，不复制数字。
+Canvas 节点固定为 260×96 CSS px：标题单行省略，概要最多两行，metadata 保持一行，内容不得
+撑大节点。这里约束的是图形 CanvasNode；E1 主题卡仍按响应式内容高度展示。
 
 编译布局必须使用固定节点尺寸、稳定节点排序、固定 ELK 版本和固定配置。切换预设时，前端在
 两组已知坐标之间执行位置过渡；节点 ID、书籍颜色和来源保持不变。动画支持
@@ -1567,25 +1590,25 @@ phases:
     nodeKeys:
       - advantage/diagnose-stalemate
       - harvard/identify-interests
-    collapsedByDefault: false
   - key: response
     title: 形成应对方案
     nodeKeys:
       - harvard/reframe-dispute
       - harvard/create-options
-    collapsedByDefault: false
 ```
 
 - `goal` 决定该方法链解决的具体任务；
 - `steps` 保存主链节点及其布局角色；
 - `transitions` 显式引用步骤之间已经建立的知识边；
 - `branches` 保存分支条件、起点、节点顺序和知识边；
-- `phases` 是复杂链路的可选分组，控制阶段名称和默认展开状态；
+- `phases` 是复杂链路的可选分组；P0 只显示阶段名称并始终展开，不提供折叠状态；
+- `branches` 在 P0 默认折叠并可由用户展开；branch disclosure 不等于阶段折叠；
 - MethodChain 属于 Collection 级文件，所有 node 和 edge 引用必须使用 scoped ref；
 - 节点正文、概要和来源仍从 `nodes.json`、`sources.json` 读取；
 - 步骤之间的书内关系和跨书关系从 `edges.json` 读取；
 - Compiler 校验节点、边和来源是否存在，并编译为 `views/<viewKey>.json`；
-- React Flow 只渲染编译后的节点、顺序和分支，不在浏览器中重新识别或生成链路。
+- 独立 MethodChainView 只渲染编译后的节点、顺序和分支，不调用 React Flow，也不在浏览器中
+  重新识别或生成链路。
 
 ## 6.6.3 Canvas 预设：分层
 
@@ -1987,7 +2010,7 @@ dist/data/collections/<routeKey>/
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ Collection Skill：谈判策略                         生成于 2026-07-27        │
+│ Collection Skill：谈判策略                                                │
 ├──────────────────────┬──────────────────────────────────────────────────────┤
 │ Skill 文件           │ SKILL.md                                             │
 │                      │                                                      │
@@ -2027,12 +2050,17 @@ dist/skills/<collectionSlug>--<shortId>/
 └── references/
 ```
 
-- 文件树由前端构建时扫描 Skill manifest 生成；
+页面不显示生成日期。portable `CollectionSkillManifest` 没有时间字段，本地
+`build-report.generatedAt` 不进入 `dist/`，Web 不得读取它或用当前 wall-clock 虚构日期。
+
+- 文件树只由已校验的 `CollectionSkillManifest.files` 生成；Compiler 从实际 Skill 输出建立该排序
+  白名单，前端不做目录探测、不猜文件名，也不请求清单外路径；
 - 当前文件内容直接读取 Markdown 或 JSON，不从 UI 数据中复制一份；
 - `SKILL.md`、supporting files、book perspectives 和 modules 由 Compiler 从同一份策展数据生成；
 - `references/` 来自已解析 Book Package 中实际被 Skill 引用的限长片段和锚点索引，不复制
   完整章节；
-- Markdown 内部文件链接在当前 Skill 浏览页中切换对应文件；
+- Markdown 内部文件链接只有解析到 `CollectionSkillManifest.files` 内的安全相对路径时，才在当前
+  Skill 浏览页中切换文件；raw HTML、外部 URL、绝对路径、`..` 越界和清单外目标不可执行；
 - UI 只读取文件，不调用 LLM。
 
 ## 6.10 来源浏览页
@@ -2593,6 +2621,9 @@ clusters；Compiler 检查字段非空、长度和引用合法，增量语义由
 }
 ```
 
+KnowledgePresentation 的 `fitPadding` 沿用 §6.4 的 CSS px 合同；Web 必须从共享 layout metrics
+取得节点尺寸，并把数值 padding 转为带 `px` 的 React Flow 参数。
+
 #### CollectionSkillManifest
 
 ```json
@@ -2603,6 +2634,18 @@ clusters；Compiler 检查字段非空、长度和引用合法，增量语义由
   "sourceBookKeys": ["advantage", "harvard"],
   "skillBrowsePath": "dist/skills/negotiation-strategy--a13f2c",
   "entryFile": "SKILL.md",
+  "files": [
+    {"path": "SKILL.md", "mediaType": "text/markdown"},
+    {"path": "books/advantage.md", "mediaType": "text/markdown"},
+    {"path": "books/harvard.md", "mediaType": "text/markdown"},
+    {"path": "cheatsheet.md", "mediaType": "text/markdown"},
+    {"path": "glossary.md", "mediaType": "text/markdown"},
+    {"path": "knowledge-map.md", "mediaType": "text/markdown"},
+    {"path": "modules/breaking-deadlock.md", "mediaType": "text/markdown"},
+    {"path": "patterns.md", "mediaType": "text/markdown"},
+    {"path": "references/README.md", "mediaType": "text/markdown"},
+    {"path": "references/index.json", "mediaType": "application/json"}
+  ],
   "moduleKeys": [
     "breaking-deadlock",
     "hidden-information",
@@ -4722,7 +4765,8 @@ Licensed under the MIT License
 33. Compiler 在 Node.js 中使用固定 ELK 版本为每个 Canvas 预设生成全量确定性坐标，客户端
     只执行位置过渡和 `fitView`；
 34. 画布中的书籍、内容来源和关系类型控件统一称为“聚焦”，V1 只淡化而不移除节点或边；
-35. 阶段折叠、局部动态展开、阶段摘要和聚合边属于 P1；
+35. MethodChain 的 phase 分组可在 P0 显示但始终展开，branch 可默认折叠；phase 阶段折叠、
+    局部动态展开、阶段摘要和聚合边属于 P1；
 36. KnowledgeNode provenance 仅允许 `author_explicit`、`author_implied` 和 `ai_synthesis`，
     KnowledgeEdge provenance 仅允许 `author_explicit` 和 `agent_curated`；
 37. 所有节点概要均为 AI 生成的压缩表达；知识判断来源由 provenance 表达，标题来源由
