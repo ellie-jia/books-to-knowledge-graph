@@ -582,7 +582,8 @@ provenance 标签区的 AI 标记表示节点是跨来源综合
 
 - 左侧导航折叠为顶部 Collection 菜单；
 - 右侧详情改为底部全屏 sheet；
-- 图谱优先退化为书籍轨道和连接卡，不强行缩小完整画布；
+- 图谱优先退化为书籍轨道和连接卡，不强行缩小完整画布；KnowledgeCanvas 的移动阅读顺序、
+  画布初始化限制见 §6.4「移动呈现」，MethodChainView 见 §6.6.2「移动呈现」；
 - 同一时间只展示一个主要比较维度；
 - 原文上下文保持单列阅读。
 
@@ -611,12 +612,19 @@ provenance 标签区的 AI 标记表示节点是跨来源综合
 语言选择器位于全局顶部导航。语言优先级为：
 
 ```text
-用户上次选择
-→ 浏览器语言
+localStorage["bkg.locale"]（用户上次选择）
+→ navigator.languages 中第一个受支持语言
 → zh-CN
 ```
 
-用户选择保存在浏览器本地存储，不写入 Collection 数据。路由不包含 locale。
+- 用户选择写入浏览器 `localStorage` 键 `bkg.locale`，不写入 Collection 数据，路由不包含
+  locale；
+- `navigator.languages` 按顺序匹配 `zh-CN`/`en-US`，取第一个受支持的语言标签作为浏览器回退；
+  都不受支持时使用 `zh-CN`；
+- 无 `window`（服务端渲染或测试环境）时直接使用 `zh-CN`，不访问 `localStorage` 或
+  `navigator`；
+- `localStorage` 读取异常（禁用存储、隐私模式抛出异常等）按“无有效用户选择”处理，继续走
+  浏览器语言判断，不中断页面渲染。
 
 所有用户可见的固定文案必须使用 translation key，包括：
 
@@ -883,6 +891,17 @@ dist/data/collections/<routeKey>/
 - 主题覆盖只用于概览索引，不生成独立 Canvas 预设或 KnowledgeNode；
 - 推荐连接卡来自 `connections.yaml` 和 `views/overview.yaml`；
 - 连接类型、说明、参与书籍和节点数量由 Compiler 从 `edges.json` 聚合；
+- 每条连接的 `title` 原样投影自 `connections.yaml` 对应条目，不由 Compiler 或 Web 重新生成
+  或截断；
+- 每条连接携带 nullable `target`：存在已校验的 `recommendedPresetKey` 时指向对应 Canvas
+  预设或 MethodChain；`recommendedPresetKey` 缺失或指向已失效的预设/链路时 `target` 为
+  `null`；
+- 卡片按钮只在 `target` 非空时可点击并跳转到 Compiler 提供的探索 URL；`target` 为空时卡片
+  仍显示关系类型、参与书籍和 explanation，但不渲染伪链接或看似可点击的禁用态按钮；
+- 概览推荐卡与连接目录卡（§6.5）对同一条连接使用同一个 Compiler `target`，不各自重新判断
+  跳转目的地；
+- 卡片展示的“N 个核心知识点”只统计该连接自身 `edgeId` 的两个端点，不借用推荐 Canvas 预设的
+  `focusNodeIds` 扩大关系涉及的节点范围；
 - 页面内容在 Agent 编译阶段生成，网页只做静态渲染。
 
 ### 交互
@@ -1039,6 +1058,8 @@ P0-E1 按主题渲染响应式卡片区：
 - P0-E2 在没有 `chapter` 参数时提供“主题卡片 / 图形结构”切换，默认主题卡片；图形结构写入
   `?view=graph`，只渲染 `BookRuntime.canvas` 与显式 `internalEdgeIds`；存在 `chapter` 时固定为
   主题卡片并移除 `view=graph`，不把来源章节关联伪装成图布局；
+- 一本书没有任何 `internalEdgeIds` 时，图形结构仍完整显示该书全部节点，关系区显示诚实空态
+  “暂无显式书内关系”，不补线、不借助节点顺序或主题分组伪造连接；
 - P0-E1 不显示尚无 Canvas 预设或方法链承接的书间关联入口，也不渲染禁用的假入口；
 - P0-E2 可以标记哪些核心知识点已参与书间关联，并从有效入口进入对应探索页。
 
@@ -1148,6 +1169,57 @@ advantage/build-peripheral-agreement → harvard/identify-interests：跨书关�
 
 V1 为谈判 Demo 的全部节点和边生成坐标并保持在 React Flow 数据中。聚焦只改变视觉权重，不
 删除节点或边，因此任何聚焦组合都不会产生孤儿边。
+
+### 移动呈现
+
+`< 48rem` 不挂载桌面 React Flow 画布实例，也不对完整图执行整体缩放去容纳全部节点。移动
+KnowledgeCanvas 退化为纵向阅读流，阅读顺序固定为：
+
+```text
+┌────────────────────────────┐
+│ 如何打破谈判僵局？          │ ← 视图说明（标题/目标/问题）
+│ 视图：[共答聚焦 ▾]          │ ← view picker
+├────────────────────────────┤
+│ 聚焦书籍 [全部][●1][●2]    │ ← 焦点控制：书籍
+│ 聚焦内容 [全部][作者观点]…  │ ← 焦点控制：内容来源
+│ 聚焦关系 [全部][书内][跨书] │ ← 焦点控制：关系
+├────────────────────────────┤
+│ ● 1 优势谈判                │ ← 书籍/语义轨道（按 groups.order）
+│ ┌────────────────────────┐ │
+│ │ 1·判断 识别谈判僵局      │ │ ← 该轨道全部知识卡
+│ └────────────────────────┘ │
+│ ● 2 哈佛谈判课              │
+│ ┌────────────────────────┐ │
+│ │ 2·方法 区分立场与利益    │ │
+│ └────────────────────────┘ │
+├────────────────────────────┤
+│ 关系                        │ ← layoutEdgeIds 显式关系卡
+│ ┌────────────────────────┐ │
+│ │ 互补搭配                │ │
+│ │ 识别谈判僵局 ↔ 区分立场  │ │
+│ └────────────────────────┘ │
+├────────────────────────────┤
+│ 支持综合                    │ ← common-question 专属 support card
+│ ┌────────────────────────┐ │
+│ │ 综合建议：先恢复推进…    │ │
+│ └────────────────────────┘ │
+└────────────────────────────┘
+                                 ↓ 点击知识卡
+                        节点 bottom sheet（§6.7 移动呈现）
+```
+
+- 移动端不初始化桌面 `.react-flow` 画布实例，不提供画布横向拖动手势，也不通过整体缩放把
+  完整图塞进屏幕；知识结构完全通过上述纵向轨道和关系卡表达；
+- 书籍/语义轨道按 runtime `groups.order` 排列，轨道标题使用该组 `title`；同一轨道下按该组
+  节点原始顺序列出该组全部知识卡；非聚焦项排在核心项之后并降低视觉权重，但不得删除；
+- 关系区只渲染当前预设 `layoutEdgeIds` 中的显式关系，不得从轨道顺序、空间关系或语义相似度
+  推断连接；
+- `common-question` 预设额外渲染独立“支持综合”卡片区，来自 `supportLinks` 的中性汇聚投影，
+  不进入关系类型筛选，也不作为语义关系文案出现在 NodeDetails 或关系列表中；
+- 上述轨道、关系卡和 support card 在 320 CSS px 视口宽度下不得产生横向滚动；卡片内容换行
+  展示，不得横向压缩或截断书名/标题；
+- 点击知识卡打开节点 bottom sheet（§6.7），一次只允许一层覆盖：目录层（例如方法链跳转前的
+  连接目录筛选层）与节点详情不能同时展开，触发打开节点详情时先关闭目录层。
 
 ### 画布预设
 
@@ -1268,6 +1340,27 @@ Compiler 生成的综合分组并使用 `below-convergence`；其他未参与回
 - 连接目录等真正移除列表项的页面仍然可以使用“筛选”。
 
 V1 不实现会移除节点的筛选、书籍勾选、阶段折叠或聚合边。
+
+### URL 与历史记录
+
+预设切换、节点开关和 `/graph` 别名遵循统一的浏览器历史合同：
+
+- 切换到另一个合法 Canvas 预设使用 push 语义（不带 `replace`），使浏览器 Back 能够恢复
+  上一个预设；
+- 当前预设在 URL 中缺失或指向不存在的 preset 时，使用 `replace()` 规范化为
+  `defaultCanvasPresetKey`，不产生可回退的历史记录；
+- 打开节点详情写入 `?node=<nodeId>` 使用 push；关闭详情（关闭按钮、Escape、点击背景）从
+  URL 移除 `node` 使用 `replace()`；因此 Back 会跳过“已关闭的节点”，恢复到打开节点之前的
+  预设或页面状态，不会重新弹出刚关闭的详情；
+- 无效的 `preset`、`node` 或 `viewKey`（不存在、格式非法、指向未通过校验的预设）一律在
+  loader 或 effect 边界 `replace()` 清除或规范化，不渲染部分损坏的画布；
+- `/collections/<routeKey>/graph` 固定 `replace()` 到
+  `/explore/knowledge-canvas?preset=full-graph`，即使 `defaultCanvasPresetKey` 指向其他
+  合法预设，也不借用它作为别名目标；
+- 单书 Collection 访问 `/graph` 或任意 `/explore/*` 深链同样使用 `replace()` 规范化到
+  `/books/<bookKey>?view=graph`（见 §4.3），Back 不会返回这些别名 URL；
+- MethodChainView 复用相同的节点 push/replace 规则，但切换到 `/explore/<methodChainKey>`
+  时移除 `preset` 参数，不保留上一个 Canvas 的预设查询串。
 
 ### 编译期布局
 
@@ -1399,6 +1492,9 @@ dist/data/collections/<routeKey>/
 - Compiler 验证关系两端、来源锚点和 schema 后生成 `edges.json`；
 - 连接标题、解释、推荐预设或方法链和排序来自 `connections.yaml`；
 - 参与书籍和节点数量由 Compiler 从 `nodes.json`、`edges.json` 聚合；
+- 每张目录卡的 `title` 和 `target` 与 Collection 概览推荐卡共享同一份 Compiler 投影
+  （见 §6.2）：`target` 为空时不显示“打开”按钮，卡片仍完整展示关系类型、参与书籍和
+  explanation；
 - Agent 未选择的候选关系不进入 `edges.json`、UI 或 Collection Skill。
 - 点击“查看知识画布”进入当前 Collection 的 `/graph` 页面；
 - Collection 只有一本书时不生成跨书连接，UI 不显示连接目录入口。
@@ -1447,7 +1543,9 @@ dist/data/collections/<routeKey>/
 - `view.type` 只允许 `canvas` 或 `method-chain`；
 - 节点内容来自 `nodes.json`，关系解释来自 `edges.json`，引用预览来自 `sources.json`；
 - `displayIndex` 和 `colorToken` 来自 Book 数据，在 Collection 内保持稳定；
-- 切换 Canvas 预设只切换已编译分组、坐标和聚焦数据，不调用 Agent 或 ELK。
+- 切换 Canvas 预设只切换已编译分组、坐标和聚焦数据，不调用 Agent 或 ELK；
+- Canvas 预设、节点详情的 push/replace 规则和 `/graph` 别名合同见 §6.4「URL 与历史记录」，
+  MethodChainView 复用同一套节点规则。
 
 ### 画布聚焦交互
 
@@ -1609,6 +1707,41 @@ phases:
 - Compiler 校验节点、边和来源是否存在，并编译为 `views/<viewKey>.json`；
 - 独立 MethodChainView 只渲染编译后的节点、顺序和分支，不调用 React Flow，也不在浏览器中
   重新识别或生成链路。
+
+### 移动呈现
+
+窄屏不缩放桌面的“原理 → 判断 → 方法 → 行动”横向流程，改为按 `phases`（若存在）分组的纵向
+步骤列表：
+
+```text
+┌────────────────────────────┐
+│ 方法链路：获取隐藏信息      │ ← 目标（title/goal）
+├────────────────────────────┤
+│ 评估僵局                    │ ← phase 标题，始终展开，无折叠控件
+│ ┌────────────────────────┐ │
+│ │ 2·原理 信息不会自动披露  │ │ ← 主链步骤，纵向排列
+│ └────────────────────────┘ │
+│         ↓ 转换说明文字      │ ← transition 的 explanation
+│ ┌────────────────────────┐ │
+│ │ 1·判断 当前信息是否足够  │ │
+│ └────────────────────────┘ │
+│                            │
+│ [▾ 查看分支：对抗已升级]    │ ← branch disclosure，默认折叠
+├────────────────────────────┤
+│ 形成应对方案                │ ← 下一个 phase
+│ …                          │
+└────────────────────────────┘
+```
+
+- 纵向步骤保持 `steps` 声明顺序，不按 `role` 重新分栏；`phases` 存在时在步骤之间插入阶段
+  标题作为纯 section heading，始终展开，不提供折叠按钮或 `aria-expanded`；阶段折叠属于 P1；
+- 每个 transition 的 `explanation` 以可见文字显示在相邻步骤之间，不只用箭头图形表达；
+- `branches` 默认折叠为一个可展开的 disclosure 按钮，展开后按 `nodeKeys`/`edgeKeys` 顺序
+  纵向列出分支步骤，不并入主链；
+- 步骤是可键盘激活的按钮，点击打开节点 bottom sheet；若此时文件目录层（例如从连接目录或
+  Skill 页遗留的目录 overlay）处于打开状态，先关闭目录层再打开节点详情；phase 标题本身
+  不是覆盖层，不占用该层级；
+- 全部内容在 320 CSS px 宽度下纵向排列，不出现横向滚动。
 
 ## 6.6.3 Canvas 预设：分层
 
@@ -2033,6 +2166,43 @@ dist/data/collections/<routeKey>/
 │   [展开]             │                                                      │
 └──────────────────────┴──────────────────────────────────────────────────────┘
 ```
+
+### 移动呈现
+
+窄屏把左侧文件树改为可关闭的目录层，正文保持单列：
+
+```text
+┌────────────────────────────┐
+│ Collection Skill      [目录]│ ← 目录按钮打开/关闭文件树覆盖层
+├────────────────────────────┤
+│ SKILL.md                    │
+│                            │
+│ # Negotiation Collection    │
+│ Skill                      │
+│ ## How to Use This Skill    │
+│ …                          │
+└────────────────────────────┘
+
+点击「目录」覆盖打开：
+
+┌────────────────────────────┐
+│ Skill 文件            [✕] │
+├────────────────────────────┤
+│ ● SKILL.md                 │
+│ ○ knowledge-map.md         │
+│ books/                     │
+│   优势谈判.md               │
+│ modules/                   │
+│   打破僵局.md               │
+└────────────────────────────┘
+```
+
+- 目录层通过顶部「目录」控件打开，覆盖正文；选择文件或点击关闭后回到正文单列视图；
+- 正文内部链接（解析到 `CollectionSkillManifest.files` 内的安全相对路径）直接切换当前文件
+  并关闭目录层，不需要用户先手动收起覆盖层；
+- 目录层展开时节点详情或其他 Drawer 不可同时打开，两者共享同一层覆盖优先级，一次只显示
+  一个；
+- 正文在 320 CSS px 宽度和 200% 文本缩放下保持单列可读，不横向滚动。
 
 ### 数据来源与生成方式
 
