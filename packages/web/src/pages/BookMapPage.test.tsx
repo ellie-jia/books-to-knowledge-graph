@@ -447,8 +447,11 @@ describe("BookMapPage — view=cards|graph toggle", () => {
     stubFetch({ [`/data/books/${BOOK_KEY}.json`]: GRAPH_READY_BOOK });
     const router = renderPage(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}?view=graph&chapter=ch01`);
 
+    // The cards view itself renders on the very first pass (showGraph is already false), but the
+    // ?view=graph cleanup is a separate effect-triggered replace() that re-runs the loader — it
+    // can still be in flight once the grid appears, so wait for it alongside the DOM.
     await screen.findAllByTestId("theme-node-grid");
-    expect(router.state.location.search).not.toContain("view=graph");
+    await vi.waitFor(() => expect(router.state.location.search).not.toContain("view=graph"));
     expect(screen.getByRole("button", { name: "图形结构" })).toBeDisabled();
   });
 
@@ -488,7 +491,9 @@ describe("BookMapPage — NodeDetails", () => {
     // The theme grid stays rendered behind the Overlay, so every assertion below is scoped to
     // the dialog — several of these strings (provenance label, book title, node titles) also
     // appear in the underlying KnowledgeNodeCard grid and would otherwise match twice.
-    const dialog = screen.getByRole("dialog");
+    // setSearchParams() re-runs the route's loader before committing the new location, so a bare
+    // getByRole here can race ahead of the dialog actually mounting — findByRole waits for it.
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("node-details-title")).toHaveTextContent("开局定价");
     expect(within(dialog).getByTestId("node-details-summary")).toHaveTextContent("开局定价 概要");
     expect(within(dialog).getByText("概要为 AI 生成，不是原文引用。")).toBeTruthy();
@@ -514,7 +519,7 @@ describe("BookMapPage — NodeDetails", () => {
     const [card] = await screen.findAllByRole("button", { name: /暂时搁置争议/ });
     await user.click(card!);
 
-    expect(screen.getByTestId("node-details-no-relations")).toHaveTextContent("暂无关联知识点");
+    expect(await screen.findByTestId("node-details-no-relations")).toHaveTextContent("暂无关联知识点");
   });
 
   it("clicking a same-book relation swaps to that node's details via push, not replace", async () => {
@@ -527,8 +532,13 @@ describe("BookMapPage — NodeDetails", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "拒绝首次报价" }));
 
-    expect(within(screen.getByRole("dialog")).getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
-    expect(router.state.location.search).toContain("node=n_2");
+    // setSearchParams() re-runs the loader before the new location commits, and the dialog itself
+    // stays mounted across the swap (same Overlay, new node), so a bare getByRole wouldn't fail —
+    // it would just read stale content. Wait for the title to actually catch up alongside the URL.
+    await vi.waitFor(() => {
+      expect(within(screen.getByRole("dialog")).getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
+      expect(router.state.location.search).toContain("node=n_2");
+    });
   });
 
   it("closes via the close button using replace", async () => {
@@ -538,10 +548,13 @@ describe("BookMapPage — NodeDetails", () => {
 
     const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
     await user.click(firstCard!);
+    await screen.findByRole("dialog");
     await user.click(screen.getByRole("button", { name: "关闭" }));
 
-    expect(router.state.location.search).not.toContain("node");
-    expect(screen.queryByTestId("node-details-title")).toBeNull();
+    await vi.waitFor(() => {
+      expect(router.state.location.search).not.toContain("node");
+      expect(screen.queryByTestId("node-details-title")).toBeNull();
+    });
   });
 
   it("corrects an invalid node param with replace and never renders NodeDetails", async () => {
@@ -560,10 +573,14 @@ describe("BookMapPage — NodeDetails", () => {
 
     const [firstCard] = await screen.findAllByRole("button", { name: /开局定价/ });
     await user.click(firstCard!);
-    expect(router.state.location.search).toContain("node=n_1");
+    await screen.findByTestId("node-details-title");
+    await vi.waitFor(() => expect(router.state.location.search).toContain("node=n_1"));
 
     await user.keyboard("{Escape}");
-    expect(router.state.location.search).not.toContain("node");
+    await vi.waitFor(() => {
+      expect(router.state.location.search).not.toContain("node");
+      expect(screen.queryByTestId("node-details-title")).toBeNull();
+    });
 
     router.navigate(-1);
     await vi.waitFor(() => {
@@ -595,7 +612,7 @@ describe("BookMapPage — NodeDetails", () => {
     expect(await screen.findByTestId("node-details-title")).toHaveTextContent("开局定价");
     await user.click(screen.getByRole("button", { name: "关闭" }));
 
-    expect(screen.queryByTestId("node-details-title")).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByTestId("node-details-title")).toBeNull());
     expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}`);
     expect(router.state.location.search).toBe("");
   });

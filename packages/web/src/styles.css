@@ -898,6 +898,90 @@ main {
 .canvas-legend-book--book-5 { color: var(--book-5); }
 .canvas-legend-book--book-6 { color: var(--book-6); }
 
+/* MethodChainView (Task 11, product-spec.md §6.6.2). No React Flow, no absolute positioning —
+   desktop groups steps into role columns; mobile falls back to a single flat, wrapping column. */
+.method-chain-goal {
+  color: var(--text-muted);
+  margin: 0 0 var(--space-4);
+}
+
+.method-chain-section {
+  margin: 0 0 var(--space-5);
+}
+
+.method-chain-section h3 {
+  margin: 0 0 var(--space-2);
+}
+
+.method-chain-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+}
+
+.method-chain-column h4 {
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+}
+
+.method-chain-column ul,
+.method-chain-steps-flat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.method-chain-step {
+  position: relative;
+}
+
+.method-chain-step-entry {
+  display: inline-block;
+  margin: 0 0 var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--green-soft);
+  color: var(--text);
+  font-size: 0.8em;
+}
+
+.method-chain-transition-note {
+  margin: 0 0 var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.method-chain-transitions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.method-chain-branches ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.method-chain-branch-steps {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) 0 0 var(--space-3);
+  border-left: 2px solid var(--border);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

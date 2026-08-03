@@ -118,6 +118,13 @@
     "legendHeading": "Legend",
     "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text."
   },
+  "methodChain": {
+    "entryLabel": "Starting point",
+    "transitionsHeading": "Transitions",
+    "transitionEntry": "{{from}} → {{to}}: {{explanation}}",
+    "branchDisclosureLabel": "View branch: {{when}}",
+    "branchesHeading": "Alternative branches"
+  },
   "explore": {
     "quickViewsLabel": "Quick views",
     "moreViewsLabel": "More views",

@@ -6,6 +6,7 @@
     "open_question": "未解决问题"
   },
   "mark": { "aiNamed": "AI", "aiSynthesis": "AI" },
+  "methodChainRole": { "principle": "原理", "judgment": "判断", "method": "方法", "action": "行动" },
   "nodeCard": {
     "accessibleName": "{{title}}。{{titleSourceNote}}{{nodeType}}，{{provenance}}，来自{{book}}{{bookIndexNote}}",
     "accessibleNameSynthesis": "{{title}}。{{titleSourceNote}}{{nodeType}}，{{provenance}}，综合自多本书",

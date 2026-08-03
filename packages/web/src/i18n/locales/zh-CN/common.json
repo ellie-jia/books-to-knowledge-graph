@@ -118,6 +118,13 @@
     "legendHeading": "图例",
     "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。"
   },
+  "methodChain": {
+    "entryLabel": "起点",
+    "transitionsHeading": "转换说明",
+    "transitionEntry": "{{from}} → {{to}}：{{explanation}}",
+    "branchDisclosureLabel": "查看分支：{{when}}",
+    "branchesHeading": "备选分支"
+  },
   "explore": {
     "quickViewsLabel": "快捷视图",
     "moreViewsLabel": "更多视图",

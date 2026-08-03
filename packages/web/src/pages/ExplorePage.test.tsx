@@ -436,6 +436,20 @@ describe("ExplorePage — method chain", () => {
 
     expect(await screen.findByText("数据加载失败")).toBeTruthy();
   });
+
+  it("opens NodeDetails via push when a method-chain step is activated, wired through ExplorePage's own node-open handler", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/opening-moves`);
+    await screen.findByRole("heading", { name: "开局步骤" });
+
+    await user.click(screen.getByRole("button", { name: /识别谈判僵局/ }));
+
+    await vi.waitFor(() => {
+      expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+      expect(router.state.location.search).toContain("node=n_1");
+    });
+  });
 });
 
 describe("ExplorePage — routing edge cases", () => {

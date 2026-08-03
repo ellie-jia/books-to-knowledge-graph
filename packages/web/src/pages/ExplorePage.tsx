@@ -21,6 +21,8 @@ import {
 } from "../data/runtime-data.js";
 import { graphAliasTarget, singleBookRedirectTarget } from "../explore/explore-routing.js";
 import { KnowledgeCanvas } from "../explore/KnowledgeCanvas.js";
+import { buildMethodChainModel } from "../explore/method-chain-model.js";
+import { MethodChainView } from "../explore/MethodChainView.js";
 import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
 import { useMediaQuery } from "../hooks/use-media-query.js";
 
@@ -81,33 +83,6 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<E
   return { kind: "dataset", ...base, chain };
 }
 
-/** Task 11 replaces this with the real MethodChainView; the loader-level validation is already final. */
-function MethodChainPreview({
-  chain,
-  nodeById,
-  onOpenNode,
-}: {
-  chain: MethodChainRuntime;
-  nodeById: ReadonlyMap<string, KnowledgeNode>;
-  onOpenNode: (nodeId: string) => void;
-}) {
-  return (
-    <section className="method-chain-preview" data-testid="method-chain-preview">
-      <h2>{chain.title}</h2>
-      <p>{chain.goal}</p>
-      <ol>
-        {chain.steps.map((step) => (
-          <li key={step.nodeId}>
-            <button type="button" onClick={() => onOpenNode(step.nodeId)}>
-              {nodeById.get(step.nodeId)?.title ?? step.nodeId}
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 export function ExplorePage() {
   const data = useLoaderData() as ExplorePageLoaderData;
   const { routeKey, viewKey } = useParams<{ routeKey: string; viewKey: string }>();
@@ -148,6 +123,14 @@ export function ExplorePage() {
   const sourceBySpanKey = useMemo(
     () => (data.kind === "dataset" ? new Map(data.sources.map((source) => [source.key, source])) : new Map<string, SourceSpan>()),
     [data],
+  );
+  const edgeById = useMemo(
+    () => (data.kind === "dataset" ? new Map(data.edges.map((edge) => [edge.id, edge])) : new Map<string, KnowledgeEdge>()),
+    [data],
+  );
+  const methodChainModel = useMemo(
+    () => (data.kind === "dataset" && data.chain ? buildMethodChainModel(data.chain, nodeById, edgeById) : null),
+    [data, nodeById, edgeById],
   );
 
   const requestedNodeId = searchParams.get("node");
@@ -233,8 +216,8 @@ export function ExplorePage() {
         ) : (
           <MobileKnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
         )
-      ) : data.chain ? (
-        <MethodChainPreview chain={data.chain} nodeById={nodeById} onOpenNode={handleOpenNode} />
+      ) : methodChainModel && data.kind === "dataset" ? (
+        <MethodChainView model={methodChainModel} books={data.books} onOpenNode={handleOpenNode} />
       ) : null}
 
       {openNode ? (

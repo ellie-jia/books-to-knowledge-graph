@@ -284,3 +284,4 @@ export const methodChainSchema = methodChainObjectSchema.superRefine(refineMetho
 
 export type CanvasSemanticPreset = z.infer<typeof canvasSemanticPresetSchema>;
 export type MethodChain = z.infer<typeof methodChainSchema>;
+export type MethodChainRole = z.infer<typeof methodChainRoleSchema>;

@@ -6,6 +6,7 @@
     "objection": "Objection", "open_question": "Open question"
   },
   "mark": { "aiNamed": "AI", "aiSynthesis": "AI" },
+  "methodChainRole": { "principle": "Principle", "judgment": "Judgment", "method": "Method", "action": "Action" },
   "nodeCard": {
     "accessibleName": "{{title}}. {{titleSourceNote}}{{nodeType}}, {{provenance}}, from {{book}}{{bookIndexNote}}",
     "accessibleNameSynthesis": "{{title}}. {{titleSourceNote}}{{nodeType}}, {{provenance}}, synthesised across books",
