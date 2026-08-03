@@ -39,8 +39,13 @@
     "bookNodeCount_other": "{{count}} 个核心知识点",
     "viewBookMap": "查看单书地图",
     "noReliableConnections": "暂无可靠的书间关联。",
-    "connectionsAwaitingDirectory_one": "共 {{count}} 个来源可追溯关联，完整列表由 P0-E2 提供连接目录。",
-    "connectionsAwaitingDirectory_other": "共 {{count}} 个来源可追溯关联，完整列表由 P0-E2 提供连接目录。"
+    "connectionsAwaitingDirectory_one": "共 {{count}} 个来源可追溯关联，点击“查看全部关联”查看完整列表。",
+    "connectionsAwaitingDirectory_other": "共 {{count}} 个来源可追溯关联，点击“查看全部关联”查看完整列表。",
+    "browseSkill": "浏览 Skill",
+    "showKnowledgeGraph": "展示知识图谱",
+    "viewAllConnections": "查看全部关联",
+    "viewConnectionDetails": "查看详情",
+    "noExploreView": "没有已策展探索视图"
   },
   "themeCoverage": {
     "barAccessibleName": "第 {{bookIndex}} 本书在《{{theme}}》主题下有 {{count}} 个知识点"

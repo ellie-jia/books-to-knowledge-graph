@@ -65,12 +65,68 @@ const OVERVIEW = {
     { bookKey: "harvard", key: "interests", title: "利益分析", nodeCount: 2, nodeIds: ["n_h1", "n_h2"] },
   ],
   connections: [
-    { connectionKey: "c1", edgeId: "e_1", type: "complementary_combination", explanation: "互补说明 1", bookKeys: ["advantage", "harvard"], nodeIds: ["n_a1", "n_h1"] },
-    { connectionKey: "c2", edgeId: "e_2", type: "shared_domain", explanation: "互补说明 2", bookKeys: ["advantage", "harvard"], nodeIds: ["n_a1", "n_h2"] },
-    { connectionKey: "c3", edgeId: "e_3", type: "supports", explanation: "互补说明 3", bookKeys: ["advantage", "harvard"], nodeIds: ["n_a2", "n_h1"] },
-    { connectionKey: "c4", edgeId: "e_4", type: "diverges", explanation: "互补说明 4", bookKeys: ["advantage", "harvard"], nodeIds: ["n_a2", "n_h2"] },
+    {
+      connectionKey: "c1",
+      edgeId: "e_1",
+      title: "标题一",
+      type: "complementary_combination",
+      explanation: "互补说明 1",
+      bookKeys: ["advantage", "harvard"],
+      nodeIds: ["n_a1", "n_h1"],
+      target: { type: "canvas", viewKey: "knowledge-canvas", presetKey: "bridge-1" },
+    },
+    {
+      connectionKey: "c2",
+      edgeId: "e_2",
+      title: "标题二",
+      type: "shared_domain",
+      explanation: "互补说明 2",
+      bookKeys: ["advantage", "harvard"],
+      nodeIds: ["n_a1", "n_h2"],
+      target: null,
+    },
+    {
+      connectionKey: "c3",
+      edgeId: "e_3",
+      title: "标题三",
+      type: "supports",
+      explanation: "互补说明 3",
+      bookKeys: ["advantage", "harvard"],
+      nodeIds: ["n_a2", "n_h1"],
+      target: { type: "method-chain", viewKey: "some-chain", presetKey: null },
+    },
+    {
+      connectionKey: "c4",
+      edgeId: "e_4",
+      title: "标题四",
+      type: "diverges",
+      explanation: "互补说明 4",
+      bookKeys: ["advantage", "harvard"],
+      nodeIds: ["n_a2", "n_h2"],
+      target: null,
+    },
   ],
   recommendedConnectionKeys: ["c3", "c1"],
+};
+
+const DIST_INDEX = {
+  schemaVersion: 1,
+  collections: [
+    {
+      collectionId: COLLECTION.id,
+      routeKey: ROUTE_KEY,
+      name: COLLECTION.name,
+      description: COLLECTION.description,
+      books: [
+        { bookKey: "advantage", title: "优势谈判" },
+        { bookKey: "harvard", title: "哈佛商学院谈判课" },
+      ],
+      bookCount: 2,
+      presentationCount: 8,
+      crossBookEdgeCount: 4,
+      hasSkill: true,
+    },
+  ],
 };
 
 const MINIMAL_CANVAS = {
@@ -115,6 +171,7 @@ const BOOK_HARVARD = makeBook({
 });
 
 function fetchRouter(url: string): FakeResponse {
+  if (url === "/data/index.json") return okResponse(DIST_INDEX);
   if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okResponse(COLLECTION);
   if (url === `/data/collections/${ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW);
   if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okResponse(NODES);
@@ -215,7 +272,7 @@ describe("CollectionOverviewPage", () => {
     expect(cards).toHaveLength(3);
   });
 
-  it("shows the total count and a P0-E2 note, not fabricated cards, when there are connections but no recommendations", async () => {
+  it("shows the total count and points to the connection directory, not fabricated cards, when there are connections but no recommendations", async () => {
     stubFetch({
       [`/data/collections/${ROUTE_KEY}/views/overview.json`]: { ...OVERVIEW, recommendedConnectionKeys: [] },
     });
@@ -223,7 +280,7 @@ describe("CollectionOverviewPage", () => {
 
     const notice = await screen.findByTestId("connections-unrecommended-total");
     expect(notice).toHaveTextContent("4");
-    expect(notice).toHaveTextContent("P0-E2");
+    expect(notice).toHaveTextContent("查看全部关联");
     expect(screen.queryByTestId("connection-summary-card")).toBeNull();
   });
 
@@ -252,15 +309,60 @@ describe("CollectionOverviewPage", () => {
     expect(screen.queryByText(/passed|failed|候选|评分/i)).toBeNull();
   });
 
-  it("never renders the E2-only 展示知识图谱/查看全部关联/浏览 Skill buttons", async () => {
+  it("shows real 展示知识图谱/查看全部关联/浏览 Skill entries linking to their published routes", async () => {
     stubFetch();
     renderPage();
     await screen.findByText("优势谈判");
 
-    expect(screen.queryByText("展示知识图谱")).toBeNull();
-    expect(screen.queryByText("查看全部关联")).toBeNull();
-    expect(screen.queryByText("浏览 Skill")).toBeNull();
-    expect(screen.queryByText("查看详情")).toBeNull();
+    expect(screen.getByRole("link", { name: "展示知识图谱" })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/graph`,
+    );
+    expect(screen.getByRole("link", { name: "查看全部关联" })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/connections`,
+    );
+    expect(screen.getByRole("link", { name: "浏览 Skill" })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/skill`,
+    );
+  });
+
+  it("hides 浏览 Skill when the dist index reports no Skill for this route", async () => {
+    stubFetch({ "/data/index.json": { ...DIST_INDEX, collections: [{ ...DIST_INDEX.collections[0], hasSkill: false }] } });
+    renderPage();
+    await screen.findByText("优势谈判");
+
+    expect(screen.queryByRole("link", { name: "浏览 Skill" })).toBeNull();
+    expect(screen.getByRole("link", { name: "展示知识图谱" })).toBeTruthy();
+  });
+
+  it("links each recommended card to its Compiler-provided explore target, using the curated title", async () => {
+    stubFetch();
+    renderPage();
+
+    const titles = await screen.findAllByTestId("connection-summary-title");
+    expect(titles.map((el) => el.textContent)).toEqual(["标题三", "标题一"]); // c3 then c1, per recommendedConnectionKeys
+
+    const links = screen.getAllByTestId("connection-summary-link");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/explore/some-chain`);
+    expect(links[1]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=bridge-1`);
+  });
+
+  it("shows an honest no-target state instead of a fake link when a recommended connection has target: null", async () => {
+    stubFetch({
+      [`/data/collections/${ROUTE_KEY}/views/overview.json`]: {
+        ...OVERVIEW,
+        recommendedConnectionKeys: ["c2"],
+      },
+    });
+    renderPage();
+
+    const card = await screen.findByTestId("connection-summary-card");
+    expect(card).toHaveTextContent("互补说明 2");
+    expect(screen.queryByTestId("connection-summary-link")).toBeNull();
+    expect(screen.getByTestId("connection-summary-no-target")).toBeTruthy();
   });
 
   it("redirects a single-book collection straight to its book map, never rendering this page", async () => {

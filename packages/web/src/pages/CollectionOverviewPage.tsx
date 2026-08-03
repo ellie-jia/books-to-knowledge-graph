@@ -1,11 +1,11 @@
 import type { BookRuntime, Collection, CollectionOverview, KnowledgeEdge, KnowledgeNode } from "@bkg/schema";
 import { useTranslation } from "react-i18next";
-import { type LoaderFunctionArgs, redirect, useLoaderData } from "react-router-dom";
+import { Link, type LoaderFunctionArgs, redirect, useLoaderData } from "react-router-dom";
 import { BookSummaryCard } from "../components/BookSummaryCard.js";
 import { ConnectionSummaryCard } from "../components/ConnectionSummaryCard.js";
 import { PageStatus } from "../components/PageStatus.js";
 import { ThemeCoverage, type ThemeCoverageEntry, type ThemeCoverageGroup } from "../components/ThemeCoverage.js";
-import { loadBook, loadCollection, loadEdges, loadNodes, loadOverview } from "../data/runtime-data.js";
+import { loadBook, loadCollection, loadDistIndex, loadEdges, loadNodes, loadOverview } from "../data/runtime-data.js";
 
 export type CollectionOverviewLoaderData = {
   readonly collection: Collection;
@@ -13,6 +13,7 @@ export type CollectionOverviewLoaderData = {
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
+  readonly hasSkill: boolean;
 };
 
 const RECOMMENDED_CONNECTION_LIMIT = 3;
@@ -21,11 +22,12 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
   const routeKey = params.routeKey!;
   const signal = request.signal;
 
-  const [collection, overview, nodes, edges] = await Promise.all([
+  const [collection, overview, nodes, edges, distIndex] = await Promise.all([
     loadCollection(routeKey, signal),
     loadOverview(routeKey, signal),
     loadNodes(routeKey, signal),
     loadEdges(routeKey, signal),
+    loadDistIndex(signal),
   ]);
 
   // 单书 Collection 从列表流直接进入单书地图；本页面组件只处理多书 Collection。承接手写/
@@ -63,7 +65,9 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
     }
   }
 
-  return { collection, overview, nodes, edges, books };
+  const hasSkill = distIndex.collections.find((entry) => entry.routeKey === routeKey)?.hasSkill ?? false;
+
+  return { collection, overview, nodes, edges, books, hasSkill };
 }
 
 function groupThemeCoverage(
@@ -85,7 +89,7 @@ function groupThemeCoverage(
 /** Collection 概览：书籍卡、主题覆盖、推荐连接卡；诚实反映 degraded 与无可靠关联状态（规格 §6.2）。 */
 export function CollectionOverviewPage() {
   const { t } = useTranslation();
-  const { collection, overview, books } = useLoaderData() as CollectionOverviewLoaderData;
+  const { collection, overview, books, hasSkill } = useLoaderData() as CollectionOverviewLoaderData;
 
   const connectionsByKey = new Map(overview.connections.map((connection) => [connection.connectionKey, connection]));
   const bookByKey = new Map(books.map((book) => [book.key, book]));
@@ -100,6 +104,19 @@ export function CollectionOverviewPage() {
     <div data-testid="page-overview">
       <h1>{collection.name}</h1>
       <p data-testid="collection-description">{collection.description}</p>
+      <div className="collection-overview-actions">
+        {hasSkill ? (
+          <Link to={`/collections/${encodeURIComponent(collection.routeKey)}/skill`}>
+            {t("common:collectionOverview.browseSkill")}
+          </Link>
+        ) : null}
+        <Link to={`/collections/${encodeURIComponent(collection.routeKey)}/graph`}>
+          {t("common:collectionOverview.showKnowledgeGraph")}
+        </Link>
+        <Link to={`/collections/${encodeURIComponent(collection.routeKey)}/connections`}>
+          {t("common:collectionOverview.viewAllConnections")}
+        </Link>
+      </div>
 
       {collection.sourceMaintenanceStatus ? (
         <PageStatus
@@ -131,7 +148,12 @@ export function CollectionOverviewPage() {
       ) : recommended.length > 0 ? (
         <ul className="connection-summary-list" data-testid="connection-summary-list">
           {recommended.map((connection) => (
-            <ConnectionSummaryCard key={connection.connectionKey} connection={connection} books={bookByKey} />
+            <ConnectionSummaryCard
+              key={connection.connectionKey}
+              connection={connection}
+              books={bookByKey}
+              routeKey={collection.routeKey}
+            />
           ))}
         </ul>
       ) : (

@@ -39,8 +39,13 @@
     "bookNodeCount_other": "{{count}} core knowledge items",
     "viewBookMap": "View book map",
     "noReliableConnections": "No reliable connections between books yet.",
-    "connectionsAwaitingDirectory_one": "{{count}} traceable connection in total; the full directory ships in P0-E2.",
-    "connectionsAwaitingDirectory_other": "{{count}} traceable connections in total; the full directory ships in P0-E2."
+    "connectionsAwaitingDirectory_one": "{{count}} traceable connection in total — see \"View all connections\" for the full list.",
+    "connectionsAwaitingDirectory_other": "{{count}} traceable connections in total — see \"View all connections\" for the full list.",
+    "browseSkill": "Browse Skill",
+    "showKnowledgeGraph": "Show knowledge graph",
+    "viewAllConnections": "View all connections",
+    "viewConnectionDetails": "View details",
+    "noExploreView": "No curated exploration view yet"
   },
   "themeCoverage": {
     "barAccessibleName": "Book {{bookIndex}} has {{count}} knowledge items under the theme \"{{theme}}\""

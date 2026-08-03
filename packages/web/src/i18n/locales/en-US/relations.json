@@ -14,5 +14,6 @@
   "contradicts": "Contradicts",
   "partialOverlap": "Partial overlap",
   "connectionMeta": "Relation: {{relation}} · {{bookA}} × {{bookB}}",
+  "connectionAccessibleName": "{{title}}: {{relation}}, {{bookA}} and {{bookB}}. {{explanation}}",
   "structure": { "followedBy": "In-book order: followed by", "branchesTo": "In-book order: branches to" }
 }
