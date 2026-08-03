@@ -92,7 +92,6 @@ export type KnowledgeCanvasProps = {
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
-  readonly routeKey: string;
   readonly onOpenNode: (nodeId: string) => void;
   /** Overridable for tests; defaults to the real media query. */
   readonly reducedMotion?: boolean;

@@ -62,7 +62,11 @@
     "invalidChapter": "这个章节不存在，已显示整本书。",
     "chapterEmpty": "本章暂无已策展知识点。",
     "bookEmpty": "这本书暂无已策展知识点。",
-    "viewFullChapter": "查看完整章节"
+    "viewFullChapter": "查看完整章节",
+    "viewCards": "主题卡片",
+    "viewGraph": "图形结构",
+    "viewToggleLabel": "知识结构呈现方式",
+    "noInternalRelations": "暂无显式书内关系"
   },
   "nodeDetails": {
     "relationsHeading": "相关知识点",
@@ -109,6 +113,8 @@
     "relationsHeading": "关系列表",
     "relationEntry": "{{from}} → {{to}}：{{relation}}（{{lineKind}}）",
     "supportEntry": "{{from}} → {{to}}：{{lineKind}}",
+    "relationsCardHeading": "关系",
+    "supportHeading": "支持综合",
     "legendHeading": "图例",
     "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。"
   }

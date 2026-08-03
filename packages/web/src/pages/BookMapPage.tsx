@@ -9,6 +9,9 @@ import { buildRelations } from "../components/node-details-model.js";
 import { Overlay } from "../components/Overlay.js";
 import { ThemeNodeGrid, type ThemeGroup } from "../components/ThemeNodeGrid.js";
 import { loadBook, loadCollection, loadEdges, loadNodes, loadSources } from "../data/runtime-data.js";
+import { BookKnowledgeCanvas, buildBookCanvasPreset } from "../explore/BookKnowledgeCanvas.js";
+import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
+import { useMediaQuery } from "../hooks/use-media-query.js";
 
 export type BookMapLoaderData = {
   readonly routeKey: string;
@@ -131,6 +134,38 @@ export function BookMapPage() {
     );
   }, [isInvalidNode, setSearchParams]);
 
+  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  const requestedView = searchParams.get("view");
+  // 图形结构只在没有 chapter 时可用；来源章节关联不属于 Canvas 布局合同（规格 §6.3 决定六）。
+  const isValidGraphView = requestedView === "graph" && activeChapter === null;
+  const isInvalidViewParam = requestedView !== null && !isValidGraphView;
+  const showGraph = isValidGraphView;
+
+  // 非法值或与 chapter 冲突的 view=graph 都用 replace 规范化删除——不产生可回退的历史记录，
+  // 也不把来源章节关联伪装成图布局。
+  useEffect(() => {
+    if (!isInvalidViewParam) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("view");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [isInvalidViewParam, setSearchParams]);
+
+  function handleSelectView(view: "cards" | "graph"): void {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (view === "graph") next.set("view", "graph");
+      else next.delete("view");
+      return next;
+    });
+  }
+
+  const bookCanvasPreset = useMemo(() => buildBookCanvasPreset(book), [book]);
+
   function nodeMatchesChapter(node: KnowledgeNode): boolean {
     if (activeChapter === null) return true;
     return node.sourceKeys.some((sourceKey) => chapterKeyBySourceKey.get(sourceKey) === activeChapter);
@@ -224,7 +259,33 @@ export function BookMapPage() {
         <div className="book-map-content">
           {activeChapterEntry ? <h2 data-testid="chapter-title">{activeChapterEntry.title}</h2> : null}
 
-          {themeGroups.length === 0 ? (
+          <div className="book-map-view-toggle" role="group" aria-label={t("common:bookMap.viewToggleLabel")}>
+            <button type="button" aria-pressed={!showGraph} onClick={() => handleSelectView("cards")}>
+              {t("common:bookMap.viewCards")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={showGraph}
+              disabled={activeChapter !== null}
+              onClick={() => handleSelectView("graph")}
+            >
+              {t("common:bookMap.viewGraph")}
+            </button>
+          </div>
+
+          {showGraph ? (
+            isDesktop ? (
+              <BookKnowledgeCanvas book={book} nodes={nodes} edges={edges} onOpenNode={handleOpenNode} />
+            ) : (
+              <MobileKnowledgeCanvas
+                preset={bookCanvasPreset}
+                nodes={nodes.filter((node) => bookNodeIdSet.has(node.id))}
+                edges={edges.filter((edge) => book.internalEdgeIds.includes(edge.id))}
+                books={[book]}
+                onOpenNode={handleOpenNode}
+              />
+            )
+          ) : themeGroups.length === 0 ? (
             <p data-testid="theme-node-grid-empty">
               {activeChapter !== null
                 ? t("common:bookMap.chapterEmpty")

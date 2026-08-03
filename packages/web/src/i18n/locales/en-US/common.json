@@ -62,7 +62,11 @@
     "invalidChapter": "That chapter doesn't exist; showing the whole book instead.",
     "chapterEmpty": "No curated knowledge items in this chapter yet.",
     "bookEmpty": "No curated knowledge items in this book yet.",
-    "viewFullChapter": "View full chapter"
+    "viewFullChapter": "View full chapter",
+    "viewCards": "Theme cards",
+    "viewGraph": "Graph structure",
+    "viewToggleLabel": "Knowledge structure display",
+    "noInternalRelations": "No explicit within-book relations yet"
   },
   "nodeDetails": {
     "relationsHeading": "Related knowledge",
@@ -109,6 +113,8 @@
     "relationsHeading": "Relation list",
     "relationEntry": "{{from}} → {{to}}: {{relation}} ({{lineKind}})",
     "supportEntry": "{{from}} → {{to}}: {{lineKind}}",
+    "relationsCardHeading": "Relations",
+    "supportHeading": "Supports synthesis",
     "legendHeading": "Legend",
     "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text."
   }

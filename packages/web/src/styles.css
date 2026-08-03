@@ -424,6 +424,34 @@ main {
   display: none;
 }
 
+/* 主题卡片 / 图形结构切换（Task 9，规格 §6.3 决定六）：有 chapter 时"图形结构"按钮禁用，
+   不隐藏——用户仍能看到这个能力存在，只是当前不可用。 */
+.book-map-view-toggle {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.book-map-view-toggle button {
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.book-map-view-toggle button[aria-pressed="true"] {
+  background: var(--green-soft);
+  border-color: var(--green-strong);
+  font-weight: 600;
+}
+
+.book-map-view-toggle button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .book-outline ul,
 .source-outline ul {
   list-style: none;
@@ -479,6 +507,11 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   cursor: pointer;
+}
+
+/* 移动 Canvas 的聚焦降权（规格 §6.4）：只降低视觉权重，节点始终完整渲染、可点击。 */
+.knowledge-node--dimmed {
+  opacity: 0.45;
 }
 
 .knowledge-node > * {

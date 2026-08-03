@@ -28,6 +28,15 @@ export function AccessibleRelationList({
 }) {
   const { t } = useTranslation();
 
+  if (entries.length === 0 && supportEntries.length === 0) {
+    return (
+      <section aria-labelledby="canvas-relations-heading" className="canvas-relation-list">
+        <h2 id="canvas-relations-heading">{t("common:canvas.relationsHeading")}</h2>
+        <p data-testid="canvas-relations-empty">{t("common:bookMap.noInternalRelations")}</p>
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="canvas-relations-heading" className="canvas-relation-list">
       <h2 id="canvas-relations-heading">{t("common:canvas.relationsHeading")}</h2>

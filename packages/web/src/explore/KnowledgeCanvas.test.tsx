@@ -243,7 +243,7 @@ function renderCanvas(preset: CanvasRuntimePreset, overrides: { reducedMotion?: 
       nodes={NODES}
       edges={EDGES}
       books={BOOKS}
-      routeKey="fixture--f00001"
+     
       onOpenNode={onOpenNode}
       {...overrides}
     />,
@@ -294,11 +294,11 @@ describe("KnowledgeCanvas — React Flow is fully controlled", () => {
   it("re-fits when switching to a different preset", () => {
     const onOpenNode = vi.fn();
     const { rerender } = render(
-      <KnowledgeCanvas preset={FULL_GRAPH_PRESET} nodes={NODES} edges={EDGES} books={BOOKS} routeKey="r" onOpenNode={onOpenNode} />,
+      <KnowledgeCanvas preset={FULL_GRAPH_PRESET} nodes={NODES} edges={EDGES} books={BOOKS} onOpenNode={onOpenNode} />,
     );
     fitViewMock.mockClear();
     rerender(
-      <KnowledgeCanvas preset={LOCAL_BRIDGE_PRESET} nodes={NODES} edges={EDGES} books={BOOKS} routeKey="r" onOpenNode={onOpenNode} />,
+      <KnowledgeCanvas preset={LOCAL_BRIDGE_PRESET} nodes={NODES} edges={EDGES} books={BOOKS} onOpenNode={onOpenNode} />,
     );
     expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({ padding: "48px" }));
   });

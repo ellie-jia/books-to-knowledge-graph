@@ -13,6 +13,8 @@ export type NodeCardModel = {
   displayIndex: number | null;
   provenance: ProvenanceNode;
   titleSource: TitleSource;
+  /** Canvas 聚焦的视觉降权（规格 §6.4「聚焦规则」）：只改变样式，节点仍完整渲染、可点击。 */
+  dimmed?: boolean;
 };
 
 export const PROVENANCE_KEYS: Record<ProvenanceNode, string> = {
@@ -51,8 +53,9 @@ export function KnowledgeNodeCard({ node, onOpen }: { node: NodeCardModel; onOpe
   return (
     <button
       type="button"
-      className="knowledge-node"
+      className={`knowledge-node${node.dimmed ? " knowledge-node--dimmed" : ""}`}
       aria-label={accessibleName}
+      data-dimmed={node.dimmed ?? false}
       onClick={onOpen ? () => onOpen(node.id) : undefined}
     >
       <span data-testid="node-provenance" className="node-provenance">

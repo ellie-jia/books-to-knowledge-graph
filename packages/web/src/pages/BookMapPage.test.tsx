@@ -9,6 +9,34 @@ import { i18nReady } from "../i18n/index.js";
 import { RouteErrorPage } from "./RouteErrorPage.js";
 import { BookMapPage, loader } from "./BookMapPage.js";
 
+// The desktop graph toggle mounts a real `<ReactFlow>` (via BookKnowledgeCanvas); jsdom needs the
+// same measurement polyfills as KnowledgeCanvas.test.tsx or every node stays "uninitialized" and
+// no edge ever renders. See that file for why each of these is needed.
+vi.mock("@xyflow/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@xyflow/react")>();
+  return { ...actual, useReactFlow: () => ({ fitView: vi.fn() }) };
+});
+
+class FakeResizeObserver {
+  private readonly callback: ResizeObserverCallback;
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+  }
+  observe(target: Element) {
+    this.callback(
+      [{ target, contentRect: { x: 0, y: 0, width: 1000, height: 700, top: 0, left: 0, bottom: 700, right: 1000, toJSON: () => ({}) } } as ResizeObserverEntry],
+      this as unknown as ResizeObserver,
+    );
+  }
+  unobserve() {}
+  disconnect() {}
+}
+
+class FakeDOMMatrixReadOnly {
+  m22 = 1;
+  constructor(_transform?: string) {}
+}
+
 type FakeResponse = { readonly ok: boolean; readonly status: number; readonly json: () => Promise<unknown> };
 
 function okResponse(body: unknown): FakeResponse {
@@ -169,6 +197,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("BookMapPage", () => {
@@ -333,6 +362,117 @@ describe("BookMapPage", () => {
     renderPage();
 
     expect(await screen.findByText("数据加载失败")).toBeTruthy();
+  });
+});
+
+describe("BookMapPage — view=cards|graph toggle", () => {
+  // Only this block mounts a real <ReactFlow> (via BookKnowledgeCanvas/MobileKnowledgeCanvas), so
+  // these measurement polyfills stay scoped here rather than in the file's top-level beforeEach —
+  // a blanket offsetWidth/offsetHeight/getBoundingClientRect override on every element in the DOM
+  // is exactly the kind of global side effect that can silently change unrelated NodeDetails tests
+  // in this same file.
+  beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    vi.stubGlobal("DOMMatrixReadOnly", FakeDOMMatrixReadOnly);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 0, width: 260, height: 96, top: 0, left: 0, bottom: 96, right: 260, toJSON: () => ({}),
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      const parsed = Number.parseFloat(this.style.width);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 1000;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      const parsed = Number.parseFloat(this.style.height);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 700;
+    });
+  });
+
+  const GRAPH_READY_BOOK = {
+    ...BOOK,
+    internalEdgeIds: ["e_1"],
+    canvas: {
+      layout: "containers" as const,
+      groups: [
+        { id: "g1", key: "group-a", bookKey: BOOK_KEY, parentGroupId: null, title: "Group A", order: 1, kind: "book" as const, placement: null, nodeIds: [] },
+        { id: "g2", key: "theme-a", bookKey: BOOK_KEY, parentGroupId: "g1", title: "主题 A", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_1", "n_2", "n_3"] },
+      ],
+      positions: { n_1: { x: 0, y: 0 }, n_2: { x: 400, y: 0 }, n_3: { x: 800, y: 0 } },
+      edgeIds: ["e_1"],
+    },
+  };
+
+  it("defaults to the cards view and normalizes an invalid view value away via replace", async () => {
+    stubFetch({ [`/data/books/${BOOK_KEY}.json`]: GRAPH_READY_BOOK });
+    const router = renderPage(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}?view=not-a-real-view`);
+
+    await screen.findAllByTestId("theme-node-grid");
+    expect(router.state.location.search).toBe("");
+    expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}`);
+  });
+
+  it("switches to the graph view on desktop via push, keeping Back available", async () => {
+    const user = userEvent.setup();
+    stubFetch({ [`/data/books/${BOOK_KEY}.json`]: GRAPH_READY_BOOK });
+    const router = renderPage();
+
+    await screen.findAllByTestId("theme-node-grid");
+    await user.click(screen.getByRole("button", { name: "图形结构" }));
+
+    // setSearchParams() re-runs the route loader before committing; give that async round trip
+    // a tick before asserting on the DOM it produces.
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-id="n_1"]')).toBeTruthy();
+      expect(screen.queryByTestId("theme-node-grid")).toBeNull();
+    });
+    expect(router.state.location.search).toBe("?view=graph");
+
+    router.navigate(-1);
+    await vi.waitFor(() => expect(router.state.location.search).toBe(""));
+  });
+
+  it("degrades to the mobile track/relation-card layout instead of mounting .react-flow", async () => {
+    const user = userEvent.setup();
+    stubMatchMedia(false);
+    stubFetch({ [`/data/books/${BOOK_KEY}.json`]: GRAPH_READY_BOOK });
+    renderPage();
+
+    await screen.findAllByTestId("theme-node-grid");
+    await user.click(screen.getByRole("button", { name: "图形结构" }));
+
+    await vi.waitFor(() => expect(screen.getByTestId("mobile-knowledge-canvas")).toBeTruthy());
+    expect(document.querySelector(".react-flow")).toBeNull();
+  });
+
+  it("disables the graph toggle and forces the cards view whenever a chapter is selected", async () => {
+    stubFetch({ [`/data/books/${BOOK_KEY}.json`]: GRAPH_READY_BOOK });
+    const router = renderPage(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}?view=graph&chapter=ch01`);
+
+    await screen.findAllByTestId("theme-node-grid");
+    expect(router.state.location.search).not.toContain("view=graph");
+    expect(screen.getByRole("button", { name: "图形结构" })).toBeDisabled();
+  });
+
+  it("still renders every node with an honest empty relations state when the book has zero internal edges", async () => {
+    const user = userEvent.setup();
+    stubFetch({
+      [`/data/books/${BOOK_KEY}.json`]: {
+        ...GRAPH_READY_BOOK,
+        internalEdgeIds: [],
+        canvas: { ...GRAPH_READY_BOOK.canvas, edgeIds: [] },
+      },
+    });
+    renderPage();
+
+    await screen.findAllByTestId("theme-node-grid");
+    await user.click(screen.getByRole("button", { name: "图形结构" }));
+
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-id="n_1"]')).toBeTruthy();
+      expect(document.querySelector('[data-id="n_2"]')).toBeTruthy();
+      expect(document.querySelector('[data-id="n_3"]')).toBeTruthy();
+      expect(screen.getByTestId("canvas-relations-empty")).toBeTruthy();
+    });
+    expect(document.querySelector(".react-flow__edge")).toBeNull();
   });
 });
 
