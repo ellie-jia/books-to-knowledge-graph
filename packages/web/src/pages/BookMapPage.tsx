@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Link, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
 import { BookOutline } from "../components/BookOutline.js";
 import type { NodeCardModel } from "../components/KnowledgeNodeCard.js";
-import { NodeDetails, type RelationView } from "../components/NodeDetails.js";
+import { NodeDetails } from "../components/NodeDetails.js";
+import { buildRelations } from "../components/node-details-model.js";
 import { Overlay } from "../components/Overlay.js";
 import { ThemeNodeGrid, type ThemeGroup } from "../components/ThemeNodeGrid.js";
 import { loadBook, loadCollection, loadEdges, loadNodes, loadSources } from "../data/runtime-data.js";
@@ -72,32 +73,6 @@ function toCardModel(node: KnowledgeNode, book: BookRuntime): NodeCardModel {
     provenance: node.provenance,
     titleSource: node.titleSource,
   };
-}
-
-/** 只筛选真实 edge endpoints：edge.from/to 命中打开节点的条目，方向按本节点是 from 还是 to 决定。 */
-function buildRelations(
-  node: KnowledgeNode,
-  edges: readonly KnowledgeEdge[],
-  nodeById: ReadonlyMap<string, KnowledgeNode>,
-  currentBookKey: string,
-): RelationView[] {
-  const relations: RelationView[] = [];
-  for (const edge of edges) {
-    if (edge.from !== node.id && edge.to !== node.id) continue;
-    const direction: "outgoing" | "incoming" = edge.from === node.id ? "outgoing" : "incoming";
-    const otherId = direction === "outgoing" ? edge.to : edge.from;
-    // loader 已校验触及本书节点的关系两端都存在于 nodeById，这里不需要再兜底。
-    const otherNode = nodeById.get(otherId)!;
-    relations.push({
-      edgeId: edge.id,
-      type: edge.type,
-      direction,
-      explanation: edge.explanation,
-      otherNode: { id: otherNode.id, title: otherNode.title, bookKey: otherNode.bookKey },
-      sameBook: otherNode.bookKey === currentBookKey,
-    });
-  }
-  return relations;
 }
 
 /**
@@ -273,7 +248,7 @@ export function BookMapPage() {
         <NodeDetails
           node={openNode}
           bookTitle={openNode.bookKey === null ? null : book.title}
-          relations={buildRelations(openNode, edges, nodeById, book.key)}
+          relations={buildRelations(openNode, edges, nodeById, "single-book", book.key)}
           sources={openNode.sourceKeys.map((sourceKey) => sourceBySpanKey.get(sourceKey)!)}
           localSourceFingerprint={book.localSourceFingerprint}
           routeKey={routeKey}

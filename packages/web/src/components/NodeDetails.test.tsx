@@ -77,7 +77,7 @@ const SEMANTIC_RELATION: RelationView = {
   direction: "outgoing",
   explanation: "两者共同支持同一个开局策略。",
   otherNode: { id: "n_2", title: "拒绝首次报价", bookKey: BOOK_KEY },
-  sameBook: true,
+  linkTarget: { kind: "same-page" },
 };
 const STRUCTURAL_RELATION: RelationView = {
   edgeId: "e_2",
@@ -85,7 +85,7 @@ const STRUCTURAL_RELATION: RelationView = {
   direction: "incoming",
   explanation: "开场问候之后进入定价环节。",
   otherNode: { id: "n_0", title: "开场问候", bookKey: BOOK_KEY },
-  sameBook: true,
+  linkTarget: { kind: "same-page" },
 };
 const CROSS_BOOK_RELATION: RelationView = {
   edgeId: "e_3",
@@ -93,7 +93,7 @@ const CROSS_BOOK_RELATION: RelationView = {
   direction: "outgoing",
   explanation: "另一本书主张相反的开局策略。",
   otherNode: { id: "n_9", title: "先报低价", bookKey: "harvard" },
-  sameBook: false,
+  linkTarget: { kind: "book-page", bookKey: "harvard" },
 };
 const SYNTHESIS_OTHER_RELATION: RelationView = {
   edgeId: "e_4",
@@ -101,7 +101,7 @@ const SYNTHESIS_OTHER_RELATION: RelationView = {
   direction: "incoming",
   explanation: "多本书共同回答了同一个问题。",
   otherNode: { id: "n_syn", title: "如何开局", bookKey: null },
-  sameBook: false,
+  linkTarget: { kind: "text-only" },
 };
 
 function stubFetch(router: (path: string) => FakeResponse) {
@@ -308,6 +308,16 @@ describe("NodeDetails — sources", () => {
 
     await user.click(screen.getByRole("button", { name: "收起前后文" }));
     expect(screen.queryByTestId("source-quote-context")).toBeNull();
+  });
+
+  it("still shows the portable quote but renders no chapter entry points when localSourceFingerprint is null", () => {
+    stubFetch(readyRouter);
+    renderNodeDetails({ sources: [SOURCE_1], localSourceFingerprint: null });
+
+    expect(screen.getByTestId("source-quote-item")).toHaveTextContent("先报出高于预期的价格，为后续让步留出空间。");
+    expect(screen.queryByRole("button", { name: "展开前后文" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "查看本章" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "查看本章" })).toBeNull();
   });
 });
 

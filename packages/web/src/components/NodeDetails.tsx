@@ -6,29 +6,18 @@ import { RELATION_TYPE_KEYS, STRUCTURAL_RELATION_KEYS } from "../i18n/relation-k
 import { Overlay } from "./Overlay.js";
 import { PROVENANCE_KEYS } from "./KnowledgeNodeCard.js";
 import { SourceQuoteItem } from "./SourceQuoteItem.js";
+import type { RelationView } from "./node-details-model.js";
 
-export type RelationOtherNode = {
-  readonly id: string;
-  readonly title: string;
-  readonly bookKey: string | null;
-};
-
-export type RelationView = {
-  readonly edgeId: string;
-  readonly type: KnowledgeEdgeType;
-  /** outgoing：本节点是 edge.from；incoming：本节点是 edge.to。 */
-  readonly direction: "outgoing" | "incoming";
-  readonly explanation: string;
-  readonly otherNode: RelationOtherNode;
-  readonly sameBook: boolean;
-};
+export type { RelationOtherNode, RelationLinkPolicy, RelationLinkTarget, RelationView } from "./node-details-model.js";
+export { buildRelations } from "./node-details-model.js";
 
 export type NodeDetailsProps = {
   readonly node: KnowledgeNode;
   readonly bookTitle: string | null;
   readonly relations: readonly RelationView[];
   readonly sources: readonly SourceSpan[];
-  readonly localSourceFingerprint: string;
+  /** `null` for ai_synthesis nodes: no book, so no local source to probe or link to (§7.3). */
+  readonly localSourceFingerprint: string | null;
   readonly routeKey: string;
   readonly onClose: () => void;
   readonly onOpenNode: (nodeId: string) => void;
@@ -58,18 +47,18 @@ function RelationOtherNodeLink({
   routeKey: string;
   onOpenNode: (nodeId: string) => void;
 }) {
-  if (relation.sameBook) {
+  if (relation.linkTarget.kind === "same-page") {
     return (
       <button type="button" className="relation-other-node-link" onClick={() => onOpenNode(relation.otherNode.id)}>
         {relation.otherNode.title}
       </button>
     );
   }
-  if (relation.otherNode.bookKey !== null) {
+  if (relation.linkTarget.kind === "book-page") {
     return (
       <Link
         className="relation-other-node-link"
-        to={`/collections/${routeKey}/books/${encodeURIComponent(relation.otherNode.bookKey)}?node=${encodeURIComponent(relation.otherNode.id)}`}
+        to={`/collections/${routeKey}/books/${encodeURIComponent(relation.linkTarget.bookKey)}?node=${encodeURIComponent(relation.otherNode.id)}`}
       >
         {relation.otherNode.title}
       </Link>
@@ -142,7 +131,7 @@ export function NodeDetails({
                 </p>
                 <p className="relation-other">
                   <RelationOtherNodeLink relation={relation} routeKey={routeKey} onOpenNode={onOpenNode} />
-                  {!relation.sameBook && relation.otherNode.bookKey !== null ? (
+                  {relation.linkTarget.kind === "book-page" ? (
                     <span className="relation-other-book">{t("common:nodeDetails.crossBookNote")}</span>
                   ) : null}
                 </p>

@@ -47,7 +47,8 @@ export function SourceQuoteItem({
   routeKey,
 }: {
   source: SourceSpan;
-  localSourceFingerprint: string;
+  /** `null` for ai_synthesis nodes: no book means no local source to probe or expand into. */
+  localSourceFingerprint: string | null;
   routeKey: string;
 }) {
   const { t } = useTranslation();
@@ -56,6 +57,7 @@ export function SourceQuoteItem({
   const contextAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (localSourceFingerprint === null) return;
     let cancelled = false;
     getLocalSourceAvailability(source.bookKey, localSourceFingerprint)
       .then((availability) => {
@@ -122,27 +124,29 @@ export function SourceQuoteItem({
         </p>
       ) : null}
 
-      <div className="source-quote-actions">
-        <button
-          type="button"
-          onClick={() => void handleToggleContext()}
-          disabled={!ready || context.status === "loading"}
-        >
-          {context.status === "loaded" ? t("common:nodeDetails.collapseContext") : t("common:nodeDetails.expandContext")}
-        </button>
-        {ready ? (
-          <Link
-            to={`/collections/${routeKey}/sources?book=${encodeURIComponent(source.bookKey)}&chapter=${encodeURIComponent(source.chapterKey)}&source=${encodeURIComponent(source.key)}`}
-            className="source-quote-view-chapter"
+      {localSourceFingerprint === null ? null : (
+        <div className="source-quote-actions">
+          <button
+            type="button"
+            onClick={() => void handleToggleContext()}
+            disabled={!ready || context.status === "loading"}
           >
-            {t("common:nodeDetails.viewChapter")}
-          </Link>
-        ) : (
-          <button type="button" className="source-quote-view-chapter" disabled>
-            {t("common:nodeDetails.viewChapter")}
+            {context.status === "loaded" ? t("common:nodeDetails.collapseContext") : t("common:nodeDetails.expandContext")}
           </button>
-        )}
-      </div>
+          {ready ? (
+            <Link
+              to={`/collections/${routeKey}/sources?book=${encodeURIComponent(source.bookKey)}&chapter=${encodeURIComponent(source.chapterKey)}&source=${encodeURIComponent(source.key)}`}
+              className="source-quote-view-chapter"
+            >
+              {t("common:nodeDetails.viewChapter")}
+            </Link>
+          ) : (
+            <button type="button" className="source-quote-view-chapter" disabled>
+              {t("common:nodeDetails.viewChapter")}
+            </button>
+          )}
+        </div>
+      )}
 
       {context.status === "loading" ? <p role="status">{t("common:nodeDetails.contextLoading")}</p> : null}
       {context.status === "error" ? <p role="status">{t("common:nodeDetails.contextLoadFailed")}</p> : null}
