@@ -1,0 +1,75 @@
+import { expect, test, type Response } from "@playwright/test";
+
+// Task 15 发布的正式路由（见 docs/acceptance/2026-08-01-gate-3a.md）。这份 spec 只针对
+// `serve:published` 服务的真实仓库根 dist/ 跑，从不用 page.route() 打桩——这是唯一验证
+// publication transaction 的三个静态出口（/data、/skills、/local-sources）和 SPA fallback
+// 在真实生产产物上一起工作的地方。需要先跑过一次
+// `npm run compile -- publish --route negotiation-strategy--a13f2c` 产出仓库根 dist/ 与
+// local-sources/；Task 14 自己的验收命令刻意不包含 test:e2e:published，就是因为这个前置
+// 条件只在 Task 15 才成立。
+const ROUTE_KEY = "negotiation-strategy--a13f2c";
+const STATIC_PREFIXES = ["/assets/", "/data/", "/skills/", "/local-sources/"];
+
+function trackResponses(page: import("@playwright/test").Page): Map<string, number> {
+  const statuses = new Map<string, number>();
+  page.on("response", (response: Response) => statuses.set(response.url(), response.status()));
+  return statuses;
+}
+
+/** 四个静态前缀里任何一次 request 都不该 404/5xx——这是发布事务的出口，缺一个就是回归。 */
+function assertNoStaticPrefixMiss(statuses: ReadonlyMap<string, number>): void {
+  for (const [url, status] of statuses) {
+    if (STATIC_PREFIXES.some((prefix) => url.includes(prefix))) {
+      expect(status, `${url} must not 404/error`).toBeLessThan(400);
+    }
+  }
+}
+
+test("a deep collection route boots the real shell, loads more than one JS chunk, and reads formal collection data", async ({
+  page,
+}) => {
+  const statuses = trackResponses(page);
+
+  // 整页导航到一个嵌套 URL（不是先访问 `/` 再客户端跳转）：专门验证 SPA fallback——服务器在
+  // 没有对应真实文件时，必须把这个深层路径也 serve 成根 index.html，而不是 404。
+  const response = await page.goto(`/collections/${ROUTE_KEY}`);
+  expect(response?.status()).toBe(200);
+  await expect(page.getByTestId("page-overview")).toBeVisible();
+
+  // 正式 collection runtime 可读：至少能看到一张真实书籍摘要卡。不断言具体书名/措辞——那些
+  // 属于 Task 15 人工 Journey 记录，这里只证明数据管线通了。
+  await expect(page.locator(".book-summary-card").first()).toBeVisible();
+
+  assertNoStaticPrefixMiss(statuses);
+
+  const distinctJsChunks = new Set([...statuses.keys()].filter((url) => url.includes("/assets/") && url.endsWith(".js")));
+  expect(distinctJsChunks.size, "expected the initial shell chunk plus at least one route-lazy chunk").toBeGreaterThan(1);
+});
+
+test("Skill file opens through the real /skills static mount", async ({ page }) => {
+  const statuses = trackResponses(page);
+
+  const response = await page.goto(`/collections/${ROUTE_KEY}/skill`);
+  expect(response?.status()).toBe(200);
+  await expect(page.getByTestId("page-skill")).toBeVisible();
+  await expect(page.locator(".skill-browser-content")).not.toBeEmpty();
+
+  assertNoStaticPrefixMiss(statuses);
+  const skillFileLoaded = [...statuses.keys()].some((url) => url.includes("/skills/"));
+  expect(skillFileLoaded, "expected at least one request under /skills/").toBe(true);
+});
+
+test("a local source chapter opens through the real /local-sources static mount", async ({ page }) => {
+  const statuses = trackResponses(page);
+
+  // 不带 book/chapter query：loader 按 collection.bookKeys 顺序探测，命中第一个 ready 的书
+  // 就展示它的默认章节——这条路径本身就够独立验证 /local-sources 挂载，不需要先经过
+  // NodeDetails 点击链路。
+  const response = await page.goto(`/collections/${ROUTE_KEY}/sources`);
+  expect(response?.status()).toBe(200);
+  await expect(page.getByTestId("chapter-reader")).toBeVisible();
+
+  assertNoStaticPrefixMiss(statuses);
+  const localSourceLoaded = [...statuses.keys()].some((url) => url.includes("/local-sources/"));
+  expect(localSourceLoaded, "expected at least one request under /local-sources/").toBe(true);
+});

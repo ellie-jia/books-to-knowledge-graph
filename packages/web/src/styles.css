@@ -122,15 +122,33 @@ svg {
 /* AppShell */
 
 .app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
 
 .app-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
   color: var(--green-strong);
   font-weight: 600;
   text-decoration: none;
+}
+
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.language-switcher select {
+  min-height: var(--touch-target-min);
 }
 
 .app-nav {
@@ -139,6 +157,9 @@ svg {
 }
 
 .app-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
   color: var(--text);
 }
 
@@ -152,6 +173,73 @@ main {
   main {
     padding: var(--space-3);
   }
+}
+
+/* Collection workspace and exploration controls. Every visible control keeps the shared
+   44px target contract; the label, rather than the native radio alone, is the hit area. */
+
+.collection-workspace-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.collection-workspace-title {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+
+.collection-workspace-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+}
+
+.collection-workspace-books,
+.collection-workspace-books ul {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.collection-workspace-books ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.view-picker {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.view-picker-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.view-picker-quick button,
+.view-picker-more select {
+  min-height: var(--touch-target-min);
+}
+
+.view-picker-quick button {
+  padding: var(--space-2) var(--space-3);
+}
+
+.view-picker-more {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* Collection list & card (product-spec.md §6.1) */
@@ -882,6 +970,14 @@ main {
   margin: 0 0 var(--space-2);
 }
 
+.canvas-controls-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+}
+
 .canvas-legend ul {
   list-style: none;
   margin: 0;
@@ -972,6 +1068,17 @@ main {
   gap: var(--space-3);
 }
 
+.method-chain-branch-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
 .method-chain-branch-steps {
   margin: var(--space-2) 0 0;
   padding: var(--space-2) 0 0 var(--space-3);
@@ -984,6 +1091,18 @@ main {
 
 /* Connection catalog (Task 12, product-spec.md §6.5). Single column by default; the filter panel
    toggle button only renders below desktop width, so its 44px touch target matters there. */
+.connection-catalog-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
 .connection-catalog-filters {
   display: flex;
   flex-direction: column;

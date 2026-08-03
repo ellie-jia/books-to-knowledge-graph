@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { BOOK_KEY, registerRuntimeFixtures, ROUTE_KEY } from "./runtime-fixtures.js";
 
 const TOUCH_TARGET_MIN = 44;
+const GEOMETRY_EPSILON = 0.01;
 const BOOK_MAP_PATH = `/collections/${ROUTE_KEY}/books/${BOOK_KEY}`;
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
@@ -15,8 +16,8 @@ async function assertNoHorizontalOverflow(page: Page): Promise<void> {
 async function assertAtLeastTouchTarget(page: Page, selector: string): Promise<void> {
   const box = await page.locator(selector).first().boundingBox();
   expect(box, `${selector} must be visible with a bounding box`).not.toBeNull();
-  expect(box!.width).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN);
-  expect(box!.height).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN);
+  expect(box!.width).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
+  expect(box!.height).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
 }
 
 const VIEWPORTS = [

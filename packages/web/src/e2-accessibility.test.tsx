@@ -1,0 +1,472 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
+import { resetLocalSourceCache } from "./data/local-source-availability.js";
+import { stubMatchMedia } from "./hooks/match-media.test-support.js";
+import i18next, { i18nReady } from "./i18n/index.js";
+import { routes } from "./routes.js";
+
+let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+
+/**
+ * E2 版的 e1-accessibility.test.tsx：审计新增的探索面（五类 Canvas、MethodChain、连接目录、
+ * Skill markdown/json）、两种 locale 和 NodeDetails open state 的 axe 结果，外加一条覆盖
+ * view picker、聚焦控件、branch disclosure、phase heading、filter 和 Skill 树的键盘 journey。
+ * 各页面自己的测试文件已经覆盖了具体交互断言，这里只做矩阵审计，不重复。
+ */
+
+type FakeResponse = { readonly ok: boolean; readonly status: number; readonly json: () => Promise<unknown>; readonly text?: () => Promise<string> };
+
+function okJson(body: unknown): FakeResponse {
+  return { ok: true, status: 200, json: () => Promise.resolve(body) };
+}
+
+function okText(body: string): FakeResponse {
+  return { ok: true, status: 200, json: () => Promise.reject(new Error("not json")), text: () => Promise.resolve(body) };
+}
+
+function notFound(): FakeResponse {
+  return { ok: false, status: 404, json: () => Promise.reject(new Error("nope")), text: () => Promise.reject(new Error("nope")) };
+}
+
+async function expectNoAxeViolations(): Promise<void> {
+  const result = (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void });
+  result.toHaveNoViolations();
+}
+
+function renderApp(initialPath: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [initialPath] });
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+beforeAll(async () => {
+  await i18nReady;
+});
+
+beforeEach(() => {
+  consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  // Unmount while matchMedia/React Flow globals still exist. Removing them first can trigger a
+  // late useSyncExternalStore render that React Router catches, leaving an axe test falsely green.
+  cleanup();
+  await Promise.resolve();
+  const unexpectedErrors = consoleErrorSpy.mock.calls.filter(
+    (call) => !call.some((part) => String(part).includes("HTMLCanvasElement's getContext() method")),
+  );
+  expect(unexpectedErrors).toEqual([]);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await i18next.changeLanguage("zh-CN");
+});
+
+// ---------------------------------------------------------------------------
+// 一份多书 fixture，跨 Canvas（五类）、MethodChain（含 phase + branch）、连接目录和
+// Skill 浏览复用——覆盖矩阵的目标是审计已发布 UI 的可访问性，不是重新验证每个页面自己的
+// 数据契约测试已经验证过的行为。
+// ---------------------------------------------------------------------------
+const ROUTE_KEY = "e2-a11y--f00003";
+const BOOK_A = "e2-a11y-book-a";
+const BOOK_B = "e2-a11y-book-b";
+
+const DIST_INDEX = {
+  schemaVersion: 1,
+  collections: [
+    {
+      collectionId: "019d3a30-0000-7000-8000-000000000001",
+      routeKey: ROUTE_KEY,
+      name: "E2 无障碍审计样例",
+      description: "跨探索页复用的多书 Collection。",
+      books: [
+        { bookKey: BOOK_A, title: "样例书 A" },
+        { bookKey: BOOK_B, title: "样例书 B" },
+      ],
+      bookCount: 2,
+      presentationCount: 5,
+      crossBookEdgeCount: 1,
+      hasSkill: true,
+    },
+  ],
+};
+
+const COLLECTION = {
+  id: "019d3a30-0000-7000-8000-000000000001",
+  name: "E2 无障碍审计样例",
+  description: "跨探索页复用的多书 Collection。",
+  slug: "e2-a11y",
+  routeKey: ROUTE_KEY,
+  contentLocale: "zh-CN",
+  skillName: "e2-a11y",
+  skillBrowsePath: `dist/skills/${ROUTE_KEY}`,
+  bookKeys: [BOOK_A, BOOK_B],
+  defaultCanvasPresetKey: "full-graph",
+  sourceMaintenanceStatus: null,
+  schemaVersion: 1,
+};
+
+function book(key: string, displayIndex: number, title: string, nodeId: string) {
+  return {
+    schemaVersion: 1,
+    key,
+    displayIndex,
+    title,
+    author: "Fixture Author",
+    language: "zh-CN",
+    focusSummary: `${title} 的重点摘要。`,
+    colorToken: `book-${displayIndex}` as const,
+    localSourceFingerprint: "lsrc_e2a11y01",
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    themes: [],
+    nodeIds: [nodeId],
+    internalEdgeIds: [],
+    canvas: {
+      layout: "containers" as const,
+      groups: [
+        { id: "g1", key: "group-a", bookKey: key, parentGroupId: null, title: "Group A", order: 1, kind: "book" as const, placement: null, nodeIds: [] },
+        { id: "g2", key: "group-b", bookKey: key, parentGroupId: null, title: "Group B", order: 2, kind: "book" as const, placement: null, nodeIds: [] },
+      ],
+      positions: {},
+      edgeIds: [],
+    },
+  };
+}
+
+const BOOKS = [book(BOOK_A, 1, "样例书 A", "n_a1"), book(BOOK_B, 2, "样例书 B", "n_b1")];
+
+const NODES = [
+  { id: "n_a1", type: "method" as const, title: "识别谈判僵局", summary: "概要 A。", bookKey: BOOK_A, sourceKeys: [`${BOOK_A}/s1`], provenance: "author_explicit" as const, titleSource: "author_term" as const },
+  { id: "n_b1", type: "claim" as const, title: "聚焦利益而非立场", summary: "概要 B。", bookKey: BOOK_B, sourceKeys: [`${BOOK_B}/s1`], provenance: "author_implied" as const, titleSource: "curated_label" as const },
+  { id: "n_syn", type: "claim" as const, title: "两本书共同强调的原则", summary: "综合概要。", bookKey: null, sourceKeys: [], provenance: "ai_synthesis" as const, titleSource: "curated_label" as const, supportedBy: ["n_a1", "n_b1"] },
+];
+
+const EDGES = [
+  { id: "e_1", from: "n_a1", to: "n_b1", type: "supports" as const, explanation: "两本书在这一点上互相印证。", evidenceSourceKeys: [`${BOOK_A}/s1`, `${BOOK_B}/s1`], provenance: "agent_curated" as const, crossBook: true },
+];
+
+const SOURCES = [
+  { key: `${BOOK_A}/s1`, bookKey: BOOK_A, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_a1"] },
+  { key: `${BOOK_B}/s1`, bookKey: BOOK_B, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_b1"] },
+];
+
+function presetGroups() {
+  return [
+    { id: "g1", key: "book-a", bookKey: BOOK_A, parentGroupId: null, title: "样例书 A", order: 1, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: "g1s", key: "theme-a", bookKey: BOOK_A, parentGroupId: "g1", title: "主题 A", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_a1"] },
+    { id: "g2", key: "book-b", bookKey: BOOK_B, parentGroupId: null, title: "样例书 B", order: 2, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: "g2s", key: "theme-b", bookKey: BOOK_B, parentGroupId: "g2", title: "主题 B", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_b1"] },
+    { id: "g3", key: "synthesis", bookKey: null, parentGroupId: null, title: "综合", order: 3, kind: "convergence" as const, placement: null, nodeIds: ["n_syn"] },
+  ];
+}
+
+function preset(key: string, kind: "full-graph" | "common-question" | "layered" | "multi-perspective" | "local-bridge", title: string, priority: number, subject?: string) {
+  return {
+    key,
+    kind,
+    title,
+    reason: "占位理由。",
+    priority,
+    requiredForRelease: true,
+    ...(subject ? { subject } : {}),
+    groups: presetGroups(),
+    focusNodeIds: [],
+    highlightEdgeIds: ["e_1"],
+    layoutEdgeIds: ["e_1"],
+    supportLinks: [{ fromNodeId: "n_a1", toSynthesisNodeId: "n_syn" }, { fromNodeId: "n_b1", toSynthesisNodeId: "n_syn" }],
+    positions: { n_a1: { x: 0, y: 0 }, n_b1: { x: 400, y: 0 }, n_syn: { x: 200, y: 200 } },
+    fitNodeIds: ["n_a1", "n_b1", "n_syn"],
+    fitPadding: 48,
+    dimNonFocus: false,
+    quickAccess: true,
+  };
+}
+
+const PRESETS = [
+  preset("full-graph", "full-graph", "完整全景", 0),
+  preset("common-question", "common-question", "共答一问", 1, "共同问题主题"),
+  preset("layered", "layered", "分层视角", 2, "层级主题"),
+  preset("multi-perspective", "multi-perspective", "多重视角", 3, "视角主题"),
+  preset("local-bridge", "local-bridge", "局部桥梁", 4),
+];
+
+const KNOWLEDGE_PRESENTATION = {
+  schemaVersion: 1,
+  key: "knowledge-canvas",
+  type: "canvas" as const,
+  routeKey: ROUTE_KEY,
+  layoutFingerprint: "lay_e2a11y01",
+  presets: PRESETS,
+};
+
+const METHOD_CHAIN = {
+  schemaVersion: 1,
+  type: "method-chain" as const,
+  key: "opening-moves",
+  title: "开局步骤",
+  goal: "先识别僵局，再回到共同利益。",
+  requiredForRelease: true,
+  entryNodeIds: ["n_a1"],
+  steps: [
+    { nodeId: "n_a1", role: "principle" as const },
+    { nodeId: "n_b1", role: "action" as const },
+  ],
+  transitions: [{ fromNodeId: "n_a1", toNodeId: "n_b1", edgeId: "e_1" }],
+  branches: [{ when: "对方拒绝讨论", fromNodeId: "n_a1", nodeIds: ["n_syn"], edgeIds: [] }],
+  phases: [{ key: "phase-a", title: "第一阶段", nodeIds: ["n_a1"] }],
+};
+
+const VIEW_INDEX = {
+  schemaVersion: 1,
+  routeKey: ROUTE_KEY,
+  entries: [
+    ...PRESETS.map((p) => ({ viewKey: "knowledge-canvas" as const, presetKey: p.key, type: "canvas" as const, kind: p.kind, title: p.title, priority: p.priority, requiredForRelease: true, quickAccess: true })),
+    { viewKey: "opening-moves", presetKey: null, type: "method-chain" as const, kind: null, title: "开局步骤", priority: 5, requiredForRelease: true, quickAccess: false },
+  ],
+};
+
+const CONNECTION = {
+  connectionKey: "c1",
+  edgeId: "e_1",
+  title: "困境破局的具体抓手",
+  type: "supports" as const,
+  explanation: "两本书互相印证。",
+  bookKeys: [BOOK_A, BOOK_B],
+  nodeIds: ["n_a1", "n_b1"],
+  target: { type: "canvas" as const, viewKey: "knowledge-canvas" as const, presetKey: "full-graph" },
+};
+
+const OVERVIEW = {
+  schemaVersion: 1,
+  routeKey: ROUTE_KEY,
+  themeCoverage: [],
+  connections: [CONNECTION],
+  recommendedConnectionKeys: ["c1"],
+};
+
+const SKILL_MANIFEST = {
+  key: "e2-a11y",
+  name: "E2 无障碍审计样例",
+  collectionId: "019d3a30-0000-7000-8000-000000000001",
+  sourceBookKeys: [BOOK_A, BOOK_B],
+  skillBrowsePath: `dist/skills/${ROUTE_KEY}`,
+  entryFile: "SKILL.md" as const,
+  files: [
+    { path: "SKILL.md", mediaType: "text/markdown" as const },
+    { path: "reference.json", mediaType: "application/json" as const },
+  ],
+  moduleKeys: [],
+};
+
+const SKILL_MD = "# E2 无障碍审计样例\n\n入口文件内容。";
+const SKILL_JSON = '{"a":1}';
+
+function fetchRouter(url: string): FakeResponse {
+  if (url === "/data/index.json") return okJson(DIST_INDEX);
+  if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okJson(COLLECTION);
+  if (url === `/data/books/${BOOK_A}.json`) return okJson(BOOKS[0]);
+  if (url === `/data/books/${BOOK_B}.json`) return okJson(BOOKS[1]);
+  if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okJson(NODES);
+  if (url === `/data/collections/${ROUTE_KEY}/edges.json`) return okJson(EDGES);
+  if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return okJson(SOURCES);
+  if (url === `/data/collections/${ROUTE_KEY}/knowledge-canvas.json`) return okJson(KNOWLEDGE_PRESENTATION);
+  if (url === `/data/collections/${ROUTE_KEY}/views/index.json`) return okJson(VIEW_INDEX);
+  if (url === `/data/collections/${ROUTE_KEY}/views/opening-moves.json`) return okJson(METHOD_CHAIN);
+  if (url === `/data/collections/${ROUTE_KEY}/views/overview.json`) return okJson(OVERVIEW);
+  if (url === `/data/collections/${ROUTE_KEY}/skill.json`) return okJson(SKILL_MANIFEST);
+  if (url === `/skills/${ROUTE_KEY}/SKILL.md`) return okText(SKILL_MD);
+  if (url === `/skills/${ROUTE_KEY}/reference.json`) return okText(SKILL_JSON);
+  return notFound();
+}
+
+function stubFetch(): void {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => fetchRouter(url)));
+}
+
+class FakeResizeObserver {
+  private readonly callback: ResizeObserverCallback;
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+  }
+  observe(target: Element) {
+    this.callback(
+      [{ target, contentRect: { x: 0, y: 0, width: 1000, height: 700, top: 0, left: 0, bottom: 700, right: 1000, toJSON: () => ({}) } } as ResizeObserverEntry],
+      this as unknown as ResizeObserver,
+    );
+  }
+  unobserve() {}
+  disconnect() {}
+}
+class FakeDOMMatrixReadOnly {
+  m22 = 1;
+  constructor(_transform?: string) {}
+}
+
+/** Only the Canvas-mounting tests need these — see KnowledgeCanvas.test.tsx for why each exists. */
+function stubReactFlowMeasurements(): void {
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  vi.stubGlobal("DOMMatrixReadOnly", FakeDOMMatrixReadOnly);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+    x: 0, y: 0, width: 260, height: 96, top: 0, left: 0, bottom: 96, right: 260, toJSON: () => ({}),
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    const parsed = Number.parseFloat(this.style.width);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1000;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    const parsed = Number.parseFloat(this.style.height);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 700;
+  });
+}
+
+describe("E2 accessibility — Canvas across all five preset kinds", () => {
+  beforeEach(() => {
+    resetLocalSourceCache();
+    stubMatchMedia(true);
+    stubReactFlowMeasurements();
+  });
+
+  it.each(PRESETS.map((p) => [p.kind, p.key] as const))("kind=%s has no axe violations", async (_kind, key) => {
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=${key}`);
+    await screen.findByTestId("knowledge-canvas");
+    await expectNoAxeViolations();
+  });
+
+  it("NodeDetails open state has no axe violations", async () => {
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&node=n_a1`);
+    await screen.findByTestId("node-details-title");
+    await expectNoAxeViolations();
+  });
+});
+
+describe("E2 accessibility — MethodChain, connection catalog, Skill browser", () => {
+  beforeEach(() => {
+    resetLocalSourceCache();
+    stubMatchMedia(true);
+  });
+
+  it("MethodChain view (with phase and branch) has no axe violations", async () => {
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}/explore/opening-moves`);
+    await screen.findByRole("heading", { name: "开局步骤" });
+    await expectNoAxeViolations();
+  });
+
+  it("Connection catalog has no axe violations", async () => {
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}/connections`);
+    await screen.findAllByTestId("connection-catalog-card");
+    await expectNoAxeViolations();
+  });
+
+  it("Skill browser — Markdown entry file has no axe violations", async () => {
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}/skill`);
+    // The SKILL.md fixture content is a single "# " heading, so it renders as an <h1> — a second
+    // one alongside the page's own "Collection Skill：..." <h1>, which axe permits (heading level
+    // rules are about hierarchy/skips, not uniqueness of h1).
+    await screen.findByRole("heading", { name: "E2 无障碍审计样例", level: 1 });
+    await expectNoAxeViolations();
+  });
+
+  it("Skill browser — JSON file has no axe violations", async () => {
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}/skill?file=reference.json`);
+    await screen.findByTestId("skill-json-content");
+    await expectNoAxeViolations();
+  });
+});
+
+describe("E2 accessibility — both locales", () => {
+  beforeEach(() => {
+    resetLocalSourceCache();
+    stubMatchMedia(true);
+  });
+
+  it.each(["zh-CN", "en-US"] as const)("Collection overview has no axe violations in %s", async (locale) => {
+    await i18next.changeLanguage(locale);
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}`);
+    await screen.findByRole("heading", { level: 1, name: "E2 无障碍审计样例" });
+    await expectNoAxeViolations();
+  });
+});
+
+describe("E2 keyboard journey — nav, view picker, focus controls, branch, phase, filter, Skill tree", () => {
+  it("reaches every new E2 surface using only the keyboard, restoring focus after each close", async () => {
+    const user = userEvent.setup();
+    stubMatchMedia(true);
+    stubReactFlowMeasurements();
+    stubFetch();
+    const router = renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
+    await screen.findByTestId("knowledge-canvas");
+
+    // View picker: Tab reaches the quick-access preset buttons; activating one keyboard-only
+    // switches presets via push. Wait for the canvas's own data-preset (a real DOM signal that
+    // the preset switch has actually re-rendered), not just the URL — the URL can commit slightly
+    // before downstream components like CanvasControls finish re-rendering, and grabbing +
+    // focusing a radio mid re-render silently loses the focus this test depends on.
+    const decisionButton = screen.getByRole("button", { name: "共答一问" });
+    decisionButton.focus();
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=common-question");
+      expect(screen.getByTestId("knowledge-canvas")).toHaveAttribute("data-preset", "common-question");
+    });
+
+    // Focus controls: a book radio is reachable and togglable via keyboard.
+    const bookRadio = screen.getByRole("radio", { name: /样例书 A/ });
+    bookRadio.focus();
+    await user.keyboard(" ");
+    await vi.waitFor(() => expect(bookRadio).toBeChecked());
+
+    // Canvas node: keyboard-activatable, opens NodeDetails (push), Escape closes it (replace) and
+    // restores focus to the trigger.
+    const nodeButton = screen.getByRole("button", { name: /识别谈判僵局/ });
+    nodeButton.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByTestId("node-details-title");
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => {
+      expect(screen.queryByTestId("node-details-title")).toBeNull();
+      expect(document.activeElement).toBe(nodeButton);
+    });
+
+    // Switch to the MethodChain view via the "more views" select, keyboard-only.
+    const moreViews = screen.getByRole("combobox", { name: /更多视图/ });
+    moreViews.focus();
+    await user.selectOptions(moreViews, "开局步骤");
+    await screen.findByRole("heading", { name: "开局步骤" });
+
+    // Branch disclosure: a native button with aria-expanded, keyboard-activatable.
+    const branchDisclosure = screen.getByRole("button", { name: /查看分支/ });
+    expect(branchDisclosure).toHaveAttribute("aria-expanded", "false");
+    branchDisclosure.focus();
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(branchDisclosure).toHaveAttribute("aria-expanded", "true"));
+
+    // Phase heading: a plain heading, never a tab stop and never carries aria-expanded.
+    const phaseHeading = screen.getByRole("heading", { name: "第一阶段" });
+    expect(phaseHeading.tagName).not.toBe("BUTTON");
+    expect(phaseHeading).not.toHaveAttribute("tabindex");
+    expect(phaseHeading).not.toHaveAttribute("aria-expanded");
+
+    // Connection catalog filter: a checkbox is keyboard-togglable.
+    router.navigate(`/collections/${ROUTE_KEY}/connections`);
+    const filterCheckbox = await screen.findByRole("checkbox", { name: "提供佐证" });
+    filterCheckbox.focus();
+    await user.keyboard(" ");
+    await vi.waitFor(() => expect(filterCheckbox).toBeChecked());
+
+    // Skill tree: a file button is keyboard-activatable and switches the current document.
+    router.navigate(`/collections/${ROUTE_KEY}/skill`);
+    const treeFileButton = await screen.findByRole("button", { name: "reference.json" });
+    treeFileButton.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByTestId("skill-json-content");
+  });
+});

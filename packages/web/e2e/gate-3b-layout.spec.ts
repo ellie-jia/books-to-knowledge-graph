@@ -1,0 +1,148 @@
+import { expect, test, type Page } from "@playwright/test";
+import { E2_ROUTE_KEY, registerE2RuntimeFixtures } from "./runtime-fixtures.js";
+
+const TOUCH_TARGET_MIN = 44;
+const GEOMETRY_EPSILON = 0.01;
+const CANVAS_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
+const METHOD_CHAIN_PATH = `/collections/${E2_ROUTE_KEY}/explore/opening-moves`;
+const CONNECTIONS_PATH = `/collections/${E2_ROUTE_KEY}/connections`;
+const SKILL_PATH = `/collections/${E2_ROUTE_KEY}/skill`;
+
+async function assertNoHorizontalOverflow(page: Page): Promise<void> {
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+}
+
+async function assertAtLeastTouchTarget(page: Page, selector: string): Promise<void> {
+  const box = await page.locator(selector).first().boundingBox();
+  expect(box, `${selector} must be visible with a bounding box`).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
+  expect(box!.height).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
+}
+
+const VIEWPORTS = [
+  { name: "320x568 (mobile)", width: 320, height: 568 },
+  { name: "768x1024 (tablet)", width: 768, height: 1024 },
+  { name: "1440x900 (desktop)", width: 1440, height: 900 },
+];
+
+for (const viewport of VIEWPORTS) {
+  // ExplorePage switches KnowledgeCanvas (React Flow, `.canvas-node`) for MobileKnowledgeCanvas
+  // (plain card list, `.knowledge-node` — already covered by gate-3a) at the same 48rem/768px
+  // breakpoint `useMediaQuery` and the CSS both use.
+  const isDesktopViewport = viewport.width >= 768;
+  const canvasNodeSelector = isDesktopViewport ? ".canvas-node" : ".knowledge-node";
+
+  test.describe(`Gate 3b layout smoke — ${viewport.name}`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("multi-book Canvas: no horizontal overflow, and navigation/view/focus/node touch targets meet 44x44", async ({ page }) => {
+      await registerE2RuntimeFixtures(page);
+      await page.goto(CANVAS_PATH);
+      await expect(page.getByTestId(isDesktopViewport ? "knowledge-canvas" : "mobile-knowledge-canvas")).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+      await assertAtLeastTouchTarget(page, ".language-switcher select");
+      await assertAtLeastTouchTarget(page, ".collection-workspace-nav > a");
+      await assertAtLeastTouchTarget(page, ".view-picker-quick button");
+      await assertAtLeastTouchTarget(page, ".view-picker-more select");
+      await assertAtLeastTouchTarget(page, ".canvas-controls-group label");
+      await assertAtLeastTouchTarget(page, canvasNodeSelector);
+
+      await page.locator(canvasNodeSelector).first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+      await assertAtLeastTouchTarget(page, ".overlay-close");
+    });
+
+    test("MethodChain view: no horizontal overflow, and branch disclosure meets 44x44", async ({ page }) => {
+      await registerE2RuntimeFixtures(page);
+      await page.goto(METHOD_CHAIN_PATH);
+      await expect(page.getByTestId("method-chain-view")).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+      await assertAtLeastTouchTarget(page, ".method-chain-branch-toggle");
+    });
+
+    test("connection catalog: no horizontal overflow, and filter toggle/checkbox controls meet 44x44", async ({ page }) => {
+      await registerE2RuntimeFixtures(page);
+      await page.goto(CONNECTIONS_PATH);
+      await expect(page.getByTestId("page-connections")).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+
+      // Below desktop width, filters start collapsed behind a toggle button (its own touch target
+      // matters there); at/above desktop width they're always visible as checkboxes instead.
+      const filterToggle = page.locator(".connection-catalog-toggle");
+      if (await filterToggle.isVisible()) {
+        await assertAtLeastTouchTarget(page, ".connection-catalog-toggle");
+      } else {
+        await assertAtLeastTouchTarget(page, ".connection-catalog-filter-group label");
+      }
+    });
+
+    test("skill browser: no horizontal overflow, and tree toggle/file button controls meet 44x44", async ({ page }) => {
+      await registerE2RuntimeFixtures(page);
+      await page.goto(SKILL_PATH);
+      await expect(page.getByTestId("page-skill")).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+
+      // Below desktop width the file tree lives behind a toggle (opens an Overlay); at/above
+      // desktop width the same tree renders inline instead — same either/or as gate-3a's outline.
+      const treeToggle = page.locator(".skill-tree-toggle");
+      if (await treeToggle.isVisible()) {
+        await assertAtLeastTouchTarget(page, ".skill-tree-toggle");
+      } else {
+        await assertAtLeastTouchTarget(page, ".skill-tree-desktop .skill-file-tree button");
+      }
+    });
+  });
+}
+
+test.describe("Gate 3b reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("NodeDetails overlay animation collapses to effectively instant under prefers-reduced-motion", async ({ page }) => {
+    await registerE2RuntimeFixtures(page);
+    await page.goto(CANVAS_PATH);
+    await page.locator(".canvas-node").first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+
+    const animationDurationMs = await dialog.evaluate((el) => {
+      const raw = getComputedStyle(el).animationDuration;
+      return raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
+    });
+    expect(animationDurationMs).toBeLessThan(1);
+  });
+});
+
+test.describe("Gate 3b forced colors", () => {
+  test.use({ contextOptions: { forcedColors: "active" } });
+
+  test("a focused Canvas node keeps a visible outline under forced-colors", async ({ page }) => {
+    await registerE2RuntimeFixtures(page);
+    await page.goto(CANVAS_PATH);
+    await page.locator(".canvas-node").first().focus();
+
+    const outline = await page.locator(".canvas-node").first().evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    });
+    expect(outline.style).not.toBe("none");
+    expect(outline.width).not.toBe("0px");
+  });
+
+  test("a focused branch disclosure keeps a visible outline under forced-colors", async ({ page }) => {
+    await registerE2RuntimeFixtures(page);
+    await page.goto(METHOD_CHAIN_PATH);
+    await page.locator(".method-chain-branch-toggle").first().focus();
+
+    const outline = await page.locator(".method-chain-branch-toggle").first().evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    });
+    expect(outline.style).not.toBe("none");
+    expect(outline.width).not.toBe("0px");
+  });
+});

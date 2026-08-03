@@ -163,6 +163,10 @@ async function jsonRoute(page: Page, path: string, body: unknown): Promise<void>
   await page.route(path, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
 }
 
+async function textRoute(page: Page, path: string, body: string): Promise<void> {
+  await page.route(path, (route) => route.fulfill({ contentType: "text/plain", body }));
+}
+
 /**
  * 一次性挂好本夹具集覆盖的全部 /data 与 /local-sources 路由；调用方仍可以在这之后
  * 用更具体的 page.route() 覆盖单个路径，制造 unavailable/mismatch/损坏等场景。
@@ -178,4 +182,230 @@ export async function registerRuntimeFixtures(page: Page): Promise<void> {
   await jsonRoute(page, "**/local-sources/index.json", LOCAL_SOURCE_ROOT_INDEX);
   await jsonRoute(page, `**/local-sources/books/${BOOK_KEY}/index.json`, LOCAL_SOURCE_BOOK_INDEX);
   await jsonRoute(page, `**/local-sources/books/${BOOK_KEY}/chapters/ch01.json`, CHAPTER_01);
+}
+
+// ---------------------------------------------------------------------------
+// Gate 3b 专用的两书夹具：两本书、三条跨书关系、五种 Canvas kind、一条含 phase 分组和
+// branch 的 MethodChain，以及一份安全 Skill 文件集。与上面 Gate 3a 的单书夹具完全独立
+// （不同 routeKey/collectionId），两套夹具可以在不同测试文件里各自注册而不冲突。
+// ---------------------------------------------------------------------------
+export const E2_ROUTE_KEY = "e2e-fixture-e2--f00e2b";
+export const E2_BOOK_A = "e2e-book-a";
+export const E2_BOOK_B = "e2e-book-b";
+const E2_FINGERPRINT = "lsrc_e2efixe2";
+
+export const E2_DIST_INDEX = {
+  schemaVersion: 1,
+  collections: [
+    {
+      collectionId: "019d3a40-0000-7000-8000-000000000001",
+      routeKey: E2_ROUTE_KEY,
+      name: "E2E Gate 3b 双书夹具",
+      description: "只用于 Playwright Gate 3b 回归的合成两书数据。",
+      books: [
+        { bookKey: E2_BOOK_A, title: "E2E 示例书 A" },
+        { bookKey: E2_BOOK_B, title: "E2E 示例书 B" },
+      ],
+      bookCount: 2,
+      presentationCount: 5,
+      crossBookEdgeCount: 3,
+      hasSkill: true,
+    },
+  ],
+};
+
+export const E2_COLLECTION = {
+  id: "019d3a40-0000-7000-8000-000000000001",
+  name: "E2E Gate 3b 双书夹具",
+  description: "只用于 Playwright Gate 3b 回归的合成两书数据。",
+  slug: "e2e-fixture-e2",
+  routeKey: E2_ROUTE_KEY,
+  contentLocale: "zh-CN",
+  skillName: "e2e-fixture-e2",
+  skillBrowsePath: `dist/skills/${E2_ROUTE_KEY}`,
+  bookKeys: [E2_BOOK_A, E2_BOOK_B],
+  defaultCanvasPresetKey: "full-graph",
+  sourceMaintenanceStatus: null,
+  schemaVersion: 1,
+};
+
+function e2Book(key: string, displayIndex: number, title: string, nodeIds: readonly string[]) {
+  return {
+    schemaVersion: 1,
+    key,
+    displayIndex,
+    title,
+    author: "Fixture Author",
+    language: "zh-CN",
+    focusSummary: `${title} 的重点摘要。`,
+    colorToken: `book-${displayIndex}` as const,
+    localSourceFingerprint: E2_FINGERPRINT,
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    themes: [],
+    nodeIds,
+    internalEdgeIds: [],
+    canvas: {
+      layout: "containers" as const,
+      groups: [
+        { id: "g1", key: "group-a", bookKey: key, parentGroupId: null, title: "Group A", order: 1, kind: "book" as const, placement: null, nodeIds: [] },
+        { id: "g2", key: "group-b", bookKey: key, parentGroupId: null, title: "Group B", order: 2, kind: "book" as const, placement: null, nodeIds: [] },
+      ],
+      positions: {},
+      edgeIds: [],
+    },
+  };
+}
+
+export const E2_BOOKS = [
+  e2Book(E2_BOOK_A, 1, "E2E 示例书 A", ["n_a1", "n_a2"]),
+  e2Book(E2_BOOK_B, 2, "E2E 示例书 B", ["n_b1", "n_b2"]),
+];
+
+export const E2_NODES = [
+  { id: "n_a1", type: "method" as const, title: "识别谈判僵局", summary: "概要 A1。", bookKey: E2_BOOK_A, sourceKeys: [`${E2_BOOK_A}/s1`], provenance: "author_explicit" as const, titleSource: "author_term" as const },
+  { id: "n_a2", type: "claim" as const, title: "策略会改变对方反应", summary: "概要 A2。", bookKey: E2_BOOK_A, sourceKeys: [`${E2_BOOK_A}/s1`], provenance: "author_explicit" as const, titleSource: "author_term" as const },
+  { id: "n_b1", type: "claim" as const, title: "聚焦利益而非立场", summary: "概要 B1。", bookKey: E2_BOOK_B, sourceKeys: [`${E2_BOOK_B}/s1`], provenance: "author_implied" as const, titleSource: "curated_label" as const },
+  { id: "n_b2", type: "claim" as const, title: "先扩大蛋糕再分配", summary: "概要 B2。", bookKey: E2_BOOK_B, sourceKeys: [`${E2_BOOK_B}/s1`], provenance: "author_implied" as const, titleSource: "curated_label" as const },
+  { id: "n_syn", type: "claim" as const, title: "两本书共同强调的原则", summary: "综合概要。", bookKey: null, sourceKeys: [], provenance: "ai_synthesis" as const, titleSource: "curated_label" as const, supportedBy: ["n_a1", "n_b1"] },
+];
+
+// 三条边全部横跨 E2_BOOK_A/E2_BOOK_B 的真实节点，对应规格「三条跨书关系」的字面要求——
+// crossBook 边必须真的连接两本不同书的节点,不能只是把 crossBook 标成 true。
+export const E2_EDGES = [
+  { id: "e_1", from: "n_a1", to: "n_b1", type: "supports" as const, explanation: "两本书在识别僵局上互相印证。", evidenceSourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`], provenance: "agent_curated" as const, crossBook: true },
+  { id: "e_2", from: "n_a2", to: "n_b1", type: "complementary_combination" as const, explanation: "策略和利益视角互补。", evidenceSourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`], provenance: "agent_curated" as const, crossBook: true },
+  { id: "e_3", from: "n_a1", to: "n_b2", type: "different_levels" as const, explanation: "诊断僵局与扩大蛋糕处于不同层级。", evidenceSourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`], provenance: "agent_curated" as const, crossBook: true },
+];
+
+export const E2_SOURCES = [
+  { key: `${E2_BOOK_A}/s1`, bookKey: E2_BOOK_A, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_a1", "n_a2"] },
+  { key: `${E2_BOOK_B}/s1`, bookKey: E2_BOOK_B, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_b1", "n_b2"] },
+];
+
+function e2PresetGroups() {
+  return [
+    { id: "g1", key: "book-a", bookKey: E2_BOOK_A, parentGroupId: null, title: "E2E 示例书 A", order: 1, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: "g1s", key: "theme-a", bookKey: E2_BOOK_A, parentGroupId: "g1", title: "主题 A", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_a1", "n_a2"] },
+    { id: "g2", key: "book-b", bookKey: E2_BOOK_B, parentGroupId: null, title: "E2E 示例书 B", order: 2, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: "g2s", key: "theme-b", bookKey: E2_BOOK_B, parentGroupId: "g2", title: "主题 B", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_b1", "n_b2"] },
+    { id: "g3", key: "synthesis", bookKey: null, parentGroupId: null, title: "综合", order: 3, kind: "convergence" as const, placement: null, nodeIds: ["n_syn"] },
+  ];
+}
+
+function e2Preset(key: string, kind: "full-graph" | "common-question" | "layered" | "multi-perspective" | "local-bridge", title: string, priority: number, subject?: string) {
+  return {
+    key,
+    kind,
+    title,
+    reason: "占位理由。",
+    priority,
+    requiredForRelease: true,
+    ...(subject ? { subject } : {}),
+    groups: e2PresetGroups(),
+    focusNodeIds: [],
+    highlightEdgeIds: ["e_1"],
+    layoutEdgeIds: ["e_1", "e_2", "e_3"],
+    supportLinks: [{ fromNodeId: "n_a1", toSynthesisNodeId: "n_syn" }, { fromNodeId: "n_b1", toSynthesisNodeId: "n_syn" }],
+    positions: { n_a1: { x: 0, y: 0 }, n_a2: { x: 0, y: 200 }, n_b1: { x: 400, y: 0 }, n_b2: { x: 400, y: 200 }, n_syn: { x: 200, y: 300 } },
+    fitNodeIds: ["n_a1", "n_a2", "n_b1", "n_b2", "n_syn"],
+    fitPadding: 48,
+    dimNonFocus: false,
+    quickAccess: true,
+  };
+}
+
+export const E2_PRESETS = [
+  e2Preset("full-graph", "full-graph", "完整全景", 0),
+  e2Preset("common-question", "common-question", "共答一问", 1, "共同问题主题"),
+  e2Preset("layered", "layered", "分层视角", 2, "层级主题"),
+  e2Preset("multi-perspective", "multi-perspective", "多重视角", 3, "视角主题"),
+  e2Preset("local-bridge", "local-bridge", "局部桥梁", 4),
+];
+
+export const E2_KNOWLEDGE_PRESENTATION = {
+  schemaVersion: 1,
+  key: "knowledge-canvas",
+  type: "canvas" as const,
+  routeKey: E2_ROUTE_KEY,
+  layoutFingerprint: "lay_e2efixe2",
+  presets: E2_PRESETS,
+};
+
+export const E2_METHOD_CHAIN = {
+  schemaVersion: 1,
+  type: "method-chain" as const,
+  key: "opening-moves",
+  title: "开局步骤",
+  goal: "先识别僵局，再回到共同利益。",
+  requiredForRelease: true,
+  entryNodeIds: ["n_a1"],
+  steps: [
+    { nodeId: "n_a1", role: "judgment" as const },
+    { nodeId: "n_b1", role: "principle" as const },
+  ],
+  transitions: [{ fromNodeId: "n_a1", toNodeId: "n_b1", edgeId: "e_1" }],
+  // 单节点分支没有内部相邻边；fromNodeId 只决定 disclosure 附着位置。
+  branches: [{ when: "对方拒绝讨论核心争议", fromNodeId: "n_a1", nodeIds: ["n_b2"], edgeIds: [] }],
+  phases: [{ key: "phase-a", title: "评估僵局", nodeIds: ["n_a1"] }],
+};
+
+export const E2_VIEW_INDEX = {
+  schemaVersion: 1,
+  routeKey: E2_ROUTE_KEY,
+  entries: [
+    ...E2_PRESETS.map((p) => ({ viewKey: "knowledge-canvas" as const, presetKey: p.key, type: "canvas" as const, kind: p.kind, title: p.title, priority: p.priority, requiredForRelease: true, quickAccess: true })),
+    { viewKey: "opening-moves", presetKey: null, type: "method-chain" as const, kind: null, title: "开局步骤", priority: 5, requiredForRelease: true, quickAccess: false },
+  ],
+};
+
+export const E2_CONNECTIONS = [
+  { connectionKey: "c1", edgeId: "e_1", title: "困境破局的具体抓手", type: "supports" as const, explanation: "两本书互相印证。", bookKeys: [E2_BOOK_A, E2_BOOK_B], nodeIds: ["n_a1", "n_b1"], target: { type: "canvas" as const, viewKey: "knowledge-canvas" as const, presetKey: "full-graph" } },
+  { connectionKey: "c2", edgeId: "e_2", title: "策略与利益的互补组合", type: "complementary_combination" as const, explanation: "策略和利益视角互补。", bookKeys: [E2_BOOK_A, E2_BOOK_B], nodeIds: ["n_a2", "n_b1"], target: { type: "method-chain" as const, viewKey: "opening-moves", presetKey: null } },
+  { connectionKey: "c3", edgeId: "e_3", title: "诊断与扩大蛋糕的层级差异", type: "different_levels" as const, explanation: "诊断僵局与扩大蛋糕处于不同层级。", bookKeys: [E2_BOOK_A, E2_BOOK_B], nodeIds: ["n_a1", "n_b2"], target: null },
+];
+
+export const E2_OVERVIEW = {
+  schemaVersion: 1,
+  routeKey: E2_ROUTE_KEY,
+  themeCoverage: [],
+  connections: E2_CONNECTIONS,
+  recommendedConnectionKeys: ["c1", "c2", "c3"],
+};
+
+export const E2_SKILL_MANIFEST = {
+  key: "e2e-fixture-e2",
+  name: "E2E Gate 3b 双书夹具",
+  collectionId: "019d3a40-0000-7000-8000-000000000001",
+  sourceBookKeys: [E2_BOOK_A, E2_BOOK_B],
+  skillBrowsePath: `dist/skills/${E2_ROUTE_KEY}`,
+  entryFile: "SKILL.md" as const,
+  files: [
+    { path: "SKILL.md", mediaType: "text/markdown" as const },
+    { path: "modules/opening-moves.md", mediaType: "text/markdown" as const },
+    { path: "reference.json", mediaType: "application/json" as const },
+  ],
+  moduleKeys: ["opening-moves"],
+};
+
+export const E2_SKILL_MD = "# E2E Gate 3b 双书夹具\n\n[打破僵局](modules/opening-moves.md)";
+export const E2_SKILL_MODULE_MD = "# 打破僵局\n\n模块内容。";
+export const E2_SKILL_REFERENCE_JSON = '{"a":1}';
+
+/** 与 registerRuntimeFixtures 完全独立的第二套夹具，专供 Gate 3b 使用。 */
+export async function registerE2RuntimeFixtures(page: Page): Promise<void> {
+  await jsonRoute(page, "**/data/index.json", E2_DIST_INDEX);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/collection.json`, E2_COLLECTION);
+  await jsonRoute(page, `**/data/books/${E2_BOOK_A}.json`, E2_BOOKS[0]);
+  await jsonRoute(page, `**/data/books/${E2_BOOK_B}.json`, E2_BOOKS[1]);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/nodes.json`, E2_NODES);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/edges.json`, E2_EDGES);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/sources.json`, E2_SOURCES);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/knowledge-canvas.json`, E2_KNOWLEDGE_PRESENTATION);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/views/index.json`, E2_VIEW_INDEX);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/views/opening-moves.json`, E2_METHOD_CHAIN);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/views/overview.json`, E2_OVERVIEW);
+  await jsonRoute(page, `**/data/collections/${E2_ROUTE_KEY}/skill.json`, E2_SKILL_MANIFEST);
+  await textRoute(page, `**/skills/${E2_ROUTE_KEY}/SKILL.md`, E2_SKILL_MD);
+  await textRoute(page, `**/skills/${E2_ROUTE_KEY}/modules/opening-moves.md`, E2_SKILL_MODULE_MD);
+  await textRoute(page, `**/skills/${E2_ROUTE_KEY}/reference.json`, E2_SKILL_REFERENCE_JSON);
 }

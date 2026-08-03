@@ -118,7 +118,12 @@ function BranchDisclosure({
   const [expanded, setExpanded] = useState(false);
   return (
     <li className="method-chain-branch">
-      <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+      <button
+        type="button"
+        className="method-chain-branch-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((value) => !value)}
+      >
         {t("common:methodChain.branchDisclosureLabel", { when: branch.when })}
       </button>
       {expanded ? (

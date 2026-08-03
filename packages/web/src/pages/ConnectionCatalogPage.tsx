@@ -145,7 +145,7 @@ export function ConnectionCatalogPage() {
       <h1>{t("common:connectionCatalog.heading")}</h1>
 
       {hasAnyConnections && !isDesktop ? (
-        <button type="button" onClick={() => setFiltersOpen((value) => !value)}>
+        <button type="button" className="connection-catalog-toggle" onClick={() => setFiltersOpen((value) => !value)}>
           {t("common:connectionCatalog.toggleFilters")}
         </button>
       ) : null}

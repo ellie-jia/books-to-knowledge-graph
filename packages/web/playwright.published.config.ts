@@ -1,0 +1,28 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * Gate 3b「真实发布产物」冒烟测试专用配置（规格 Task14）：webServer 起的不是 `vite dev`，
+ * 而是 serve-published-dist.ts 包出来的生产型静态服务器，指向仓库根 `dist/`——`vite dev`
+ * 从不读取那份产物，只有这个配置能验证真正发布出去的 shell/chunk/data/skills 组合能不能
+ * 一起工作。testMatch 只认 published-shell.spec.ts：其余 e2e/*.spec.ts 用 page.route()
+ * 打桩数据，对 `npm run dev` 已经跑过一遍，没有理由在这里针对一个可能还不存在的
+ * 仓库根 dist/ 再跑一次去制造无意义的失败。
+ */
+export default defineConfig({
+  testDir: "./e2e",
+  testMatch: "published-shell.spec.ts",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: "list",
+  use: {
+    baseURL: "http://localhost:4173",
+    trace: "retain-on-failure",
+  },
+  webServer: {
+    command: "npm run serve:published",
+    url: "http://localhost:4173",
+    reuseExistingServer: !process.env.CI,
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+});
