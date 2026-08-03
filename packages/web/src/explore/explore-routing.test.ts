@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Collection } from "@bkg/schema/src/runtime.js";
-import { graphAliasTarget, singleBookRedirectTarget } from "./explore-routing.js";
+import { exploreHref, graphAliasTarget, singleBookRedirectTarget } from "./explore-routing.js";
 
 function collection(overrides: Partial<Collection> = {}): Collection {
   return {
@@ -50,6 +50,20 @@ describe("graphAliasTarget", () => {
   it("encodes the routeKey segment", () => {
     expect(graphAliasTarget("a b--a13f2c")).toBe(
       "/collections/a%20b--a13f2c/explore/knowledge-canvas?preset=full-graph",
+    );
+  });
+});
+
+describe("exploreHref", () => {
+  it("builds the shared knowledge-canvas URL for a canvas target", () => {
+    expect(exploreHref("negotiation-strategy--a13f2c", { type: "canvas", viewKey: "knowledge-canvas", presetKey: "decision-authority" })).toBe(
+      "/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=decision-authority",
+    );
+  });
+
+  it("builds the chain's own viewKey URL for a method-chain target", () => {
+    expect(exploreHref("negotiation-strategy--a13f2c", { type: "method-chain", viewKey: "opening-moves", presetKey: null })).toBe(
+      "/collections/negotiation-strategy--a13f2c/explore/opening-moves",
     );
   });
 });

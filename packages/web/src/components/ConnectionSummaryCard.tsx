@@ -1,10 +1,10 @@
 import type { BookRuntime, CollectionOverview } from "@bkg/schema";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { exploreHref } from "../explore/explore-routing.js";
 import { RELATION_TYPE_KEYS } from "../i18n/relation-keys.js";
 
 type OverviewConnection = CollectionOverview["connections"][number];
-type ConnectionTarget = NonNullable<OverviewConnection["target"]>;
 
 /**
  * `overview.connections` 只包含跨书连接，语义上不可能是结构关系（followed_by/branches_to
@@ -20,14 +20,6 @@ function semanticRelationLabel(type: OverviewConnection["type"], t: (key: string
     return t(`relations:${key.replace("relations.", "")}`);
   }
   throw new Error(`Collection 概览的连接使用了非语义关系类型：${type}`);
-}
-
-/** Canvas 目标固定走 knowledge-canvas 视图 + preset 查询参数；MethodChain 目标就是它自己的 viewKey。 */
-function exploreHref(routeKey: string, target: ConnectionTarget): string {
-  const base = `/collections/${encodeURIComponent(routeKey)}/explore`;
-  return target.type === "canvas"
-    ? `${base}/knowledge-canvas?preset=${encodeURIComponent(target.presetKey)}`
-    : `${base}/${encodeURIComponent(target.viewKey)}`;
 }
 
 /**

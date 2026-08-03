@@ -1,3 +1,4 @@
+import type { ConnectionPresentationTarget } from "@bkg/schema/src/collection-overview.js";
 import type { Collection } from "@bkg/schema/src/runtime.js";
 
 /**
@@ -18,4 +19,15 @@ export function singleBookRedirectTarget(collection: Collection): string | null 
  */
 export function graphAliasTarget(routeKey: string): string {
   return `/collections/${encodeURIComponent(routeKey)}/explore/knowledge-canvas?preset=full-graph`;
+}
+
+/**
+ * Canvas 目标固定走 knowledge-canvas 视图 + preset 查询参数；MethodChain 目标就是它自己的
+ * viewKey（规格 §6.2/§6.5）。共享给概览推荐卡与连接目录卡，两处的目标解析必须一致。
+ */
+export function exploreHref(routeKey: string, target: ConnectionPresentationTarget): string {
+  const base = `/collections/${encodeURIComponent(routeKey)}/explore`;
+  return target.type === "canvas"
+    ? `${base}/knowledge-canvas?preset=${encodeURIComponent(target.presetKey)}`
+    : `${base}/${encodeURIComponent(target.viewKey)}`;
 }

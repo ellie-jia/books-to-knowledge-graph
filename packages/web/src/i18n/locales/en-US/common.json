@@ -129,5 +129,15 @@
     "quickViewsLabel": "Quick views",
     "moreViewsLabel": "More views",
     "moreViewsPlaceholder": "Choose another view"
+  },
+  "connectionCatalog": {
+    "heading": "Cross-book connection catalogue",
+    "nodesLine": "{{nodeA}} × {{nodeB}}",
+    "toggleFilters": "Filters",
+    "filterTypeLegend": "Filter by relation type",
+    "filterBookLegend": "Filter by participating book",
+    "clearFilters": "Clear filters",
+    "noConnections": "This collection has no reliable cross-book connections yet.",
+    "noMatches": "No connections match the current filters."
   }
 }

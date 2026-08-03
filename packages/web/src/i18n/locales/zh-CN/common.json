@@ -129,5 +129,15 @@
     "quickViewsLabel": "快捷视图",
     "moreViewsLabel": "更多视图",
     "moreViewsPlaceholder": "选择其他视图"
+  },
+  "connectionCatalog": {
+    "heading": "书间关联目录",
+    "nodesLine": "{{nodeA}} × {{nodeB}}",
+    "toggleFilters": "筛选",
+    "filterTypeLegend": "按关系类型筛选",
+    "filterBookLegend": "按参与书籍筛选",
+    "clearFilters": "清空筛选",
+    "noConnections": "这个 Collection 暂无可靠的书间关联。",
+    "noMatches": "没有符合当前筛选条件的关联。"
   }
 }
