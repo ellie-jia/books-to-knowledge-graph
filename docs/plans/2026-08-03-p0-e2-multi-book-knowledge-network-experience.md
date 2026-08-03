@@ -260,6 +260,7 @@ git commit -m "feat(schema): define exploration navigation manifests"
 - Modify: `packages/compiler/src/publication/isolation.test.ts`
 - Modify: `packages/compiler/src/publication/isolation.ts`
 - Modify: `packages/compiler/src/views/layout-config.ts`
+- Modify: `packages/compiler/src/views/layout.ts`
 - Modify: `packages/compiler/src/views/layout.test.ts`
 - Modify: `packages/compiler/src/views/emit-method-chain.ts`
 - Modify: `packages/compiler/src/views/emit-method-chain.test.ts`
@@ -273,7 +274,7 @@ git commit -m "feat(schema): define exploration navigation manifests"
 - [ ] 把 `buildOverview` 的第三参数改为完整 `ViewIndex`，按 entry 构造 target；不得只靠 key 字符串猜类型。
 - [ ] 正式 curation 的 connection 有 `recommendedPresetKey` 时必须解析到唯一 index entry；optional isolation 删除失效推荐后发布 `target: null`。
 - [ ] `projectCompileInput()` 在推荐 key 属于 `invalidCanvasKeys` **或** `invalidMethodChainKeys` 时删除 `recommendedPresetKey`；分别构造“连接保留但 Canvas 失效”和“连接保留但 MethodChain 失效”测试，断言 projection 可继续生成 ViewIndex/overview 且 target 为 null。
-- [ ] `layout-config.ts` 删除本地 NODE_SIZE/CENTER_NODE_SIZE/FIT_PADDING 数字，改从 `@bkg/schema/src/canvas-layout-metrics.js` 导入；layout graph 和 fingerprint 测试断言共享常量变化会同步影响输入与 fingerprint。
+- [ ] `layout-config.ts` 删除本地 NODE_SIZE/CENTER_NODE_SIZE/FIT_PADDING 数字，改从 `@bkg/schema/src/canvas-layout-metrics.js` 导入；`computeLayoutFingerprint()` 同时哈希 node width/height、center width/height 和 fit padding，测试分别 override 五个维度都改变 fingerprint，并断言共享常量变化会同步影响 layout graph 输入与 fingerprint。
 - [ ] MethodChain emitter 不再投影 `collapsedByDefault`；现有 phase coverage/ref 校验保持不变。
 - [ ] 在 `build-skill.test.ts` 断言 files 与实际输出路径逐一一致、按 path 排序、mediaType 由扩展名确定。
 - [ ] 从已经完成 quote-removal 和排序的最终 `files` 构建 manifest：
@@ -477,7 +478,7 @@ git commit -m "feat(web): connect overview actions to published views"
 - [ ] CanvasNode 通过共享常量设置精确 260×96px inline size；标题单行、summary 两行、metadata 一行截断且 `overflow: hidden`。组件测试比较 DOM style 与共享常量，并用超长内容证明 bounding contract 不被撑大。
 - [ ] preset 首次载入以 `fitNodeIds` 和 `` `${fitPadding}px` `` fit view；切 preset 后再 fit，新坐标过渡；测试 mock 收到 `"48px"` 而非 legacy number `48`；reduced motion 时不设置 transition。
 - [ ] CanvasNode 复用稳定 book color/displayIndex/provenance/title-source accessible name；AI synthesis 中性灰并显示渲染层 AI 标记。
-- [ ] full graph 渲染所有 book/theme container；common question 渲染问题说明、各书列和 convergence；layered 动态 band；multi-perspective 用 `centerPosition` 画非节点 subject；local bridge 高亮 core 但保留全图。
+- [ ] full graph 渲染所有 book/theme container；common question 渲染问题说明、各书列和 convergence；layered 动态 band；multi-perspective 用 `centerPosition` 画非节点 subject，并用共享 `CANVAS_CENTER_NODE_SIZE_PX` 设置精确 40×40px inline size；组件测试比较 center DOM style 与共享常量；local bridge 高亮 core 但保留全图。
 - [ ] SVG edge 之外必须有可键盘阅读的关系列表/图例；每种线型和 provenance 同时有文字，不依赖颜色。
 - [ ] 焦点 controls 用 fieldset/radio 或 `aria-pressed` buttons；非匹配节点/边仍能键盘聚焦、点击与打开详情。
 - [ ] 运行：
@@ -693,6 +694,7 @@ git commit -m "feat(web): browse published collection skills safely"
 - Create: `packages/web/playwright.published.config.ts`
 - Create: `packages/web/e2e/published-shell.spec.ts`
 - Modify: `packages/web/package.json`
+- Modify: `packages/web/tsconfig.json`
 - Modify: `packages/web/src/components/a11y.test.tsx`
 - Modify: `packages/web/e2e/runtime-fixtures.ts`
 - Create: `packages/web/e2e/gate-3b-layout.spec.ts`
@@ -703,6 +705,7 @@ git commit -m "feat(web): browse published collection skills safely"
 - [ ] `bundle-policy.test.ts` 用合成 manifest/chunk fixture 测规则；`check-built-bundle.ts` 在 `npm run build` 后读取真实 Vite manifest/JS chunks，检查 manifest 输入和 chunk 内容不含 `elkjs` 包标识或其已知 worker/runtime signature、不含 local-source paragraph fixture text，且 Canvas 与 Markdown renderer 不进入 Collection list initial chunk。不要用过宽的裸 `ELK` 字符串匹配正常 UI 文案。增加 `check:bundle` script，避免普通 `npm test` 依赖预先存在的 ignored build 目录。
 - [ ] 实现只用于验收的 production server：仓库根 `dist/` 原样服务 index、assets、data、skills，仓库根 `local-sources/` 独立挂到 `/local-sources`；`/assets`、`/data`、`/skills`、`/local-sources` miss 必须 terminal 404，其他无扩展名 GET/HEAD deep route 才 SPA fallback 到根 `dist/index.html`。测试正常文件、四类 miss、deep-route fallback、非 GET、path traversal 和错误 content type。
 - [ ] `serve-published-dist.ts` 默认监听 4173，增加 `serve:published` 与 `test:e2e:published` scripts；`playwright.published.config.ts` 只运行 `published-shell.spec.ts`，webServer 使用该命令而不是 Vite dev/preview。
+- [ ] `tsconfig.json` 显式包含 `scripts`、`playwright.config.ts` 和 `playwright.published.config.ts`，保证新构建脚本、发布服务器与两套 Playwright 配置都进入 Web typecheck；不得依赖运行时转译掩盖类型错误。
 - [ ] production smoke 不拦截 `/assets`、`/data`、`/skills` 请求：直接打开一个 deep route，确认根 `dist/index.html` 启动、lazy chunk 成功加载、正式 collection runtime 可读；再打开 Skill 文件和本地来源，证明 publication transaction 的三个出口与 SPA fallback 都在运行。
 - [ ] Playwright fixture 扩为两书、三条跨书关系、五种 Canvas kind、一条包含 phase 分组和 branch 的 MethodChain，以及安全 Skill 文件；phase 数据不含折叠字段，数据全部通过 Schema。
 - [ ] 在 320×568、768×1024、1440×900 断言无横向 overflow、移动不挂 `.react-flow`、桌面位置可见、44×44px touch targets、bottom sheet 单层。
@@ -715,6 +718,8 @@ npm test -- packages/web/src/e2-accessibility.test.tsx packages/web/src/build/bu
 npm run build
 npm run check:bundle --workspace @bkg/web
 npm run test:e2e --workspace @bkg/web
+npm run typecheck
+npm run lint
 ```
 
 - [ ] Commit：
@@ -774,9 +779,12 @@ npm run lint
 npm run build
 npm run check:bundle --workspace @bkg/web
 npm run test:e2e --workspace @bkg/web
+npm run compile -- publish --route negotiation-strategy--a13f2c
 npm run test:e2e:published --workspace @bkg/web
 git diff --check
 ```
+
+- [ ] published E2E 必须使用上一条正式 publish 刚生成的根 `dist/`；不得复用 Task 15 遗留产物。最终回归从 clean worktree 执行 `build → publish → test:e2e:published`，保证 clean checkout 与长期工作区验证同一当前提交。
 
 - [ ] 对照 product spec 逐项审计 full/common/layered/multi-perspective/local-bridge、single-book graph、connections、MethodChain、Skill、locale、mobile、source round-trip 和 Gate 3b。
 - [ ] `rg` 审计：无 Placeholder 路由、无浏览器 ELK、无 inferred/similarity edge、无 raw HTML、无清单外 Skill fetch、无硬编码可见字符串、无 local-sources 进入 build。

@@ -2642,6 +2642,8 @@ KnowledgePresentation 的 `fitPadding` 沿用 §6.4 的 CSS px 合同；Web 必�
     {"path": "glossary.md", "mediaType": "text/markdown"},
     {"path": "knowledge-map.md", "mediaType": "text/markdown"},
     {"path": "modules/breaking-deadlock.md", "mediaType": "text/markdown"},
+    {"path": "modules/hidden-information.md", "mediaType": "text/markdown"},
+    {"path": "modules/no-decision-authority.md", "mediaType": "text/markdown"},
     {"path": "patterns.md", "mediaType": "text/markdown"},
     {"path": "references/README.md", "mediaType": "text/markdown"},
     {"path": "references/index.json", "mediaType": "application/json"}
