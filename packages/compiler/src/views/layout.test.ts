@@ -2,6 +2,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CanvasRuntimeGroup, KnowledgeEdge } from "@bkg/schema";
+import { CENTER_NODE_SIZE, FIT_PADDING, NODE_SIZE } from "./layout-config.js";
 import {
   buildLayoutGraph,
   computeLayoutFingerprint,
@@ -200,5 +201,49 @@ describe("computeLayoutFingerprint", () => {
 
   it("changes the layout fingerprint when a layout option changes", () => {
     expect(computeLayoutFingerprint()).not.toBe(computeLayoutFingerprint({ nodeWidth: 300 }));
+  });
+
+  it("changes the fingerprint for every one of the five overridable dimensions", () => {
+    const baseline = computeLayoutFingerprint();
+    expect(baseline).not.toBe(computeLayoutFingerprint({ nodeWidth: 300 }));
+    expect(baseline).not.toBe(computeLayoutFingerprint({ nodeHeight: 300 }));
+    expect(baseline).not.toBe(computeLayoutFingerprint({ centerWidth: 80 }));
+    expect(baseline).not.toBe(computeLayoutFingerprint({ centerHeight: 80 }));
+    expect(baseline).not.toBe(computeLayoutFingerprint({ fitPadding: 96 }));
+  });
+
+  it("derives its defaults from the shared canvas-layout-metrics constants, not a local copy", () => {
+    expect(computeLayoutFingerprint()).toBe(
+      computeLayoutFingerprint({
+        nodeWidth: NODE_SIZE.width,
+        nodeHeight: NODE_SIZE.height,
+        centerWidth: CENTER_NODE_SIZE.width,
+        centerHeight: CENTER_NODE_SIZE.height,
+        fitPadding: FIT_PADDING,
+      }),
+    );
+  });
+
+  it("feeds the same shared NODE_SIZE into every ELK member node in the layout graph input", () => {
+    const graph = buildLayoutGraph(
+      { kind: "full-graph", layout: "containers", highlightEdgeIds: [] },
+      [group({ id: "g1", nodeIds: ["n1"] })],
+      { edges: [], supportLinks: [] },
+    );
+    const groupNode = graph.elkGraph.children?.find((child) => child.id === "g1");
+    const memberNode = groupNode?.children?.find((child) => child.id === "n1");
+    expect(memberNode?.width).toBe(NODE_SIZE.width);
+    expect(memberNode?.height).toBe(NODE_SIZE.height);
+  });
+
+  it("feeds the same shared CENTER_NODE_SIZE into the radial synthetic center node", () => {
+    const graph = buildLayoutGraph(
+      { kind: "multi-perspective", layout: "radial", highlightEdgeIds: [] },
+      [group({ id: "g1", nodeIds: ["n1"] })],
+      { edges: [], supportLinks: [] },
+    );
+    const centerNode = graph.elkGraph.children?.find((child) => child.id === graph.centerNodeId);
+    expect(centerNode?.width).toBe(CENTER_NODE_SIZE.width);
+    expect(centerNode?.height).toBe(CENTER_NODE_SIZE.height);
   });
 });

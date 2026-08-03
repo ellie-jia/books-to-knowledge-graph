@@ -28,7 +28,7 @@ async function buildFullPipeline() {
   const methodChains = buildMethodChains(input, data);
   const viewIndex = buildViewIndex(input, canvas, methodChains);
   const keys = presentationKeys(canvas, methodChains);
-  const overview = buildOverview(input, data, keys);
+  const overview = buildOverview(input, data, viewIndex);
   const skill = buildCollectionSkill({ input, data, books: bookRuntimes, canvas, methodChains, viewIndex });
   const distIndex = buildDistIndex([
     { input, data, presentationCount: canvas.presets.length + methodChains.length, hasSkill: true },
@@ -69,6 +69,62 @@ describe("validateOutputs publicationExtras", () => {
         { skill: tampered },
       ),
     ).toThrow(/moduleKeys/);
+  });
+
+  it("rejects a Skill whose CollectionSkillManifest.files has an extra path not in the actual output", async () => {
+    const p = await buildFullPipeline();
+    const tampered: SkillBuild = {
+      ...p.skill,
+      collectionSkillManifest: {
+        ...p.skill.collectionSkillManifest,
+        files: [
+          ...p.skill.collectionSkillManifest.files,
+          { path: "phantom.md", mediaType: "text/markdown" as const },
+        ].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0)),
+      },
+    };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { skill: tampered },
+      ),
+    ).toThrow(/files/);
+  });
+
+  it("rejects a Skill whose CollectionSkillManifest.files is missing an actually produced path", async () => {
+    const p = await buildFullPipeline();
+    const tampered: SkillBuild = {
+      ...p.skill,
+      collectionSkillManifest: {
+        ...p.skill.collectionSkillManifest,
+        files: p.skill.collectionSkillManifest.files.filter((file) => file.path !== "SKILL.md"),
+      },
+    };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { skill: tampered },
+      ),
+    ).toThrow();
+  });
+
+  it("rejects a Skill whose CollectionSkillManifest.files renamed a path relative to the actual output", async () => {
+    const p = await buildFullPipeline();
+    const tampered: SkillBuild = {
+      ...p.skill,
+      collectionSkillManifest: {
+        ...p.skill.collectionSkillManifest,
+        files: p.skill.collectionSkillManifest.files.map((file) =>
+          file.path === "glossary.md" ? { ...file, path: "glossary-renamed.md" } : file,
+        ).sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0)),
+      },
+    };
+    expect(() =>
+      validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+        { skill: tampered },
+      ),
+    ).toThrow(/files/);
   });
 
   it("rejects a Skill artifact manifest that fails its own schema", async () => {

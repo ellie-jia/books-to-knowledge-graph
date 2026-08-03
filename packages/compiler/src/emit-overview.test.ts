@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { collectionOverviewSchema } from "@bkg/schema";
+import { collectionOverviewSchema, type ViewIndex } from "@bkg/schema";
 import { fixtureToCompileInput, type CompileInput } from "./compile-input.js";
 import { buildDistData, type DistData } from "./emit-dist-data.js";
 import { buildOverview } from "./emit-overview.js";
 import { loadFixture } from "./load-fixture.js";
 import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
+import { buildCanvas } from "./views/emit-canvas.js";
+import { buildMethodChains } from "./views/emit-method-chain.js";
+import { buildViewIndex } from "./views/emit-view-index.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 
@@ -14,6 +17,23 @@ async function load(): Promise<{ input: CompileInput; data: DistData }> {
     localSourceFingerprints: localSourceFingerprintsFor(input),
   });
   return { input, data };
+}
+
+/** `fixtures/ui/views` 有真实的 canvas preset（power-layers）和 method chain
+    （stalemate-chain），用来验证 target 按 ViewIndex entry 类型解析，不靠字符串猜测。 */
+async function loadViewsFixture(): Promise<{
+  input: CompileInput;
+  data: DistData;
+  viewIndex: ViewIndex;
+}> {
+  const input = fixtureToCompileInput(await loadFixture("fixtures/ui/views"));
+  const data = buildDistData(input, {
+    localSourceFingerprints: localSourceFingerprintsFor(input),
+  });
+  const canvas = await buildCanvas(input, data);
+  const methodChains = buildMethodChains(input, data);
+  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  return { input, data, viewIndex };
 }
 
 describe("buildOverview", () => {
@@ -38,6 +58,86 @@ describe("buildOverview", () => {
       expect(summary.bookKeys).toEqual(summary.bookKeys.slice().sort());
       expect(summary.nodeIds).toHaveLength(2);
     }
+  });
+
+  it("projects the curation title verbatim onto every connection summary", async () => {
+    const { input, data } = await load();
+    const overview = buildOverview(input, data);
+    const titleByKey = new Map(input.connections.connections.map((c) => [c.key, c.title]));
+    for (const summary of overview.connections) {
+      expect(summary.title).toBe(titleByKey.get(summary.connectionKey));
+    }
+  });
+
+  it("projects a canvas target for a recommendation that resolves to a Canvas preset", async () => {
+    const { input, data, viewIndex } = await loadViewsFixture();
+    const target = input.connections.connections[0]!.key;
+    const withRecommendation: CompileInput = {
+      ...input,
+      connections: {
+        connections: input.connections.connections.map((connection) =>
+          connection.key === target
+            ? { ...connection, recommendedPresetKey: "power-layers" }
+            : connection,
+        ),
+      },
+    };
+    const overview = buildOverview(withRecommendation, data, viewIndex);
+    const summary = overview.connections.find((c) => c.connectionKey === target)!;
+    expect(summary.target).toEqual({
+      type: "canvas",
+      viewKey: "knowledge-canvas",
+      presetKey: "power-layers",
+    });
+  });
+
+  it("projects a method-chain target for a recommendation that resolves to a MethodChain", async () => {
+    const { input, data, viewIndex } = await loadViewsFixture();
+    const target = input.connections.connections[0]!.key;
+    const withRecommendation: CompileInput = {
+      ...input,
+      connections: {
+        connections: input.connections.connections.map((connection) =>
+          connection.key === target
+            ? { ...connection, recommendedPresetKey: "stalemate-chain" }
+            : connection,
+        ),
+      },
+    };
+    const overview = buildOverview(withRecommendation, data, viewIndex);
+    const summary = overview.connections.find((c) => c.connectionKey === target)!;
+    expect(summary.target).toEqual({
+      type: "method-chain",
+      viewKey: "stalemate-chain",
+      presetKey: null,
+    });
+  });
+
+  it("projects a null target when a connection declares no recommendation", async () => {
+    const { input, data, viewIndex } = await loadViewsFixture();
+    const overview = buildOverview(input, data, viewIndex);
+    for (const connection of input.connections.connections) {
+      expect(connection.recommendedPresetKey).toBeUndefined();
+    }
+    for (const summary of overview.connections) {
+      expect(summary.target).toBeNull();
+    }
+  });
+
+  it("still throws when recommendedPresetKey does not resolve to any ViewIndex entry", async () => {
+    const { input, data, viewIndex } = await loadViewsFixture();
+    const target = input.connections.connections[0]!.key;
+    const bad: CompileInput = {
+      ...input,
+      connections: {
+        connections: input.connections.connections.map((connection) =>
+          connection.key === target
+            ? { ...connection, recommendedPresetKey: "does-not-exist" }
+            : connection,
+        ),
+      },
+    };
+    expect(() => buildOverview(bad, data, viewIndex)).toThrow(/不存在/);
   });
 
   it("counts theme coverage across every book in the collection", async () => {

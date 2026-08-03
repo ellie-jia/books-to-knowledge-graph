@@ -1,10 +1,15 @@
+import { CANVAS_CENTER_NODE_SIZE_PX, CANVAS_FIT_PADDING_PX, CANVAS_NODE_SIZE_PX } from "@bkg/schema";
 import type { CanvasLayout } from "@bkg/schema";
 
-/** 固定节点尺寸：编译期不做文本测量（依据字体与平台变化，会毁掉逐字节确定性）。 */
-export const NODE_SIZE = { width: 260, height: 96 } as const;
+/**
+ * 固定节点尺寸：编译期不做文本测量（依据字体与平台变化，会毁掉逐字节确定性）。
+ * 数值来自 `@bkg/schema/src/canvas-layout-metrics.ts`，Web 的 CanvasNode 导入同一常量，
+ * 两端都不允许复制这些数字（规格 §6.4「编译期布局」）。
+ */
+export const NODE_SIZE = CANVAS_NODE_SIZE_PX;
 /** 仅用于 radial 布局的合成中心节点（§6.6.4：中心主题不是 KnowledgeNode）。 */
-export const CENTER_NODE_SIZE = { width: 40, height: 40 } as const;
-export const FIT_PADDING = 48;
+export const CENTER_NODE_SIZE = CANVAS_CENTER_NODE_SIZE_PX;
+export const FIT_PADDING = CANVAS_FIT_PADDING_PX;
 export const ELK_VERSION = "0.12.0";
 
 /**

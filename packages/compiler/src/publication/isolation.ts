@@ -249,7 +249,8 @@ export function projectCompileInput(
       .map((connection) => {
         if (
           connection.recommendedPresetKey &&
-          invalidCanvas.has(connection.recommendedPresetKey)
+          (invalidCanvas.has(connection.recommendedPresetKey) ||
+            invalidMethods.has(connection.recommendedPresetKey))
         ) {
           const { recommendedPresetKey: _removed, ...withoutInvalidRecommendation } = connection;
           return withoutInvalidRecommendation;

@@ -19,6 +19,10 @@ describe("buildMethodChains", () => {
     const [chain] = buildMethodChains(input, data);
     expect(chain!.steps).toHaveLength(3);
     expect(chain!.transitions).toHaveLength(2);
+    expect(chain!.phases.map((phase) => phase.nodeIds.length)).toEqual([2, 1]);
+    expect(chain!.branches).toHaveLength(1);
+    expect(chain!.branches[0]!.nodeIds).toHaveLength(3);
+    expect(chain!.branches[0]!.edgeIds).toHaveLength(2);
     expect(chain).not.toHaveProperty("positions");
   });
 

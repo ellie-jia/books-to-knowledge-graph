@@ -52,7 +52,7 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
   const methodChains = buildMethodChains(input, initialData);
   const viewIndex = buildViewIndex(input, canvas, methodChains);
   const keys = presentationKeys(canvas, methodChains);
-  const overview = buildOverview(input, initialData, keys);
+  const overview = buildOverview(input, initialData, viewIndex);
   // fixture 路径没有真实的权威账本可读（那是 curation/<bookKey>/identity.lock.json，
   // 只在正式 curation 工作区存在），首次构建按规格 §7.2 全部记为首发。
   const skill = buildCollectionSkill({

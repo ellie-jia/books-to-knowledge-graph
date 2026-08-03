@@ -89,9 +89,14 @@ function assertPresetSet(input: CompileInput, presets: readonly PreparedPreset[]
   }
 
   const seen = new Set<string>();
+  const seenPriorities = new Set<number>();
   for (const preset of presets) {
     if (seen.has(preset.key)) throw new Error(`Canvas 预设 key 重复：${preset.key}`);
     seen.add(preset.key);
+    if (seenPriorities.has(preset.priority)) {
+      throw new Error(`Canvas 预设 priority 重复：${preset.priority}`);
+    }
+    seenPriorities.add(preset.priority);
   }
 
   if (!seen.has(input.collection.defaultCanvasPresetKey)) {

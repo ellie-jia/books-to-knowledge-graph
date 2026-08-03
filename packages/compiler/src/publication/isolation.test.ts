@@ -88,6 +88,38 @@ describe("publication source-drift isolation", () => {
     expect(middleStep.projected.views.methodChains).toEqual([]);
   });
 
+  it("drops recommendedPresetKey when it points at an invalidated MethodChain, not only an invalidated Canvas preset", async () => {
+    const loaded = await loadInput();
+    const input: CompileInput = {
+      ...loaded,
+      connections: {
+        connections: loaded.connections.connections.map((connection) => ({
+          ...connection,
+          recommendedPresetKey: "required-publication-chain",
+        })),
+      },
+    };
+    const { plan, projected } = isolate(input, "publication-alpha/alpha-one");
+    expect(plan.invalidMethodChainKeys).toEqual(["required-publication-chain"]);
+    expect(projected.connections.connections[0]!.recommendedPresetKey).toBeUndefined();
+    expect(input.connections.connections[0]!.recommendedPresetKey).toBe(
+      "required-publication-chain",
+    );
+
+    // The connection survives isolation with a stripped recommendation: overview/ViewIndex
+    // generation must keep working end to end and publish target: null, not throw on a
+    // recommendedPresetKey that no longer resolves to anything.
+    const data = build(projected);
+    const canvas = await buildCanvas(projected, data);
+    const methodChains = buildMethodChains(projected, data);
+    const viewIndex = buildViewIndex(projected, canvas, methodChains);
+    const overview = buildOverview(projected, data, viewIndex);
+    const summary = overview.connections.find(
+      (connection) => connection.connectionKey === projected.connections.connections[0]!.key,
+    );
+    expect(summary?.target).toBeNull();
+  });
+
   it("removes a synthesis when any supported node is isolated", async () => {
     const input = await loadInput();
     const { plan, projected } = isolate(input, "publication-alpha/alpha-three");
@@ -163,7 +195,7 @@ describe("publication source-drift isolation", () => {
     const methods = buildMethodChains(projected, data);
     const viewIndex = buildViewIndex(projected, canvas, methods);
     const keys = presentationKeys(canvas, methods);
-    const overview = buildOverview(projected, data, keys);
+    const overview = buildOverview(projected, data, viewIndex);
     const distIndex = buildDistIndex([
       { input: projected, data, presentationCount: canvas.presets.length + methods.length },
     ]);

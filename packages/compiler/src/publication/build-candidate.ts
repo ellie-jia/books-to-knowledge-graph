@@ -83,7 +83,7 @@ export async function buildCollectionRuntime(
   const methodChains = buildMethodChains(input, initialData);
   const viewIndex = buildViewIndex(input, canvas, methodChains);
   const keys = presentationKeys(canvas, methodChains);
-  const overview = buildOverview(input, initialData, keys);
+  const overview = buildOverview(input, initialData, viewIndex);
   const skill = buildCollectionSkill({ input, data: initialData, books: bookRuntimes, canvas, methodChains, viewIndex });
   const data: DistData = {
     ...initialData,

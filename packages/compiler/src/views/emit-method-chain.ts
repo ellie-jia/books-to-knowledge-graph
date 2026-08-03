@@ -68,7 +68,7 @@ function buildOneMethodChain(
   });
 
   const branches = chain.branches.map((branch, branchIndex) => {
-    if (branch.edgeKeys.length !== branch.nodeKeys.length) {
+    if (branch.edgeKeys.length !== Math.max(0, branch.nodeKeys.length - 1)) {
       throw new Error(`方法链 ${chain.key} 的第 ${branchIndex + 1} 个分支缺少或多出背书边`);
     }
     assertUnique(branch.edgeKeys, `方法链 ${chain.key} 的第 ${branchIndex + 1} 个分支边`);
@@ -78,8 +78,8 @@ function buildOneMethodChain(
     );
     const edgeIds = branch.edgeKeys.map((edgeKey, index) => {
       const edgeId = resolveEdgeRef(refs, edgeKey, `方法链 ${chain.key} branch.edgeKeys`);
-      const expectedFrom = index === 0 ? fromNodeId : nodeIds[index - 1]!;
-      const expectedTo = nodeIds[index]!;
+      const expectedFrom = nodeIds[index]!;
+      const expectedTo = nodeIds[index + 1]!;
       assertEdgeEndpoints(edges.get(edgeId), edgeKey, expectedFrom, expectedTo, `方法链 ${chain.key} 分支`);
       return edgeId;
     });
@@ -104,7 +104,6 @@ function buildOneMethodChain(
     nodeIds: phase.nodeKeys.map((nodeKey) =>
       resolveNodeRef(refs, nodeKey, `方法链 ${chain.key} phase ${phase.key}`),
     ),
-    collapsedByDefault: phase.collapsedByDefault,
   }));
   if (phases.length > 0) {
     const covered = phases.flatMap((phase) => phase.nodeIds);

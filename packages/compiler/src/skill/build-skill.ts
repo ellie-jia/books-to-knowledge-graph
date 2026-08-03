@@ -714,6 +714,10 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
     sourceBookKeys: sortedUnique(context.input.collection.bookKeys),
     skillBrowsePath: `dist/skills/${context.input.routeKey}`,
     entryFile: "SKILL.md",
+    files: files.map(({ path }) => ({
+      path,
+      mediaType: path.endsWith(".md") ? "text/markdown" : "application/json",
+    })),
     moduleKeys,
   });
 

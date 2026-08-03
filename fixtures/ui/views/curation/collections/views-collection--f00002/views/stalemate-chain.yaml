@@ -19,3 +19,23 @@ transitions:
   - from: views-alpha/verify-authority
     to: views-beta/decision-chain
     edgeKey: collection/authority-to-decision-chain
+branches:
+  - when: 需要先澄清表面立场
+    fromNodeKey: views-alpha/detect-stall
+    nodeKeys:
+      - views-beta/distinguish-position
+      - views-beta/identify-interests
+      - views-beta/create-options
+    edgeKeys:
+      - views-beta/position-before-interests
+      - views-beta/interests-enable-options
+phases:
+  - key: diagnosis
+    title: 识别与核验
+    nodeKeys:
+      - views-alpha/detect-stall
+      - views-alpha/verify-authority
+  - key: action
+    title: 进入决策链
+    nodeKeys:
+      - views-beta/decision-chain

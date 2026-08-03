@@ -207,12 +207,16 @@ export async function layoutPreset(
 export type LayoutFingerprintOverrides = {
   readonly nodeWidth?: number;
   readonly nodeHeight?: number;
+  readonly centerWidth?: number;
+  readonly centerHeight?: number;
   readonly fitPadding?: number;
 };
 
 /**
- * 覆盖：ELK 版本、四套 layout 配置对象、固定节点尺寸常量、取整规则、radial 的兜底策略。
- * 改任何一项都会让这个值变化（决定六）。
+ * 覆盖：ELK 版本、四套 layout 配置对象、固定节点尺寸常量（含 radial 合成中心节点）、
+ * fit padding、取整规则、radial 的兜底策略。改任何一项都会让这个值变化（决定六）。
+ * 默认值直接来自 `layout-config.js` 转发的 `@bkg/schema/src/canvas-layout-metrics.ts`
+ * 常量，不在这里复制数字。
  */
 export function computeLayoutFingerprint(overrides: LayoutFingerprintOverrides = {}): string {
   const digest = hashCanonical({
@@ -221,6 +225,8 @@ export function computeLayoutFingerprint(overrides: LayoutFingerprintOverrides =
     groupLayoutOptions: GROUP_LAYOUT_OPTIONS,
     nodeWidth: overrides.nodeWidth ?? NODE_SIZE.width,
     nodeHeight: overrides.nodeHeight ?? NODE_SIZE.height,
+    centerWidth: overrides.centerWidth ?? CENTER_NODE_SIZE.width,
+    centerHeight: overrides.centerHeight ?? CENTER_NODE_SIZE.height,
     fitPadding: overrides.fitPadding ?? FIT_PADDING,
     roundingRule: "round-half-away-from-zero-plus-zero",
     radialStrategy: RADIAL_STRATEGY,

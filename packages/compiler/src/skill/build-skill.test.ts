@@ -204,6 +204,29 @@ describe("buildCollectionSkill", () => {
     );
   });
 
+  it("projects collectionSkillManifest.files to exactly match the actual output paths, sorted by path", async () => {
+    const skill = await build();
+    const actualPaths = skill.files.map((file) => file.path).slice().sort();
+    expect(skill.collectionSkillManifest.files.map((file) => file.path)).toEqual(actualPaths);
+    const manifestPaths = skill.collectionSkillManifest.files.map((file) => file.path);
+    expect(manifestPaths).toEqual(manifestPaths.slice().sort());
+  });
+
+  it("derives each file's mediaType from its extension", async () => {
+    const skill = await build();
+    for (const file of skill.collectionSkillManifest.files) {
+      const expected = file.path.endsWith(".json") ? "application/json" : "text/markdown";
+      expect(file.mediaType).toBe(expected);
+    }
+  });
+
+  it("includes entryFile in files", async () => {
+    const skill = await build();
+    expect(skill.collectionSkillManifest.files.map((file) => file.path)).toContain(
+      skill.collectionSkillManifest.entryFile,
+    );
+  });
+
   it("isolates every quote in an explicitly untrusted reference block", async () => {
     const skill = await build();
     const index = skill.files.findIndex((file) => file.path === "references/index.json");

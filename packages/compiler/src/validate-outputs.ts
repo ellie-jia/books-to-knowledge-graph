@@ -104,6 +104,20 @@ export function validateOutputs(
         `CollectionSkillManifest.moduleKeys 与实际 module 文件不一致：manifest=[${manifestModuleKeys.join(",")}] files=[${moduleFileKeys.join(",")}]`,
       );
     }
+
+    // CollectionSkillManifest.files 是 Web 浏览器的唯一白名单：多一个、少一个或改名都会让
+    // 浏览页与实际产物脱节，必须与真实输出逐路径、逐 mediaType 精确相等。
+    const actualFiles = skill.files
+      .map((file) => ({ path: file.path, mediaType: file.path.endsWith(".md") ? "text/markdown" : "application/json" }))
+      .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+    const manifestFiles = [...skill.collectionSkillManifest.files].sort((left, right) =>
+      left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+    );
+    if (JSON.stringify(manifestFiles) !== JSON.stringify(actualFiles)) {
+      throw new Error(
+        `CollectionSkillManifest.files 与实际输出文件不一致：manifest=[${manifestFiles.map((f) => f.path).join(",")}] actual=[${actualFiles.map((f) => f.path).join(",")}]`,
+      );
+    }
   }
   if (publicationExtras?.scanReport) artifactScanReportSchema.parse(publicationExtras.scanReport);
   if (publicationExtras?.buildReport) buildReportSchema.parse(publicationExtras.buildReport);

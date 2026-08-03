@@ -47,7 +47,7 @@ describe("buildCanvas", () => {
     ).toBe(true);
   });
 
-  it("orders equal priorities by key and exposes at most five quick entries", async () => {
+  it("rejects duplicate authored priorities so full-graph remains the first quick entry", async () => {
     const { input, data } = await setup();
     const duplicated = {
       ...input,
@@ -56,13 +56,22 @@ describe("buildCanvas", () => {
         presets: input.views.presets.map((preset) => ({ ...preset, priority: 4 })),
       },
     };
-    const canvas = await buildCanvas(duplicated, data);
-    const tied = canvas.presets.filter((preset) => preset.priority === 4);
+    await expect(buildCanvas(duplicated, data)).rejects.toThrow(/priority.*重复/);
+  });
 
-    expect(tied.map((preset) => preset.key)).toEqual(
-      tied.map((preset) => preset.key).slice().sort(),
-    );
-    expect(canvas.presets.filter((preset) => preset.quickAccess).length).toBeLessThanOrEqual(5);
+  it("rejects an authored priority of zero reserved for full-graph", async () => {
+    const { input, data } = await setup();
+    const zeroPriority = {
+      ...input,
+      views: {
+        ...input.views,
+        presets: input.views.presets.map((preset, index) =>
+          index === 0 ? { ...preset, priority: 0 } : preset,
+        ),
+      },
+    };
+
+    await expect(buildCanvas(zeroPriority, data)).rejects.toThrow(/priority.*重复/);
   });
 
   it("rejects an unresolved default preset", async () => {
