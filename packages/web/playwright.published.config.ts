@@ -22,7 +22,10 @@ export default defineConfig({
   webServer: {
     command: "npm run serve:published",
     url: "http://localhost:4173",
-    reuseExistingServer: !process.env.CI,
+    // `sirv` snapshots the published file tree when the server starts. Reusing a process from an
+    // earlier publish can therefore serve the new index.html while returning SPA fallbacks for
+    // newly-hashed chunks, producing a blank page that does not exercise the current artifact.
+    reuseExistingServer: false,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

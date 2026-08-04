@@ -23,6 +23,29 @@ async function assertAtLeastTouchTarget(page: Page, selector: string): Promise<v
   expect(box!.height).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
 }
 
+async function assertFitNodesInsideCanvas(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const flow = document.querySelector(".react-flow");
+        const nodes = [...document.querySelectorAll('.react-flow__node[data-id^="n_"]')];
+        if (!flow || nodes.length === 0) return false;
+        const flowBox = flow.getBoundingClientRect();
+        const epsilon = 1;
+        return nodes.every((node) => {
+          const box = node.getBoundingClientRect();
+          return (
+            box.left >= flowBox.left - epsilon &&
+            box.right <= flowBox.right + epsilon &&
+            box.top >= flowBox.top - epsilon &&
+            box.bottom <= flowBox.bottom + epsilon
+          );
+        });
+      }),
+    )
+    .toBe(true);
+}
+
 const VIEWPORTS = [
   { name: "320x568 (mobile)", width: 320, height: 568 },
   { name: "768x1024 (tablet)", width: 768, height: 1024 },
@@ -62,6 +85,12 @@ for (const viewport of VIEWPORTS) {
         await registerE2RuntimeFixtures(page);
         await page.goto(CANVAS_PATH);
         await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
+        await assertFitNodesInsideCanvas(page);
+
+        if (viewport.width === 1440) {
+          await page.setViewportSize({ width: 800, height: viewport.height });
+          await assertFitNodesInsideCanvas(page);
+        }
 
         const layerOrder = async () =>
           page.evaluate(() => ({

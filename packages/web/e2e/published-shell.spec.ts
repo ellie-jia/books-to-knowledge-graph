@@ -88,6 +88,11 @@ test("formal cross-book focus paints the real relationship layer above nodes", a
   const targetPath = page.locator('[data-testid="rf__edge-e_0e54d2"] .react-flow__edge-path');
   await expect(targetPath).toHaveCSS("opacity", "1");
   await expect(targetPath).not.toHaveCSS("stroke-dasharray", "none");
+  await expect(
+    page.locator(".canvas-edge-label").filter({ hasText: /互补搭配|Complementary/ }).first(),
+  ).toBeVisible();
+  await expect(page.locator(".canvas-relation-list")).toContainText("制宪会议案例");
+  await expect(page.locator(".knowledge-canvas-reason")).not.toBeEmpty();
   const pathBox = await targetPath.boundingBox();
   expect(pathBox?.width).toBeGreaterThan(0);
   expect(pathBox?.height).toBeGreaterThan(0);
@@ -116,4 +121,24 @@ test("formal cross-book focus paints the real relationship layer above nodes", a
   expect(paintContract?.svgWidth).toBeGreaterThan(0);
   expect(paintContract?.svgMaxWidth).toBe("none");
   expect(paintContract?.intersectsCanvas).toBe(true);
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const flow = document.querySelector(".react-flow");
+        const nodes = [...document.querySelectorAll('.react-flow__node[data-id^="n_"]')];
+        if (!flow || nodes.length === 0) return false;
+        const flowBox = flow.getBoundingClientRect();
+        return nodes.every((node) => {
+          const box = node.getBoundingClientRect();
+          return (
+            box.left >= flowBox.left - 1 &&
+            box.right <= flowBox.right + 1 &&
+            box.top >= flowBox.top - 1 &&
+            box.bottom <= flowBox.bottom + 1
+          );
+        });
+      }),
+    )
+    .toBe(true);
 });
