@@ -1,5 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { Link, Outlet, useNavigation } from "react-router-dom";
+import { Link, Outlet, useMatches, useNavigation } from "react-router-dom";
+import {
+  CollectionWorkspaceNav,
+  type CollectionWorkspaceLoaderData,
+} from "./CollectionWorkspaceNav.js";
 import { LanguageSwitcher } from "./LanguageSwitcher.js";
 
 /**
@@ -11,7 +15,10 @@ import { LanguageSwitcher } from "./LanguageSwitcher.js";
 export function AppShell() {
   const { t } = useTranslation();
   const navigation = useNavigation();
+  const matches = useMatches();
   const isNavigating = navigation.state !== "idle";
+  const workspaceMatch = matches.find((match) => match.id === "collection-workspace");
+  const workspace = workspaceMatch?.data as CollectionWorkspaceLoaderData | undefined;
 
   return (
     <>
@@ -26,6 +33,7 @@ export function AppShell() {
       </header>
       <nav className="app-nav" aria-label={t("navigation:primaryNavigation")}>
         <Link to="/collections">{t("navigation:page.collectionList")}</Link>
+        {workspace ? <CollectionWorkspaceNav {...workspace} /> : null}
       </nav>
       <div aria-live="polite" className="visually-hidden">
         {isNavigating ? t("common:loading") : ""}

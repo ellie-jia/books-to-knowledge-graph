@@ -111,6 +111,14 @@ function renderMobile(preset: CanvasRuntimePreset) {
   return { onOpenNode, rerender: view.rerender };
 }
 
+async function chooseRelation(name: string): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /聚焦关系：/ }));
+  const dialog = screen.getByRole("dialog", { name: "选择聚焦关系" });
+  await user.click(within(dialog).getByRole("radio", { name }));
+  await user.click(within(dialog).getByRole("button", { name: "确认" }));
+}
+
 describe("MobileKnowledgeCanvas", () => {
   it("never mounts a .react-flow canvas", () => {
     renderMobile(FULL_GRAPH_PRESET);
@@ -136,23 +144,20 @@ describe("MobileKnowledgeCanvas", () => {
   });
 
   it("renders the preset reason and visually dims non-matching relation cards", async () => {
-    const user = userEvent.setup();
     renderMobile(FULL_GRAPH_PRESET);
     expect(screen.getByText("占位。")).toBeTruthy();
 
-    await user.click(screen.getByRole("radio", { name: "书内关系" }));
+    await chooseRelation("书内关系");
     const relation = screen.getByTestId("mobile-knowledge-relations").querySelector("li")!;
     expect(relation).toHaveClass("mobile-knowledge-relation--dimmed");
     expect(relation).toHaveAttribute("data-dimmed", "true");
   });
 
   it("resets stale focus when routing reuses the component for another preset", async () => {
-    const user = userEvent.setup();
     const { onOpenNode, rerender } = renderMobile(FULL_GRAPH_PRESET);
-    const relationGroup = screen.getByRole("group", { name: "聚焦关系" });
 
-    await user.click(within(relationGroup).getByRole("radio", { name: "提供佐证" }));
-    expect(within(relationGroup).getByRole("radio", { name: "提供佐证" })).toBeChecked();
+    await chooseRelation("提供佐证");
+    expect(screen.getByRole("button", { name: "聚焦关系：提供佐证" })).toBeTruthy();
 
     rerender(
       <MobileKnowledgeCanvas
@@ -164,7 +169,7 @@ describe("MobileKnowledgeCanvas", () => {
       />,
     );
 
-    await waitFor(() => expect(within(relationGroup).getByRole("radio", { name: "全部" })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole("button", { name: "聚焦关系：全部" })).toBeTruthy());
   });
 
   it("shows an honest empty relations state when the preset has no layoutEdgeIds, never inferring one", () => {
@@ -186,19 +191,48 @@ describe("MobileKnowledgeCanvas", () => {
   });
 
   it("reorders non-matching nodes after matching ones within a track on focus, without removing them", async () => {
-    const { onOpenNode } = renderMobile(FULL_GRAPH_PRESET);
-    const radio = screen.getByRole("radio", { name: /优势谈判/ });
-    radio.click();
+    const impliedNode = {
+      ...node("n_a2", "alpha", "先呈现的原文推断"),
+      provenance: "author_implied" as const,
+    };
+    const sameTrackPreset: CanvasRuntimePreset = {
+      ...FULL_GRAPH_PRESET,
+      groups: FULL_GRAPH_PRESET.groups.map((entry) =>
+        entry.id === "alpha-theme" ? { ...entry, nodeIds: ["n_a2", "n_a"] } : entry,
+      ),
+      positions: { ...FULL_GRAPH_PRESET.positions, n_a2: { x: 0, y: 120 } },
+      fitNodeIds: ["n_a2", ...FULL_GRAPH_PRESET.fitNodeIds],
+    };
+    const onOpenNode = vi.fn();
+    render(
+      <MobileKnowledgeCanvas
+        preset={sameTrackPreset}
+        nodes={[NODES[0]!, impliedNode, ...NODES.slice(1)]}
+        edges={EDGES}
+        books={BOOKS}
+        onOpenNode={onOpenNode}
+      />,
+    );
+    const user = userEvent.setup();
+    const alphaTrack = screen.getAllByTestId("mobile-knowledge-track")[0]!;
+    const cardTitles = () => within(alphaTrack).getAllByRole("button").map((button) => button.textContent ?? "");
+    expect(cardTitles().findIndex((title) => title.includes("先呈现的原文推断"))).toBeLessThan(
+      cardTitles().findIndex((title) => title.includes("识别谈判僵局")),
+    );
 
-    const tracks = screen.getAllByTestId("mobile-knowledge-track");
-    // Both books' nodes are still present somewhere on the page.
-    expect(screen.getByText("识别谈判僵局")).toBeTruthy();
-    expect(screen.getByText("区分立场与利益")).toBeTruthy();
-    expect(tracks).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: /聚焦内容：/ }));
+    const dialog = screen.getByRole("dialog", { name: "选择聚焦内容" });
+    await user.click(within(dialog).getByRole("radio", { name: "作者观点" }));
+    await user.click(within(dialog).getByRole("button", { name: "确认" }));
+
+    expect(cardTitles().findIndex((title) => title.includes("识别谈判僵局"))).toBeLessThan(
+      cardTitles().findIndex((title) => title.includes("先呈现的原文推断")),
+    );
+    expect(screen.getByText("先呈现的原文推断")).toBeTruthy();
 
     // Still fully clickable/openable even though it doesn't match the active focus.
-    const otherCard = screen.getByRole("button", { name: /区分立场与利益/ });
+    const otherCard = screen.getByRole("button", { name: /先呈现的原文推断/ });
     otherCard.click();
-    expect(onOpenNode).toHaveBeenCalledWith("n_b");
+    expect(onOpenNode).toHaveBeenCalledWith("n_a2");
   });
 });

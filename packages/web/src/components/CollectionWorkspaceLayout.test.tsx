@@ -69,6 +69,7 @@ function renderAt(initialPath: string) {
         element: <AppShell />,
         children: [
           {
+            id: "collection-workspace",
             path: "collections/:routeKey",
             Component: CollectionWorkspaceLayout,
             loader,
@@ -110,13 +111,23 @@ describe("CollectionWorkspaceLayout", () => {
     renderAt(`/collections/${MULTI_BOOK_ROUTE}`);
 
     expect(await screen.findByTestId("child-overview")).toBeTruthy();
-    const nav = screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i });
-    const labels = [...nav.querySelectorAll("a")].map((a) => a.textContent);
+    const workspaceNav = screen.getByRole("group", { name: /Collection 导航|Collection navigation/i });
+    const primaryNav = screen.getByRole("navigation", { name: /主导航|Primary navigation/i });
+    const labels = [...workspaceNav.querySelectorAll("a")].map((a) => a.textContent);
     // 单书地图只从概览书籍卡进入；工作区导航保留 Collection 级入口。
     expect(labels).toEqual(["概览", "书间关联", "探索", "Collection Skill", "来源"]);
-    expect(nav).not.toHaveTextContent("谈判策略");
-    expect(nav).not.toHaveTextContent("优势谈判");
-    expect(nav).not.toHaveTextContent("哈佛商学院谈判课");
+    expect(primaryNav).toContainElement(workspaceNav);
+    expect([...primaryNav.querySelectorAll("a")].map((a) => a.textContent)).toEqual([
+      "Collections",
+      "概览",
+      "书间关联",
+      "探索",
+      "Collection Skill",
+      "来源",
+    ]);
+    expect(workspaceNav).not.toHaveTextContent("谈判策略");
+    expect(workspaceNav).not.toHaveTextContent("优势谈判");
+    expect(workspaceNav).not.toHaveTextContent("哈佛商学院谈判课");
   });
 
   it("uses the canonical Book Map as the current home item for a single-book collection", async () => {
@@ -178,6 +189,18 @@ describe("CollectionWorkspaceLayout", () => {
 
     await screen.findByTestId("child-connections");
     expect(screen.getByRole("link", { name: "书间关联" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("keeps Explore current across canonical explore deep links", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/explore/knowledge-canvas`);
+
+    await screen.findByTestId("child-explore");
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
   });
 
   it("does not render a dead explore link when a multi-book entry has zero presentations", async () => {

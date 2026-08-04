@@ -1,15 +1,7 @@
-import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, type LoaderFunctionArgs, useLoaderData } from "react-router-dom";
+import { Outlet, type LoaderFunctionArgs } from "react-router-dom";
 import { loadSkillManifest } from "../data/skill-path.js";
 import { loadDistIndex } from "../data/runtime-data.js";
-
-export type CollectionWorkspaceLoaderData = {
-  readonly routeKey: string;
-  readonly singleBookKey: string | null;
-  readonly isMultiBook: boolean;
-  readonly hasExploration: boolean;
-  readonly hasSkill: boolean;
-};
+import type { CollectionWorkspaceLoaderData } from "./CollectionWorkspaceNav.js";
 
 /**
  * A missing entry is a genuine 404 (regulation §4.3 route table); an entry that claims a Skill
@@ -46,24 +38,8 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
  * appears when the publish actually produced one.
  */
 export function CollectionWorkspaceLayout() {
-  const { t } = useTranslation();
-  const { routeKey, singleBookKey, isMultiBook, hasExploration, hasSkill } =
-    useLoaderData() as CollectionWorkspaceLoaderData;
-
-  const base = `/collections/${encodeURIComponent(routeKey)}`;
-  const homePath = isMultiBook ? base : `${base}/books/${encodeURIComponent(singleBookKey!)}`;
-
   return (
     <div className="collection-workspace">
-      <nav aria-label={t("navigation:workspace.label")} className="collection-workspace-nav">
-        <NavLink to={homePath} end>
-          {t(isMultiBook ? "navigation:page.overview" : "navigation:page.book")}
-        </NavLink>
-        {isMultiBook ? <NavLink to={`${base}/connections`}>{t("navigation:page.connections")}</NavLink> : null}
-        {hasExploration ? <NavLink to={`${base}/graph`}>{t("navigation:page.explore")}</NavLink> : null}
-        {hasSkill ? <NavLink to={`${base}/skill`}>{t("navigation:page.skill")}</NavLink> : null}
-        <NavLink to={`${base}/sources`}>{t("navigation:page.sources")}</NavLink>
-      </nav>
       <div className="collection-workspace-content">
         <Outlet />
       </div>

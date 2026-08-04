@@ -83,18 +83,11 @@ export function CanvasNode({ data }: NodeProps<CanvasFlowNode>) {
           style={{ width: CANVAS_HANDLE_SIZE_PX, height: CANVAS_HANDLE_SIZE_PX }}
         />,
       ])}
-      <p className="canvas-node-meta" data-testid="canvas-node-meta">
+      <p className="canvas-node-heading" data-testid="canvas-node-meta">
+        <span className="canvas-node-title" data-testid="canvas-node-title">
+          {data.node.title}
+        </span>
         <span className="canvas-node-provenance">{provenanceLabel}</span>
-        {data.displayIndex !== null ? (
-          <span className="canvas-node-book-index">{t("knowledge:nodeCard.bookIndexLabel", { index: data.displayIndex })}</span>
-        ) : (
-          <span className="canvas-node-ai-mark" aria-hidden="true">
-            {t("knowledge:mark.aiSynthesis")}
-          </span>
-        )}
-      </p>
-      <p className="canvas-node-title" data-testid="canvas-node-title">
-        {data.node.title}
       </p>
       <p className="canvas-node-summary" data-testid="canvas-node-summary">
         {data.node.summary}

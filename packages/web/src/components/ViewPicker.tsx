@@ -14,16 +14,22 @@ export type ViewPickerProps = {
   readonly onSelectMethodChain: (viewKey: string) => void;
 };
 
-const QUICK_ACCESS_LIMIT = 5;
-
 function entryValue(entry: ViewIndexEntry): string {
   return entry.type === "canvas" ? `c:${entry.presetKey}` : `m:${entry.viewKey}`;
 }
 
+function isQuestionExploration(entry: ViewIndexEntry): boolean {
+  return entry.type === "canvas" && (entry.kind === "common-question" || entry.kind === "multi-perspective");
+}
+
+function isCrossBookTopic(entry: ViewIndexEntry): boolean {
+  return entry.type === "canvas" && (entry.kind === "local-bridge" || entry.kind === "layered");
+}
+
 /**
- * 完整全景固定为第一个快捷入口，顶部最多显示 5 个预设，其余（包括超出 5 个的 quickAccess
- * 预设、非 quickAccess 预设和全部 MethodChain）进入"更多视图"下拉（规格 §6.6.1）。两个分区
- * 都按 priority 排序——这是 Compiler 已经产出的稳定顺序信号，不在这里重新猜测。
+ * 按用户的探索意图组织入口，而不是把 Compiler 的 quickAccess 发布提示直接变成信息架构：
+ * 全景是稳定起点，问题、跨书主题和方法路径分别进入自己的选择器。各分类内部仍按 priority
+ * 排序——这是 Compiler 已经产出的稳定顺序信号，不在这里重新猜测。
  */
 export function ViewPicker({
   entries,
@@ -46,40 +52,96 @@ export function ViewPicker({
   }
 
   const sorted = [...entries].sort((left, right) => left.priority - right.priority);
-  const quickAccess = sorted.filter((entry) => entry.quickAccess).slice(0, QUICK_ACCESS_LIMIT);
-  const quickAccessValues = new Set(quickAccess.map(entryValue));
-  const moreEntries = sorted.filter((entry) => !quickAccessValues.has(entryValue(entry)));
-  const activeMoreEntry = moreEntries.find(isActive);
+  const overviewEntry = sorted.find((entry) => entry.type === "canvas" && entry.kind === "full-graph");
+  const questionEntries = sorted.filter(isQuestionExploration);
+  const crossBookEntries = sorted.filter(isCrossBookTopic);
+  const methodPathEntries = sorted.filter((entry) => entry.type === "method-chain");
+  const activeQuestionEntry = questionEntries.find(isActive);
+  const activeCrossBookEntry = crossBookEntries.find(isActive);
+  const activeMethodPathEntry = methodPathEntries.find(isActive);
 
-  function handleMoreChange(event: ChangeEvent<HTMLSelectElement>): void {
-    const entry = moreEntries.find((candidate) => entryValue(candidate) === event.target.value);
+  function displayTitle(entry: ViewIndexEntry): string {
+    return entry.type === "canvas" && entry.kind === "full-graph"
+      ? t("common:explore.knowledgeOverviewLabel")
+      : entry.title;
+  }
+
+  function handleQuestionChange(event: ChangeEvent<HTMLSelectElement>): void {
+    const entry = questionEntries.find((candidate) => entryValue(candidate) === event.target.value);
+    if (entry) select(entry);
+  }
+
+  function handleCrossBookChange(event: ChangeEvent<HTMLSelectElement>): void {
+    const entry = crossBookEntries.find((candidate) => entryValue(candidate) === event.target.value);
+    if (entry) select(entry);
+  }
+
+  function handleMethodPathChange(event: ChangeEvent<HTMLSelectElement>): void {
+    const entry = methodPathEntries.find((candidate) => entryValue(candidate) === event.target.value);
     if (entry) select(entry);
   }
 
   return (
-    <div className="view-picker">
-      <div className="view-picker-quick" role="group" aria-label={t("common:explore.quickViewsLabel")}>
-        {quickAccess.map((entry) => (
-          <button
-            key={entryValue(entry)}
-            type="button"
-            aria-pressed={isActive(entry)}
-            onClick={() => select(entry)}
+    <div className="view-picker" role="group" aria-label={t("common:explore.quickViewsLabel")}>
+      {overviewEntry ? (
+        <button
+          className="view-picker-overview"
+          type="button"
+          aria-pressed={isActive(overviewEntry)}
+          onClick={() => select(overviewEntry)}
+        >
+          {displayTitle(overviewEntry)}
+        </button>
+      ) : null}
+      {questionEntries.length > 0 ? (
+        <label className="view-picker-category">
+          <span>{t("common:explore.questionExplorationLabel")}</span>
+          <select
+            value={activeQuestionEntry ? entryValue(activeQuestionEntry) : ""}
+            onChange={handleQuestionChange}
           >
-            {entry.title}
-          </button>
-        ))}
-      </div>
-      {moreEntries.length > 0 ? (
-        <label className="view-picker-more">
-          <span>{t("common:explore.moreViewsLabel")}</span>
-          <select value={activeMoreEntry ? entryValue(activeMoreEntry) : ""} onChange={handleMoreChange}>
             <option value="" disabled>
-              {t("common:explore.moreViewsPlaceholder")}
+              {t("common:explore.questionExplorationPlaceholder")}
             </option>
-            {moreEntries.map((entry) => (
+            {questionEntries.map((entry) => (
               <option key={entryValue(entry)} value={entryValue(entry)}>
                 {entry.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {crossBookEntries.length > 0 ? (
+        <label className="view-picker-category">
+          <span>{t("common:explore.crossBookTopicsLabel")}</span>
+          <select
+            value={activeCrossBookEntry ? entryValue(activeCrossBookEntry) : ""}
+            onChange={handleCrossBookChange}
+          >
+            <option value="" disabled>
+              {t("common:explore.crossBookTopicsPlaceholder")}
+            </option>
+            {crossBookEntries.map((entry) => (
+              <option key={entryValue(entry)} value={entryValue(entry)}>
+                {displayTitle(entry)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {methodPathEntries.length > 0 ? (
+        <label className="view-picker-category">
+          <span>{t("common:explore.methodPathsLabel")}</span>
+          <select
+            value={activeMethodPathEntry ? entryValue(activeMethodPathEntry) : ""}
+            onChange={handleMethodPathChange}
+          >
+            <option value="" disabled>
+              {t("common:explore.methodPathsPlaceholder")}
+            </option>
+            {methodPathEntries.map((entry) => (
+              <option key={entryValue(entry)} value={entryValue(entry)}>
+                {displayTitle(entry)}
               </option>
             ))}
           </select>

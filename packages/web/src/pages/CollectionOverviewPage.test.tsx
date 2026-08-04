@@ -109,26 +109,6 @@ const OVERVIEW = {
   recommendedConnectionKeys: ["c3", "c1"],
 };
 
-const DIST_INDEX = {
-  schemaVersion: 1,
-  collections: [
-    {
-      collectionId: COLLECTION.id,
-      routeKey: ROUTE_KEY,
-      name: COLLECTION.name,
-      description: COLLECTION.description,
-      books: [
-        { bookKey: "advantage", title: "优势谈判" },
-        { bookKey: "harvard", title: "哈佛商学院谈判课" },
-      ],
-      bookCount: 2,
-      presentationCount: 8,
-      crossBookEdgeCount: 4,
-      hasSkill: true,
-    },
-  ],
-};
-
 const MINIMAL_CANVAS = {
   layout: "containers" as const,
   groups: [
@@ -173,7 +153,6 @@ const BOOK_HARVARD = makeBook({
 });
 
 function fetchRouter(url: string): FakeResponse {
-  if (url === "/data/index.json") return okResponse(DIST_INDEX);
   if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okResponse(COLLECTION);
   if (url === `/data/collections/${ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW);
   if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okResponse(NODES);
@@ -339,32 +318,14 @@ describe("CollectionOverviewPage", () => {
     expect(screen.queryByText(/passed|failed|候选|评分/i)).toBeNull();
   });
 
-  it("shows real 展示知识图谱/查看全部关联/浏览 Skill entries linking to their published routes", async () => {
+  it("does not duplicate workspace navigation with overview action links", async () => {
     stubFetch();
     renderPage();
     await screen.findByText("优势谈判");
 
-    expect(screen.getByRole("link", { name: "展示知识图谱" })).toHaveAttribute(
-      "href",
-      `/collections/${ROUTE_KEY}/graph`,
-    );
-    expect(screen.getByRole("link", { name: "查看全部关联" })).toHaveAttribute(
-      "href",
-      `/collections/${ROUTE_KEY}/connections`,
-    );
-    expect(screen.getByRole("link", { name: "浏览 Skill" })).toHaveAttribute(
-      "href",
-      `/collections/${ROUTE_KEY}/skill`,
-    );
-  });
-
-  it("hides 浏览 Skill when the dist index reports no Skill for this route", async () => {
-    stubFetch({ "/data/index.json": { ...DIST_INDEX, collections: [{ ...DIST_INDEX.collections[0], hasSkill: false }] } });
-    renderPage();
-    await screen.findByText("优势谈判");
-
     expect(screen.queryByRole("link", { name: "浏览 Skill" })).toBeNull();
-    expect(screen.getByRole("link", { name: "展示知识图谱" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "展示知识图谱" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "查看全部关联" })).toBeNull();
   });
 
   it("links each recommended card to its Compiler-provided explore target, using the curated title", async () => {

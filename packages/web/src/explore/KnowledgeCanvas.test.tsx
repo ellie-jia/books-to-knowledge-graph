@@ -11,7 +11,15 @@ const { fitViewMock } = vi.hoisted(() => ({ fitViewMock: vi.fn() }));
 
 vi.mock("@xyflow/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@xyflow/react")>();
-  return { ...actual, useReactFlow: () => ({ fitView: fitViewMock }) };
+  const React = await import("react");
+  const ReactFlow = (props: React.ComponentProps<typeof actual.ReactFlow>) => {
+    const { onInit, ...rest } = props;
+    React.useEffect(() => {
+      onInit?.({ fitView: fitViewMock } as unknown as Parameters<NonNullable<typeof onInit>>[0]);
+    }, []);
+    return React.createElement(actual.ReactFlow, rest);
+  };
+  return { ...actual, ReactFlow, useReactFlow: () => ({ fitView: fitViewMock }) };
 });
 
 // React Flow measures the wrapper and every node/handle via ResizeObserver + getBoundingClientRect
@@ -268,6 +276,27 @@ function renderCanvas(
   return { onOpenNode };
 }
 
+async function chooseBook(name: RegExp | string): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /聚焦书籍：/ }));
+  const dialog = screen.getByRole("dialog", { name: "选择聚焦书籍" });
+  await user.click(within(dialog).getByRole("button", { name: "取消全选" }));
+  const target = within(dialog).getByRole<HTMLInputElement>("checkbox", { name });
+  if (!target.checked) await user.click(target);
+  for (const checkbox of within(dialog).getAllByRole<HTMLInputElement>("checkbox")) {
+    if (checkbox !== target && checkbox.checked) await user.click(checkbox);
+  }
+  await user.click(within(dialog).getByRole("button", { name: "确认" }));
+}
+
+async function chooseRelation(name: string): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /聚焦关系：/ }));
+  const dialog = screen.getByRole("dialog", { name: "选择聚焦关系" });
+  await user.click(within(dialog).getByRole("radio", { name }));
+  await user.click(within(dialog).getByRole("button", { name: "确认" }));
+}
+
 describe.each(PRESETS)("KnowledgeCanvas — %s preset", (_label, preset) => {
   it("renders every node the preset positions, reusing runtime coordinates", () => {
     renderCanvas(preset);
@@ -408,25 +437,28 @@ describe("KnowledgeCanvas — legend", () => {
 });
 
 describe("KnowledgeCanvas — focus controls", () => {
-  it("exposes three fieldsets for book/content/relation focus", () => {
+  it("exposes three compact dialog triggers in one control row", async () => {
+    const user = userEvent.setup();
     renderCanvas(FULL_GRAPH_PRESET);
-    expect(screen.getByRole("group", { name: "聚焦书籍" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "聚焦内容" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "聚焦关系" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "提供佐证" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "聚焦书籍：已选 2 本" })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByRole("button", { name: "聚焦内容：全部" })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByRole("button", { name: "聚焦关系：全部" })).toHaveAttribute("aria-haspopup", "dialog");
+
+    await user.click(screen.getByRole("button", { name: "聚焦关系：全部" }));
+    const dialog = screen.getByRole("dialog", { name: "选择聚焦关系" });
+    expect(within(dialog).getByRole("radio", { name: "提供佐证" })).toBeTruthy();
   });
 
   it("shows the current view title/reason and a visible relation label on each cross-book edge", () => {
     renderCanvas(FULL_GRAPH_PRESET);
-    expect(screen.getByRole("heading", { name: "完整全景", level: 2 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "知识全景", level: 2 })).toBeTruthy();
     expect(screen.getByText("占位。")).toBeTruthy();
     expect(document.querySelector(".canvas-edge-label")).toHaveTextContent("提供佐证");
   });
 
   it("keeps a non-matching node clickable and able to open its details after a focus change", async () => {
-    const user = userEvent.setup();
     const { onOpenNode } = renderCanvas(FULL_GRAPH_PRESET);
-    await user.click(screen.getByRole("radio", { name: /书籍-alpha/ }));
+    await chooseBook(/书籍-alpha/);
 
     const otherBookNode = document.querySelector('[data-id="n_b"] button') as HTMLElement;
     expect(otherBookNode).toBeTruthy();
@@ -439,13 +471,12 @@ describe("KnowledgeCanvas — focus controls", () => {
   });
 
   it("strengthens a cross-book edge when cross-book relation focus is active", async () => {
-    const user = userEvent.setup();
     const withinBookEdge = edge("e_within", "n_a", "n_b", false);
     renderCanvas({ ...FULL_GRAPH_PRESET, layoutEdgeIds: ["e_ab", "e_within"] }, { edges: [...EDGES, withinBookEdge] });
     const edgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;
     expect(edgePath.style.strokeWidth).toBe("1.5");
 
-    await user.click(screen.getByRole("radio", { name: "跨书关联" }));
+    await chooseRelation("跨书关联");
 
     expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "cross-book");
     const focusedEdgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;
@@ -462,14 +493,13 @@ describe("KnowledgeCanvas — focus controls", () => {
   });
 
   it("elevates only matching internal relations and hides support links during relation focus", async () => {
-    const user = userEvent.setup();
     const withinBookEdge = edge("e_within", "n_a", "n_b", false);
     renderCanvas(
       { ...COMMON_QUESTION_PRESET, layoutEdgeIds: ["e_ab", "e_within"] },
       { edges: [...EDGES, withinBookEdge] },
     );
 
-    await user.click(screen.getByRole("radio", { name: "书内关系" }));
+    await chooseRelation("书内关系");
 
     expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "internal");
     expect((document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement).style.opacity).toBe("0");
@@ -480,14 +510,13 @@ describe("KnowledgeCanvas — focus controls", () => {
   });
 
   it("supports a specific semantic relation focus and hides other relation types", async () => {
-    const user = userEvent.setup();
     const divergent = { ...edge("e_diverges", "n_a", "n_b", true), type: "diverges" as const };
     renderCanvas(
       { ...FULL_GRAPH_PRESET, layoutEdgeIds: ["e_ab", "e_diverges"] },
       { edges: [...EDGES, divergent] },
     );
 
-    await user.click(screen.getByRole("radio", { name: "提供佐证" }));
+    await chooseRelation("提供佐证");
 
     expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "supports");
     expect((document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement).style.opacity).toBe("1");

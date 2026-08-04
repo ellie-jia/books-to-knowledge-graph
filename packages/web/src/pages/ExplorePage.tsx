@@ -217,7 +217,7 @@ export function ExplorePage() {
 
   return (
     <div data-testid="page-explore">
-      <h1>{t("navigation:page.explore")}</h1>
+      <h1 className="visually-hidden">{t("navigation:page.explore")}</h1>
       <ViewPicker
         entries={data.viewIndex.entries}
         activeViewKey={viewKey!}

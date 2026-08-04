@@ -8,7 +8,10 @@ import type { KnowledgeEdgeType, ProvenanceNode } from "@bkg/schema/src/primitiv
  * are not a selectable relation-focus option).
  */
 export type CanvasFocus = {
+  /** @deprecated Compatibility bridge until the deferred E2 tests migrate to `bookKeys`. */
   readonly bookKey: string | null;
+  /** `null` means every book; a non-empty array means exactly those books. */
+  readonly bookKeys?: readonly string[] | null;
   readonly provenance: ProvenanceNode | null;
   readonly relation: "internal" | "cross-book" | KnowledgeEdgeType | null;
 };
@@ -47,7 +50,15 @@ export function applyCanvasFocus(
   preset: CanvasFocusPresetCore,
   focus: CanvasFocus,
 ): CanvasFocusResult {
-  const hasUserFocus = focus.bookKey !== null || focus.provenance !== null || focus.relation !== null;
+  const focusedBookKeys = focus.bookKeys ?? (focus.bookKey === null ? null : [focus.bookKey]);
+  const focusedBookKeySet = focusedBookKeys === null ? null : new Set(focusedBookKeys);
+  const hasUserFocus = focusedBookKeys !== null || focus.provenance !== null || focus.relation !== null;
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const nodeSurvivesBookFocus = (nodeId: string): boolean => {
+    if (focusedBookKeySet === null) return true;
+    const node = nodeById.get(nodeId);
+    return node === undefined || node.bookKey === null || focusedBookKeySet.has(node.bookKey);
+  };
   const relationMatchingEdgeIds = new Set(
     edges.filter((edge) => edgeMatchesRelation(edge, focus.relation)).map((edge) => edge.id),
   );
@@ -61,11 +72,14 @@ export function applyCanvasFocus(
     }
   }
 
-  const emphasizedNodeIds = new Set(preset.focusNodeIds);
+  // A chosen book set is an explicit user boundary. Preset core emphasis remains the baseline,
+  // but may not keep a node from an unselected book bright. Book-neutral synthesis nodes remain
+  // available when the preset declares them as core context.
+  const emphasizedNodeIds = new Set([...preset.focusNodeIds].filter(nodeSurvivesBookFocus));
   const userMatchingNodeIds = new Set<string>();
   if (hasUserFocus || !preset.dimNonFocus) {
     for (const node of nodes) {
-      const matchesBook = focus.bookKey === null || node.bookKey === focus.bookKey;
+      const matchesBook = focusedBookKeySet === null || (node.bookKey !== null && focusedBookKeySet.has(node.bookKey));
       const matchesProvenance = focus.provenance === null || node.provenance === focus.provenance;
       const matchesRelation = focus.relation === null || participatesInMatchingRelation.has(node.id);
       if (matchesBook && matchesProvenance && matchesRelation) {
@@ -75,7 +89,16 @@ export function applyCanvasFocus(
     }
   }
 
-  const emphasizedEdgeIds = new Set(preset.highlightEdgeIds);
+  const emphasizedEdgeIds = new Set(
+    edges
+      .filter(
+        (edge) =>
+          preset.highlightEdgeIds.has(edge.id) &&
+          nodeSurvivesBookFocus(edge.from) &&
+          nodeSurvivesBookFocus(edge.to),
+      )
+      .map((edge) => edge.id),
+  );
   if (hasUserFocus || !preset.dimNonFocus) {
     for (const edge of edges) {
       if (

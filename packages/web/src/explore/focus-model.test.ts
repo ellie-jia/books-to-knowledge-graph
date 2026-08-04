@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { KnowledgeEdge, KnowledgeNode } from "@bkg/schema/src/knowledge.js";
 import { applyCanvasFocus, type CanvasFocus } from "./focus-model.js";
 
-const ALL_FOCUS: CanvasFocus = { bookKey: null, provenance: null, relation: null };
+const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 
 function node(id: string, bookKey: string | null, provenance: KnowledgeNode["provenance"] = "author_explicit"): KnowledgeNode {
   return {
@@ -50,10 +50,35 @@ const preset = {
 };
 
 describe("applyCanvasFocus", () => {
-  it("always keeps the preset's core focus nodes and edges emphasized, even under a mismatched user focus", () => {
+  it("treats selected books as an explicit boundary even for preset core nodes and edges", () => {
     const result = applyCanvasFocus(nodes, edges, preset, { bookKey: "beta", provenance: null, relation: null });
-    expect(result.emphasizedNodeIds.has("n_a")).toBe(true);
-    expect(result.emphasizedEdgeIds.has("e_internal")).toBe(true);
+    expect(result.emphasizedNodeIds.has("n_a")).toBe(false);
+    expect(result.emphasizedNodeIds.has("n_c")).toBe(true);
+    expect(result.emphasizedEdgeIds.has("e_internal")).toBe(false);
+  });
+
+  it("supports any non-empty subset when a collection contains more than two books", () => {
+    const fourBookNodes = [
+      node("n_1", "book-1"),
+      node("n_2", "book-2"),
+      node("n_3", "book-3"),
+      node("n_4", "book-4"),
+    ];
+    const fourBookEdges = [
+      edge("e_12", "n_1", "n_2", "supports", true),
+      edge("e_34", "n_3", "n_4", "supports", true),
+    ];
+    const noCore = { focusNodeIds: new Set<string>(), highlightEdgeIds: new Set<string>(), dimNonFocus: false };
+
+    const result = applyCanvasFocus(fourBookNodes, fourBookEdges, noCore, {
+      bookKey: null,
+      bookKeys: ["book-1", "book-2", "book-3"],
+      provenance: null,
+      relation: null,
+    });
+
+    expect(result.emphasizedNodeIds).toEqual(new Set(["n_1", "n_2", "n_3"]));
+    expect(result.emphasizedEdgeIds).toEqual(new Set(["e_12"]));
   });
 
   it("keeps only the preset core emphasized when dimNonFocus is enabled and no user focus is active", () => {
@@ -132,14 +157,14 @@ describe("applyCanvasFocus", () => {
     expect(result.emphasizedEdgeIds.has("e_internal")).toBe(true);
   });
 
-  it("returns an emphasis set limited to the preset core when the user focus matches nothing", () => {
+  it("returns no emphasis when an explicit book selection matches nothing", () => {
     const result = applyCanvasFocus(nodes, edges, preset, {
       bookKey: "does-not-exist",
       provenance: null,
       relation: null,
     });
-    expect(result.emphasizedNodeIds).toEqual(new Set(["n_a"]));
-    expect(result.emphasizedEdgeIds).toEqual(new Set(["e_internal"]));
+    expect(result.emphasizedNodeIds).toEqual(new Set());
+    expect(result.emphasizedEdgeIds).toEqual(new Set());
   });
 
   it("never removes a node or edge from consideration — every id is still resolvable, just not emphasized", () => {

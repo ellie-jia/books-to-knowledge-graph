@@ -9,7 +9,7 @@ import { buildCanvasModel } from "./canvas-model.js";
 import { CanvasControls } from "./CanvasControls.js";
 import { applyCanvasFocus, type CanvasFocus } from "./focus-model.js";
 
-const ALL_FOCUS: CanvasFocus = { bookKey: null, provenance: null, relation: null };
+const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 
 /** Walks `parentGroupId` up to the root ancestor — the top-level book/custom group a node's mobile track belongs to. */
 function topLevelGroupId(groupId: string, byId: ReadonlyMap<string, CanvasRuntimeGroup>): string {
@@ -120,10 +120,12 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
 
   return (
     <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas">
-      <p className="mobile-knowledge-canvas-title">{preset.title}</p>
+      <p className="mobile-knowledge-canvas-title">
+        {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
+      </p>
       <p className="mobile-knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="mobile-knowledge-canvas-subject">{preset.subject}</p> : null}
-      <CanvasControls focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
+      <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
 
       {tracks.map((track) => (
         <div key={track.key} data-testid="mobile-knowledge-track">

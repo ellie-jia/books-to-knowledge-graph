@@ -291,13 +291,13 @@ describe("ExplorePage — canvas", () => {
     await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority"));
   });
 
-  it("switches preset via the quick-access ViewPicker using push, so Back restores the previous preset", async () => {
+  it("switches preset via its intent selector using push, so Back restores the previous preset", async () => {
     const user = userEvent.setup();
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-canvas");
 
-    await user.click(screen.getByRole("button", { name: "决策权限" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "跨书主题" }), "决策权限");
     await vi.waitFor(() => expect(screen.getByTestId("knowledge-canvas")).toHaveAttribute("data-preset", "decision-authority"));
 
     router.navigate(-1);
@@ -392,9 +392,9 @@ describe("ExplorePage — canvas", () => {
     const user = userEvent.setup();
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
-    await screen.findAllByText(/完整全景|决策权限/);
+    await screen.findAllByText(/知识全景|决策权限/);
 
-    await user.selectOptions(screen.getByRole("combobox", { name: /更多视图|more views/i }), "开局步骤");
+    await user.selectOptions(screen.getByRole("combobox", { name: "方法路径" }), "开局步骤");
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/explore/opening-moves`));
     expect(router.state.location.search).toBe("");
@@ -424,7 +424,7 @@ describe("ExplorePage — method chain", () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/opening-moves`);
 
-    // "开局步骤" also appears as an <option> in ViewPicker's more-views select — assert the
+    // "开局步骤" also appears as an <option> in ViewPicker's method-path select — assert the
     // heading specifically rather than risk an ambiguous text match.
     expect(await screen.findByRole("heading", { name: "探索", level: 1 })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "开局步骤" })).toBeTruthy();

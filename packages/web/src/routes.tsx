@@ -39,6 +39,7 @@ export const routes: RouteObject[] = [
         },
       },
       {
+        id: "collection-workspace",
         path: "collections/:routeKey",
         errorElement: <RouteErrorPage />,
         HydrateFallback: RouteHydrateFallback,

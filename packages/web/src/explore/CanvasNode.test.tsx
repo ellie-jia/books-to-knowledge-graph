@@ -98,7 +98,7 @@ describe("CanvasNode", () => {
     expect(name).toContain("1");
   });
 
-  it("uses the ai_synthesis accessible-name template and a neutral AI mark for a book-less node", () => {
+  it("uses the ai_synthesis accessible-name template and provenance label for a book-less node", () => {
     renderNode({
       node: node({ bookKey: null, provenance: "ai_synthesis", supportedBy: ["n_a", "n_b"] }),
       bookTitle: null,
@@ -108,7 +108,7 @@ describe("CanvasNode", () => {
     const button = screen.getByRole("button");
     expect(button.className).toContain("canvas-node--ai-synthesis");
     expect(button.getAttribute("aria-label")).toContain("综合自多本书");
-    expect(screen.getByText("AI")).toBeTruthy();
+    expect(screen.getByText("AI 综合")).toBeTruthy();
   });
 
   it("applies the book's stable color token as a class, keyed off colorToken not displayIndex", () => {
@@ -116,10 +116,21 @@ describe("CanvasNode", () => {
     expect(screen.getByRole("button").className).toContain("canvas-node--book-2");
   });
 
-  it("marks curated_label titles with a visible, non-tab-stop AI indicator via aria-hidden", () => {
+  it("keeps curated title-source disclosure in the accessible name without adding another visible mark", () => {
     renderNode({ node: node({ titleSource: "curated_label" }) });
     const button = screen.getByRole("button");
     expect(button.getAttribute("aria-label")).toContain("AI");
+    expect(screen.queryByText("AI 命名")).toBeNull();
+  });
+
+  it("places the one-line title and provenance label in the same heading row without a visible book index", () => {
+    renderNode();
+    const heading = screen.getByTestId("canvas-node-meta");
+    const title = screen.getByTestId("canvas-node-title");
+    expect(heading).toContainElement(title);
+    expect(heading).toHaveTextContent("暂时搁置核心争议");
+    expect(heading).toHaveTextContent("作者观点");
+    expect(heading).not.toHaveTextContent("第 1 本");
   });
 
   it("calls onOpen with the node id when clicked or activated via keyboard", async () => {

@@ -5,7 +5,7 @@
     "step": "Step", "condition": "Condition", "case": "Case", "limitation": "Limitation",
     "objection": "Objection", "open_question": "Open question"
   },
-  "mark": { "aiNamed": "AI", "aiSynthesis": "AI" },
+  "mark": { "aiNamed": "AI" },
   "methodChainRole": { "principle": "Principle", "judgment": "Judgment", "method": "Method", "action": "Action" },
   "nodeCard": {
     "accessibleName": "{{title}}. {{titleSourceNote}}{{nodeType}}, {{provenance}}, from {{book}}{{bookIndexNote}}",

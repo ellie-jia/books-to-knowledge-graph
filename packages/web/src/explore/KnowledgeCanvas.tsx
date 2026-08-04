@@ -27,7 +27,7 @@ import { CanvasNode, CANVAS_HANDLE_SIZE_PX, HANDLE_SIDES, type CanvasFlowNode } 
 import { applyCanvasFocus, edgeMatchesRelation, type CanvasFocus } from "./focus-model.js";
 import { relationTypeLabel } from "../i18n/relation-label.js";
 
-const ALL_FOCUS: CanvasFocus = { bookKey: null, provenance: null, relation: null };
+const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 const CANVAS_MIN_ZOOM = 0.1;
 
 type CanvasCenterData = { readonly subject: string };
@@ -353,16 +353,16 @@ function KnowledgeCanvasInner({
     return [...knowledgeEdges, ...supportEdges];
   }, [model, positionByNodeId, nodesById, bookByKey, focusResult, focus.relation, t]);
 
-  // Re-fit when the preset or measured Canvas container changes. Focus is intentionally absent:
-  // it changes emphasis only and must never move the user's viewport.
+  // React Flow does not keep the published fit set inside the viewport after its container is
+  // resized. Focus remains intentionally absent: emphasis changes must never move the viewport.
   useEffect(() => {
     if (flowWidth <= 0 || flowHeight <= 0) return;
-    fitView({
+    void fitView({
       nodes: model.fitNodeIds.map((id) => ({ id })),
       padding: `${model.fitPadding}px`,
       duration: reducedMotion ? 0 : 300,
     });
-  }, [preset.key, model.fitNodeIds, model.fitPadding, flowWidth, flowHeight, reducedMotion, fitView]);
+  }, [model.fitNodeIds, model.fitPadding, flowWidth, flowHeight, reducedMotion, fitView]);
 
   const canvasBooks = books.map((book) => ({
     bookKey: book.key,
@@ -383,10 +383,12 @@ function KnowledgeCanvasInner({
 
   return (
     <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
-      <h2 className="knowledge-canvas-title">{preset.title}</h2>
+      <h2 className="knowledge-canvas-title">
+        {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
+      </h2>
       <p className="knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="knowledge-canvas-subject">{preset.subject}</p> : null}
-      <CanvasControls focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
+      <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
       <div
         className="knowledge-canvas-flow"
         data-relation-focus={focus.relation ?? "all"}
@@ -409,6 +411,13 @@ function KnowledgeCanvasInner({
           minZoom={CANVAS_MIN_ZOOM}
           proOptions={{ hideAttribution: true }}
           aria-label={t("common:canvas.relationsHeading")}
+          onInit={(instance) => {
+            void instance.fitView({
+              nodes: model.fitNodeIds.map((id) => ({ id })),
+              padding: `${model.fitPadding}px`,
+              duration: reducedMotion ? 0 : 300,
+            });
+          }}
           // Surfaces React Flow's own internal error codes (e.g. an edge whose handle id failed
           // to resolve) instead of failing silently.
           onError={(code, message) => console.warn(`[KnowledgeCanvas] React Flow error ${code}: ${message}`)}
@@ -420,10 +429,14 @@ function KnowledgeCanvasInner({
   );
 }
 
-/** Public entry point: owns the `ReactFlowProvider` so `useReactFlow()` works inside. */
+/**
+ * Public entry point: owns the `ReactFlowProvider` so `useReactFlow()` works inside. A preset
+ * change gets a fresh viewport store, making its first measured render follow the same reliable
+ * fit-to-layout path as a direct page load instead of inheriting the previous preset's viewport.
+ */
 export function KnowledgeCanvas(props: KnowledgeCanvasProps) {
   return (
-    <ReactFlowProvider>
+    <ReactFlowProvider key={props.preset.key}>
       <KnowledgeCanvasInner {...props} />
     </ReactFlowProvider>
   );

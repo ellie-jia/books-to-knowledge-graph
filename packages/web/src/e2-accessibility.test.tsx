@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -406,24 +406,35 @@ describe("E2 keyboard journey — nav, view picker, focus controls, branch, phas
     const router = renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-canvas");
 
-    // View picker: Tab reaches the quick-access preset buttons; activating one keyboard-only
-    // switches presets via push. Wait for the canvas's own data-preset (a real DOM signal that
+    // View picker: the intent selector is keyboard-operable and switches presets via push. Wait
+    // for the canvas's own data-preset (a real DOM signal that
     // the preset switch has actually re-rendered), not just the URL — the URL can commit slightly
     // before downstream components like CanvasControls finish re-rendering, and grabbing +
     // focusing a radio mid re-render silently loses the focus this test depends on.
-    const decisionButton = screen.getByRole("button", { name: "共答一问" });
-    decisionButton.focus();
-    await user.keyboard("{Enter}");
+    const questionSelect = screen.getByRole("combobox", { name: "问题探索" });
+    questionSelect.focus();
+    await user.selectOptions(questionSelect, "共答一问");
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=common-question");
       expect(screen.getByTestId("knowledge-canvas")).toHaveAttribute("data-preset", "common-question");
     });
 
-    // Focus controls: a book radio is reachable and togglable via keyboard.
-    const bookRadio = screen.getByRole("radio", { name: /样例书 A/ });
-    bookRadio.focus();
+    // Focus controls: the book dialog is keyboard-reachable; draft changes apply on confirm.
+    const bookTrigger = screen.getByRole("button", { name: /聚焦书籍：/ });
+    bookTrigger.focus();
+    await user.keyboard("{Enter}");
+    const bookDialog = screen.getByRole("dialog", { name: "选择聚焦书籍" });
+    const bookCheckbox = within(bookDialog).getByRole("checkbox", { name: /样例书 A/ });
+    const otherBookCheckbox = within(bookDialog).getByRole("checkbox", { name: /样例书 B/ });
+    otherBookCheckbox.focus();
     await user.keyboard(" ");
-    await vi.waitFor(() => expect(bookRadio).toBeChecked());
+    const confirmBooks = within(bookDialog).getByRole("button", { name: "确认" });
+    confirmBooks.focus();
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => {
+      expect(screen.getByRole("button", { name: /聚焦书籍：样例书 A/ })).toBeTruthy();
+      expect(bookCheckbox).toBeChecked();
+    });
 
     // Canvas node: keyboard-activatable, opens NodeDetails (push), Escape closes it (replace) and
     // restores focus to the trigger.
@@ -437,10 +448,10 @@ describe("E2 keyboard journey — nav, view picker, focus controls, branch, phas
       expect(document.activeElement).toBe(nodeButton);
     });
 
-    // Switch to the MethodChain view via the "more views" select, keyboard-only.
-    const moreViews = screen.getByRole("combobox", { name: /更多视图/ });
-    moreViews.focus();
-    await user.selectOptions(moreViews, "开局步骤");
+    // Switch to the MethodChain view via the method-path select, keyboard-only.
+    const methodPaths = screen.getByRole("combobox", { name: /方法路径/ });
+    methodPaths.focus();
+    await user.selectOptions(methodPaths, "开局步骤");
     await screen.findByRole("heading", { name: "开局步骤" });
 
     // Branch disclosure: a native button with aria-expanded, keyboard-activatable.
