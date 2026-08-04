@@ -292,6 +292,15 @@ const runIdentityShape = {
   targetRouteKey: routeKeySchema,
   candidateRoot: workspaceRelativePathSchema,
   inputSnapshot: workflowInputSnapshotSchema,
+  /**
+   * Canonical hash of the change-set computed from `inputSnapshot` against the previous
+   * authoritative SourceManifest (see `computeChangeSetHash` in the compiler's
+   * `workflow/change-set.ts`). Every run computes one during prepare — a `build` run's "previous"
+   * is simply empty, so its change-set is "everything added". Resuming re-validates this hash;
+   * any drift forces the run to `stale` rather than continuing on a plan that no longer matches
+   * the filesystem.
+   */
+  changeSetHash: sha256Schema,
 };
 
 /** Decisions accumulate across states; each is null until its stage has been resolved. */

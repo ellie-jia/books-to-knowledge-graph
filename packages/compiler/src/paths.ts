@@ -10,5 +10,6 @@ export const LOCAL_SOURCES_DIR = "local-sources";
 export const IDENTITY_NEXT_DIR = "identity-next";
 
 export const COMPILED_BOOKS_DIR = "compiled/books";
+export const COMPILED_COLLECTIONS_DIR = "compiled/collections";
 export const CURATION_BOOKS_DIR = "curation/books";
 export const CURATION_COLLECTIONS_DIR = "curation/collections";

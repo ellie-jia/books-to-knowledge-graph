@@ -47,6 +47,7 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
     targetCollectionId: COLLECTION_ID,
     targetRouteKey: ROUTE_KEY,
     candidateRoot: `.work/collections/${runId}/compiled`,
+    changeSetHash: SHA,
     inputSnapshot: {
       sourceInputs: ["data/books/negotiation"],
       files: [
@@ -82,6 +83,7 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
     targetCollectionId: COLLECTION_ID,
     targetRouteKey: ROUTE_KEY,
     candidateRoot: `.work/collections/${runId}/compiled`,
+    changeSetHash: SHA,
     inputSnapshot: {
       sourceInputs: ["data/books/优势谈判.epub", "data/books/哈佛商学院谈判课.epub"],
       files: [

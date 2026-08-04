@@ -34,6 +34,7 @@ const baseIdentity = {
   targetCollectionId: COLLECTION_ID,
   targetRouteKey: ROUTE_KEY,
   candidateRoot: `.work/collections/${RUN_ID}/compiled`,
+  changeSetHash: SHA,
   inputSnapshot: {
     sourceInputs: ["data/books/negotiation"],
     files: [
@@ -387,6 +388,15 @@ describe("workflowRunSchema discriminated union", () => {
         "stale",
       ].sort(),
     );
+  });
+
+  it("requires changeSetHash on every status, in valid sha256 form", () => {
+    expect(workflowRunSchema.safeParse(validReadyToPublish).success).toBe(true);
+    const { changeSetHash: _omitted, ...withoutHash } = validReadyToPublish;
+    expect(workflowRunSchema.safeParse(withoutHash).success).toBe(false);
+    expect(
+      workflowRunSchema.safeParse({ ...validReadyToPublish, changeSetHash: "not-a-hash" }).success,
+    ).toBe(false);
   });
 
   it("keeps no_changes a strict terminal with no precommitIntent or receipt-shaped fields", () => {
