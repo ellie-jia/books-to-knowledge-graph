@@ -53,6 +53,16 @@ export const collectionCurationSchema = z
         path: ["bookKeys"],
       });
     }
+    // sourceInputs 是用户原始输入表达式（文件、目录或 quoted glob），保持书写顺序，不要求
+    // 排序，也不要求数量等于 bookKeys 数量——一个目录/glob 可能展开出多本书。见
+    // product-spec.md §11 "Input expressions 与展开文件快照是两个合同"。
+    if (new Set(collection.sourceInputs).size !== collection.sourceInputs.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "sourceInputs 不得包含重复表达式",
+        path: ["sourceInputs"],
+      });
+    }
     for (const bookKey of collection.bookKeys) {
       if (bookKey === RESERVED_COLLECTION_SCOPE) {
         ctx.addIssue({

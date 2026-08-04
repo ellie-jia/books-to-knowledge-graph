@@ -73,7 +73,9 @@ def _relative_or_none(path: Path, workspace: Path) -> Path | None:
 def _iter_directory_files(directory: Path, workspace: Path) -> list[Path]:
     results: list[Path] = []
     for candidate in directory.rglob("*"):
-        if not candidate.is_file():
+        # 递归遍历中偶然遇到的 symlink 静默跳过，不中断整个目录的扫描；显式命中的
+        # symlink（表达式直接指向的文件/目录）在 `_expand_expression` 里显式拒绝。
+        if candidate.is_symlink() or not candidate.is_file():
             continue
         if _relative_or_none(candidate, workspace) is not None:
             results.append(candidate)
@@ -86,6 +88,8 @@ def _expand_expression(expression: str, expression_base: Path, workspace: Path) 
     )
     path = Path(candidate_path)
 
+    if path.is_symlink():
+        raise InputScanError(f"输入表达式不得直接指向 symbolic link：{expression}")
     if path.is_dir():
         return _iter_directory_files(path, workspace)
     if path.exists():

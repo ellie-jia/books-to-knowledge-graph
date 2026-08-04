@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -7,6 +6,7 @@ import { collectionCurationSchema, routeKeySchema, semanticKeySchema } from "@bk
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { hashCanonical } from "../fingerprint.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
+import { SourceSnapshotError, captureSourceSnapshot } from "./source-snapshot.js";
 
 /**
  * A workspace-relative POSIX path bound to exactly one of three states. Missing, fully-buffered,
@@ -35,9 +35,21 @@ export type AuthorityDirectory =
   | { readonly state: "missing"; readonly path: string }
   | { readonly state: "listed"; readonly path: string; readonly entries: readonly string[] };
 
+/**
+ * What one raw `collection.sourceInputs` expression (a file, directory, or quoted glob) currently
+ * expands to. Captured explicitly — not just derived from `files`/`directories` — so that a file
+ * being added to or removed from a directory/glob's membership always changes `inventoryHash`,
+ * even when every individual file's own bytes stay the same.
+ */
+export type ExpandedSourceInput = {
+  readonly expression: string;
+  readonly matchedRelativePaths: readonly string[];
+};
+
 export type AuthorityInventory = {
   readonly files: readonly AuthorityFile[];
   readonly directories: readonly AuthorityDirectory[];
+  readonly expandedSourceInputs: readonly ExpandedSourceInput[];
   readonly resolverFingerprint: string;
   readonly inventoryHash: string;
 };
@@ -143,6 +155,7 @@ export function createInventoryReader(inventory: AuthorityInventory): AuthorityR
 type MutableCapture = {
   readonly files: Map<string, AuthorityFile>;
   readonly directories: Map<string, AuthorityDirectory>;
+  readonly expandedSourceInputs: Map<string, ExpandedSourceInput>;
 };
 
 async function captureFile(root: string, capture: MutableCapture, relativePath: string): Promise<AuthorityFile> {
@@ -170,42 +183,6 @@ async function captureFile(root: string, capture: MutableCapture, relativePath: 
     size: bytes.byteLength,
     modifiedAt: stat.mtime.toISOString(),
     sha256: sha256OfBytes(bytes),
-  };
-  capture.files.set(relativePath, entry);
-  return entry;
-}
-
-/** Streams the digest so a multi-hundred-MB EPUB never sits fully buffered in memory twice. */
-async function captureStreamHashed(root: string, capture: MutableCapture, relativePath: string): Promise<AuthorityFile> {
-  const existing = capture.files.get(relativePath);
-  if (existing) return existing;
-
-  const absolute = resolveContained(root, relativePath);
-  const stat = await lstat(absolute).catch((error: NodeJS.ErrnoException) => {
-    if (isEnoent(error)) return null;
-    throw error;
-  });
-  if (!stat) {
-    const entry: AuthorityFile = { state: "missing", path: relativePath };
-    capture.files.set(relativePath, entry);
-    return entry;
-  }
-  if (stat.isSymbolicLink()) {
-    throw new AuthorityInventoryError(`authority 输入不得是 symbolic link：${relativePath}`);
-  }
-  const hash = createHash("sha256");
-  let size = 0;
-  for await (const chunk of createReadStream(absolute)) {
-    const buffer = chunk as Buffer;
-    hash.update(buffer);
-    size += buffer.byteLength;
-  }
-  const entry: AuthorityFile = {
-    state: "streamHashed",
-    path: relativePath,
-    size,
-    modifiedAt: stat.mtime.toISOString(),
-    sha256: `sha256:${hash.digest("hex")}`,
   };
   capture.files.set(relativePath, entry);
   return entry;
@@ -242,12 +219,54 @@ function seal(capture: MutableCapture, resolverFingerprint: string): AuthorityIn
   const directories = [...capture.directories.values()].sort((left, right) =>
     left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
   );
+  const expandedSourceInputs = [...capture.expandedSourceInputs.values()].sort((left, right) =>
+    left.expression < right.expression ? -1 : left.expression > right.expression ? 1 : 0,
+  );
   const inventoryHash = hashCanonical({
     files: files.map(fileIdentity),
     directories,
+    expandedSourceInputs,
     resolverFingerprint,
   });
-  return { files, directories, resolverFingerprint, inventoryHash };
+  return { files, directories, expandedSourceInputs, resolverFingerprint, inventoryHash };
+}
+
+/**
+ * Expands one raw `sourceInputs` expression (a file, directory, or quoted glob) via
+ * `captureSourceSnapshot`, registers every matched file as a `streamHashed` `AuthorityFile`
+ * (reusing an already-captured entry when two expressions overlap), and records the match set
+ * itself so a file being added to or removed from the expansion is visible in `inventoryHash`
+ * even when it doesn't change any individual file's bytes.
+ */
+async function captureExpandedSourceInput(
+  root: string,
+  capture: MutableCapture,
+  expression: string,
+): Promise<void> {
+  if (capture.expandedSourceInputs.has(expression)) return;
+  let snapshot;
+  try {
+    snapshot = await captureSourceSnapshot([expression], { workspaceRoot: root });
+  } catch (error) {
+    if (error instanceof SourceSnapshotError) {
+      throw new AuthorityInventoryError(error.message);
+    }
+    throw error;
+  }
+  const matchedRelativePaths: string[] = [];
+  for (const file of snapshot.files) {
+    matchedRelativePaths.push(file.relativePath);
+    if (!capture.files.has(file.relativePath)) {
+      capture.files.set(file.relativePath, {
+        state: "streamHashed",
+        path: file.relativePath,
+        size: file.size,
+        modifiedAt: new Date(file.mtimeMs).toISOString(),
+        sha256: file.sha256,
+      });
+    }
+  }
+  capture.expandedSourceInputs.set(expression, { expression, matchedRelativePaths });
 }
 
 export type CaptureAuthorityInventoryOptions = {
@@ -258,9 +277,12 @@ export type CaptureAuthorityInventoryOptions = {
  * Captures one immutable, in-memory snapshot of every byte a publication candidate for
  * `routeKeys` may legitimately read: each route's curation directory (including its `views/`
  * membership), every book it declares, that book's compiled package, the collection's Gate 1
- * artifacts, and a streamed hash of every raw `sourceInputs` file. It never throws for an
- * individually-missing path — "missing" is a faithful, recorded state; a downstream loader
- * (via `AuthorityReader`) decides whether that path was actually required.
+ * artifacts, and a streamed hash of every file each raw `sourceInputs` expression currently
+ * expands to (a single file, or every matching file under a directory/glob). It never throws for
+ * an individually-missing path — "missing" is a faithful, recorded state; a downstream loader
+ * (via `AuthorityReader`) decides whether that path was actually required. A directory/glob
+ * expression matching zero files is not an error either — it just contributes nothing to `files`,
+ * while still being recorded in `expandedSourceInputs` so a later match appearing is detected.
  */
 export async function captureAuthorityInventory(
   workspaceRoot: string,
@@ -269,7 +291,7 @@ export async function captureAuthorityInventory(
 ): Promise<AuthorityInventory> {
   const root = resolve(workspaceRoot);
   const getFingerprint = options.getAnchorResolverFingerprint ?? getCurrentAnchorResolverFingerprint;
-  const capture: MutableCapture = { files: new Map(), directories: new Map() };
+  const capture: MutableCapture = { files: new Map(), directories: new Map(), expandedSourceInputs: new Map() };
 
   const bookKeys = new Set<string>();
   const collectionIds = new Set<string>();
@@ -301,7 +323,7 @@ export async function captureAuthorityInventory(
     }
 
     for (const sourceInput of collection.sourceInputs) {
-      await captureStreamHashed(root, capture, sourceInput);
+      await captureExpandedSourceInput(root, capture, sourceInput);
     }
   }
 

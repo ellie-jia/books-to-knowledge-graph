@@ -47,6 +47,18 @@ describe("collectionCurationSchema", () => {
     ).toBe(false);
   });
 
+  it("rejects duplicate sourceInputs expressions but keeps their original order otherwise", () => {
+    const bad = { ...validCollection, sourceInputs: ["data/books/a.epub", "data/books/a.epub"] };
+    expect(collectionCurationSchema.safeParse(bad).success).toBe(false);
+
+    const reordered = { ...validCollection, sourceInputs: ["data/books/b.epub", "data/books/a.epub"] };
+    const result = collectionCurationSchema.safeParse(reordered);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.sourceInputs).toEqual(["data/books/b.epub", "data/books/a.epub"]);
+    }
+  });
+
   it("rejects an empty skillOutputPath", () => {
     expect(
       collectionCurationSchema.safeParse({ ...validCollection, skillOutputPath: "" }).success,

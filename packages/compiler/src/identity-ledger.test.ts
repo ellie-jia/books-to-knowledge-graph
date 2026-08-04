@@ -491,6 +491,7 @@ describe("loadAuthoritativeIdentity bound to an AuthorityReader", () => {
         sha256: `sha256:${"0".repeat(64)}`,
       })),
       directories: [],
+      expandedSourceInputs: [],
       resolverFingerprint: "resolver_aaaaaaaaaaaa",
       inventoryHash: `sha256:${"0".repeat(64)}`,
     };

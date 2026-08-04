@@ -103,12 +103,13 @@ describe("publication schemas", () => {
     ).toBe(true);
   });
 
-  it("rejects unsorted or duplicate source inputs and empty source files", () => {
+  it("keeps sourceInputs in original expression order, rejecting only exact duplicates", () => {
+    // sourceInputs 是用户原始输入表达式，不强制排序——只有 files[] 才要求按 relativePath 排序。
     expect(
       publicationSourceManifestSchema.safeParse({
         ...sourceManifest(), sourceInputs: ["z-input", "a-input"],
       }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       publicationSourceManifestSchema.safeParse({
         ...sourceManifest(), sourceInputs: ["same-input", "same-input"],

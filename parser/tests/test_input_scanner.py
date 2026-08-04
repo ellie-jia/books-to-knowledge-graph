@@ -91,6 +91,22 @@ def test_rerunning_the_same_scan_produces_byte_identical_records(tmp_path: Path)
     assert first == second
 
 
+def test_rejects_an_expression_that_directly_targets_a_symlink(tmp_path: Path) -> None:
+    real = tmp_path / "real.epub"
+    real.write_bytes(EPUB_FIXTURE)
+    link = tmp_path / "link.epub"
+    link.symlink_to(real)
+    with pytest.raises(InputScanError, match="symbolic link"):
+        scan_inputs([str(link)], workspace=tmp_path)
+
+
+def test_silently_skips_a_symlink_encountered_while_recursing_a_directory(tmp_path: Path) -> None:
+    (tmp_path / "real.epub").write_bytes(EPUB_FIXTURE)
+    (tmp_path / "link.epub").symlink_to(tmp_path / "real.epub")
+    report = scan_inputs([str(tmp_path)], workspace=tmp_path)
+    assert [f.relative_path for f in report.files] == ["real.epub"]
+
+
 def test_a_directory_with_no_recognized_files_yields_an_empty_report(tmp_path: Path) -> None:
     (tmp_path / "readme.png").write_bytes(b"\x89PNG")
     report = scan_inputs([str(tmp_path)], workspace=tmp_path)

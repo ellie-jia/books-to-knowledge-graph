@@ -77,11 +77,12 @@ function collection(sourceInputs: readonly string[], bookKeys: readonly string[]
 }
 
 /**
- * `captureAuthorityInventory` only stream-hashes `sourceInputs` it discovers from a routeKey's
- * `collection.yaml`; reusing that real discovery path (instead of re-implementing stream-hashing
- * here) keeps this test bound to the same code the production `buildPublicationSourceManifest`
- * caller will actually run through. The placeholder bookKeys in this throwaway route are never
- * read by `buildPublicationSourceManifest` — it only looks up `inventory.files` by path.
+ * `captureAuthorityInventory` expands each `sourceInputs` expression it discovers from a
+ * routeKey's `collection.yaml` and stream-hashes every match; reusing that real discovery path
+ * (instead of re-implementing expansion/hashing here) keeps this test bound to the same code the
+ * production `buildPublicationSourceManifest` caller will actually run through. The placeholder
+ * bookKeys in this throwaway route are never read by `buildPublicationSourceManifest` — it binds
+ * books to files by content SHA-256, not by anything recorded in this fixture route.
  */
 async function inventoryWithSourceInputs(root: string, sourceInputs: readonly string[]): Promise<AuthorityInventory> {
   const routeKey = "source-manifest-fixture--f00009";
@@ -119,7 +120,7 @@ async function inventoryWithSourceInputs(root: string, sourceInputs: readonly st
 }
 
 describe("buildPublicationSourceManifest", () => {
-  it("pairs sourceInputs to books by sourceFile basename, independent of array order", async () => {
+  it("binds sourceInputs to books by content SHA-256, independent of array order or filename", async () => {
     const root = await freshRoot();
     const alphaHash = await writeRawInput(root, "data/books/alpha.epub", "alpha bytes");
     const betaHash = await writeRawInput(root, "data/books/beta.epub", "beta bytes");
@@ -127,7 +128,7 @@ describe("buildPublicationSourceManifest", () => {
       { manifest: manifest("alpha", "alpha.epub", alphaHash) },
       { manifest: manifest("beta", "beta.epub", betaHash) },
     ];
-    // sourceInputs 顺序刻意与 books 相反，证明配对不依赖数组下标对齐。
+    // sourceInputs 顺序刻意与 books 相反，证明绑定不依赖数组下标对齐。
     const curation = collection(["data/books/beta.epub", "data/books/alpha.epub"], ["alpha", "beta"]);
     const inventory = await inventoryWithSourceInputs(root, curation.sourceInputs);
 
@@ -144,7 +145,22 @@ describe("buildPublicationSourceManifest", () => {
     expect(result.anchorResolverFingerprint).toBe("resolver_aaaaaaaaaaaa");
   });
 
-  it("matches a real Book Package convention where sourceFile is a bare basename", async () => {
+  it("binds correctly even when the declared sourceFile basename no longer matches the current path", async () => {
+    // manifest.sourceFile 记录的是历史文件名（"alpha-renamed.epub"），当前磁盘上的文件叫
+    // "alpha.epub"；内容 hash 一致就应该正确绑定——这正是 rename 场景需要的行为。
+    const root = await freshRoot();
+    const hash = await writeRawInput(root, "data/books/alpha.epub", "alpha bytes");
+    const books: SourceManifestBookInput[] = [{ manifest: manifest("alpha", "alpha-renamed.epub", hash) }];
+    const curation = collection(["data/books/alpha.epub"], ["alpha"]);
+    const inventory = await inventoryWithSourceInputs(root, curation.sourceInputs);
+
+    const result = buildPublicationSourceManifest(curation, books, inventory);
+
+    expect(result.files).toHaveLength(1);
+    expect(result.files[0]!.relativePath).toBe("data/books/alpha.epub");
+  });
+
+  it("handles non-ASCII filenames", async () => {
     const root = await freshRoot();
     const hash = await writeRawInput(root, "data/books/优势谈判.epub", "real book bytes");
     const books: SourceManifestBookInput[] = [{ manifest: manifest("advantage", "优势谈判.epub", hash) }];
@@ -170,11 +186,11 @@ describe("buildPublicationSourceManifest", () => {
     expect(() => buildPublicationSourceManifest(curation, books, inventory)).toThrow(/SHA-256/);
   });
 
-  it("throws when sourceInputs has no basename match for a declared book", async () => {
+  it("throws when no expanded file's content hash matches a declared book at all", async () => {
     const root = await freshRoot();
     await writeRawInput(root, "data/books/alpha.epub", "alpha bytes");
     const books: SourceManifestBookInput[] = [
-      { manifest: manifest("alpha", "alpha-renamed.epub", sha256Hex("alpha bytes")) },
+      { manifest: manifest("alpha", "alpha.epub", sha256Hex("content that was never written to disk")) },
     ];
     const curation = collection(["data/books/alpha.epub"], ["alpha"]);
     const inventory = await inventoryWithSourceInputs(root, curation.sourceInputs);
@@ -182,17 +198,18 @@ describe("buildPublicationSourceManifest", () => {
     expect(() => buildPublicationSourceManifest(curation, books, inventory)).toThrow(SourceManifestError);
   });
 
-  it("throws when two books both claim the same sourceFile basename", async () => {
+  it("throws when two expanded files share identical content, so a book cannot be uniquely bound", async () => {
     const root = await freshRoot();
-    await writeRawInput(root, "data/books/shared.epub", "shared bytes");
-    await writeRawInput(root, "data/books/other/shared.epub", "other shared bytes");
+    // 两份文件字节完全相同（不只是同名），book 的 sourceSha256 同时匹配两者。
+    await writeRawInput(root, "data/books/shared.epub", "identical bytes");
+    await writeRawInput(root, "data/books/other/shared.epub", "identical bytes");
     const books: SourceManifestBookInput[] = [
-      { manifest: manifest("alpha", "shared.epub", sha256Hex("shared bytes")) },
+      { manifest: manifest("alpha", "shared.epub", sha256Hex("identical bytes")) },
     ];
     const curation = collection(["data/books/shared.epub", "data/books/other/shared.epub"], ["alpha"]);
     const inventory = await inventoryWithSourceInputs(root, curation.sourceInputs);
 
-    expect(() => buildPublicationSourceManifest(curation, books, inventory)).toThrow(/无法唯一配对/);
+    expect(() => buildPublicationSourceManifest(curation, books, inventory)).toThrow(/无法唯一绑定/);
   });
 
   it("throws when parserDescriptor differs across books in the same collection", async () => {
@@ -210,7 +227,7 @@ describe("buildPublicationSourceManifest", () => {
     expect(() => buildPublicationSourceManifest(curation, books, inventory)).toThrow(/parserDescriptor/);
   });
 
-  it("sorts sourceInputs and files by code point regardless of input order", async () => {
+  it("preserves the original sourceInputs order while still sorting files by code point", async () => {
     const root = await freshRoot();
     const zetaHash = await writeRawInput(root, "data/books/zeta.epub", "zeta bytes");
     const alphaHash = await writeRawInput(root, "data/books/alpha.epub", "alpha bytes");
@@ -223,7 +240,8 @@ describe("buildPublicationSourceManifest", () => {
 
     const result = buildPublicationSourceManifest(curation, books, inventory);
 
-    expect(result.sourceInputs).toEqual(["data/books/alpha.epub", "data/books/zeta.epub"]);
+    // sourceInputs 是用户表达式，保持原始顺序——不像 files[] 那样按 relativePath 排序。
+    expect(result.sourceInputs).toEqual(["data/books/zeta.epub", "data/books/alpha.epub"]);
     expect(result.files.map((file) => file.relativePath)).toEqual([
       "data/books/alpha.epub",
       "data/books/zeta.epub",
@@ -248,5 +266,39 @@ describe("buildPublicationSourceManifest", () => {
 
     expect(result.files[0]!.sourceGranularity).toBe("chapter");
     expect(result.files[0]!.traceabilityStatus).toBe("degraded");
+  });
+
+  it("binds books from a single directory sourceInput expanding to multiple files", async () => {
+    const root = await freshRoot();
+    const advantageHash = await writeRawInput(root, "data/books/negotiation/advantage.epub", "advantage bytes");
+    const harvardHash = await writeRawInput(root, "data/books/negotiation/harvard.epub", "harvard bytes");
+    const books: SourceManifestBookInput[] = [
+      { manifest: manifest("advantage", "advantage.epub", advantageHash) },
+      { manifest: manifest("harvard", "harvard.epub", harvardHash) },
+    ];
+    const curation = collection(["data/books/negotiation"], ["advantage", "harvard"]);
+    const inventory = await inventoryWithSourceInputs(root, curation.sourceInputs);
+
+    const result = buildPublicationSourceManifest(curation, books, inventory);
+
+    expect(result.sourceInputs).toEqual(["data/books/negotiation"]);
+    expect(result.files.map((file) => file.relativePath)).toEqual([
+      "data/books/negotiation/advantage.epub",
+      "data/books/negotiation/harvard.epub",
+    ]);
+  });
+
+  it("binds books from a quoted glob sourceInput", async () => {
+    const root = await freshRoot();
+    const alphaHash = await writeRawInput(root, "data/books/alpha.epub", "alpha bytes");
+    await writeRawInput(root, "data/books/notes.txt", "not a book");
+    const books: SourceManifestBookInput[] = [{ manifest: manifest("alpha", "alpha.epub", alphaHash) }];
+    const curation = collection([`${root}/data/books/*.epub`], ["alpha"]);
+    const inventory = await inventoryWithSourceInputs(root, curation.sourceInputs);
+
+    const result = buildPublicationSourceManifest(curation, books, inventory);
+
+    expect(result.files).toHaveLength(1);
+    expect(result.files[0]!.relativePath).toBe("data/books/alpha.epub");
   });
 });

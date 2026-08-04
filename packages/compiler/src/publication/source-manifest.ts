@@ -1,4 +1,3 @@
-import { basename } from "node:path";
 import {
   publicationSourceManifestSchema,
   type BookManifest,
@@ -6,10 +5,12 @@ import {
   type PublicationSourceManifest,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
-import type { AuthorityInventory } from "./authority-inventory.js";
+import type { AuthorityFile, AuthorityInventory } from "./authority-inventory.js";
 
 /** Only `manifest` is read; a full `LoadedBook` satisfies this structurally without importing it. */
 export type SourceManifestBookInput = { readonly manifest: BookManifest };
+
+type StreamHashedFile = Extract<AuthorityFile, { readonly state: "streamHashed" }>;
 
 export class SourceManifestError extends Error {
   constructor(message: string) {
@@ -18,45 +19,43 @@ export class SourceManifestError extends Error {
   }
 }
 
-function sortedByCodePoint(values: readonly string[]): string[] {
-  return [...values].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+/** Dedupes while preserving first-seen order — `sourceInputs` order is user-meaningful, not sorted. */
+function dedupePreservingOrder(values: readonly string[]): string[] {
+  const seen: string[] = [];
+  for (const value of values) {
+    if (!seen.includes(value)) seen.push(value);
+  }
+  return seen;
 }
 
 /**
- * Pairs each raw `collection.sourceInputs` entry to the book whose Book Package manifest
- * recorded it as `sourceFile` (a basename, e.g. `优势谈判.epub`). This is more robust than
- * pairing by array position: `sourceInputs` and `bookKeys` only need to agree as sets, not as
- * parallel, index-aligned arrays.
+ * Binds each book to exactly one of the authority inventory's expanded, stream-hashed source
+ * files by content (`sourceSha256`) — not by matching `sourceFile`'s basename against a
+ * `sourceInputs` string. `sourceInputs` can now be a directory or glob expanding to any number of
+ * files (see `captureSourceSnapshot`/`captureAuthorityInventory`), so there is no longer a
+ * one-to-one array to pair by position or filename; content hash is the only fact both sides
+ * agree on regardless of where a file currently lives or what it's currently named. Two expanded
+ * files sharing identical bytes for the same book is rejected as ambiguous, exactly the way a
+ * duplicate basename used to be.
  */
-function matchSourceInputToBook(
-  sourceInputs: readonly string[],
-  books: readonly SourceManifestBookInput[],
-): ReadonlyMap<string, SourceManifestBookInput> {
-  const byBaseName = new Map<string, string[]>();
-  for (const sourceInput of sourceInputs) {
-    const name = basename(sourceInput);
-    byBaseName.set(name, [...(byBaseName.get(name) ?? []), sourceInput]);
+function bindBookToExpandedFile(
+  book: SourceManifestBookInput,
+  streamHashedBySha: ReadonlyMap<string, readonly StreamHashedFile[]>,
+): StreamHashedFile {
+  const candidates = streamHashedBySha.get(book.manifest.sourceSha256) ?? [];
+  if (candidates.length === 0) {
+    throw new SourceManifestError(
+      `${book.manifest.bookKey}：authority inventory 中没有 SHA-256 与 Book Package 记录的 sourceSha256` +
+        `（${book.manifest.sourceSha256}）一致的展开文件；请确认 sourceInputs 仍能找到该书，或重新 analyze`,
+    );
   }
-
-  const matched = new Map<string, SourceManifestBookInput>();
-  for (const book of books) {
-    // `manifest.sourceFile` is a historical fact and its exact form has varied (a bare
-    // basename in real Book Packages, a full relative path in some test fixtures); comparing
-    // basenames on both sides matches either convention without guessing which one is current.
-    const candidates = byBaseName.get(basename(book.manifest.sourceFile)) ?? [];
-    if (candidates.length === 0) {
-      throw new SourceManifestError(
-        `${book.manifest.bookKey}：collection.sourceInputs 中没有文件名匹配 Book Package 记录的 sourceFile（${book.manifest.sourceFile}）`,
-      );
-    }
-    if (candidates.length > 1) {
-      throw new SourceManifestError(
-        `${book.manifest.bookKey}：collection.sourceInputs 中有多个文件名匹配 sourceFile（${book.manifest.sourceFile}），无法唯一配对：${candidates.join(", ")}`,
-      );
-    }
-    matched.set(candidates[0]!, book);
+  if (candidates.length > 1) {
+    throw new SourceManifestError(
+      `${book.manifest.bookKey}：authority inventory 中有多个展开文件的内容 SHA-256 与该书一致` +
+        `（${candidates.map((candidate) => candidate.path).join(", ")}），无法唯一绑定：请去除重复来源`,
+    );
   }
-  return matched;
+  return candidates[0]!;
 }
 
 function assertUniformParserDescriptor(books: readonly SourceManifestBookInput[]): BookManifest["parserDescriptor"] {
@@ -94,28 +93,21 @@ export function buildPublicationSourceManifest(
 ): PublicationSourceManifest {
   const now = options.now ?? (() => new Date().toISOString());
   const descriptor = assertUniformParserDescriptor(books);
-  const matched = matchSourceInputToBook(collection.sourceInputs, books);
 
-  const files = [...matched].map(([sourceInput, book]) => {
-    const captured = inventory.files.find((file) => file.path === sourceInput);
-    if (!captured || captured.state === "missing") {
-      throw new SourceManifestError(`${sourceInput}：未在 authority inventory 中找到该原始输入文件`);
-    }
-    if (captured.state !== "streamHashed") {
-      throw new SourceManifestError(
-        `${sourceInput}：authority inventory 中的状态是 ${captured.state}，SourceManifest 需要的是流式 hash 后的原始输入`,
-      );
-    }
-    if (captured.sha256 !== book.manifest.sourceSha256) {
-      throw new SourceManifestError(
-        `${book.manifest.bookKey}：当前 ${sourceInput} 的 SHA-256 与 Book Package manifest.sourceSha256 不一致，` +
-          "原始文件已变化但 Book Package 尚未重建；请先重新 analyze 该书",
-      );
-    }
-    const extension = sourceInput.includes(".") ? sourceInput.slice(sourceInput.lastIndexOf(".") + 1) : "";
+  const streamHashedBySha = new Map<string, StreamHashedFile[]>();
+  for (const file of inventory.files) {
+    if (file.state !== "streamHashed") continue;
+    const bucket = streamHashedBySha.get(file.sha256);
+    if (bucket) bucket.push(file);
+    else streamHashedBySha.set(file.sha256, [file]);
+  }
+
+  const files = books.map((book) => {
+    const captured = bindBookToExpandedFile(book, streamHashedBySha);
+    const extension = captured.path.includes(".") ? captured.path.slice(captured.path.lastIndexOf(".") + 1) : "";
     return {
       sourceKey: book.manifest.bookKey,
-      relativePath: sourceInput,
+      relativePath: captured.path,
       format: extension.toLowerCase(),
       size: captured.size,
       modifiedAt: captured.modifiedAt,
@@ -128,7 +120,7 @@ export function buildPublicationSourceManifest(
 
   return publicationSourceManifestSchema.parse({
     collectionId: collection.id,
-    sourceInputs: sortedByCodePoint(collection.sourceInputs),
+    sourceInputs: dedupePreservingOrder(collection.sourceInputs),
     parserVersion: descriptor.parserCodeVersion,
     parserConfigHash: descriptor.parserConfigHash,
     parserFingerprint: descriptor.parserFingerprint,

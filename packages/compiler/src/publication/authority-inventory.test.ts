@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -77,6 +77,18 @@ function findFile(inventory: AuthorityInventory, path: string): AuthorityFile {
   const file = inventory.files.find((candidate) => candidate.path === path);
   if (!file) throw new Error(`test setup: expected ${path} to be captured`);
   return file;
+}
+
+/** Rewrites the fixture route's `sourceInputs:` line in place, replacing the scaffold's default. */
+async function setSourceInputs(root: string, sourceInputs: readonly string[]): Promise<void> {
+  const collectionYamlPath = join(root, `curation/collections/${ROUTE_KEY}/collection.yaml`);
+  const original = await readFile(collectionYamlPath, "utf8");
+  const updated = original.replace(
+    /^sourceInputs: \[.*\]$/m,
+    `sourceInputs: [${sourceInputs.join(", ")}]`,
+  );
+  if (updated === original) throw new Error("test setup: sourceInputs line not found to replace");
+  await writeFile(collectionYamlPath, updated, "utf8");
 }
 
 describe("captureAuthorityInventory", () => {
@@ -164,6 +176,55 @@ describe("captureAuthorityInventory", () => {
 
     await expect(capture(root)).rejects.toThrow(/symbolic link/);
   });
+
+  it("expands a directory sourceInput to every matching file underneath it", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    await rm(join(root, "data/books/alpha.epub"));
+    await write(root, "data/books/negotiation/advantage.epub", "advantage bytes");
+    await write(root, "data/books/negotiation/harvard.epub", "harvard bytes");
+    await setSourceInputs(root, ["data/books/negotiation"]);
+
+    const inventory = await capture(root);
+
+    expect(findFile(inventory, "data/books/negotiation/advantage.epub").state).toBe("streamHashed");
+    expect(findFile(inventory, "data/books/negotiation/harvard.epub").state).toBe("streamHashed");
+    const expanded = inventory.expandedSourceInputs.find((entry) => entry.expression === "data/books/negotiation");
+    expect(expanded?.matchedRelativePaths).toEqual([
+      "data/books/negotiation/advantage.epub",
+      "data/books/negotiation/harvard.epub",
+    ]);
+  });
+
+  it("records a directory/glob sourceInput matching nothing without throwing", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    await rm(join(root, "data/books/alpha.epub"));
+    await mkdir(join(root, "data/books/empty-dir"), { recursive: true });
+    await setSourceInputs(root, ["data/books/empty-dir"]);
+
+    const inventory = await capture(root);
+    const expanded = inventory.expandedSourceInputs.find((entry) => entry.expression === "data/books/empty-dir");
+    expect(expanded?.matchedRelativePaths).toEqual([]);
+    expect(inventory.files.some((file) => file.path.startsWith("data/books/empty-dir"))).toBe(false);
+  });
+
+  it("records a sourceInput expression that resolves entirely outside the workspace as an empty match, not an error", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    await rm(join(root, "data/books/alpha.epub"));
+    const outsideDir = await mkdtemp(join(tmpdir(), "bkg-authority-inventory-outside-"));
+    try {
+      await write(outsideDir, "escaped.epub", "escaped bytes");
+      await setSourceInputs(root, [outsideDir]);
+
+      const inventory = await capture(root);
+      const expanded = inventory.expandedSourceInputs.find((entry) => entry.expression === outsideDir);
+      expect(expanded?.matchedRelativePaths).toEqual([]);
+    } finally {
+      await rm(outsideDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("inventory identity and drift detection", () => {
@@ -238,6 +299,38 @@ describe("inventory identity and drift detection", () => {
 
     expect(authorityInventoriesMatch(before, after)).toBe(false);
     expect(() => assertAuthorityInventoryUnchanged(before, after)).toThrow(/views/);
+  });
+
+  it("flags drift when a file is added to a directory sourceInput's membership after confirmation", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    await rm(join(root, "data/books/alpha.epub"));
+    await write(root, "data/books/negotiation/advantage.epub", "advantage bytes");
+    await setSourceInputs(root, ["data/books/negotiation"]);
+    const before = await capture(root);
+
+    // 目录本身的既有文件字节完全没变——只是多了一个新匹配文件，drift 仍然必须被发现。
+    await write(root, "data/books/negotiation/harvard.epub", "harvard bytes");
+    const after = await capture(root);
+
+    expect(authorityInventoriesMatch(before, after)).toBe(false);
+    expect(() => assertAuthorityInventoryUnchanged(before, after)).toThrow();
+  });
+
+  it("flags drift when a file is removed from a directory sourceInput's membership after confirmation", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    await rm(join(root, "data/books/alpha.epub"));
+    await write(root, "data/books/negotiation/advantage.epub", "advantage bytes");
+    await write(root, "data/books/negotiation/harvard.epub", "harvard bytes");
+    await setSourceInputs(root, ["data/books/negotiation"]);
+    const before = await capture(root);
+
+    await rm(join(root, "data/books/negotiation/harvard.epub"));
+    const after = await capture(root);
+
+    expect(authorityInventoriesMatch(before, after)).toBe(false);
+    expect(() => assertAuthorityInventoryUnchanged(before, after)).toThrow();
   });
 
   it("flags drift when the resolver fingerprint changes", async () => {

@@ -101,6 +101,15 @@ function sortedUnique(values: readonly string[]): string[] {
   return [...new Set(values)].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
 
+/** Dedupes while preserving first-seen order — unlike bookKeys, sourceInputs order is user-meaningful. */
+function dedupePreservingOrder(values: readonly string[]): string[] {
+  const seen: string[] = [];
+  for (const value of values) {
+    if (!seen.includes(value)) seen.push(value);
+  }
+  return seen;
+}
+
 /** publish 版的 main() 入口：解析后的选项 + 注入依赖，编排 decision list 的第 2-14 步。 */
 export async function runPublish(options: RunPublishOptions, deps: RunPublishDeps): Promise<void> {
   if (options.routeKeys.length === 0) throw new PublishError("缺少必需参数 --route");
@@ -148,7 +157,7 @@ function buildFixtureSourceManifest(
   const descriptor = books[0]!.manifest.parserDescriptor;
   return publicationSourceManifestSchema.parse({
     collectionId,
-    sourceInputs: sortedUnique(sourceInputs),
+    sourceInputs: dedupePreservingOrder(sourceInputs),
     parserVersion: descriptor.parserCodeVersion,
     parserConfigHash: descriptor.parserConfigHash,
     parserFingerprint: descriptor.parserFingerprint,
