@@ -59,10 +59,29 @@ describe("degraded publication release gate", () => {
     expect(data.collection.sourceMaintenanceStatus).toBeNull();
   });
 
+  it("blocks a normal formal publication when a surviving cross-book connection has no recommendation", async () => {
+    const input = { ...(await loadInput()), dataOrigin: "formal_curation" as const };
+    const decision = evaluateRelease(input, input, emptyPlan());
+
+    expect(decision.status).toBe("blocked");
+    expect(decision.reasons).toContainEqual({
+      code: "connection_recommendation_missing",
+      objectKey: input.connections.connections[0]!.key,
+      detail: expect.any(String),
+    });
+  });
+
   it("publishes degraded when only an optional Canvas is swallowed and policy floors survive", async () => {
     const input = await loadInput();
     const optionalOnly: CompileInput = {
       ...input,
+      dataOrigin: "formal_curation",
+      connections: {
+        connections: input.connections.connections.map((connection) => ({
+          ...connection,
+          recommendedPresetKey: "optional-publication-preset",
+        })),
+      },
       views: {
         ...input.views,
         presets: input.views.presets.map((preset) =>
@@ -82,6 +101,7 @@ describe("degraded publication release gate", () => {
     const { original, plan, projected } = isolate(optionalOnly, "publication-alpha/alpha-three");
     const decision = evaluateRelease(original, projected, plan);
 
+    expect(projected.connections.connections[0]!.recommendedPresetKey).toBeUndefined();
     expect(projected.views.presets.map((preset) => preset.key)).not.toContain(
       "optional-publication-preset",
     );

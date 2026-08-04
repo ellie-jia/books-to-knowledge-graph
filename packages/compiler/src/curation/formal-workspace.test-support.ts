@@ -377,6 +377,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
         type: "knowledge_to_action",
         explanation: "前者给出核心概念，后者说明该概念在具体场景下如何应用。",
         evidenceSourceRefs: ["book-a/core-concept", "book-b/application-scenario"],
+        recommendedPresetKey: "full-graph",
       },
     ],
   });
