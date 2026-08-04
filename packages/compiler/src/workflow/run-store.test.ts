@@ -118,6 +118,7 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
       depth: "study",
       executionMode: "local",
       provider: null,
+      remoteContentConsent: null,
       requestHash: SHA,
     },
   };

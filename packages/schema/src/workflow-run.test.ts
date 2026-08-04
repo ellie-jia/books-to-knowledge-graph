@@ -284,34 +284,44 @@ describe("generationDecisionSchema", () => {
     requestHash: SHA,
   };
 
+  const local = { executionMode: "local" as const, provider: null, remoteContentConsent: null };
+  const remote = { executionMode: "remote" as const, provider: "anthropic", remoteContentConsent: true as const };
+
   it("requires a real provider string when executionMode is remote", () => {
     expect(
-      generationDecisionSchema.safeParse({ ...base, executionMode: "remote", provider: null }).success,
+      generationDecisionSchema.safeParse({ ...base, ...remote, provider: null }).success,
     ).toBe(false);
-    expect(
-      generationDecisionSchema.safeParse({ ...base, executionMode: "remote", provider: "anthropic" })
-        .success,
-    ).toBe(true);
+    expect(generationDecisionSchema.safeParse({ ...base, ...remote }).success).toBe(true);
   });
 
   it("forbids a provider field when executionMode is local", () => {
     expect(
-      generationDecisionSchema.safeParse({ ...base, executionMode: "local", provider: "anthropic" })
-        .success,
+      generationDecisionSchema.safeParse({ ...base, ...local, provider: "anthropic" }).success,
     ).toBe(false);
+    expect(generationDecisionSchema.safeParse({ ...base, ...local }).success).toBe(true);
+  });
+
+  it("requires the explicit remoteContentConsent when executionMode is remote", () => {
     expect(
-      generationDecisionSchema.safeParse({ ...base, executionMode: "local", provider: null }).success,
-    ).toBe(true);
+      generationDecisionSchema.safeParse({ ...base, ...remote, remoteContentConsent: null }).success,
+    ).toBe(false);
+    expect(generationDecisionSchema.safeParse({ ...base, ...remote }).success).toBe(true);
+  });
+
+  it("forbids a remoteContentConsent field when executionMode is local", () => {
+    expect(
+      generationDecisionSchema.safeParse({ ...base, ...local, remoteContentConsent: true }).success,
+    ).toBe(false);
+    expect(generationDecisionSchema.safeParse({ ...base, ...local }).success).toBe(true);
   });
 
   it("never accepts full source text, only the confirmed request hash", () => {
-    const parsed = generationDecisionSchema.parse({ ...base, executionMode: "local", provider: null });
+    const parsed = generationDecisionSchema.parse({ ...base, ...local });
     expect(Object.keys(parsed)).not.toContain("excerptText");
     expect(
       generationDecisionSchema.safeParse({
         ...base,
-        executionMode: "local",
-        provider: null,
+        ...local,
         excerptText: "整段原文",
       }).success,
     ).toBe(false);

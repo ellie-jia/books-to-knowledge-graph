@@ -224,6 +224,12 @@ export const generationDecisionSchema = z
     executionMode: executionModeSchema,
     /** Required (non-null) exactly when executionMode is "remote"; CLI must never guess this. */
     provider: z.string().min(1).nullable(),
+    /**
+     * Remote mode's explicit "only the necessary excerpts are sent, and only after this
+     * confirmation" consent (product-spec §8.1). `true` exactly when executionMode is "remote";
+     * local mode carries no consent field at all — there is nothing being sent to consent to.
+     */
+    remoteContentConsent: z.literal(true).nullable(),
     requestHash: sha256Schema,
   })
   .strict()
@@ -233,6 +239,15 @@ export const generationDecisionSchema = z
     }
     if (value.executionMode === "local" && value.provider !== null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "本地模式不得包含 provider 字段" });
+    }
+    if (value.executionMode === "remote" && value.remoteContentConsent !== true) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "远程模式必须显式记录\"确认后才发送必要原文\"的 consent",
+      });
+    }
+    if (value.executionMode === "local" && value.remoteContentConsent !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "本地模式不得包含 remoteContentConsent 字段" });
     }
   });
 
@@ -430,6 +445,7 @@ export type RemovalDecisionKind = z.infer<typeof removalDecisionKindSchema>;
 export type RemovalDecisionSet = z.infer<typeof removalDecisionSetSchema>;
 export type SkillConflictKind = z.infer<typeof skillConflictKindSchema>;
 export type SkillConflictRequest = z.infer<typeof skillConflictRequestSchema>;
+export type SkillConflictChoiceKind = z.infer<typeof skillConflictChoiceKindSchema>;
 export type SkillConflictChoice = z.infer<typeof skillConflictChoiceSchema>;
 export type GenerationDecision = z.infer<typeof generationDecisionSchema>;
 export type HandoffFromParent = z.infer<typeof handoffFromParentSchema>;
