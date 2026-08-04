@@ -35,6 +35,7 @@
     "booksHeading": "这个书单包含什么",
     "themeCoverageHeading": "主题覆盖",
     "connectionsHeading": "书间关联",
+    "bookLabel": "book{{index}}",
     "bookNodeCount_one": "{{count}} 个核心知识点",
     "bookNodeCount_other": "{{count}} 个核心知识点",
     "viewBookMap": "查看单书地图",
@@ -48,7 +49,8 @@
     "noExploreView": "没有已策展探索视图"
   },
   "themeCoverage": {
-    "barAccessibleName": "第 {{bookIndex}} 本书在《{{theme}}》主题下有 {{count}} 个知识点"
+    "knowledgeCount_one": "{{count}} 个知识点",
+    "knowledgeCount_other": "{{count}} 个知识点"
   },
   "overlay": {
     "close": "关闭"

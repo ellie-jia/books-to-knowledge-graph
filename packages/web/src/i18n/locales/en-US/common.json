@@ -35,6 +35,7 @@
     "booksHeading": "What's in this collection",
     "themeCoverageHeading": "Theme coverage",
     "connectionsHeading": "Connections between books",
+    "bookLabel": "Book {{index}}",
     "bookNodeCount_one": "{{count}} core knowledge item",
     "bookNodeCount_other": "{{count}} core knowledge items",
     "viewBookMap": "View book map",
@@ -48,7 +49,8 @@
     "noExploreView": "No curated exploration view yet"
   },
   "themeCoverage": {
-    "barAccessibleName": "Book {{bookIndex}} has {{count}} knowledge items under the theme \"{{theme}}\""
+    "knowledgeCount_one": "{{count}} knowledge item",
+    "knowledgeCount_other": "{{count}} knowledge items"
   },
   "overlay": {
     "close": "Close"

@@ -34,6 +34,12 @@ export function BookSummaryCard({
           >
             {book.title}
           </h3>
+          <span
+            className={`book-summary-label book-summary-label--${book.colorToken}`}
+            data-testid={`book-summary-label-${book.key}`}
+          >
+            {t("common:collectionOverview.bookLabel", { index: book.displayIndex })}
+          </span>
           {showFullTitle ? (
             <span
               className={`book-full-title-tooltip${isFullTitleVisible ? " is-visible" : ""}`}

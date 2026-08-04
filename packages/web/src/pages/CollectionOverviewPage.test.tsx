@@ -219,24 +219,29 @@ afterEach(() => {
 });
 
 describe("CollectionOverviewPage", () => {
-  it("renders each book's focus summary and core knowledge item count", async () => {
+  it("labels each book card with its stable Collection book number", async () => {
     stubFetch();
     renderPage();
 
     expect(await screen.findByText("优势谈判")).toBeTruthy();
+    expect(screen.getByTestId("book-summary-label-advantage")).toHaveTextContent("book1");
+    expect(screen.getByTestId("book-summary-label-harvard")).toHaveTextContent("book2");
     expect(screen.getByText("通过策略、节奏、信息和让步设计影响谈判过程。")).toBeTruthy();
     const counts = screen.getAllByTestId("book-summary-node-count").map((el) => el.textContent);
     expect(counts).toContain("2 个核心知识点");
   });
 
-  it("renders theme coverage with an accessible progressbar carrying both name and value", async () => {
+  it("renders theme coverage as plain book labels and knowledge counts without progress bars", async () => {
     stubFetch();
     renderPage();
 
-    const bars = await screen.findAllByRole("progressbar");
-    expect(bars).toHaveLength(2);
-    expect(bars[0]).toHaveAttribute("aria-valuenow", "2");
-    expect(bars[0]!.getAttribute("aria-label")).toMatch(/开局策略|利益分析/);
+    const entries = await screen.findAllByTestId("theme-coverage-entry");
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toHaveTextContent("book1");
+    expect(entries[0]).toHaveTextContent("2 个知识点");
+    expect(entries[1]).toHaveTextContent("book2");
+    expect(entries[1]).toHaveTextContent("2 个知识点");
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("shows at most 3 recommended connections, strictly in recommendedConnectionKeys order", async () => {
