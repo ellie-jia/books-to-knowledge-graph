@@ -131,7 +131,9 @@ export function CollectionOverviewPage() {
       <ul className="book-summary-list" data-testid="book-summary-list">
         {collection.bookKeys.map((bookKey) => {
           const book = bookByKey.get(bookKey);
-          return book ? <BookSummaryCard key={bookKey} book={book} routeKey={collection.routeKey} /> : null;
+          return book ? (
+            <BookSummaryCard key={bookKey} book={book} routeKey={collection.routeKey} showFullTitle />
+          ) : null;
         })}
       </ul>
 

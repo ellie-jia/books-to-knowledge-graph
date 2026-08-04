@@ -112,21 +112,30 @@ describe("CollectionWorkspaceLayout", () => {
     expect(await screen.findByTestId("child-overview")).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i });
     const labels = [...nav.querySelectorAll("a")].map((a) => a.textContent);
-    // 概览、书籍(展开为两本书链接)、连接、探索、Skill、来源 —— 固定顺序。
-    expect(labels).toEqual(["概览", "优势谈判", "哈佛商学院谈判课", "书间关联", "探索", "Collection Skill", "来源"]);
+    // 单书地图只从概览书籍卡进入；工作区导航保留 Collection 级入口。
+    expect(labels).toEqual(["概览", "书间关联", "探索", "Collection Skill", "来源"]);
+    expect(nav).not.toHaveTextContent("谈判策略");
+    expect(nav).not.toHaveTextContent("优势谈判");
+    expect(nav).not.toHaveTextContent("哈佛商学院谈判课");
   });
 
-  it("hides connections and explore for a single-book collection but still lists its one book and sources", async () => {
+  it("uses the canonical Book Map as the current home item for a single-book collection", async () => {
     stubFetch((url) => {
       if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [SINGLE_BOOK_ENTRY] });
       return notFoundResponse();
     });
-    renderAt(`/collections/${SINGLE_BOOK_ROUTE}`);
+    renderAt(`/collections/${SINGLE_BOOK_ROUTE}/books/advantage`);
 
-    await screen.findByTestId("child-overview");
+    await screen.findByTestId("child-book");
     expect(screen.queryByRole("link", { name: "书间关联" })).toBeNull();
     expect(screen.queryByRole("link", { name: "探索" })).toBeNull();
-    expect(screen.getByRole("link", { name: "优势谈判" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "优势谈判" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "概览" })).toBeNull();
+    expect(screen.getByRole("link", { name: "单书知识地图" })).toHaveAttribute(
+      "href",
+      `/collections/${SINGLE_BOOK_ROUTE}/books/advantage`,
+    );
+    expect(screen.getByRole("link", { name: "单书知识地图" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "来源" })).toBeTruthy();
   });
 

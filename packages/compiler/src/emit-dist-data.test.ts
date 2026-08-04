@@ -168,11 +168,33 @@ async function inputWithSharedSourceAcrossNodes(): Promise<CompileInput> {
 }
 
 describe("buildDistData", () => {
+  it("uses the curated short title for every portable book card", async () => {
+    const input = await loadInput();
+    const curated: CompileInput = {
+      ...input,
+      books: input.books.map((book, index) =>
+        index === 0 ? { ...book, bookMap: { ...book.bookMap, short_title: "Alpha Short" } } : book,
+      ),
+    };
+    const data = build(curated);
+    expect(data.books.map((book) => book.title)).toEqual(
+      curated.books.map((book) => book.bookMap.short_title),
+    );
+    expect(data.books[0]!.title).not.toBe(curated.books[0]!.manifest.title);
+  });
+
   it("includes every publication rule and runtime version in its fingerprint, not parser input", () => {
     const baseline = computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
       nodeVersion: "20.19.0",
       icuVersion: "77.1",
     });
+    expect(
+      computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+        compilerPublicationVersion: "1.1.0",
+        nodeVersion: "20.19.0",
+        icuVersion: "77.1",
+      }),
+    ).not.toBe(baseline);
     expect(
       computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
         excerptRegistrySchemaVersion: 3,

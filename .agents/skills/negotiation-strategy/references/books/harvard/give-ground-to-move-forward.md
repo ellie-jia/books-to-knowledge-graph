@@ -2,7 +2,7 @@
 
 Source key: `harvard/give-ground-to-move-forward`
 
-Book: 哈佛商学院谈判课（汇聚十五年谈判教学和实战经验，三大关键法则教你解决一切谈判难题，从菜鸟成为谈判高手！)
+Book: 哈佛商学院谈判课
 
 Chapter key: `ch16`
 

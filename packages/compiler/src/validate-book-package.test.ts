@@ -67,6 +67,7 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
     ],
     bookMap: {
       book: "fixture-alpha",
+      short_title: "Fixture Alpha",
       focus_summary: "占位。",
       sources: {},
       themes: [],

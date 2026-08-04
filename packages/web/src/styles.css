@@ -186,30 +186,10 @@ main {
   margin-bottom: var(--space-4);
 }
 
-.collection-workspace-title {
-  flex-basis: 100%;
-  margin: 0;
-  font-weight: 600;
-}
-
 .collection-workspace-nav a {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target-min);
-}
-
-.collection-workspace-books,
-.collection-workspace-books ul {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.collection-workspace-books ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .view-picker {
@@ -325,6 +305,35 @@ main {
 
 .book-summary-card h3 {
   margin: 0 0 var(--space-2);
+}
+
+.book-summary-title-wrap {
+  position: relative;
+}
+
+.book-full-title-tooltip {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  inline-size: max-content;
+  max-inline-size: min(32rem, calc(100vw - var(--space-4) * 2));
+  padding: var(--space-2) var(--space-3);
+  color: var(--surface);
+  background: var(--text);
+  border-radius: var(--radius-control);
+  box-shadow: 0 8px 28px rgba(56, 96, 62, 0.16);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.book-full-title-tooltip.is-visible {
+  opacity: 1;
+  visibility: visible;
 }
 
 .connection-summary-card {

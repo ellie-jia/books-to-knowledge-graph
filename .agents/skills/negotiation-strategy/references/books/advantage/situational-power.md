@@ -2,7 +2,7 @@
 
 Source key: `advantage/situational-power`
 
-Book: 优势谈判【豆瓣评分8.7！适用于任何场景的谈判经典！两任美国总统首席谈判顾问罗杰·道森代表作！全球销量突破1000万本！纽约时报x福布斯x罗辑思维联合推荐！】
+Book: 优势谈判
 
 Chapter key: `ch60`
 

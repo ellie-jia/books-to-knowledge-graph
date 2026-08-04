@@ -28,6 +28,7 @@ export async function buildBookRuntimes(input: CompileInput, data: DistData): Pr
       key: bookKey,
       displayIndex: card.displayIndex,
       title: card.title,
+      fullTitle: book.manifest.title,
       author: card.author,
       language: card.language,
       focusSummary: book.bookMap.focus_summary,

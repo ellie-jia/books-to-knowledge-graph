@@ -98,6 +98,7 @@ function makeBook(bookKey: string, items: readonly ItemSpec[], relations: readon
     paragraphs: [{ anchorId: "pa_placeholder001", chapterKey: "ch01", order: 1, text: "占位正文。" }],
     bookMap: {
       book: bookKey,
+      short_title: bookKey,
       focus_summary: "占位摘要。",
       sources,
       themes: [
@@ -766,6 +767,20 @@ describe("computeGate1SemanticFingerprint", () => {
       rangeHint: "p099-p099",
     }));
     expect(computeGate1SemanticFingerprint(moved)).toBe(base);
+  });
+
+  it("is unchanged when only the curated UI short title changes", () => {
+    const snapshot = makeSnapshot();
+    const base = computeGate1SemanticFingerprint(snapshot);
+    const retitled = {
+      ...snapshot,
+      books: snapshot.books.map((book, index) =>
+        index === 0
+          ? { ...book, bookMap: { ...book.bookMap, short_title: "另一个页面短名称" } }
+          : book,
+      ),
+    };
+    expect(computeGate1SemanticFingerprint(retitled)).toBe(base);
   });
 
   it("is unchanged when only anchorId changes but confirmed textHash stays the same (a pure 'moved' relock)", () => {

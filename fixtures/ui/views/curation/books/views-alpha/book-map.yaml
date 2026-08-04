@@ -1,4 +1,5 @@
 book: views-alpha
+short_title: Views Alpha
 focus_summary: 占位示例书 C，用于验证 Canvas 预设与方法链的编译，聚焦停滞诊断、权限核验与权力感知。
 
 sources:

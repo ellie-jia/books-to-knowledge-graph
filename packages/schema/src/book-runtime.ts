@@ -40,7 +40,10 @@ export const bookRuntimeSchema = z
     schemaVersion: z.number().int().positive(),
     key: z.string().min(1),
     displayIndex: z.number().int().positive(),
+    /** 所有页面可见位置统一使用的策展短名称。 */
     title: z.string().min(1),
+    /** Parser 原始完整书名，仅供 Collection 详情页的辅助提示。 */
+    fullTitle: z.string().min(1),
     author: z.string().min(1),
     language: z.string().min(2),
     focusSummary: z.string().min(1),

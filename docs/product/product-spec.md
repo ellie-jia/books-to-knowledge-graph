@@ -427,6 +427,12 @@ Canvas 统一使用 `/explore/knowledge-canvas?preset=<presetKey>`。`viewKey` �
 `/explore/knowledge-canvas?preset=full-graph`。replace 必须使用路由框架的 replace-state
 语义，不能用普通 302 redirect 冒充。
 
+Collection 顶部工作区导航不重复显示 Collection 名称，由每个页面自身的 `h1` 承担标题语义。
+多书 Collection 的导航只保留 Collection 级入口：概览、书间关联、探索、Collection Skill
+和来源，不展开重复的单书链接；单书地图从概览的书籍卡进入。单书 Collection 没有独立概览
+页面，导航以“单书知识地图”作为 canonical 当前项，并保留 Skill 和来源；单书路由继续支持
+深链访问。
+
 ### 4.4 页面跳转结构
 
 打开网页默认进入 Collection 列表。因为 Demo 后会继续增加金融类 Collection，不自动跳过列表页。
@@ -512,8 +518,10 @@ flowchart TD
 - 正文采用清晰的中文无衬线字体，知识引文可使用适量斜体；
 - 图谱节点沿用编号卡和白色纸张感，但关系线和布局保持清晰紧凑；
 - 每本书在 Collection 内获得稳定的颜色和编号，所有 Canvas 预设和 MethodChainView 使用同一映射；
-- 画布节点显示书籍颜色和编号，不重复完整书名；
-- 完整书名只显示在图例、书籍聚焦控件、悬停提示和详情 Drawer；
+- 页面所有可见书名统一使用 `book-map.yaml` 的策展短名称，不从 Parser 标题自动截断；
+- Parser 原始完整书名只在 Collection 概览的书籍卡标题悬停提示中显示；键盘聚焦时通过可访问
+  描述向辅助技术提供同一信息；
+- 画布节点显示书籍颜色和编号，不重复书名；图例、聚焦控件、节点提示和详情 Drawer 使用短名称；
 - 书内关系使用对应书色实线，书间 KnowledgeEdge 使用中性色虚线和关系标签；
 - 线型只表达书内或跨书，不表达可信度；
 - 单书节点始终保留书籍编号；`ai_synthesis` 使用中性灰卡片和 `AI` 来源标记；
@@ -769,8 +777,9 @@ source.paragraphRange({start: 42, end: 44})
 
 - Collection 名称、说明和 route key 由 Compiler 在双出口编译阶段聚合进 `index.json` 本身；
   列表页只读取这一份 index，不逐个请求各 Collection 的 `collection.json`；
-- 书籍摘要使用最小 portable 结构（`bookKey` 与 `title`），同样由 Compiler 按 Collection 的
-  `bookKeys` 顺序聚合进 `index.json`，用于卡片展示书名，不代表完整 Book 详情；
+- 书籍摘要使用最小 portable 结构（`bookKey` 与策展短名称 `title`），同样由 Compiler 按
+  Collection 的 `bookKeys` 顺序聚合进 `index.json`，用于卡片展示书名，不携带 Parser 原始
+  完整书名，也不代表完整 Book 详情；
 - 知识展示数量由 Compiler 汇总 Canvas 预设和方法链；
 - 来源可追溯关联数量由 Compiler 统计最终 `edges.json` 中的书间关系；
 - Collection Skill 状态来自对应 `CollectionSkillManifest`；
@@ -886,7 +895,9 @@ dist/data/collections/<routeKey>/
 
 - Collection 描述和默认 Canvas 预设来自 `collection.yaml`，由 Compiler 写入 `collection.json`；
 - `sourceMaintenanceStatus` 来自 Compiler 的锚点迁移与隔离结果，只在 degraded 发布时显示；
-- 每本书的 `focus_summary` 和策展知识项来自对应 `book-map.yaml`，UI 显示为“核心知识点”；
+- 每本书的短名称 `short_title`、`focus_summary` 和策展知识项来自对应 `book-map.yaml`；
+- `books/<bookKey>.json` 将 `short_title` 发布为页面统一使用的 `title`，并将 Parser 原始标题
+  单独发布为 `fullTitle`；Web 只允许 Collection 概览书籍卡的标题提示读取 `fullTitle`；
 - 主题名称来自 Book Map 和 Collection 策展数据，覆盖率由 Compiler 根据主题关联节点数计算；
 - 主题覆盖只用于概览索引，不生成独立 Canvas 预设或 KnowledgeNode；
 - 推荐连接卡来自 `connections.yaml` 和 `views/overview.yaml`；
@@ -1001,6 +1012,8 @@ dist/data/
 ```
 
 - 左侧原始目录来自 Parser 输出的 `chapters.json`，标题必须是原书目录或正文识别出的章节标题；
+- 页面短书名由 Agent 明确写入 `book-map.yaml` 的 `short_title`，Compiler 不得从 Parser 完整标题
+  截断或猜测；所有页面可见书名读取编译后的 `title`；
 - “本书主要关注什么”由 Agent 根据目录、章节摘要和反复出现的主题生成，写入 `book-map.yaml` 的 `focus_summary`；
 - `focus_summary`、主题、策展知识项和书内关系来自 Agent 生成的 `book-map.yaml`，UI 显示为
   “核心知识点”；
@@ -1048,7 +1061,7 @@ P0-E1 按主题渲染响应式卡片区：
 - 卡片默认显示最多两行概要，超出部分截断；
 - provenance 标签必显，用户无需打开 Drawer 即可区分作者观点、原文推断和 AI 综合；
 - 标题后的 `AI` 是 `titleSource=curated_label` 派生的渲染标记，不属于标题文本；
-- 书籍编号、书名缩写和颜色共同标识节点来源；
+- 书籍编号、策展短名称和颜色共同标识节点来源；
 - 卡片尺寸不因完整详情长度无限增长。
 
 ### 交互
@@ -1555,7 +1568,7 @@ dist/data/collections/<routeKey>/
   独立聚焦选项；
 - 未聚焦内容只降低视觉权重，不从画布移除；
 - 当前预设的核心节点和核心边始终保持强调；
-- 节点悬停提示和详情 Drawer 显示完整书名。
+- 节点悬停提示和详情 Drawer 显示策展短名称，不读取 Parser 原始完整书名。
 
 ## 6.6.1 Canvas 预设：共答聚焦
 
@@ -3521,6 +3534,7 @@ curation/books/advantage/
 
 ```yaml
 book: advantage
+short_title: 优势谈判
 focus_summary: 侧重谈判策略、节奏、让步和权力运用。
 
 sources:
@@ -4734,8 +4748,9 @@ Gate 4 通过标准：新增、修改、重命名、删除和未变化书籍均�
 - 方法链由独立 MethodChainView 渲染；
 - 主题覆盖位于 Collection 概览，不生成独立图视图；
 - 所有 Canvas 预设对同一本书使用相同颜色和编号；
-- 画布节点不重复完整书名，只显示书籍颜色、编号、节点类型、标题和概要；
-- 图例、聚焦控件、悬停提示和详情 Drawer 显示完整书名；
+- 画布节点不重复书名，只显示书籍颜色、编号、节点类型、标题和概要；
+- 图例、聚焦控件、节点悬停提示和详情 Drawer 显示策展短名称；Parser 原始完整书名只用于
+  Collection 概览书籍卡的标题提示；
 - 只通过颜色无法识别的场景仍可通过书籍编号区分；
 - 未聚焦书籍仍保留在画布并降低视觉权重；
 - 书籍、内容来源和关系类型聚焦只改变视觉权重，不移除节点或边；
@@ -4930,7 +4945,8 @@ Licensed under the MIT License
 27. 候选关系只存在于 Agent 工作目录，最终 UI 和 Skill 不包含候选、评分或验证状态；
 28. UI 使用 `i18next/react-i18next`，首版支持 `zh-CN` 和 `en-US`，界面语言与内容语言分离；
 29. 每个 KnowledgeNode 必须包含短标题和 1–2 句概要，点击后从节点、关系和来源数据组合详情；
-30. 所有 Canvas 预设共享稳定的书籍颜色和编号，画布不重复完整书名；
+30. 所有 Canvas 预设共享稳定的书籍颜色和编号，画布节点不重复书名；其他可见位置统一使用
+    策展短名称；
 31. 多书 Collection 的完整全景、共答聚焦、分层、多视角和局部桥梁均为同一 KnowledgeCanvas
     底图的预设，不复制底层 KnowledgeNode；
 32. 主题覆盖位于 Collection 概览；方法链保留独立 MethodChainView；

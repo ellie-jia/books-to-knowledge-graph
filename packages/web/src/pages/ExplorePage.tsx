@@ -4,6 +4,7 @@ import type { MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js
 import type { Collection } from "@bkg/schema/src/runtime.js";
 import type { ViewIndex } from "@bkg/schema/src/view-index.js";
 import { useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Navigate, type LoaderFunctionArgs, useLoaderData, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ViewPicker } from "../components/ViewPicker.js";
 import { NodeDetails } from "../components/NodeDetails.js";
@@ -84,6 +85,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<E
 }
 
 export function ExplorePage() {
+  const { t } = useTranslation();
   const data = useLoaderData() as ExplorePageLoaderData;
   const { routeKey, viewKey } = useParams<{ routeKey: string; viewKey: string }>();
   const navigate = useNavigate();
@@ -202,6 +204,7 @@ export function ExplorePage() {
 
   return (
     <div data-testid="page-explore">
+      <h1>{t("navigation:page.explore")}</h1>
       <ViewPicker
         entries={data.viewIndex.entries}
         activeViewKey={viewKey!}

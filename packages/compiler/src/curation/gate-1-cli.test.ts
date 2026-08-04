@@ -125,6 +125,7 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
   });
   await writeYamlFile(join(curationDir, "book-map.yaml"), {
     book: bookKey,
+    short_title: bookKey,
     focus_summary: "占位摘要。",
     sources,
     themes: [{ key: "main", title: "主题", sourceRefs: Object.keys(sources), itemRefs: keys }],

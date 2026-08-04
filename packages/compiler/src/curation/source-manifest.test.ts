@@ -10,6 +10,7 @@ function sha256(bytes: string): string {
 
 const RAW_BOOK_MAP = {
   book: "book-a",
+  short_title: "Book A",
   focus_summary: "测试用占位摘要。",
   sources: {
     "zeta-source": { chapterHint: "第二章", rangeHint: "p010-p010", quoteHint: "第二个提示" },
@@ -119,6 +120,7 @@ describe("buildCanonicalSourceManifest", () => {
   it("produces a single-entry sources array for a Book Map declaring exactly one source", () => {
     const singleSourceBookMap = bookMapSchema.parse({
       book: "book-a",
+      short_title: "Book A",
       focus_summary: "占位摘要。",
       sources: { "only-source": { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint: "唯一提示" } },
       themes: [{ key: "main-theme", title: "主题", sourceRefs: ["only-source"], itemRefs: ["item-a"] }],

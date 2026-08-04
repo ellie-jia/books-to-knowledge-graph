@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
@@ -145,6 +145,7 @@ function makeBook(overrides: Partial<Record<string, unknown>> = {}) {
     key: "advantage",
     displayIndex: 1,
     title: "优势谈判",
+    fullTitle: "优势谈判：适用于任何场景的谈判经典",
     author: "Roger Dawson",
     language: "zh-CN",
     focusSummary: "通过策略、节奏、信息和让步设计影响谈判过程。",
@@ -164,6 +165,7 @@ const BOOK_HARVARD = makeBook({
   key: "harvard",
   displayIndex: 2,
   title: "哈佛商学院谈判课",
+  fullTitle: "哈佛商学院谈判课：三大关键法则解决谈判难题",
   author: "哈佛谈判项目组",
   colorToken: "book-2",
   focusSummary: "以利益、决策与组织约束为核心的谈判框架。",
@@ -293,6 +295,29 @@ describe("CollectionOverviewPage", () => {
     expect(await screen.findByTestId("no-reliable-connections")).toBeTruthy();
     expect(screen.getByText("优势谈判")).toBeTruthy();
     expect(screen.getByText("哈佛商学院谈判课")).toBeTruthy();
+  });
+
+  it("shows short book names and exposes full names from the collection book headings", async () => {
+    stubFetch();
+    renderPage();
+
+    const shortTitle = await screen.findByRole("heading", { name: "优势谈判" });
+    expect(shortTitle).toHaveAttribute("tabindex", "0");
+    expect(shortTitle).toHaveAttribute("aria-describedby", `book-full-title-${BOOK_ADVANTAGE.key}`);
+    const tooltip = screen.getByText(BOOK_ADVANTAGE.fullTitle).closest('[role="tooltip"]');
+    expect(tooltip).not.toBeNull();
+    expect(tooltip).toHaveTextContent(BOOK_ADVANTAGE.fullTitle);
+    expect(tooltip).not.toHaveClass("is-visible");
+
+    fireEvent.mouseEnter(shortTitle);
+    expect(tooltip).toHaveClass("is-visible");
+    fireEvent.mouseLeave(shortTitle);
+    expect(tooltip).not.toHaveClass("is-visible");
+
+    fireEvent.focus(shortTitle);
+    expect(tooltip).toHaveClass("is-visible");
+    fireEvent.keyDown(shortTitle, { key: "Escape" });
+    expect(tooltip).not.toHaveClass("is-visible");
   });
 
   it("shows the degraded banner as an honest isolated-count fact, never node titles or scores", async () => {

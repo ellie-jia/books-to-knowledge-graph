@@ -45,6 +45,7 @@ function book(key: string, displayIndex: number, title: string): BookRuntime {
     key,
     displayIndex,
     title,
+    fullTitle: `${title}完整书名`,
     author: "作者",
     language: "zh-CN",
     focusSummary: "s",

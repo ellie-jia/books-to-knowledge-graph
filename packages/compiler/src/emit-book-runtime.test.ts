@@ -39,6 +39,13 @@ describe("buildBookRuntimes", () => {
     );
   });
 
+  it("publishes the curated short title for UI display and preserves the parser title separately", async () => {
+    const { input, data } = await load();
+    const [book] = await buildBookRuntimes(input, data);
+    expect(book!.title).toBe(input.books[0]!.bookMap.short_title);
+    expect(book!.fullTitle).toBe(input.books[0]!.manifest.title);
+  });
+
   it("maps every curated theme onto compiled node ids", async () => {
     const { input, data } = await load();
     const [book] = await buildBookRuntimes(input, data);

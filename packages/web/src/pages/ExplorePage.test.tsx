@@ -90,6 +90,7 @@ function makeBook(key: string, title: string, nodeId: string) {
     key,
     displayIndex: key === "advantage" ? 1 : 2,
     title,
+    fullTitle: `${title}完整书名`,
     author: "作者",
     language: "zh-CN",
     focusSummary: "s",
@@ -267,6 +268,7 @@ describe("ExplorePage — canvas", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas`);
 
     const canvas = await screen.findByTestId("knowledge-canvas");
+    expect(screen.getByRole("heading", { name: "探索", level: 1 })).toBeTruthy();
     expect(canvas).toHaveAttribute("data-preset", "decision-authority");
     await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority"));
   });
@@ -424,6 +426,7 @@ describe("ExplorePage — method chain", () => {
 
     // "开局步骤" also appears as an <option> in ViewPicker's more-views select — assert the
     // heading specifically rather than risk an ambiguous text match.
+    expect(await screen.findByRole("heading", { name: "探索", level: 1 })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "开局步骤" })).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
     expect(screen.queryByTestId("mobile-knowledge-canvas")).toBeNull();

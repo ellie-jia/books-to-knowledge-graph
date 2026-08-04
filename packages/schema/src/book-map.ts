@@ -90,6 +90,8 @@ export const bookMapThemeSchema = z
 export const bookMapSchema = z
   .object({
     book: z.string().min(1),
+    /** 人工策展的页面展示名；不得由 Parser 的完整标题自动截断。 */
+    short_title: z.string().min(1),
     focus_summary: z.string().min(1),
     sources: z.record(semanticKeySchema, sourceDeclarationSchema),
     themes: z.array(bookMapThemeSchema).default([]),

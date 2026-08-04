@@ -48,6 +48,7 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
     paragraphs: [{ anchorId: "pa_a1", chapterKey: "ch01", order: 1, text: "第一段。" }],
     bookMap: {
       book: "book-a",
+      short_title: "Book A",
       focus_summary: "占位。",
       sources: { "core-concept": { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint: "第一段" } },
       themes: [{ key: "main", title: "主题", sourceRefs: ["core-concept"], itemRefs: ["core-item"] }],

@@ -114,6 +114,7 @@ function book(key: string, displayIndex: number, title: string, nodeId: string) 
     key,
     displayIndex,
     title,
+    fullTitle: `${title}完整书名`,
     author: "Fixture Author",
     language: "zh-CN",
     focusSummary: `${title} 的重点摘要。`,

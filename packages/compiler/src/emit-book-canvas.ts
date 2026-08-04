@@ -19,7 +19,7 @@ export async function buildBookCanvas(
       key: bookKey,
       bookKey,
       parentGroupId: null,
-      title: book.manifest.title,
+      title: book.bookMap.short_title,
       order: 1,
       kind: "book",
       placement: null,

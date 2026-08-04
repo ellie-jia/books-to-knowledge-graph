@@ -124,6 +124,7 @@ const BOOK = {
   key: BOOK_KEY,
   displayIndex: 1,
   title: "优势谈判",
+  fullTitle: "优势谈判完整书名",
   author: "Roger Dawson",
   language: "zh-CN",
   focusSummary: "s",

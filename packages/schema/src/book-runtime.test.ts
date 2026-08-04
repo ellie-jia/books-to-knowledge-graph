@@ -6,6 +6,7 @@ const bookRuntime = {
   key: "advantage",
   displayIndex: 1,
   title: "优势谈判",
+  fullTitle: "优势谈判：适用于任何场景的谈判经典",
   author: "罗杰·道森",
   language: "zh-CN",
   focusSummary: "以开局、中局、终局三阶段拆解谈判策略。",

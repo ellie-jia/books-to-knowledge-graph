@@ -15,7 +15,8 @@ function RouteHydrateFallback() {
 
 /**
  * 路由表对应规格 §4.3。`collections/:routeKey` 是一个 pathless 之外的布局路由
- * （CollectionWorkspaceLayout），承载概览、书籍、连接、探索、Skill、来源共用的工作区导航；
+ * （CollectionWorkspaceLayout），承载概览、连接、探索、Skill、来源共用的工作区导航；
+ * 单书地图保留为子路由，但入口只在 Collection 概览书籍卡中显示，避免顶部重复导航。
  * 子路由用相对路径挂在它下面。graph/explore 已接入 GraphAliasPage/ExplorePage（Task 10），
  * connections 已接入 ConnectionCatalogPage（Task 12），skill 已接入 SkillBrowserPage
  * （Task 13）。每条路由自带 errorElement，错误只替换其父级 Outlet 的内容，不会连更上层的

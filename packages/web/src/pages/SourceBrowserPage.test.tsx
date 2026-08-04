@@ -51,6 +51,7 @@ function makeBook(key: string, title: string, fingerprint: string) {
     key,
     displayIndex: 1,
     title,
+    fullTitle: `${title}完整书名`,
     author: "Author",
     language: "zh-CN",
     focusSummary: "s",

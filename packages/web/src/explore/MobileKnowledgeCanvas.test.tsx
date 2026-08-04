@@ -47,6 +47,7 @@ function book(key: string, displayIndex: number, title: string, colorToken: `boo
     key,
     displayIndex,
     title,
+    fullTitle: `${title}完整书名`,
     author: "作者",
     language: "zh-CN",
     focusSummary: "占位。",

@@ -4,6 +4,7 @@ import { bookMapSchema } from "./book-map.js";
 
 const bookMap = {
   book: "fixture-alpha",
+  short_title: "样例书 A",
   focus_summary: "示例书 A 的关注点。",
   sources: {
     "deadlock-peripheral-issues": {
@@ -38,6 +39,12 @@ const bookMap = {
 describe("bookMapSchema", () => {
   it("accepts a minimal book map", () => {
     expect(bookMapSchema.parse(bookMap)).toBeTruthy();
+  });
+
+  it("requires a curated short title instead of deriving one from parser metadata", () => {
+    const { short_title: _omitted, ...withoutShortTitle } = bookMap;
+    expect(bookMapSchema.safeParse(withoutShortTitle).success).toBe(false);
+    expect(bookMapSchema.safeParse({ ...bookMap, short_title: "" }).success).toBe(false);
   });
 
   it("rejects an item referencing an undeclared source label", () => {

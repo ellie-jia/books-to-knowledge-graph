@@ -291,8 +291,10 @@ export function evaluateGate1(loaded: LoadedCuration, assessment: Gate1Assessmen
  * 只保留 quoteHint 与其余纯语义字段（items/relations/themes 均已不含 anchor 派生内容）。
  */
 function semanticBookMap(bookMap: BookMap): unknown {
+  const { short_title: shortTitle, ...semanticFields } = bookMap;
+  void shortTitle;
   return {
-    ...bookMap,
+    ...semanticFields,
     sources: Object.fromEntries(
       Object.entries(bookMap.sources).map(([label, declaration]) => [
         label,

@@ -54,6 +54,7 @@ function makeBook(key: string, displayIndex: number, title: string, nodeId: stri
     key,
     displayIndex,
     title,
+    fullTitle: `${title}完整书名`,
     author: "作者",
     language: "zh-CN",
     focusSummary: "s",
@@ -289,6 +290,8 @@ describe("ConnectionCatalogPage", () => {
     expect(screen.getByText("哈佛商学院谈判课")).toBeTruthy();
     expect(screen.getByText("谈判力")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "查看单书地图" })).toHaveLength(3);
+    expect(screen.queryByText("优势谈判完整书名")).toBeNull();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("replaces to the lone book's map for a single-book collection instead of rendering the catalogue", async () => {

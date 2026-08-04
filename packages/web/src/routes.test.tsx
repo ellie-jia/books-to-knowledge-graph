@@ -96,6 +96,7 @@ describe("routes", () => {
       key,
       displayIndex: key === "alpha" ? 1 : 2,
       title: key === "alpha" ? "Alpha" : "Beta",
+      fullTitle: key === "alpha" ? "Alpha Full Title" : "Beta Full Title",
       author: "author",
       language: "zh-CN",
       focusSummary: "s",

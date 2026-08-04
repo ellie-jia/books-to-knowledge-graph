@@ -11,7 +11,6 @@
     "sources": "来源"
   },
   "workspace": {
-    "label": "Collection 导航",
-    "booksHeading": "书籍"
+    "label": "Collection 导航"
   }
 }

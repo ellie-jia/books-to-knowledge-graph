@@ -582,6 +582,7 @@ describe("runSource", () => {
       join(curationDir, "book-map.yaml"),
       stringifyYaml({
         book: "two-chapter-book",
+        short_title: "Two Chapter Book",
         focus_summary: "占位摘要。",
         sources: {
           "core-step": { chapterHint: "第二章", rangeHint: "p001-p001", quoteHint: "核心步骤" },

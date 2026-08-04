@@ -7,7 +7,15 @@ import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-sup
 
 describe("buildBookCanvas", () => {
   it("lays out only one book's nodes and internal edges", async () => {
-    const input = fixtureToCompileInput(await loadFixture("fixtures/ui/views"));
+    const fixtureInput = fixtureToCompileInput(await loadFixture("fixtures/ui/views"));
+    const input = {
+      ...fixtureInput,
+      books: fixtureInput.books.map((book) =>
+        book.manifest.bookKey === "views-alpha"
+          ? { ...book, bookMap: { ...book.bookMap, short_title: "Alpha Short" } }
+          : book,
+      ),
+    };
     const data = buildDistData(input, {
       localSourceFingerprints: localSourceFingerprintsFor(input),
     });
@@ -18,6 +26,10 @@ describe("buildBookCanvas", () => {
       .sort();
 
     expect(Object.keys(canvas.positions).sort()).toEqual(ownNodeIds);
+    expect(canvas.groups[0]!.title).toBe("Alpha Short");
+    expect(canvas.groups[0]!.title).not.toBe(
+      input.books.find((book) => book.manifest.bookKey === "views-alpha")!.manifest.title,
+    );
     expect(canvas.edgeIds.every((id) => data.edges.some((edge) => edge.id === id && !edge.crossBook)))
       .toBe(true);
   });

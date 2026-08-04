@@ -83,6 +83,7 @@ const books: BookRuntime[] = [
     key: "alpha",
     displayIndex: 1,
     title: "Alpha",
+    fullTitle: "Alpha Full Title",
     author: "Author",
     language: "zh-CN",
     focusSummary: "占位。",

@@ -23,7 +23,7 @@ import { assertNoIdCollisions, buildNodeIdIndex, deriveEdgeId, deriveNodeId } fr
 import type { LoadedBook } from "./load-fixture.js";
 import { buildSynthesisNodes } from "./synthesis-nodes.js";
 
-export const COMPILER_PUBLICATION_VERSION = "1.1.0";
+export const COMPILER_PUBLICATION_VERSION = "1.2.0";
 
 export type DistData = {
   readonly collection: Collection;
@@ -40,6 +40,7 @@ export type BuildOptions = {
 };
 
 export type PublicationFingerprintOptions = {
+  readonly compilerPublicationVersion?: string;
   readonly excerptRegistrySchemaVersion?: number;
   readonly skillTemplateVersion?: string;
   readonly artifactScanRulesVersion?: string;
@@ -54,7 +55,7 @@ export function computePublicationFingerprint(
   options: PublicationFingerprintOptions = {},
 ): string {
   return hashCanonical({
-    compilerVersion: COMPILER_PUBLICATION_VERSION,
+    compilerVersion: options.compilerPublicationVersion ?? COMPILER_PUBLICATION_VERSION,
     portableExcerptPolicy: policy,
     graphemeAlgorithm: "intl-segmenter-v1",
     dedupeAlgorithm: "book-anchor-text-v1",
@@ -285,7 +286,7 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
     return {
       key: book.manifest.bookKey,
       displayIndex: index + 1,
-      title: book.manifest.title,
+      title: book.bookMap.short_title,
       author: book.manifest.author,
       language: book.manifest.language,
       focusSummary: book.bookMap.focus_summary,

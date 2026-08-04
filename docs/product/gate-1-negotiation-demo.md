@@ -9,8 +9,8 @@
 
 ## 评估身份
 
-- 日期：2026-07-30（最近一次刷新：2026-08-02，见下方 P0-E1 说明）
-- 最终 `curationFingerprint`：`sha256:238969cc4fa1bc3741f67d7be6c495b550757b76633ea48184ca2788938a19dc`
+- 日期：2026-07-30（最近一次刷新：2026-08-04，见下方短书名说明）
+- 最终 `curationFingerprint`：`sha256:928bc55f6e66ae1e001e865bf353840170b5a09255d4032e5f610c48ab468e08`
 - 最终 `gate1SemanticFingerprint`：`sha256:a53932d1413d754b3be4b90ba404b1ec8b0ee49861d2db70fddfddcfc0e9152e`
 - 最终 `gateEvaluatorFingerprint`：`sha256:dcd5d2c6c1b4eae620baf1e431e524b2bd2f31b44eaffcd1aa174d0985cc75d4`
 
@@ -42,6 +42,12 @@
 > `gate1SemanticFingerprint` 仍为 `sha256:a53932d…`；四条跨书关系、依据、增量判断和可执行
 > 路径均未变化。同一 assessment 只机械更新完整 fingerprint 后重新评估，结果仍为
 > `passed: true`，`gateEvaluatorFingerprint` 不变，attempt 仍是第 1 轮。
+
+> 2026-08-04 为每本书增加了页面统一使用的策展 `short_title`，完整
+> `curationFingerprint` 因策展文件字节变化刷新为当前值。`short_title` 是展示元数据，已明确
+> 排除在 Gate 1 语义身份之外，因此 `gate1SemanticFingerprint` 保持
+> `sha256:a53932d…`；四条跨书关系、依据、增量判断和可执行路径均未改变。同一 assessment 仅机械
+> 更新完整 fingerprint 后重新评估，不消耗新的策展轮次。
 
 ## 规模统计
 

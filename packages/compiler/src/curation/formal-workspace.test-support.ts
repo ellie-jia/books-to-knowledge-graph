@@ -183,6 +183,7 @@ export function lockEntry(
 function bookMapYaml(bookKey: string, sourceLabel: string, itemKey: string, quoteHint: string) {
   return {
     book: bookKey,
+    short_title: bookKey,
     focus_summary: "测试用占位摘要。",
     sources: { [sourceLabel]: { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint } },
     themes: [{ key: "main-theme", title: "主题", sourceRefs: [sourceLabel], itemRefs: [itemKey] }],

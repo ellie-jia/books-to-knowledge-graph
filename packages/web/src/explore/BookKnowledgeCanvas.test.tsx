@@ -87,6 +87,7 @@ function book(overrides: Partial<BookRuntime> = {}): BookRuntime {
     key: "advantage",
     displayIndex: 1,
     title: "优势谈判",
+    fullTitle: "优势谈判完整书名",
     author: "作者",
     language: "zh-CN",
     focusSummary: "占位。",

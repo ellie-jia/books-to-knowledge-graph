@@ -21,6 +21,9 @@
 - Compiler publication version：`1.1.0`
 - `layoutFingerprint`：`lay_9a2c90d124ab2a5e`
 
+以上版本与指纹是 2026-07-31 Gate 2b 验收时的历史值。2026-08-04，书名展示合同加入
+策展短名称后，当前 Compiler publication version 已提升为 `1.2.0`；本节历史记录不回写。
+
 本轮新增显式书内关系依据、综合节点与视图策展，因此 Gate 1 assessment 已基于
 新的 curation fingerprint 重新生成。四条跨书关系的类型、端点和增量判断未改变，
 Gate 1 仍通过。

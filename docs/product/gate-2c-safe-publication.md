@@ -31,6 +31,9 @@ Git 边界预检、Skill 双出口 byte-for-byte 校验、write-ahead transactio
   `sha256:edee5974695c2b976f5c0cb9d91c623cc729e0d633bdbb8896de3269f8862791`
 - Compiler 版本：`1.2.0`
 
+以上指纹是 2026-08-01 Gate 2c 验收时的历史值。2026-08-04，正式发布在书名展示合同
+升级后重新生成，当前 `publicationFingerprint` 为 `pub_7543aa252d2f`；原验收值保留用于追溯。
+
 本轮 Book Package 因 `parserDescriptor` 新增字段重建，`curationFingerprint` 第三次
 刷新；同一批还给 Gate 1 Schema 加了 `gate1SemanticFingerprint`。四条跨书关系的
 端点、类型、依据、增量判断和可执行路径均未改变，详见

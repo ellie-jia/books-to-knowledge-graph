@@ -133,6 +133,7 @@ function book(key: string, displayIndex: number, colorToken: `book-${number}`): 
     key,
     displayIndex,
     title: `书籍-${key}`,
+    fullTitle: `书籍-${key}完整书名`,
     author: "作者",
     language: "zh-CN",
     focusSummary: "占位。",
