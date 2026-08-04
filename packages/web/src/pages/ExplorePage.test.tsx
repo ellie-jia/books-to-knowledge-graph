@@ -432,6 +432,17 @@ describe("ExplorePage — method chain", () => {
     expect(screen.queryByTestId("mobile-knowledge-canvas")).toBeNull();
   });
 
+  it("removes a stale Canvas preset from a direct MethodChain deep link via replace", async () => {
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/opening-moves?preset=full-graph&node=n_1`);
+
+    expect(await screen.findByRole("heading", { name: "开局步骤" })).toBeTruthy();
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?node=n_1"));
+
+    router.navigate(-1);
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?node=n_1"));
+  });
+
   it("fails closed (surfaces the generic load-failure page) when the method chain references a node missing from nodes.json", async () => {
     stubFetch({
       [`/data/collections/${ROUTE_KEY}/views/opening-moves.json`]: { ...METHOD_CHAIN, entryNodeIds: ["n_missing"] },

@@ -176,7 +176,7 @@ const FULL_GRAPH_PRESET: CanvasRuntimePreset = {
   positions: { n_a: { x: 0, y: 0 }, n_b: { x: 400, y: 0 } },
   fitNodeIds: ["n_a", "n_b"],
   fitPadding: 48,
-  dimNonFocus: true,
+  dimNonFocus: false,
   quickAccess: true,
 };
 
@@ -190,6 +190,8 @@ const COMMON_QUESTION_PRESET: CanvasRuntimePreset = {
   ],
   positions: { ...FULL_GRAPH_PRESET.positions, n_c: { x: 200, y: 300 } },
   fitNodeIds: ["n_a", "n_b", "n_c"],
+  dimNonFocus: true,
+  focusNodeIds: ["n_a", "n_b", "n_c"],
   supportLinks: [
     { fromNodeId: "n_a", toSynthesisNodeId: "n_c" },
     { fromNodeId: "n_b", toSynthesisNodeId: "n_c" },
@@ -206,6 +208,8 @@ const LAYERED_PRESET: CanvasRuntimePreset = {
     group({ id: "band-2", kind: "semantic", nodeIds: ["n_b"], order: 2, title: "个人层" }),
   ],
   highlightEdgeIds: ["e_ab"],
+  dimNonFocus: true,
+  focusNodeIds: ["n_a", "n_b"],
 };
 
 const MULTI_PERSPECTIVE_PRESET: CanvasRuntimePreset = {
@@ -218,14 +222,23 @@ const MULTI_PERSPECTIVE_PRESET: CanvasRuntimePreset = {
     group({ id: "view-b", kind: "semantic", nodeIds: ["n_b"], order: 2, title: "视角二" }),
   ],
   centerPosition: { x: -200, y: -200 },
+  dimNonFocus: true,
+  focusNodeIds: ["n_a", "n_b"],
 };
 
 const LOCAL_BRIDGE_PRESET: CanvasRuntimePreset = {
   ...FULL_GRAPH_PRESET,
   key: "local-bridge",
   kind: "local-bridge",
+  groups: [
+    ...FULL_GRAPH_PRESET.groups,
+    group({ id: "context", kind: "context", nodeIds: ["n_c"], order: 3, placement: "context-periphery" }),
+  ],
+  positions: { ...FULL_GRAPH_PRESET.positions, n_c: { x: 200, y: 300 } },
+  fitNodeIds: ["n_a", "n_b", "n_c"],
   focusNodeIds: ["n_a", "n_b"],
   highlightEdgeIds: ["e_ab"],
+  dimNonFocus: true,
 };
 
 const PRESETS = [
@@ -358,6 +371,12 @@ describe("KnowledgeCanvas — local-bridge", () => {
     expect(document.querySelector('[data-id="n_b"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="rf__edge-e_ab"]')).toBeTruthy();
   });
+
+  it("dims non-core context by default while preserving every node", () => {
+    renderCanvas(LOCAL_BRIDGE_PRESET);
+    expect(document.querySelector('[data-id="n_c"] button')).toHaveAttribute("data-dimmed", "true");
+    expect(document.querySelector('[data-id="n_a"] button')).toHaveAttribute("data-dimmed", "false");
+  });
 });
 
 describe("KnowledgeCanvas — accessible relation list", () => {
@@ -367,6 +386,7 @@ describe("KnowledgeCanvas — accessible relation list", () => {
     expect(list).toHaveTextContent("标题-n_a");
     expect(list).toHaveTextContent("标题-n_b");
     expect(list).toHaveTextContent("虚线 · 跨书关系");
+    expect(list).toHaveTextContent("解释-e_ab");
   });
 
   it("lists support links using the neutral support-line text, not a semantic relation label", () => {
@@ -393,6 +413,14 @@ describe("KnowledgeCanvas — focus controls", () => {
     expect(screen.getByRole("group", { name: "聚焦书籍" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "聚焦内容" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "聚焦关系" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "提供佐证" })).toBeTruthy();
+  });
+
+  it("shows the current view title/reason and a visible relation label on each cross-book edge", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    expect(screen.getByRole("heading", { name: "完整全景", level: 2 })).toBeTruthy();
+    expect(screen.getByText("占位。")).toBeTruthy();
+    expect(document.querySelector(".canvas-edge-label")).toHaveTextContent("提供佐证");
   });
 
   it("keeps a non-matching node clickable and able to open its details after a focus change", async () => {
@@ -449,5 +477,20 @@ describe("KnowledgeCanvas — focus controls", () => {
     for (const supportEdge of document.querySelectorAll('[data-testid^="rf__edge-support-"] .react-flow__edge-path')) {
       expect((supportEdge as SVGPathElement).style.opacity).toBe("0");
     }
+  });
+
+  it("supports a specific semantic relation focus and hides other relation types", async () => {
+    const user = userEvent.setup();
+    const divergent = { ...edge("e_diverges", "n_a", "n_b", true), type: "diverges" as const };
+    renderCanvas(
+      { ...FULL_GRAPH_PRESET, layoutEdgeIds: ["e_ab", "e_diverges"] },
+      { edges: [...EDGES, divergent] },
+    );
+
+    await user.click(screen.getByRole("radio", { name: "提供佐证" }));
+
+    expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "supports");
+    expect((document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement).style.opacity).toBe("1");
+    expect((document.querySelector('[data-testid="rf__edge-e_diverges"] path') as SVGPathElement).style.opacity).toBe("0");
   });
 });

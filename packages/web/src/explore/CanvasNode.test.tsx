@@ -5,7 +5,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { CANVAS_NODE_SIZE_PX } from "@bkg/schema/src/canvas-layout-metrics.js";
 import type { KnowledgeNode } from "@bkg/schema";
 import { i18nReady } from "../i18n/index.js";
-import { CanvasNode, type CanvasNodeData } from "./CanvasNode.js";
+import { CANVAS_HANDLE_SIZE_PX, CanvasNode, type CanvasNodeData } from "./CanvasNode.js";
 
 beforeAll(async () => {
   await i18nReady;
@@ -76,6 +76,16 @@ describe("CanvasNode", () => {
     expect(button.style.width).toBe(`${CANVAS_NODE_SIZE_PX.width}px`);
     expect(button.style.height).toBe(`${CANVAS_NODE_SIZE_PX.height}px`);
     expect(button.style.overflow).toBe("hidden");
+  });
+
+  it("owns the DOM handle size used by the static React Flow bounds", () => {
+    renderNode();
+    const handles = document.querySelectorAll<HTMLElement>(".canvas-node-handle");
+    expect(handles).toHaveLength(8);
+    for (const handle of handles) {
+      expect(handle.style.width).toBe(`${CANVAS_HANDLE_SIZE_PX}px`);
+      expect(handle.style.height).toBe(`${CANVAS_HANDLE_SIZE_PX}px`);
+    }
   });
 
   it("builds an accessible name from title, provenance, book, and stable displayIndex — not color alone", () => {

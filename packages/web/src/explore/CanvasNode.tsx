@@ -15,6 +15,8 @@ export type CanvasNodeData = {
 
 export type CanvasFlowNode = Node<CanvasNodeData, "canvasNode">;
 
+export const CANVAS_HANDLE_SIZE_PX = 6;
+
 export const HANDLE_SIDES = [
   { id: "top", position: Position.Top },
   { id: "right", position: Position.Right },
@@ -64,8 +66,22 @@ export function CanvasNode({ data }: NodeProps<CanvasFlowNode>) {
       onClick={() => data.onOpen(data.node.id)}
     >
       {HANDLE_SIDES.flatMap(({ id, position }) => [
-        <Handle key={`${id}-source`} id={`${id}-source`} type="source" position={position} className="canvas-node-handle" />,
-        <Handle key={`${id}-target`} id={`${id}-target`} type="target" position={position} className="canvas-node-handle" />,
+        <Handle
+          key={`${id}-source`}
+          id={`${id}-source`}
+          type="source"
+          position={position}
+          className="canvas-node-handle"
+          style={{ width: CANVAS_HANDLE_SIZE_PX, height: CANVAS_HANDLE_SIZE_PX }}
+        />,
+        <Handle
+          key={`${id}-target`}
+          id={`${id}-target`}
+          type="target"
+          position={position}
+          className="canvas-node-handle"
+          style={{ width: CANVAS_HANDLE_SIZE_PX, height: CANVAS_HANDLE_SIZE_PX }}
+        />,
       ])}
       <p className="canvas-node-meta" data-testid="canvas-node-meta">
         <span className="canvas-node-provenance">{provenanceLabel}</span>

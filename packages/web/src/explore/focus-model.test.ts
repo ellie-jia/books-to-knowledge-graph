@@ -43,7 +43,11 @@ const edges: KnowledgeEdge[] = [
   edge("e_cross", "n_b", "n_c", "supports", true),
 ];
 
-const preset = { focusNodeIds: new Set(["n_a"]), highlightEdgeIds: new Set(["e_internal"]) };
+const preset = {
+  focusNodeIds: new Set(["n_a"]),
+  highlightEdgeIds: new Set(["e_internal"]),
+  dimNonFocus: true,
+};
 
 describe("applyCanvasFocus", () => {
   it("always keeps the preset's core focus nodes and edges emphasized, even under a mismatched user focus", () => {
@@ -52,8 +56,14 @@ describe("applyCanvasFocus", () => {
     expect(result.emphasizedEdgeIds.has("e_internal")).toBe(true);
   });
 
-  it("emphasizes every node and edge when no user focus dimension is active", () => {
+  it("keeps only the preset core emphasized when dimNonFocus is enabled and no user focus is active", () => {
     const result = applyCanvasFocus(nodes, edges, preset, ALL_FOCUS);
+    expect(result.emphasizedNodeIds).toEqual(new Set(["n_a"]));
+    expect(result.emphasizedEdgeIds).toEqual(new Set(["e_internal"]));
+  });
+
+  it("emphasizes every node and edge when dimNonFocus is disabled and no user focus is active", () => {
+    const result = applyCanvasFocus(nodes, edges, { ...preset, dimNonFocus: false }, ALL_FOCUS);
     for (const n of nodes) expect(result.emphasizedNodeIds.has(n.id)).toBe(true);
     for (const e of edges) expect(result.emphasizedEdgeIds.has(e.id)).toBe(true);
   });
@@ -82,7 +92,7 @@ describe("applyCanvasFocus", () => {
   it("matches the cross-book relation focus to crossBook=true edges and their endpoints", () => {
     // Use a preset with no core highlight so the relation filter's own effect is observable —
     // e_internal is otherwise always emphasized as this fixture's preset.highlightEdgeIds.
-    const noCore = { focusNodeIds: new Set<string>(), highlightEdgeIds: new Set<string>() };
+    const noCore = { focusNodeIds: new Set<string>(), highlightEdgeIds: new Set<string>(), dimNonFocus: false };
     const result = applyCanvasFocus(nodes, edges, noCore, { bookKey: null, provenance: null, relation: "cross-book" });
     expect(result.emphasizedEdgeIds.has("e_cross")).toBe(true);
     expect(result.emphasizedEdgeIds.has("e_internal")).toBe(false);
@@ -90,14 +100,14 @@ describe("applyCanvasFocus", () => {
   });
 
   it("matches a specific semantic relation type focus to only that edge type", () => {
-    const noCore = { focusNodeIds: new Set<string>(), highlightEdgeIds: new Set<string>() };
+    const noCore = { focusNodeIds: new Set<string>(), highlightEdgeIds: new Set<string>(), dimNonFocus: false };
     const result = applyCanvasFocus(nodes, edges, noCore, { bookKey: null, provenance: null, relation: "supports" });
     expect(result.emphasizedEdgeIds.has("e_cross")).toBe(true);
     expect(result.emphasizedEdgeIds.has("e_internal")).toBe(false);
   });
 
   it("never emphasizes a user-focused edge unless both endpoints survive the combined focus", () => {
-    const noCore = { focusNodeIds: new Set<string>(), highlightEdgeIds: new Set<string>() };
+    const noCore = { focusNodeIds: new Set<string>(), highlightEdgeIds: new Set<string>(), dimNonFocus: false };
     const result = applyCanvasFocus(nodes, edges, noCore, {
       bookKey: "alpha",
       provenance: "author_implied",

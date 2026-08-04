@@ -101,6 +101,7 @@ export function ExplorePage() {
     return data.viewIndex.entries.some((entry) => entry.type === "canvas" && entry.presetKey === requestedPresetKey);
   }, [data, isCanvasView, requestedPresetKey]);
   const isInvalidPreset = isCanvasView && !canvasEntryExists;
+  const hasStrayMethodChainPreset = data.kind === "dataset" && !isCanvasView && requestedPresetKey !== null;
 
   useEffect(() => {
     if (data.kind !== "dataset" || !isInvalidPreset) return;
@@ -113,6 +114,18 @@ export function ExplorePage() {
       { replace: true },
     );
   }, [data, isInvalidPreset, setSearchParams]);
+
+  useEffect(() => {
+    if (!hasStrayMethodChainPreset) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("preset");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [hasStrayMethodChainPreset, setSearchParams]);
 
   const nodeById = useMemo(
     () => (data.kind === "dataset" ? new Map(data.nodes.map((node) => [node.id, node])) : new Map<string, KnowledgeNode>()),

@@ -21,9 +21,10 @@ export type CanvasFocusResult = {
 export type CanvasFocusPresetCore = {
   readonly focusNodeIds: ReadonlySet<string>;
   readonly highlightEdgeIds: ReadonlySet<string>;
+  readonly dimNonFocus: boolean;
 };
 
-function edgeMatchesRelation(edge: KnowledgeEdge, relation: CanvasFocus["relation"]): boolean {
+export function edgeMatchesRelation(edge: KnowledgeEdge, relation: CanvasFocus["relation"]): boolean {
   if (relation === null) return true;
   if (relation === "internal") return !edge.crossBook;
   if (relation === "cross-book") return edge.crossBook;
@@ -46,6 +47,7 @@ export function applyCanvasFocus(
   preset: CanvasFocusPresetCore,
   focus: CanvasFocus,
 ): CanvasFocusResult {
+  const hasUserFocus = focus.bookKey !== null || focus.provenance !== null || focus.relation !== null;
   const relationMatchingEdgeIds = new Set(
     edges.filter((edge) => edgeMatchesRelation(edge, focus.relation)).map((edge) => edge.id),
   );
@@ -60,17 +62,38 @@ export function applyCanvasFocus(
   }
 
   const emphasizedNodeIds = new Set(preset.focusNodeIds);
-  for (const node of nodes) {
-    const matchesBook = focus.bookKey === null || node.bookKey === focus.bookKey;
-    const matchesProvenance = focus.provenance === null || node.provenance === focus.provenance;
-    const matchesRelation = focus.relation === null || participatesInMatchingRelation.has(node.id);
-    if (matchesBook && matchesProvenance && matchesRelation) emphasizedNodeIds.add(node.id);
+  const userMatchingNodeIds = new Set<string>();
+  if (hasUserFocus || !preset.dimNonFocus) {
+    for (const node of nodes) {
+      const matchesBook = focus.bookKey === null || node.bookKey === focus.bookKey;
+      const matchesProvenance = focus.provenance === null || node.provenance === focus.provenance;
+      const matchesRelation = focus.relation === null || participatesInMatchingRelation.has(node.id);
+      if (matchesBook && matchesProvenance && matchesRelation) {
+        userMatchingNodeIds.add(node.id);
+        emphasizedNodeIds.add(node.id);
+      }
+    }
   }
 
   const emphasizedEdgeIds = new Set(preset.highlightEdgeIds);
-  for (const edge of edges) {
-    if (emphasizedNodeIds.has(edge.from) && emphasizedNodeIds.has(edge.to)) {
-      emphasizedEdgeIds.add(edge.id);
+  if (hasUserFocus || !preset.dimNonFocus) {
+    for (const edge of edges) {
+      if (
+        relationMatchingEdgeIds.has(edge.id) &&
+        userMatchingNodeIds.has(edge.from) &&
+        userMatchingNodeIds.has(edge.to)
+      ) {
+        emphasizedEdgeIds.add(edge.id);
+      }
+    }
+  }
+  // Preserve declared edges between preset/user-emphasized endpoints when no relation dimension
+  // is active. Once a relation is selected, its type constraint must remain authoritative.
+  if (focus.relation === null) {
+    for (const edge of edges) {
+      if (emphasizedNodeIds.has(edge.from) && emphasizedNodeIds.has(edge.to)) {
+        emphasizedEdgeIds.add(edge.id);
+      }
     }
   }
 

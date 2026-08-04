@@ -1,6 +1,6 @@
 import type { BookRuntime, KnowledgeEdge, KnowledgeNode } from "@bkg/schema";
 import type { CanvasRuntimeGroup, CanvasRuntimePreset } from "@bkg/schema/src/canvas-runtime.js";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { NodeCardModel } from "../components/KnowledgeNodeCard.js";
 import { ThemeNodeGrid, type ThemeGroup } from "../components/ThemeNodeGrid.js";
@@ -41,16 +41,34 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
   const { t } = useTranslation();
   const [focus, setFocus] = useState<CanvasFocus>(ALL_FOCUS);
 
+  useEffect(() => {
+    setFocus(ALL_FOCUS);
+  }, [preset.key]);
+
   const nodesById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const edgesById = useMemo(() => new Map(edges.map((e) => [e.id, e])), [edges]);
   const bookByKey = useMemo(() => new Map(books.map((b) => [b.key, b])), [books]);
   const model = useMemo(() => buildCanvasModel(preset, nodesById, edgesById), [preset, nodesById, edgesById]);
+  const relationTypes = useMemo(
+    () => [
+      ...new Set(
+        model.edges
+          .filter((edge) => edge.type !== "followed_by" && edge.type !== "branches_to")
+          .map((edge) => edge.type),
+      ),
+    ],
+    [model.edges],
+  );
   const focusResult = useMemo(
     () =>
       applyCanvasFocus(
         nodes,
         edges,
-        { focusNodeIds: model.focusNodeIds, highlightEdgeIds: model.highlightEdgeIds },
+        {
+          focusNodeIds: model.focusNodeIds,
+          highlightEdgeIds: model.highlightEdgeIds,
+          dimNonFocus: model.dimNonFocus,
+        },
         focus,
       ),
     [nodes, edges, model, focus],
@@ -103,8 +121,9 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
   return (
     <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas">
       <p className="mobile-knowledge-canvas-title">{preset.title}</p>
+      <p className="mobile-knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="mobile-knowledge-canvas-subject">{preset.subject}</p> : null}
-      <CanvasControls focus={focus} onChange={setFocus} books={canvasBooks} />
+      <CanvasControls focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
 
       {tracks.map((track) => (
         <div key={track.key} data-testid="mobile-knowledge-track">
@@ -123,13 +142,20 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
         ) : (
           <ul>
             {model.edges.map((edge) => (
-              <li key={edge.id} data-dimmed={!focusResult.emphasizedEdgeIds.has(edge.id)}>
-                {t("common:canvas.relationEntry", {
-                  from: nodesById.get(edge.from)?.title ?? edge.from,
-                  to: nodesById.get(edge.to)?.title ?? edge.to,
-                  relation: relationTypeLabel(edge.type, t),
-                  lineKind: edge.crossBook ? t("relations:lineCrossBook") : t("relations:lineInternal"),
-                })}
+              <li
+                key={edge.id}
+                className={!focusResult.emphasizedEdgeIds.has(edge.id) ? "mobile-knowledge-relation--dimmed" : undefined}
+                data-dimmed={!focusResult.emphasizedEdgeIds.has(edge.id)}
+              >
+                <p>
+                  {t("common:canvas.relationEntry", {
+                    from: nodesById.get(edge.from)?.title ?? edge.from,
+                    to: nodesById.get(edge.to)?.title ?? edge.to,
+                    relation: relationTypeLabel(edge.type, t),
+                    lineKind: edge.crossBook ? t("relations:lineCrossBook") : t("relations:lineInternal"),
+                  })}
+                </p>
+                <p className="mobile-knowledge-relation-explanation">{edge.explanation}</p>
               </li>
             ))}
           </ul>

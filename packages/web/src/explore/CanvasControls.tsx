@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
+import type { KnowledgeEdgeType } from "@bkg/schema";
 import { PROVENANCE_KEYS } from "../components/KnowledgeNodeCard.js";
+import { relationTypeLabel } from "../i18n/relation-label.js";
 import type { CanvasFocus } from "./focus-model.js";
 
 export type CanvasControlsBook = {
@@ -13,6 +15,7 @@ export type CanvasControlsProps = {
   readonly focus: CanvasFocus;
   readonly onChange: (focus: CanvasFocus) => void;
   readonly books: readonly CanvasControlsBook[];
+  readonly relationTypes: readonly KnowledgeEdgeType[];
 };
 
 const PROVENANCE_OPTIONS = Object.keys(PROVENANCE_KEYS) as ReadonlyArray<keyof typeof PROVENANCE_KEYS>;
@@ -23,7 +26,7 @@ const PROVENANCE_OPTIONS = Object.keys(PROVENANCE_KEYS) as ReadonlyArray<keyof t
  * wireframe's fixed pair, not a dynamic per-semantic-type list). These never remove anything;
  * every option only changes which nodes/edges `applyCanvasFocus` emphasizes.
  */
-export function CanvasControls({ focus, onChange, books }: CanvasControlsProps) {
+export function CanvasControls({ focus, onChange, books, relationTypes }: CanvasControlsProps) {
   const { t } = useTranslation();
 
   return (
@@ -105,6 +108,17 @@ export function CanvasControls({ focus, onChange, books }: CanvasControlsProps) 
           />
           {t("common:canvas.focusCrossBook")}
         </label>
+        {relationTypes.map((relationType) => (
+          <label key={relationType}>
+            <input
+              type="radio"
+              name="canvas-focus-relation"
+              checked={focus.relation === relationType}
+              onChange={() => onChange({ ...focus, relation: relationType })}
+            />
+            {relationTypeLabel(relationType, t)}
+          </label>
+        ))}
       </fieldset>
     </div>
   );

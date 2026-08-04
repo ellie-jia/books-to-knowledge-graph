@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { BookRuntime } from "@bkg/schema/src/book-runtime.js";
 import type { CanvasRuntimeGroup, CanvasRuntimePreset } from "@bkg/schema/src/canvas-runtime.js";
@@ -85,7 +86,7 @@ const FULL_GRAPH_PRESET: CanvasRuntimePreset = {
   positions: { n_a: { x: 0, y: 0 }, n_b: { x: 400, y: 0 } },
   fitNodeIds: ["n_a", "n_b"],
   fitPadding: 48,
-  dimNonFocus: true,
+  dimNonFocus: false,
   quickAccess: true,
 };
 
@@ -104,8 +105,10 @@ const COMMON_QUESTION_PRESET: CanvasRuntimePreset = {
 
 function renderMobile(preset: CanvasRuntimePreset) {
   const onOpenNode = vi.fn();
-  render(<MobileKnowledgeCanvas preset={preset} nodes={NODES} edges={EDGES} books={BOOKS} onOpenNode={onOpenNode} />);
-  return { onOpenNode };
+  const view = render(
+    <MobileKnowledgeCanvas preset={preset} nodes={NODES} edges={EDGES} books={BOOKS} onOpenNode={onOpenNode} />,
+  );
+  return { onOpenNode, rerender: view.rerender };
 }
 
 describe("MobileKnowledgeCanvas", () => {
@@ -129,6 +132,39 @@ describe("MobileKnowledgeCanvas", () => {
     const relations = screen.getByTestId("mobile-knowledge-relations");
     expect(relations).toHaveTextContent("识别谈判僵局");
     expect(relations).toHaveTextContent("区分立场与利益");
+    expect(relations).toHaveTextContent("占位说明。");
+  });
+
+  it("renders the preset reason and visually dims non-matching relation cards", async () => {
+    const user = userEvent.setup();
+    renderMobile(FULL_GRAPH_PRESET);
+    expect(screen.getByText("占位。")).toBeTruthy();
+
+    await user.click(screen.getByRole("radio", { name: "书内关系" }));
+    const relation = screen.getByTestId("mobile-knowledge-relations").querySelector("li")!;
+    expect(relation).toHaveClass("mobile-knowledge-relation--dimmed");
+    expect(relation).toHaveAttribute("data-dimmed", "true");
+  });
+
+  it("resets stale focus when routing reuses the component for another preset", async () => {
+    const user = userEvent.setup();
+    const { onOpenNode, rerender } = renderMobile(FULL_GRAPH_PRESET);
+    const relationGroup = screen.getByRole("group", { name: "聚焦关系" });
+
+    await user.click(within(relationGroup).getByRole("radio", { name: "提供佐证" }));
+    expect(within(relationGroup).getByRole("radio", { name: "提供佐证" })).toBeChecked();
+
+    rerender(
+      <MobileKnowledgeCanvas
+        preset={COMMON_QUESTION_PRESET}
+        nodes={NODES}
+        edges={EDGES}
+        books={BOOKS}
+        onOpenNode={onOpenNode}
+      />,
+    );
+
+    await waitFor(() => expect(within(relationGroup).getByRole("radio", { name: "全部" })).toBeChecked());
   });
 
   it("shows an honest empty relations state when the preset has no layoutEdgeIds, never inferring one", () => {

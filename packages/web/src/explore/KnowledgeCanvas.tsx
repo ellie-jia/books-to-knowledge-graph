@@ -23,10 +23,12 @@ import { CanvasControls } from "./CanvasControls.js";
 import { crossBookEdgeStrokeWidth } from "./canvas-edge-visuals.js";
 import { CanvasGroup, type CanvasGroupFlowNode } from "./CanvasGroup.js";
 import { CanvasLegend } from "./CanvasLegend.js";
-import { CanvasNode, HANDLE_SIDES, type CanvasFlowNode } from "./CanvasNode.js";
-import { applyCanvasFocus, type CanvasFocus } from "./focus-model.js";
+import { CanvasNode, CANVAS_HANDLE_SIZE_PX, HANDLE_SIDES, type CanvasFlowNode } from "./CanvasNode.js";
+import { applyCanvasFocus, edgeMatchesRelation, type CanvasFocus } from "./focus-model.js";
+import { relationTypeLabel } from "../i18n/relation-label.js";
 
 const ALL_FOCUS: CanvasFocus = { bookKey: null, provenance: null, relation: null };
+const CANVAS_MIN_ZOOM = 0.1;
 
 type CanvasCenterData = { readonly subject: string };
 type CanvasCenterFlowNode = Node<CanvasCenterData, "canvasCenter">;
@@ -46,27 +48,52 @@ type CanvasEdgeData = {
   readonly dimmed: boolean;
   readonly hiddenByRelationFocus: boolean;
   readonly relationFocused: boolean;
+  readonly relationLabel: string;
 };
 type SupportEdgeData = { readonly dimmed: boolean; readonly hiddenByRelationFocus: boolean };
 
 function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<CanvasEdgeData>>) {
-  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, borderRadius: 12 });
+  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, borderRadius: 12 });
   const crossBook = data?.crossBook ?? false;
   const zoom = useStore((state) => state.transform[2]);
+  const opacity = data?.hiddenByRelationFocus ? 0 : data?.dimmed ? 0.35 : 1;
+  const relationLabelWidth = data?.relationLabel
+    ? Math.max(
+        36,
+        [...data.relationLabel].reduce(
+          (width, character) => width + (character.codePointAt(0)! > 0x7f ? 11 : 7),
+          10,
+        ),
+      )
+    : 0;
   return (
-    <BaseEdge
-      path={path}
-      style={{
-        stroke: crossBook
-          ? "var(--canvas-edge-cross-book, #52665a)"
-          : data?.colorToken
-            ? `var(--${data.colorToken})`
-            : "var(--canvas-edge-neutral, #8a8a8a)",
-        strokeWidth: crossBook ? crossBookEdgeStrokeWidth(zoom, data?.relationFocused ?? false) : 1,
-        strokeDasharray: crossBook ? "6 4" : undefined,
-        opacity: data?.hiddenByRelationFocus ? 0 : data?.dimmed ? 0.35 : 1,
-      }}
-    />
+    <>
+      <BaseEdge
+        path={path}
+        style={{
+          stroke: crossBook
+            ? "var(--canvas-edge-cross-book, #52665a)"
+            : data?.colorToken
+              ? `var(--${data.colorToken})`
+              : "var(--canvas-edge-neutral, #8a8a8a)",
+          strokeWidth: crossBook ? crossBookEdgeStrokeWidth(zoom, data?.relationFocused ?? false) : 1,
+          strokeDasharray: crossBook ? "6 4" : undefined,
+          opacity,
+        }}
+      />
+      {crossBook && data?.relationLabel ? (
+        <g
+          className="canvas-edge-label"
+          transform={`translate(${labelX} ${labelY})`}
+          style={{ opacity }}
+        >
+          <rect x={-relationLabelWidth / 2} y={-9} width={relationLabelWidth} height={18} rx={9} />
+          <text textAnchor="middle" dominantBaseline="central">
+            {data.relationLabel}
+          </text>
+        </g>
+      ) : null}
+    </>
   );
 }
 
@@ -102,22 +129,18 @@ function bestHandleSides(from: CanvasModelPosition, to: CanvasModelPosition): { 
   return dy >= 0 ? { source: "bottom-source", target: "top-target" } : { source: "top-source", target: "bottom-target" };
 }
 
-// React Flow's own default `.react-flow__handle` CSS size (@xyflow/react/dist/style.css), not
-// something this app controls — the constant static handle geometry below must match.
-const HANDLE_SIZE_PX = 6;
-
 /** Offset of a handle's top-left corner from the node's own top-left, in node-local CSS px. */
 function handleOffset(position: Position): CanvasModelPosition {
-  const half = HANDLE_SIZE_PX / 2;
+  const half = CANVAS_HANDLE_SIZE_PX / 2;
   switch (position) {
     case Position.Top:
-      return { x: (CANVAS_NODE_SIZE_PX.width - HANDLE_SIZE_PX) / 2, y: -half };
+      return { x: (CANVAS_NODE_SIZE_PX.width - CANVAS_HANDLE_SIZE_PX) / 2, y: -half };
     case Position.Right:
-      return { x: CANVAS_NODE_SIZE_PX.width - half, y: (CANVAS_NODE_SIZE_PX.height - HANDLE_SIZE_PX) / 2 };
+      return { x: CANVAS_NODE_SIZE_PX.width - half, y: (CANVAS_NODE_SIZE_PX.height - CANVAS_HANDLE_SIZE_PX) / 2 };
     case Position.Bottom:
-      return { x: (CANVAS_NODE_SIZE_PX.width - HANDLE_SIZE_PX) / 2, y: CANVAS_NODE_SIZE_PX.height - half };
+      return { x: (CANVAS_NODE_SIZE_PX.width - CANVAS_HANDLE_SIZE_PX) / 2, y: CANVAS_NODE_SIZE_PX.height - half };
     case Position.Left:
-      return { x: -half, y: (CANVAS_NODE_SIZE_PX.height - HANDLE_SIZE_PX) / 2 };
+      return { x: -half, y: (CANVAS_NODE_SIZE_PX.height - CANVAS_HANDLE_SIZE_PX) / 2 };
   }
 }
 
@@ -140,8 +163,8 @@ const CANVAS_NODE_HANDLES: NonNullable<CanvasFlowNode["handles"]> = HANDLE_SIDES
     position,
     x,
     y,
-    width: HANDLE_SIZE_PX,
-    height: HANDLE_SIZE_PX,
+    width: CANVAS_HANDLE_SIZE_PX,
+    height: CANVAS_HANDLE_SIZE_PX,
   }));
 });
 
@@ -165,6 +188,8 @@ function KnowledgeCanvasInner({
 }: KnowledgeCanvasProps) {
   const { t } = useTranslation();
   const { fitView } = useReactFlow();
+  const flowWidth = useStore((state) => state.width);
+  const flowHeight = useStore((state) => state.height);
   const [focus, setFocus] = useState<CanvasFocus>(ALL_FOCUS);
 
   useEffect(() => {
@@ -175,13 +200,27 @@ function KnowledgeCanvasInner({
   const edgesById = useMemo(() => new Map(edges.map((edge) => [edge.id, edge])), [edges]);
   const bookByKey = useMemo(() => new Map(books.map((book) => [book.key, book])), [books]);
   const model = useMemo(() => buildCanvasModel(preset, nodesById, edgesById), [preset, nodesById, edgesById]);
+  const relationTypes = useMemo(
+    () => [
+      ...new Set(
+        model.edges
+          .filter((edge) => edge.type !== "followed_by" && edge.type !== "branches_to")
+          .map((edge) => edge.type),
+      ),
+    ],
+    [model.edges],
+  );
 
   const focusResult = useMemo(
     () =>
       applyCanvasFocus(
         nodes,
         edges,
-        { focusNodeIds: model.focusNodeIds, highlightEdgeIds: model.highlightEdgeIds },
+        {
+          focusNodeIds: model.focusNodeIds,
+          highlightEdgeIds: model.highlightEdgeIds,
+          dimNonFocus: model.dimNonFocus,
+        },
         focus,
       ),
     [nodes, edges, model, focus],
@@ -268,13 +307,9 @@ function KnowledgeCanvasInner({
       const handles = fromPosition && toPosition ? bestHandleSides(fromPosition, toPosition) : null;
       const fromBookKey = nodesById.get(edge.from)?.bookKey ?? null;
       const dimmed = !focusResult.emphasizedEdgeIds.has(edge.id);
-      const relationFocused = focus.relation === "cross-book" && edge.crossBook;
-      const hiddenByRelationFocus =
-        focus.relation === "cross-book"
-          ? !edge.crossBook
-          : focus.relation === "internal"
-            ? edge.crossBook
-            : false;
+      const matchesRelationFocus = edgeMatchesRelation(edge, focus.relation);
+      const relationFocused = focus.relation !== null && matchesRelationFocus;
+      const hiddenByRelationFocus = focus.relation !== null && !matchesRelationFocus;
       return {
         id: edge.id,
         source: edge.from,
@@ -293,6 +328,7 @@ function KnowledgeCanvasInner({
           dimmed,
           hiddenByRelationFocus,
           relationFocused,
+          relationLabel: relationTypeLabel(edge.type, t),
         },
       };
     });
@@ -315,18 +351,18 @@ function KnowledgeCanvasInner({
     });
 
     return [...knowledgeEdges, ...supportEdges];
-  }, [model, positionByNodeId, nodesById, bookByKey, focusResult, focus.relation]);
+  }, [model, positionByNodeId, nodesById, bookByKey, focusResult, focus.relation, t]);
 
-  // Re-fits only when the preset itself changes; a focus-only change must not re-run fitView.
-  // `model.fitNodeIds`/`model.fitPadding`/`reducedMotion` are intentionally read fresh from the
-  // closure rather than added to the dependency array, which is keyed on `preset.key` alone.
+  // Re-fit when the preset or measured Canvas container changes. Focus is intentionally absent:
+  // it changes emphasis only and must never move the user's viewport.
   useEffect(() => {
+    if (flowWidth <= 0 || flowHeight <= 0) return;
     fitView({
       nodes: model.fitNodeIds.map((id) => ({ id })),
       padding: `${model.fitPadding}px`,
       duration: reducedMotion ? 0 : 300,
     });
-  }, [preset.key, fitView]);
+  }, [preset.key, model.fitNodeIds, model.fitPadding, flowWidth, flowHeight, reducedMotion, fitView]);
 
   const canvasBooks = books.map((book) => ({
     bookKey: book.key,
@@ -347,11 +383,14 @@ function KnowledgeCanvasInner({
 
   return (
     <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
+      <h2 className="knowledge-canvas-title">{preset.title}</h2>
+      <p className="knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="knowledge-canvas-subject">{preset.subject}</p> : null}
-      <CanvasControls focus={focus} onChange={setFocus} books={canvasBooks} />
+      <CanvasControls focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
       <div
         className="knowledge-canvas-flow"
         data-relation-focus={focus.relation ?? "all"}
+        data-relation-focus-active={focus.relation !== null}
         style={{ width: "100%", height: "32rem" }}
       >
         <ReactFlow
@@ -367,6 +406,7 @@ function KnowledgeCanvasInner({
           panOnScroll
           zoomOnScroll
           fitView={false}
+          minZoom={CANVAS_MIN_ZOOM}
           proOptions={{ hideAttribution: true }}
           aria-label={t("common:canvas.relationsHeading")}
           // Surfaces React Flow's own internal error codes (e.g. an edge whose handle id failed

@@ -901,9 +901,49 @@ main {
   z-index: 2;
 }
 
-.knowledge-canvas-flow[data-relation-focus="cross-book"] .react-flow__edges,
-.knowledge-canvas-flow[data-relation-focus="internal"] .react-flow__edges {
+.knowledge-canvas-flow[data-relation-focus-active="true"] .react-flow__edges,
+.knowledge-canvas-flow[data-relation-focus-active="true"] .react-flow__edgelabel-renderer {
   z-index: 3;
+}
+
+.knowledge-canvas-title {
+  margin-bottom: var(--space-1);
+}
+
+.knowledge-canvas-reason,
+.mobile-knowledge-canvas-reason {
+  margin-top: 0;
+  color: var(--text-muted);
+}
+
+.canvas-edge-label {
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.canvas-edge-label text {
+  fill: var(--text);
+  font-size: 0.7rem;
+}
+
+.canvas-edge-label rect {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1px;
+}
+
+.canvas-relation-list li > p,
+.mobile-knowledge-relations li > p {
+  margin: 0;
+}
+
+.canvas-relation-explanation,
+.mobile-knowledge-relation-explanation {
+  color: var(--text-muted);
+}
+
+.mobile-knowledge-relation--dimmed {
+  opacity: 0.45;
 }
 
 .canvas-node {

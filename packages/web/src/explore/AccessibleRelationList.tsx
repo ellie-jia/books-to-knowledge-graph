@@ -43,12 +43,15 @@ export function AccessibleRelationList({
       <ul>
         {entries.map((entry) => (
           <li key={entry.edge.id}>
-            {t("common:canvas.relationEntry", {
-              from: entry.fromTitle,
-              to: entry.toTitle,
-              relation: relationTypeLabel(entry.edge.type, t),
-              lineKind: entry.edge.crossBook ? t("relations:lineCrossBook") : t("relations:lineInternal"),
-            })}
+            <p>
+              {t("common:canvas.relationEntry", {
+                from: entry.fromTitle,
+                to: entry.toTitle,
+                relation: relationTypeLabel(entry.edge.type, t),
+                lineKind: entry.edge.crossBook ? t("relations:lineCrossBook") : t("relations:lineInternal"),
+              })}
+            </p>
+            <p className="canvas-relation-explanation">{entry.edge.explanation}</p>
           </li>
         ))}
         {supportEntries.map((entry, index) => (
