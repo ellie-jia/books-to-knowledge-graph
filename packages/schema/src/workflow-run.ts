@@ -1,0 +1,439 @@
+import { z } from "zod";
+import { sha256Schema, semanticKeySchema } from "./primitives.js";
+import { collectionIdSchema, routeKeySchema } from "./runtime.js";
+
+/**
+ * `.work/collections/<runId>/workflow-run.json` schema. This is the *internal*, fully detailed
+ * persisted record that `run-store.ts` reads/writes; the CLI's `--json` stdout response (built in
+ * a later task) is a small projection of it, not this shape itself. See product-spec.md §8.1.
+ */
+export const WORKFLOW_RUN_SCHEMA_VERSION = 1;
+
+// --- Ordering helpers -------------------------------------------------------------------------
+// Mirrors packages/schema/src/publication.ts's private sortedUniqueArray/compareCodePoints: kept
+// as a local copy (not exported/shared) because each schema module owns its own tiny primitives
+// in this codebase, and this is the only place workflow-run.ts needs it.
+
+/** Keep schema ordering aligned with compiler manifests for non-BMP Unicode path segments. */
+function compareCodePoints(left: string, right: string): number {
+  let leftIndex = 0;
+  let rightIndex = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    const leftPoint = left.codePointAt(leftIndex)!;
+    const rightPoint = right.codePointAt(rightIndex)!;
+    if (leftPoint !== rightPoint) return leftPoint < rightPoint ? -1 : 1;
+    leftIndex += leftPoint > 0xffff ? 2 : 1;
+    rightIndex += rightPoint > 0xffff ? 2 : 1;
+  }
+  return leftIndex === left.length ? (rightIndex === right.length ? 0 : -1) : 1;
+}
+
+function strictlySortedUnique<T>(values: readonly T[], key: (value: T) => string): boolean {
+  return values.every((value, index) => {
+    if (index === 0) return true;
+    return compareCodePoints(key(values[index - 1]!), key(value)) < 0;
+  });
+}
+
+/**
+ * Array whose canonical persisted order is sorted-by-key, ascending, no duplicate keys.
+ *
+ * `minLength` is enforced inside the same `superRefine` rather than via a chained `.min()`:
+ * `.superRefine()` returns a `ZodEffects`, which has no array-specific methods to chain further.
+ */
+function sortedUniqueArray<T extends z.ZodTypeAny>(
+  schema: T,
+  key: (value: z.infer<T>) => string,
+  minLength = 0,
+) {
+  return z.array(schema).superRefine((values, ctx) => {
+    if (values.length < minLength) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `数组至少需要 ${minLength} 项` });
+      return;
+    }
+    if (!strictlySortedUnique(values, key)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "数组必须按 key 稳定排序且不含重复值" });
+    }
+  });
+}
+
+/** Array with no canonical sort order (e.g. user-typed expressions), but no exact duplicates. */
+function uniqueArray<T extends z.ZodTypeAny>(schema: T, key: (value: z.infer<T>) => string, minLength = 0) {
+  return z.array(schema).superRefine((values, ctx) => {
+    if (values.length < minLength) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `数组至少需要 ${minLength} 项` });
+      return;
+    }
+    const seen = new Set<string>();
+    for (const value of values) {
+      const k = key(value);
+      if (seen.has(k)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `数组不得包含重复值：${k}` });
+        return;
+      }
+      seen.add(k);
+    }
+  });
+}
+
+// --- Shared primitives -------------------------------------------------------------------------
+
+const URL_SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
+
+/**
+ * Safe, workspace-relative POSIX path: no absolute path, no `..` traversal, no backslash, no URL
+ * scheme, and no `.git` path segment. Every path persisted in a workflow run is workspace-relative
+ * so the run directory stays portable and reviewable — never a host-absolute path (see §8.1: the
+ * absolute `--workspace` value itself is ambient CLI context, never written into run JSON).
+ */
+export const workspaceRelativePathSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !URL_SCHEME_PATTERN.test(value), "路径不能是 URL（含 scheme://）")
+  .refine((value) => !value.startsWith("/") && !/^[A-Za-z]:[\\/]/.test(value), "路径必须是相对路径")
+  .refine((value) => !value.includes("\\"), "路径不得包含反斜杠")
+  .refine((value) => !value.includes("\0"), "路径不得包含 NUL 字节")
+  .refine((value) => {
+    const segments = value.split("/");
+    return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
+  }, "路径不得包含空 segment、`.` 或 `..`")
+  .refine((value) => !value.split("/").includes(".git"), "路径不得包含 `.git`");
+
+/** `run_` + 128 bits of crypto-random hex. Fixed length, unguessable, no embedded timestamp. */
+export const runIdSchema = z.string().regex(/^run_[0-9a-f]{32}$/, "runId 必须是 run_ + 32 位十六进制");
+
+export const workflowOperationSchema = z.enum(["build", "update"]);
+
+/** Mirrors publication.ts's `pub_...` format without importing it — see the same note above. */
+const publicationFingerprintSchema = z.string().regex(/^pub_[a-zA-Z0-9_-]+$/);
+
+const isoDateTimeSchema = z.string().datetime({ offset: true });
+
+// --- Input snapshot -----------------------------------------------------------------------------
+
+export const workflowSourceFileSchema = z
+  .object({
+    relativePath: workspaceRelativePathSchema,
+    sha256: sha256Schema,
+    size: z.number().int().nonnegative(),
+    mtimeMs: z.number().nonnegative(),
+    /** `null` until an `added` file's bookKey is assigned (see bookKeyAssignmentSchema below). */
+    bookKey: semanticKeySchema.nullable(),
+  })
+  .strict();
+
+export const workflowInputSnapshotSchema = z
+  .object({
+    /** Raw user-typed expressions (dir/file/quoted glob), insertion order preserved — never resorted. */
+    sourceInputs: uniqueArray(z.string().min(1), (value) => value, 1),
+    /** Expanded, hashed file snapshot — canonical sort order, the sole basis for change detection. */
+    files: sortedUniqueArray(workflowSourceFileSchema, (file) => file.relativePath),
+  })
+  .strict();
+
+// --- BookKey assignment (added sources) ----------------------------------------------------------
+
+export const bookKeyAssignmentModeSchema = z.enum(["new_key", "reuse_active", "reuse_identity_rebuild"]);
+
+export const bookKeyAssignmentEntrySchema = z
+  .object({
+    relativePath: workspaceRelativePathSchema,
+    sourceSha256: sha256Schema,
+    bookKey: semanticKeySchema,
+    mode: bookKeyAssignmentModeSchema,
+  })
+  .strict();
+
+export const bookKeyAssignmentSchema = z
+  .object({
+    entries: sortedUniqueArray(bookKeyAssignmentEntrySchema, (entry) => entry.relativePath, 1),
+    assignmentHash: sha256Schema,
+  })
+  .strict();
+
+// --- Removal confirmation -------------------------------------------------------------------------
+
+export const removalDecisionKindSchema = z.enum(["remove", "keep_previous"]);
+
+export const removalDecisionEntrySchema = z
+  .object({
+    relativePath: workspaceRelativePathSchema,
+    bookKey: semanticKeySchema,
+    decision: removalDecisionKindSchema,
+  })
+  .strict();
+
+export const removalDecisionSetSchema = z
+  .object({
+    entries: sortedUniqueArray(removalDecisionEntrySchema, (entry) => entry.relativePath, 1),
+    decisionHash: sha256Schema,
+  })
+  .strict();
+
+// --- Skill conflict -------------------------------------------------------------------------------
+
+export const skillConflictKindSchema = z.enum(["unowned_legacy", "same_owner", "cross_owner"]);
+export const skillConflictChoiceKindSchema = z.enum(["update_fold_in", "overwrite", "rename"]);
+
+export const skillConflictRequestSchema = z
+  .object({
+    conflictKind: skillConflictKindSchema,
+    skillOutputPath: workspaceRelativePathSchema,
+    /** The Collection that currently owns `skillOutputPath`; null when it's an unowned legacy directory. */
+    ownerCollectionId: collectionIdSchema.nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.conflictKind === "unowned_legacy" && value.ownerCollectionId !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "unowned_legacy 不得有 ownerCollectionId" });
+    }
+    if (value.conflictKind !== "unowned_legacy" && value.ownerCollectionId === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${value.conflictKind} 必须有 ownerCollectionId` });
+    }
+  });
+
+export const skillConflictChoiceSchema = z
+  .object({
+    kind: skillConflictChoiceKindSchema,
+    renamedSkillName: semanticKeySchema.nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.kind === "rename" && value.renamedSkillName === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "rename 必须提供 renamedSkillName" });
+    }
+    if (value.kind !== "rename" && value.renamedSkillName !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "只有 rename 才能有 renamedSkillName" });
+    }
+  });
+
+// --- Generation decision --------------------------------------------------------------------------
+
+export const executionModeSchema = z.enum(["local", "remote"]);
+export const generationDepthSchema = z.enum(["reference", "study"]);
+
+export const generationDecisionSchema = z
+  .object({
+    bookKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
+    collectionName: z.string().min(1),
+    skillName: semanticKeySchema,
+    skillOutputPath: workspaceRelativePathSchema,
+    /** V1 only ships the synthesis purpose described in product-spec §8.1; not a free-form enum. */
+    purpose: z.literal("synthesis"),
+    depth: generationDepthSchema,
+    executionMode: executionModeSchema,
+    /** Required (non-null) exactly when executionMode is "remote"; CLI must never guess this. */
+    provider: z.string().min(1).nullable(),
+    requestHash: sha256Schema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.executionMode === "remote" && value.provider === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "远程模式必须提供实际 provider" });
+    }
+    if (value.executionMode === "local" && value.provider !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "本地模式不得包含 provider 字段" });
+    }
+  });
+
+// --- Handoff (build → owner update) ------------------------------------------------------------
+
+/**
+ * Strict discriminated union over the handoff's two sides. The parent (`build`) only ever carries
+ * `fromParent`; the child (`update`) only ever carries `fromChild`. This is intentionally not a
+ * shared bag of optional fields — see product-spec.md §8.1 "同名 Skill 处理".
+ */
+export const handoffFromParentSchema = z
+  .object({
+    direction: z.literal("from_parent"),
+    ownerCollectionId: collectionIdSchema,
+    ownerRouteKey: routeKeySchema,
+    childRunId: runIdSchema,
+    handoffRequestHash: sha256Schema,
+  })
+  .strict();
+
+export const handoffFromChildSchema = z
+  .object({
+    direction: z.literal("from_child"),
+    parentRunId: runIdSchema,
+    ownerCollectionId: collectionIdSchema,
+    ownerRouteKey: routeKeySchema,
+    handoffRequestHash: sha256Schema,
+  })
+  .strict();
+
+// --- Terminal-state payloads ----------------------------------------------------------------------
+
+export const noChangeResultSchema = z
+  .object({
+    changeSetHash: sha256Schema,
+    authoritySnapshotHash: sha256Schema,
+    publicationFingerprint: publicationFingerprintSchema,
+  })
+  .strict();
+
+export const blockedReasonSchema = z.object({ code: z.string().min(1), message: z.string().min(1) }).strict();
+export const staleReasonSchema = z.object({ code: z.string().min(1), message: z.string().min(1) }).strict();
+
+// --- The run record -------------------------------------------------------------------------------
+
+const runIdentityShape = {
+  schemaVersion: z.literal(WORKFLOW_RUN_SCHEMA_VERSION),
+  runId: runIdSchema,
+  operation: workflowOperationSchema,
+  /** CAS token: 0 on first persisted revision, incrementing by exactly 1 per accepted write. */
+  revision: z.number().int().nonnegative(),
+  /** sha256 of the canonical previous revision's full JSON; null only when revision === 0. */
+  previousHash: sha256Schema.nullable(),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema,
+  targetCollectionId: collectionIdSchema,
+  targetRouteKey: routeKeySchema,
+  candidateRoot: workspaceRelativePathSchema,
+  inputSnapshot: workflowInputSnapshotSchema,
+};
+
+/** Decisions accumulate across states; each is null until its stage has been resolved. */
+const decisionsShape = {
+  bookKeyAssignment: bookKeyAssignmentSchema.nullable(),
+  removalDecision: removalDecisionSetSchema.nullable(),
+  skillConflictChoice: skillConflictChoiceSchema.nullable(),
+  generationDecision: generationDecisionSchema.nullable(),
+};
+
+function waitingState<Status extends string, NextAction extends string, Extra extends z.ZodRawShape>(
+  status: Status,
+  nextAction: NextAction,
+  extra: Extra,
+) {
+  return z
+    .object({
+      ...runIdentityShape,
+      status: z.literal(status),
+      nextAction: z.literal(nextAction),
+      requestPath: workspaceRelativePathSchema,
+      ...decisionsShape,
+      ...extra,
+    })
+    .strict();
+}
+
+function terminalState<Status extends string, Extra extends z.ZodRawShape>(status: Status, extra: Extra) {
+  return z
+    .object({
+      ...runIdentityShape,
+      status: z.literal(status),
+      nextAction: z.null(),
+      requestPath: z.null(),
+      ...decisionsShape,
+      ...extra,
+    })
+    .strict();
+}
+
+const pendingBookKeySchema = z.object({ relativePath: workspaceRelativePathSchema, sourceSha256: sha256Schema }).strict();
+const pendingRemovalSchema = z.object({ relativePath: workspaceRelativePathSchema, bookKey: semanticKeySchema }).strict();
+
+export const awaitingBookKeysStateSchema = waitingState("awaiting_book_keys", "assign_book_keys", {
+  pendingBookKeys: sortedUniqueArray(pendingBookKeySchema, (entry) => entry.relativePath, 1),
+});
+
+export const awaitingRemovalConfirmationStateSchema = waitingState(
+  "awaiting_removal_confirmation",
+  "confirm_removals",
+  { pendingRemovals: sortedUniqueArray(pendingRemovalSchema, (entry) => entry.relativePath, 1) },
+);
+
+export const awaitingSkillConflictChoiceStateSchema = waitingState(
+  "awaiting_skill_conflict_choice",
+  "choose_skill_conflict",
+  { skillConflictRequest: skillConflictRequestSchema },
+);
+
+export const awaitingConfirmationStateSchema = waitingState("awaiting_confirmation", "confirm_generation", {});
+
+export const awaitingCurationStateSchema = waitingState("awaiting_curation", "edit_curation", {
+  affectedBookKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
+  curationRoot: workspaceRelativePathSchema,
+});
+
+export const handoffPendingStateSchema = z
+  .object({
+    ...runIdentityShape,
+    status: z.literal("handoff_pending"),
+    nextAction: z.literal("finalize_handoff"),
+    requestPath: z.null(),
+    ...decisionsShape,
+    handoff: handoffFromParentSchema,
+  })
+  .strict();
+
+export const handedOffStateSchema = terminalState("handed_off", { handoff: handoffFromParentSchema });
+
+export const awaitingHandoffActivationStateSchema = waitingState(
+  "awaiting_handoff_activation",
+  "activate_handoff",
+  { handoff: handoffFromChildSchema },
+);
+
+export const readyToPublishStateSchema = z
+  .object({
+    ...runIdentityShape,
+    status: z.literal("ready_to_publish"),
+    nextAction: z.literal("publish"),
+    requestPath: z.null(),
+    ...decisionsShape,
+  })
+  .strict();
+
+export const publishedStateSchema = terminalState("published", {});
+export const noChangesStateSchema = terminalState("no_changes", { noChangeResult: noChangeResultSchema });
+export const blockedStateSchema = terminalState("blocked", { blockedReason: blockedReasonSchema });
+export const staleStateSchema = terminalState("stale", { staleReason: staleReasonSchema });
+export const cancelledStateSchema = terminalState("cancelled", { cancelledReason: z.string().min(1).nullable() });
+
+export const workflowRunSchema = z.discriminatedUnion("status", [
+  awaitingBookKeysStateSchema,
+  awaitingRemovalConfirmationStateSchema,
+  awaitingSkillConflictChoiceStateSchema,
+  awaitingConfirmationStateSchema,
+  awaitingCurationStateSchema,
+  handoffPendingStateSchema,
+  handedOffStateSchema,
+  awaitingHandoffActivationStateSchema,
+  readyToPublishStateSchema,
+  publishedStateSchema,
+  noChangesStateSchema,
+  blockedStateSchema,
+  staleStateSchema,
+  cancelledStateSchema,
+]);
+
+export type WorkflowRunStatus = WorkflowRun["status"];
+export type WorkflowOperation = z.infer<typeof workflowOperationSchema>;
+export type WorkflowSourceFile = z.infer<typeof workflowSourceFileSchema>;
+export type WorkflowInputSnapshot = z.infer<typeof workflowInputSnapshotSchema>;
+export type BookKeyAssignmentMode = z.infer<typeof bookKeyAssignmentModeSchema>;
+export type BookKeyAssignmentEntry = z.infer<typeof bookKeyAssignmentEntrySchema>;
+export type BookKeyAssignment = z.infer<typeof bookKeyAssignmentSchema>;
+export type RemovalDecisionKind = z.infer<typeof removalDecisionKindSchema>;
+export type RemovalDecisionSet = z.infer<typeof removalDecisionSetSchema>;
+export type SkillConflictKind = z.infer<typeof skillConflictKindSchema>;
+export type SkillConflictRequest = z.infer<typeof skillConflictRequestSchema>;
+export type SkillConflictChoice = z.infer<typeof skillConflictChoiceSchema>;
+export type GenerationDecision = z.infer<typeof generationDecisionSchema>;
+export type HandoffFromParent = z.infer<typeof handoffFromParentSchema>;
+export type HandoffFromChild = z.infer<typeof handoffFromChildSchema>;
+export type NoChangeResult = z.infer<typeof noChangeResultSchema>;
+export type WorkflowRun = z.infer<typeof workflowRunSchema>;
+
+/** Statuses that reject every further `casWriteRun` call — resuming one of these must fail. */
+export const TERMINAL_WORKFLOW_STATUSES = new Set<WorkflowRunStatus>([
+  "handed_off",
+  "published",
+  "no_changes",
+  "blocked",
+  "stale",
+  "cancelled",
+]);

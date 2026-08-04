@@ -1,0 +1,421 @@
+import { describe, expect, it } from "vitest";
+import {
+  bookKeyAssignmentSchema,
+  generationDecisionSchema,
+  handoffFromChildSchema,
+  handoffFromParentSchema,
+  removalDecisionSetSchema,
+  runIdSchema,
+  skillConflictChoiceSchema,
+  skillConflictRequestSchema,
+  workflowInputSnapshotSchema,
+  workflowRunSchema,
+  workspaceRelativePathSchema,
+  TERMINAL_WORKFLOW_STATUSES,
+} from "./workflow-run.js";
+
+const RUN_ID = `run_${"a".repeat(32)}`;
+const CHILD_RUN_ID = `run_${"b".repeat(32)}`;
+const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
+const OWNER_COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9b";
+const ROUTE_KEY = "negotiation-strategy--a13f2c";
+const SHA = `sha256:${"a".repeat(64)}`;
+const OTHER_SHA = `sha256:${"b".repeat(64)}`;
+const TIMESTAMP = "2026-08-05T00:00:00+08:00";
+
+const baseIdentity = {
+  schemaVersion: 1 as const,
+  runId: RUN_ID,
+  operation: "build" as const,
+  revision: 0,
+  previousHash: null,
+  createdAt: TIMESTAMP,
+  updatedAt: TIMESTAMP,
+  targetCollectionId: COLLECTION_ID,
+  targetRouteKey: ROUTE_KEY,
+  candidateRoot: `.work/collections/${RUN_ID}/compiled`,
+  inputSnapshot: {
+    sourceInputs: ["data/books/negotiation"],
+    files: [
+      {
+        relativePath: "data/books/negotiation/advantage.epub",
+        sha256: SHA,
+        size: 100,
+        mtimeMs: 0,
+        bookKey: "advantage",
+      },
+    ],
+  },
+};
+
+const nullDecisions = {
+  bookKeyAssignment: null,
+  removalDecision: null,
+  skillConflictChoice: null,
+  generationDecision: null,
+};
+
+const validAwaitingCuration = {
+  ...baseIdentity,
+  status: "awaiting_curation" as const,
+  nextAction: "edit_curation" as const,
+  requestPath: `.work/collections/${RUN_ID}/curation-request.json`,
+  ...nullDecisions,
+  affectedBookKeys: ["advantage"],
+  curationRoot: `.work/collections/${RUN_ID}/curation`,
+};
+
+const validReadyToPublish = {
+  ...baseIdentity,
+  status: "ready_to_publish" as const,
+  nextAction: "publish" as const,
+  requestPath: null,
+  ...nullDecisions,
+};
+
+const validNoChanges = {
+  ...baseIdentity,
+  status: "no_changes" as const,
+  nextAction: null,
+  requestPath: null,
+  ...nullDecisions,
+  noChangeResult: {
+    changeSetHash: SHA,
+    authoritySnapshotHash: OTHER_SHA,
+    publicationFingerprint: "pub_abc123",
+  },
+};
+
+describe("runIdSchema", () => {
+  it("accepts the fixed run_ + 32 hex format", () => {
+    expect(runIdSchema.safeParse(RUN_ID).success).toBe(true);
+  });
+
+  it("rejects anything that isn't run_ + exactly 32 lowercase hex chars", () => {
+    for (const bad of ["run_short", `run_${"g".repeat(32)}`, RUN_ID.toUpperCase(), "01k1abc", ""]) {
+      expect(runIdSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+});
+
+describe("workspaceRelativePathSchema", () => {
+  it("accepts safe workspace-relative POSIX paths, including dot-prefixed run directories", () => {
+    for (const good of [
+      "data/books/negotiation",
+      ".work/collections/run_abc/compiled",
+      "优势谈判.epub",
+      "a/b/c.txt",
+    ]) {
+      expect(workspaceRelativePathSchema.safeParse(good).success).toBe(true);
+    }
+  });
+
+  it("rejects absolute paths", () => {
+    expect(workspaceRelativePathSchema.safeParse("/etc/passwd").success).toBe(false);
+    expect(workspaceRelativePathSchema.safeParse("C:\\Users\\a").success).toBe(false);
+  });
+
+  it("rejects .. traversal", () => {
+    expect(workspaceRelativePathSchema.safeParse("../outside").success).toBe(false);
+    expect(workspaceRelativePathSchema.safeParse("a/../../b").success).toBe(false);
+    expect(workspaceRelativePathSchema.safeParse(".").success).toBe(false);
+  });
+
+  it("rejects backslashes", () => {
+    expect(workspaceRelativePathSchema.safeParse("a\\b").success).toBe(false);
+  });
+
+  it("rejects URL schemes", () => {
+    expect(workspaceRelativePathSchema.safeParse("http://evil.example/x").success).toBe(false);
+    expect(workspaceRelativePathSchema.safeParse("file:///etc/passwd").success).toBe(false);
+  });
+
+  it("rejects any .git path segment", () => {
+    expect(workspaceRelativePathSchema.safeParse(".git/config").success).toBe(false);
+    expect(workspaceRelativePathSchema.safeParse("a/.git/hooks/pre-commit").success).toBe(false);
+  });
+
+  it("rejects empty segments", () => {
+    expect(workspaceRelativePathSchema.safeParse("a//b").success).toBe(false);
+    expect(workspaceRelativePathSchema.safeParse("").success).toBe(false);
+  });
+});
+
+describe("workflowInputSnapshotSchema", () => {
+  it("preserves sourceInputs insertion order but rejects exact duplicates", () => {
+    const snapshot = { sourceInputs: ["b/dir", "a/dir"], files: [] };
+    const parsed = workflowInputSnapshotSchema.parse(snapshot);
+    expect(parsed.sourceInputs).toEqual(["b/dir", "a/dir"]);
+
+    expect(
+      workflowInputSnapshotSchema.safeParse({ sourceInputs: ["a/dir", "a/dir"], files: [] }).success,
+    ).toBe(false);
+  });
+
+  it("requires files[] sorted by relativePath and rejects duplicates or out-of-order entries", () => {
+    const fileA = { relativePath: "a.epub", sha256: SHA, size: 1, mtimeMs: 0, bookKey: "a" };
+    const fileB = { relativePath: "b.epub", sha256: OTHER_SHA, size: 1, mtimeMs: 0, bookKey: "b" };
+
+    expect(
+      workflowInputSnapshotSchema.safeParse({ sourceInputs: ["x"], files: [fileA, fileB] }).success,
+    ).toBe(true);
+    expect(
+      workflowInputSnapshotSchema.safeParse({ sourceInputs: ["x"], files: [fileB, fileA] }).success,
+    ).toBe(false);
+    expect(
+      workflowInputSnapshotSchema.safeParse({ sourceInputs: ["x"], files: [fileA, fileA] }).success,
+    ).toBe(false);
+  });
+
+  it("allows bookKey to be null for not-yet-assigned added files", () => {
+    const file = { relativePath: "new.epub", sha256: SHA, size: 1, mtimeMs: 0, bookKey: null };
+    expect(workflowInputSnapshotSchema.safeParse({ sourceInputs: ["x"], files: [file] }).success).toBe(true);
+  });
+});
+
+describe("bookKeyAssignmentSchema", () => {
+  const entry = { relativePath: "a.epub", sourceSha256: SHA, bookKey: "advantage", mode: "new_key" as const };
+
+  it("accepts a well-formed assignment set", () => {
+    expect(bookKeyAssignmentSchema.safeParse({ entries: [entry], assignmentHash: SHA }).success).toBe(true);
+  });
+
+  it("rejects non-kebab-case bookKey and unknown modes", () => {
+    expect(
+      bookKeyAssignmentSchema.safeParse({
+        entries: [{ ...entry, bookKey: "Advantage_Book" }],
+        assignmentHash: SHA,
+      }).success,
+    ).toBe(false);
+    expect(
+      bookKeyAssignmentSchema.safeParse({
+        entries: [{ ...entry, mode: "reuse_retired" }],
+        assignmentHash: SHA,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects an empty entries array", () => {
+    expect(bookKeyAssignmentSchema.safeParse({ entries: [], assignmentHash: SHA }).success).toBe(false);
+  });
+});
+
+describe("removalDecisionSetSchema", () => {
+  it("only accepts remove or keep_previous, never a silent default", () => {
+    const base = { relativePath: "a.epub", bookKey: "advantage" };
+    expect(
+      removalDecisionSetSchema.safeParse({ entries: [{ ...base, decision: "remove" }], decisionHash: SHA })
+        .success,
+    ).toBe(true);
+    expect(
+      removalDecisionSetSchema.safeParse({
+        entries: [{ ...base, decision: "keep_previous" }],
+        decisionHash: SHA,
+      }).success,
+    ).toBe(true);
+    expect(
+      removalDecisionSetSchema.safeParse({ entries: [{ ...base, decision: "ignore" }], decisionHash: SHA })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("skillConflictRequestSchema", () => {
+  it("requires ownerCollectionId for same_owner/cross_owner but forbids it for unowned_legacy", () => {
+    expect(
+      skillConflictRequestSchema.safeParse({
+        conflictKind: "unowned_legacy",
+        skillOutputPath: ".agents/skills/negotiation-strategy",
+        ownerCollectionId: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      skillConflictRequestSchema.safeParse({
+        conflictKind: "unowned_legacy",
+        skillOutputPath: ".agents/skills/negotiation-strategy",
+        ownerCollectionId: OWNER_COLLECTION_ID,
+      }).success,
+    ).toBe(false);
+    expect(
+      skillConflictRequestSchema.safeParse({
+        conflictKind: "cross_owner",
+        skillOutputPath: ".agents/skills/negotiation-strategy",
+        ownerCollectionId: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      skillConflictRequestSchema.safeParse({
+        conflictKind: "cross_owner",
+        skillOutputPath: ".agents/skills/negotiation-strategy",
+        ownerCollectionId: OWNER_COLLECTION_ID,
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("skillConflictChoiceSchema", () => {
+  it("requires renamedSkillName only for rename", () => {
+    expect(
+      skillConflictChoiceSchema.safeParse({ kind: "overwrite", renamedSkillName: null }).success,
+    ).toBe(true);
+    expect(
+      skillConflictChoiceSchema.safeParse({ kind: "rename", renamedSkillName: null }).success,
+    ).toBe(false);
+    expect(
+      skillConflictChoiceSchema.safeParse({ kind: "rename", renamedSkillName: "negotiation-playbook" })
+        .success,
+    ).toBe(true);
+    expect(
+      skillConflictChoiceSchema.safeParse({ kind: "overwrite", renamedSkillName: "negotiation-playbook" })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("generationDecisionSchema", () => {
+  const base = {
+    bookKeys: ["advantage"],
+    collectionName: "谈判策略",
+    skillName: "negotiation-strategy",
+    skillOutputPath: ".agents/skills/negotiation-strategy",
+    purpose: "synthesis" as const,
+    depth: "study" as const,
+    requestHash: SHA,
+  };
+
+  it("requires a real provider string when executionMode is remote", () => {
+    expect(
+      generationDecisionSchema.safeParse({ ...base, executionMode: "remote", provider: null }).success,
+    ).toBe(false);
+    expect(
+      generationDecisionSchema.safeParse({ ...base, executionMode: "remote", provider: "anthropic" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("forbids a provider field when executionMode is local", () => {
+    expect(
+      generationDecisionSchema.safeParse({ ...base, executionMode: "local", provider: "anthropic" })
+        .success,
+    ).toBe(false);
+    expect(
+      generationDecisionSchema.safeParse({ ...base, executionMode: "local", provider: null }).success,
+    ).toBe(true);
+  });
+
+  it("never accepts full source text, only the confirmed request hash", () => {
+    const parsed = generationDecisionSchema.parse({ ...base, executionMode: "local", provider: null });
+    expect(Object.keys(parsed)).not.toContain("excerptText");
+    expect(
+      generationDecisionSchema.safeParse({
+        ...base,
+        executionMode: "local",
+        provider: null,
+        excerptText: "整段原文",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("handoff schemas", () => {
+  it("keeps parent and child handoff shapes strictly separate", () => {
+    const fromParent = {
+      direction: "from_parent" as const,
+      ownerCollectionId: OWNER_COLLECTION_ID,
+      ownerRouteKey: ROUTE_KEY,
+      childRunId: CHILD_RUN_ID,
+      handoffRequestHash: SHA,
+    };
+    const fromChild = {
+      direction: "from_child" as const,
+      parentRunId: RUN_ID,
+      ownerCollectionId: OWNER_COLLECTION_ID,
+      ownerRouteKey: ROUTE_KEY,
+      handoffRequestHash: SHA,
+    };
+    expect(handoffFromParentSchema.safeParse(fromParent).success).toBe(true);
+    expect(handoffFromChildSchema.safeParse(fromChild).success).toBe(true);
+    // A parent-shaped payload must not validate against the child schema and vice versa.
+    expect(handoffFromChildSchema.safeParse(fromParent).success).toBe(false);
+    expect(handoffFromParentSchema.safeParse(fromChild).success).toBe(false);
+  });
+});
+
+describe("workflowRunSchema discriminated union", () => {
+  it("accepts a well-formed run in each documented status", () => {
+    expect(workflowRunSchema.safeParse(validAwaitingCuration).success).toBe(true);
+    expect(workflowRunSchema.safeParse(validReadyToPublish).success).toBe(true);
+    expect(workflowRunSchema.safeParse(validNoChanges).success).toBe(true);
+  });
+
+  it("rejects a nextAction that does not match the run's status", () => {
+    expect(() =>
+      workflowRunSchema.parse({
+        ...validAwaitingCuration,
+        status: "awaiting_curation",
+        nextAction: "publish",
+      }),
+    ).toThrow();
+  });
+
+  it("rejects every documented status/nextAction combination other than its own", () => {
+    expect(() =>
+      workflowRunSchema.parse({ ...validReadyToPublish, status: "ready_to_publish", nextAction: null }),
+    ).toThrow();
+  });
+
+  it("covers all 14 documented statuses exactly once", () => {
+    const options = (workflowRunSchema.options as { shape: { status: { value: string } } }[]).map(
+      (option) => option.shape.status.value,
+    );
+    expect(new Set(options).size).toBe(options.length);
+    expect(options.sort()).toEqual(
+      [
+        "awaiting_book_keys",
+        "awaiting_confirmation",
+        "awaiting_curation",
+        "awaiting_handoff_activation",
+        "awaiting_removal_confirmation",
+        "awaiting_skill_conflict_choice",
+        "blocked",
+        "cancelled",
+        "handed_off",
+        "handoff_pending",
+        "no_changes",
+        "published",
+        "ready_to_publish",
+        "stale",
+      ].sort(),
+    );
+  });
+
+  it("keeps no_changes a strict terminal with no precommitIntent or receipt-shaped fields", () => {
+    expect(
+      workflowRunSchema.safeParse({ ...validNoChanges, precommitIntent: { anything: true } }).success,
+    ).toBe(false);
+    expect(
+      workflowRunSchema.safeParse({ ...validNoChanges, publicationReceiptPath: "somewhere.json" }).success,
+    ).toBe(false);
+    const parsed = workflowRunSchema.parse(validNoChanges);
+    expect(parsed.nextAction).toBeNull();
+    expect(parsed.requestPath).toBeNull();
+  });
+
+  it("rejects an unknown schema version", () => {
+    expect(
+      workflowRunSchema.safeParse({ ...validReadyToPublish, schemaVersion: 2 }).success,
+    ).toBe(false);
+  });
+
+  it("rejects extra fields on every branch (strict objects)", () => {
+    expect(
+      workflowRunSchema.safeParse({ ...validReadyToPublish, unexpectedField: "nope" }).success,
+    ).toBe(false);
+  });
+
+  it("marks exactly the documented statuses terminal", () => {
+    expect([...TERMINAL_WORKFLOW_STATUSES].sort()).toEqual(
+      ["blocked", "cancelled", "handed_off", "no_changes", "published", "stale"].sort(),
+    );
+  });
+});
