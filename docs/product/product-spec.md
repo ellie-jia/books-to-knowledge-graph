@@ -2993,6 +2993,90 @@ Unicode NFKC
 
 ## 8.1 Agent 命令与生成前确认
 
+### 命令与恢复合同
+
+`build` 与 `update` 是**可恢复的 Agent 工作流**，不是一次性完成语义策展的黑盒命令：它们在需要
+Agent/用户输入时停在明确的等待态，由 Agent 完成对应动作后用同一 `runId` 恢复。命令只接受以下
+四种互斥形态：
+
+```text
+build  <INPUT> [<INPUT> ...] --workspace <ABS> [--json]
+build  --resume <RUN_ID>     --workspace <ABS> [--json]
+update <TARGET> [<INPUT> ...] [--rebuild <BOOK_KEY> ...] --workspace <ABS> [--json]
+update --resume <RUN_ID>      --workspace <ABS> [--json]
+```
+
+--workspace 必须是绝对路径——在调用 `uv` 之前由 fish 展开（用 `(pwd)` 或等价方式）；不接受用
+单个 `.` 之类的相对路径代替，因为 `uv run --directory parser` 会把子进程 cwd 切到 `parser/`，
+相对路径会在错误的目录下被解析：
+
+```fish
+set bkg_workspace (pwd)
+uv run --directory parser books-to-knowledge-graph build data/books/优势谈判.epub data/books/哈佛商学院谈判课.epub --workspace $bkg_workspace --json
+```
+
+- `<INPUT>` 之外出现的所有相对路径都以 `--workspace` 为基准解析，不以 `uv --directory parser`
+  切换后的进程 cwd 为基准；
+- `--rebuild <BOOK_KEY>` 只允许出现在 `update` 的 prepare 形态，可重复，用于强制重新解析实际
+  未变化的来源（见 §11.1 的 `explicit_rebuild`）；
+- `--json` 只切换 stdout 的呈现形式：开启时 stdout 恰为一个 canonical workflow response
+  JSON，关闭时是人类摘要；它不改变状态推进、产物或退出码。**Agent 与调用方只消费 JSON
+  字段，不解析人类摘要文案判断状态**（见 `AGENTS.md`）。
+
+首次调用完成扫描/hash 后创建可恢复运行目录 `.work/collections/<runId>/`，并返回：
+
+```json
+{
+  "runId": "run_01k1...",
+  "operation": "build",
+  "status": "awaiting_book_keys",
+  "nextAction": "assign_book_keys",
+  "requestPath": ".work/collections/run_01k1.../book-key-request.json"
+}
+```
+
+Agent 完成 `nextAction` 要求的动作后，用同一 `runId` 恢复：
+
+```fish
+uv run --directory parser books-to-knowledge-graph build --resume run_01k1... --workspace $bkg_workspace --json
+```
+
+`status` 至少覆盖：
+
+| `status` | 含义 |
+|---|---|
+| `awaiting_book_keys` | 需要为新增书籍确认语义 bookKey |
+| `awaiting_confirmation` | 需要确认生成请求（书籍范围、Skill 名称、用途、depth 等） |
+| `awaiting_skill_conflict_choice` | 检测到同名 Skill，需要选择 Update/Fold-in、Overwrite 或 Rename |
+| `awaiting_removal_confirmation` | 检测到来源被删除，需要逐项确认 `remove` 或 `keep_previous` |
+| `awaiting_curation` | 需要 Agent 编辑候选策展（新增/修改书籍或连接） |
+| `handoff_pending` / `handed_off` | build 遇到同名 Skill 并选择 Update/Fold-in owner 后，原 build run 的过渡态与不可发布终态 |
+| `awaiting_handoff_activation` | 因 handoff 新建的 update run 在激活前的状态 |
+| `ready_to_publish` | 全部前置决定已完成，等待最终事务发布 |
+| `published` | 发布事务成功，产物已推进 |
+| `no_changes` | 未检测到任何变化的严格终态，不产生任何发布证据 |
+| `blocked` | 命中不可恢复的错误（如 degraded 门槛不足） |
+| `stale` | 恢复前发现权威状态漂移，必须重新 prepare |
+| `cancelled` | Agent/用户主动取消 |
+
+所有等待 Agent/用户输入的状态都以退出码 0 返回；损坏、漂移、门禁失败或发布失败返回非零。
+
+运行目录中的候选文件（候选 Book Package、候选策展、候选 lock）只在同一 `runId` 的最终事务
+发布成功后才提升为权威产物；发布失败或运行被判 `stale` 都不改写权威状态：
+
+```text
+data/books/**                         原始输入，永不改写
+.work/collections/<runId>/**          可恢复运行、候选 Book Package、候选 lock/curation
+compiled/books/**                     上一次成功发布的权威 Book Package
+curation/**                           上一次成功发布的权威策展与 locks
+compiled/collections/**               上一次成功发布的 source manifest
+dist + local-sources + Skill           上一次成功发布的消费产物
+```
+
+恢复前重新校验原始输入 hash、权威 source manifest、curation inventory 和 publication
+fingerprint；任何会改变既有计划的漂移都令运行进入 `stale`，要求重新 prepare，不能继续使用旧
+确认。
+
 ### 创建 Collection
 
 自然语言：
@@ -3003,16 +3087,17 @@ Unicode NFKC
 
 Agent 内部命令：
 
-```bash
-books-to-knowledge-graph build data/books/negotiation
+```fish
+uv run --directory parser books-to-knowledge-graph build data/books/negotiation --workspace $bkg_workspace --json
 ```
 
-命令接受一个目录、一个文件、多个文件或 glob：
+命令接受一个目录、一个文件、多个文件或 quoted glob：
 
-```bash
-books-to-knowledge-graph build \
+```fish
+uv run --directory parser books-to-knowledge-graph build \
   data/books/优势谈判.epub \
-  data/books/哈佛商学院谈判课.epub
+  data/books/哈佛商学院谈判课.epub \
+  --workspace $bkg_workspace --json
 ```
 
 目录递归扫描以下格式：
@@ -3023,9 +3108,10 @@ books-to-knowledge-graph build \
 ```
 
 扫描器可以识别这些格式并在 `analyze` 中报告能力，但 V1 的 `build` 只接受通过 paragraph-level
-资格预检的 EPUB。其他格式不得以 document 粒度混入 Collection。
+资格预检的 EPUB；其他格式以 `unsupported_format` 出现在报告中，不能静默忽略，也不得以
+document 粒度混入 Collection。
 
-隐藏目录、`compiled/`、`curation/`、`dist/` 和 Skill 输出目录不参与扫描。
+隐藏目录、`compiled/`、`curation/`、`dist/`、`.work/` 和 Skill 输出目录不参与扫描。
 
 ### 入库资格预检
 
@@ -3037,8 +3123,8 @@ books-to-knowledge-graph build \
 
 Agent 内部命令：
 
-```bash
-books-to-knowledge-graph analyze data/books/negotiation
+```fish
+uv run --directory parser books-to-knowledge-graph analyze data/books/negotiation --workspace $bkg_workspace --json
 ```
 
 `analyze` 是入库资格预检。它只生成可重建的 Book Package 和 `parse-report.json`，不生成
@@ -3065,20 +3151,46 @@ V1 只有 `sourceGranularity=paragraph` 且 `traceabilityStatus=ready` 的书可
 
 Agent 内部命令：
 
-```bash
-books-to-knowledge-graph update \
-  negotiation-strategy--a13f2c \
-  data/books/negotiation
+```fish
+uv run --directory parser books-to-knowledge-graph update negotiation-strategy--a13f2c data/books/negotiation --workspace $bkg_workspace --json
 ```
 
-Collection 已记录 `sourceInputs` 时可以省略输入路径：
+Collection 已记录 `sourceInputs` 时可以省略输入路径，coordinator 复用上一次权威 source
+manifest 的 `sourceInputs`：
 
-```bash
-books-to-knowledge-graph update negotiation-strategy--a13f2c
+```fish
+uv run --directory parser books-to-knowledge-graph update negotiation-strategy--a13f2c --workspace $bkg_workspace --json
 ```
 
 `update` 接受完整 UUID 或 route key。名称只用于交互查找；存在重名时必须由 UUID 或
 route key 消除歧义。
+
+需要强制重新解析实际未变化的来源时（例如 Parser 修复后要求重跑），重复传入 `--rebuild`：
+
+```fish
+uv run --directory parser books-to-knowledge-graph update negotiation-strategy--a13f2c --rebuild advantage --rebuild harvard --workspace $bkg_workspace --json
+```
+
+`--rebuild` 只允许用于 update 的 prepare 形态；每个 key 必须属于目标 Collection，coordinator
+把对应 unchanged 来源显式提升为 `rebuild-required`（reason=`explicit_rebuild`），并把排序后的
+key 列表纳入本次运行的确认摘要与 request hash。build、resume、未知 key 和重复 key 一律拒绝。
+
+#### 组合变更的唯一等待顺序
+
+一次 update 可能同时出现新增、修改、删除和 Skill 同名冲突。coordinator 固定按以下顺序推进，
+每次状态响应只暴露当前唯一 `nextAction`，任何后续阶段都不得越过尚未完成的前置等待态：
+
+1. 定位 Collection → 展开/hash 来源 → 计算变更分类（见 §11.1）；
+2. 出现 `removed` 时先进入 `awaiting_removal_confirmation`（见 §11.2）；
+3. 出现新增来源且尚未确定身份时进入 `awaiting_book_keys`；
+4. 只对 `modified`、`rebuild-required` 和需要重新解析的新增来源运行 Parser；
+5. 检查 Skill ownership，需要选择时进入 `awaiting_skill_conflict_choice`；
+6. 进入 `awaiting_confirmation`，确认生成请求；
+7. 需要语义修改时进入 `awaiting_curation`，否则进入 `ready_to_publish`；
+8. 最终事务只在 `ready_to_publish` 时执行。
+
+早到的决定一律拒绝：例如尚未完成删除确认时提交 bookKey 或 Skill 选择会被拒绝；任何前序决定
+改变都会使后续确认的 request hash 失效，需要重新确认。
 
 ### 自动内容类型识别
 
@@ -3154,13 +3266,29 @@ Agent 探测当前 host 可以发现的 Skill roots：
 
 ### 同名 Skill 处理
 
-| 操作 | 行为 |
-|---|---|
-| `Update / Fold-in` | 保留现有 Skill，只合并新增或修改书籍，并重建受影响的模块和索引 |
-| `Overwrite` | 从当前 Collection 来源完整生成到临时目录，校验通过后替换现有 Skill |
-| `Rename` | 保留同名 Skill，为当前生成任务选择新的 `skill_name`，并同步更新 `slug` 和 route key |
+Compiler 维护一个 `skillOutputPath → collectionId` 的唯一 owner 索引；发布后每个 Skill 路径
+只能有一个 authority owner。
 
-重命名现有 Collection 的 Skill 时，Collection UUID 保持不变。创建新 Collection 或创建
+| 操作 | 行为 | 允许场景 |
+|---|---|---|
+| `Update / Fold-in` | 保留现有 Skill，只合并新增或修改书籍，并重建受影响的模块和索引 | 目标目录属于另一个 Collection（该 Collection 成为 owner），或属于当前 update 自身 |
+| `Overwrite` | 从当前 Collection 来源完整生成到临时目录，校验通过后替换现有 Skill | 目标目录未被任何 Collection 声明（遗留目录），或属于当前同一 Collection |
+| `Rename` | 保留同名 Skill，为当前生成任务选择新的 `skill_name`，并同步更新 `slug` 和 route key | 任意冲突场景 |
+
+**禁止跨 Collection Overwrite**：目标路径已被另一个 Collection 声明为其 `skillOutputPath`
+时，Overwrite 不是合法选择，只能选择 `Update/Fold-in` 该 owner 或 `Rename`。
+
+`build` 遇到同名 Skill 且 Agent 选择 `Update/Fold-in owner` 时，不会把当前 build run 原地
+改成 update：coordinator 通过持久 handoff 状态机结束原 build run（先 `handoff_pending` 后
+`handed_off`，一个不可发布的终态），创建一个绑定该 owner UUID/route 的新 update run
+（`awaiting_handoff_activation` → 正常 update prepare）；build 阶段产生的候选 UUID、bookKey
+assignment 和确认全部失效。Agent 收到 handoff 后改为恢复新的 update run；原 build run 永远
+不能发布。`build` 中选择 `Overwrite` 或 `Rename` 时，当前 build run 正常进入
+`awaiting_confirmation` 并继续作为新 Collection 发布；`update` 对自身 owner 选择
+Update/Fold-in、Overwrite 都不改变 run 的 operation。
+
+重命名现有 Collection 的 Skill 时，Collection UUID 保持不变；旧 Skill 目录只有在新目录和全部
+发布目标提交成功后才移除，且该移除本身也是发布事务的目标之一。创建新 Collection 或创建
 Collection 副本时生成新 UUID。
 
 ### 已有 Collection 检测
@@ -4372,18 +4500,53 @@ compiled/collections/<collectionId>/source-manifest.json
 `parserVersion`、`parserConfigHash` 和 `parserFingerprint` 从参与 Collection 的 Book Package
 `parserDescriptor` 聚合；V1 只接受完全相同的 descriptor，不能从当前运行时补写旧包缺失的元数据。
 
+`sourceInputs` 与 `files[]` 是两个不同的合同：`sourceInputs` 保存用户原始输入表达式（目录、
+文件或 quoted glob），只用于 `update` 省略输入时的默认值；`files[]` 是每次 prepare 时按相同
+排除与排序规则展开后的工作区相对文件快照，是变更检测与 authority inventory 的唯一依据。两者
+数量不要求相等——一个目录表达式可以展开为多个文件，Publisher 不按 basename 把 expression 与
+Book Package 一对一配对。
+
 ### 11.1 变更分类
+
+变更分类按固定优先级判定，不允许跨优先级猜测：
+
+1. 先以相同 `relativePath` 配对上一快照与当前快照；hash 相同判 `unchanged`，hash 不同判
+   `modified`；
+2. 未能按路径配对的剩余旧/新文件，只在 SHA-256 一对一唯一匹配时判 `renamed`；
+3. 同一 hash 在旧侧或新侧出现多次时不得猜测配对，相关文件分别归入 `added`/`removed`，并在
+   报告中标记 `ambiguousRenameHash`；
+4. 仍未配对的新文件是 `added`，仍未配对的旧文件是 `removed`；
+5. source hash 未变但 Parser fingerprint、Book Package schema 版本或 Anchor Resolver
+   fingerprint 改变时，标记为 `rebuild-required`（reason=`descriptor_drift`）；
+6. 显式传入的 `--rebuild <BOOK_KEY>` 把目标 Collection 内原本 `unchanged` 的书籍提升为
+   `rebuild-required`（reason=`explicit_rebuild`），即使 source hash、descriptor 均未变化；
+7. mtime 与 size 只用于避免不必要的 hash 计算，不能作为最终判定依据——两次运行中即使
+   mtime 改变，只要字节不变仍判 `unchanged`。
 
 | 状态 | 判断 | 处理 |
 |---|---|---|
-| `added` | 新路径和新 hash | 解析新书，生成 Book Map，并与已有书计算候选连接 |
-| `modified` | 路径相同、hash 改变 | 重新解析该书，失效其知识项和全部下游依赖 |
-| `renamed` | 路径改变、hash 相同 | 更新来源路径，复用 Book Package 和 Book Map |
-| `removed` | 旧快照中的文件不再存在 | 等待用户确认保留书籍还是从 Collection 移除 |
+| `added` | 未配对的新路径 | 先确认 bookKey 身份（见下方“新增来源的身份确认”），再按结果决定是否解析 |
+| `modified` | 相同路径、hash 改变 | 重新解析该书，失效其知识项和全部下游依赖 |
+| `renamed` | 路径改变、hash 唯一匹配 | 更新来源路径，复用 Book Package 和 Book Map，不重新解析 |
+| `removed` | 旧快照中的文件不再存在，或找不到唯一 hash 匹配 | 见 §11.2 删除确认 |
 | `unchanged` | 路径和 hash 均未改变 | 复用全部已有产物 |
+| `rebuild-required` | hash 未变但工具链 descriptor 漂移，或用户显式 `--rebuild` | 重新解析，保留原 bookKey 与 curation identity |
 
-Parser fingerprint 或 Book Package schema 版本变化时，即使原书 hash 不变，也将对应
-Book Package 标记为 `rebuild-required`。
+同一次运行内，`renamed` 继承原 bookKey 且不重新解析；`added` 在完成 bookKey 身份确认前不预先
+决定是否需要解析。
+
+#### 新增来源的身份确认
+
+每个 `added` 来源在解析前都必须先分配语义 bookKey，取值三选一：
+
+| assignment | 条件 | 行为 |
+|---|---|---|
+| `new_key` | 新语义 bookKey，inventory 中不存在 | 正常解析并生成新 Book Package/curation |
+| `reuse_active` | 来源 SHA-256 与某个 active bookKey 的 Book Package manifest 完全匹配，且当前 Parser/Resolver/Schema 与该 Book Package 完全兼容 | 直接复用既有 Book Package 与 curation，跳过 Parser |
+| `reuse_identity_rebuild` | 来源 SHA-256 匹配但工具链 descriptor 已漂移 | 保留 bookKey 与 curation identity，重新解析并迁移 anchor lock |
+
+相同 bookKey 但来源 SHA、manifest identity 或 curation 不匹配时判为冲突，拒绝复用，要求分配
+新的 bookKey。P0-F 没有 Book 级别的 retired 状态；见 §11.2。
 
 锚点级迁移状态：
 
@@ -4395,7 +4558,32 @@ Book Package 标记为 `rebuild-required`。
 | `ambiguous` | 多个候选无法消歧，或 `quoteHint` 交叉校验失败 | 隔离，不自动绑定 |
 | `missing` | 没有候选 | 隔离，Agent 修复或移除来源声明 |
 
-### 11.2 更新执行
+### 11.2 删除确认与 Book 生命周期
+
+`removed` 来源永远不会静默处理。update 检测到 `removed` 时进入 `awaiting_removal_confirmation`，
+逐个文件要求显式决定：
+
+| 决定 | 行为 |
+|---|---|
+| `remove` | 从当前 Collection 的 source manifest、跨书连接、UI 数据和 Skill 中移除该书的引用 |
+| `keep_previous` | 继续把上一次记录的来源路径视为权威输入；若文件实际不可读，本轮阻断，不生成伪造的 local source |
+
+没有默认值——用户不确认，运行停在该等待态。
+
+**`remove` 只影响当前 Collection 的引用，永不删除全局 Book 产物**：不论确认结果如何，Book
+Package、`book-map.yaml`、`anchors.lock.json` 和 `identity.lock.json` 都保留在 authority
+inventory 中。一本书的引用计数降为 0 后，它成为 **active orphan**——继续在 authority
+inventory 中可发现，但暂时不被任何 Collection 引用。
+
+P0-F 不提供全局删除书籍的命令，也不维护 Book 级别的 retired 状态或 ledger：所有曾发布的 Book
+身份永久留在 active inventory 中。后续 build/update 只要来源 SHA-256 与某个 active bookKey 的
+manifest identity 完全匹配，就可以按 §11.1 的 `reuse_active`/`reuse_identity_rebuild` 安全复用
+该身份（包括复用一个当前是 active orphan 的 bookKey）。
+
+两个 Collection 共用同一本书时，其中一个 Collection 的删除确认不影响另一个 Collection 仍在
+引用的产物；只有当引用计数真正降为 0，该书才成为 active orphan。
+
+### 11.3 更新执行
 
 ```text
 扫描 sourceInputs
@@ -4429,6 +4617,10 @@ Book Package 标记为 `rebuild-required`。
 
 更新在临时目录执行。迁移或发布门槛失败时保留上一份 `compiled`、`dist`、Agent Skill 和
 source manifest，不发布只剩空壳的 Collection。
+
+运行在 `.work/collections/<runId>/` 中恢复前，重新校验原始输入 hash、权威 source manifest、
+curation inventory 和 publication fingerprint。三者任一发生会改变既有计划的漂移，都会让该
+运行进入 `stale`：不能继续使用旧的 bookKey、Skill 或生成确认，必须重新执行 prepare。
 
 ## 12. 面向其他书籍与课程的扩展
 
@@ -4701,7 +4893,9 @@ Gate 3b 通过标准：用户能在十几分钟内理解至少 3 条具有增量
 - 由真实 Parser、Agent 和 Compiler 流水线重新生成正式 Demo。
 
 Gate 4 通过标准：新增、修改、重命名、删除和未变化书籍均按 §11 正确处理；发布失败保留上一
-份可用产物；两本正式样书从原始输入到 UI、Skill 和本地来源完成端到端验收。
+份可用产物；两本正式样书从原始输入到 UI、Skill 和本地来源完成端到端验收。“两本书全部解析
+章节可通过本地来源完整阅读”不等于穷尽两本书的全部知识——知识图谱仍是 §3.4 定义的代表性
+策展切片，Gate 4 验证的是可重建性，不是内容穷尽度。
 
 ### P1：策展效率与大图能力
 

@@ -26,6 +26,15 @@
 - Keep product behavior and runtime data contracts in `docs/product/product-spec.md`; do not put local
   shell preferences there.
 
+## Collection Build/Update Workflow
+
+- `build`/`update` are resumable Agent workflows. The workflow-run JSON (`status`, `nextAction`,
+  `runId`, `requestPath`, and related fields) is the machine contract. Agents and callers must branch
+  on those structured fields only.
+- Never parse the CLI's human-readable summary text to decide what to do next; that text is a
+  courtesy rendering (`--json` off) and is not guaranteed to stay stable across releases.
+- See `docs/product/product-spec.md` §8.1 for the full state machine.
+
 ## Commit Messages
 
 - Use Conventional Commits: `<type>(<optional-scope>): <specific change>`.
