@@ -23,6 +23,13 @@ async function assertAtLeastTouchTarget(page: Page, selector: string): Promise<v
   expect(box!.height).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
 }
 
+async function chooseRelationFocus(page: Page, name: RegExp): Promise<void> {
+  await page.getByRole("button", { name: /聚焦关系：|Focus relations:/ }).click();
+  const dialog = page.getByRole("dialog", { name: /选择聚焦关系|Choose relations to focus/ });
+  await dialog.getByRole("radio", { name }).click();
+  await dialog.getByRole("button", { name: /确认|Confirm/ }).click();
+}
+
 async function assertFitNodesInsideCanvas(page: Page): Promise<void> {
   await expect
     .poll(() =>
@@ -69,9 +76,9 @@ for (const viewport of VIEWPORTS) {
       await assertNoHorizontalOverflow(page);
       await assertAtLeastTouchTarget(page, ".language-switcher select");
       await assertAtLeastTouchTarget(page, ".collection-workspace-nav > a");
-      await assertAtLeastTouchTarget(page, ".view-picker-quick button");
-      await assertAtLeastTouchTarget(page, ".view-picker-more select");
-      await assertAtLeastTouchTarget(page, ".canvas-controls-group label");
+      await assertAtLeastTouchTarget(page, ".view-picker-overview");
+      await assertAtLeastTouchTarget(page, ".view-picker-category select");
+      await assertAtLeastTouchTarget(page, ".canvas-focus-trigger");
       await assertAtLeastTouchTarget(page, canvasNodeSelector);
 
       await page.locator(canvasNodeSelector).first().click();
@@ -102,7 +109,7 @@ for (const viewport of VIEWPORTS) {
         await expect.poll(layerOrder).toEqual({ edges: "1", nodes: "2" });
         await expect(renderedEdgeCount).toHaveCount(6);
 
-        await page.getByRole("radio", { name: /跨书关联|Cross-book relations/ }).click();
+        await chooseRelationFocus(page, /跨书关联|Cross-book relations/);
         await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
         await expect(renderedEdgeCount).toHaveCount(6);
         const crossBookPath = page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path');
@@ -137,7 +144,7 @@ for (const viewport of VIEWPORTS) {
         await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
         await expect(page.locator('[data-testid^="rf__edge-support-"] .react-flow__edge-path').first()).toHaveCSS("opacity", "0");
 
-        await page.getByRole("radio", { name: /书内关系|Within-book relations/ }).click();
+        await chooseRelationFocus(page, /书内关系|Within-book relations/);
         await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
         await expect(renderedEdgeCount).toHaveCount(6);
         await expect(page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
