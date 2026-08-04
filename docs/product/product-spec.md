@@ -1424,10 +1424,16 @@ Compiler 与 Web 从 browser-safe 的 `@bkg/schema/src/canvas-layout-metrics.ts`
 ```ts
 CANVAS_NODE_SIZE_PX = { width: 260, height: 96 }
 CANVAS_CENTER_NODE_SIZE_PX = { width: 40, height: 40 }
+CANVAS_GROUP_PADDING_PX = 20
+CANVAS_CONTAINER_PADDING_PX = 12
 CANVAS_FIT_PADDING_PX = 48
 ```
 
 ELK 输入、layout fingerprint、Web 节点 DOM 和 group bounds 都使用这些常量，不复制数字。
+`CANVAS_GROUP_PADDING_PX` 控制叶级虚线分组相对节点的留白，父级容器在子 group 并集之外
+只增加 `CANVAS_CONTAINER_PADDING_PX`；`CANVAS_FIT_PADDING_PX` 只控制镜头 `fitView` 留白，
+三者不能混用。同一父分组下的兄弟 group 边界不得出现正面积相交；
+父 group 包含子 group 属于有意的层级嵌套，不视为重叠缺陷。
 Canvas 节点固定为 260×96 CSS px：标题单行省略，概要最多两行，metadata 保持一行，内容不得
 撑大节点。这里约束的是图形 CanvasNode；E1 主题卡仍按响应式内容高度展示。
 

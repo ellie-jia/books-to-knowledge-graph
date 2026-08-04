@@ -1,4 +1,10 @@
-import { CANVAS_CENTER_NODE_SIZE_PX, CANVAS_FIT_PADDING_PX, CANVAS_NODE_SIZE_PX } from "@bkg/schema";
+import {
+  CANVAS_CENTER_NODE_SIZE_PX,
+  CANVAS_CONTAINER_PADDING_PX,
+  CANVAS_FIT_PADDING_PX,
+  CANVAS_GROUP_PADDING_PX,
+  CANVAS_NODE_SIZE_PX,
+} from "@bkg/schema";
 import type { CanvasLayout } from "@bkg/schema";
 
 /**
@@ -9,6 +15,9 @@ import type { CanvasLayout } from "@bkg/schema";
 export const NODE_SIZE = CANVAS_NODE_SIZE_PX;
 /** 仅用于 radial 布局的合成中心节点（§6.6.4：中心主题不是 KnowledgeNode）。 */
 export const CENTER_NODE_SIZE = CANVAS_CENTER_NODE_SIZE_PX;
+/** Web 绘制虚线分组边界时使用；与镜头 fit padding 相互独立。 */
+export const GROUP_PADDING = CANVAS_GROUP_PADDING_PX;
+export const CONTAINER_PADDING = CANVAS_CONTAINER_PADDING_PX;
 export const FIT_PADDING = CANVAS_FIT_PADDING_PX;
 export const ELK_VERSION = "0.12.0";
 

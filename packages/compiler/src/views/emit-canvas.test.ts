@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { knowledgePresentationSchema } from "@bkg/schema";
+import {
+  findCanvasGroupContainmentViolations,
+  findCanvasSiblingOverlaps,
+  knowledgePresentationSchema,
+} from "@bkg/schema";
 import { fixtureToCompileInput, type CompileInput } from "../compile-input.js";
 import { buildDistData } from "../emit-dist-data.js";
 import { deriveNodeId } from "../ids.js";
@@ -45,6 +49,16 @@ describe("buildCanvas", () => {
         .filter((group) => group.kind === "semantic")
         .every((group) => group.parentGroupId !== null),
     ).toBe(true);
+  });
+
+  it("keeps every compiled preset's sibling boundaries separate and children contained", async () => {
+    const { input, data } = await setup();
+    const canvas = await buildCanvas(input, data);
+
+    for (const preset of canvas.presets) {
+      expect(findCanvasSiblingOverlaps(preset.groups, preset.positions), preset.key).toEqual([]);
+      expect(findCanvasGroupContainmentViolations(preset.groups, preset.positions), preset.key).toEqual([]);
+    }
   });
 
   it("rejects duplicate authored priorities so full-graph remains the first quick entry", async () => {

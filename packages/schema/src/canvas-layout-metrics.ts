@@ -6,4 +6,8 @@
  */
 export const CANVAS_NODE_SIZE_PX = { width: 260, height: 96 } as const;
 export const CANVAS_CENTER_NODE_SIZE_PX = { width: 40, height: 40 } as const;
+/** Visual breathing room inside dashed group boundaries; independent from camera fitting. */
+export const CANVAS_GROUP_PADDING_PX = 20 as const;
+/** Extra expansion around a union of child groups; kept smaller to preserve sibling spacing. */
+export const CANVAS_CONTAINER_PADDING_PX = 12 as const;
 export const CANVAS_FIT_PADDING_PX = 48 as const;

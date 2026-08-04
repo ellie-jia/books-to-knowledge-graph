@@ -2,7 +2,13 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CanvasRuntimeGroup, KnowledgeEdge } from "@bkg/schema";
-import { CENTER_NODE_SIZE, FIT_PADDING, NODE_SIZE } from "./layout-config.js";
+import {
+  CENTER_NODE_SIZE,
+  CONTAINER_PADDING,
+  FIT_PADDING,
+  GROUP_PADDING,
+  NODE_SIZE,
+} from "./layout-config.js";
 import {
   buildLayoutGraph,
   computeLayoutFingerprint,
@@ -203,13 +209,15 @@ describe("computeLayoutFingerprint", () => {
     expect(computeLayoutFingerprint()).not.toBe(computeLayoutFingerprint({ nodeWidth: 300 }));
   });
 
-  it("changes the fingerprint for every one of the five overridable dimensions", () => {
+  it("changes the fingerprint for every one of the seven overridable dimensions", () => {
     const baseline = computeLayoutFingerprint();
     expect(baseline).not.toBe(computeLayoutFingerprint({ nodeWidth: 300 }));
     expect(baseline).not.toBe(computeLayoutFingerprint({ nodeHeight: 300 }));
     expect(baseline).not.toBe(computeLayoutFingerprint({ centerWidth: 80 }));
     expect(baseline).not.toBe(computeLayoutFingerprint({ centerHeight: 80 }));
     expect(baseline).not.toBe(computeLayoutFingerprint({ fitPadding: 96 }));
+    expect(baseline).not.toBe(computeLayoutFingerprint({ groupPadding: 40 }));
+    expect(baseline).not.toBe(computeLayoutFingerprint({ containerPadding: 24 }));
   });
 
   it("derives its defaults from the shared canvas-layout-metrics constants, not a local copy", () => {
@@ -220,6 +228,8 @@ describe("computeLayoutFingerprint", () => {
         centerWidth: CENTER_NODE_SIZE.width,
         centerHeight: CENTER_NODE_SIZE.height,
         fitPadding: FIT_PADDING,
+        groupPadding: GROUP_PADDING,
+        containerPadding: CONTAINER_PADDING,
       }),
     );
   });

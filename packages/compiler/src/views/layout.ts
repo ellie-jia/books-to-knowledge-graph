@@ -3,9 +3,11 @@ import type { CanvasLayout, CanvasPresetKind, CanvasRuntimeGroup, KnowledgeEdge,
 import { hashCanonical } from "../fingerprint.js";
 import {
   CENTER_NODE_SIZE,
+  CONTAINER_PADDING,
   CONTEXT_EDGE_PRIORITY,
   ELK_VERSION,
   FIT_PADDING,
+  GROUP_PADDING,
   GROUP_LAYOUT_OPTIONS,
   NODE_SIZE,
   PRIMARY_EDGE_PRIORITY,
@@ -210,11 +212,13 @@ export type LayoutFingerprintOverrides = {
   readonly centerWidth?: number;
   readonly centerHeight?: number;
   readonly fitPadding?: number;
+  readonly groupPadding?: number;
+  readonly containerPadding?: number;
 };
 
 /**
  * 覆盖：ELK 版本、四套 layout 配置对象、固定节点尺寸常量（含 radial 合成中心节点）、
- * fit padding、取整规则、radial 的兜底策略。改任何一项都会让这个值变化（决定六）。
+ * fit padding、group/container padding、取整规则、radial 的兜底策略。改任何一项都会让这个值变化（决定六）。
  * 默认值直接来自 `layout-config.js` 转发的 `@bkg/schema/src/canvas-layout-metrics.ts`
  * 常量，不在这里复制数字。
  */
@@ -228,6 +232,8 @@ export function computeLayoutFingerprint(overrides: LayoutFingerprintOverrides =
     centerWidth: overrides.centerWidth ?? CENTER_NODE_SIZE.width,
     centerHeight: overrides.centerHeight ?? CENTER_NODE_SIZE.height,
     fitPadding: overrides.fitPadding ?? FIT_PADDING,
+    groupPadding: overrides.groupPadding ?? GROUP_PADDING,
+    containerPadding: overrides.containerPadding ?? CONTAINER_PADDING,
     roundingRule: "round-half-away-from-zero-plus-zero",
     radialStrategy: RADIAL_STRATEGY,
   });

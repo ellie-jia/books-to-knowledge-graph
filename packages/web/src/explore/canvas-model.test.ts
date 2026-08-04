@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CANVAS_CENTER_NODE_SIZE_PX, CANVAS_FIT_PADDING_PX, CANVAS_NODE_SIZE_PX } from "@bkg/schema/src/canvas-layout-metrics.js";
+import {
+  CANVAS_CENTER_NODE_SIZE_PX,
+  CANVAS_CONTAINER_PADDING_PX,
+  CANVAS_GROUP_PADDING_PX,
+  CANVAS_NODE_SIZE_PX,
+} from "@bkg/schema/src/canvas-layout-metrics.js";
 import type { CanvasRuntimeGroup, CanvasRuntimePreset } from "@bkg/schema/src/canvas-runtime.js";
 import type { KnowledgeEdge, KnowledgeNode } from "@bkg/schema/src/knowledge.js";
 import { buildCanvasModel } from "./canvas-model.js";
@@ -80,6 +85,16 @@ const edgesById = new Map<string, KnowledgeEdge>([
   ["e_bc", edge("e_bc", "n_b", "n_c", true)],
 ]);
 
+function boundsOverlap(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+): boolean {
+  return (
+    Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) &&
+    Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y)
+  );
+}
+
 describe("buildCanvasModel", () => {
   it("reuses runtime positions verbatim without recomputing coordinates", () => {
     const model = buildCanvasModel(fullGraphPreset, nodesById, edgesById);
@@ -99,16 +114,33 @@ describe("buildCanvasModel", () => {
     ]);
   });
 
-  it("computes leaf group bounds only from the fixed node box and shared fit padding", () => {
+  it("computes leaf group bounds only from the fixed node box and shared group padding", () => {
     const model = buildCanvasModel(fullGraphPreset, nodesById, edgesById);
     const alphaTheme = model.groups.find((entry) => entry.group.id === "alpha-theme")!;
-    // Union of n_a{0,0} and n_b{0,200} boxes (260x96 each), padded by CANVAS_FIT_PADDING_PX.
+    // Union of n_a{0,0} and n_b{0,200} boxes (260x96 each), padded by CANVAS_GROUP_PADDING_PX.
     expect(alphaTheme.bounds).toEqual({
-      x: 0 - CANVAS_FIT_PADDING_PX,
-      y: 0 - CANVAS_FIT_PADDING_PX,
-      width: CANVAS_NODE_SIZE_PX.width + CANVAS_FIT_PADDING_PX * 2,
-      height: 200 + CANVAS_NODE_SIZE_PX.height + CANVAS_FIT_PADDING_PX * 2,
+      x: 0 - CANVAS_GROUP_PADDING_PX,
+      y: 0 - CANVAS_GROUP_PADDING_PX,
+      width: CANVAS_NODE_SIZE_PX.width + CANVAS_GROUP_PADDING_PX * 2,
+      height: 200 + CANVAS_NODE_SIZE_PX.height + CANVAS_GROUP_PADDING_PX * 2,
     });
+  });
+
+  it("keeps sibling theme boundaries from overlapping at the formal column spacing", () => {
+    const siblingPreset: CanvasRuntimePreset = {
+      ...fullGraphPreset,
+      groups: [
+        group({ id: "theme-a", nodeIds: ["n_a"], order: 1 }),
+        group({ id: "theme-b", nodeIds: ["n_c"], order: 2 }),
+      ],
+      positions: { n_a: { x: 0, y: 0 }, n_c: { x: 304, y: 0 } },
+      fitNodeIds: ["n_a", "n_c"],
+      layoutEdgeIds: [],
+      highlightEdgeIds: [],
+      focusNodeIds: [],
+    };
+    const model = buildCanvasModel(siblingPreset, nodesById, edgesById);
+    expect(boundsOverlap(model.groups[0]!.bounds, model.groups[1]!.bounds)).toBe(false);
   });
 
   it("computes a book container's bounds as the union of its children's bounds", () => {
@@ -120,6 +152,28 @@ describe("buildCanvasModel", () => {
     expect(bookAlpha.bounds.x + bookAlpha.bounds.width).toBeGreaterThanOrEqual(
       alphaTheme.bounds.x + alphaTheme.bounds.width,
     );
+    expect(bookAlpha.bounds.x).toBe(alphaTheme.bounds.x - CANVAS_CONTAINER_PADDING_PX);
+  });
+
+  it("keeps sibling book containers separate when their child groups use the formal vertical spacing", () => {
+    const preset: CanvasRuntimePreset = {
+      ...fullGraphPreset,
+      groups: [
+        group({ id: "book-a", kind: "book", nodeIds: [], order: 1 }),
+        group({ id: "book-a/theme", parentGroupId: "book-a", nodeIds: ["n_a"], order: 1 }),
+        group({ id: "book-b", kind: "book", nodeIds: [], order: 2 }),
+        group({ id: "book-b/theme", parentGroupId: "book-b", nodeIds: ["n_c"], order: 1 }),
+      ],
+      positions: { n_a: { x: 0, y: 0 }, n_c: { x: 0, y: 164 } },
+      fitNodeIds: ["n_a", "n_c"],
+      layoutEdgeIds: [],
+      highlightEdgeIds: [],
+      focusNodeIds: [],
+    };
+    const model = buildCanvasModel(preset, nodesById, edgesById);
+    const bookA = model.groups.find((entry) => entry.group.id === "book-a")!;
+    const bookB = model.groups.find((entry) => entry.group.id === "book-b")!;
+    expect(boundsOverlap(bookA.bounds, bookB.bounds)).toBe(false);
   });
 
   it("assigns every node to its containing leaf group", () => {
@@ -191,10 +245,10 @@ describe("buildCanvasModel", () => {
     const model = buildCanvasModel(fullGraphPreset, nodesById, edgesById);
     const betaTheme = model.groups.find((entry) => entry.group.id === "beta-theme")!;
     expect(betaTheme.bounds).toEqual({
-      x: 400 - CANVAS_FIT_PADDING_PX,
-      y: 0 - CANVAS_FIT_PADDING_PX,
-      width: CANVAS_NODE_SIZE_PX.width + CANVAS_FIT_PADDING_PX * 2,
-      height: CANVAS_NODE_SIZE_PX.height + CANVAS_FIT_PADDING_PX * 2,
+      x: 400 - CANVAS_GROUP_PADDING_PX,
+      y: 0 - CANVAS_GROUP_PADDING_PX,
+      width: CANVAS_NODE_SIZE_PX.width + CANVAS_GROUP_PADDING_PX * 2,
+      height: CANVAS_NODE_SIZE_PX.height + CANVAS_GROUP_PADDING_PX * 2,
     });
     // Sanity: the shared constant, not a coincidental local literal.
     expect(CANVAS_NODE_SIZE_PX.width).toBe(260);

@@ -9,6 +9,7 @@ export * from "./publication.js";
 export * from "./publication-source-manifest.js";
 export * from "./collection-skill-manifest.js";
 export * from "./canvas-layout-metrics.js";
+export * from "./canvas-group-geometry.js";
 export * from "./book-map.js";
 export * from "./book-runtime.js";
 export * from "./locks.js";

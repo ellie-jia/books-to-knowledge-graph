@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { findCanvasGroupContainmentViolations, findCanvasSiblingOverlaps } from "@bkg/schema";
 import { fixtureToCompileInput } from "./compile-input.js";
 import { buildBookCanvas } from "./emit-book-canvas.js";
 import { buildDistData } from "./emit-dist-data.js";
@@ -32,6 +33,19 @@ describe("buildBookCanvas", () => {
     );
     expect(canvas.edgeIds.every((id) => data.edges.some((edge) => edge.id === id && !edge.crossBook)))
       .toBe(true);
+  });
+
+  it("keeps every compiled Book Canvas theme boundary separate", async () => {
+    const input = fixtureToCompileInput(await loadFixture("fixtures/ui/views"));
+    const data = buildDistData(input, {
+      localSourceFingerprints: localSourceFingerprintsFor(input),
+    });
+
+    for (const bookKey of input.collection.bookKeys) {
+      const canvas = await buildBookCanvas(input, data, bookKey);
+      expect(findCanvasSiblingOverlaps(canvas.groups, canvas.positions), bookKey).toEqual([]);
+      expect(findCanvasGroupContainmentViolations(canvas.groups, canvas.positions), bookKey).toEqual([]);
+    }
   });
 
   it("lays out a book with no internal relation without inventing an edge", async () => {
