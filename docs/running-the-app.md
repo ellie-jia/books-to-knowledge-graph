@@ -1,0 +1,236 @@
+# 本地启动与测试指南
+
+本文说明如何在本地准备数据、启动 Web 页面，以及运行常用检查。所有命令都从仓库根目录执行。
+
+## 1. 环境要求
+
+- Node.js 20 或更高版本；
+- npm；
+- 只有在运行 Parser 测试或修改 Parser 时才需要 Python 3.12 与 `uv`。
+
+确认当前目录和 Node.js 版本：
+
+```fish
+cd /Users/yijing/projects/books-to-knowledge-graph
+node --version
+```
+
+首次使用或依赖发生变化后，按 lockfile 安装依赖：
+
+```fish
+npm ci
+```
+
+## 2. 推荐方式：启动正式发布产物
+
+这种方式服务仓库根目录的 `dist/`，与正式验收和发布后的页面结构一致。它同时提供：
+
+- Web shell 与 lazy chunks；
+- `/data` 下的知识网络运行时数据；
+- `/skills` 下的 Collection Skill；
+- `/local-sources` 下仅供本地阅读的章节正文。
+
+### 2.1 构建 Web 页面
+
+```fish
+npm run build
+```
+
+构建结果先写入 `packages/web/dist/`。这还不是最终可服务的发布目录。
+
+### 2.2 发布谈判策略 Collection
+
+正式 publish 会执行 Git preflight。先确认被追踪文件没有尚未提交的修改：
+
+```fish
+git status --short
+```
+
+命令应没有输出；如有输出，先确认并提交当前工作，再进行正式发布。
+
+```fish
+npm run compile -- publish --route negotiation-strategy--a13f2c
+```
+
+发布成功后，终端应显示 `status=published`。Compiler 会原子组装仓库根目录的 `dist/`、
+`local-sources/` 及相关 Skill 输出。
+
+### 2.3 启动服务器
+
+```fish
+npm run serve:published --workspace @bkg/web
+```
+
+默认地址为：
+
+```text
+http://localhost:4173
+```
+
+推荐直接打开完整跨书知识网络：
+
+```text
+http://localhost:4173/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=full-graph
+```
+
+服务器会持续占用当前终端。按 `Ctrl+C` 停止。
+
+如需使用其他端口：
+
+```fish
+env PORT=4180 npm run serve:published --workspace @bkg/web
+```
+
+此时把下面各页面地址中的 `4173` 换成 `4180`。
+
+## 3. 开发模式
+
+开发模式使用 Vite 和热更新，适合修改 React、CSS 或前端交互：
+
+```fish
+npm run dev --workspace @bkg/web
+```
+
+默认地址为：
+
+```text
+http://localhost:5173
+```
+
+开发服务器只负责 Web 源码的热更新；运行时数据仍从仓库根目录的以下位置读取：
+
+- `dist/data/`
+- `dist/skills/`
+- `local-sources/`
+
+因此，首次启动开发模式前仍应至少执行一次：
+
+```fish
+npm run build
+npm run compile -- publish --route negotiation-strategy--a13f2c
+```
+
+修改策展数据、Schema 或 Compiler 后，也需要重新 build/publish 才能让页面读取到新的正式产物。
+
+## 4. 常用页面
+
+下表以正式产物服务器 `http://localhost:4173` 为例。
+
+| 页面 | 地址 |
+|---|---|
+| Collection 概览 | `/collections/negotiation-strategy--a13f2c` |
+| 默认知识图入口 | `/collections/negotiation-strategy--a13f2c/graph` |
+| 完整跨书知识网络 | `/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=full-graph` |
+| 正式 MethodChain | `/collections/negotiation-strategy--a13f2c/explore/stalemate-to-audience` |
+| 书间关联目录 | `/collections/negotiation-strategy--a13f2c/connections` |
+| Collection Skill | `/collections/negotiation-strategy--a13f2c/skill` |
+| 来源阅读器 | `/collections/negotiation-strategy--a13f2c/sources` |
+
+## 5. 修改代码后的推荐验证流程
+
+### 5.1 快速检查
+
+```fish
+npm run typecheck
+npm run lint
+npm test
+```
+
+### 5.2 Web 生产构建与安全扫描
+
+```fish
+npm run build
+npm run check:bundle --workspace @bkg/web
+```
+
+Bundle 检查会确认生产包中没有浏览器端 ELK、完整原文或不应进入构建的本地来源。
+
+### 5.3 浏览器自动化
+
+运行以 Vite 开发服务器为对象的布局与交互测试：
+
+```fish
+npm run test:e2e --workspace @bkg/web
+```
+
+验证刚生成的正式根 `dist/`：
+
+```fish
+npm run build
+npm run compile -- publish --route negotiation-strategy--a13f2c
+npm run test:e2e:published --workspace @bkg/web
+```
+
+`test:e2e:published` 必须紧跟在 build 和 publish 之后运行，避免误测旧的根 `dist/`。
+
+### 5.4 Parser 测试
+
+首次准备 Parser 环境：
+
+```fish
+uv sync --directory parser
+```
+
+运行 Parser 测试：
+
+```fish
+uv run --directory parser pytest -q
+```
+
+## 6. 常见问题
+
+### 启动时报 `distRoot 不存在`
+
+正式服务器只读取仓库根 `dist/`。重新执行：
+
+```fish
+npm run build
+npm run compile -- publish --route negotiation-strategy--a13f2c
+```
+
+然后再次启动 `serve:published`。
+
+### 页面能打开，但 Collection、Skill 或来源数据是 404
+
+通常表示根 `dist/data`、`dist/skills` 或 `local-sources` 尚未生成，或者仍是旧版本。重新 build、
+publish，并刷新页面。
+
+### 页面仍显示旧代码
+
+`serve:published` 不提供热更新。修改前端后需要：
+
+1. 停止当前服务器；
+2. 重新运行 `npm run build`；
+3. 重新 publish；
+4. 再次启动服务器并刷新浏览器。
+
+频繁修改前端时，改用第 3 节的 Vite 开发模式。
+
+### 端口 4173 已被占用
+
+先检查是否已有项目服务器正在运行；可以继续使用已有页面，或按第 2.3 节通过 `PORT` 改用其他
+端口。
+
+### publish 被 Gate 阻止
+
+不要绕过 Gate。根据终端报告修复策展引用、来源锁、正式视图或安全扫描问题，再重新发布。
+
+如果报告来自 Git preflight，先运行 `git status --short`，确认被追踪修改已经按预期提交，而且发布
+输出目录没有被 Git 错误追踪。
+
+## 7. 最短启动命令
+
+已经安装依赖且只想快速启动当前正式数据时：
+
+```fish
+cd /Users/yijing/projects/books-to-knowledge-graph
+npm run build
+npm run compile -- publish --route negotiation-strategy--a13f2c
+npm run serve:published --workspace @bkg/web
+```
+
+打开：
+
+```text
+http://localhost:4173/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=full-graph
+```
