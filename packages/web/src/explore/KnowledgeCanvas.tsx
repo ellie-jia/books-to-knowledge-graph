@@ -4,9 +4,11 @@ import type { CanvasRuntimePreset } from "@bkg/schema/src/canvas-runtime.js";
 import {
   BaseEdge,
   getSmoothStepPath,
+  Position,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
   type Edge,
   type EdgeProps,
   type Node,
@@ -18,9 +20,10 @@ import { useTranslation } from "react-i18next";
 import { AccessibleRelationList, type AccessibleRelationEntry } from "./AccessibleRelationList.js";
 import { buildCanvasModel, type CanvasModelPosition } from "./canvas-model.js";
 import { CanvasControls } from "./CanvasControls.js";
+import { crossBookEdgeStrokeWidth } from "./canvas-edge-visuals.js";
 import { CanvasGroup, type CanvasGroupFlowNode } from "./CanvasGroup.js";
 import { CanvasLegend } from "./CanvasLegend.js";
-import { CanvasNode, type CanvasFlowNode } from "./CanvasNode.js";
+import { CanvasNode, HANDLE_SIDES, type CanvasFlowNode } from "./CanvasNode.js";
 import { applyCanvasFocus, type CanvasFocus } from "./focus-model.js";
 
 const ALL_FOCUS: CanvasFocus = { bookKey: null, provenance: null, relation: null };
@@ -37,19 +40,31 @@ function CanvasCenter({ data, width, height }: NodeProps<CanvasCenterFlowNode>) 
   );
 }
 
-type CanvasEdgeData = { readonly crossBook: boolean; readonly colorToken: string | null; readonly dimmed: boolean };
-type SupportEdgeData = { readonly dimmed: boolean };
+type CanvasEdgeData = {
+  readonly crossBook: boolean;
+  readonly colorToken: string | null;
+  readonly dimmed: boolean;
+  readonly hiddenByRelationFocus: boolean;
+  readonly relationFocused: boolean;
+};
+type SupportEdgeData = { readonly dimmed: boolean; readonly hiddenByRelationFocus: boolean };
 
 function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<CanvasEdgeData>>) {
   const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, borderRadius: 12 });
   const crossBook = data?.crossBook ?? false;
+  const zoom = useStore((state) => state.transform[2]);
   return (
     <BaseEdge
       path={path}
       style={{
-        stroke: crossBook || !data?.colorToken ? "var(--canvas-edge-neutral, #8a8a8a)" : `var(--${data.colorToken})`,
+        stroke: crossBook
+          ? "var(--canvas-edge-cross-book, #52665a)"
+          : data?.colorToken
+            ? `var(--${data.colorToken})`
+            : "var(--canvas-edge-neutral, #8a8a8a)",
+        strokeWidth: crossBook ? crossBookEdgeStrokeWidth(zoom, data?.relationFocused ?? false) : 1,
         strokeDasharray: crossBook ? "6 4" : undefined,
-        opacity: data?.dimmed ? 0.35 : 1,
+        opacity: data?.hiddenByRelationFocus ? 0 : data?.dimmed ? 0.35 : 1,
       }}
     />
   );
@@ -63,7 +78,7 @@ function SupportEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps
       style={{
         stroke: "var(--canvas-edge-support, #b3b3b3)",
         strokeDasharray: "2 3",
-        opacity: data?.dimmed ? 0.35 : 1,
+        opacity: data?.hiddenByRelationFocus ? 0 : data?.dimmed ? 0.35 : 1,
       }}
     />
   );
@@ -86,6 +101,49 @@ function bestHandleSides(from: CanvasModelPosition, to: CanvasModelPosition): { 
   }
   return dy >= 0 ? { source: "bottom-source", target: "top-target" } : { source: "top-source", target: "bottom-target" };
 }
+
+// React Flow's own default `.react-flow__handle` CSS size (@xyflow/react/dist/style.css), not
+// something this app controls — the constant static handle geometry below must match.
+const HANDLE_SIZE_PX = 6;
+
+/** Offset of a handle's top-left corner from the node's own top-left, in node-local CSS px. */
+function handleOffset(position: Position): CanvasModelPosition {
+  const half = HANDLE_SIZE_PX / 2;
+  switch (position) {
+    case Position.Top:
+      return { x: (CANVAS_NODE_SIZE_PX.width - HANDLE_SIZE_PX) / 2, y: -half };
+    case Position.Right:
+      return { x: CANVAS_NODE_SIZE_PX.width - half, y: (CANVAS_NODE_SIZE_PX.height - HANDLE_SIZE_PX) / 2 };
+    case Position.Bottom:
+      return { x: (CANVAS_NODE_SIZE_PX.width - HANDLE_SIZE_PX) / 2, y: CANVAS_NODE_SIZE_PX.height - half };
+    case Position.Left:
+      return { x: -half, y: (CANVAS_NODE_SIZE_PX.height - HANDLE_SIZE_PX) / 2 };
+  }
+}
+
+/**
+ * Every `canvasNode` is the exact same fixed 260×96 box (规格 §6.4「编译期布局」) with the exact
+ * same 8 handles (规格: CanvasNode.tsx's `HANDLE_SIDES`), so this geometry is invariant — computed
+ * once, reused by every node. Declaring it statically (rather than leaving `node.handles`
+ * undefined and waiting on React Flow to measure the real `<Handle>` DOM elements) is what
+ * actually keeps edge rendering independent of a real ResizeObserver/measurement pass: React
+ * Flow's `adoptUserNodes` clears `internals.handleBounds` and re-derives it from `node.handles`
+ * (or, failing that, waits on a fresh DOM measurement) *every time* it receives a new node object
+ * — which `rfNodes` below does on every focus change, since `focusResult` is one of its
+ * dependencies. Without static `handles`, that reset can race a real edge render and lose.
+ */
+const CANVAS_NODE_HANDLES: NonNullable<CanvasFlowNode["handles"]> = HANDLE_SIDES.flatMap(({ id, position }) => {
+  const { x, y } = handleOffset(position);
+  return (["source", "target"] as const).map((type) => ({
+    id: `${id}-${type}`,
+    type,
+    position,
+    x,
+    y,
+    width: HANDLE_SIZE_PX,
+    height: HANDLE_SIZE_PX,
+  }));
+});
 
 export type KnowledgeCanvasProps = {
   readonly preset: CanvasRuntimePreset;
@@ -158,12 +216,14 @@ function KnowledgeCanvasInner({
         id: entry.node.id,
         type: "canvasNode",
         position: entry.position,
-        // Sizes are always exactly the shared fixed box (never variable), so this is set
-        // directly on the node instead of waiting on a browser measurement pass — that also
-        // keeps `isNodeInitialized` (and therefore edge rendering) independent of a real
-        // ResizeObserver ever actually firing.
+        // Sizes and handle geometry are always exactly the shared fixed box (never variable), so
+        // both are set directly on the node instead of waiting on a browser measurement pass —
+        // that's what actually keeps `isNodeInitialized` (and therefore edge rendering)
+        // independent of a real ResizeObserver ever firing, on every render this object is
+        // recreated (see CANVAS_NODE_HANDLES' own comment for why that matters here).
         width: CANVAS_NODE_SIZE_PX.width,
         height: CANVAS_NODE_SIZE_PX.height,
+        handles: CANVAS_NODE_HANDLES,
         draggable: false,
         connectable: false,
         selectable: true,
@@ -207,18 +267,32 @@ function KnowledgeCanvasInner({
       const toPosition = positionByNodeId.get(edge.to);
       const handles = fromPosition && toPosition ? bestHandleSides(fromPosition, toPosition) : null;
       const fromBookKey = nodesById.get(edge.from)?.bookKey ?? null;
+      const dimmed = !focusResult.emphasizedEdgeIds.has(edge.id);
+      const relationFocused = focus.relation === "cross-book" && edge.crossBook;
+      const hiddenByRelationFocus =
+        focus.relation === "cross-book"
+          ? !edge.crossBook
+          : focus.relation === "internal"
+            ? edge.crossBook
+            : false;
       return {
         id: edge.id,
         source: edge.from,
         target: edge.to,
         ...(handles ? { sourceHandle: handles.source, targetHandle: handles.target } : {}),
         type: "canvasEdge",
+        // Ordinary edges sit between group containers and knowledge cards. A cross-book edge
+        // selected by the relation focus moves one layer higher so the later-painted node layer
+        // cannot hide the route the user is explicitly trying to inspect.
+        zIndex: relationFocused ? 2 : 1,
         focusable: false,
         selectable: false,
         data: {
           crossBook: edge.crossBook,
           colorToken: !edge.crossBook && fromBookKey ? (bookByKey.get(fromBookKey)?.colorToken ?? null) : null,
-          dimmed: !focusResult.emphasizedEdgeIds.has(edge.id),
+          dimmed,
+          hiddenByRelationFocus,
+          relationFocused,
         },
       };
     });
@@ -233,14 +307,15 @@ function KnowledgeCanvasInner({
         target: link.toSynthesisNodeId,
         ...(handles ? { sourceHandle: handles.source, targetHandle: handles.target } : {}),
         type: "supportLink",
+        zIndex: 1,
         focusable: false,
         selectable: false,
-        data: { dimmed: false },
+        data: { dimmed: false, hiddenByRelationFocus: focus.relation !== null },
       };
     });
 
     return [...knowledgeEdges, ...supportEdges];
-  }, [model, positionByNodeId, nodesById, bookByKey, focusResult]);
+  }, [model, positionByNodeId, nodesById, bookByKey, focusResult, focus.relation]);
 
   // Re-fits only when the preset itself changes; a focus-only change must not re-run fitView.
   // `model.fitNodeIds`/`model.fitPadding`/`reducedMotion` are intentionally read fresh from the
@@ -274,7 +349,11 @@ function KnowledgeCanvasInner({
     <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
       {preset.subject ? <p className="knowledge-canvas-subject">{preset.subject}</p> : null}
       <CanvasControls focus={focus} onChange={setFocus} books={canvasBooks} />
-      <div className="knowledge-canvas-flow" style={{ width: "100%", height: "32rem" }}>
+      <div
+        className="knowledge-canvas-flow"
+        data-relation-focus={focus.relation ?? "all"}
+        style={{ width: "100%", height: "32rem" }}
+      >
         <ReactFlow
           nodes={rfNodes}
           edges={rfEdges}
@@ -283,12 +362,16 @@ function KnowledgeCanvasInner({
           nodesDraggable={false}
           nodesConnectable={false}
           nodesFocusable={false}
+          elevateNodesOnSelect={false}
           elementsSelectable
           panOnScroll
           zoomOnScroll
           fitView={false}
           proOptions={{ hideAttribution: true }}
           aria-label={t("common:canvas.relationsHeading")}
+          // Surfaces React Flow's own internal error codes (e.g. an edge whose handle id failed
+          // to resolve) instead of failing silently.
+          onError={(code, message) => console.warn(`[KnowledgeCanvas] React Flow error ${code}: ${message}`)}
         />
       </div>
       <CanvasLegend books={canvasBooks} />

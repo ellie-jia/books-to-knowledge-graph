@@ -15,7 +15,7 @@ export type CanvasNodeData = {
 
 export type CanvasFlowNode = Node<CanvasNodeData, "canvasNode">;
 
-const HANDLE_SIDES = [
+export const HANDLE_SIDES = [
   { id: "top", position: Position.Top },
   { id: "right", position: Position.Right },
   { id: "bottom", position: Position.Bottom },

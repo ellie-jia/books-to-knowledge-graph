@@ -236,17 +236,20 @@ const PRESETS = [
   ["local-bridge", LOCAL_BRIDGE_PRESET],
 ] as const;
 
-function renderCanvas(preset: CanvasRuntimePreset, overrides: { reducedMotion?: boolean } = {}) {
+function renderCanvas(
+  preset: CanvasRuntimePreset,
+  overrides: { reducedMotion?: boolean; edges?: readonly KnowledgeEdge[] } = {},
+) {
   const onOpenNode = vi.fn();
+  const { edges = EDGES, ...canvasProps } = overrides;
   render(
     <KnowledgeCanvas
       preset={preset}
       nodes={NODES}
-      edges={EDGES}
+      edges={edges}
       books={BOOKS}
-     
       onOpenNode={onOpenNode}
-      {...overrides}
+      {...canvasProps}
     />,
   );
   return { onOpenNode };
@@ -405,5 +408,46 @@ describe("KnowledgeCanvas — focus controls", () => {
     // interaction quirk, not a real-browser one, and orthogonal to what this test verifies.
     fireEvent.click(otherBookNode);
     expect(onOpenNode).toHaveBeenCalledWith("n_b");
+  });
+
+  it("strengthens a cross-book edge when cross-book relation focus is active", async () => {
+    const user = userEvent.setup();
+    const withinBookEdge = edge("e_within", "n_a", "n_b", false);
+    renderCanvas({ ...FULL_GRAPH_PRESET, layoutEdgeIds: ["e_ab", "e_within"] }, { edges: [...EDGES, withinBookEdge] });
+    const edgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;
+    expect(edgePath.style.strokeWidth).toBe("1.5");
+
+    await user.click(screen.getByRole("radio", { name: "跨书关联" }));
+
+    expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "cross-book");
+    const focusedEdgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;
+    expect(focusedEdgePath.style.strokeWidth).toBe("2");
+    expect(focusedEdgePath.style.stroke).toBe("var(--canvas-edge-cross-book, #52665a)");
+    expect(focusedEdgePath.closest("svg")?.style.zIndex).toBe("2");
+    expect((document.querySelector('[data-testid="rf__edge-e_within"] path') as SVGPathElement).style.opacity).toBe("0");
+
+    const endpoint = document.querySelector('[data-id="n_a"] button') as HTMLElement;
+    fireEvent.click(endpoint);
+
+    expect(document.querySelector('[data-id="n_a"]')).toHaveStyle({ zIndex: "1" });
+    expect(document.querySelector('[data-testid="rf__edge-e_ab"]')?.closest("svg")).toHaveStyle({ zIndex: "2" });
+  });
+
+  it("elevates only matching internal relations and hides support links during relation focus", async () => {
+    const user = userEvent.setup();
+    const withinBookEdge = edge("e_within", "n_a", "n_b", false);
+    renderCanvas(
+      { ...COMMON_QUESTION_PRESET, layoutEdgeIds: ["e_ab", "e_within"] },
+      { edges: [...EDGES, withinBookEdge] },
+    );
+
+    await user.click(screen.getByRole("radio", { name: "书内关系" }));
+
+    expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "internal");
+    expect((document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement).style.opacity).toBe("0");
+    expect((document.querySelector('[data-testid="rf__edge-e_within"] path') as SVGPathElement).style.opacity).toBe("1");
+    for (const supportEdge of document.querySelectorAll('[data-testid^="rf__edge-support-"] .react-flow__edge-path')) {
+      expect((supportEdge as SVGPathElement).style.opacity).toBe("0");
+    }
   });
 });

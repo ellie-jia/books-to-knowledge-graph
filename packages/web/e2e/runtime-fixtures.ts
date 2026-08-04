@@ -46,6 +46,7 @@ export const BOOK = {
   key: BOOK_KEY,
   displayIndex: 1,
   title: "E2E 示例书",
+  fullTitle: "E2E 示例书完整书名",
   author: "Fixture Author",
   language: "zh-CN",
   focusSummary: "布局回归用的最小示例书。",
@@ -235,6 +236,7 @@ function e2Book(key: string, displayIndex: number, title: string, nodeIds: reado
     key,
     displayIndex,
     title,
+    fullTitle: `${title}完整书名`,
     author: "Fixture Author",
     language: "zh-CN",
     focusSummary: `${title} 的重点摘要。`,
@@ -243,7 +245,7 @@ function e2Book(key: string, displayIndex: number, title: string, nodeIds: reado
     outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
     themes: [],
     nodeIds,
-    internalEdgeIds: [],
+    internalEdgeIds: key === E2_BOOK_A ? ["e_4"] : [],
     canvas: {
       layout: "containers" as const,
       groups: [
@@ -269,12 +271,13 @@ export const E2_NODES = [
   { id: "n_syn", type: "claim" as const, title: "两本书共同强调的原则", summary: "综合概要。", bookKey: null, sourceKeys: [], provenance: "ai_synthesis" as const, titleSource: "curated_label" as const, supportedBy: ["n_a1", "n_b1"] },
 ];
 
-// 三条边全部横跨 E2_BOOK_A/E2_BOOK_B 的真实节点，对应规格「三条跨书关系」的字面要求——
-// crossBook 边必须真的连接两本不同书的节点,不能只是把 crossBook 标成 true。
+// 三条跨书边全部连接 E2_BOOK_A/E2_BOOK_B 的真实节点；另有一条书内边用于验证关系聚焦
+// 会在父级绘制层提升后隐藏不匹配的关系，不会把无关线一起盖到卡片上。
 export const E2_EDGES = [
   { id: "e_1", from: "n_a1", to: "n_b1", type: "supports" as const, explanation: "两本书在识别僵局上互相印证。", evidenceSourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`], provenance: "agent_curated" as const, crossBook: true },
   { id: "e_2", from: "n_a2", to: "n_b1", type: "complementary_combination" as const, explanation: "策略和利益视角互补。", evidenceSourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`], provenance: "agent_curated" as const, crossBook: true },
   { id: "e_3", from: "n_a1", to: "n_b2", type: "different_levels" as const, explanation: "诊断僵局与扩大蛋糕处于不同层级。", evidenceSourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`], provenance: "agent_curated" as const, crossBook: true },
+  { id: "e_4", from: "n_a1", to: "n_a2", type: "followed_by" as const, explanation: "书内策略顺序。", evidenceSourceKeys: [`${E2_BOOK_A}/s1`], provenance: "agent_curated" as const, crossBook: false },
 ];
 
 export const E2_SOURCES = [
@@ -304,7 +307,7 @@ function e2Preset(key: string, kind: "full-graph" | "common-question" | "layered
     groups: e2PresetGroups(),
     focusNodeIds: [],
     highlightEdgeIds: ["e_1"],
-    layoutEdgeIds: ["e_1", "e_2", "e_3"],
+    layoutEdgeIds: ["e_1", "e_2", "e_3", "e_4"],
     supportLinks: [{ fromNodeId: "n_a1", toSynthesisNodeId: "n_syn" }, { fromNodeId: "n_b1", toSynthesisNodeId: "n_syn" }],
     positions: { n_a1: { x: 0, y: 0 }, n_a2: { x: 0, y: 200 }, n_b1: { x: 400, y: 0 }, n_b2: { x: 400, y: 200 }, n_syn: { x: 200, y: 300 } },
     fitNodeIds: ["n_a1", "n_a2", "n_b1", "n_b2", "n_syn"],

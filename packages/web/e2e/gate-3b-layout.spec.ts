@@ -57,6 +57,66 @@ for (const viewport of VIEWPORTS) {
       await assertAtLeastTouchTarget(page, ".overlay-close");
     });
 
+    if (isDesktopViewport) {
+      test("relation focus raises the parent edge layer and shows only the selected relation bucket", async ({ page }) => {
+        await registerE2RuntimeFixtures(page);
+        await page.goto(CANVAS_PATH);
+        await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
+
+        const layerOrder = async () =>
+          page.evaluate(() => ({
+            edges: getComputedStyle(document.querySelector(".react-flow__edges")!).zIndex,
+            nodes: getComputedStyle(document.querySelector(".react-flow__nodes")!).zIndex,
+          }));
+        const renderedEdgeCount = page.locator(".react-flow__edge");
+
+        await expect.poll(layerOrder).toEqual({ edges: "1", nodes: "2" });
+        await expect(renderedEdgeCount).toHaveCount(6);
+
+        await page.getByRole("radio", { name: /跨书关联|Cross-book relations/ }).click();
+        await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
+        await expect(renderedEdgeCount).toHaveCount(6);
+        const crossBookPath = page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path');
+        await expect(crossBookPath).toHaveCSS("opacity", "1");
+        await expect(crossBookPath).toHaveAttribute("d", /\S/);
+        await expect
+          .poll(() =>
+            crossBookPath.evaluate((path) => {
+              const svg = path.closest("svg");
+              const flow = path.closest(".react-flow");
+              if (!svg || !flow) return null;
+
+              const svgStyle = getComputedStyle(svg);
+              const pathBox = path.getBoundingClientRect();
+              const flowBox = flow.getBoundingClientRect();
+              return {
+                svgWidth: Number.parseFloat(svgStyle.width),
+                svgMaxWidth: svgStyle.maxWidth,
+                intersectsCanvas:
+                  pathBox.right > flowBox.left &&
+                  pathBox.left < flowBox.right &&
+                  pathBox.bottom > flowBox.top &&
+                  pathBox.top < flowBox.bottom,
+              };
+            }),
+          )
+          .toEqual({ svgWidth: expect.any(Number), svgMaxWidth: "none", intersectsCanvas: true });
+        const svgWidth = await crossBookPath.evaluate((path) =>
+          Number.parseFloat(getComputedStyle(path.closest("svg")!).width),
+        );
+        expect(svgWidth).toBeGreaterThan(0);
+        await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
+        await expect(page.locator('[data-testid^="rf__edge-support-"] .react-flow__edge-path').first()).toHaveCSS("opacity", "0");
+
+        await page.getByRole("radio", { name: /书内关系|Within-book relations/ }).click();
+        await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
+        await expect(renderedEdgeCount).toHaveCount(6);
+        await expect(page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
+        await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveCSS("opacity", "1");
+        await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveAttribute("d", /\S/);
+      });
+    }
+
     test("MethodChain view: no horizontal overflow, and branch disclosure meets 44x44", async ({ page }) => {
       await registerE2RuntimeFixtures(page);
       await page.goto(METHOD_CHAIN_PATH);

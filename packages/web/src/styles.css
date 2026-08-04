@@ -18,6 +18,7 @@
   --green-mid: #78cd87;
   --green-soft: #a8dcb0;
   --green-line: #ddeedf;
+  --canvas-edge-cross-book: #52665a;
 
   /* AI 综合节点（不归属单书） */
   --synthesis-border: #8a908c;
@@ -881,6 +882,28 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--canvas);
+}
+
+/* React Flow keeps edges and nodes in separate sibling layers. Their child z-index values cannot
+   reliably cross that parent-layer boundary, so the canvas owns the layer order explicitly. */
+.knowledge-canvas-flow .react-flow__edges {
+  z-index: 1;
+}
+
+/* The global responsive `svg { max-width: 100% }` rule collapses React Flow's absolutely
+   positioned edge SVGs because their `.react-flow__edges` parent is intentionally zero-sized.
+   Restore React Flow's own overflow-visible sizing contract so relation paths can paint. */
+.knowledge-canvas-flow .react-flow__edges svg {
+  max-width: none;
+}
+
+.knowledge-canvas-flow .react-flow__nodes {
+  z-index: 2;
+}
+
+.knowledge-canvas-flow[data-relation-focus="cross-book"] .react-flow__edges,
+.knowledge-canvas-flow[data-relation-focus="internal"] .react-flow__edges {
+  z-index: 3;
 }
 
 .canvas-node {

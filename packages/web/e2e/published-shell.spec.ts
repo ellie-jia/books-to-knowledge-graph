@@ -73,3 +73,47 @@ test("a local source chapter opens through the real /local-sources static mount"
   const localSourceLoaded = [...statuses.keys()].some((url) => url.includes("/local-sources/"));
   expect(localSourceLoaded, "expected at least one request under /local-sources/").toBe(true);
 });
+
+test("formal cross-book focus paints the real relationship layer above nodes", async ({ page }) => {
+  await page.goto(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
+  await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
+  await page.getByRole("radio", { name: /跨书关联|Cross-book relations/ }).click();
+
+  const layerOrder = await page.evaluate(() => ({
+    edges: getComputedStyle(document.querySelector(".react-flow__edges")!).zIndex,
+    nodes: getComputedStyle(document.querySelector(".react-flow__nodes")!).zIndex,
+  }));
+  expect(layerOrder).toEqual({ edges: "3", nodes: "2" });
+
+  const targetPath = page.locator('[data-testid="rf__edge-e_0e54d2"] .react-flow__edge-path');
+  await expect(targetPath).toHaveCSS("opacity", "1");
+  await expect(targetPath).not.toHaveCSS("stroke-dasharray", "none");
+  const pathBox = await targetPath.boundingBox();
+  expect(pathBox?.width).toBeGreaterThan(0);
+  expect(pathBox?.height).toBeGreaterThan(0);
+
+  // React Flow deliberately renders each edge inside an absolutely positioned, zero-sized
+  // parent layer. A generic `svg { max-width: 100% }` rule therefore collapses the child SVG
+  // to zero width even though the edge path remains in the DOM with valid geometry.
+  const paintContract = await targetPath.evaluate((path) => {
+    const svg = path.closest("svg");
+    const flow = path.closest(".react-flow");
+    if (!svg || !flow) return null;
+
+    const svgStyle = getComputedStyle(svg);
+    const renderedPath = path.getBoundingClientRect();
+    const canvas = flow.getBoundingClientRect();
+    return {
+      svgWidth: Number.parseFloat(svgStyle.width),
+      svgMaxWidth: svgStyle.maxWidth,
+      intersectsCanvas:
+        renderedPath.right > canvas.left &&
+        renderedPath.left < canvas.right &&
+        renderedPath.bottom > canvas.top &&
+        renderedPath.top < canvas.bottom,
+    };
+  });
+  expect(paintContract?.svgWidth).toBeGreaterThan(0);
+  expect(paintContract?.svgMaxWidth).toBe("none");
+  expect(paintContract?.intersectsCanvas).toBe(true);
+});
