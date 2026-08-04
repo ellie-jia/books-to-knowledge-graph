@@ -7,7 +7,6 @@ P0-B 落地 `analyze`；`resolve` 在 P0-D1 落地；`build` / `update` 仍在 P
 from __future__ import annotations
 
 import argparse
-import glob
 import re
 import sys
 import time
@@ -20,6 +19,7 @@ from books_to_kg.curation.book_package import BookPackageReadError
 from books_to_kg.curation.commands import LockInternalError, run_lock_internal
 from books_to_kg.curation.source_hints import SourceHintError
 from books_to_kg.eligibility import EligibilityVerdict, evaluate_eligibility
+from books_to_kg.input_scanner import scan_inputs
 from books_to_kg.package_writer import (
     anchors_payload,
     chapters_payload,
@@ -27,7 +27,7 @@ from books_to_kg.package_writer import (
     write_book_package,
 )
 from books_to_kg.pipeline import file_sha256, parse_epub, with_verdict
-from books_to_kg.report import build_report, write_report
+from books_to_kg.report import build_report, build_scan_report, write_report, write_scan_report
 from books_to_kg.resolve_local import (
     LocalSourceError,
     LocalSourceStatus,
@@ -63,6 +63,14 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("inputs", nargs="+", help="目录、文件或 glob")
     analyze.add_argument("--out", default="compiled", help="Book Package 输出根目录")
     analyze.add_argument("--book-key", help="指定 bookKey；只在单文件输入时可用")
+    analyze.add_argument(
+        "--workspace",
+        help=(
+            "工作区绝对路径；省略时按旧行为从 --out 的父目录派生（--out 必须命名为 compiled）。"
+            "提供后，相对 inputs 以它为基准解析，--out 可以指向候选根（如 "
+            ".work/collections/<runId>/compiled），但仍必须落在该 workspace 内部。"
+        ),
+    )
 
     build = sub.add_parser("build", help="完整生成 Collection")
     build.add_argument("inputs", nargs="+", help="目录、文件或 glob")
@@ -141,25 +149,38 @@ CORE_PACKAGE_FILES = (
 )
 
 
-def _resolve_inputs(patterns: list[str]) -> list[Path]:
-    found: list[Path] = []
-    for pattern in patterns:
-        path = Path(pattern)
-        if path.is_dir():
-            found.extend(sorted(path.rglob("*.epub")))
-        elif path.exists():
-            found.append(path)
-        else:
-            # Path.glob() 不支持绝对模式；glob.glob() 同时覆盖绝对/相对模式，
-            # 也允许 fish 用户用引号传入未被 shell 预展开的 glob。
-            found.extend(Path(match) for match in sorted(glob.glob(pattern, recursive=True)))
+def _resolve_analyze_roots(args: argparse.Namespace) -> tuple[Path, Path]:
+    """算出 `(workspace_root, out_root)`，两者都已解析为绝对路径。
 
-    # 按解析后的绝对路径去重：同一文件可能被目录与显式路径同时命中
-    unique: dict[Path, Path] = {}
-    for path in found:
-        if path.suffix.lower() == ".epub":
-            unique.setdefault(path.resolve(), path)
-    return [unique[key] for key in sorted(unique)]
+    省略 `--workspace` 时是旧行为：写锁固定挂在工作区的 `.work/locks/books/`，工作区
+    从 `--out` 的父目录派生——这条派生规则是 analyze 与 lock-book 共用同一把锁的前提，
+    一旦调用者传入一个目录名不叫 compiled 的 `--out`，派生出的工作区就会跟 TypeScript
+    那边 `--workspace` 实际指向的目录对不上，两个进程各自算出不同的锁路径，逐书排他锁
+    形同虚设。因此这个分支强制要求 `--out` 必须恰好是 `<workspace>/compiled`。
+
+    显式提供 `--workspace` 时，它才是权威锁工作区，`--out` 只需要安全落在其内部——
+    workflow 可以把候选 Book Package 写到 `.work/collections/<runId>/compiled`，同时仍与
+    最终发布共用同一把 workspace kernel lock。
+    """
+    if args.workspace is not None:
+        workspace_arg = Path(args.workspace)
+        if not workspace_arg.is_absolute():
+            raise SystemExit(f"--workspace 必须是绝对路径，当前是 {workspace_arg}")
+        workspace_root = workspace_arg.resolve()
+        out_root = Path(args.out)
+        out_root = out_root if out_root.is_absolute() else workspace_root / out_root
+        out_root = out_root.resolve()
+        if not out_root.is_relative_to(workspace_root):
+            raise SystemExit(f"--out 必须位于 --workspace 内部：{out_root}")
+        return workspace_root, out_root
+
+    out_root = Path(args.out)
+    if out_root.resolve().name != "compiled":
+        raise SystemExit(
+            f"--out 必须指向 <workspace>/compiled（目录名固定为 compiled），"
+            f"当前是 {out_root.resolve()}"
+        )
+    return out_root.resolve().parent, out_root.resolve()
 
 
 def _safe_package_dir(out_root: Path, book_key: str) -> Path:
@@ -185,26 +206,23 @@ def _core_snapshot(result) -> dict[str, str]:
 
 
 def _analyze(args: argparse.Namespace) -> int:
-    sources = _resolve_inputs(args.inputs)
+    workspace_root, out_root = _resolve_analyze_roots(args)
+
+    # 省略 --workspace 时保留历史行为：相对 inputs 仍按调用进程的 cwd 解析（例如
+    # `uv run --directory parser` 会把 cwd 切到 parser/），只有报告坐标系统一到
+    # workspace_root。显式提供 --workspace 时两者相同，输入解析变成 cwd 无关。
+    expression_base = None if args.workspace is not None else Path.cwd()
+    scan = scan_inputs(args.inputs, workspace=workspace_root, expression_base=expression_base)
+    sources = [
+        workspace_root / entry.relative_path
+        for entry in scan.files
+        if entry.status == "eligible_candidate"
+    ]
     if not sources:
         raise SystemExit("没有找到任何 .epub 输入。V1 只支持 EPUB。")
     if args.book_key is not None and len(sources) > 1:
         raise SystemExit("--book-key 只能用于单个输入文件。")
 
-    out_root = Path(args.out)
-    # 写锁固定挂在工作区的 `.work/locks/books/`；命令本身不单独接收 `--workspace`，
-    # 而是把 `--out` 的父目录当成工作区根目录——这条派生规则是 analyze 与
-    # lock-book 共用同一把锁的前提，一旦调用者传入一个目录名不叫 compiled 的
-    # `--out`，派生出的工作区就会跟 TypeScript 那边 `--workspace` 实际指向的目录
-    # 对不上，两个进程各自算出不同的锁路径，逐书排他锁形同虚设。因此这里强制要求
-    # `--out` 必须恰好是 `<workspace>/compiled`：目录名固定为 compiled，不接受
-    # 任意自定义输出目录。
-    if out_root.resolve().name != "compiled":
-        raise SystemExit(
-            f"--out 必须指向 <workspace>/compiled（目录名固定为 compiled），"
-            f"当前是 {out_root.resolve()}"
-        )
-    workspace_root = out_root.resolve().parent
     exit_code = 0
     assigned: dict[str, Path] = {}
     prepared: list[tuple[Path, str, Path]] = []
@@ -229,6 +247,17 @@ def _analyze(args: argparse.Namespace) -> int:
         assigned[book_key] = source
         package_dir = _safe_package_dir(out_root, book_key)
         prepared.append((source, book_key, package_dir))
+
+    # 只有整批 key 推导和冲突检查全部通过才落盘：批次预检失败时 out_root 必须
+    # 保持不存在，不能留下第一本书的部分产物或一份汇总报告误导下游。
+    write_scan_report(out_root, build_scan_report(scan))
+    if scan.files and any(entry.status == "unsupported_format" for entry in scan.files):
+        print(
+            "发现不支持的格式（只报告，不阻断已合格书籍）："
+            + ", ".join(
+                entry.relative_path for entry in scan.files if entry.status == "unsupported_format"
+            )
+        )
 
     for source, book_key, package_dir in prepared:
         started = time.perf_counter()

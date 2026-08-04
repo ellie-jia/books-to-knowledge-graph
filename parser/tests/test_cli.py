@@ -1,11 +1,16 @@
 import json
 import re
+import shutil
 import sys
+from pathlib import Path
 
 import pytest
 
 from books_to_kg.cli import NotImplementedInPhase, build_parser, derive_book_key, main
 from tests.fixtures.epub_builder import FixtureDoc, NavPoint, build_epub
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PARSER_DIR = REPO_ROOT / "parser"
 
 
 def test_parser_exposes_core_commands():
@@ -203,6 +208,81 @@ def test_rejects_an_out_directory_not_named_compiled(tmp_path):
     with pytest.raises(SystemExit, match="compiled"):
         main(["analyze", str(source), "--out", str(out), "--book-key", "sample"])
     assert not out.exists()
+
+
+def test_analyze_writes_a_source_scan_report_alongside_the_book_package(tmp_path):
+    ready = _ready_book(tmp_path)
+    (tmp_path / "later.pdf").write_bytes(b"%PDF-1.4 placeholder")
+    out = tmp_path / "compiled"
+    main(["analyze", str(tmp_path), "--out", str(out)])
+    report = json.loads((out / "source-scan-report.json").read_text(encoding="utf-8"))
+    statuses = {entry["relativePath"]: entry["status"] for entry in report["files"]}
+    assert statuses[ready.name] == "eligible_candidate"
+    assert statuses["later.pdf"] == "unsupported_format"
+    assert report["eligibleCandidateCount"] == 1
+    assert report["unsupportedFormatCount"] == 1
+
+
+def test_analyze_requires_an_absolute_workspace_when_provided(tmp_path):
+    source = _ready_book(tmp_path)
+    out = tmp_path / "compiled"
+    with pytest.raises(SystemExit, match="绝对路径"):
+        main(["analyze", str(source), "--out", str(out), "--workspace", "relative/workspace"])
+
+
+def test_analyze_workspace_allows_an_out_root_outside_compiled(tmp_path):
+    """workflow 候选根形如 .work/collections/<runId>/compiled，不再要求 --out 恰好命名为 compiled。"""
+    source = _ready_book(tmp_path)
+    candidate_out = tmp_path / ".work" / "collections" / "run_test" / "compiled"
+    assert main(["analyze", str(source), "--out", str(candidate_out), "--workspace", str(tmp_path)]) == 0
+    assert (candidate_out / "books" / source.stem / "manifest.json").is_file()
+
+
+def test_analyze_rejects_an_out_root_outside_the_explicit_workspace(tmp_path):
+    source = _ready_book(tmp_path)
+    outside_workspace = tmp_path / "workspace"
+    outside_workspace.mkdir()
+    escaping_out = tmp_path / "elsewhere" / "compiled"
+    with pytest.raises(SystemExit, match="workspace"):
+        main(
+            [
+                "analyze",
+                str(source),
+                "--out",
+                str(escaping_out),
+                "--workspace",
+                str(outside_workspace),
+            ]
+        )
+    assert not escaping_out.exists()
+
+
+def test_analyze_with_explicit_workspace_resolves_relative_inputs_against_it_not_cwd(
+    tmp_path, monkeypatch
+):
+    """三种不同 cwd 下，同一 --workspace 必须解析出相同的候选文件与产物。"""
+    (tmp_path / "data" / "books").mkdir(parents=True)
+    _ready_book(tmp_path / "data" / "books", "advantage.epub")
+    out = tmp_path / "compiled"
+
+    for cwd in (REPO_ROOT, PARSER_DIR, tmp_path.parent):
+        if out.exists():
+            shutil.rmtree(out)
+        monkeypatch.chdir(cwd)
+        exit_code = main(
+            [
+                "analyze",
+                "data/books",
+                "--out",
+                str(out),
+                "--workspace",
+                str(tmp_path),
+            ]
+        )
+        assert exit_code == 0, f"failed from cwd={cwd}"
+        report = json.loads((out / "source-scan-report.json").read_text(encoding="utf-8"))
+        assert [f["relativePath"] for f in report["files"]] == ["data/books/advantage.epub"]
+        assert (out / "books" / "advantage" / "manifest.json").is_file()
 
 
 def test_build_and_update_still_raise(tmp_path):

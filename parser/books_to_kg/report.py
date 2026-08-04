@@ -1,6 +1,7 @@
-"""parse-report.json。
+"""parse-report.json 与 source-scan-report.json。
 
-这是**唯一**允许写入生成时间、机器路径和耗时的产物；三个核心文件必须保持逐字节确定。
+这两份报告是**唯一**允许写入生成时间的产物；核心的三个 Book Package 文件与
+输入扫描的文件记录本身必须保持逐字节确定，不受报告生成时间影响。
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from pathlib import Path
 
 from books_to_kg.canonical import dumps_file
 from books_to_kg.eligibility import EligibilityVerdict
+from books_to_kg.input_scanner import ScanReport
 from books_to_kg.pipeline import ParseResult
 
 
@@ -70,3 +72,30 @@ def build_report(
 def write_report(out_dir: Path, report: dict) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "parse-report.json").write_text(dumps_file(report), encoding="utf-8")
+
+
+def build_scan_report(scan: ScanReport) -> dict:
+    """一次 `analyze` 调用的输入扫描汇总：每个已识别文件的稳定记录，含 unsupported_format。"""
+    files = [
+        {
+            "relativePath": entry.relative_path,
+            "status": entry.status,
+            "extension": entry.extension,
+            "sizeBytes": entry.size,
+            "sha256": entry.sha256,
+        }
+        for entry in scan.files
+    ]
+    return {
+        "schemaVersion": 1,
+        "sourceInputs": list(scan.source_inputs),
+        "files": files,
+        "eligibleCandidateCount": sum(1 for f in scan.files if f.status == "eligible_candidate"),
+        "unsupportedFormatCount": sum(1 for f in scan.files if f.status == "unsupported_format"),
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def write_scan_report(out_dir: Path, report: dict) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "source-scan-report.json").write_text(dumps_file(report), encoding="utf-8")

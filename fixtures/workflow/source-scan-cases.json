@@ -1,0 +1,92 @@
+{
+  "$comment": "Shared cross-language golden fixture for source-input scanning (P0-F Task 3/4). Each case describes a tiny synthetic workspace tree, the input expressions to scan, and the sorted, workspace-relative expandedPaths a compliant scanner must produce. Contains no real book content — files are created with placeholder bytes. Both parser/tests/test_input_scanner.py (Python) and packages/compiler/src/publication/source-snapshot.test.ts (TypeScript) read this file and must agree on expandedPaths for every case, so the exclusion/extension/sort rules never drift between the two languages.",
+  "excludedTopLevelDirs": ["compiled", "curation", "dist", ".work"],
+  "knownExtensions": [
+    ".pdf", ".epub", ".docx", ".html", ".htm", ".md", ".markdown", ".txt", ".rst", ".adoc",
+    ".rtf", ".mobi", ".azw", ".azw3"
+  ],
+  "eligibleExtensions": [".epub"],
+  "cases": [
+    {
+      "name": "single_file",
+      "files": ["data/books/优势谈判.epub"],
+      "expressions": ["data/books/优势谈判.epub"],
+      "expandedPaths": ["data/books/优势谈判.epub"]
+    },
+    {
+      "name": "multiple_files_order_independent",
+      "files": ["data/books/b.epub", "data/books/a.epub"],
+      "expressions": ["data/books/b.epub", "data/books/a.epub"],
+      "expandedPaths": ["data/books/a.epub", "data/books/b.epub"]
+    },
+    {
+      "name": "recursive_directory_mixed_formats",
+      "files": [
+        "data/books/a.epub",
+        "data/books/sub/b.epub",
+        "data/books/sub/deep/c.epub",
+        "data/books/notes.pdf",
+        "data/books/cover.jpg"
+      ],
+      "expressions": ["data/books"],
+      "expandedPaths": [
+        "data/books/a.epub",
+        "data/books/notes.pdf",
+        "data/books/sub/b.epub",
+        "data/books/sub/deep/c.epub"
+      ]
+    },
+    {
+      "name": "quoted_glob",
+      "files": ["data/books/a.epub", "data/books/b.epub", "data/books/notes.txt"],
+      "expressions": ["data/books/*.epub"],
+      "expandedPaths": ["data/books/a.epub", "data/books/b.epub"]
+    },
+    {
+      "name": "duplicate_paths_via_directory_and_explicit_file",
+      "files": ["data/books/a.epub", "data/books/b.epub"],
+      "expressions": ["data/books", "data/books/a.epub"],
+      "expandedPaths": ["data/books/a.epub", "data/books/b.epub"]
+    },
+    {
+      "name": "hidden_directories_excluded",
+      "files": [
+        "data/books/a.epub",
+        ".git/objects/aa/b.epub",
+        ".hidden/c.epub",
+        "data/.trash/d.epub"
+      ],
+      "expressions": ["."],
+      "expandedPaths": ["data/books/a.epub"]
+    },
+    {
+      "name": "generated_roots_excluded",
+      "files": [
+        "data/books/a.epub",
+        "compiled/books/advantage/source.epub",
+        "curation/books/advantage/source.epub",
+        "dist/skills/x/source.epub",
+        ".work/collections/run_x/compiled/books/y/source.epub"
+      ],
+      "expressions": ["."],
+      "expandedPaths": ["data/books/a.epub"]
+    },
+    {
+      "name": "skill_roots_excluded",
+      "files": [
+        "data/books/a.epub",
+        ".agents/skills/negotiation-strategy/source.epub",
+        ".claude/skills/negotiation-strategy/source.epub",
+        ".github/skills/negotiation-strategy/source.epub"
+      ],
+      "expressions": ["."],
+      "expandedPaths": ["data/books/a.epub"]
+    },
+    {
+      "name": "case_insensitive_extensions",
+      "files": ["data/books/UPPER.EPUB", "data/books/Mixed.EpUb"],
+      "expressions": ["data/books"],
+      "expandedPaths": ["data/books/Mixed.EpUb", "data/books/UPPER.EPUB"]
+    }
+  ]
+}
