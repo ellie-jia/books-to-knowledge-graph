@@ -6,6 +6,7 @@ import {
   semanticKeySchema,
   type SkillConflictChoiceKind,
   type SkillConflictKind,
+  type SkillConflictRequest,
 } from "@bkg/schema";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { resolveSkillDestination, type ValidatedTarget } from "../skill/manifest.js";
@@ -106,6 +107,20 @@ export async function assessSkillConflict(
     return { kind: "unowned_legacy", skillOutputPath: target.relativePath, owner: null };
   }
   return { kind: "no_conflict", skillOutputPath: target.relativePath };
+}
+
+/**
+ * Projects an assessment onto the shape persisted on `awaiting_skill_conflict_choice` runs
+ * (`workflowRunSchema`'s `skillConflictRequestSchema`) — `null` for `no_conflict`, since that
+ * status is never reached for a run carrying a conflict request at all.
+ */
+export function toSkillConflictRequest(assessment: SkillConflictAssessment): SkillConflictRequest | null {
+  if (assessment.kind === "no_conflict") return null;
+  return {
+    conflictKind: assessment.kind,
+    skillOutputPath: assessment.skillOutputPath,
+    ownerCollectionId: assessment.owner?.collectionId ?? null,
+  };
 }
 
 /** product-spec.md §8.1: each conflict kind allows exactly this set of choices, never more. */

@@ -10,6 +10,7 @@ import {
   assertValidSkillConflictChoice,
   assessSkillConflict,
   buildSkillOwnerIndex,
+  toSkillConflictRequest,
   validateSkillRename,
 } from "./skill-conflict.js";
 
@@ -152,6 +153,27 @@ describe("validateSkillRename", () => {
     await expect(
       validateSkillRename(root, "legacy-thing", ".agents/skills/legacy-thing", index),
     ).rejects.toThrow(SkillConflictError);
+  });
+});
+
+describe("toSkillConflictRequest", () => {
+  it("returns null for no_conflict — that status is never persisted with a conflict request", () => {
+    expect(toSkillConflictRequest({ kind: "no_conflict", skillOutputPath: ".agents/skills/brand-new" })).toBeNull();
+  });
+
+  it("projects unowned_legacy with ownerCollectionId: null", () => {
+    expect(
+      toSkillConflictRequest({ kind: "unowned_legacy", skillOutputPath: ".agents/skills/legacy-thing", owner: null }),
+    ).toEqual({ conflictKind: "unowned_legacy", skillOutputPath: ".agents/skills/legacy-thing", ownerCollectionId: null });
+  });
+
+  it("projects same_owner/cross_owner with the owner's collectionId", () => {
+    const owner = { collectionId: COLLECTION_ID, routeKey: ROUTE_KEY };
+    expect(toSkillConflictRequest({ kind: "cross_owner", skillOutputPath: ".agents/skills/curation-test", owner })).toEqual({
+      conflictKind: "cross_owner",
+      skillOutputPath: ".agents/skills/curation-test",
+      ownerCollectionId: COLLECTION_ID,
+    });
   });
 });
 

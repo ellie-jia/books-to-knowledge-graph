@@ -5,11 +5,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { WorkflowInputSnapshot } from "@bkg/schema";
 import { TEST_PARSER_FINGERPRINT, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
 import {
+  DEFAULT_GENERATION_CONFIG,
   GenerationRequestError,
   assertDecisionMatchesRequest,
   buildGenerationRequest,
   computeGenerationRequestHash,
   summarizeCandidateBook,
+  summarizeCandidateBooks,
   type CandidateBookSummary,
   type GenerationRequestInput,
 } from "./generation-request.js";
@@ -67,6 +69,31 @@ describe("summarizeCandidateBook", () => {
     await writeFormalWorkspace(root, { bookATraceability: "degraded" });
     const summary = await summarizeCandidateBook(join(root, "compiled/books/book-a"));
     expect(summary.traceabilityStatus).toBe("degraded");
+  });
+});
+
+describe("summarizeCandidateBooks", () => {
+  it("summarizes multiple candidate Book Packages in the given order", async () => {
+    const root = await freshWorkspace();
+    const summaries = await summarizeCandidateBooks([
+      join(root, "compiled/books/book-a"),
+      join(root, "compiled/books/book-b"),
+    ]);
+    expect(summaries.map((summary) => summary.bookKey)).toEqual(["book-a", "book-b"]);
+  });
+
+  it("matches calling summarizeCandidateBook individually", async () => {
+    const root = await freshWorkspace();
+    const bookA = await summarizeCandidateBook(join(root, "compiled/books/book-a"));
+    const bookB = await summarizeCandidateBook(join(root, "compiled/books/book-b"));
+    const batch = await summarizeCandidateBooks([join(root, "compiled/books/book-a"), join(root, "compiled/books/book-b")]);
+    expect(batch).toEqual([bookA, bookB]);
+  });
+});
+
+describe("DEFAULT_GENERATION_CONFIG", () => {
+  it("defaults to synthesis purpose and study depth per product-spec.md §8.1", () => {
+    expect(DEFAULT_GENERATION_CONFIG).toEqual({ purpose: "synthesis", depth: "study" });
   });
 });
 

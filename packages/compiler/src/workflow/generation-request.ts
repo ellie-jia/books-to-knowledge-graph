@@ -46,6 +46,16 @@ export type GenerationDefaultConfig = {
   readonly depth: "reference" | "study";
 };
 
+/** product-spec.md §8.1 "生成确认": synthesis purpose, `study` depth, unless the Agent overrides. */
+export const DEFAULT_GENERATION_CONFIG: GenerationDefaultConfig = { purpose: "synthesis", depth: "study" };
+
+/** Batch form of `summarizeCandidateBook`, in the given order — build-coordinator.ts always has more than one candidate book to summarize at once. */
+export async function summarizeCandidateBooks(
+  candidatePackageDirs: readonly string[],
+): Promise<readonly CandidateBookSummary[]> {
+  return Promise.all(candidatePackageDirs.map((dir) => summarizeCandidateBook(dir)));
+}
+
 export type GenerationRequestInput = {
   readonly candidateBooks: readonly CandidateBookSummary[];
   readonly anchorResolverFingerprint: string;
