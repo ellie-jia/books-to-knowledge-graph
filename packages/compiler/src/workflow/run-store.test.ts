@@ -109,6 +109,7 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
     bookKeyAssignment: null,
     removalDecision: null,
     skillConflictChoice: null,
+    precommitIntent: null,
     generationDecision: {
       bookKeys: ["advantage", "harvard"],
       collectionName: "谈判策略 🤝",

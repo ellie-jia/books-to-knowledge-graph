@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { collectionSkillManifestSchema } from "./collection-skill-manifest.js";
-import { artifactManifestSchema, buildReportSchema } from "./publication.js";
+import {
+  artifactManifestSchema,
+  buildReportSchema,
+  PUBLICATION_TRANSACTION_SCHEMA_VERSION,
+  PUBLICATION_TRANSACTION_SCHEMA_VERSIONS,
+} from "./publication.js";
 import { publicationSourceManifestSchema } from "./publication-source-manifest.js";
 
 const hash = (letter: string) => `sha256:${letter.repeat(64)}`;
@@ -116,5 +121,15 @@ describe("publication schemas", () => {
       }).success,
     ).toBe(false);
     expect(publicationSourceManifestSchema.safeParse({ ...sourceManifest(), files: [] }).success).toBe(false);
+  });
+});
+
+describe("PUBLICATION_TRANSACTION_SCHEMA_VERSION(S)", () => {
+  it("the current version (used to seal every new journal) is the last entry in the accepted-versions list", () => {
+    expect(PUBLICATION_TRANSACTION_SCHEMA_VERSIONS.at(-1)).toBe(PUBLICATION_TRANSACTION_SCHEMA_VERSION);
+  });
+
+  it("v1 (pre workflow-receipt target kind) is still an accepted version, for recovering a leftover journal sealed before this bump", () => {
+    expect(PUBLICATION_TRANSACTION_SCHEMA_VERSIONS).toContain(1);
   });
 });

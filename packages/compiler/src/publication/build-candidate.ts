@@ -250,6 +250,21 @@ export function computeWorkflowTombstoneTargets(
   );
 }
 
+/**
+ * The single `workflow-receipt` transaction target for a Collection —
+ * `compiled/collections/<collectionId>/workflow-receipt.json`. See `workflow/publication-
+ * receipt.ts` for the self-reference-free sequence that builds and seals one of these; this
+ * function is purely the target-shape half, kept alongside the other `computeWorkflow*Targets`
+ * helpers rather than in that module so every workflow target kind is discoverable from one place.
+ */
+export function computeWorkflowReceiptTarget(collectionId: string): TransactionTarget {
+  return {
+    id: `workflow-receipt:${collectionId}`,
+    kind: "workflow-receipt",
+    relativePath: `compiled/collections/${collectionId}/workflow-receipt.json`,
+  };
+}
+
 export type CollectionCandidateSummary = {
   readonly collectionId: string;
   readonly routeKey: string;

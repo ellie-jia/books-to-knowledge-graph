@@ -291,6 +291,40 @@ export const noChangeResultSchema = z
 export const blockedReasonSchema = z.object({ code: z.string().min(1), message: z.string().min(1) }).strict();
 export const staleReasonSchema = z.object({ code: z.string().min(1), message: z.string().min(1) }).strict();
 
+// --- Publication precommit (workflow publication receipt) ----------------------------------------
+
+/**
+ * One transaction target's content-hash at some point in time. `hash: null` means the target was
+ * absent. Deliberately a local duplicate of `workflow-publication-receipt.ts`'s own
+ * `workflowTargetHashEntrySchema` shape rather than an import — see this file's module doc for why
+ * each schema module here owns its own tiny shared primitives instead of reaching across files.
+ */
+const publicationTargetHashEntrySchema = z
+  .object({
+    targetId: z.string().min(1),
+    hash: sha256Schema.nullable(),
+  })
+  .strict();
+
+/**
+ * Durable write-ahead marker for the self-reference-free publish-with-receipt sequence (see
+ * `packages/compiler/src/workflow/publication-receipt.ts`). Written via run-store CAS onto a
+ * `ready_to_publish` run *before* the receipt candidate file itself is written, so a crash at any
+ * point afterward can be resumed without risking a duplicate publish: `receiptSha256` is what the
+ * authority `workflow-receipt.json`'s canonical hash must equal for this run to be considered
+ * already committed; `prePublishAuthorityTargetHashes` is what every authority target's hash must
+ * still equal (receipt target included) for a not-yet-committed retry to be safe rather than stale.
+ */
+export const publicationPrecommitIntentSchema = z
+  .object({
+    requestHash: sha256Schema,
+    nonReceiptTargetHashes: sortedUniqueArray(publicationTargetHashEntrySchema, (entry) => entry.targetId, 1),
+    authorityTargetSetHash: sha256Schema,
+    receiptSha256: sha256Schema,
+    prePublishAuthorityTargetHashes: sortedUniqueArray(publicationTargetHashEntrySchema, (entry) => entry.targetId, 1),
+  })
+  .strict();
+
 // --- The run record -------------------------------------------------------------------------------
 
 const runIdentityShape = {
@@ -408,6 +442,13 @@ export const readyToPublishStateSchema = z
     nextAction: z.literal("publish"),
     requestPath: z.null(),
     ...decisionsShape,
+    /**
+     * `null` until the publish-with-receipt sequence has captured its pre-publish snapshot and
+     * computed the receipt it intends to commit; set exactly once per attempt via `casAdvanceRun`
+     * before the receipt candidate file is ever written (status stays `ready_to_publish` — this is
+     * not a state transition, just a durable marker within it). See `publicationPrecommitIntentSchema`.
+     */
+    precommitIntent: publicationPrecommitIntentSchema.nullable(),
   })
   .strict();
 
@@ -451,6 +492,8 @@ export type GenerationDecision = z.infer<typeof generationDecisionSchema>;
 export type HandoffFromParent = z.infer<typeof handoffFromParentSchema>;
 export type HandoffFromChild = z.infer<typeof handoffFromChildSchema>;
 export type NoChangeResult = z.infer<typeof noChangeResultSchema>;
+export type PublicationTargetHashEntry = z.infer<typeof publicationTargetHashEntrySchema>;
+export type PublicationPrecommitIntent = z.infer<typeof publicationPrecommitIntentSchema>;
 export type WorkflowRun = z.infer<typeof workflowRunSchema>;
 
 /** Statuses that reject every further `casWriteRun` call — resuming one of these must fail. */

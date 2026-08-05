@@ -14,6 +14,7 @@ import {
   buildPublicationCandidate,
   computeCandidateOutputManifestHash,
   computeTransactionTargets,
+  computeWorkflowReceiptTarget,
   computeWorkflowTombstoneTargets,
   computeWorkflowTransactionTargets,
   type BuildCandidateCollectionInput,
@@ -281,6 +282,26 @@ describe("computeWorkflowTombstoneTargets", () => {
     ]);
     await freshCandidateRoot(); // registers a fresh tempRoot with afterEach cleanup
     await expect(beginPublicationTransaction(tempRoot, [...rewriteTargets, ...tombstones])).resolves.toBeDefined();
+  });
+});
+
+describe("computeWorkflowReceiptTarget", () => {
+  it("derives a stable id/kind/relativePath from the collectionId alone", () => {
+    expect(computeWorkflowReceiptTarget(COLLECTION_ID)).toEqual({
+      id: `workflow-receipt:${COLLECTION_ID}`,
+      kind: "workflow-receipt",
+      relativePath: `compiled/collections/${COLLECTION_ID}/workflow-receipt.json`,
+    });
+  });
+
+  it("combines with computeWorkflowTransactionTargets into a target set beginPublicationTransaction accepts", async () => {
+    const targets = computeWorkflowTransactionTargets(
+      [{ routeKey: "route-x--x00001", collectionId: COLLECTION_ID, bookKeys: ["publication-alpha"], skillRelativePath: ".agents/skills/route-x" }],
+      ["publication-alpha"],
+    );
+    const receiptTarget = computeWorkflowReceiptTarget(COLLECTION_ID);
+    await freshCandidateRoot(); // registers a fresh tempRoot with afterEach cleanup
+    await expect(beginPublicationTransaction(tempRoot, [...targets, receiptTarget])).resolves.toBeDefined();
   });
 });
 

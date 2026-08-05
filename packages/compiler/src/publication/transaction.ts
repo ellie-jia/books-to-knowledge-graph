@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { PUBLICATION_TRANSACTION_SCHEMA_VERSION } from "@bkg/schema";
+import { PUBLICATION_TRANSACTION_SCHEMA_VERSION, PUBLICATION_TRANSACTION_SCHEMA_VERSIONS } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import {
   APPROVED_SKILL_ROOTS,
@@ -42,7 +42,12 @@ export type TransactionTargetKind =
   // two cases the product spec allows (a superseded Collection curation directory or Skill
   // directory left behind by a rename) — never a general-purpose path-deletion capability, and
   // never `compiled/books/<bookKey>` or `curation/books/<bookKey>`.
-  | "obsolete-directory";
+  | "obsolete-directory"
+  // v2 only (see PUBLICATION_TRANSACTION_SCHEMA_VERSIONS): the durable workflow publication
+  // receipt, `compiled/collections/<collectionId>/workflow-receipt.json` — a single file, promoted
+  // in the very same transaction as everything else it attests to. `validateJournalShape` rejects
+  // this kind on a v1 journal even though the string itself is a recognized TransactionTargetKind.
+  | "workflow-receipt";
 
 /** Caller-supplied target description; re-validated in full before any use, never trusted as-is. */
 export type TransactionTarget = {
@@ -179,7 +184,11 @@ const TARGET_KINDS: readonly TransactionTargetKind[] = [
   "book-curation",
   "collection-curation",
   "obsolete-directory",
+  "workflow-receipt",
 ];
+
+/** Kinds introduced after journal schemaVersion 1 — rejected on a v1 journal even though the string is recognized. */
+const TARGET_KINDS_INTRODUCED_IN_V2: ReadonlySet<TransactionTargetKind> = new Set(["workflow-receipt"]);
 
 /**
  * Re-validates every byte of a journal loaded from disk as hostile input: unknown target id,
@@ -193,9 +202,13 @@ function validateJournalShape(value: unknown, journalPath: string): PublicationJ
     throw new TransactionError(`journal 内容不是对象，阻断：${journalPath}`);
   }
   const record = value as Record<string, unknown>;
-  if (record.schemaVersion !== PUBLICATION_TRANSACTION_SCHEMA_VERSION) {
+  if (
+    typeof record.schemaVersion !== "number" ||
+    !(PUBLICATION_TRANSACTION_SCHEMA_VERSIONS as readonly number[]).includes(record.schemaVersion)
+  ) {
     throw new TransactionError(`journal schemaVersion 不匹配，阻断：${journalPath}`);
   }
+  const schemaVersion = record.schemaVersion;
   if (typeof record.transactionId !== "string" || !/^txn_[a-z0-9]+$/.test(record.transactionId)) {
     throw new TransactionError(`journal transactionId 非法，阻断：${journalPath}`);
   }
@@ -221,6 +234,11 @@ function validateJournalShape(value: unknown, journalPath: string): PublicationJ
     seenIds.add(target.id);
     if (typeof target.kind !== "string" || !TARGET_KINDS.includes(target.kind as TransactionTargetKind)) {
       throw new TransactionError(`journal targets[${index}].kind 非法，阻断：${journalPath}`);
+    }
+    if (schemaVersion === 1 && TARGET_KINDS_INTRODUCED_IN_V2.has(target.kind as TransactionTargetKind)) {
+      throw new TransactionError(
+        `journal targets[${index}].kind（${target.kind}）在 schemaVersion 1 中不受支持，阻断：${journalPath}`,
+      );
     }
     if (typeof target.relativePath !== "string") {
       throw new TransactionError(`journal targets[${index}].relativePath 非法，阻断：${journalPath}`);
@@ -557,6 +575,22 @@ async function treeHashIfPresent(path: string): Promise<string | null> {
     throw error;
   });
   return info === null ? null : computeTreeHash(path);
+}
+
+/**
+ * Computes one target's current content hash at an arbitrary root — `null` if absent. Exported for
+ * the workflow publish-with-receipt sequence (`workflow/publication-receipt.ts`), which must
+ * snapshot target hashes at two points outside the normal seal flow: the authority tree right
+ * after acquiring the lock (before any candidate exists), and the assembled candidate tree just
+ * before sealing (for the receipt's own `nonReceiptTargetHashes`). Uses the exact same hash
+ * function `sealPublicationCandidate`/`recoverPublication` use internally, so a hash computed here
+ * is always directly comparable to one found in a journal or COMMITTED marker.
+ */
+export async function computeTargetContentHash(
+  root: string,
+  target: Pick<TransactionTarget, "relativePath">,
+): Promise<string | null> {
+  return treeHashIfPresent(join(resolve(root), ...target.relativePath.split("/")));
 }
 
 function requireTreeHash(

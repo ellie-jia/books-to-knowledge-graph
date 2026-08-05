@@ -4,7 +4,13 @@ import { collectionIdSchema } from "./runtime.js";
 
 export const SKILL_TEMPLATE_VERSION = "skill-template-1";
 export const ARTIFACT_SCAN_RULES_VERSION = "scan-rules-1";
-export const PUBLICATION_TRANSACTION_SCHEMA_VERSION = 1;
+/**
+ * v2 adds the `workflow-receipt` target kind (see `transaction.ts`'s `TransactionTargetKind`
+ * and its own `validateJournalShape`). `commitPublicationTransaction` always seals new journals at
+ * the current version; recovery must still accept a leftover v1 journal sealed before this bump.
+ */
+export const PUBLICATION_TRANSACTION_SCHEMA_VERSION = 2;
+export const PUBLICATION_TRANSACTION_SCHEMA_VERSIONS = [1, 2] as const;
 
 /** Keep schema ordering aligned with compiler manifests for non-BMP Unicode path segments. */
 function compareCodePoints(left: string, right: string): number {

@@ -218,7 +218,7 @@ describe("buildDistData", () => {
     ).not.toBe(baseline);
     expect(
       computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
-        transactionSchemaVersion: 2,
+        transactionSchemaVersion: 3,
         nodeVersion: "20.19.0",
         icuVersion: "77.1",
       }),

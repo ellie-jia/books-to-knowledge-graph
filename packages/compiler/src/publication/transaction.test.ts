@@ -9,6 +9,7 @@ import {
   beginPublicationTransaction,
   commitPublicationTransaction,
   commitPublicationTransactionSafely,
+  computeTargetContentHash,
   discardPublicationCandidate,
   recoverPublication,
   sealPublicationCandidate,
@@ -883,5 +884,163 @@ describe("obsolete-directory tombstones", () => {
     // 权威内容在 seal 之后、commit 之前发生了变化（例如另一个进程写入）。
     await writeText(root, "curation/collections/route-old/collection.yaml", "route: old\nunexpected: true\n");
     await expect(commitPublicationTransaction(root, handle)).rejects.toThrow(TransactionError);
+  });
+});
+
+describe("workflow-receipt target kind", () => {
+  const RECEIPT_TARGET: TransactionTarget = {
+    id: "workflow-receipt:collection-x",
+    kind: "workflow-receipt",
+    relativePath: "compiled/collections/collection-x/workflow-receipt.json",
+  };
+
+  it("commits a full round trip for a workflow-receipt file target", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [RECEIPT_TARGET]);
+    await writeText(handle.candidateRoot, RECEIPT_TARGET.relativePath, '{"marker":"receipt"}');
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+    expect(await readText(root, RECEIPT_TARGET.relativePath)).toBe('{"marker":"receipt"}');
+  });
+
+  it("rejects a workflow-receipt target whose existing destination is a directory, not a file", async () => {
+    const root = await freshRoot();
+    await mkdir(join(root, RECEIPT_TARGET.relativePath), { recursive: true });
+    await expect(beginPublicationTransaction(root, [RECEIPT_TARGET])).rejects.toThrow(/期望文件/);
+  });
+
+  it("commits alongside ordinary targets in the same transaction (a real workflow publish shape)", async () => {
+    const root = await freshRoot();
+    const targets = [FILE_TARGET, RECEIPT_TARGET];
+    const handle = await beginPublicationTransaction(root, targets);
+    await writeText(handle.candidateRoot, "build-report.json", '{"marker":"new"}');
+    await writeText(handle.candidateRoot, RECEIPT_TARGET.relativePath, '{"marker":"receipt"}');
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"new"}');
+    expect(await readText(root, RECEIPT_TARGET.relativePath)).toBe('{"marker":"receipt"}');
+  });
+});
+
+describe("journal schemaVersion: v1/v2 dual acceptance", () => {
+  async function activeTransactionWithJournal(root: string, journal: unknown): Promise<string> {
+    const id = "txn_versiontest001";
+    await writeText(root, ".work/releases/ACTIVE.json", JSON.stringify({ transactionId: id }));
+    await writeText(root, `.work/releases/transactions/${id}/journal.json`, JSON.stringify(journal));
+    return id;
+  }
+
+  it("a freshly sealed journal is always written as the current version (v2)", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [FILE_TARGET]);
+    await writeText(handle.candidateRoot, "build-report.json", '{"marker":"new"}');
+    await sealPublicationCandidate(root, handle);
+    const journal = JSON.parse(
+      await readText(root, `.work/releases/transactions/${handle.transactionId}/journal.json`) ?? "{}",
+    ) as { schemaVersion: number };
+    expect(journal.schemaVersion).toBe(2);
+  });
+
+  it("recovers a hand-written v1 journal that uses only pre-v2 target kinds", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"old"}');
+    // 借用真实的 beginPublicationTransaction 拿到一个具备正确目录结构的 candidate 根，写入真实
+    // candidate 内容，但不调用 sealPublicationCandidate（那会写出 v2 journal）——转而手写一份
+    // schemaVersion=1 的 journal，newTreeHash/oldTreeHash 都取自真实内容的哈希，模拟"这份 journal
+    // 是升级到 v2 之前、由旧代码 seal 出来的、进程随后崩溃在 pending 状态"的场景。
+    const handle = await beginPublicationTransaction(root, [FILE_TARGET]);
+    await writeText(handle.candidateRoot, "build-report.json", '{"marker":"new"}');
+    const realOldTreeHash = await computeTargetContentHash(root, { relativePath: "build-report.json" });
+    const realNewTreeHash = await computeTargetContentHash(handle.candidateRoot, FILE_TARGET);
+    await writeText(
+      root,
+      `.work/releases/transactions/${handle.transactionId}/journal.json`,
+      JSON.stringify({
+        schemaVersion: 1,
+        transactionId: handle.transactionId,
+        status: "active",
+        targets: [
+          {
+            id: "file-target",
+            kind: "build-report",
+            relativePath: "build-report.json",
+            state: "pending",
+            destinationExisted: true,
+            oldTreeHash: realOldTreeHash,
+            newTreeHash: realNewTreeHash,
+          },
+        ],
+      }),
+    );
+    await writeText(root, ".work/releases/ACTIVE.json", JSON.stringify({ transactionId: handle.transactionId }));
+
+    const result = await recoverPublication(root);
+    expect(result).toEqual({ action: "rolled_back", transactionId: handle.transactionId });
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"old"}');
+  });
+
+  it("rejects a v1 journal that declares a workflow-receipt target (introduced in v2)", async () => {
+    const root = await freshRoot();
+    await activeTransactionWithJournal(root, {
+      schemaVersion: 1,
+      transactionId: "txn_versiontest001",
+      status: "active",
+      targets: [
+        {
+          id: "workflow-receipt:x",
+          kind: "workflow-receipt",
+          relativePath: "compiled/collections/x/workflow-receipt.json",
+          state: "pending",
+          destinationExisted: false,
+          oldTreeHash: null,
+          newTreeHash: `sha256:${"1".repeat(64)}`,
+        },
+      ],
+    });
+
+    await expect(recoverPublication(root)).rejects.toThrow(/schemaVersion 1/);
+  });
+
+  it("rejects an unknown schemaVersion", async () => {
+    const root = await freshRoot();
+    await activeTransactionWithJournal(root, {
+      schemaVersion: 3,
+      transactionId: "txn_versiontest001",
+      status: "active",
+      targets: [],
+    });
+
+    await expect(recoverPublication(root)).rejects.toThrow(/schemaVersion 不匹配/);
+  });
+});
+
+describe("computeTargetContentHash", () => {
+  it("returns null for an absent target", async () => {
+    const root = await freshRoot();
+    expect(await computeTargetContentHash(root, { relativePath: "does/not/exist.json" })).toBeNull();
+  });
+
+  it("returns a real hash for a present file target", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"x"}');
+    expect(await computeTargetContentHash(root, { relativePath: "build-report.json" })).toMatch(/^sha256:[a-f0-9]{64}$/);
+  });
+
+  it("matches sealPublicationCandidate's own computed newTreeHash for the same candidate content", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [FILE_TARGET]);
+    await writeText(handle.candidateRoot, "build-report.json", '{"marker":"new"}');
+    const preSealHash = await computeTargetContentHash(handle.candidateRoot, FILE_TARGET);
+    const journal = await sealPublicationCandidate(root, handle);
+    expect(journal.targets[0]!.newTreeHash).toBe(preSealHash);
+  });
+
+  it("changes when the underlying content changes", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"a"}');
+    const before = await computeTargetContentHash(root, { relativePath: "build-report.json" });
+    await writeText(root, "build-report.json", '{"marker":"b"}');
+    const after = await computeTargetContentHash(root, { relativePath: "build-report.json" });
+    expect(after).not.toBe(before);
   });
 });

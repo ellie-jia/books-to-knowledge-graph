@@ -4,6 +4,7 @@ import {
   generationDecisionSchema,
   handoffFromChildSchema,
   handoffFromParentSchema,
+  publicationPrecommitIntentSchema,
   removalDecisionSetSchema,
   runIdSchema,
   skillConflictChoiceSchema,
@@ -72,6 +73,7 @@ const validReadyToPublish = {
   nextAction: "publish" as const,
   requestPath: null,
   ...nullDecisions,
+  precommitIntent: null,
 };
 
 const validNoChanges = {
@@ -86,6 +88,104 @@ const validNoChanges = {
     publicationFingerprint: "pub_abc123",
   },
 };
+
+const validPrecommitIntent = {
+  requestHash: SHA,
+  nonReceiptTargetHashes: [
+    { targetId: "build-report", hash: OTHER_SHA },
+    { targetId: "dist", hash: SHA },
+  ],
+  authorityTargetSetHash: SHA,
+  receiptSha256: OTHER_SHA,
+  prePublishAuthorityTargetHashes: [
+    { targetId: "dist", hash: null },
+    { targetId: "workflow-receipt", hash: null },
+  ],
+};
+
+describe("publicationPrecommitIntentSchema", () => {
+  it("accepts a well-formed intent", () => {
+    expect(publicationPrecommitIntentSchema.safeParse(validPrecommitIntent).success).toBe(true);
+  });
+
+  it("accepts a null hash entry (target absent) inside either target-hash array", () => {
+    expect(
+      publicationPrecommitIntentSchema.safeParse({
+        ...validPrecommitIntent,
+        nonReceiptTargetHashes: [{ targetId: "dist", hash: null }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects an empty nonReceiptTargetHashes array", () => {
+    expect(
+      publicationPrecommitIntentSchema.safeParse({ ...validPrecommitIntent, nonReceiptTargetHashes: [] }).success,
+    ).toBe(false);
+  });
+
+  it("rejects an empty prePublishAuthorityTargetHashes array", () => {
+    expect(
+      publicationPrecommitIntentSchema.safeParse({ ...validPrecommitIntent, prePublishAuthorityTargetHashes: [] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("rejects target-hash entries out of sorted order", () => {
+    expect(
+      publicationPrecommitIntentSchema.safeParse({
+        ...validPrecommitIntent,
+        nonReceiptTargetHashes: [
+          { targetId: "dist", hash: SHA },
+          { targetId: "build-report", hash: OTHER_SHA },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a duplicate targetId", () => {
+    expect(
+      publicationPrecommitIntentSchema.safeParse({
+        ...validPrecommitIntent,
+        nonReceiptTargetHashes: [
+          { targetId: "dist", hash: SHA },
+          { targetId: "dist", hash: OTHER_SHA },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects extra fields (strict)", () => {
+    expect(
+      publicationPrecommitIntentSchema.safeParse({ ...validPrecommitIntent, extra: "nope" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("ready_to_publish precommitIntent", () => {
+  it("accepts precommitIntent: null (no publish attempt made yet)", () => {
+    expect(workflowRunSchema.safeParse(validReadyToPublish).success).toBe(true);
+  });
+
+  it("accepts a well-formed non-null precommitIntent", () => {
+    expect(
+      workflowRunSchema.safeParse({ ...validReadyToPublish, precommitIntent: validPrecommitIntent }).success,
+    ).toBe(true);
+  });
+
+  it("requires the precommitIntent field to be present (not merely optional)", () => {
+    const { precommitIntent: _omitted, ...withoutField } = validReadyToPublish;
+    expect(workflowRunSchema.safeParse(withoutField).success).toBe(false);
+  });
+
+  it("rejects a malformed precommitIntent (propagates the nested schema's own validation)", () => {
+    expect(
+      workflowRunSchema.safeParse({
+        ...validReadyToPublish,
+        precommitIntent: { ...validPrecommitIntent, requestHash: "not-a-hash" },
+      }).success,
+    ).toBe(false);
+  });
+});
 
 describe("runIdSchema", () => {
   it("accepts the fixed run_ + 32 hex format", () => {
