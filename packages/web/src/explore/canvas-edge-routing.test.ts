@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { assignCanvasEdgeRoutes, buildCanvasEdgePath } from "./canvas-edge-routing.js";
+import {
+  assignCanvasEdgeRoutes,
+  buildBundledSupportEdgePath,
+  buildCanvasEdgePath,
+} from "./canvas-edge-routing.js";
 
 const metrics = { nodeWidth: 260, nodeHeight: 96, obstacleClearance: 12 };
 
@@ -146,5 +150,27 @@ describe("assignCanvasEdgeRoutes", () => {
 
     expect(routes.get("edge-a")?.corridorCoordinate).toBe(206);
     expect(routes.get("edge-b")?.corridorCoordinate).toBe(254);
+  });
+});
+
+describe("buildBundledSupportEdgePath", () => {
+  it("terminates every branch at one junction and paints the shared trunk only once", () => {
+    const route = assignCanvasEdgeRoutes(
+      [{ id: "support", from: "left", to: "right-a" }],
+      positions,
+      metrics,
+    ).get("support")!;
+    const source = { x: 260, y: 148 };
+    const target = { x: 500, y: 148 };
+    const junction = { x: 464, y: 148 };
+
+    const branch = buildBundledSupportEdgePath(source, target, route, junction, false);
+    const trunkOwner = buildBundledSupportEdgePath(source, target, route, junction, true);
+
+    expect(branch).toContain("464 148");
+    expect(branch).not.toContain("500 148");
+    // The rounded-path simplifier may remove the junction token when junction and target are
+    // perfectly collinear; ending at the target still proves this branch owns the shared trunk.
+    expect(trunkOwner).toContain("500 148");
   });
 });

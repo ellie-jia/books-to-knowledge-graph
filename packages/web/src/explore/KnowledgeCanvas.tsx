@@ -15,7 +15,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Overlay } from "../components/Overlay.js";
 import { useMediaQuery } from "../hooks/use-media-query.js";
@@ -25,6 +25,7 @@ import { CanvasControls } from "./CanvasControls.js";
 import { crossBookEdgeStrokeWidth } from "./canvas-edge-visuals.js";
 import {
   assignCanvasEdgeRoutes,
+  buildBundledSupportEdgePath,
   buildCanvasEdgePath,
   type CanvasEdgeRoute,
 } from "./canvas-edge-routing.js";
@@ -126,6 +127,8 @@ type CanvasEdgeData = {
 type SupportEdgeData = {
   readonly dimmed: boolean;
   readonly hiddenByRelationFocus: boolean;
+  readonly bundleJunction: CanvasModelPosition;
+  readonly drawBundleTrunk: boolean;
   readonly route: CanvasEdgeRoute;
 };
 
@@ -181,10 +184,12 @@ function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<
 
 function SupportEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<SupportEdgeData>>) {
   if (!data) return null;
-  const { path } = buildCanvasEdgePath(
+  const path = buildBundledSupportEdgePath(
     { x: sourceX, y: sourceY },
     { x: targetX, y: targetY },
     data.route,
+    data.bundleJunction,
+    data.drawBundleTrunk,
   );
   return (
     <BaseEdge
@@ -263,28 +268,50 @@ function KnowledgeCanvasInner({
   const flowWidth = useStore((state) => state.width);
   const flowHeight = useStore((state) => state.height);
   const [focus, setFocus] = useState<CanvasFocus>(ALL_FOCUS);
+  const [supportExpanded, setSupportExpanded] = useState(false);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [edgeTrigger, setEdgeTrigger] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     setFocus(ALL_FOCUS);
+    setSupportExpanded(false);
     setSelectedEdgeId(null);
     setEdgeTrigger(null);
   }, [preset.key]);
+
+  useEffect(() => {
+    if (!supportExpanded) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSupportExpanded(false);
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [supportExpanded]);
 
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const edgesById = useMemo(() => new Map(edges.map((edge) => [edge.id, edge])), [edges]);
   const bookByKey = useMemo(() => new Map(books.map((book) => [book.key, book])), [books]);
   const model = useMemo(() => buildCanvasModel(preset, nodesById, edgesById), [preset, nodesById, edgesById]);
+  const displaySupportLinks = useMemo(() => {
+    if (model.supportLinks.length > 0) return model.supportLinks;
+    const visibleNodeIds = new Set(model.nodes.map((entry) => entry.node.id));
+    return model.nodes.flatMap((entry) =>
+      entry.node.provenance === "ai_synthesis" && entry.node.supportedBy
+        ? entry.node.supportedBy
+            .filter((fromNodeId) => fromNodeId !== entry.node.id && visibleNodeIds.has(fromNodeId))
+            .map((fromNodeId) => ({ fromNodeId, toSynthesisNodeId: entry.node.id }))
+        : [],
+    );
+  }, [model.nodes, model.supportLinks]);
   const selectedRelation = useMemo<RelationDetailsSelection | null>(() => {
     if (selectedEdgeId === null) return null;
     const knowledgeEdge = model.edges.find((edge) => edge.id === selectedEdgeId);
     if (knowledgeEdge) return { kind: "knowledge", edge: knowledgeEdge };
     const supportIndex = /^support-(\d+)$/.exec(selectedEdgeId)?.[1];
     if (supportIndex === undefined) return null;
-    const supportLink = model.supportLinks[Number(supportIndex)];
+    const supportLink = displaySupportLinks[Number(supportIndex)];
     return supportLink ? { kind: "support", ...supportLink } : null;
-  }, [model.edges, model.supportLinks, selectedEdgeId]);
+  }, [model.edges, displaySupportLinks, selectedEdgeId]);
   const relationTypes = useMemo(
     () => [
       ...new Set(
@@ -295,6 +322,13 @@ function KnowledgeCanvasInner({
     ],
     [model.edges],
   );
+  const supportFocusActive = supportExpanded && focus.relation === null && displaySupportLinks.length > 0;
+  const toggleSupportDisclosure = useCallback(() => {
+    if (!supportExpanded && focus.relation !== null) {
+      setFocus((current) => ({ ...current, relation: null }));
+    }
+    setSupportExpanded((current) => !current);
+  }, [focus.relation, supportExpanded]);
 
   const focusResult = useMemo(
     () =>
@@ -320,7 +354,7 @@ function KnowledgeCanvasInner({
   const edgeRoutes = useMemo(() => {
     const routeInputs = [
       ...model.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })),
-      ...model.supportLinks.map((link, index) => ({
+      ...displaySupportLinks.map((link, index) => ({
         id: `support-${index}`,
         from: link.fromNodeId,
         to: link.toSynthesisNodeId,
@@ -331,11 +365,75 @@ function KnowledgeCanvasInner({
       nodeHeight: CANVAS_NODE_SIZE_PX.height,
       obstacleClearance: CANVAS_EDGE_OBSTACLE_CLEARANCE_PX,
     });
-  }, [model.edges, model.supportLinks, positionByNodeId]);
+  }, [model.edges, displaySupportLinks, positionByNodeId]);
+
+  const supportBundleGeometry = useMemo(() => {
+    const grouped = new Map<string, { readonly indexes: number[]; readonly sourcePositions: CanvasModelPosition[] }>();
+    displaySupportLinks.forEach((link, index) => {
+      const sourcePosition = positionByNodeId.get(link.fromNodeId);
+      if (!sourcePosition) return;
+      const current = grouped.get(link.toSynthesisNodeId) ?? { indexes: [], sourcePositions: [] };
+      current.indexes.push(index);
+      current.sourcePositions.push(sourcePosition);
+      grouped.set(link.toSynthesisNodeId, current);
+    });
+
+    const geometry = new Map<number, {
+      readonly targetHandle: string;
+      readonly junction: CanvasModelPosition;
+      readonly drawTrunk: boolean;
+    }>();
+    for (const [targetId, group] of grouped) {
+      const targetPosition = positionByNodeId.get(targetId);
+      if (!targetPosition || group.sourcePositions.length === 0) continue;
+      const sourceCenterTotal = group.sourcePositions.reduce(
+        (sum, position) => ({
+          x: sum.x + position.x + CANVAS_NODE_SIZE_PX.width / 2,
+          y: sum.y + position.y + CANVAS_NODE_SIZE_PX.height / 2,
+        }),
+        { x: 0, y: 0 },
+      );
+      const sourceCenter = {
+        x: sourceCenterTotal.x / group.sourcePositions.length,
+        y: sourceCenterTotal.y / group.sourcePositions.length,
+      };
+      const targetCenter = {
+        x: targetPosition.x + CANVAS_NODE_SIZE_PX.width / 2,
+        y: targetPosition.y + CANVAS_NODE_SIZE_PX.height / 2,
+      };
+      const dx = sourceCenter.x - targetCenter.x;
+      const dy = sourceCenter.y - targetCenter.y;
+      const targetSide = Math.abs(dx) > Math.abs(dy)
+        ? dx >= 0 ? "right" : "left"
+        : dy >= 0 ? "bottom" : "top";
+      const targetPoint = targetSide === "left" || targetSide === "right"
+        ? {
+            x: targetPosition.x + (targetSide === "right" ? CANVAS_NODE_SIZE_PX.width : 0),
+            y: targetCenter.y,
+          }
+        : {
+            x: targetCenter.x,
+            y: targetPosition.y + (targetSide === "bottom" ? CANVAS_NODE_SIZE_PX.height : 0),
+          };
+      const junction = {
+        x: targetPoint.x + (targetSide === "right" ? 36 : targetSide === "left" ? -36 : 0),
+        y: targetPoint.y + (targetSide === "bottom" ? 36 : targetSide === "top" ? -36 : 0),
+      };
+      group.indexes.forEach((index, groupIndex) => {
+        geometry.set(index, {
+          targetHandle: `${targetSide}-1-target`,
+          junction,
+          drawTrunk: groupIndex === 0,
+        });
+      });
+    }
+    return geometry;
+  }, [displaySupportLinks, positionByNodeId]);
 
   const rfNodes = useMemo(() => {
     const knowledgeNodes: CanvasFlowNode[] = model.nodes.map((entry) => {
       const book = entry.node.bookKey !== null ? bookByKey.get(entry.node.bookKey) : undefined;
+      const supportCount = displaySupportLinks.filter((link) => link.toSynthesisNodeId === entry.node.id).length;
       return {
         id: entry.node.id,
         type: "canvasNode",
@@ -360,6 +458,9 @@ function KnowledgeCanvasInner({
           colorToken: book?.colorToken ?? null,
           dimmed: !focusResult.emphasizedNodeIds.has(entry.node.id),
           onOpen: onOpenNode,
+          supportCount,
+          supportExpanded: supportCount > 0 && supportFocusActive,
+          onToggleSupport: supportCount > 0 ? toggleSupportDisclosure : null,
         },
       };
     });
@@ -383,7 +484,7 @@ function KnowledgeCanvasInner({
         : [];
 
     return [...knowledgeNodes, ...centerNodes];
-  }, [model, bookByKey, focusResult, onOpenNode, preset.subject]);
+  }, [model, displaySupportLinks, bookByKey, focusResult, onOpenNode, preset.subject, supportFocusActive, toggleSupportDisclosure]);
 
   const rfEdges = useMemo(() => {
     const knowledgeEdges: Edge<CanvasEdgeData>[] = model.edges.map((edge) => {
@@ -414,7 +515,7 @@ function KnowledgeCanvasInner({
         data: {
           crossBook: edge.crossBook,
           colorToken: !edge.crossBook && fromBookKey ? (bookByKey.get(fromBookKey)?.colorToken ?? null) : null,
-          dimmed,
+          dimmed: supportFocusActive || dimmed,
           hiddenByRelationFocus,
           relationFocused,
           relationLabel: relationTypeLabel(edge.type, t),
@@ -423,29 +524,37 @@ function KnowledgeCanvasInner({
       };
     });
 
-    const supportEdges: Edge<SupportEdgeData>[] = model.supportLinks.map((link, index) => {
+    const supportEdges: Edge<SupportEdgeData>[] = displaySupportLinks.map((link, index) => {
       const id = `support-${index}`;
       const route = edgeRoutes.get(id)!;
+      const bundle = supportBundleGeometry.get(index)!;
       const fromTitle = nodesById.get(link.fromNodeId)?.title ?? link.fromNodeId;
       const toTitle = nodesById.get(link.toSynthesisNodeId)?.title ?? link.toSynthesisNodeId;
-      const visible = focus.relation === null;
+      const visible = supportFocusActive;
       return {
         id,
         source: link.fromNodeId,
         target: link.toSynthesisNodeId,
         sourceHandle: route.sourceHandle,
-        targetHandle: route.targetHandle,
+        targetHandle: bundle.targetHandle,
         type: "supportLink",
         zIndex: 1,
         focusable: visible,
         selectable: visible,
+        hidden: !visible,
         ariaLabel: t("common:canvas.supportAccessibleName", { from: fromTitle, to: toTitle }),
-        data: { dimmed: false, hiddenByRelationFocus: focus.relation !== null, route },
+        data: {
+          dimmed: false,
+          hiddenByRelationFocus: !visible,
+          bundleJunction: bundle.junction,
+          drawBundleTrunk: bundle.drawTrunk,
+          route,
+        },
       };
     });
 
     return [...knowledgeEdges, ...supportEdges];
-  }, [model, edgeRoutes, nodesById, bookByKey, focusResult, focus.relation, t]);
+  }, [model, displaySupportLinks, edgeRoutes, supportBundleGeometry, nodesById, bookByKey, focusResult, focus.relation, supportFocusActive, t]);
 
   // React Flow does not keep the published fit set inside the viewport after its container is
   // resized. Focus remains intentionally absent: emphasis changes must never move the viewport.
@@ -470,7 +579,7 @@ function KnowledgeCanvasInner({
     fromTitle: nodesById.get(edge.from)?.title ?? edge.from,
     toTitle: nodesById.get(edge.to)?.title ?? edge.to,
   }));
-  const supportEntries = model.supportLinks.map((link) => ({
+  const supportEntries = displaySupportLinks.map((link) => ({
     fromTitle: nodesById.get(link.fromNodeId)?.title ?? link.fromNodeId,
     toTitle: nodesById.get(link.toSynthesisNodeId)?.title ?? link.toSynthesisNodeId,
   }));
@@ -490,13 +599,14 @@ function KnowledgeCanvasInner({
         className="knowledge-canvas-flow"
         data-relation-focus={focus.relation ?? "all"}
         data-relation-focus-active={focus.relation !== null}
+        data-support-focus-active={supportFocusActive}
         style={{ width: "100%", height: "32rem" }}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           const edgeElement = (event.target as Element).closest<SVGElement>(".react-flow__edge[data-id]");
           const edgeId = edgeElement?.getAttribute("data-id") ?? null;
           const isKnowledgeEdge = model.edges.some((edge) => edge.id === edgeId);
-          const isVisibleSupportEdge = focus.relation === null && /^support-\d+$/.test(edgeId ?? "");
+          const isVisibleSupportEdge = supportFocusActive && /^support-\d+$/.test(edgeId ?? "");
           if (edgeId === null || (!isKnowledgeEdge && !isVisibleSupportEdge)) return;
           event.preventDefault();
           setSelectedEdgeId(edgeId);
@@ -531,15 +641,21 @@ function KnowledgeCanvasInner({
           onError={(code, message) => console.warn(`[KnowledgeCanvas] React Flow error ${code}: ${message}`)}
           onEdgeClick={(event, edge) => {
             const isKnowledgeEdge = model.edges.some((candidate) => candidate.id === edge.id);
-            const isVisibleSupportEdge = focus.relation === null && /^support-\d+$/.test(edge.id);
+            const isVisibleSupportEdge = supportFocusActive && /^support-\d+$/.test(edge.id);
             if (!isKnowledgeEdge && !isVisibleSupportEdge) return;
             setSelectedEdgeId(edge.id);
             setEdgeTrigger(event.currentTarget as HTMLElement);
           }}
+          onPaneClick={() => setSupportExpanded(false)}
         >
           <ViewportPortal>
             {model.groups.map((entry) => {
+              if (entry.group.kind === "book") return null;
               const gutter = parentGroupIds.has(entry.group.id) ? 0 : CANVAS_LEAF_GROUP_VISUAL_GUTTER_PX;
+              const isBookIdentityLabel =
+                entry.group.bookKey !== null &&
+                entry.group.parentGroupId === null &&
+                entry.group.key === entry.group.bookKey;
               return (
                 <CanvasGroup
                   key={entry.group.id}
@@ -549,6 +665,7 @@ function KnowledgeCanvasInner({
                     colorToken: entry.group.bookKey
                       ? (bookByKey.get(entry.group.bookKey)?.colorToken ?? null)
                       : null,
+                    showTitle: !isBookIdentityLabel,
                   }}
                   x={entry.bounds.x + gutter}
                   y={entry.bounds.y}

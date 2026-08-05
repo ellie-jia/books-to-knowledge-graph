@@ -13,6 +13,9 @@ export type CanvasNodeData = {
   readonly colorToken: string | null;
   readonly dimmed: boolean;
   readonly onOpen: (nodeId: string) => void;
+  readonly supportCount: number;
+  readonly supportExpanded: boolean;
+  readonly onToggleSupport: (() => void) | null;
 };
 
 export type CanvasFlowNode = Node<CanvasNodeData, "canvasNode">;
@@ -65,19 +68,34 @@ export function CanvasNode({ data }: NodeProps<CanvasFlowNode>) {
     },
   );
   const colorClass = data.colorToken !== null ? `canvas-node--${data.colorToken}` : "canvas-node--ai-synthesis";
+  const hasSupportDisclosure = data.supportCount > 0 && data.onToggleSupport !== null;
+  const visibleProvenance = hasSupportDisclosure
+    ? `${provenanceLabel} · ${t("common:canvas.supportCount", { count: data.supportCount })}`
+    : provenanceLabel;
 
   return (
     <button
       type="button"
-      className={`canvas-node ${colorClass}${data.dimmed ? " canvas-node--dimmed" : ""}`}
+      className={`canvas-node ${colorClass}${data.dimmed ? " canvas-node--dimmed" : ""}${data.supportExpanded ? " canvas-node--support-expanded" : ""}`}
       style={{
         width: `${CANVAS_NODE_SIZE_PX.width}px`,
         height: `${CANVAS_NODE_SIZE_PX.height}px`,
         overflow: "hidden",
       }}
-      aria-label={accessibleName}
+      aria-label={
+        hasSupportDisclosure
+          ? `${accessibleName}。${t("common:canvas.supportDisclosureAccessibleName", {
+              count: data.supportCount,
+              action: t(data.supportExpanded ? "common:canvas.supportCollapseAction" : "common:canvas.supportExpandAction"),
+            })}`
+          : accessibleName
+      }
+      aria-pressed={hasSupportDisclosure ? data.supportExpanded : undefined}
       data-dimmed={data.dimmed}
-      onClick={() => data.onOpen(data.node.id)}
+      onClick={() => {
+        if (hasSupportDisclosure) data.onToggleSupport?.();
+        else data.onOpen(data.node.id);
+      }}
     >
       {CANVAS_HANDLE_PORTS.flatMap(({ id, position, offset }) => [
         <Handle
@@ -101,7 +119,7 @@ export function CanvasNode({ data }: NodeProps<CanvasFlowNode>) {
         <span className="canvas-node-title" data-testid="canvas-node-title">
           {data.node.title}
         </span>
-        <span className="canvas-node-provenance">{provenanceLabel}</span>
+        <span className="canvas-node-provenance">{visibleProvenance}</span>
       </p>
       <p className="canvas-node-summary" data-testid="canvas-node-summary">
         {data.node.summary}

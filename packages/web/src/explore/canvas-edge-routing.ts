@@ -178,21 +178,16 @@ function safeLabelPoint(
     );
 
   for (const segment of segments) {
-    const horizontal = segment.from.y === segment.to.y;
-    const perpendicularOffsets = horizontal
-      ? [0, -(RELATION_LABEL_HEIGHT_PX / 2 + 8), RELATION_LABEL_HEIGHT_PX / 2 + 8]
-      : [0, -(RELATION_LABEL_WIDTH_PX / 2 + 8), RELATION_LABEL_WIDTH_PX / 2 + 8];
     for (const ratio of [0.5, 0.25, 0.75]) {
-      const center = {
+      const candidate = {
         x: segment.from.x + (segment.to.x - segment.from.x) * ratio,
         y: segment.from.y + (segment.to.y - segment.from.y) * ratio,
       };
-      for (const offset of perpendicularOffsets) {
-        const candidate = horizontal
-          ? { x: center.x, y: center.y + offset }
-          : { x: center.x + offset, y: center.y };
-        if (!obstacles.some((obstacle) => labelIntersectsRect(candidate, obstacle))) return candidate;
-      }
+      // A relation label is part of the line, not an annotation floating beside it. Search
+      // other segments/ratios when a card blocks the preferred point, but never move the pill
+      // perpendicular to its route. The opaque pill surface visually interrupts the line at its
+      // centre and makes the attachment unambiguous.
+      if (!obstacles.some((obstacle) => labelIntersectsRect(candidate, obstacle))) return candidate;
     }
   }
   return fallback;
@@ -622,4 +617,40 @@ export function buildCanvasEdgePath(
     ),
     label: route.labelPoint,
   };
+}
+
+/**
+ * Draws one branch of a support-link bundle. Every branch terminates at the same junction;
+ * exactly one branch also paints the short shared trunk from that junction to the synthesis
+ * target. The published support links remain independent relations — bundling is visual only.
+ */
+export function buildBundledSupportEdgePath(
+  source: CanvasPoint,
+  target: CanvasPoint,
+  route: CanvasEdgeRoute,
+  junction: CanvasPoint,
+  drawTrunk: boolean,
+): string {
+  const sourceDirection = sideVector(route.sourceSide);
+  const sourceEscape = {
+    x: source.x + sourceDirection.x * route.sourceEscapeDistance,
+    y: source.y + sourceDirection.y * route.sourceEscapeDistance,
+  };
+  const branchPoints =
+    route.orientation === "horizontal"
+      ? [
+          source,
+          sourceEscape,
+          { x: sourceEscape.x, y: route.corridorCoordinate },
+          { x: junction.x, y: route.corridorCoordinate },
+          junction,
+        ]
+      : [
+          source,
+          sourceEscape,
+          { x: route.corridorCoordinate, y: sourceEscape.y },
+          { x: route.corridorCoordinate, y: junction.y },
+          junction,
+        ];
+  return roundedOrthogonalPath(drawTrunk ? [...branchPoints, target] : branchPoints, 10);
 }

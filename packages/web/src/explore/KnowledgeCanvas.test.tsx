@@ -163,7 +163,11 @@ function book(key: string, displayIndex: number, colorToken: `book-${number}`): 
 }
 
 const BOOKS = [book("alpha", 1, "book-1"), book("beta", 2, "book-2")];
-const NODES = [node("n_a", "alpha"), node("n_b", "beta"), node("n_c", null)];
+const NODES = [
+  node("n_a", "alpha"),
+  node("n_b", "beta"),
+  node("n_c", null, { supportedBy: ["n_a", "n_b"] }),
+];
 const EDGES = [edge("e_ab", "n_a", "n_b", true)];
 
 const FULL_GRAPH_PRESET: CanvasRuntimePreset = {
@@ -353,19 +357,54 @@ describe("KnowledgeCanvas — React Flow is fully controlled", () => {
 });
 
 describe("KnowledgeCanvas — support links", () => {
-  it("renders supportLinks as a distinct neutral edge type, never mixed into knowledge relation edges", () => {
+  it("collapses support links behind the synthesis disclosure by default", () => {
     renderCanvas(COMMON_QUESTION_PRESET);
-    const supportEdge = document.querySelector('[data-testid="rf__edge-support-0"]');
-    expect(supportEdge).toBeTruthy();
-    expect(supportEdge?.className).not.toContain("canvasEdge");
+    expect(document.querySelector('[data-testid="rf__edge-support-0"]')).toBeNull();
+    expect(document.querySelector('[data-id="n_c"] button')).toHaveTextContent("AI 综合 · 2 个依据");
+  });
+
+  it("uses a visible synthesis node's published supportedBy list when a full-graph preset omits supportLinks", () => {
+    renderCanvas({ ...COMMON_QUESTION_PRESET, key: "full-graph-with-synthesis", supportLinks: [] });
+
+    const synthesis = document.querySelector('[data-id="n_c"] button');
+    expect(synthesis).toHaveTextContent("AI 综合 · 2 个依据");
+    fireEvent.click(synthesis!);
+    expect(document.querySelector('[data-testid="rf__edge-support-0"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="rf__edge-support-1"]')).toBeTruthy();
+  });
+
+  it("expands bundled support branches from the synthesis card and collapses them with Escape", () => {
+    renderCanvas(COMMON_QUESTION_PRESET);
+    const synthesis = document.querySelector('[data-id="n_c"] button')!;
+
+    fireEvent.click(synthesis);
+    const firstSupportEdge = document.querySelector('[data-testid="rf__edge-support-0"]');
+    const secondSupportEdge = document.querySelector('[data-testid="rf__edge-support-1"]');
+    expect(firstSupportEdge).toBeTruthy();
+    expect(secondSupportEdge).toBeTruthy();
+    expect(firstSupportEdge?.className).not.toContain("canvasEdge");
+    expect(synthesis).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.querySelector('[data-testid="rf__edge-support-0"]')).toBeNull();
+    expect(synthesis).toHaveAttribute("aria-pressed", "false");
   });
 });
 
 describe("KnowledgeCanvas — full-graph", () => {
-  it("renders a background container per book", () => {
+  it("omits outer book surfaces and keeps only semantic theme surfaces", () => {
     renderCanvas(FULL_GRAPH_PRESET);
-    expect(document.querySelector('[data-id="group-book-alpha"]')).toBeTruthy();
-    expect(document.querySelector('[data-id="group-book-beta"]')).toBeTruthy();
+    expect(document.querySelector('[data-id="group-book-alpha"]')).toBeNull();
+    expect(document.querySelector('[data-id="group-book-beta"]')).toBeNull();
+    expect(document.querySelector('[data-id="group-alpha-theme"]')).toBeTruthy();
+    expect(document.querySelector('[data-id="group-beta-theme"]')).toBeTruthy();
+  });
+
+  it("keeps nested semantic theme names", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    const themeGroup = document.querySelector('[data-id="group-alpha-theme"]')!;
+
+    expect(themeGroup.querySelector(".canvas-group-title")).toHaveTextContent("alpha-theme");
   });
 });
 
@@ -462,6 +501,7 @@ describe("KnowledgeCanvas — relation details", () => {
   it("opens a support link explanation and identifies evidence and synthesis", async () => {
     renderCanvas(COMMON_QUESTION_PRESET);
 
+    fireEvent.click(document.querySelector('[data-id="n_c"] button')!);
     fireEvent.click(document.querySelector('[data-testid="rf__edge-support-0"]')!);
 
     const dialog = await screen.findByRole("dialog", { name: "关系说明" });

@@ -929,7 +929,8 @@ main {
 }
 
 .knowledge-canvas-flow[data-relation-focus-active="true"] .react-flow__edges,
-.knowledge-canvas-flow[data-relation-focus-active="true"] .react-flow__edgelabel-renderer {
+.knowledge-canvas-flow[data-relation-focus-active="true"] .react-flow__edgelabel-renderer,
+.knowledge-canvas-flow[data-support-focus-active="true"] .react-flow__edges {
   z-index: 3;
 }
 
@@ -1070,6 +1071,13 @@ main {
   white-space: nowrap;
 }
 
+.canvas-node--ai-synthesis .canvas-node-provenance {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--synthesis-border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
 .canvas-node-summary {
   margin: 0;
   font-size: 0.85rem;
@@ -1083,6 +1091,11 @@ main {
 .canvas-node--ai-synthesis {
   border-color: var(--synthesis-border);
   background: var(--synthesis-surface);
+}
+
+.canvas-node--support-expanded {
+  border-color: var(--canvas-edge-support);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--canvas-edge-support) 18%, transparent);
 }
 
 .canvas-node-handle {

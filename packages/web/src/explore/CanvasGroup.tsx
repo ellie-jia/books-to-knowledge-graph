@@ -2,6 +2,8 @@ export type CanvasGroupData = {
   readonly title: string;
   /** Any group owned by a book uses that book's stable color for its title accent. */
   readonly colorToken: string | null;
+  /** Book identity is already carried by node color + legend; only semantic titles stay visible. */
+  readonly showTitle: boolean;
 };
 
 export type CanvasGroupProps = {
@@ -28,7 +30,7 @@ export function CanvasGroup({ id, data, x, y, width, height }: CanvasGroupProps)
       className={`canvas-group${data.colorToken !== null ? ` canvas-group--${data.colorToken}` : ""}`}
       style={{ transform: `translate(${x}px, ${y}px)`, width, height }}
     >
-      <span className="canvas-group-title">{data.title}</span>
+      {data.showTitle ? <span className="canvas-group-title">{data.title}</span> : null}
     </div>
   );
 }

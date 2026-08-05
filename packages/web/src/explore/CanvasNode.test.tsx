@@ -34,6 +34,9 @@ function renderNode(data: Partial<CanvasNodeData> = {}) {
     colorToken: "book-1",
     dimmed: false,
     onOpen,
+    supportCount: 0,
+    supportExpanded: false,
+    onToggleSupport: null,
     ...data,
   };
   render(
@@ -54,7 +57,7 @@ function renderNode(data: Partial<CanvasNodeData> = {}) {
       />
     </ReactFlowProvider>,
   );
-  return { onOpen };
+  return { onOpen, data: fullData };
 }
 
 describe("CanvasNode", () => {
@@ -118,6 +121,27 @@ describe("CanvasNode", () => {
     expect(button.className).toContain("canvas-node--ai-synthesis");
     expect(button.getAttribute("aria-label")).toContain("综合自多本书");
     expect(screen.getByText("AI 综合")).toBeTruthy();
+  });
+
+  it("turns a synthesis card into an accessible support disclosure when inputs are available", async () => {
+    const user = userEvent.setup();
+    const onToggleSupport = vi.fn();
+    const { onOpen } = renderNode({
+      node: node({ bookKey: null, provenance: "ai_synthesis", supportedBy: ["n_a", "n_b"] }),
+      bookTitle: null,
+      displayIndex: null,
+      colorToken: null,
+      supportCount: 2,
+      supportExpanded: false,
+      onToggleSupport,
+    });
+
+    const disclosure = screen.getByRole("button", { name: /2 个依据，展开支持关系/ });
+    expect(disclosure).toHaveAttribute("aria-pressed", "false");
+    expect(disclosure).toHaveTextContent("AI 综合 · 2 个依据");
+    await user.click(disclosure);
+    expect(onToggleSupport).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("applies the book's stable color token as a class, keyed off colorToken not displayIndex", () => {
