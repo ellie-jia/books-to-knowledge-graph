@@ -3,7 +3,11 @@ import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from "no
 import { dirname, join, resolve } from "node:path";
 import { PUBLICATION_TRANSACTION_SCHEMA_VERSION } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
-import { assertNoTargetOverlaps, assertSafeRelativePath as assertSafeRelativePathRaw } from "../skill/manifest.js";
+import {
+  APPROVED_SKILL_ROOTS,
+  assertNoTargetOverlaps,
+  assertSafeRelativePath as assertSafeRelativePathRaw,
+} from "../skill/manifest.js";
 
 export class TransactionError extends Error {
   constructor(message: string) {
@@ -31,7 +35,14 @@ export type TransactionTargetKind =
   // could never both be independent rename targets without one racing to clobber the other.
   | "compiled-book"
   | "book-curation"
-  | "collection-curation";
+  | "collection-curation"
+  // Tombstone: the target has no candidate leaf at all and `newTreeHash` is `null` — its whole
+  // purpose is to make an obsolete directory disappear, still through the same backup/promote/
+  // recovery machinery as every other target. Restricted by `assertTombstoneAllowlisted` to the
+  // two cases the product spec allows (a superseded Collection curation directory or Skill
+  // directory left behind by a rename) — never a general-purpose path-deletion capability, and
+  // never `compiled/books/<bookKey>` or `curation/books/<bookKey>`.
+  | "obsolete-directory";
 
 /** Caller-supplied target description; re-validated in full before any use, never trusted as-is. */
 export type TransactionTarget = {
@@ -49,7 +60,8 @@ export type JournalTarget = {
   readonly state: JournalTargetState;
   readonly destinationExisted: boolean;
   readonly oldTreeHash: string | null;
-  readonly newTreeHash: string;
+  /** `null` exactly when `kind` is `"obsolete-directory"`: the target's promoted state is absence. */
+  readonly newTreeHash: string | null;
 };
 
 export type PublicationJournal = {
@@ -166,6 +178,7 @@ const TARGET_KINDS: readonly TransactionTargetKind[] = [
   "compiled-book",
   "book-curation",
   "collection-curation",
+  "obsolete-directory",
 ];
 
 /**
@@ -222,8 +235,11 @@ function validateJournalShape(value: unknown, journalPath: string): PublicationJ
     if (target.oldTreeHash !== null && (typeof target.oldTreeHash !== "string" || !HASH_PATTERN.test(target.oldTreeHash))) {
       throw new TransactionError(`journal targets[${index}].oldTreeHash 非法，阻断：${journalPath}`);
     }
-    if (typeof target.newTreeHash !== "string" || !HASH_PATTERN.test(target.newTreeHash)) {
+    if (target.newTreeHash !== null && (typeof target.newTreeHash !== "string" || !HASH_PATTERN.test(target.newTreeHash))) {
       throw new TransactionError(`journal targets[${index}].newTreeHash 非法，阻断：${journalPath}`);
+    }
+    if ((target.kind === "obsolete-directory") !== (target.newTreeHash === null)) {
+      throw new TransactionError(`journal targets[${index}] 的 newTreeHash 与 kind 不一致，阻断：${journalPath}`);
     }
     return {
       id: target.id,
@@ -266,6 +282,42 @@ function assertValidTargetPath(relativePath: string, subject: string): void {
   }
 }
 
+/**
+ * `obsolete-directory` is not a general-purpose path-deletion capability: it may only tombstone a
+ * Collection curation directory that a rename has already superseded (`curation/collections/
+ * <routeKey>/`), or a Skill directory left behind by a rename (a leaf directly under one of
+ * `APPROVED_SKILL_ROOTS`). `compiled/books/<bookKey>` and `curation/books/<bookKey>` are rejected
+ * even though the first pattern's shape could otherwise match `curation/books/<bookKey>` — a Book
+ * Package is never deleted in P0-F, confirmed-removed books remain active orphans.
+ */
+function assertTombstoneAllowlisted(relativePath: string): void {
+  const segments = relativePath.split("/");
+  if (segments[0] === "compiled" && segments[1] === "books") {
+    throw new TransactionError(`compiled/books/<bookKey> 不得生成 obsolete-directory tombstone：${relativePath}`);
+  }
+  if (segments[0] === "curation" && segments[1] === "books") {
+    throw new TransactionError(`curation/books/<bookKey> 不得生成 obsolete-directory tombstone：${relativePath}`);
+  }
+  const isObsoleteCollectionCuration =
+    segments.length === 3 &&
+    segments[0] === "curation" &&
+    segments[1] === "collections" &&
+    (segments[2] ?? "").length > 0;
+  const isObsoleteSkillDirectory = APPROVED_SKILL_ROOTS.some((root) => {
+    const rootSegments = root.split("/");
+    return (
+      segments.length === rootSegments.length + 1 &&
+      rootSegments.every((segment, index) => segments[index] === segment) &&
+      (segments.at(-1) ?? "").length > 0
+    );
+  });
+  if (!isObsoleteCollectionCuration && !isObsoleteSkillDirectory) {
+    throw new TransactionError(
+      `obsolete-directory tombstone 只允许旧 Collection curation 目录或旧 Skill 目录：${relativePath}`,
+    );
+  }
+}
+
 /** Directory-kind targets expect a directory leaf; the rest (identity/manifest/report files) expect a file leaf. */
 const DIRECTORY_TARGET_KINDS: ReadonlySet<TransactionTargetKind> = new Set([
   "dist",
@@ -274,6 +326,7 @@ const DIRECTORY_TARGET_KINDS: ReadonlySet<TransactionTargetKind> = new Set([
   "compiled-book",
   "book-curation",
   "collection-curation",
+  "obsolete-directory",
 ]);
 
 /**
@@ -406,6 +459,7 @@ async function validateTargets(workspaceRoot: string, targets: readonly Transact
     if (seenIds.has(target.id)) throw new TransactionError(`重复的 target id：${target.id}`);
     seenIds.add(target.id);
     assertValidTargetPath(target.relativePath, `目标 ${target.id}`);
+    if (target.kind === "obsolete-directory") assertTombstoneAllowlisted(target.relativePath);
     await validateTargetAncestorsForKind(workspaceRoot, target);
   }
   assertNoOverlaps(targets);
@@ -445,10 +499,15 @@ export async function sealPublicationCandidate(
   for (const target of handle.targets) {
     const candidatePath = candidatePathFor(handle, target);
     await fsyncTreeBottomUp(candidatePath);
-    const newTreeHash = await computeTreeHash(candidatePath);
-    if (newTreeHash === ABSENT_TREE_HASH) {
+    const isTombstone = target.kind === "obsolete-directory";
+    const computedNewTreeHash = await computeTreeHash(candidatePath);
+    if (computedNewTreeHash === ABSENT_TREE_HASH && !isTombstone) {
       throw new TransactionError(`候选目标未写入任何内容：${target.id}`);
     }
+    if (computedNewTreeHash !== ABSENT_TREE_HASH && isTombstone) {
+      throw new TransactionError(`obsolete-directory 目标不得写入候选内容：${target.id}`);
+    }
+    const newTreeHash = isTombstone ? null : computedNewTreeHash;
     const destinationPath = destinationPathFor(workspaceRoot, target);
     const destinationStat = await lstat(destinationPath).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return null;
@@ -792,7 +851,11 @@ async function rollbackOneTarget(workspaceRoot: string, txnDir: string, target: 
   ]);
   let candidateHash = initialCandidateHash;
 
-  if (candidateHash === null && destinationHash === null) {
+  // A tombstone target never has a candidate leaf (by construction — its whole purpose is
+  // deletion), so "candidate and destination both absent" is its normal mid-flight state
+  // (backed up but not yet promotion-confirmed), not the unexplainable state this guard exists
+  // to catch for every other kind, where a real candidate must always be present pre-promotion.
+  if (target.newTreeHash !== null && candidateHash === null && destinationHash === null) {
     throw new TransactionError(
       `目标 ${target.id} 的 candidate 与 destination 都不存在，无法安全判断状态，阻断恢复`,
     );
@@ -918,7 +981,10 @@ export async function recoverPublication(
   return { action: "rolled_back", transactionId: activeId };
 }
 
-function parseCommittedMarker(raw: string, path: string): { transactionId: string; newTreeHashes: Record<string, string> } {
+function parseCommittedMarker(
+  raw: string,
+  path: string,
+): { transactionId: string; newTreeHashes: Record<string, string | null> } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -929,7 +995,7 @@ function parseCommittedMarker(raw: string, path: string): { transactionId: strin
   if (typeof record.transactionId !== "string" || typeof record.newTreeHashes !== "object" || record.newTreeHashes === null) {
     throw new TransactionError(`COMMITTED marker 结构非法，阻断：${path}`);
   }
-  return { transactionId: record.transactionId, newTreeHashes: record.newTreeHashes as Record<string, string> };
+  return { transactionId: record.transactionId, newTreeHashes: record.newTreeHashes as Record<string, string | null> };
 }
 
 /**

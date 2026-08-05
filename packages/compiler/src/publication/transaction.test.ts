@@ -718,3 +718,170 @@ describe("workflow target kinds (compiled-book / book-curation / collection-cura
     await expect(beginPublicationTransaction(root, [WORKFLOW_TARGETS[1]!])).rejects.toThrow(/期望目录/);
   });
 });
+
+describe("obsolete-directory tombstones", () => {
+  const OBSOLETE_COLLECTION_TARGET: TransactionTarget = {
+    id: "obsolete:route-old",
+    kind: "obsolete-directory",
+    relativePath: "curation/collections/route-old",
+  };
+  const OBSOLETE_SKILL_TARGET: TransactionTarget = {
+    id: "obsolete:old-skill",
+    kind: "obsolete-directory",
+    relativePath: ".agents/skills/old-skill",
+  };
+
+  it("commits a full round trip: an obsolete Collection curation directory disappears with no candidate leaf", async () => {
+    const root = await freshRoot();
+    await writeText(root, "curation/collections/route-old/collection.yaml", "route: old\n");
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_COLLECTION_TARGET]);
+    const journal = await sealPublicationCandidate(root, handle);
+    expect(journal.targets[0]!.newTreeHash).toBeNull();
+    await commitPublicationTransaction(root, handle);
+    expect(await exists(join(root, "curation/collections/route-old"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+
+  it("commits a full round trip: an obsolete Skill directory left behind by a rename disappears", async () => {
+    const root = await freshRoot();
+    await writeText(root, ".agents/skills/old-skill/SKILL.md", "# old\n");
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_SKILL_TARGET]);
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+    expect(await exists(join(root, ".agents/skills/old-skill"))).toBe(false);
+  });
+
+  it("is a safe no-op when the tombstoned destination never existed", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_COLLECTION_TARGET]);
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+    expect(await exists(join(root, "curation/collections/route-old"))).toBe(false);
+  });
+
+  it("tombstones an obsolete Collection curation directory in the same transaction that promotes its replacement", async () => {
+    const root = await freshRoot();
+    await writeText(root, "curation/collections/route-old/collection.yaml", "route: old\n");
+    const newTarget: TransactionTarget = {
+      id: "collection-curation:route-new",
+      kind: "collection-curation",
+      relativePath: "curation/collections/route-new",
+    };
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_COLLECTION_TARGET, newTarget]);
+    await writeText(handle.candidateRoot, "curation/collections/route-new/collection.yaml", "route: new\n");
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+    expect(await exists(join(root, "curation/collections/route-old"))).toBe(false);
+    expect(await readText(root, "curation/collections/route-new/collection.yaml")).toBe("route: new\n");
+  });
+
+  it("rejects sealing when a caller mistakenly writes candidate content for an obsolete-directory target", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_COLLECTION_TARGET]);
+    await writeText(handle.candidateRoot, "curation/collections/route-old/marker.json", '{"marker":"new"}');
+    await expect(sealPublicationCandidate(root, handle)).rejects.toThrow(/不得写入候选内容/);
+  });
+
+  it("rejects an obsolete-directory target pointed at compiled/books/<bookKey>", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [
+        { id: "obsolete:book-a", kind: "obsolete-directory", relativePath: "compiled/books/book-a" },
+      ]),
+    ).rejects.toThrow(/compiled\/books/);
+  });
+
+  it("rejects an obsolete-directory target pointed at curation/books/<bookKey>", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [
+        { id: "obsolete:book-a", kind: "obsolete-directory", relativePath: "curation/books/book-a" },
+      ]),
+    ).rejects.toThrow(/curation\/books/);
+  });
+
+  it("rejects an obsolete-directory target outside the Collection-curation/Skill allowlist", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [{ id: "obsolete:dist", kind: "obsolete-directory", relativePath: "dist" }]),
+    ).rejects.toThrow(/只允许旧 Collection curation 目录或旧 Skill 目录/);
+  });
+
+  it("rejects an obsolete-directory target one level too deep under an approved Skill root", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [
+        {
+          id: "obsolete:nested",
+          kind: "obsolete-directory",
+          relativePath: ".agents/skills/old-skill/nested",
+        },
+      ]),
+    ).rejects.toThrow(/只允许旧 Collection curation 目录或旧 Skill 目录/);
+  });
+
+  it("restores the obsolete directory when a fault interrupts commit before COMMITTED is durable", async () => {
+    const root = await freshRoot();
+    await writeText(root, "curation/collections/route-old/collection.yaml", "route: old\n");
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_COLLECTION_TARGET]);
+    await sealPublicationCandidate(root, handle);
+
+    await expect(
+      commitPublicationTransaction(root, handle, {
+        onStep(label) {
+          if (label === "target:obsolete:route-old:backed_up") throw new Error("injected pre-promote failure");
+        },
+      }),
+    ).rejects.toThrow("injected pre-promote failure");
+
+    // Mid-flight: the fault fired right after backup moved the directory out of the way, so the
+    // destination is legitimately absent here — recovery, not this snapshot, is what restores it.
+    expect(await exists(join(root, "curation/collections/route-old"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(true);
+
+    const result = await recoverPublication(root);
+    expect(result).toEqual({ action: "rolled_back", transactionId: handle.transactionId });
+    expect(await readText(root, "curation/collections/route-old/collection.yaml")).toBe("route: old\n");
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+
+    // Repeated recovery after a clean rollback is a no-op, matching every other target kind.
+    expect(await recoverPublication(root)).toEqual({ action: "none" });
+  });
+
+  it("keeps the obsolete directory deleted and finishes cleanup when a fault interrupts commit after COMMITTED is durable", async () => {
+    const root = await freshRoot();
+    await writeText(root, "curation/collections/route-old/collection.yaml", "route: old\n");
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_COLLECTION_TARGET]);
+    await sealPublicationCandidate(root, handle);
+
+    await expect(
+      commitPublicationTransaction(root, handle, {
+        onStep(label) {
+          if (label === "committed") throw new Error("injected post-commit failure");
+        },
+      }),
+    ).rejects.toThrow("injected post-commit failure");
+
+    expect(await exists(join(root, "curation/collections/route-old"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(true);
+
+    const result = await recoverPublication(root);
+    expect(result).toEqual({ action: "committed_resumed", transactionId: handle.transactionId });
+    expect(await exists(join(root, "curation/collections/route-old"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+
+    expect(await recoverPublication(root)).toEqual({ action: "none" });
+  });
+
+  it("reuses the generic CAS-drift check: an obsolete directory that changed between seal and commit blocks recovery-free commit", async () => {
+    const root = await freshRoot();
+    await writeText(root, "curation/collections/route-old/collection.yaml", "route: old\n");
+    const handle = await beginPublicationTransaction(root, [OBSOLETE_COLLECTION_TARGET]);
+    await sealPublicationCandidate(root, handle);
+    // 权威内容在 seal 之后、commit 之前发生了变化（例如另一个进程写入）。
+    await writeText(root, "curation/collections/route-old/collection.yaml", "route: old\nunexpected: true\n");
+    await expect(commitPublicationTransaction(root, handle)).rejects.toThrow(TransactionError);
+  });
+});

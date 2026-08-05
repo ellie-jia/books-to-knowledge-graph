@@ -271,12 +271,21 @@ async function captureExpandedSourceInput(
 
 export type CaptureAuthorityInventoryOptions = {
   readonly getAnchorResolverFingerprint?: (workspaceRoot: string) => Promise<string>;
+  /**
+   * BookKeys to capture in addition to whatever `routeKeys` themselves declare — for a book that
+   * is an "active orphan" (a P0-F confirmed-removed book: no current Collection references it, but
+   * its Book Package and curation are never deleted). A caller verifying an orphan bookKey is still
+   * intact and reusable (Task 15's active-key reuse contract) passes it here rather than needing a
+   * synthetic route just to reach the same capture logic.
+   */
+  readonly extraBookKeys?: readonly string[];
 };
 
 /**
  * Captures one immutable, in-memory snapshot of every byte a publication candidate for
  * `routeKeys` may legitimately read: each route's curation directory (including its `views/`
- * membership), every book it declares, that book's compiled package, the collection's Gate 1
+ * membership), every book it declares (plus any `options.extraBookKeys`, e.g. an active-orphan
+ * book no current route declares), that book's compiled package, the collection's Gate 1
  * artifacts, and a streamed hash of every file each raw `sourceInputs` expression currently
  * expands to (a single file, or every matching file under a directory/glob). It never throws for
  * an individually-missing path — "missing" is a faithful, recorded state; a downstream loader
@@ -295,6 +304,10 @@ export async function captureAuthorityInventory(
 
   const bookKeys = new Set<string>();
   const collectionIds = new Set<string>();
+  for (const bookKey of options.extraBookKeys ?? []) {
+    semanticKeySchema.parse(bookKey);
+    bookKeys.add(bookKey);
+  }
 
   // The root membership is authority too: a route added after discovery must invalidate the
   // snapshot even though it was not present in the caller's original routeKeys array.

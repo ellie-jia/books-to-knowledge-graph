@@ -424,3 +424,62 @@ describe("createFilesystemReader and createInventoryReader", () => {
     expect(after).toBe(before);
   });
 });
+
+describe("captureAuthorityInventory: extraBookKeys (active orphan books)", () => {
+  const ORPHAN_BOOK_KEY = "book-orphan";
+
+  async function scaffoldOrphanBook(root: string): Promise<void> {
+    await write(
+      root,
+      `curation/books/${ORPHAN_BOOK_KEY}/book-map.yaml`,
+      "book: book-orphan\nsources: {}\nitems: []\nrelations: []\nthemes: []\n",
+    );
+    await write(root, `curation/books/${ORPHAN_BOOK_KEY}/anchors.lock.json`, "{}");
+    await write(root, `curation/books/${ORPHAN_BOOK_KEY}/identity.lock.json`, '{"schemaVersion":1}');
+    await write(root, `compiled/books/${ORPHAN_BOOK_KEY}/manifest.json`, JSON.stringify({ bookKey: ORPHAN_BOOK_KEY }));
+    await write(root, `compiled/books/${ORPHAN_BOOK_KEY}/chapters.json`, JSON.stringify({ chapters: [] }));
+    await write(root, `compiled/books/${ORPHAN_BOOK_KEY}/anchors.json`, JSON.stringify({ anchors: [] }));
+    await write(root, `compiled/books/${ORPHAN_BOOK_KEY}/paragraphs.jsonl`, "");
+  }
+
+  it("captures an orphan book's full curation/identity/package even though no routeKey declares it", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    await scaffoldOrphanBook(root);
+
+    const inventory = await captureAuthorityInventory(root, [ROUTE_KEY], {
+      getAnchorResolverFingerprint: async () => FAKE_RESOLVER_FINGERPRINT,
+      extraBookKeys: [ORPHAN_BOOK_KEY],
+    });
+
+    expect(findFile(inventory, `curation/books/${ORPHAN_BOOK_KEY}/book-map.yaml`).state).toBe("buffered");
+    expect(findFile(inventory, `curation/books/${ORPHAN_BOOK_KEY}/anchors.lock.json`).state).toBe("buffered");
+    expect(findFile(inventory, `curation/books/${ORPHAN_BOOK_KEY}/identity.lock.json`).state).toBe("buffered");
+    expect(findFile(inventory, `compiled/books/${ORPHAN_BOOK_KEY}/manifest.json`).state).toBe("buffered");
+    expect(findFile(inventory, `compiled/books/${ORPHAN_BOOK_KEY}/chapters.json`).state).toBe("buffered");
+    expect(findFile(inventory, `compiled/books/${ORPHAN_BOOK_KEY}/anchors.json`).state).toBe("buffered");
+    expect(findFile(inventory, `compiled/books/${ORPHAN_BOOK_KEY}/paragraphs.jsonl`).state).toBe("buffered");
+  });
+
+  it("leaves an orphan book out of the inventory entirely when extraBookKeys is not passed (not an error)", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    await scaffoldOrphanBook(root);
+
+    const inventory = await capture(root);
+
+    expect(inventory.files.some((file) => file.path.includes(ORPHAN_BOOK_KEY))).toBe(false);
+  });
+
+  it("faithfully records a nonexistent extraBookKeys entry as missing, never as an error", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+
+    const inventory = await captureAuthorityInventory(root, [ROUTE_KEY], {
+      getAnchorResolverFingerprint: async () => FAKE_RESOLVER_FINGERPRINT,
+      extraBookKeys: ["book-never-existed"],
+    });
+
+    expect(findFile(inventory, "curation/books/book-never-existed/book-map.yaml").state).toBe("missing");
+  });
+});

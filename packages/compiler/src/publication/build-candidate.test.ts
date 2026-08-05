@@ -14,10 +14,12 @@ import {
   buildPublicationCandidate,
   computeCandidateOutputManifestHash,
   computeTransactionTargets,
+  computeWorkflowTombstoneTargets,
   computeWorkflowTransactionTargets,
   type BuildCandidateCollectionInput,
 } from "./build-candidate.js";
 import { scanArtifactTree } from "./artifact-scan.js";
+import { captureAuthorityInventory } from "./authority-inventory.js";
 import { captureWebAssetInventory, type WebAssetInventory } from "./web-assets.js";
 
 const FIXTURE = "fixtures/ui/publication";
@@ -114,6 +116,12 @@ async function collectionInput(original: CompileInput): Promise<BuildCandidateCo
     previousIdentity: {},
     sourceManifest: sourceManifest(),
   };
+}
+
+async function write(root: string, relativePath: string, contents: string): Promise<void> {
+  const target = join(root, ...relativePath.split("/"));
+  await mkdir(join(target, ".."), { recursive: true });
+  await writeFile(target, contents, "utf8");
 }
 
 async function listFiles(root: string): Promise<string[]> {
@@ -217,6 +225,146 @@ describe("computeWorkflowTransactionTargets", () => {
     expect(hash).toMatch(/^sha256:[a-f0-9]{64}$/);
     await writeFile(join(root, "compiled/books/publication-alpha/paragraphs.jsonl"), "changed\n", "utf8");
     expect(await computeCandidateOutputManifestHash(root)).not.toBe(hash);
+  });
+});
+
+describe("computeWorkflowTombstoneTargets", () => {
+  it("emits an obsolete-directory target for a superseded Collection curation directory", () => {
+    const targets = computeWorkflowTombstoneTargets([{ kind: "collection-curation", routeKey: "route-old--o00001" }]);
+    expect(targets).toEqual([
+      {
+        id: "obsolete-collection-curation:route-old--o00001",
+        kind: "obsolete-directory",
+        relativePath: "curation/collections/route-old--o00001",
+      },
+    ]);
+  });
+
+  it("emits an obsolete-directory target for a Skill directory left behind by a rename", () => {
+    const targets = computeWorkflowTombstoneTargets([{ kind: "skill", skillRelativePath: ".agents/skills/old-skill" }]);
+    expect(targets).toEqual([
+      {
+        id: "obsolete-skill:.agents/skills/old-skill",
+        kind: "obsolete-directory",
+        relativePath: ".agents/skills/old-skill",
+      },
+    ]);
+  });
+
+  it("never accepts a book kind: dropping a book from a Collection is omission from computeWorkflowTransactionTargets, never a tombstone", () => {
+    // 类型层面就不存在 book 变体——ObsoleteWorkflowDirectory 只有 collection-curation 和 skill 两种；
+    // 这里用一次真实调用确认两种变体各自产出的 relativePath 都落在允许清单内，而不会意外落到
+    // curation/books/<bookKey> 或 compiled/books/<bookKey>。
+    const targets = computeWorkflowTombstoneTargets([
+      { kind: "collection-curation", routeKey: "route-old--o00001" },
+      { kind: "skill", skillRelativePath: ".agents/skills/old-skill" },
+    ]);
+    expect(targets.every((target) => !target.relativePath.startsWith("curation/books/"))).toBe(true);
+    expect(targets.every((target) => !target.relativePath.startsWith("compiled/books/"))).toBe(true);
+  });
+
+  it("combines with computeWorkflowTransactionTargets into a target set beginPublicationTransaction accepts (a real rename shape)", async () => {
+    const rewriteTargets = computeWorkflowTransactionTargets(
+      [
+        {
+          routeKey: "route-new--n00002",
+          collectionId: COLLECTION_ID,
+          bookKeys: ["publication-alpha"],
+          skillRelativePath: ".agents/skills/route-new",
+        },
+      ],
+      ["publication-alpha"],
+    );
+    const tombstones = computeWorkflowTombstoneTargets([
+      { kind: "collection-curation", routeKey: "route-old--o00001" },
+      { kind: "skill", skillRelativePath: ".agents/skills/route-old" },
+    ]);
+    await freshCandidateRoot(); // registers a fresh tempRoot with afterEach cleanup
+    await expect(beginPublicationTransaction(tempRoot, [...rewriteTargets, ...tombstones])).resolves.toBeDefined();
+  });
+});
+
+describe("shared bookKey removal (P0-F active orphan book contract)", () => {
+  const SHARED_BOOK_KEY = "shared-orphan-book";
+  const ROUTE_A = "route-a-shared--a00001";
+  const ROUTE_B = "route-b-shared--b00002";
+  const COLLECTION_A_ID = "019d02d4-8a10-7a68-bc37-12825b7bc001";
+  const COLLECTION_B_ID = "019d02d4-8a10-7a68-bc37-12825b7bc002";
+
+  async function scaffoldSharedBookWorkspace(root: string): Promise<void> {
+    await write(root, `curation/books/${SHARED_BOOK_KEY}/book-map.yaml`, "book: shared\nsources: {}\nitems: []\nrelations: []\nthemes: []\n");
+    await write(root, `curation/books/${SHARED_BOOK_KEY}/anchors.lock.json`, "{}");
+    await write(root, `curation/books/${SHARED_BOOK_KEY}/identity.lock.json`, '{"schemaVersion":1}');
+    await write(root, `compiled/books/${SHARED_BOOK_KEY}/manifest.json`, JSON.stringify({ bookKey: SHARED_BOOK_KEY }));
+    await write(root, `compiled/books/${SHARED_BOOK_KEY}/chapters.json`, JSON.stringify({ chapters: [] }));
+    await write(root, `compiled/books/${SHARED_BOOK_KEY}/anchors.json`, JSON.stringify({ anchors: [] }));
+    await write(root, `compiled/books/${SHARED_BOOK_KEY}/paragraphs.jsonl`, "");
+  }
+
+  it("shared-reference removal: dropping the book from one Collection while another still references it produces no book tombstone", () => {
+    // Collection A 不再引用 shared-orphan-book（Collection B 仍然引用），A 自己的事务目标里
+    // 就该完全不出现这本书——既不重写它，也不用任何 tombstone 机制删它。
+    const targetsForA = computeWorkflowTransactionTargets(
+      [{ routeKey: ROUTE_A, collectionId: COLLECTION_A_ID, bookKeys: [], skillRelativePath: ".agents/skills/route-a" }],
+      [],
+    );
+    expect(targetsForA.some((target) => target.id.includes(SHARED_BOOK_KEY))).toBe(false);
+    expect(targetsForA.some((target) => target.kind === "obsolete-directory")).toBe(false);
+  });
+
+  it("last-reference removal: dropping the book from the final referencing Collection still produces no book tombstone, and the orphan stays fully discoverable via authority inventory", async () => {
+    await freshCandidateRoot(); // registers a fresh tempRoot with afterEach cleanup
+    await scaffoldSharedBookWorkspace(tempRoot);
+    // Collection B 仍需满足合法 Collection 的最低要求（至少一本自己的书），只是不再引用
+    // shared-orphan-book —— 这正是 "最后一个引用者也移除了引用" 的真实形态。
+    await write(tempRoot, "data/books/route-b-own-book.epub", "PK fake epub bytes");
+    await write(
+      tempRoot,
+      `curation/collections/${ROUTE_B}/collection.yaml`,
+      [
+        `id: ${COLLECTION_B_ID}`,
+        "name: Route B",
+        "description: 用于 shared bookKey 移除测试的合成 fixture Collection。",
+        "skill_name: route-b",
+        "slug: route-b",
+        "contentLocale: zh-CN",
+        "bookKeys: [route-b-own-book]",
+        "sourceInputs: [data/books/route-b-own-book.epub]",
+        "skillOutputPath: .agents/skills/route-b/",
+        "purpose: synthesis",
+        "depth: study",
+        "defaultCanvasPresetKey: full-graph",
+        "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 }",
+        "",
+      ].join("\n"),
+    );
+
+    // Collection B（最后一个引用者）也不再引用这本书：它自己的事务目标集里同样不出现这本书。
+    const targetsForB = computeWorkflowTransactionTargets(
+      [{ routeKey: ROUTE_B, collectionId: COLLECTION_B_ID, bookKeys: ["route-b-own-book"], skillRelativePath: ".agents/skills/route-b" }],
+      [],
+    );
+    expect(targetsForB.some((target) => target.id.includes(SHARED_BOOK_KEY))).toBe(false);
+    expect(targetsForB.some((target) => target.kind === "obsolete-directory")).toBe(false);
+
+    // 不再有任何 route 引用它时，它自然从 inventory 里消失……
+    const withoutExtra = await captureAuthorityInventory(tempRoot, [ROUTE_B], {
+      getAnchorResolverFingerprint: async () => "resolver_aaaaaaaaaaaa",
+    });
+    expect(withoutExtra.files.some((file) => file.path.includes(SHARED_BOOK_KEY))).toBe(false);
+
+    // ……但它的 Book Package、curation 和 identity 从未被删除：作为 active orphan，通过
+    // extraBookKeys 依然可以完整读取，供未来 Collection 按 active-key 复用合同重新引用。
+    const withExtra = await captureAuthorityInventory(tempRoot, [ROUTE_B], {
+      getAnchorResolverFingerprint: async () => "resolver_aaaaaaaaaaaa",
+      extraBookKeys: [SHARED_BOOK_KEY],
+    });
+    const bookMap = withExtra.files.find((file) => file.path === `curation/books/${SHARED_BOOK_KEY}/book-map.yaml`);
+    const packageManifest = withExtra.files.find((file) => file.path === `compiled/books/${SHARED_BOOK_KEY}/manifest.json`);
+    const identityLock = withExtra.files.find((file) => file.path === `curation/books/${SHARED_BOOK_KEY}/identity.lock.json`);
+    expect(bookMap?.state).toBe("buffered");
+    expect(packageManifest?.state).toBe("buffered");
+    expect(identityLock?.state).toBe("buffered");
   });
 });
 

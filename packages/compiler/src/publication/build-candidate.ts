@@ -217,6 +217,39 @@ export function computeWorkflowTransactionTargets(
   return targets;
 }
 
+/**
+ * A Collection curation directory or Skill directory a rename has already superseded. The caller
+ * (a rename flow) is responsible for determining which old paths are genuinely obsolete — this
+ * function's job is limited to shaping them into valid `obsolete-directory` targets with stable
+ * ids; `beginPublicationTransaction`'s own `assertTombstoneAllowlisted` still re-validates every
+ * path before any transaction may begin, so this function granting no authority of its own.
+ * Never a book kind: a confirmed-removed book keeps its Book Package as an active orphan
+ * (`curation/books/<bookKey>` and `compiled/books/<bookKey>` are never tombstoned — see
+ * `assertTombstoneAllowlisted` in transaction.ts) — dropping a book from a Collection is simply
+ * omitting its bookKey from that Collection's own `computeWorkflowTransactionTargets` inputs.
+ */
+export type ObsoleteWorkflowDirectory =
+  | { readonly kind: "collection-curation"; readonly routeKey: string }
+  | { readonly kind: "skill"; readonly skillRelativePath: string };
+
+export function computeWorkflowTombstoneTargets(
+  obsolete: readonly ObsoleteWorkflowDirectory[],
+): TransactionTarget[] {
+  return obsolete.map((entry) =>
+    entry.kind === "collection-curation"
+      ? {
+          id: `obsolete-collection-curation:${entry.routeKey}`,
+          kind: "obsolete-directory",
+          relativePath: `curation/collections/${entry.routeKey}`,
+        }
+      : {
+          id: `obsolete-skill:${entry.skillRelativePath}`,
+          kind: "obsolete-directory",
+          relativePath: entry.skillRelativePath,
+        },
+  );
+}
+
 export type CollectionCandidateSummary = {
   readonly collectionId: string;
   readonly routeKey: string;
