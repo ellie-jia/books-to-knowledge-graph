@@ -17,6 +17,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Overlay } from "../components/Overlay.js";
+import { useMediaQuery } from "../hooks/use-media-query.js";
 import { AccessibleRelationList, type AccessibleRelationEntry } from "./AccessibleRelationList.js";
 import { buildCanvasModel, type CanvasModelPosition } from "./canvas-model.js";
 import { CanvasControls } from "./CanvasControls.js";
@@ -39,6 +41,69 @@ const CANVAS_LEAF_GROUP_VISUAL_GUTTER_PX = 8;
 
 type CanvasCenterData = { readonly subject: string };
 type CanvasCenterFlowNode = Node<CanvasCenterData, "canvasCenter">;
+type RelationDetailsSelection =
+  | { readonly kind: "knowledge"; readonly edge: KnowledgeEdge }
+  | {
+      readonly kind: "support";
+      readonly fromNodeId: string;
+      readonly toSynthesisNodeId: string;
+    };
+
+function RelationDetails({
+  selection,
+  nodesById,
+  onClose,
+  restoreFocusTo,
+}: {
+  readonly selection: RelationDetailsSelection;
+  readonly nodesById: ReadonlyMap<string, KnowledgeNode>;
+  readonly onClose: () => void;
+  readonly restoreFocusTo: HTMLElement | null;
+}) {
+  const { t } = useTranslation();
+  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  const isSupport = selection.kind === "support";
+  const from = nodesById.get(isSupport ? selection.fromNodeId : selection.edge.from)!;
+  const to = nodesById.get(isSupport ? selection.toSynthesisNodeId : selection.edge.to)!;
+
+  return (
+    <Overlay
+      placement={isDesktop ? "side" : "bottom-sheet"}
+      open
+      labelledBy="canvas-relation-details-heading"
+      onClose={onClose}
+      restoreFocusTo={restoreFocusTo}
+    >
+      <h2 id="canvas-relation-details-heading">{t("common:canvas.relationDetailsHeading")}</h2>
+      <p className="canvas-relation-details-meta">
+        {isSupport ? (
+          <span>{t("common:canvas.supportHeading")}</span>
+        ) : (
+          <>
+            <span>{selection.edge.crossBook ? t("common:canvas.relationDetailsCrossBook") : t("common:canvas.relationDetailsWithinBook")}</span>
+            <span>{relationTypeLabel(selection.edge.type, t)}</span>
+          </>
+        )}
+      </p>
+      <div className="canvas-relation-details-endpoints">
+        <div>
+          <span>{t(isSupport ? "common:canvas.relationDetailsEvidence" : "common:canvas.relationDetailsFrom")}</span>
+          <strong>{from.title}</strong>
+        </div>
+        <span className="canvas-relation-details-arrow" aria-hidden="true">→</span>
+        <div>
+          <span>{t(isSupport ? "common:canvas.relationDetailsSynthesis" : "common:canvas.relationDetailsTo")}</span>
+          <strong>{to.title}</strong>
+        </div>
+      </div>
+      <p className="canvas-relation-details-explanation" data-testid="canvas-relation-details-explanation">
+        {isSupport
+          ? t("common:canvas.relationDetailsSupportExplanation", { from: from.title, to: to.title })
+          : selection.edge.explanation}
+      </p>
+    </Overlay>
+  );
+}
 
 /** The radial subject label (规格 §6.6.4): a visual anchor only, never a KnowledgeNode. */
 function CanvasCenter({ data, width, height }: NodeProps<CanvasCenterFlowNode>) {
@@ -198,15 +263,28 @@ function KnowledgeCanvasInner({
   const flowWidth = useStore((state) => state.width);
   const flowHeight = useStore((state) => state.height);
   const [focus, setFocus] = useState<CanvasFocus>(ALL_FOCUS);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [edgeTrigger, setEdgeTrigger] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     setFocus(ALL_FOCUS);
+    setSelectedEdgeId(null);
+    setEdgeTrigger(null);
   }, [preset.key]);
 
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const edgesById = useMemo(() => new Map(edges.map((edge) => [edge.id, edge])), [edges]);
   const bookByKey = useMemo(() => new Map(books.map((book) => [book.key, book])), [books]);
   const model = useMemo(() => buildCanvasModel(preset, nodesById, edgesById), [preset, nodesById, edgesById]);
+  const selectedRelation = useMemo<RelationDetailsSelection | null>(() => {
+    if (selectedEdgeId === null) return null;
+    const knowledgeEdge = model.edges.find((edge) => edge.id === selectedEdgeId);
+    if (knowledgeEdge) return { kind: "knowledge", edge: knowledgeEdge };
+    const supportIndex = /^support-(\d+)$/.exec(selectedEdgeId)?.[1];
+    if (supportIndex === undefined) return null;
+    const supportLink = model.supportLinks[Number(supportIndex)];
+    return supportLink ? { kind: "support", ...supportLink } : null;
+  }, [model.edges, model.supportLinks, selectedEdgeId]);
   const relationTypes = useMemo(
     () => [
       ...new Set(
@@ -326,8 +404,13 @@ function KnowledgeCanvasInner({
         // selected by the relation focus moves one layer higher so the later-painted node layer
         // cannot hide the route the user is explicitly trying to inspect.
         zIndex: relationFocused ? 2 : 1,
-        focusable: false,
-        selectable: false,
+        focusable: true,
+        selectable: true,
+        ariaLabel: t("common:canvas.edgeAccessibleName", {
+          from: nodesById.get(edge.from)?.title ?? edge.from,
+          to: nodesById.get(edge.to)?.title ?? edge.to,
+          relation: relationTypeLabel(edge.type, t),
+        }),
         data: {
           crossBook: edge.crossBook,
           colorToken: !edge.crossBook && fromBookKey ? (bookByKey.get(fromBookKey)?.colorToken ?? null) : null,
@@ -343,6 +426,9 @@ function KnowledgeCanvasInner({
     const supportEdges: Edge<SupportEdgeData>[] = model.supportLinks.map((link, index) => {
       const id = `support-${index}`;
       const route = edgeRoutes.get(id)!;
+      const fromTitle = nodesById.get(link.fromNodeId)?.title ?? link.fromNodeId;
+      const toTitle = nodesById.get(link.toSynthesisNodeId)?.title ?? link.toSynthesisNodeId;
+      const visible = focus.relation === null;
       return {
         id,
         source: link.fromNodeId,
@@ -351,8 +437,9 @@ function KnowledgeCanvasInner({
         targetHandle: route.targetHandle,
         type: "supportLink",
         zIndex: 1,
-        focusable: false,
-        selectable: false,
+        focusable: visible,
+        selectable: visible,
+        ariaLabel: t("common:canvas.supportAccessibleName", { from: fromTitle, to: toTitle }),
         data: { dimmed: false, hiddenByRelationFocus: focus.relation !== null, route },
       };
     });
@@ -404,6 +491,17 @@ function KnowledgeCanvasInner({
         data-relation-focus={focus.relation ?? "all"}
         data-relation-focus-active={focus.relation !== null}
         style={{ width: "100%", height: "32rem" }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          const edgeElement = (event.target as Element).closest<SVGElement>(".react-flow__edge[data-id]");
+          const edgeId = edgeElement?.getAttribute("data-id") ?? null;
+          const isKnowledgeEdge = model.edges.some((edge) => edge.id === edgeId);
+          const isVisibleSupportEdge = focus.relation === null && /^support-\d+$/.test(edgeId ?? "");
+          if (edgeId === null || (!isKnowledgeEdge && !isVisibleSupportEdge)) return;
+          event.preventDefault();
+          setSelectedEdgeId(edgeId);
+          setEdgeTrigger(edgeElement as unknown as HTMLElement);
+        }}
       >
         <ReactFlow
           nodes={rfNodes}
@@ -431,6 +529,13 @@ function KnowledgeCanvasInner({
           // Surfaces React Flow's own internal error codes (e.g. an edge whose handle id failed
           // to resolve) instead of failing silently.
           onError={(code, message) => console.warn(`[KnowledgeCanvas] React Flow error ${code}: ${message}`)}
+          onEdgeClick={(event, edge) => {
+            const isKnowledgeEdge = model.edges.some((candidate) => candidate.id === edge.id);
+            const isVisibleSupportEdge = focus.relation === null && /^support-\d+$/.test(edge.id);
+            if (!isKnowledgeEdge && !isVisibleSupportEdge) return;
+            setSelectedEdgeId(edge.id);
+            setEdgeTrigger(event.currentTarget as HTMLElement);
+          }}
         >
           <ViewportPortal>
             {model.groups.map((entry) => {
@@ -457,6 +562,17 @@ function KnowledgeCanvasInner({
       </div>
       <CanvasLegend books={canvasBooks} />
       <AccessibleRelationList entries={relationEntries} supportEntries={supportEntries} />
+      {selectedRelation ? (
+        <RelationDetails
+          selection={selectedRelation}
+          nodesById={nodesById}
+          onClose={() => {
+            setSelectedEdgeId(null);
+            setEdgeTrigger(null);
+          }}
+          restoreFocusTo={edgeTrigger}
+        />
+      ) : null}
     </div>
   );
 }

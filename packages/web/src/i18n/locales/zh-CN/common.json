@@ -135,6 +135,16 @@
     "legendHeading": "图例",
     "legendBooksHeading": "书籍",
     "legendRelationsHeading": "关系",
+    "relationDetailsHeading": "关系说明",
+    "relationDetailsWithinBook": "书内关系",
+    "relationDetailsCrossBook": "跨书关系",
+    "relationDetailsFrom": "起点",
+    "relationDetailsTo": "终点",
+    "relationDetailsEvidence": "知识依据",
+    "relationDetailsSynthesis": "综合结论",
+    "relationDetailsSupportExplanation": "“{{from}}”是形成综合结论“{{to}}”的依据之一。",
+    "edgeAccessibleName": "{{from}} 到 {{to}}：{{relation}}，点击查看关系说明",
+    "supportAccessibleName": "{{from}} 到综合结论 {{to}}：支持综合，点击查看关系说明",
     "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。"
   },
   "methodChain": {

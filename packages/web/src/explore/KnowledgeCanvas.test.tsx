@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { BookRuntime } from "@bkg/schema/src/book-runtime.js";
 import type { CanvasRuntimeGroup, CanvasRuntimePreset } from "@bkg/schema/src/canvas-runtime.js";
 import type { KnowledgeEdge, KnowledgeNode } from "@bkg/schema/src/knowledge.js";
+import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
 import { KnowledgeCanvas } from "./KnowledgeCanvas.js";
 
@@ -87,6 +88,7 @@ beforeAll(async () => {
 beforeEach(() => {
   fitViewMock.mockClear();
   installLayoutMocks();
+  stubMatchMedia(true);
 });
 
 afterEach(() => {
@@ -443,6 +445,42 @@ describe("KnowledgeCanvas — legend", () => {
     expect(within(legend).getByTestId("canvas-legend-line-cross-book")).toBeTruthy();
     expect(within(legend).getByTestId("canvas-legend-line-support")).toBeTruthy();
     expect(within(legend).getByTestId("canvas-legend-relation-label")).toBeEmptyDOMElement();
+  });
+});
+
+describe("KnowledgeCanvas — relation details", () => {
+  it("opens a real edge explanation by click", async () => {
+    renderCanvas(COMMON_QUESTION_PRESET);
+
+    fireEvent.click(document.querySelector('[data-testid="rf__edge-e_ab"]')!);
+    expect(await screen.findByRole("dialog", { name: "关系说明" })).toBeTruthy();
+    expect(screen.getByTestId("canvas-relation-details-explanation")).toHaveTextContent("解释-e_ab");
+    expect(screen.getByText("标题-n_a", { selector: "strong" })).toBeTruthy();
+    expect(screen.getByText("标题-n_b", { selector: "strong" })).toBeTruthy();
+  });
+
+  it("opens a support link explanation and identifies evidence and synthesis", async () => {
+    renderCanvas(COMMON_QUESTION_PRESET);
+
+    fireEvent.click(document.querySelector('[data-testid="rf__edge-support-0"]')!);
+
+    const dialog = await screen.findByRole("dialog", { name: "关系说明" });
+    expect(within(dialog).getByText("支持综合")).toBeTruthy();
+    expect(within(dialog).getByText("知识依据")).toBeTruthy();
+    expect(within(dialog).getByText("综合结论")).toBeTruthy();
+    expect(within(dialog).getByTestId("canvas-relation-details-explanation")).toHaveTextContent(
+      "“标题-n_a”是形成综合结论“标题-n_c”的依据之一。",
+    );
+  });
+
+  it("opens a focused relation from the keyboard", async () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    const edgeElement = document.querySelector('[data-testid="rf__edge-e_ab"]')!;
+
+    fireEvent.keyDown(edgeElement, { key: "Enter" });
+
+    expect(await screen.findByRole("dialog", { name: "关系说明" })).toBeTruthy();
+    expect(screen.getByTestId("canvas-relation-details-explanation")).toHaveTextContent("解释-e_ab");
   });
 });
 

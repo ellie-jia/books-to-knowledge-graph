@@ -135,6 +135,16 @@
     "legendHeading": "Legend",
     "legendBooksHeading": "Books",
     "legendRelationsHeading": "Relations",
+    "relationDetailsHeading": "Relation details",
+    "relationDetailsWithinBook": "Within-book relation",
+    "relationDetailsCrossBook": "Cross-book relation",
+    "relationDetailsFrom": "From",
+    "relationDetailsTo": "To",
+    "relationDetailsEvidence": "Knowledge evidence",
+    "relationDetailsSynthesis": "Synthesis",
+    "relationDetailsSupportExplanation": "“{{from}}” is one of the knowledge inputs used to form the synthesis “{{to}}.”",
+    "edgeAccessibleName": "{{from}} to {{to}}: {{relation}}. Open relation details",
+    "supportAccessibleName": "{{from}} to synthesis {{to}}: supports synthesis. Open relation details",
     "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text."
   },
   "methodChain": {

@@ -959,6 +959,62 @@ main {
   stroke-width: 1px;
 }
 
+.knowledge-canvas-flow .react-flow__edge-canvasEdge,
+.knowledge-canvas-flow .react-flow__edge-supportLink {
+  cursor: pointer;
+}
+
+.knowledge-canvas-flow .react-flow__edge-canvasEdge:focus-visible,
+.knowledge-canvas-flow .react-flow__edge-supportLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.canvas-relation-details-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.canvas-relation-details-meta span {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  font-size: 0.8rem;
+}
+
+.canvas-relation-details-endpoints {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.canvas-relation-details-endpoints > div {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.canvas-relation-details-endpoints > div > span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.canvas-relation-details-arrow {
+  color: var(--canvas-edge-cross-book);
+  font-weight: 700;
+}
+
+.canvas-relation-details-explanation {
+  margin: var(--space-4) 0 0;
+  line-height: 1.7;
+}
+
 .canvas-relation-list li > p,
 .mobile-knowledge-relations li > p {
   margin: 0;
