@@ -159,6 +159,64 @@ export function computeTransactionTargets(collections: readonly TargetMetadata[]
   return targets;
 }
 
+/**
+ * Workflow (P0-F) variant of `computeTransactionTargets`. Two differences from the D1-D3 target
+ * set: (1) `rewrittenBookKeys` is a caller-filtered list — pass only books whose compiled/curation
+ * bytes actually need to move; `unchanged` and pure-`renamed` books (see `workflow/change-set.ts`)
+ * are simply absent from this list, so their Book Package and curation bytes are never touched by
+ * this transaction. (2) each rewritten book gets one `compiled-book` and one `book-curation`
+ * *directory* target instead of the old single-file `book-identity` target, and each collection
+ * gets one `collection-curation` directory target instead of `collection-identity` — carrying
+ * `book-map.yaml`/`anchors.lock.json`/`identity.lock.json` (or the Collection equivalent) as one
+ * non-overlapping unit. The old `book-identity`/`collection-identity` *file* kinds are never
+ * declared alongside these — see `assertNoTargetOverlaps` in `transaction.test.ts`.
+ */
+export function computeWorkflowTransactionTargets(
+  collections: readonly TargetMetadata[],
+  rewrittenBookKeys: readonly string[],
+): TransactionTarget[] {
+  const bookKeys = sortedUnique(rewrittenBookKeys);
+  const sortedCollections = [...collections].sort((left, right) =>
+    left.routeKey < right.routeKey ? -1 : left.routeKey > right.routeKey ? 1 : 0,
+  );
+
+  const targets: TransactionTarget[] = [
+    { id: "dist", kind: "dist", relativePath: "dist" },
+    { id: "local-sources", kind: "local-sources", relativePath: "local-sources" },
+  ];
+  for (const bookKey of bookKeys) {
+    targets.push({
+      id: `compiled-book:${bookKey}`,
+      kind: "compiled-book",
+      relativePath: `compiled/books/${bookKey}`,
+    });
+    targets.push({
+      id: `book-curation:${bookKey}`,
+      kind: "book-curation",
+      relativePath: `curation/books/${bookKey}`,
+    });
+  }
+  for (const collection of sortedCollections) {
+    targets.push({
+      id: `collection-curation:${collection.routeKey}`,
+      kind: "collection-curation",
+      relativePath: `curation/collections/${collection.routeKey}`,
+    });
+    targets.push({
+      id: `source-manifest:${collection.collectionId}`,
+      kind: "source-manifest",
+      relativePath: `compiled/collections/${collection.collectionId}/source-manifest.json`,
+    });
+    targets.push({
+      id: `skill:${collection.routeKey}`,
+      kind: "skill",
+      relativePath: collection.skillRelativePath,
+    });
+  }
+  targets.push({ id: "build-report", kind: "build-report", relativePath: "build-report.json" });
+  return targets;
+}
+
 export type CollectionCandidateSummary = {
   readonly collectionId: string;
   readonly routeKey: string;

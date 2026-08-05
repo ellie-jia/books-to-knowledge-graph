@@ -23,7 +23,15 @@ export type TransactionTargetKind =
   | "book-identity"
   | "collection-identity"
   | "source-manifest"
-  | "build-report";
+  | "build-report"
+  // Workflow (P0-F) directory targets: an entire book/Collection curation directory (book-map.yaml,
+  // anchors.lock.json, and identity.lock.json together, or the Collection equivalent) moves as one
+  // non-overlapping unit — the workflow never also declares the old `book-identity`/
+  // `collection-identity` *file* targets nested inside these, since a parent and its own child
+  // could never both be independent rename targets without one racing to clobber the other.
+  | "compiled-book"
+  | "book-curation"
+  | "collection-curation";
 
 /** Caller-supplied target description; re-validated in full before any use, never trusted as-is. */
 export type TransactionTarget = {
@@ -155,6 +163,9 @@ const TARGET_KINDS: readonly TransactionTargetKind[] = [
   "collection-identity",
   "source-manifest",
   "build-report",
+  "compiled-book",
+  "book-curation",
+  "collection-curation",
 ];
 
 /**
@@ -255,8 +266,15 @@ function assertValidTargetPath(relativePath: string, subject: string): void {
   }
 }
 
-/** Directory-kind targets (dist/local-sources/skill) expect a directory leaf; the rest expect a file leaf. */
-const DIRECTORY_TARGET_KINDS: ReadonlySet<TransactionTargetKind> = new Set(["dist", "local-sources", "skill"]);
+/** Directory-kind targets expect a directory leaf; the rest (identity/manifest/report files) expect a file leaf. */
+const DIRECTORY_TARGET_KINDS: ReadonlySet<TransactionTargetKind> = new Set([
+  "dist",
+  "local-sources",
+  "skill",
+  "compiled-book",
+  "book-curation",
+  "collection-curation",
+]);
 
 /**
  * Re-implements `skill/manifest.ts::validateTargetAncestors` for a transaction target rather than

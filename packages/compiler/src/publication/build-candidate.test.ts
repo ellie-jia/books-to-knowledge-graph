@@ -14,8 +14,10 @@ import {
   buildPublicationCandidate,
   computeCandidateOutputManifestHash,
   computeTransactionTargets,
+  computeWorkflowTransactionTargets,
   type BuildCandidateCollectionInput,
 } from "./build-candidate.js";
+import { scanArtifactTree } from "./artifact-scan.js";
 import { captureWebAssetInventory, type WebAssetInventory } from "./web-assets.js";
 
 const FIXTURE = "fixtures/ui/publication";
@@ -153,6 +155,68 @@ describe("computeTransactionTargets", () => {
     ]);
 
     expect(targets.filter((t) => t.id === "book-identity:shared-book")).toHaveLength(1);
+  });
+});
+
+describe("computeWorkflowTransactionTargets", () => {
+  const collectionMeta = [
+    { routeKey: ROUTE_KEY, collectionId: COLLECTION_ID, bookKeys: ["publication-alpha", "publication-beta"], skillRelativePath: SKILL_RELATIVE_PATH },
+  ];
+
+  it("emits one compiled-book and one book-curation directory target per rewritten book, and never the old file-identity kinds", () => {
+    const targets = computeWorkflowTransactionTargets(collectionMeta, ["publication-beta", "publication-alpha"]);
+
+    expect(targets.map((t) => t.id)).toEqual([
+      "dist",
+      "local-sources",
+      "compiled-book:publication-alpha",
+      "book-curation:publication-alpha",
+      "compiled-book:publication-beta",
+      "book-curation:publication-beta",
+      `collection-curation:${ROUTE_KEY}`,
+      `source-manifest:${COLLECTION_ID}`,
+      `skill:${ROUTE_KEY}`,
+      "build-report",
+    ]);
+    expect(targets.some((t) => t.kind === "book-identity" || t.kind === "collection-identity")).toBe(false);
+    expect(targets.find((t) => t.id === "compiled-book:publication-alpha")?.relativePath).toBe(
+      "compiled/books/publication-alpha",
+    );
+    expect(targets.find((t) => t.id === "book-curation:publication-alpha")?.relativePath).toBe(
+      "curation/books/publication-alpha",
+    );
+  });
+
+  it("omits a book entirely from compiled-book/book-curation targets when it was not passed as rewritten (unchanged/pure-renamed)", () => {
+    const targets = computeWorkflowTransactionTargets(collectionMeta, ["publication-alpha"]);
+
+    expect(targets.some((t) => t.id.includes("publication-beta"))).toBe(false);
+    expect(targets.map((t) => t.id)).toContain("compiled-book:publication-alpha");
+  });
+
+  it("produces a target set beginPublicationTransaction accepts as non-overlapping", async () => {
+    const targets = computeWorkflowTransactionTargets(collectionMeta, ["publication-alpha", "publication-beta"]);
+    await freshCandidateRoot(); // registers a fresh tempRoot with afterEach cleanup
+    await expect(beginPublicationTransaction(tempRoot, targets)).resolves.toBeDefined();
+  });
+
+  it("keeps full compiled book text out of the artifact scanner's portable-budget checks, while output manifest hashing still covers it", async () => {
+    const root = await freshCandidateRoot();
+    const longText = "这是完整正文，不受可携带引文长度限制约束。".repeat(200);
+    await mkdir(join(root, "compiled/books/publication-alpha"), { recursive: true });
+    await writeFile(
+      join(root, "compiled/books/publication-alpha/paragraphs.jsonl"),
+      `${JSON.stringify({ anchorId: "pa_1", chapterKey: "ch01", order: 1, text: longText })}\n`,
+      "utf8",
+    );
+
+    const scanReport = await scanArtifactTree(root);
+    expect(scanReport.blockingFindingCount).toBe(0);
+
+    const hash = await computeCandidateOutputManifestHash(root);
+    expect(hash).toMatch(/^sha256:[a-f0-9]{64}$/);
+    await writeFile(join(root, "compiled/books/publication-alpha/paragraphs.jsonl"), "changed\n", "utf8");
+    expect(await computeCandidateOutputManifestHash(root)).not.toBe(hash);
   });
 });
 

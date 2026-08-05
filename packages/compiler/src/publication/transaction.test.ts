@@ -644,3 +644,77 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
     expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
   });
 });
+
+describe("workflow target kinds (compiled-book / book-curation / collection-curation)", () => {
+  const WORKFLOW_TARGETS: readonly TransactionTarget[] = [
+    { id: "compiled-book:book-a", kind: "compiled-book", relativePath: "compiled/books/book-a" },
+    { id: "book-curation:book-a", kind: "book-curation", relativePath: "curation/books/book-a" },
+    { id: "collection-curation:route-x", kind: "collection-curation", relativePath: "curation/collections/route-x" },
+  ];
+
+  it.each(WORKFLOW_TARGETS)("commits a full round trip for the $kind directory target", async (target) => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, [target]);
+    await writeText(handle.candidateRoot, `${target.relativePath}/marker.json`, '{"marker":"new"}');
+    await sealPublicationCandidate(root, handle);
+    await commitPublicationTransaction(root, handle);
+    expect(await readText(root, `${target.relativePath}/marker.json`)).toBe('{"marker":"new"}');
+  });
+
+  it("reuses the generic CAS-drift check: a destination that changed between seal and commit blocks recovery-free commit", async () => {
+    const root = await freshRoot();
+    const target = WORKFLOW_TARGETS[1]!; // book-curation
+    const handle = await beginPublicationTransaction(root, [target]);
+    await writeText(handle.candidateRoot, `${target.relativePath}/book-map.yaml`, "book: a\n");
+    await sealPublicationCandidate(root, handle);
+    // 权威内容在 seal 之后、commit 之前发生了变化（例如另一个进程写入）。
+    await writeText(root, `${target.relativePath}/book-map.yaml`, "book: a\nunexpected: true\n");
+    await expect(commitPublicationTransaction(root, handle)).rejects.toThrow(TransactionError);
+  });
+
+  it("rejects declaring book-curation together with a nested file target under the same book (parent/child overlap)", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [
+        { id: "book-curation:book-a", kind: "book-curation", relativePath: "curation/books/book-a" },
+        {
+          id: "book-identity:book-a",
+          kind: "book-identity",
+          relativePath: "curation/books/book-a/identity.lock.json",
+        },
+      ]),
+    ).rejects.toThrow(/overlap/);
+  });
+
+  it("rejects declaring collection-curation together with a nested file target under the same route (parent/child overlap)", async () => {
+    const root = await freshRoot();
+    await expect(
+      beginPublicationTransaction(root, [
+        { id: "collection-curation:route-x", kind: "collection-curation", relativePath: "curation/collections/route-x" },
+        {
+          id: "collection-identity:route-x",
+          kind: "collection-identity",
+          relativePath: "curation/collections/route-x/identity.lock.json",
+        },
+      ]),
+    ).rejects.toThrow(/overlap/);
+  });
+
+  it("accepts compiled-book, book-curation, and collection-curation together as non-overlapping siblings", async () => {
+    const root = await freshRoot();
+    const handle = await beginPublicationTransaction(root, WORKFLOW_TARGETS);
+    for (const target of WORKFLOW_TARGETS) {
+      await writeText(handle.candidateRoot, `${target.relativePath}/marker.json`, '{"marker":"new"}');
+    }
+    const journal = await sealPublicationCandidate(root, handle);
+    expect(journal.targets).toHaveLength(3);
+  });
+
+  it("rejects a book-curation target whose existing destination is a plain file, not a directory", async () => {
+    const root = await freshRoot();
+    // curation/books/book-a 已经是一个文件，而不是 book-curation 期望的目录；
+    // validateTargetAncestorsForKind 在 beginPublicationTransaction 阶段就会发现这一点。
+    await writeText(root, "curation/books/book-a", "not a directory");
+    await expect(beginPublicationTransaction(root, [WORKFLOW_TARGETS[1]!])).rejects.toThrow(/期望目录/);
+  });
+});
