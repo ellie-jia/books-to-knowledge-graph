@@ -1,0 +1,870 @@
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import type {
+  BookKeyAssignment,
+  BookKeyAssignmentEntry,
+  GenerationDecision,
+  RemovalDecisionSet,
+  SkillConflictChoice,
+  SkillConflictRequest,
+  WorkflowInputSnapshot,
+  WorkflowRun,
+} from "@bkg/schema";
+import { hashCanonical } from "../fingerprint.js";
+import { COMPILED_BOOKS_DIR } from "../paths.js";
+import { seedCandidateCurationForUpdate } from "./curation-handoff.js";
+import { captureSourceSnapshot } from "../publication/source-snapshot.js";
+import { resolveSkillDestination } from "../skill/manifest.js";
+import {
+  classifyChanges,
+  computeAffectedBookKeys,
+  computeChangeSetHash,
+  normalizeRebuildBookKeys,
+  type ChangeSet,
+  type CurrentSourceFile,
+  type PreviousSourceFile,
+} from "./change-set.js";
+import {
+  DEFAULT_GENERATION_CONFIG,
+  assertDecisionMatchesRequest,
+  buildGenerationRequest,
+  summarizeCandidateBooks,
+  type GenerationRequest,
+} from "./generation-request.js";
+import { locateCollection, readAuthoritativeSourceManifest, type LocatedCollection } from "./locate-collection.js";
+import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
+import { prepareBookLock } from "./prepare-anchor-locks.js";
+import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
+import {
+  allowedSkillConflictChoices,
+  assertValidSkillConflictChoice,
+  assessSkillConflict,
+  buildSkillOwnerIndex,
+  toSkillConflictRequest,
+  validateSkillRename,
+} from "./skill-conflict.js";
+
+/**
+ * Drives an existing Collection's `update` run through the fixed combined-change order
+ * (product-spec §8.1 "组合变更的唯一等待顺序"): locate -> expand/hash -> change-set ->
+ * (`removed` present) `awaiting_removal_confirmation` -> (`added` present)
+ * `awaiting_book_keys` -> conditional analyze (modified/rebuild-required/added, never
+ * rename-only) -> Skill conflict -> `awaiting_confirmation`. A stage that needs no Agent input
+ * (nothing removed, nothing added) is computed fully in memory and persisted exactly once at
+ * whichever waiting state comes next — never through an intermediate placeholder status, so a
+ * crash mid-computation always leaves either the previous revision or nothing at all, never a
+ * run pointing at a request file that was never written. Every resumed stage re-derives the
+ * change-set from a fresh read of authority and re-validates its hash before acting. See this
+ * repo's P0-F plan Task 16.
+ */
+
+export class UpdateCoordinatorError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UpdateCoordinatorError";
+  }
+}
+
+function nowIso(clock?: () => string): string {
+  return (clock ?? (() => new Date().toISOString()))();
+}
+
+async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
+  await mkdir(dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
+}
+
+function sha256OfFile(absolutePath: string): Promise<string> {
+  return new Promise((resolvePromise, reject) => {
+    const hash = createHash("sha256");
+    const stream = createReadStream(absolutePath);
+    stream.on("data", (chunk) => hash.update(chunk as Buffer));
+    stream.on("end", () => resolvePromise(`sha256:${hash.digest("hex")}`));
+    stream.on("error", reject);
+  });
+}
+
+/**
+ * `keep_previous` (product-spec §11.2) means "trust that this source is still authoritative at
+ * its old path" — re-verified here, never assumed: the file must actually be readable right now.
+ * `null` when it isn't (the caller blocks the run rather than fabricating a local source).
+ */
+async function reverifyKeepPreviousFile(
+  workspaceRoot: string,
+  relativePath: string,
+): Promise<{ readonly sha256: string; readonly size: number; readonly mtimeMs: number } | null> {
+  const absolutePath = join(resolve(workspaceRoot), relativePath);
+  try {
+    const info = await stat(absolutePath);
+    if (!info.isFile()) return null;
+    const sha256 = await sha256OfFile(absolutePath);
+    return { sha256, size: info.size, mtimeMs: info.mtimeMs };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+const DEFAULT_SKILL_ROOT = ".agents/skills";
+
+/** See the identical helper and rationale in `handoff.ts`/`build-coordinator.ts`. */
+function baseFields(run: WorkflowRun) {
+  return {
+    schemaVersion: run.schemaVersion,
+    runId: run.runId,
+    operation: run.operation,
+    revision: run.revision,
+    previousHash: run.previousHash,
+    createdAt: run.createdAt,
+    updatedAt: run.updatedAt,
+    targetCollectionId: run.targetCollectionId,
+    targetRouteKey: run.targetRouteKey,
+    candidateRoot: run.candidateRoot,
+    inputSnapshot: run.inputSnapshot,
+    changeSetHash: run.changeSetHash,
+    bookKeyAssignment: run.bookKeyAssignment,
+    removalDecision: run.removalDecision,
+    skillConflictChoice: run.skillConflictChoice,
+    generationDecision: run.generationDecision,
+  };
+}
+
+// --- Persisted --rebuild context (prepare-only flag, never re-supplied on resume) -----------------
+
+function rebuildKeysFilePath(runId: string): string {
+  return `.work/collections/${runId}/rebuild-book-keys.json`;
+}
+
+async function persistRebuildBookKeys(workspaceRoot: string, runId: string, rebuildBookKeys: readonly string[]): Promise<void> {
+  await writeJsonFile(join(resolve(workspaceRoot), rebuildKeysFilePath(runId)), { rebuildBookKeys });
+}
+
+async function readPersistedRebuildBookKeys(workspaceRoot: string, runId: string): Promise<readonly string[]> {
+  const raw = await readFile(join(resolve(workspaceRoot), rebuildKeysFilePath(runId)), "utf8");
+  const parsed = JSON.parse(raw) as { readonly rebuildBookKeys: readonly string[] };
+  return parsed.rebuildBookKeys;
+}
+
+// --- Change-set derivation --------------------------------------------------------------------
+
+function bookKeyLookup(changeSet: ChangeSet): ReadonlyMap<string, string> {
+  const map = new Map<string, string>();
+  for (const entry of changeSet.unchanged) map.set(entry.path, entry.bookKey);
+  for (const entry of changeSet.modified) map.set(entry.path, entry.bookKey);
+  for (const entry of changeSet.renamed) map.set(entry.currentPath, entry.bookKey);
+  for (const entry of changeSet.rebuildRequired) map.set(entry.currentPath, entry.bookKey);
+  return map;
+}
+
+type SizedCurrentFile = CurrentSourceFile & { readonly size: number; readonly mtimeMs: number };
+
+function buildInputSnapshot(
+  sourceInputs: readonly string[],
+  currentFiles: readonly SizedCurrentFile[],
+  changeSet: ChangeSet,
+): WorkflowInputSnapshot {
+  const bookKeyByPath = bookKeyLookup(changeSet);
+  return {
+    sourceInputs: [...sourceInputs],
+    // The schema requires `files` sorted by relativePath — callers don't all supply pre-sorted
+    // input (e.g. resolveRemovalConfirmation appends re-verified keep_previous entries at the end).
+    files: [...currentFiles]
+      .sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0))
+      .map((file) => ({
+        relativePath: file.relativePath,
+        sha256: file.sha256,
+        size: file.size,
+        mtimeMs: file.mtimeMs,
+        bookKey: bookKeyByPath.get(file.relativePath) ?? null,
+      })),
+  };
+}
+
+/**
+ * Re-derives the change-set from a fresh authority read + the run's own already-captured input
+ * snapshot, and asserts it still matches `run.changeSetHash` — a stale plan is rejected outright,
+ * never silently trusted.
+ */
+async function recomputeAndVerifyChangeSet(
+  workspaceRoot: string,
+  run: WorkflowRun,
+): Promise<{ readonly changeSet: ChangeSet; readonly located: LocatedCollection }> {
+  const located = await locateCollection(workspaceRoot, run.targetCollectionId);
+  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, run.targetCollectionId);
+  const rebuildBookKeys = await readPersistedRebuildBookKeys(workspaceRoot, run.runId);
+  const previous: readonly PreviousSourceFile[] = authorityManifest.files.map((file) => ({
+    relativePath: file.relativePath,
+    sha256: file.sha256,
+    bookKey: file.bookKey,
+  }));
+  const current: readonly CurrentSourceFile[] = run.inputSnapshot.files.map((file) => ({
+    relativePath: file.relativePath,
+    sha256: file.sha256,
+  }));
+  const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys });
+  if (computeChangeSetHash(changeSet) !== run.changeSetHash) {
+    throw new UpdateCoordinatorError(
+      `run ${run.runId}：权威 source manifest 自 prepare 后发生了变化，change-set 已过期，需要重新 prepare`,
+    );
+  }
+  return { changeSet, located };
+}
+
+// --- Conditional analyze: modified/rebuild-required (always) + resolved added entries -------------
+
+async function analyzeKnownEntry(
+  workspaceRoot: string,
+  candidateCompiledRoot: string,
+  candidateCurationRoot: string,
+  bookKey: string,
+  relativePath: string,
+  anchorResolverFingerprint: string,
+): Promise<void> {
+  await resolveNewBookPackage({
+    sourceAbsolutePath: join(resolve(workspaceRoot), relativePath),
+    bookKey,
+    candidateCompiledRoot,
+    workspaceRoot,
+  });
+  await prepareBookLock(
+    {
+      workspaceRoot,
+      candidateCompiledRoot,
+      candidateCurationRoot,
+      getAnchorResolverFingerprint: async () => anchorResolverFingerprint,
+    },
+    { bookKey, plan: "migrate" },
+  );
+}
+
+function lockPlanForAssignmentMode(mode: BookKeyAssignmentEntry["mode"]): "reuse_unchanged" | "migrate" | null {
+  if (mode === "new_key") return null;
+  if (mode === "reuse_active") return "reuse_unchanged";
+  return "migrate";
+}
+
+async function processConditionalAnalyze(
+  workspaceRoot: string,
+  candidateRoot: string,
+  runId: string,
+  changeSet: ChangeSet,
+  bookKeyAssignment: BookKeyAssignment | null,
+  anchorResolverFingerprint: string,
+): Promise<void> {
+  const candidateCompiledRoot = join(resolve(workspaceRoot), candidateRoot);
+  const candidateCurationRoot = join(resolve(workspaceRoot), `.work/collections/${runId}/curation`);
+
+  for (const entry of changeSet.modified) {
+    await analyzeKnownEntry(workspaceRoot, candidateCompiledRoot, candidateCurationRoot, entry.bookKey, entry.path, anchorResolverFingerprint);
+  }
+  for (const entry of changeSet.rebuildRequired) {
+    await analyzeKnownEntry(
+      workspaceRoot,
+      candidateCompiledRoot,
+      candidateCurationRoot,
+      entry.bookKey,
+      entry.currentPath,
+      anchorResolverFingerprint,
+    );
+  }
+  if (!bookKeyAssignment) return;
+  for (const entry of bookKeyAssignment.entries) {
+    await resolveBookPackageForAssignment({
+      mode: entry.mode,
+      sourceAbsolutePath: join(resolve(workspaceRoot), entry.relativePath),
+      bookKey: entry.bookKey,
+      workspaceRoot,
+      candidateCompiledRoot,
+      candidateCurationRoot,
+    });
+    const lockPlan = lockPlanForAssignmentMode(entry.mode);
+    if (!lockPlan) continue;
+    await prepareBookLock(
+      {
+        workspaceRoot,
+        candidateCompiledRoot,
+        candidateCurationRoot,
+        getAnchorResolverFingerprint: async () => anchorResolverFingerprint,
+      },
+      { bookKey: entry.bookKey, plan: lockPlan },
+    );
+  }
+}
+
+// --- Compute (no persistence) the outcome of conditional-analyze + Skill conflict + (if clear) ----
+// --- the generation request -------------------------------------------------------------------
+
+type ConditionalOutcome =
+  | {
+      readonly kind: "awaiting_confirmation";
+      readonly inputSnapshot: WorkflowInputSnapshot;
+      readonly requestPath: string;
+    }
+  | {
+      readonly kind: "awaiting_skill_conflict_choice";
+      readonly inputSnapshot: WorkflowInputSnapshot;
+      readonly requestPath: string;
+      readonly skillConflictRequest: SkillConflictRequest;
+    };
+
+async function computeConditionalOutcome(params: {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly candidateRoot: string;
+  readonly sourceInputs: readonly string[];
+  readonly currentFiles: readonly SizedCurrentFile[];
+  readonly changeSet: ChangeSet;
+  readonly located: LocatedCollection;
+  readonly bookKeyAssignment: BookKeyAssignment | null;
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+}): Promise<ConditionalOutcome> {
+  const { workspaceRoot, runId } = params;
+  const anchorResolverFingerprint = await params.getAnchorResolverFingerprint(workspaceRoot);
+  await processConditionalAnalyze(workspaceRoot, params.candidateRoot, runId, params.changeSet, params.bookKeyAssignment, anchorResolverFingerprint);
+
+  const inputSnapshot = buildInputSnapshot(params.sourceInputs, params.currentFiles, params.changeSet);
+
+  // update always checks its own already-declared Skill destination (from collection.yaml) —
+  // never a caller-chosen root; only a Rename choice (resolveUpdateSkillConflictChoice) ever
+  // needs a root to validate a *new* path under.
+  const target = await resolveSkillDestination(workspaceRoot, params.located.collection.skillOutputPath, params.located.collection.skill_name);
+  const ownerIndex = await buildSkillOwnerIndex(workspaceRoot);
+  const assessment = await assessSkillConflict(workspaceRoot, target, params.located.collection.id, ownerIndex);
+
+  if (assessment.kind !== "no_conflict") {
+    const skillConflictRequest = toSkillConflictRequest(assessment)!;
+    const requestPath = `.work/collections/${runId}/skill-conflict-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), requestPath), {
+      skillConflictRequest,
+      allowedChoices: allowedSkillConflictChoices(assessment.kind),
+    });
+    return { kind: "awaiting_skill_conflict_choice", inputSnapshot, requestPath, skillConflictRequest };
+  }
+
+  const requestPath = await writeGenerationRequest({
+    workspaceRoot,
+    runId,
+    candidateRoot: params.candidateRoot,
+    inputSnapshot,
+    anchorResolverFingerprint,
+    skillConflict: null,
+    skillConflictChoice: null,
+  });
+  return { kind: "awaiting_confirmation", inputSnapshot, requestPath };
+}
+
+/**
+ * `unchanged`/`renamed` bookKeys are never processed by `processConditionalAnalyze` — nothing
+ * about their content changed, so no candidate package is ever written for them. Their summary
+ * must come from authority (`compiled/books/<bookKey>`) instead of the (nonexistent) candidate
+ * copy; only bookKeys that were actually re-analyzed or reused this run have a candidate one.
+ */
+async function resolveBookPackageDir(workspaceRoot: string, candidateRoot: string, bookKey: string): Promise<string> {
+  const candidateDir = join(resolve(workspaceRoot), candidateRoot, "books", bookKey);
+  try {
+    await readFile(join(candidateDir, "manifest.json"), "utf8");
+    return candidateDir;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey);
+}
+
+async function writeGenerationRequest(params: {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly candidateRoot: string;
+  readonly inputSnapshot: WorkflowInputSnapshot;
+  readonly anchorResolverFingerprint: string;
+  readonly skillConflict: Parameters<typeof buildGenerationRequest>[0]["skillConflict"];
+  readonly skillConflictChoice: SkillConflictChoice | null;
+}): Promise<string> {
+  const bookKeys = params.inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null);
+  const candidatePackageDirs = await Promise.all(
+    bookKeys.map((bookKey) => resolveBookPackageDir(params.workspaceRoot, params.candidateRoot, bookKey)),
+  );
+  const candidateBooks = await summarizeCandidateBooks(candidatePackageDirs);
+  const request = buildGenerationRequest({
+    candidateBooks,
+    anchorResolverFingerprint: params.anchorResolverFingerprint,
+    inputSnapshot: params.inputSnapshot,
+    defaultConfig: DEFAULT_GENERATION_CONFIG,
+    skillConflict: params.skillConflict,
+    skillConflictChoice: params.skillConflictChoice,
+  });
+  const requestPath = `.work/collections/${params.runId}/generation-request.json`;
+  await writeJsonFile(join(resolve(params.workspaceRoot), requestPath), request);
+  return requestPath;
+}
+
+export type UpdateCoordinatorResult =
+  | { readonly outcome: "awaiting_removal_confirmation"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_book_keys"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_skill_conflict_choice"; readonly run: WorkflowRun }
+  | { readonly outcome: "blocked"; readonly run: WorkflowRun };
+
+// --- Step 1: prepare -----------------------------------------------------------------------------
+
+export type PrepareUpdateOptions = {
+  readonly workspaceRoot: string;
+  readonly target: string;
+  /** Omitted (or empty) to reuse the Collection's last authoritative `sourceInputs` (product-spec §8.1 "更新 Collection"). */
+  readonly inputExpressions?: readonly string[];
+  readonly rebuildBookKeys?: readonly string[];
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  readonly clock?: () => string;
+};
+
+export async function prepareUpdate(options: PrepareUpdateOptions): Promise<UpdateCoordinatorResult> {
+  const { workspaceRoot } = options;
+  const located = await locateCollection(workspaceRoot, options.target);
+  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
+  const sourceInputs =
+    options.inputExpressions && options.inputExpressions.length > 0 ? options.inputExpressions : authorityManifest.sourceInputs;
+
+  const snapshot = await captureSourceSnapshot(sourceInputs, { workspaceRoot });
+  const eligibleFiles = snapshot.files.filter((file) => file.eligible);
+  const rebuildBookKeys = normalizeRebuildBookKeys(options.rebuildBookKeys ?? [], located.collection.bookKeys);
+
+  const previous: readonly PreviousSourceFile[] = authorityManifest.files.map((file) => ({
+    relativePath: file.relativePath,
+    sha256: file.sha256,
+    bookKey: file.bookKey,
+  }));
+  const current: readonly CurrentSourceFile[] = eligibleFiles.map((file) => ({ relativePath: file.relativePath, sha256: file.sha256 }));
+  const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys });
+  const changeSetHash = computeChangeSetHash(changeSet);
+  const initialInputSnapshot = buildInputSnapshot(snapshot.sourceInputs, eligibleFiles, changeSet);
+
+  const runId = generateRunId();
+  await persistRebuildBookKeys(workspaceRoot, runId, rebuildBookKeys);
+  const createdAt = nowIso(options.clock);
+  const candidateRoot = `.work/collections/${runId}/compiled`;
+  const identity = {
+    schemaVersion: 1 as const,
+    runId,
+    operation: "update" as const,
+    revision: 0,
+    previousHash: null,
+    createdAt,
+    updatedAt: createdAt,
+    targetCollectionId: located.collection.id,
+    targetRouteKey: located.routeKey,
+    candidateRoot,
+    changeSetHash,
+    bookKeyAssignment: null,
+    removalDecision: null,
+    skillConflictChoice: null,
+    generationDecision: null,
+  };
+
+  if (changeSet.removed.length > 0) {
+    const pendingRemovals = [...changeSet.removed]
+      .map((entry) => ({ relativePath: entry.path, bookKey: entry.bookKey }))
+      .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1));
+    const requestPath = `.work/collections/${runId}/removal-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingRemovals });
+    const created = await createRun(workspaceRoot, {
+      ...identity,
+      inputSnapshot: initialInputSnapshot,
+      status: "awaiting_removal_confirmation",
+      nextAction: "confirm_removals",
+      requestPath,
+      pendingRemovals,
+    });
+    return { outcome: "awaiting_removal_confirmation", run: created.run };
+  }
+
+  if (changeSet.added.length > 0) {
+    const pendingBookKeys = [...changeSet.added]
+      .map((entry) => ({ relativePath: entry.path, sourceSha256: entry.sha256 }))
+      .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1));
+    const requestPath = `.work/collections/${runId}/book-key-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingBookKeys });
+    const created = await createRun(workspaceRoot, {
+      ...identity,
+      inputSnapshot: initialInputSnapshot,
+      status: "awaiting_book_keys",
+      nextAction: "assign_book_keys",
+      requestPath,
+      pendingBookKeys,
+    });
+    return { outcome: "awaiting_book_keys", run: created.run };
+  }
+
+  // Nothing needs Agent input yet: compute conditional-analyze + Skill conflict fully before the
+  // very first persist, so a crash here leaves no run at all rather than one pointing at an
+  // unwritten request file.
+  const outcome = await computeConditionalOutcome({
+    workspaceRoot,
+    runId,
+    candidateRoot,
+    sourceInputs: snapshot.sourceInputs,
+    currentFiles: eligibleFiles,
+    changeSet,
+    located,
+    bookKeyAssignment: null,
+    getAnchorResolverFingerprint: options.getAnchorResolverFingerprint,
+  });
+  if (outcome.kind === "awaiting_skill_conflict_choice") {
+    const created = await createRun(workspaceRoot, {
+      ...identity,
+      inputSnapshot: outcome.inputSnapshot,
+      status: "awaiting_skill_conflict_choice",
+      nextAction: "choose_skill_conflict",
+      requestPath: outcome.requestPath,
+      skillConflictRequest: outcome.skillConflictRequest,
+    });
+    return { outcome: "awaiting_skill_conflict_choice", run: created.run };
+  }
+  const created = await createRun(workspaceRoot, {
+    ...identity,
+    inputSnapshot: outcome.inputSnapshot,
+    status: "awaiting_confirmation",
+    nextAction: "confirm_generation",
+    requestPath: outcome.requestPath,
+  });
+  return { outcome: "awaiting_confirmation", run: created.run };
+}
+
+// --- Step 2: resolve removal confirmation ---------------------------------------------------------
+
+export function computeRemovalDecisionHash(entries: RemovalDecisionSet["entries"]): string {
+  return hashCanonical(entries);
+}
+
+export type ResolveRemovalConfirmationOptions = {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly removalDecision: RemovalDecisionSet;
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  readonly clock?: () => string;
+};
+
+export async function resolveRemovalConfirmation(options: ResolveRemovalConfirmationOptions): Promise<UpdateCoordinatorResult> {
+  const { workspaceRoot, runId, removalDecision } = options;
+  const { run, hash } = await readRun(workspaceRoot, runId);
+  if (run.status !== "awaiting_removal_confirmation") {
+    throw new UpdateCoordinatorError(`run 必须处于 awaiting_removal_confirmation 状态，当前是 ${run.status}`);
+  }
+  if (removalDecision.decisionHash !== computeRemovalDecisionHash(removalDecision.entries)) {
+    throw new UpdateCoordinatorError("removalDecision.decisionHash 与 entries 内容不一致");
+  }
+  const pendingPaths = new Set(run.pendingRemovals.map((entry) => entry.relativePath));
+  const decidedPaths = new Set(removalDecision.entries.map((entry) => entry.relativePath));
+  if (pendingPaths.size !== decidedPaths.size || [...pendingPaths].some((path) => !decidedPaths.has(path))) {
+    throw new UpdateCoordinatorError("removalDecision 必须恰好覆盖 pendingRemovals 中的全部路径，不多不少");
+  }
+
+  // The returned change-set itself is discarded — its only job here is the drift check inside
+  // recomputeAndVerifyChangeSet; the effective change-set below (post keep_previous) supersedes it.
+  const { located } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+
+  // `keep_previous` (product-spec §11.2) re-verifies that source at its old path right now — a
+  // decision this coordinator made at prepare time is never trusted blindly at resume time.
+  // Genuinely unreadable blocks the whole run rather than fabricating a local source.
+  const keepPreviousPaths = removalDecision.entries.filter((entry) => entry.decision === "keep_previous").map((entry) => entry.relativePath);
+  const reverified = await Promise.all(keepPreviousPaths.map((relativePath) => reverifyKeepPreviousFile(workspaceRoot, relativePath)));
+  const unreadable = keepPreviousPaths.filter((_, index) => reverified[index] === null);
+  if (unreadable.length > 0) {
+    const blocked = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(run),
+      status: "blocked",
+      nextAction: null,
+      requestPath: null,
+      revision: run.revision + 1,
+      previousHash: hash,
+      updatedAt: nowIso(options.clock),
+      removalDecision,
+      blockedReason: {
+        code: "removed_source_unreadable",
+        message: `keep_previous 选择的来源当前不可读，无法继续：${unreadable.join(", ")}`,
+      },
+    });
+    return { outcome: "blocked", run: blocked.run };
+  }
+
+  const keptFiles: readonly SizedCurrentFile[] = keepPreviousPaths.map((relativePath, index) => ({
+    relativePath,
+    ...reverified[index]!,
+  }));
+  const effectiveCurrentFiles = [...run.inputSnapshot.files, ...keptFiles];
+  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, run.targetCollectionId);
+  const rebuildBookKeys = await readPersistedRebuildBookKeys(workspaceRoot, runId);
+  const previous: readonly PreviousSourceFile[] = authorityManifest.files.map((file) => ({
+    relativePath: file.relativePath,
+    sha256: file.sha256,
+    bookKey: file.bookKey,
+  }));
+  const effectiveChangeSet = classifyChanges(
+    previous,
+    effectiveCurrentFiles.map((file) => ({ relativePath: file.relativePath, sha256: file.sha256 })),
+    { explicitRebuildBookKeys: rebuildBookKeys },
+  );
+  if (effectiveChangeSet.added.length > 0) {
+    const pendingBookKeys = [...effectiveChangeSet.added]
+      .map((entry) => ({ relativePath: entry.path, sourceSha256: entry.sha256 }))
+      .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1));
+    const requestPath = `.work/collections/${runId}/book-key-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingBookKeys });
+    const advanced = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(run),
+      status: "awaiting_book_keys",
+      nextAction: "assign_book_keys",
+      requestPath,
+      revision: run.revision + 1,
+      previousHash: hash,
+      updatedAt: nowIso(options.clock),
+      inputSnapshot: buildInputSnapshot(run.inputSnapshot.sourceInputs, effectiveCurrentFiles, effectiveChangeSet),
+      changeSetHash: computeChangeSetHash(effectiveChangeSet),
+      removalDecision,
+      pendingBookKeys,
+    });
+    return { outcome: "awaiting_book_keys", run: advanced.run };
+  }
+
+  const outcome = await computeConditionalOutcome({
+    workspaceRoot,
+    runId,
+    candidateRoot: run.candidateRoot,
+    sourceInputs: run.inputSnapshot.sourceInputs,
+    currentFiles: effectiveCurrentFiles,
+    changeSet: effectiveChangeSet,
+    located,
+    bookKeyAssignment: null,
+    getAnchorResolverFingerprint: options.getAnchorResolverFingerprint,
+  });
+  return persistConditionalOutcome(
+    workspaceRoot,
+    { ...run, changeSetHash: computeChangeSetHash(effectiveChangeSet) },
+    hash,
+    outcome,
+    { removalDecision },
+    options.clock,
+  );
+}
+
+// --- Step 3: resolve bookKey assignment -----------------------------------------------------------
+
+export function computeBookKeyAssignmentHash(entries: readonly BookKeyAssignmentEntry[]): string {
+  return hashCanonical(entries);
+}
+
+export type ResolveUpdateBookKeyAssignmentOptions = {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly assignment: BookKeyAssignment;
+  readonly getCurrentParserFingerprint: () => Promise<string>;
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  readonly clock?: () => string;
+};
+
+export async function resolveUpdateBookKeyAssignment(
+  options: ResolveUpdateBookKeyAssignmentOptions,
+): Promise<UpdateCoordinatorResult> {
+  const { workspaceRoot, runId, assignment } = options;
+  const { run, hash } = await readRun(workspaceRoot, runId);
+  if (run.status !== "awaiting_book_keys") {
+    throw new UpdateCoordinatorError(`run 必须处于 awaiting_book_keys 状态，当前是 ${run.status}`);
+  }
+  if (assignment.assignmentHash !== computeBookKeyAssignmentHash(assignment.entries)) {
+    throw new UpdateCoordinatorError("bookKeyAssignment.assignmentHash 与 entries 内容不一致");
+  }
+  const pendingPaths = new Set(run.pendingBookKeys.map((entry) => entry.relativePath));
+  const assignedPaths = new Set(assignment.entries.map((entry) => entry.relativePath));
+  if (pendingPaths.size !== assignedPaths.size || [...pendingPaths].some((path) => !assignedPaths.has(path))) {
+    throw new UpdateCoordinatorError("bookKeyAssignment 必须恰好覆盖 pendingBookKeys 中的全部路径，不多不少");
+  }
+  const pendingShaByPath = new Map(run.pendingBookKeys.map((entry) => [entry.relativePath, entry.sourceSha256] as const));
+  const seenBookKeys = new Set<string>();
+  for (const entry of assignment.entries) {
+    if (pendingShaByPath.get(entry.relativePath) !== entry.sourceSha256) {
+      throw new UpdateCoordinatorError(`${entry.relativePath} 的 sourceSha256 与 pendingBookKeys 记录不一致`);
+    }
+    if (seenBookKeys.has(entry.bookKey)) {
+      throw new UpdateCoordinatorError(`本次 run 内 bookKey ${entry.bookKey} 被多个来源同时声明`);
+    }
+    seenBookKeys.add(entry.bookKey);
+  }
+
+  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const outcome = await computeConditionalOutcome({
+    workspaceRoot,
+    runId,
+    candidateRoot: run.candidateRoot,
+    sourceInputs: run.inputSnapshot.sourceInputs,
+    currentFiles: run.inputSnapshot.files,
+    changeSet,
+    located,
+    bookKeyAssignment: assignment,
+    getAnchorResolverFingerprint: options.getAnchorResolverFingerprint,
+  });
+  return persistConditionalOutcome(workspaceRoot, run, hash, outcome, { bookKeyAssignment: assignment }, options.clock);
+}
+
+// --- Shared: persist a computed ConditionalOutcome exactly once -----------------------------------
+
+async function persistConditionalOutcome(
+  workspaceRoot: string,
+  run: WorkflowRun,
+  hash: string,
+  outcome: ConditionalOutcome,
+  decisions: { readonly removalDecision?: RemovalDecisionSet; readonly bookKeyAssignment?: BookKeyAssignment },
+  clock?: () => string,
+): Promise<UpdateCoordinatorResult> {
+  const common = {
+    ...baseFields(run),
+    revision: run.revision + 1,
+    previousHash: hash,
+    updatedAt: nowIso(clock),
+    inputSnapshot: outcome.inputSnapshot,
+    ...(decisions.removalDecision ? { removalDecision: decisions.removalDecision } : {}),
+    ...(decisions.bookKeyAssignment ? { bookKeyAssignment: decisions.bookKeyAssignment } : {}),
+  };
+  if (outcome.kind === "awaiting_skill_conflict_choice") {
+    const advanced = await casAdvanceRun(workspaceRoot, {
+      ...common,
+      status: "awaiting_skill_conflict_choice",
+      nextAction: "choose_skill_conflict",
+      requestPath: outcome.requestPath,
+      skillConflictRequest: outcome.skillConflictRequest,
+    });
+    return { outcome: "awaiting_skill_conflict_choice", run: advanced.run };
+  }
+  const advanced = await casAdvanceRun(workspaceRoot, {
+    ...common,
+    status: "awaiting_confirmation",
+    nextAction: "confirm_generation",
+    requestPath: outcome.requestPath,
+  });
+  return { outcome: "awaiting_confirmation", run: advanced.run };
+}
+
+// --- Step 4: resolve Skill conflict choice --------------------------------------------------------
+//
+// Unlike `build`, `update` never hands off to a different run: "update 对自身 owner 选择
+// Update/Fold-in、Overwrite 都不改变 run 的 operation" (product-spec §8.1 "同名 Skill 处理") —
+// every choice here just records the decision and advances to `awaiting_confirmation`.
+
+export type ResolveUpdateSkillConflictChoiceOptions = {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly choice: SkillConflictChoice;
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  readonly skillOutputRoot?: string;
+  readonly clock?: () => string;
+};
+
+export async function resolveUpdateSkillConflictChoice(
+  options: ResolveUpdateSkillConflictChoiceOptions,
+): Promise<{ readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }> {
+  const { workspaceRoot, runId, choice } = options;
+  const { run, hash } = await readRun(workspaceRoot, runId);
+  if (run.status !== "awaiting_skill_conflict_choice") {
+    throw new UpdateCoordinatorError(`run 必须处于 awaiting_skill_conflict_choice 状态，当前是 ${run.status}`);
+  }
+  assertValidSkillConflictChoice(run.skillConflictRequest.conflictKind, choice.kind);
+
+  const skillRoot = options.skillOutputRoot ?? DEFAULT_SKILL_ROOT;
+  if (choice.kind === "rename") {
+    const ownerIndex = await buildSkillOwnerIndex(workspaceRoot);
+    await validateSkillRename(workspaceRoot, choice.renamedSkillName!, `${skillRoot}/${choice.renamedSkillName}/`, ownerIndex);
+  }
+
+  const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
+  const requestPath = await writeGenerationRequest({
+    workspaceRoot,
+    runId,
+    candidateRoot: run.candidateRoot,
+    inputSnapshot: run.inputSnapshot,
+    anchorResolverFingerprint,
+    skillConflict: run.skillConflictRequest,
+    skillConflictChoice: choice,
+  });
+  const advanced = await casAdvanceRun(workspaceRoot, {
+    ...baseFields(run),
+    status: "awaiting_confirmation",
+    nextAction: "confirm_generation",
+    requestPath,
+    revision: run.revision + 1,
+    previousHash: hash,
+    updatedAt: nowIso(options.clock),
+    skillConflictChoice: choice,
+  });
+  return { outcome: "awaiting_confirmation", run: advanced.run };
+}
+
+// --- Step 5: resolve generation confirmation -> awaiting_curation or ready_to_publish --------------
+//
+// "需要语义修改时进入 awaiting_curation，否则进入 ready_to_publish" (product-spec §8.1): a pure
+// rename/unchanged update has an empty affectedBookKeys and skips curation entirely; anything
+// with a modified/rebuild-required/removed/newly-added bookKey needs the Agent to review it.
+
+export type ResolveGenerationConfirmationOptions = {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly generationDecision: GenerationDecision;
+  readonly clock?: () => string;
+};
+
+export type ResolveGenerationConfirmationResult =
+  | { readonly outcome: "awaiting_curation"; readonly run: WorkflowRun }
+  | { readonly outcome: "ready_to_publish"; readonly run: WorkflowRun };
+
+export async function resolveGenerationConfirmation(
+  options: ResolveGenerationConfirmationOptions,
+): Promise<ResolveGenerationConfirmationResult> {
+  const { workspaceRoot, runId, generationDecision } = options;
+  const { run, hash } = await readRun(workspaceRoot, runId);
+  if (run.status !== "awaiting_confirmation") {
+    throw new UpdateCoordinatorError(`run 必须处于 awaiting_confirmation 状态，当前是 ${run.status}`);
+  }
+  const requestRaw = await readFile(join(resolve(workspaceRoot), run.requestPath), "utf8");
+  const request = JSON.parse(requestRaw) as GenerationRequest;
+  assertDecisionMatchesRequest(request, generationDecision.requestHash);
+
+  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const addedBookKeys = run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [];
+  const affectedBookKeys = computeAffectedBookKeys(changeSet, addedBookKeys);
+
+  if (affectedBookKeys.length === 0) {
+    const advanced = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(run),
+      status: "ready_to_publish",
+      nextAction: "publish",
+      requestPath: null,
+      revision: run.revision + 1,
+      previousHash: hash,
+      updatedAt: nowIso(options.clock),
+      generationDecision,
+      precommitIntent: null,
+    });
+    return { outcome: "ready_to_publish", run: advanced.run };
+  }
+
+  const curationRoot = `.work/collections/${runId}/curation`;
+  await seedCandidateCurationForUpdate(
+    workspaceRoot,
+    located.routeKey,
+    join(resolve(workspaceRoot), curationRoot),
+    located.collection.bookKeys,
+  );
+  const requestPath = `.work/collections/${runId}/curation-notice.json`;
+  await writeJsonFile(join(resolve(workspaceRoot), requestPath), { affectedBookKeys, curationRoot });
+  const advanced = await casAdvanceRun(workspaceRoot, {
+    ...baseFields(run),
+    status: "awaiting_curation",
+    nextAction: "edit_curation",
+    requestPath,
+    revision: run.revision + 1,
+    previousHash: hash,
+    updatedAt: nowIso(options.clock),
+    generationDecision,
+    affectedBookKeys: [...affectedBookKeys],
+    curationRoot,
+  });
+  return { outcome: "awaiting_curation", run: advanced.run };
+}

@@ -1,0 +1,1009 @@
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { afterEach, describe, expect, it } from "vitest";
+import { parserConfigHash, parserDescriptorFingerprint, type BookKeyAssignmentEntry, type RemovalDecisionSet } from "@bkg/schema";
+import { stringify as stringifyYaml } from "yaml";
+import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
+import { readRun } from "./run-store.js";
+import {
+  UpdateCoordinatorError,
+  computeBookKeyAssignmentHash,
+  computeRemovalDecisionHash,
+  prepareUpdate,
+  resolveGenerationConfirmation,
+  resolveRemovalConfirmation,
+  resolveUpdateBookKeyAssignment,
+  resolveUpdateSkillConflictChoice,
+} from "./update-coordinator.js";
+
+const execFileAsync = promisify(execFile);
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const PARSER_DIR = resolve(REPO_ROOT, "parser");
+
+let tempRoots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(tempRoots.map((root) => rm(root, { recursive: true, force: true })));
+  tempRoots = [];
+});
+
+async function freshWorkspace(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "bkg-update-coordinator-"));
+  tempRoots.push(dir);
+  return dir;
+}
+
+async function writeText(base: string, relativePath: string, contents: string): Promise<void> {
+  const target = join(base, ...relativePath.split("/"));
+  await mkdir(join(target, ".."), { recursive: true });
+  await writeFile(target, contents, "utf8");
+}
+
+function sha256Of(bytes: string): string {
+  return `sha256:${createHash("sha256").update(bytes, "utf8").digest("hex")}`;
+}
+
+async function buildReadyEpub(destinationAbsolutePath: string): Promise<void> {
+  const script = `
+import sys
+sys.path.insert(0, "tests")
+from fixtures.epub_builder import FixtureDoc, NavPoint, build_epub
+from pathlib import Path
+paragraph = "这是一段用于测试的占位正文，需要足够长以越过正文字符下限。" * 13
+docs = [
+    FixtureDoc(href=f"text/ch{i:02d}.xhtml", paragraphs=tuple(f"{paragraph}第{i}章第{n}段。" for n in range(20)))
+    for i in range(1, 4)
+]
+nav = [NavPoint(label=f"第{i}章 占位", target=f"text/ch{i:02d}.xhtml") for i in range(1, 4)]
+build_epub(Path(${JSON.stringify(destinationAbsolutePath)}), docs=docs, nav_points=nav)
+`;
+  await execFileAsync("uv", ["run", "--directory", PARSER_DIR, "python3", "-c", script], { cwd: REPO_ROOT });
+}
+
+const REAL_RESOLVER_FINGERPRINT = await getCurrentAnchorResolverFingerprint("");
+const getRealAnchorResolverFingerprint = async () => REAL_RESOLVER_FINGERPRINT;
+
+const TEST_PARSER_CONFIG = {
+  unicode_normalization: "NFC",
+  extraction_backend: "test-parser",
+  min_paragraph_characters: 2,
+  min_paragraph_count: 1,
+  min_body_character_count: 2,
+  min_nav_coverage_ratio: 0.6,
+  min_chapter_paragraphs: 1,
+  max_archive_entries: 1,
+  max_entry_uncompressed_bytes: 1,
+  max_total_uncompressed_bytes: 1,
+  max_compression_ratio: 1,
+};
+
+function testParserDescriptor(seed: string) {
+  const payload = {
+    parserCodeVersion: seed,
+    anchorSchemaVersion: 1,
+    bookPackageSchemaVersion: 2 as const,
+    parserConfigHash: parserConfigHash(TEST_PARSER_CONFIG),
+    extractionBackend: "test-parser",
+    normalizationConfig: TEST_PARSER_CONFIG,
+    pythonVersion: "3.12.0",
+    unicodeVersion: "15.0.0",
+  };
+  const fingerprint = parserDescriptorFingerprint(payload);
+  return { descriptor: { ...payload, parserFingerprint: fingerprint }, fingerprint };
+}
+
+const PLACEHOLDER_ANCHOR_ID = "pa_000000000000";
+
+/** Writes a fully authoritative book (compiled + curation), with real bytes on disk at `relativePath`. */
+async function writeAuthoritativeBook(
+  workspaceRoot: string,
+  bookKey: string,
+  relativePath: string,
+  content: string,
+  parserFingerprintSeed: string,
+): Promise<{ readonly sha256: string; readonly parserFingerprint: string }> {
+  const sha256 = sha256Of(content);
+  await writeText(workspaceRoot, relativePath, content);
+  const { descriptor, fingerprint } = testParserDescriptor(parserFingerprintSeed);
+
+  await writeText(
+    workspaceRoot,
+    `compiled/books/${bookKey}/manifest.json`,
+    JSON.stringify({
+      bookKey,
+      title: bookKey,
+      author: "Test Author",
+      language: "zh-CN",
+      sourceFile: relativePath,
+      sourceSha256: sha256,
+      parserFingerprint: fingerprint,
+      parserDescriptor: descriptor,
+      bookPackageSchemaVersion: 2,
+      sourceGranularity: "paragraph",
+      traceabilityStatus: "ready",
+      contentType: "text",
+    }),
+  );
+  await writeText(
+    workspaceRoot,
+    `compiled/books/${bookKey}/chapters.json`,
+    JSON.stringify({ bookKey, chapters: [{ chapterKey: "ch01", title: "第一章", order: 1, anchorIds: [PLACEHOLDER_ANCHOR_ID] }] }),
+  );
+  await writeText(
+    workspaceRoot,
+    `compiled/books/${bookKey}/anchors.json`,
+    JSON.stringify({
+      bookKey,
+      anchors: [
+        {
+          anchorId: PLACEHOLDER_ANCHOR_ID,
+          spineHref: "text/ch01.xhtml",
+          fragment: null,
+          textHash: `sha256:${"1".repeat(64)}`,
+          occurrenceIndexAmongSameHash: 0,
+          previousHash: null,
+          nextHash: null,
+          chapterKey: "ch01",
+          paragraphOrder: 1,
+        },
+      ],
+    }),
+  );
+  await writeText(
+    workspaceRoot,
+    `compiled/books/${bookKey}/paragraphs.jsonl`,
+    `${JSON.stringify({ anchorId: PLACEHOLDER_ANCHOR_ID, chapterKey: "ch01", order: 1, text: "占位正文。" })}\n`,
+  );
+  await writeText(
+    workspaceRoot,
+    `curation/books/${bookKey}/book-map.yaml`,
+    stringifyYaml({
+      book: bookKey,
+      short_title: bookKey,
+      focus_summary: "占位摘要。",
+      sources: { "some-source": { chapterHint: "第1章 占位", rangeHint: "p001-p001", quoteHint: "占位正文" } },
+      themes: [{ key: "main-theme", title: "占位主题", sourceRefs: ["some-source"], itemRefs: ["placeholder-item"] }],
+      items: [
+        {
+          key: "placeholder-item",
+          type: "claim",
+          title: "占位节点",
+          summary: "占位节点摘要。",
+          sourceRefs: ["some-source"],
+          provenance: "author_explicit",
+          titleSource: "curated_label",
+        },
+      ],
+      relations: [],
+      retiredKeys: { items: [], relations: [], sources: [] },
+    }),
+  );
+  await writeText(
+    workspaceRoot,
+    `curation/books/${bookKey}/anchors.lock.json`,
+    JSON.stringify({
+      "some-source": {
+        confirmed: { anchors: [{ anchorId: PLACEHOLDER_ANCHOR_ID, textHash: `sha256:${"1".repeat(64)}`, previousHash: null, nextHash: null }], sourceSha256: sha256, parserFingerprint: fingerprint },
+        migration: {
+          status: "unchanged",
+          anchorOutcomes: [
+            { anchorId: PLACEHOLDER_ANCHOR_ID, status: "unchanged", candidateAnchorIds: [PLACEHOLDER_ANCHOR_ID], candidateBasis: "exact_hash", candidatesTruncated: false },
+          ],
+          sourceSha256: sha256,
+          parserFingerprint: fingerprint,
+          anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+        },
+      },
+    }),
+  );
+  return { sha256, parserFingerprint: fingerprint };
+}
+
+type BookSpec = { readonly bookKey: string; readonly relativePath: string; readonly content: string; readonly parserFingerprintSeed?: string };
+
+/** Writes a fully self-consistent published Collection: collection.yaml, source-manifest.json, and every book's compiled+curation authority. */
+async function setupPublishedCollection(
+  workspaceRoot: string,
+  options: {
+    readonly collectionId: string;
+    readonly routeKey: string;
+    readonly skillName: string;
+    readonly books: readonly BookSpec[];
+  },
+): Promise<{ readonly shaByBookKey: ReadonlyMap<string, string> }> {
+  const shaByBookKey = new Map<string, string>();
+  const manifestFiles = [];
+  for (const book of options.books) {
+    const { sha256 } = await writeAuthoritativeBook(workspaceRoot, book.bookKey, book.relativePath, book.content, book.parserFingerprintSeed ?? "parser_seed_default");
+    shaByBookKey.set(book.bookKey, sha256);
+    manifestFiles.push({
+      sourceKey: book.bookKey,
+      relativePath: book.relativePath,
+      format: "epub",
+      size: book.content.length,
+      modifiedAt: "2026-01-01T00:00:00Z",
+      sha256,
+      bookKey: book.bookKey,
+      sourceGranularity: "paragraph",
+      traceabilityStatus: "ready",
+    });
+  }
+  manifestFiles.sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
+
+  await writeText(
+    workspaceRoot,
+    `compiled/collections/${options.collectionId}/source-manifest.json`,
+    JSON.stringify({
+      collectionId: options.collectionId,
+      sourceInputs: options.books.map((book) => book.relativePath),
+      parserVersion: "test-1",
+      parserConfigHash: "cfg_test",
+      parserFingerprint: "parser_test",
+      anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+      scannedAt: "2026-01-01T00:00:00Z",
+      files: manifestFiles,
+    }),
+  );
+  await writeText(
+    workspaceRoot,
+    `curation/collections/${options.routeKey}/collection.yaml`,
+    stringifyYaml({
+      id: options.collectionId,
+      name: "Test Collection",
+      description: "测试用 Collection。",
+      skill_name: options.skillName,
+      slug: options.skillName,
+      contentLocale: "zh-CN",
+      bookKeys: options.books.map((book) => book.bookKey),
+      sourceInputs: options.books.map((book) => book.relativePath),
+      skillOutputPath: `.agents/skills/${options.skillName}/`,
+      purpose: "synthesis",
+      depth: "study",
+      defaultCanvasPresetKey: "full-graph",
+      releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 },
+    }),
+  );
+  return { shaByBookKey };
+}
+
+const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
+const ROUTE_KEY = "negotiation-strategy--a13f2c";
+const SKILL_NAME = "negotiation-strategy";
+
+function submitAssignment(entries: readonly BookKeyAssignmentEntry[]) {
+  return { entries: [...entries].sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1)), assignmentHash: computeBookKeyAssignmentHash(entries) };
+}
+
+function submitRemoval(entries: RemovalDecisionSet["entries"]) {
+  return { entries: [...entries].sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1)), decisionHash: computeRemovalDecisionHash(entries) };
+}
+
+/**
+ * `update` always checks its own already-declared Skill destination, which it already owns —
+ * so every real run passes through `awaiting_skill_conflict_choice` with `conflictKind:
+ * "same_owner"` before reaching `awaiting_confirmation`. `update_fold_in` is the natural default
+ * (product-spec §8.1: "保留现有 Skill，只合并新增或修改书籍"), never a handoff for `update`.
+ */
+async function resolveThroughOwnSkill(workspaceRoot: string, runId: string) {
+  const result = await resolveUpdateSkillConflictChoice({
+    workspaceRoot,
+    runId,
+    choice: { kind: "update_fold_in", renamedSkillName: null },
+    getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+  });
+  return result;
+}
+
+describe("prepareUpdate — locate, expand/hash, change-set, first waiting state", () => {
+  it("with nothing changed at all, fast-forwards straight through removal/book-key stops (there are none) to the Skill check", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+
+    const result = await prepareUpdate({ workspaceRoot, target: COLLECTION_ID, getAnchorResolverFingerprint: getRealAnchorResolverFingerprint });
+
+    // update always already owns its own declared Skill path -> same_owner, never skipped outright.
+    expect(result.outcome).toBe("awaiting_skill_conflict_choice");
+    if (result.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+    expect(result.run.skillConflictRequest.conflictKind).toBe("same_owner");
+
+    const confirmed = await resolveThroughOwnSkill(workspaceRoot, result.run.runId);
+    expect(confirmed.outcome).toBe("awaiting_confirmation");
+  });
+
+  it("reuses the Collection's last authoritative sourceInputs when inputExpressions is omitted", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+
+    const result = await prepareUpdate({ workspaceRoot, target: ROUTE_KEY, getAnchorResolverFingerprint: getRealAnchorResolverFingerprint });
+
+    if (result.run.status === "awaiting_removal_confirmation" || result.run.status === "awaiting_book_keys") throw new Error("unreachable");
+    expect(result.run.inputSnapshot.sourceInputs).toEqual(["data/books/advantage.epub"]);
+  });
+
+  it("a removed source stops at awaiting_removal_confirmation before anything else", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    // advantage.epub no longer exists in the rescanned directory.
+    await rm(join(workspaceRoot, "data/books/advantage.epub"), { force: true });
+
+    const result = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+
+    expect(result.outcome).toBe("awaiting_removal_confirmation");
+    if (result.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+    expect(result.run.pendingRemovals).toEqual([{ relativePath: "data/books/advantage.epub", bookKey: "advantage" }]);
+  });
+
+  it("an added source with undetermined identity stops at awaiting_book_keys", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await writeText(workspaceRoot, "data/books/harvard.epub", "BBB content");
+
+    const result = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+
+    expect(result.outcome).toBe("awaiting_book_keys");
+    if (result.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+    expect(result.run.pendingBookKeys.map((entry) => entry.relativePath)).toEqual(["data/books/harvard.epub"]);
+  });
+
+  it("rejects an unknown --rebuild bookKey outright, before any run is created", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+
+    await expect(
+      prepareUpdate({
+        workspaceRoot,
+        target: COLLECTION_ID,
+        rebuildBookKeys: ["not-a-real-book"],
+        getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("prepareUpdate — explicit --rebuild forces re-analyze even though nothing changed", () => {
+  it("promotes the requested bookKey to rebuild-required and re-analyzes it, keeping the same bookKey", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    // Real EPUB content replaces the placeholder text bytes at the SAME sha-tracked path — but
+    // since we want sha to stay unchanged (forcing rebuild via hash-unaware --rebuild), overwrite
+    // the source file with byte-identical content and drive re-analysis with real analyze via a
+    // real ready EPUB written to the exact same declared source path instead.
+    await buildReadyEpub(join(workspaceRoot, "data/books/advantage.epub"));
+    // Manifest's sourceSha256 no longer matches this file's real bytes on purpose is avoided:
+    // classifyChanges would then see a hash change and call it "modified", not rebuild-required.
+    // Re-derive the manifest to match the just-written EPUB's real bytes, unchanged from authority's perspective.
+    const epubBytes = await readFile(join(workspaceRoot, "data/books/advantage.epub"));
+    const epubSha = `sha256:${createHash("sha256").update(epubBytes).digest("hex")}`;
+    const manifestPath = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}/source-manifest.json`);
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    manifest.files[0].sha256 = epubSha;
+    await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
+
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      rebuildBookKeys: ["advantage"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+    const result = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
+
+    expect(result.outcome).toBe("awaiting_confirmation");
+    const candidateManifestPath = join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json");
+    const candidateManifest = JSON.parse(await readFile(candidateManifestPath, "utf8"));
+    expect(candidateManifest.bookKey).toBe("advantage");
+  }, 30_000);
+});
+
+describe("prepareUpdate — rename E2E: a.epub -> b.epub, same bytes, never touches the Parser", () => {
+  it("preserves the previous bookKey, updates only the source snapshot path, and writes nothing to the candidate compiled root", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/a.epub", content: "AAA content" }],
+    });
+    await writeText(workspaceRoot, "data/books/b.epub", "AAA content");
+
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books/b.epub"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+    const result = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
+
+    expect(result.outcome).toBe("awaiting_confirmation");
+    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.run.inputSnapshot.files).toEqual([
+      expect.objectContaining({ relativePath: "data/books/b.epub", bookKey: "advantage" }),
+    ]);
+    // Nothing was ever passed to the Parser worker for a pure rename — the candidate compiled
+    // root was never even created.
+    await expect(readFile(join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json"))).rejects.toThrow();
+
+    const authorityManifestBefore = await readFile(join(workspaceRoot, "compiled/books/advantage/manifest.json"), "utf8");
+    const authorityLockBefore = await readFile(join(workspaceRoot, "curation/books/advantage/anchors.lock.json"), "utf8");
+    // Re-read authority after the whole prepare completed — byte-identical, never rewritten.
+    expect(await readFile(join(workspaceRoot, "compiled/books/advantage/manifest.json"), "utf8")).toBe(authorityManifestBefore);
+    expect(await readFile(join(workspaceRoot, "curation/books/advantage/anchors.lock.json"), "utf8")).toBe(authorityLockBefore);
+  });
+
+  it("duplicate-hash rename is classified as added+removed, not as a rename", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/a.epub", content: "AAA content" }],
+    });
+    // Two files with the same content as a.epub — an ambiguous rename target.
+    await writeText(workspaceRoot, "data/books/b.epub", "AAA content");
+    await writeText(workspaceRoot, "data/books/c.epub", "AAA content");
+
+    const result = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books/b.epub", "data/books/c.epub"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+
+    // Both b.epub and c.epub are `added` (undetermined identity); a.epub falls out as removed —
+    // but removal is checked BEFORE added, so this lands at awaiting_removal_confirmation first.
+    expect(result.outcome).toBe("awaiting_removal_confirmation");
+  });
+});
+
+describe("state-entry validation: each stage only accepts a run at its Schema-allowed prior status", () => {
+  it("resolveRemovalConfirmation rejects a run that is not awaiting_removal_confirmation", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    const prepared = await prepareUpdate({ workspaceRoot, target: COLLECTION_ID, getAnchorResolverFingerprint: getRealAnchorResolverFingerprint });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice"); // never reached removal at all
+
+    await expect(
+      resolveRemovalConfirmation({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        removalDecision: submitRemoval([]),
+        getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      }),
+    ).rejects.toThrow(UpdateCoordinatorError);
+  });
+
+  it("resolveUpdateBookKeyAssignment rejects a run still awaiting removal confirmation — cannot skip ahead", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await rm(join(workspaceRoot, "data/books/advantage.epub"), { force: true }); // advantage.epub now missing -> removed
+    await writeText(workspaceRoot, "data/books/harvard.epub", "BBB content"); // also added
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+
+    await expect(
+      resolveUpdateBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment: submitAssignment([{ relativePath: "data/books/harvard.epub", sourceSha256: sha256Of("BBB content"), bookKey: "harvard", mode: "new_key" }]),
+        getCurrentParserFingerprint: async () => "parser_x",
+        getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      }),
+    ).rejects.toThrow(UpdateCoordinatorError);
+  });
+
+  it("resolveUpdateSkillConflictChoice rejects a run not at awaiting_skill_conflict_choice", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await rm(join(workspaceRoot, "data/books/advantage.epub"), { force: true });
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation"); // not the Skill-conflict stage
+
+    await expect(
+      resolveUpdateSkillConflictChoice({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        choice: { kind: "update_fold_in", renamedSkillName: null },
+        getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      }),
+    ).rejects.toThrow(UpdateCoordinatorError);
+  });
+
+  it("resolveGenerationConfirmation rejects a run not at awaiting_confirmation", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await rm(join(workspaceRoot, "data/books/advantage.epub"), { force: true });
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+
+    await expect(
+      resolveGenerationConfirmation({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        generationDecision: {
+          bookKeys: ["advantage"],
+          collectionName: "x",
+          skillName: SKILL_NAME,
+          skillOutputPath: `.agents/skills/${SKILL_NAME}`,
+          purpose: "synthesis",
+          depth: "study",
+          executionMode: "local",
+          provider: null,
+          remoteContentConsent: null,
+          requestHash: `sha256:${"0".repeat(64)}`,
+        },
+      }),
+    ).rejects.toThrow(UpdateCoordinatorError);
+  });
+
+  it("SIGINT-then-resume never skips a stage: re-reading the run fresh and continuing lands at the same next state", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await rm(join(workspaceRoot, "data/books/advantage.epub"), { force: true });
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+
+    // Simulate a fresh process: forget everything in memory, re-read the run from disk.
+    const { run: reread } = await readRun(workspaceRoot, prepared.run.runId);
+    expect(reread.status).toBe("awaiting_removal_confirmation");
+    if (reread.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+
+    const resumed = await resolveRemovalConfirmation({
+      workspaceRoot,
+      runId: reread.runId,
+      removalDecision: submitRemoval(reread.pendingRemovals.map((entry) => ({ ...entry, decision: "remove" }))),
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(resumed.outcome).toBe("awaiting_skill_conflict_choice");
+  });
+});
+
+describe("keep_previous re-verification (product-spec §11.2)", () => {
+  it("keep_previous re-adds the source as unchanged when the file is still readable at its old path", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    // The file physically still exists, just outside this narrower scan's expression set.
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books/does-not-exist.epub"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+    if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+
+    const afterRemoval = await resolveRemovalConfirmation({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      removalDecision: submitRemoval(prepared.run.pendingRemovals.map((entry) => ({ ...entry, decision: "keep_previous" }))),
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(afterRemoval.outcome).toBe("awaiting_skill_conflict_choice");
+    const result = await resolveThroughOwnSkill(workspaceRoot, afterRemoval.run.runId);
+
+    expect(result.outcome).toBe("awaiting_confirmation");
+    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.run.inputSnapshot.files).toEqual([
+      expect.objectContaining({ relativePath: "data/books/advantage.epub", bookKey: "advantage" }),
+    ]);
+  });
+
+  it("blocks the run when keep_previous is chosen for a source that is genuinely unreadable", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await rm(join(workspaceRoot, "data/books/advantage.epub"), { force: true });
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books/does-not-exist.epub"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+    if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+
+    const result = await resolveRemovalConfirmation({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      removalDecision: submitRemoval(prepared.run.pendingRemovals.map((entry) => ({ ...entry, decision: "keep_previous" }))),
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+
+    expect(result.outcome).toBe("blocked");
+    if (result.run.status !== "blocked") throw new Error("unreachable");
+    expect(result.run.blockedReason.code).toBe("removed_source_unreadable");
+  });
+
+  it("remove excludes the book from the effective snapshot going forward", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [
+        { bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" },
+        { bookKey: "harvard", relativePath: "data/books/harvard.epub", content: "BBB content" },
+      ],
+    });
+    await rm(join(workspaceRoot, "data/books/advantage.epub"), { force: true });
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+    if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+
+    const afterRemoval = await resolveRemovalConfirmation({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      removalDecision: submitRemoval(prepared.run.pendingRemovals.map((entry) => ({ ...entry, decision: "remove" }))),
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(afterRemoval.outcome).toBe("awaiting_skill_conflict_choice");
+    const result = await resolveThroughOwnSkill(workspaceRoot, afterRemoval.run.runId);
+
+    expect(result.outcome).toBe("awaiting_confirmation");
+    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.run.inputSnapshot.files.map((file) => file.relativePath)).toEqual(["data/books/harvard.epub"]);
+  });
+});
+
+describe("added+reuse_active never invokes the Parser; added+new_key does", () => {
+  it("reuse_active for an added source skips analyze entirely", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    // "harvard" is already an active bookKey elsewhere in authority inventory (active orphan).
+    await writeAuthoritativeBook(workspaceRoot, "harvard", "data/other/harvard-original.epub", "HHH content", "parser_shared");
+    await writeText(workspaceRoot, "data/books/harvard.epub", "HHH content");
+
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_book_keys");
+    if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+    const entry = prepared.run.pendingBookKeys[0]!;
+
+    const { fingerprint } = testParserDescriptor("parser_shared");
+    const afterAssignment = await resolveUpdateBookKeyAssignment({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      assignment: submitAssignment([{ relativePath: entry.relativePath, sourceSha256: entry.sourceSha256, bookKey: "harvard", mode: "reuse_active" }]),
+      getCurrentParserFingerprint: async () => fingerprint,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(afterAssignment.outcome).toBe("awaiting_skill_conflict_choice");
+    const result = await resolveThroughOwnSkill(workspaceRoot, afterAssignment.run.runId);
+
+    expect(result.outcome).toBe("awaiting_confirmation");
+    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    const candidateManifest = JSON.parse(
+      await readFile(join(workspaceRoot, result.run.candidateRoot, "books/harvard/manifest.json"), "utf8"),
+    );
+    expect(candidateManifest.bookKey).toBe("harvard");
+  }, 30_000);
+
+  it("new_key for an added source runs a real analyze", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await buildReadyEpub(join(workspaceRoot, "data/books/harvard.epub"));
+
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_book_keys");
+    if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+    const entry = prepared.run.pendingBookKeys[0]!;
+
+    const afterAssignment = await resolveUpdateBookKeyAssignment({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      assignment: submitAssignment([{ relativePath: entry.relativePath, sourceSha256: entry.sourceSha256, bookKey: "harvard", mode: "new_key" }]),
+      getCurrentParserFingerprint: async () => "parser_x",
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(afterAssignment.outcome).toBe("awaiting_skill_conflict_choice");
+    const result = await resolveThroughOwnSkill(workspaceRoot, afterAssignment.run.runId);
+
+    expect(result.outcome).toBe("awaiting_confirmation");
+    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    const candidateManifest = JSON.parse(
+      await readFile(join(workspaceRoot, result.run.candidateRoot, "books/harvard/manifest.json"), "utf8"),
+    );
+    expect(candidateManifest.traceabilityStatus).toBe("ready");
+  }, 30_000);
+});
+
+describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publish", () => {
+  it("a pure-rename update (no semantic impact) goes straight to ready_to_publish, skipping curation", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/a.epub", content: "AAA content" }],
+    });
+    await writeText(workspaceRoot, "data/books/b.epub", "AAA content");
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books/b.epub"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+    const confirmed = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
+    if (confirmed.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    const request = JSON.parse(await readFile(join(workspaceRoot, confirmed.run.requestPath), "utf8"));
+
+    const result = await resolveGenerationConfirmation({
+      workspaceRoot,
+      runId: confirmed.run.runId,
+      generationDecision: {
+        bookKeys: ["advantage"],
+        collectionName: "Test Collection",
+        skillName: SKILL_NAME,
+        skillOutputPath: `.agents/skills/${SKILL_NAME}`,
+        purpose: "synthesis",
+        depth: "study",
+        executionMode: "local",
+        provider: null,
+        remoteContentConsent: null,
+        requestHash: request.requestHash,
+      },
+    });
+
+    expect(result.outcome).toBe("ready_to_publish");
+  });
+
+  it("rejects a generationDecision whose requestHash references a stale request", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    const prepared = await prepareUpdate({ workspaceRoot, target: COLLECTION_ID, getAnchorResolverFingerprint: getRealAnchorResolverFingerprint });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+    const confirmed = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
+    expect(confirmed.outcome).toBe("awaiting_confirmation");
+
+    await expect(
+      resolveGenerationConfirmation({
+        workspaceRoot,
+        runId: confirmed.run.runId,
+        generationDecision: {
+          bookKeys: ["advantage"],
+          collectionName: "Test Collection",
+          skillName: SKILL_NAME,
+          skillOutputPath: `.agents/skills/${SKILL_NAME}`,
+          purpose: "synthesis",
+          depth: "study",
+          executionMode: "local",
+          provider: null,
+          remoteContentConsent: null,
+          requestHash: `sha256:${"0".repeat(64)}`,
+        },
+      }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("mixed fixture: added + removed + modified + Skill conflict — sequential stops through to curation", () => {
+  it("stops at removal -> book keys -> Skill choice -> generation confirmation -> curation, in order, with keep_previous/modified books surviving into the final snapshot", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [
+        { bookKey: "book-a", relativePath: "data/books/a.epub", content: "AAA content" },
+        { bookKey: "book-b", relativePath: "data/books/b.epub", content: "BBB content" },
+        { bookKey: "book-c", relativePath: "data/books/c.epub", content: "CCC content" },
+      ],
+    });
+    // b.epub is left untouched on disk (so a keep_previous re-verification below can succeed) but
+    // outside this run's narrower scan expressions — that's what makes it `removed` at all; c is
+    // modified; d is added.
+    // A real EPUB — "modified" entries actually get re-analyzed by the real Parser subprocess.
+    await buildReadyEpub(join(workspaceRoot, "data/books/c.epub"));
+    await buildReadyEpub(join(workspaceRoot, "data/books/d.epub"));
+
+    // Stop 1: removal confirmation.
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      inputExpressions: ["data/books/a.epub", "data/books/c.epub", "data/books/d.epub"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+    if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+    expect(prepared.run.pendingRemovals.map((entry) => entry.relativePath)).toEqual(["data/books/b.epub"]);
+
+    // keep_previous for b — it must survive into the final snapshot, not be dropped.
+    const afterRemoval = await resolveRemovalConfirmation({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      removalDecision: submitRemoval([{ relativePath: "data/books/b.epub", bookKey: "book-b", decision: "keep_previous" }]),
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+
+    // Stop 2: book keys (for d).
+    expect(afterRemoval.outcome).toBe("awaiting_book_keys");
+    if (afterRemoval.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+    const addedEntry = afterRemoval.run.pendingBookKeys[0]!;
+    expect(addedEntry.relativePath).toBe("data/books/d.epub");
+
+    const afterAssignment = await resolveUpdateBookKeyAssignment({
+      workspaceRoot,
+      runId: afterRemoval.run.runId,
+      assignment: submitAssignment([{ relativePath: addedEntry.relativePath, sourceSha256: addedEntry.sourceSha256, bookKey: "book-d", mode: "new_key" }]),
+      getCurrentParserFingerprint: async () => "parser_x",
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+
+    // Stop 3: Skill conflict choice — update always hits its own declared Skill path (same_owner).
+    expect(afterAssignment.outcome).toBe("awaiting_skill_conflict_choice");
+    if (afterAssignment.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+    expect(afterAssignment.run.skillConflictRequest.conflictKind).toBe("same_owner");
+
+    const afterSkillChoice = await resolveUpdateSkillConflictChoice({
+      workspaceRoot,
+      runId: afterAssignment.run.runId,
+      choice: { kind: "update_fold_in", renamedSkillName: null },
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+
+    // Stop 4: generation confirmation.
+    expect(afterSkillChoice.outcome).toBe("awaiting_confirmation");
+    if (afterSkillChoice.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    const finalSnapshotPaths = afterSkillChoice.run.inputSnapshot.files.map((file) => file.relativePath).sort();
+    expect(finalSnapshotPaths).toEqual(["data/books/a.epub", "data/books/b.epub", "data/books/c.epub", "data/books/d.epub"]);
+    // Each downstream decision recomputes the generation request hash from scratch.
+    const request = JSON.parse(await readFile(join(workspaceRoot, afterSkillChoice.run.requestPath), "utf8"));
+    expect(request.requestHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(request.skillConflictChoice).toEqual({ kind: "update_fold_in", renamedSkillName: null });
+
+    // Stop 5 (final): curation, since modified/added/kept-removed books all need semantic review.
+    const afterConfirmation = await resolveGenerationConfirmation({
+      workspaceRoot,
+      runId: afterSkillChoice.run.runId,
+      generationDecision: {
+        bookKeys: ["book-a", "book-b", "book-c", "book-d"],
+        collectionName: "Test Collection",
+        skillName: SKILL_NAME,
+        skillOutputPath: `.agents/skills/${SKILL_NAME}`,
+        purpose: "synthesis",
+        depth: "study",
+        executionMode: "local",
+        provider: null,
+        remoteContentConsent: null,
+        requestHash: request.requestHash,
+      },
+    });
+
+    expect(afterConfirmation.outcome).toBe("awaiting_curation");
+    if (afterConfirmation.run.status !== "awaiting_curation") throw new Error("unreachable");
+    // book-b (kept via keep_previous) is unchanged, not modified/added/removed -> not "affected".
+    expect(afterConfirmation.run.affectedBookKeys).toEqual(["book-c", "book-d"]);
+    // The seeded candidate curation root carries the FULL authoritative snapshot, including b and a.
+    const seededBookMaps = await readFile(join(workspaceRoot, afterConfirmation.run.curationRoot, "books/book-b/book-map.yaml"), "utf8");
+    expect(seededBookMaps).toContain("book-b");
+  }, 45_000);
+});

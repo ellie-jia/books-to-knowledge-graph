@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ChangeSetError,
   classifyChanges,
+  computeAffectedBookKeys,
   normalizeRebuildBookKeys,
   type CurrentSourceFile,
   type PreviousSourceFile,
@@ -239,6 +240,46 @@ describe("classifyChanges — input validation", () => {
     expect(() => classifyChanges([], [curr("a.epub", HASH), curr("a.epub", OTHER_HASH)])).toThrow(
       ChangeSetError,
     );
+  });
+});
+
+describe("computeAffectedBookKeys", () => {
+  it("collects modified, rebuild-required, and removed bookKeys, sorted and deduplicated", () => {
+    const previous = [
+      prev("mod.epub", HASH, "book-mod"),
+      prev("gone.epub", OTHER_HASH, "book-gone"),
+      prev("rebuild.epub", THIRD_HASH, "book-rebuild"),
+    ];
+    const current = [curr("mod.epub", FOURTH_HASH), curr("rebuild.epub", THIRD_HASH)];
+    const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: ["book-rebuild"] });
+
+    expect(computeAffectedBookKeys(changeSet)).toEqual(["book-gone", "book-mod", "book-rebuild"]);
+  });
+
+  it("never includes unchanged or renamed bookKeys — nothing about their content changed", () => {
+    const previous = [prev("a.epub", HASH, "book-a"), prev("stays.epub", OTHER_HASH, "book-stays")];
+    const current = [curr("b.epub", HASH), curr("stays.epub", OTHER_HASH)];
+    const changeSet = classifyChanges(previous, current);
+
+    expect(changeSet.renamed).toHaveLength(1);
+    expect(changeSet.unchanged).toHaveLength(1);
+    expect(computeAffectedBookKeys(changeSet)).toEqual([]);
+  });
+
+  it("merges in additionally-supplied bookKeys (e.g. just-resolved added entries) and still dedupes", () => {
+    const previous = [prev("mod.epub", HASH, "book-mod")];
+    const current = [curr("mod.epub", OTHER_HASH)];
+    const changeSet = classifyChanges(previous, current);
+
+    expect(computeAffectedBookKeys(changeSet, ["book-new", "book-mod"])).toEqual(["book-mod", "book-new"]);
+  });
+
+  it("returns empty for a pure rename — the update has no semantic impact at all", () => {
+    const previous = [prev("a.epub", HASH, "book-a")];
+    const current = [curr("b.epub", HASH)];
+    const changeSet = classifyChanges(previous, current);
+
+    expect(computeAffectedBookKeys(changeSet)).toEqual([]);
   });
 });
 

@@ -336,3 +336,22 @@ export function classifyChanges(
 export function computeChangeSetHash(changeSet: ChangeSet): string {
   return hashCanonical(changeSet);
 }
+
+/**
+ * Every bookKey a change-set implies the Agent may need to semantically review: `modified`,
+ * `rebuild-required`, and `removed` all carry a bookKey already; `added` entries don't (identity
+ * isn't decided until bookKey assignment), so the caller passes those in separately once known.
+ * `unchanged`/`renamed` never appear here — nothing about their content changed. An empty result
+ * means the update is a pure rename with no semantic impact at all (see product-spec §8.1 "需要
+ * 语义修改时进入 awaiting_curation，否则进入 ready_to_publish").
+ */
+export function computeAffectedBookKeys(
+  changeSet: ChangeSet,
+  additionalBookKeys: readonly string[] = [],
+): readonly string[] {
+  const keys = new Set<string>(additionalBookKeys);
+  for (const entry of changeSet.modified) keys.add(entry.bookKey);
+  for (const entry of changeSet.rebuildRequired) keys.add(entry.bookKey);
+  for (const entry of changeSet.removed) keys.add(entry.bookKey);
+  return sortByKey([...keys], (key) => key);
+}
