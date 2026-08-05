@@ -7,7 +7,8 @@ import { expect, test, type Response } from "@playwright/test";
 // `npm run compile -- publish --route negotiation-strategy--a13f2c` 产出仓库根 dist/ 与
 // local-sources/；Task 14 自己的验收命令刻意不包含 test:e2e:published，就是因为这个前置
 // 条件只在 Task 15 才成立。
-const ROUTE_KEY = "negotiation-strategy--a13f2c";
+const ROUTE_KEY = process.env.BKG_PUBLISHED_ROUTE ?? "negotiation-strategy--a13f2c";
+const BOOK_KEYS = (process.env.BKG_PUBLISHED_BOOK_KEYS ?? "advantage,harvard").split(",").filter(Boolean);
 const STATIC_PREFIXES = ["/assets/", "/data/", "/skills/", "/local-sources/"];
 
 function trackResponses(page: import("@playwright/test").Page): Map<string, number> {
@@ -74,10 +75,25 @@ test("a local source chapter opens through the real /local-sources static mount"
   expect(localSourceLoaded, "expected at least one request under /local-sources/").toBe(true);
 });
 
+test("both formal books expose their map and a complete local chapter", async ({ page }) => {
+  expect(BOOK_KEYS.length).toBeGreaterThanOrEqual(2);
+  for (const bookKey of BOOK_KEYS.slice(0, 2)) {
+    await page.goto(`/collections/${ROUTE_KEY}/books/${encodeURIComponent(bookKey)}`);
+    await expect(page.getByTestId("page-book")).toBeVisible();
+
+    await page.goto(`/collections/${ROUTE_KEY}/sources?book=${encodeURIComponent(bookKey)}`);
+    await expect(page.getByTestId("chapter-reader")).toBeVisible();
+    await expect(page.locator(".chapter-reader")).not.toBeEmpty();
+  }
+});
+
 test("formal cross-book focus paints the real relationship layer above nodes", async ({ page }) => {
   await page.goto(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
   await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
-  await page.getByRole("radio", { name: /跨书关联|Cross-book relations/ }).click();
+  await page.getByRole("button", { name: /聚焦关系：|Focus relations:/ }).click();
+  const dialog = page.getByRole("dialog", { name: /选择聚焦关系|Choose relations to focus/ });
+  await dialog.getByRole("radio", { name: /跨书关联|Cross-book relations/ }).click();
+  await dialog.getByRole("button", { name: /确认|Confirm/ }).click();
 
   const layerOrder = await page.evaluate(() => ({
     edges: getComputedStyle(document.querySelector(".react-flow__edges")!).zIndex,
@@ -85,7 +101,7 @@ test("formal cross-book focus paints the real relationship layer above nodes", a
   }));
   expect(layerOrder).toEqual({ edges: "3", nodes: "2" });
 
-  const targetPath = page.locator('[data-testid="rf__edge-e_0e54d2"] .react-flow__edge-path');
+  const targetPath = page.locator(".react-flow__edge .react-flow__edge-path").first();
   await expect(targetPath).toHaveCSS("opacity", "1");
   await expect(targetPath).not.toHaveCSS("stroke-dasharray", "none");
   await expect(

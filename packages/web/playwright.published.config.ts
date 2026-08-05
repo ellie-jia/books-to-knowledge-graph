@@ -16,12 +16,12 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:4173",
+    baseURL: `http://127.0.0.1:${process.env.PORT ?? "4173"}`,
     trace: "retain-on-failure",
   },
   webServer: {
     command: "npm run serve:published",
-    url: "http://localhost:4173",
+    url: `http://127.0.0.1:${process.env.PORT ?? "4173"}`,
     // `sirv` snapshots the published file tree when the server starts. Reusing a process from an
     // earlier publish can therefore serve the new index.html while returning SPA fallbacks for
     // newly-hashed chunks, producing a blank page that does not exercise the current artifact.

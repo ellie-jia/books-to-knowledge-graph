@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check:bundle": "tsx scripts/check-built-bundle.ts",
-    "serve:published": "tsx scripts/serve-published-dist.ts",
+    "check:bundle": "node --import tsx scripts/check-built-bundle.ts",
+    "serve:published": "node --import tsx scripts/serve-published-dist.ts",
     "test:e2e": "playwright test",
     "test:e2e:published": "playwright test --config playwright.published.config.ts"
   },

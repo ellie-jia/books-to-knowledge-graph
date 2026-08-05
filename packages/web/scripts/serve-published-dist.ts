@@ -1,4 +1,5 @@
 import { stat } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPublishedDistServer } from "../src/build/published-dist-server.js";
 
@@ -34,16 +35,23 @@ async function assertIsDirectory(root: string, label: string): Promise<void> {
  * 让调用方看一段 sirv 内部的 stack trace。
  */
 async function main(): Promise<void> {
-  const distRoot = fileURLToPath(new URL("../../../dist/", import.meta.url));
-  const localSourcesRoot = fileURLToPath(new URL("../../../local-sources/", import.meta.url));
+  const projectRoot = fileURLToPath(new URL("../../../", import.meta.url));
+  const workspaceOverride = process.env.BKG_PUBLISHED_WORKSPACE;
+  if (workspaceOverride !== undefined && !isAbsolute(workspaceOverride)) {
+    throw new Error(`BKG_PUBLISHED_WORKSPACE 必须是绝对路径：${workspaceOverride}`);
+  }
+  const publishedWorkspace = workspaceOverride === undefined ? projectRoot : resolve(workspaceOverride);
+  const distRoot = join(publishedWorkspace, "dist");
+  const localSourcesRoot = join(publishedWorkspace, "local-sources");
   const port = resolvePort();
 
   await assertIsDirectory(distRoot, "distRoot");
   await assertIsDirectory(localSourcesRoot, "localSourcesRoot");
 
   const server = createPublishedDistServer({ distRoot, localSourcesRoot });
-  server.listen(port, () => {
-    console.log(`Published dist server listening on http://localhost:${port}`);
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`Published dist server listening on http://127.0.0.1:${port}`);
+    console.log(`  workspace:        ${publishedWorkspace}`);
     console.log(`  distRoot:         ${distRoot}`);
     console.log(`  localSourcesRoot: ${localSourcesRoot}`);
   });
