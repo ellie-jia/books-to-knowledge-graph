@@ -1,11 +1,15 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import type { WorkflowRun } from "@bkg/schema";
 import { BookLockContentionError, acquireBookWriteLock } from "../curation/book-write-lock.js";
+import { finalizeWorkflowRun } from "../workflow/finalize-run.js";
+import { createRun } from "../workflow/run-store.js";
 import { withPublicationReadLock, withPublicationWriteLock } from "./publication-lock.js";
+import type { TransactionTarget } from "./transaction.js";
 
 let tempRoot = "";
 
@@ -264,6 +268,90 @@ describe("withPublicationWriteLock", () => {
     } finally {
       if (child.exitCode === null) child.kill("SIGKILL");
     }
+  });
+});
+
+describe("withPublicationWriteLock: a real higher-level consumer (finalizeWorkflowRun) never leaks the lock's exclusivity contract", () => {
+  const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-12825b7bc001";
+  const ROUTE_KEY = "publication-lock-test--a00001";
+  const SHA = `sha256:${"a".repeat(64)}`;
+  const NON_RECEIPT_TARGETS: readonly TransactionTarget[] = [
+    { id: "dist", kind: "dist", relativePath: "dist" },
+    { id: "build-report", kind: "build-report", relativePath: "build-report.json" },
+  ];
+
+  async function createReadyToPublishRun(workspaceRoot: string, runId: string): Promise<void> {
+    const run: WorkflowRun = {
+      schemaVersion: 1,
+      runId,
+      operation: "update",
+      revision: 0,
+      previousHash: null,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      targetCollectionId: COLLECTION_ID,
+      targetRouteKey: ROUTE_KEY,
+      candidateRoot: `.work/collections/${runId}/compiled`,
+      changeSetHash: SHA,
+      inputSnapshot: { sourceInputs: ["data/books/advantage"], files: [] },
+      status: "ready_to_publish",
+      nextAction: "publish",
+      requestPath: null,
+      bookKeyAssignment: null,
+      removalDecision: null,
+      skillConflictChoice: null,
+      generationDecision: null,
+      precommitIntent: null,
+    };
+    await createRun(workspaceRoot, run);
+  }
+
+  it("blocks a second exclusive publisher and a shared reader for finalizeWorkflowRun's entire locked session — lock acquisition through recovery to the run's terminal CAS", async () => {
+    const root = await freshRoot();
+    const runId = `run_${"1".repeat(32)}`;
+    await createReadyToPublishRun(root, runId);
+
+    let signalHeld!: () => void;
+    const held = new Promise<void>((resolvePromise) => {
+      signalHeld = resolvePromise;
+    });
+    let releaseHold!: () => void;
+    const canRelease = new Promise<void>((resolvePromise) => {
+      releaseHold = resolvePromise;
+    });
+
+    const finalizePromise = finalizeWorkflowRun({
+      workspaceRoot: root,
+      runId,
+      nonReceiptTargets: NON_RECEIPT_TARGETS,
+      changeSummary: { modifiedBookKeys: [], renamedBookKeys: [], addedBookKeys: [], removedBookKeys: [], rebuildRequiredBookKeys: [] },
+      checkNoChanges: async () => {
+        signalHeld();
+        await canRelease;
+        return null;
+      },
+      writeNonReceiptCandidateFiles: async (candidateRoot) => {
+        await mkdir(join(candidateRoot, "dist"), { recursive: true });
+        await writeFile(join(candidateRoot, "dist/data.json"), "{}", "utf8");
+      },
+      buildReport: async (outputManifestHash) => ({
+        bytes: JSON.stringify({ outputManifestHash }),
+        publicationFingerprint: "pub_locktest0001",
+      }),
+    });
+
+    await held;
+    // 仍在同一把锁被持有期间（recovery 之后、run 终态 CAS 之前）：第二个 exclusive publisher
+    // 和一个 shared reader 都必须立即失败，不能插队。
+    await expect(withPublicationWriteLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
+    await expect(withPublicationReadLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
+
+    releaseHold();
+    const result = await finalizePromise;
+    expect(result.outcome).toBe("published");
+
+    // finalizeWorkflowRun 结束后锁立即可复用。
+    await withPublicationWriteLock(root, async () => undefined);
   });
 });
 
