@@ -14,7 +14,7 @@ import {
 } from "../curation/formal-workspace.test-support.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { withPublicationWriteLock } from "../publication/publication-lock.js";
-import { main, type CompileCliDeps } from "./cli.js";
+import { main, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
 
 /**
  * BOOK_A_ANCHORS/BOOK_B_ANCHORS 各只有 2 段极短占位正文，真实 2% 可携带引文预算下
@@ -43,6 +43,9 @@ const WORKSPACE_WITH_BUDGET_HEADROOM: WorkspaceOptions = {
 
 const FIXTURE_WORKSPACE = "fixtures/ui/minimal";
 const FIXTURE_ROUTE = "fixture-collection--f00001";
+/** build/update read --workspace from argv directly (product-spec §8.1); no filesystem access happens in this task's tests, so any absolute path is fine. */
+const ABS_WORKSPACE = "/tmp/bkg-cli-grammar-fixture-workspace";
+const RUN_ID = `run_${"1".repeat(32)}`;
 
 let root = "";
 let staging = "";
@@ -396,10 +399,10 @@ describe("compile staging", () => {
     expect(stderr).toContain("P0-D3");
   });
 
-  it("still refuses build and update", async () => {
+  it("still refuses build and update (well-formed, but not yet wired to a coordinator)", async () => {
     const deps = compileDeps(".");
-    expect(await main(["build"], deps)).toBe(1);
-    expect(await main(["update"], deps)).toBe(1);
+    expect(await main(["build", "--input", "x", "--workspace", ABS_WORKSPACE], deps)).toBe(1);
+    expect(await main(["update", "--target", "t", "--workspace", ABS_WORKSPACE], deps)).toBe(1);
   });
 
   it("cannot read while an exclusive publication lock is held, and succeeds once it is released", async () => {
@@ -432,6 +435,203 @@ describe("compile staging", () => {
 
     const succeeded = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
     expect(succeeded.code).toBe(0);
+  });
+});
+
+describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)", () => {
+  it("build prepare: a single --input", () => {
+    const invocation = parseWorkflowInvocation("build", ["--input", "data/books/x.epub", "--workspace", ABS_WORKSPACE]);
+    expect(invocation).toEqual({
+      mode: "prepare",
+      operation: "build",
+      inputs: ["data/books/x.epub"],
+      workspaceRoot: ABS_WORKSPACE,
+      json: false,
+    });
+  });
+
+  it("build prepare: repeated --input", () => {
+    const invocation = parseWorkflowInvocation("build", [
+      "--input",
+      "data/books/a.epub",
+      "--input",
+      "data/books/b.epub",
+      "--workspace",
+      ABS_WORKSPACE,
+      "--json",
+    ]);
+    expect(invocation).toEqual({
+      mode: "prepare",
+      operation: "build",
+      inputs: ["data/books/a.epub", "data/books/b.epub"],
+      workspaceRoot: ABS_WORKSPACE,
+      json: true,
+    });
+  });
+
+  it("build resume", () => {
+    const invocation = parseWorkflowInvocation("build", ["--resume", RUN_ID, "--workspace", ABS_WORKSPACE]);
+    expect(invocation).toEqual({ mode: "resume", operation: "build", runId: RUN_ID, workspaceRoot: ABS_WORKSPACE, json: false });
+  });
+
+  it("update prepare: --target alone (sourceInputs reused from the authoritative SourceManifest)", () => {
+    const invocation = parseWorkflowInvocation("update", ["--target", "negotiation-strategy--a13f2c", "--workspace", ABS_WORKSPACE]);
+    expect(invocation).toEqual({
+      mode: "prepare",
+      operation: "update",
+      target: "negotiation-strategy--a13f2c",
+      inputs: [],
+      rebuildBookKeys: [],
+      workspaceRoot: ABS_WORKSPACE,
+      json: false,
+    });
+  });
+
+  it("update prepare: --target with --input and repeated --rebuild", () => {
+    const invocation = parseWorkflowInvocation("update", [
+      "--target",
+      "negotiation-strategy--a13f2c",
+      "--input",
+      "data/books/negotiation",
+      "--rebuild",
+      "advantage",
+      "--rebuild",
+      "harvard",
+      "--workspace",
+      ABS_WORKSPACE,
+    ]);
+    expect(invocation).toEqual({
+      mode: "prepare",
+      operation: "update",
+      target: "negotiation-strategy--a13f2c",
+      inputs: ["data/books/negotiation"],
+      rebuildBookKeys: ["advantage", "harvard"],
+      workspaceRoot: ABS_WORKSPACE,
+      json: false,
+    });
+  });
+
+  it("update resume", () => {
+    const invocation = parseWorkflowInvocation("update", ["--resume", RUN_ID, "--workspace", ABS_WORKSPACE, "--json"]);
+    expect(invocation).toEqual({ mode: "resume", operation: "update", runId: RUN_ID, workspaceRoot: ABS_WORKSPACE, json: true });
+  });
+});
+
+describe("parseWorkflowInvocation — illegal forms all reject, none create a run", () => {
+  it.each<[string, readonly string[], RegExp]>([
+    [
+      "build: --input and --resume together (prepare/resume mutually exclusive)",
+      ["build", "--input", "x", "--resume", RUN_ID, "--workspace", ABS_WORKSPACE],
+      /互斥/,
+    ],
+    [
+      "update: --target and --resume together (prepare/resume mutually exclusive)",
+      ["update", "--target", "t", "--resume", RUN_ID, "--workspace", ABS_WORKSPACE],
+      /互斥/,
+    ],
+    [
+      "build: --rebuild is not a build flag at all",
+      ["build", "--input", "x", "--rebuild", "k", "--workspace", ABS_WORKSPACE],
+      /未知参数/,
+    ],
+    [
+      "update: --resume and --rebuild together",
+      ["update", "--resume", RUN_ID, "--rebuild", "k", "--workspace", ABS_WORKSPACE],
+      /互斥/,
+    ],
+    [
+      "update: duplicate --rebuild value",
+      ["update", "--target", "t", "--rebuild", "k", "--rebuild", "k", "--workspace", ABS_WORKSPACE],
+      /重复值/,
+    ],
+    ["build: relative --workspace", ["build", "--input", "x", "--workspace", "relative/path"], /绝对路径/],
+    ["build: missing --input and --resume both", ["build", "--workspace", ABS_WORKSPACE], /--input.*--resume/],
+    ["update: missing --target and --resume both", ["update", "--workspace", ABS_WORKSPACE], /--target/],
+    [
+      "build: --resume with no run id value",
+      ["build", "--resume", "--workspace", ABS_WORKSPACE],
+      /缺少参数值/,
+    ],
+    [
+      "build: unknown flag",
+      ["build", "--input", "x", "--foo", "bar", "--workspace", ABS_WORKSPACE],
+      /未知参数/,
+    ],
+    [
+      "build: duplicate --workspace (singleton)",
+      ["build", "--input", "x", "--workspace", ABS_WORKSPACE, "--workspace", ABS_WORKSPACE],
+      /不得重复/,
+    ],
+    [
+      "update: duplicate --target (singleton)",
+      ["update", "--target", "t", "--target", "t", "--workspace", ABS_WORKSPACE],
+      /不得重复/,
+    ],
+    ["build: missing --workspace entirely", ["build", "--input", "x"], /--workspace/],
+  ])("%s", async (_label, argv, messagePattern) => {
+    const { code, stdout, stderr } = await run(argv, compileDeps(ABS_WORKSPACE));
+    expect(code).not.toBe(0);
+    expect(stdout + stderr).toMatch(messagePattern);
+  });
+});
+
+describe("compile build/update — --json only switches the renderer, never state or exit code", () => {
+  it("same exit code and blocked status whether or not --json is passed", async () => {
+    const plain = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE], compileDeps(ABS_WORKSPACE));
+    const json = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE, "--json"], compileDeps(ABS_WORKSPACE));
+    expect(json.code).toBe(plain.code);
+  });
+
+  it("--json stdout is exactly one canonical JSON object with the expected shape", async () => {
+    const { code, stdout } = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE, "--json"], compileDeps(ABS_WORKSPACE));
+    expect(code).toBe(1);
+    const parsed = JSON.parse(stdout) as {
+      runId: string | null;
+      operation: string;
+      status: string;
+      nextAction: string | null;
+      requestPath: string | null;
+      blockedReason: { code: string; message: string };
+    };
+    expect(parsed).toEqual({
+      runId: null,
+      operation: "build",
+      status: "blocked",
+      nextAction: null,
+      requestPath: null,
+      blockedReason: { code: "not_implemented", message: expect.any(String) },
+      receivedInvocation: { mode: "prepare", operation: "build", inputs: ["x"], workspaceRoot: ABS_WORKSPACE, json: true },
+    });
+  });
+
+  it("--json on a resume invocation echoes the runId back", async () => {
+    const { stdout } = await run(["build", "--resume", RUN_ID, "--workspace", ABS_WORKSPACE, "--json"], compileDeps(ABS_WORKSPACE));
+    expect((JSON.parse(stdout) as { runId: string }).runId).toBe(RUN_ID);
+  });
+
+  it("without --json, stdout is a human summary, not JSON", async () => {
+    const { stdout } = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE], compileDeps(ABS_WORKSPACE));
+    expect(() => JSON.parse(stdout)).toThrow();
+    expect(stdout).toContain("status=blocked");
+  });
+
+  it("golden: renders Chinese, emoji, null, numbers, and arrays identically to canonical JSON — no key escaping, no ASCII-escaping of non-ASCII content", () => {
+    const response: WorkflowCliResponse = {
+      runId: null,
+      operation: "build",
+      status: "blocked",
+      nextAction: null,
+      requestPath: null,
+      collectionName: "谈判策略 🤝",
+      count: 42,
+      tags: ["a", "b", "c"],
+      note: null,
+    };
+    const rendered = renderWorkflowResponse(response, true);
+    expect(rendered).toBe(
+      '{"collectionName":"谈判策略 🤝","count":42,"nextAction":null,"note":null,"operation":"build","requestPath":null,"runId":null,"status":"blocked","tags":["a","b","c"]}',
+    );
+    expect(rendered.endsWith("\n")).toBe(false); // console.log supplies the single trailing newline
   });
 });
 

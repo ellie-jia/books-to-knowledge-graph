@@ -3023,6 +3023,15 @@ uv run --directory parser books-to-knowledge-graph build data/books/优势谈判
   JSON，关闭时是人类摘要；它不改变状态推进、产物或退出码。**Agent 与调用方只消费 JSON
   字段，不解析人类摘要文案判断状态**（见 `AGENTS.md`）。
 
+以上是 Agent/用户实际输入的 Python 命令行 grammar；它只是外壳。`books-to-knowledge-graph`
+的 `build`/`update` 子命令把已解析的 positional `<INPUT>`/`<TARGET>` 转成一次
+`packages/compiler/src/compile/cli.ts` 子进程调用，flag 化为 `--input`（可重复）/`--target`，
+`--resume`/`--rebuild`/`--workspace`/`--json` 原样传递；prepare 与 resume 互斥的强校验、未知
+flag、重复 singleton 等只在 TypeScript 侧统一实现一次，Python 层不重复一份规则。子进程的
+`cwd` 固定为代码仓库根（不是 Parser 自身 cwd，也不是 `--workspace` 指向的数据 workspace），
+stdout/stderr/exit code 原样转发给调用方——`--json` 模式下两侧输出的 canonical JSON 因此逐字节
+相同。
+
 首次调用完成扫描/hash 后创建可恢复运行目录 `.work/collections/<runId>/`，并返回：
 
 ```json

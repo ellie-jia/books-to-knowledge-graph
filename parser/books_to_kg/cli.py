@@ -1,6 +1,10 @@
 """books-to-knowledge-graph 命令行入口。
 
-P0-B 落地 `analyze`；`resolve` 在 P0-D1 落地；`build` / `update` 仍在 P0-F 才接线。
+P0-B 落地 `analyze`；`resolve` 在 P0-D1 落地。`build` / `update` 的 grammar 在 P0-F 锁定
+（见 `workflow_adapter.py`）：两者把已解析的 argv 转成 TypeScript
+`packages/compiler/src/compile/cli.ts` 的等价 flags，spawn 该 CLI 作为子进程并原样转发它的
+stdout/stderr/exit code——真正驱动 run 状态机的 coordinator 仍是后续任务才接线，TypeScript 侧
+目前对一次语法合法的调用统一返回 `status=blocked`。
 未实现的命令显式抛错，不返回看似成功的空结果。
 """
 
@@ -36,6 +40,7 @@ from books_to_kg.resolve_local import (
 )
 from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG, resolver_fingerprint
 from books_to_kg.resolver.lock import LockError
+from books_to_kg.workflow_adapter import run_workflow_command
 
 class NotImplementedInPhase(RuntimeError):
     """当前阶段尚未实现的能力。"""
@@ -72,12 +77,32 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    # 四种互斥形态（规格 §8.1）：
+    #   build  <INPUT> [<INPUT> ...] --workspace <ABS> [--json]
+    #   build  --resume <RUN_ID>     --workspace <ABS> [--json]
+    #   update <TARGET> [<INPUT> ...] [--rebuild <BOOK_KEY> ...] --workspace <ABS> [--json]
+    #   update --resume <RUN_ID>      --workspace <ABS> [--json]
+    # `inputs`/`target` 都改成可省略（配合 --resume 使用）；真正的 prepare/resume 互斥校验、
+    # --target 缺失等统一由 TypeScript 侧的 parseWorkflowInvocation 拒绝，这里不重复一份。
     build = sub.add_parser("build", help="完整生成 Collection")
-    build.add_argument("inputs", nargs="+", help="目录、文件或 glob")
+    build.add_argument("inputs", nargs="*", help="目录、文件或 glob；与 --resume 互斥，二者必须恰好提供一个")
+    build.add_argument("--resume", metavar="RUN_ID", help="恢复既有 build run；与位置 inputs 互斥")
+    build.add_argument("--workspace", required=True, help="工作区绝对路径")
+    build.add_argument("--json", action="store_true", help="stdout 输出 canonical workflow response JSON")
 
     update = sub.add_parser("update", help="更新已有 Collection")
-    update.add_argument("target", help="Collection UUID 或 route key")
+    update.add_argument("target", nargs="?", help="Collection UUID 或 route key；与 --resume 互斥")
     update.add_argument("inputs", nargs="*", help="可省略；省略时使用已记录的 sourceInputs")
+    update.add_argument(
+        "--rebuild",
+        metavar="BOOK_KEY",
+        action="append",
+        default=[],
+        help="强制重新解析实际未变化的来源；可重复；只允许 update 的 prepare 形态",
+    )
+    update.add_argument("--resume", metavar="RUN_ID", help="恢复既有 update run；与 target/inputs/--rebuild 互斥")
+    update.add_argument("--workspace", required=True, help="工作区绝对路径")
+    update.add_argument("--json", action="store_true", help="stdout 输出 canonical workflow response JSON")
 
     resolve = sub.add_parser("resolve", help="从当前 workspace 的本地来源解析 sourceKey")
     resolve.add_argument("--collection", required=True, help="不可变 Collection UUID")
@@ -457,6 +482,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv if argv is not None else sys.argv[1:])
     if args.command == "analyze":
         return _analyze(args)
+    if args.command in ("build", "update"):
+        return run_workflow_command(args.command, args)
     if args.command == "resolver-fingerprint":
         return _resolver_fingerprint(args)
     if args.command == "resolve":

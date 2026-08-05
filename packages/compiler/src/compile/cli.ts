@@ -1,9 +1,9 @@
 import { DEFAULT_PORTABLE_EXCERPT_POLICY } from "@bkg/schema";
 import { readdir, stat } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertPartitions } from "../assert-partitions.js";
-import { canonicalJsonFile } from "../canonical-json.js";
+import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { curationToCompileInput, fixtureToCompileInput, type CompileInput } from "../compile-input.js";
 import { loadCuration } from "../curation/load-curation.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
@@ -63,18 +63,123 @@ function requireFlag(args: readonly string[], name: string): string {
   return value;
 }
 
+function assertNoDuplicateValues(command: string, name: string, values: readonly string[]): void {
+  if (new Set(values).size !== values.length) {
+    throw new Error(`${command}：--${name} 不得传入重复值`);
+  }
+}
+
+function assertAbsoluteWorkspace(command: string, value: string): string {
+  if (!isAbsolute(value)) {
+    throw new Error(`${command}：--workspace 必须是绝对路径：${value}`);
+  }
+  return value;
+}
+
+// --- Workflow (build/update) invocation grammar -------------------------------------------------
+// Product-spec §8.1's four mutually exclusive forms:
+//   build  <INPUT> [<INPUT> ...] --workspace <ABS> [--json]
+//   build  --resume <RUN_ID>     --workspace <ABS> [--json]
+//   update <TARGET> [<INPUT> ...] [--rebuild <BOOK_KEY> ...] --workspace <ABS> [--json]
+//   update --resume <RUN_ID>      --workspace <ABS> [--json]
+// The Python-facing CLI uses positional <INPUT>/<TARGET>; this TypeScript layer uses repeated
+// `--input`/a single `--target` instead — parser/books_to_kg/workflow_adapter.py is what maps one
+// grammar onto the other before spawning this process, never the other way around.
+
+export type WorkflowInvocation =
+  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly workspaceRoot: string; readonly json: boolean }
+  | { readonly mode: "resume"; readonly operation: "build"; readonly runId: string; readonly workspaceRoot: string; readonly json: boolean }
+  | {
+      readonly mode: "prepare";
+      readonly operation: "update";
+      readonly target: string;
+      readonly inputs: readonly string[];
+      readonly rebuildBookKeys: readonly string[];
+      readonly workspaceRoot: string;
+      readonly json: boolean;
+    }
+  | { readonly mode: "resume"; readonly operation: "update"; readonly runId: string; readonly workspaceRoot: string; readonly json: boolean };
+
+export function parseWorkflowInvocation(
+  operation: "build" | "update",
+  args: readonly string[],
+): WorkflowInvocation {
+  assertWellFormedArgs(operation, args);
+  const resume = readFlag(args, "resume");
+  const inputs = readFlags(args, "input");
+  const workspaceRoot = assertAbsoluteWorkspace(operation, requireFlag(args, "workspace"));
+  const json = args.includes("--json");
+  const hasResume = resume !== undefined;
+
+  if (operation === "build") {
+    if (hasResume === inputs.length > 0) {
+      throw new Error(
+        hasResume
+          ? "build：--resume 与 --input 不得同时出现（prepare/resume 互斥）"
+          : "build：必须提供至少一个 --input，或改用 --resume 恢复既有 run",
+      );
+    }
+    if (hasResume) return { mode: "resume", operation: "build", runId: resume!, workspaceRoot, json };
+    return { mode: "prepare", operation: "build", inputs, workspaceRoot, json };
+  }
+
+  const target = readFlag(args, "target");
+  const rebuildBookKeys = readFlags(args, "rebuild");
+  assertNoDuplicateValues("update", "rebuild", rebuildBookKeys);
+  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0;
+  if (hasResume && hasPrepareFields) {
+    throw new Error("update：--resume 不得与 --target/--input/--rebuild 同时出现（prepare/resume 互斥）");
+  }
+  if (hasResume) return { mode: "resume", operation: "update", runId: resume!, workspaceRoot, json };
+  if (target === undefined) {
+    throw new Error("update：缺少必需参数 --target，或改用 --resume 恢复既有 run");
+  }
+  return { mode: "prepare", operation: "update", target, inputs, rebuildBookKeys, workspaceRoot, json };
+}
+
+/**
+ * A loose projection of the eventual `WorkflowRun`-shaped stdout contract (product-spec §8.1) —
+ * this CLI layer never imports `workflowRunSchema` itself, since the real coordinators (later
+ * tasks) own producing a schema-valid run response; this type only needs to be renderable.
+ */
+export type WorkflowCliResponse = {
+  readonly runId: string | null;
+  readonly operation: "build" | "update";
+  readonly status: string;
+  readonly nextAction: string | null;
+  readonly requestPath: string | null;
+  readonly [extra: string]: unknown;
+};
+
+/**
+ * `--json` only switches stdout's rendering — never state, artifacts, or exit code (§8.1). JSON
+ * mode is exactly `canonicalJson` (sorted keys, no extra whitespace, non-ASCII left readable) with
+ * no trailing newline of its own — the caller's own `console.log`/`print` supplies exactly one, so
+ * TypeScript and Python golden-match byte for byte on the same logical response.
+ */
+export function renderWorkflowResponse(response: WorkflowCliResponse, json: boolean): string {
+  if (json) return canonicalJson(response);
+  const lines = [`${response.operation}: status=${response.status}`];
+  if (response.runId) lines.push(`runId=${response.runId}`);
+  if (response.nextAction) lines.push(`nextAction=${response.nextAction}`);
+  if (response.requestPath) lines.push(`requestPath=${response.requestPath}`);
+  const blockedReason = response.blockedReason as { readonly message?: string } | undefined;
+  if (blockedReason?.message) lines.push(blockedReason.message);
+  return lines.join("\n");
+}
+
 /**
  * 每个命令允许的 flag 集合（声明式 schema）。`--workspace` 出现在每个命令里是因为真实入口
  * （文件末尾的 isEntrypoint 分支）总是把它原样留在传给 main() 的 argv 里，即使各命令自己的
  * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
  */
-const REPEATED_FLAGS = new Set(["route"]);
-const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run"]);
+const REPEATED_FLAGS = new Set(["route", "input", "rebuild"]);
+const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   staging: ["route", "staging", "allow-fixture", "workspace"],
   publish: ["route", "allow-fixture", "dry-run", "workspace"],
-  build: ["workspace"],
-  update: ["workspace"],
+  build: ["input", "resume", "workspace", "json"],
+  update: ["target", "input", "rebuild", "resume", "workspace", "json"],
 };
 
 /**
@@ -374,10 +479,32 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
   });
 }
 
-async function refuse(command: string): Promise<never> {
-  throw new Error(
-    `${command} 尚未实现（P0-F 才接线）。当前提供 staging（写 staging，不发布）与 publish（原子发布）。`,
-  );
+/**
+ * `build`/`update`'s grammar is locked (this task); the coordinators that actually drive a run
+ * through its states are later tasks. Until then, a well-formed invocation still produces a real,
+ * renderable `WorkflowCliResponse` (never a bare thrown error) so `--json` output already has a
+ * stable, testable shape to golden-match against the Python side — it is just always `blocked`.
+ */
+/**
+ * `receivedInvocation` echoes back exactly what this process parsed from argv (workspaceRoot,
+ * inputs, target, rebuildBookKeys — whichever apply to `mode`) — not required by the state-machine
+ * contract itself, but load-bearing for the Task 14 cross-cwd integration test: it is the only way
+ * to observe, from the adapter's captured stdout, that a workspace-relative `--input` normalized
+ * the exact same way regardless of which directory `uv run --directory parser` was invoked from.
+ */
+function notYetImplementedResponse(invocation: WorkflowInvocation): WorkflowCliResponse {
+  return {
+    runId: invocation.mode === "resume" ? invocation.runId : null,
+    operation: invocation.operation,
+    status: "blocked",
+    nextAction: null,
+    requestPath: null,
+    blockedReason: {
+      code: "not_implemented",
+      message: `${invocation.operation} 尚未实现（P0-F 后续任务接线）。当前提供 staging（写 staging，不发布）与 publish（原子发布）。`,
+    },
+    receivedInvocation: invocation,
+  };
 }
 
 /** `compile publish`：把已解析的 argv 转成结构化选项，再委托给 publication/publish.ts 的编排。 */
@@ -411,13 +538,12 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         await runPublishCommand(rest, deps);
         return 0;
       case "build":
-        assertWellFormedArgs("build", rest);
-        await refuse("build");
-        break;
-      case "update":
-        assertWellFormedArgs("update", rest);
-        await refuse("update");
-        break;
+      case "update": {
+        const invocation = parseWorkflowInvocation(command, rest);
+        const response = notYetImplementedResponse(invocation);
+        console.log(renderWorkflowResponse(response, invocation.json));
+        return 1;
+      }
       default:
         throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, build, update`);
     }

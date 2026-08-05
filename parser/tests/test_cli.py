@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from books_to_kg.cli import NotImplementedInPhase, build_parser, derive_book_key, main
+from books_to_kg.cli import build_parser, derive_book_key, main
 from tests.fixtures.epub_builder import FixtureDoc, NavPoint, build_epub
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -22,13 +22,13 @@ def test_parser_exposes_core_commands():
 
 def test_build_accepts_multiple_inputs_and_globs():
     parser = build_parser()
-    args = parser.parse_args(["build", "a.epub", "b.epub"])
+    args = parser.parse_args(["build", "a.epub", "b.epub", "--workspace", "/abs"])
     assert args.inputs == ["a.epub", "b.epub"]
 
 
 def test_update_accepts_a_route_key():
     parser = build_parser()
-    args = parser.parse_args(["update", "negotiation-strategy--a13f2c"])
+    args = parser.parse_args(["update", "negotiation-strategy--a13f2c", "--workspace", "/abs"])
     assert args.command == "update"
     assert args.target == "negotiation-strategy--a13f2c"
 
@@ -285,10 +285,20 @@ def test_analyze_with_explicit_workspace_resolves_relative_inputs_against_it_not
         assert (out / "books" / "advantage" / "manifest.json").is_file()
 
 
+#: `.resolve()` follows symlinks (e.g. macOS's `/tmp` -> `/private/tmp`) — pre-resolved here so
+#: every assertion comparing against `build_typescript_argv`'s output compares like with like.
+ABS_WORKSPACE = str(Path("/tmp/bkg-cli-grammar-fixture-workspace").resolve())
+
+
 def test_build_and_update_still_raise(tmp_path):
-    for argv in (["build", "x"], ["update", "x"]):
-        with pytest.raises(NotImplementedInPhase):
-            main(argv)
+    # 语法合法但 coordinator 尚未接线：TypeScript 侧对合法调用返回 status=blocked（退出码非零），
+    # 不是 argparse 层面的 NotImplementedInPhase——那只保留给真正未知的顶层命令。
+    # 转译成 TypeScript argv 的完整 grammar 覆盖见 test_workflow_adapter.py。
+    for argv in (
+        ["build", "x", "--workspace", ABS_WORKSPACE],
+        ["update", "x", "--workspace", ABS_WORKSPACE],
+    ):
+        assert main(argv) != 0
 
 
 def _lock_internal_manifest(*, resolver_fp=None, chapter_hint="第1章 占位", quote_hint="占位正文"):
