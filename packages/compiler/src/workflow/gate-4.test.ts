@@ -1,0 +1,1767 @@
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
+import type { BookKeyAssignment, RemovalDecisionSet } from "@bkg/schema";
+import type { RunPublishDeps } from "../publication/publish.js";
+import {
+  bootstrapPublishedCollection,
+  buildRealEpub,
+  declareAddedBookInCandidateCuration,
+  deriveGate4RenameRouteKey,
+  driveUpdateRenameToPublish,
+  driveUpdateRunToPublish,
+  finalizeReadyRun,
+  readReadyToPublishRun,
+  realAnchorResolverFingerprint,
+  removeBookFromCandidateCuration,
+  resolveUpdateRunToReadyToPublish,
+  sha256OfFile,
+  SOURCE_BOOKS_DIR,
+} from "./gate-4-fixtures.js";
+import {
+  computeBookKeyAssignmentHash,
+  computeRemovalDecisionHash,
+  prepareUpdate,
+  resolveGenerationConfirmation,
+  resolveRemovalConfirmation,
+  resolveUpdateBookKeyAssignment,
+  resolveUpdateSkillConflictChoice,
+} from "./update-coordinator.js";
+import {
+  prepareBuild,
+  resolveBookKeyAssignment as resolveBuildBookKeyAssignment,
+  resolveSkillConflictChoice as resolveBuildSkillConflictChoice,
+} from "./build-coordinator.js";
+import { activateHandoffChild } from "./handoff.js";
+
+/**
+ * Gate 4 change matrix & fault-injection E2E — see docs/plans/2026-08-05-p0-f-end-to-end-build-
+ * update-loop.md Task 18. Everything here drives real coordinator/publication code against real
+ * EPUBs and real Parser/lock-internal subprocesses; see gate-4-fixtures.ts and
+ * workflow/fixtures/README.md for the shared real-file-level fixtures and the design rationale.
+ */
+
+let root = "";
+
+afterEach(async () => {
+  if (root) await rm(root, { recursive: true, force: true });
+  root = "";
+});
+
+async function freshWorkspaceRoot(): Promise<string> {
+  root = await mkdtemp(join(tmpdir(), "bkg-gate-4-"));
+  return root;
+}
+
+const noopGate1: RunPublishDeps["assertGate1PassedForPublish"] = async () => {};
+
+function realPublishDeps(workspaceRoot: string): RunPublishDeps {
+  return {
+    workspaceRoot,
+    getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+    assertGate1PassedForPublish: noopGate1,
+    clock: () => "2026-01-01T00:00:00.000Z",
+    runtimeVersions: () => ({ node: "test-node", icu: "test-icu", compiler: "test-compiler" }),
+  };
+}
+
+describe("bootstrapPublishedCollection — real EPUB/analyze/lock/publish smoke test", () => {
+  it(
+    "a single-book Collection reaches a genuine committed publish",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000001";
+      const result = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-smoke-one",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      expect(result.routeKey).toBe(`gate4-smoke-one--${collectionId.slice(0, 6)}`);
+      expect(result.books.map((book) => book.bookKey)).toEqual(["alpha"]);
+
+      const buildReportRaw = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+      const buildReport = JSON.parse(buildReportRaw) as { readonly status: string };
+      expect(buildReport.status).not.toBe("blocked");
+
+      const skillManifest = await stat(
+        join(workspaceRoot, "dist/skills", result.routeKey, "SKILL.md"),
+      );
+      expect(skillManifest.isFile()).toBe(true);
+    },
+    60_000,
+  );
+
+  it(
+    "a four-book Collection (never hard-coded to the 2-book demo shape) also reaches a real publish",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000002";
+      const result = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-smoke-four",
+        bookLabels: ["one", "two", "three", "four"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      expect(result.books.map((book) => book.bookKey)).toEqual(["one", "two", "three", "four"]);
+      for (const bookKey of result.books.map((book) => book.bookKey)) {
+        const manifest = await stat(join(workspaceRoot, "compiled/books", bookKey, "manifest.json"));
+        expect(manifest.isFile()).toBe(true);
+      }
+    },
+    120_000,
+  );
+});
+
+describe("update-coordinator's full chain reaches a real publish", () => {
+  it(
+    "a modified book flows skill-conflict -> awaiting_curation -> ready_to_publish -> real publish",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000003";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-smoke-update",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      // Same relativePath, same chapter identity, different paragraph content -> classifyChanges
+      // buckets this as `modified` (the simplest real change-set entry, no added/removed involved)
+      // while keeping the existing book-map.yaml's chapterHint still resolvable.
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+      const shaBefore = (
+        JSON.parse(await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8")) as {
+          sourceSha256: string;
+        }
+      ).sourceSha256;
+      await buildRealEpub(join(workspaceRoot, alpha.relativePath), "alpha", "alpha-modified");
+      const newSha = await sha256OfFile(join(workspaceRoot, alpha.relativePath));
+      expect(newSha).not.toBe(shaBefore);
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      // update always self-conflicts on its own already-declared Skill destination — see
+      // gate-4-fixtures.ts's driveUpdateRunToPublish doc comment.
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-smoke-update",
+        skillOutputPath: ".agents/skills/gate4-smoke-update",
+        allBookKeys: bootstrap.books.map((book) => book.bookKey),
+        rewrittenBookKeys: ["alpha"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      const buildReportRaw = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+      const buildReport = JSON.parse(buildReportRaw) as { readonly status: string };
+      expect(buildReport.status).not.toBe("blocked");
+
+      // The whole point of finalizeReadyRun (vs. the old runPublicationOverlayUnderLock-only
+      // bridge, which only ever produced dist/): authority's own persistent compiled/books/alpha
+      // must now reflect the new content, atomically with dist/, not just leave it stale.
+      const manifestAfter = JSON.parse(
+        await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8"),
+      ) as { readonly sourceSha256: string };
+      expect(manifestAfter.sourceSha256).toBe(newSha);
+    },
+    60_000,
+  );
+});
+
+const neverCalledParserFingerprint = async (): Promise<string> => {
+  throw new Error("getCurrentParserFingerprint: not consumed by resolveUpdateBookKeyAssignment today, should never be invoked");
+};
+
+describe("change-set classification matrix", () => {
+  it(
+    "an added book is assigned a new_key, gets analyzed for real, and reaches a real publish",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000010";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-added",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      const betaRelativePath = `${SOURCE_BOOKS_DIR}/beta.epub`;
+      await buildRealEpub(join(workspaceRoot, betaRelativePath), "beta");
+      const betaSha = await sha256OfFile(join(workspaceRoot, betaRelativePath));
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        // No inputExpressions override needed: the Collection's own sourceInputs is the whole
+        // SOURCE_BOOKS_DIR directory, which already contains beta.epub.
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_book_keys");
+      if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      expect(prepared.run.pendingBookKeys.map((entry) => entry.relativePath)).toEqual([betaRelativePath]);
+      expect(prepared.run.pendingBookKeys[0]!.sourceSha256).toBe(betaSha);
+
+      const entries: BookKeyAssignment["entries"] = [
+        { relativePath: betaRelativePath, sourceSha256: betaSha, bookKey: "beta", mode: "new_key" },
+      ];
+      const assigned = await resolveUpdateBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(assigned.outcome).toBe("awaiting_skill_conflict_choice");
+
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-added",
+        skillOutputPath: ".agents/skills/gate4-added",
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: ["beta"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        // A newly added bookKey must be declared in the Collection by the Agent during curation —
+        // the coordinator never invents Collection membership on its own (see gate-4-fixtures.ts's
+        // declareAddedBookInCandidateCuration doc comment).
+        onAwaitingCuration: (curationRoot, candidateCompiledRoot) =>
+          declareAddedBookInCandidateCuration(
+            workspaceRoot,
+            curationRoot,
+            candidateCompiledRoot,
+            bootstrap.routeKey,
+            { bookKey: "beta", title: "占位书籍 beta", relativePath: betaRelativePath },
+            () => realAnchorResolverFingerprint(),
+          ),
+      });
+
+      const betaManifestRaw = await readFile(join(workspaceRoot, "compiled/books/beta/manifest.json"), "utf8");
+      const betaManifest = JSON.parse(betaManifestRaw) as { readonly bookKey: string; readonly sourceSha256: string };
+      expect(betaManifest.bookKey).toBe("beta");
+      expect(betaManifest.sourceSha256).toBe(betaSha);
+    },
+    60_000,
+  );
+
+  it(
+    "a byte-identical file rename is classified as renamed, never touches Parser, and skips curation entirely",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000011";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-rename",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const alpha = bootstrap.books[0]!;
+      const oldAbsolutePath = join(workspaceRoot, alpha.relativePath);
+      const newRelativePath = `${SOURCE_BOOKS_DIR}/alpha-renamed.epub`;
+      const newAbsolutePath = join(workspaceRoot, newRelativePath);
+
+      const shaBefore = await sha256OfFile(oldAbsolutePath);
+      const manifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const lockBefore = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+
+      await rename(oldAbsolutePath, newAbsolutePath);
+      expect(await sha256OfFile(newAbsolutePath)).toBe(shaBefore);
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        // No inputExpressions override needed: the rename happened inside SOURCE_BOOKS_DIR, which
+        // is already the Collection's own declared sourceInputs.
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      // A pure rename has an empty affectedBookKeys (change-set.ts's computeAffectedBookKeys never
+      // includes `renamed`) -> update still self-conflicts on its Skill (universal), but generation
+      // confirmation skips awaiting_curation entirely and lands straight at ready_to_publish.
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（1 本书）",
+        skillName: "gate4-rename",
+        skillOutputPath: ".agents/skills/gate4-rename",
+        allBookKeys: ["alpha"],
+        rewrittenBookKeys: [],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      // Parser never ran again and the lock never migrated: both are byte-identical to before.
+      const manifestAfter = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const lockAfter = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      expect(manifestAfter).toBe(manifestBefore);
+      expect(lockAfter).toBe(lockBefore);
+    },
+    60_000,
+  );
+
+  it(
+    "removing a book's only source file, confirmed as remove, drops it from the Collection but preserves its Book Package/curation as an active orphan",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000012";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-removed",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+      const alphaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const alphaLockBefore = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+
+      await rm(join(workspaceRoot, alpha.relativePath));
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+      if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+      expect(prepared.run.pendingRemovals).toEqual([{ relativePath: alpha.relativePath, bookKey: "alpha" }]);
+
+      const entries: RemovalDecisionSet["entries"] = [
+        { relativePath: alpha.relativePath, bookKey: "alpha", decision: "remove" },
+      ];
+      const removalDecision: RemovalDecisionSet = { entries, decisionHash: computeRemovalDecisionHash(entries) };
+      const afterRemoval = await resolveRemovalConfirmation({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        removalDecision,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(afterRemoval.outcome).toBe("awaiting_skill_conflict_choice");
+
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（1 本书）",
+        skillName: "gate4-removed",
+        skillOutputPath: ".agents/skills/gate4-removed",
+        allBookKeys: ["beta"],
+        rewrittenBookKeys: [],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        // Dropping a bookKey from the Collection is real curation work too — the coordinator only
+        // classifies the source as removed, it never edits collection.yaml itself.
+        onAwaitingCuration: (curationRoot) =>
+          removeBookFromCandidateCuration(curationRoot, bootstrap.routeKey, "alpha"),
+      });
+
+      const buildReportRaw = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+      const buildReport = JSON.parse(buildReportRaw) as { readonly status: string };
+      expect(buildReport.status).not.toBe("blocked");
+
+      // Active orphan: alpha's own Book Package and curation are untouched, byte-for-byte, even
+      // though no published Collection references it anymore.
+      const alphaManifestAfter = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const alphaLockAfter = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      expect(alphaManifestAfter).toBe(alphaManifestBefore);
+      expect(alphaLockAfter).toBe(alphaLockBefore);
+
+      const collectionYamlAfter = await readFile(
+        join(workspaceRoot, "curation/collections", bootstrap.routeKey, "collection.yaml"),
+        "utf8",
+      );
+      expect(collectionYamlAfter).not.toContain("alpha");
+    },
+    60_000,
+  );
+
+  it(
+    "keep_previous re-verifies the source is readable again and reclassifies it out of removed, skipping curation entirely",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000013";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-keep-previous",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+      const alphaAbsolutePath = join(workspaceRoot, alpha.relativePath);
+      const manifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const lockBefore = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+
+      // Briefly absent from the scan window (e.g. a transient mount/permissions hiccup), classified
+      // as removed at prepare time -> restored to its exact original bytes (buildRealEpub is
+      // deterministic: fixed zip timestamps, same bookKey/variant) before the decision is resolved.
+      await rm(alphaAbsolutePath);
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+      if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+      expect(prepared.run.pendingRemovals).toEqual([{ relativePath: alpha.relativePath, bookKey: "alpha" }]);
+
+      await buildRealEpub(alphaAbsolutePath, "alpha");
+
+      const entries: RemovalDecisionSet["entries"] = [
+        { relativePath: alpha.relativePath, bookKey: "alpha", decision: "keep_previous" },
+      ];
+      const removalDecision: RemovalDecisionSet = { entries, decisionHash: computeRemovalDecisionHash(entries) };
+      const afterRemoval = await resolveRemovalConfirmation({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        removalDecision,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      // Reclassified back to unchanged before the next outcome is computed -> update still
+      // self-conflicts on its Skill (universal), but nothing is actually affected.
+      expect(afterRemoval.outcome).toBe("awaiting_skill_conflict_choice");
+
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-keep-previous",
+        skillOutputPath: ".agents/skills/gate4-keep-previous",
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: [],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      const manifestAfter = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const lockAfter = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      expect(manifestAfter).toBe(manifestBefore);
+      expect(lockAfter).toBe(lockBefore);
+
+      const collectionYamlAfter = await readFile(
+        join(workspaceRoot, "curation/collections", bootstrap.routeKey, "collection.yaml"),
+        "utf8",
+      );
+      expect(collectionYamlAfter).toContain("alpha");
+    },
+    60_000,
+  );
+
+  it(
+    "an explicit --rebuild on an unchanged source still runs Parser and advances the transaction",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000014";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-rebuild",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+      const shaBefore = await sha256OfFile(join(workspaceRoot, alpha.relativePath));
+
+      // Content is byte-for-byte untouched; only --rebuild forces reclassification.
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        rebuildBookKeys: ["alpha"],
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-rebuild",
+        skillOutputPath: ".agents/skills/gate4-rebuild",
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: ["alpha"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      const buildReportRaw = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+      const buildReport = JSON.parse(buildReportRaw) as { readonly status: string };
+      expect(buildReport.status).not.toBe("blocked");
+
+      // The real analyze subprocess ran again (rebuild-required always analyzes) and reproduced
+      // byte-identical facts, since the source itself never changed.
+      const manifestAfter = JSON.parse(
+        await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8"),
+      ) as { readonly sourceSha256: string };
+      expect(manifestAfter.sourceSha256).toBe(shaBefore);
+    },
+    60_000,
+  );
+
+  it(
+    "a duplicated hash is classified as removed+added, never as a unique rename (ambiguous rename)",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000000015";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-ambiguous-rename",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const alpha = bootstrap.books[0]!;
+      const shaBefore = await sha256OfFile(join(workspaceRoot, alpha.relativePath));
+
+      // Two new files with alpha's exact original bytes (buildRealEpub is deterministic for the
+      // same bookKey/variant) -> the old path's content hash now matches two current locations,
+      // not one, so classifyChanges (change-set.ts) cannot treat this as a unique rename.
+      const dup1 = `${SOURCE_BOOKS_DIR}/alpha-dup1.epub`;
+      const dup2 = `${SOURCE_BOOKS_DIR}/alpha-dup2.epub`;
+      await buildRealEpub(join(workspaceRoot, dup1), "alpha");
+      await buildRealEpub(join(workspaceRoot, dup2), "alpha");
+      expect(await sha256OfFile(join(workspaceRoot, dup1))).toBe(shaBefore);
+      expect(await sha256OfFile(join(workspaceRoot, dup2))).toBe(shaBefore);
+      await rm(join(workspaceRoot, alpha.relativePath));
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      // Ambiguous duplicate-hash resolution takes the removed+added path (change-set.ts's
+      // classifyChanges priority order), never `renamed` -> removal confirmation comes first,
+      // exactly like a genuine deletion, not a silent single-target rename.
+      expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+      if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+      expect(prepared.run.pendingRemovals).toEqual([{ relativePath: alpha.relativePath, bookKey: "alpha" }]);
+    },
+    30_000,
+  );
+});
+
+const neverCalledParserFingerprintForBuild = async (): Promise<string> => {
+  throw new Error("getCurrentParserFingerprint: only consumed for reuse_active identity checks, never for a fresh new_key build");
+};
+
+describe("build-coordinator's owner-less vs owner-exists branch", () => {
+  it(
+    "a fresh build in an owner-less workspace generates a new UUID/route with no Skill conflict",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const relativePath = `${SOURCE_BOOKS_DIR}/fresh.epub`;
+      await buildRealEpub(join(workspaceRoot, relativePath), "fresh");
+
+      const prepared = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [relativePath],
+        proposedSkillName: "gate4-fresh-build",
+      });
+      expect(prepared.run.status).toBe("awaiting_book_keys");
+      // A UUIDv7-shaped id, freshly generated for this build — never reused from anywhere.
+      expect(prepared.run.targetCollectionId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(prepared.run.targetRouteKey).toMatch(/^gate4-fresh-build--[0-9a-f]{6}$/);
+
+      if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const sha = prepared.run.pendingBookKeys[0]!.sourceSha256;
+      const entries: BookKeyAssignment["entries"] = [{ relativePath, sourceSha256: sha, bookKey: "fresh", mode: "new_key" }];
+      const resolved = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      // No prior owner of this Skill name anywhere in the workspace -> straight to confirmation,
+      // never a conflict choice.
+      expect(resolved.outcome).toBe("awaiting_confirmation");
+    },
+    30_000,
+  );
+
+  it(
+    "the same Skill name in a workspace with an existing owner goes into the conflict branch instead",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      // A real, already-published Collection establishes a genuine Skill owner — never faked by
+      // deleting curation/Skill from some other workspace.
+      await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000a0",
+        skillName: "gate4-existing-owner",
+        bookLabels: ["owner-book"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      const relativePath = `${SOURCE_BOOKS_DIR}/second.epub`;
+      await buildRealEpub(join(workspaceRoot, relativePath), "second");
+      const prepared = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [relativePath],
+        // Same proposed Skill name as the already-published Collection above -> a real collision.
+        proposedSkillName: "gate4-existing-owner",
+      });
+      if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const sha = prepared.run.pendingBookKeys[0]!.sourceSha256;
+      const entries: BookKeyAssignment["entries"] = [{ relativePath, sourceSha256: sha, bookKey: "second", mode: "new_key" }];
+      const resolved = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(resolved.outcome).toBe("awaiting_skill_conflict_choice");
+    },
+    30_000,
+  );
+});
+
+describe("active-identity toolchain matrix", () => {
+  it(
+    "reuse_active never touches the Parser at all; reuse_identity_rebuild re-analyzes but keeps the same bookKey",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      // Collection A: the real, original analyze of "shared" — this is the one and only time this
+      // test lets the Parser see real bytes for reuse_active to later prove it never needs again.
+      const collectionA = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000b0",
+        skillName: "gate4-toolchain-a",
+        bookLabels: ["shared"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const sharedManifestRawBefore = await readFile(join(workspaceRoot, "compiled/books/shared/manifest.json"), "utf8");
+      const sharedManifestBefore = JSON.parse(sharedManifestRawBefore) as {
+        readonly sourceSha256: string;
+        readonly parserFingerprint: string;
+      };
+
+      // --- reuse_active: Collection B's own input copy is deleted immediately after prepareBuild's
+      // scan captured its (already-known-to-match) sha256 -> if resolveBookKeyAssignment's
+      // reuse_active path ever tried to re-read a source file, this would throw ENOENT.
+      const reuseActivePath = `${SOURCE_BOOKS_DIR}/shared-copy-b.epub`;
+      await buildRealEpub(join(workspaceRoot, reuseActivePath), "shared");
+      expect(await sha256OfFile(join(workspaceRoot, reuseActivePath))).toBe(sharedManifestBefore.sourceSha256);
+      const preparedB = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [reuseActivePath],
+        proposedSkillName: "gate4-toolchain-b",
+      });
+      if (preparedB.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      await rm(join(workspaceRoot, reuseActivePath));
+
+      const reuseActiveEntries: BookKeyAssignment["entries"] = [
+        {
+          relativePath: reuseActivePath,
+          sourceSha256: sharedManifestBefore.sourceSha256,
+          bookKey: "shared",
+          mode: "reuse_active",
+        },
+      ];
+      const resolvedB = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: preparedB.run.runId,
+        assignment: { entries: reuseActiveEntries, assignmentHash: computeBookKeyAssignmentHash(reuseActiveEntries) },
+        // A fully compatible toolchain: the current fingerprint the coordinator checks against is
+        // exactly what "shared" was already analyzed with.
+        getCurrentParserFingerprint: async () => sharedManifestBefore.parserFingerprint,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(resolvedB.outcome).toBe("awaiting_confirmation");
+      // reuse_active copies straight from authority; the source file being long gone didn't matter.
+      const sharedViaReuseActive = JSON.parse(
+        await readFile(
+          join(workspaceRoot, `.work/collections/${preparedB.run.runId}/compiled/books/shared/manifest.json`),
+          "utf8",
+        ),
+      ) as { readonly sourceSha256: string };
+      expect(sharedViaReuseActive.sourceSha256).toBe(sharedManifestBefore.sourceSha256);
+
+      // --- reuse_identity_rebuild: a real, second analyze of the same content, bookKey preserved.
+      const rebuildPath = `${SOURCE_BOOKS_DIR}/shared-copy-c.epub`;
+      await buildRealEpub(join(workspaceRoot, rebuildPath), "shared");
+      const preparedC = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [rebuildPath],
+        proposedSkillName: "gate4-toolchain-c",
+      });
+      if (preparedC.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const rebuildEntries: BookKeyAssignment["entries"] = [
+        {
+          relativePath: rebuildPath,
+          sourceSha256: sharedManifestBefore.sourceSha256,
+          bookKey: "shared",
+          mode: "reuse_identity_rebuild",
+        },
+      ];
+      const resolvedC = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: preparedC.run.runId,
+        assignment: { entries: rebuildEntries, assignmentHash: computeBookKeyAssignmentHash(rebuildEntries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(resolvedC.outcome).toBe("awaiting_confirmation");
+      // A real analyze ran again (parse-report.json only exists when runAnalyzeForBook actually
+      // spawned the subprocess) and the bookKey is exactly what was requested — never renamed.
+      const parseReportPath = join(
+        workspaceRoot,
+        `.work/collections/${preparedC.run.runId}/compiled/books/shared/parse-report.json`,
+      );
+      const parseReport = JSON.parse(await readFile(parseReportPath, "utf8")) as { readonly bookKey: string };
+      expect(parseReport.bookKey).toBe("shared");
+      const sharedViaRebuild = JSON.parse(
+        await readFile(
+          join(workspaceRoot, `.work/collections/${preparedC.run.runId}/compiled/books/shared/manifest.json`),
+          "utf8",
+        ),
+      ) as { readonly bookKey: string; readonly sourceSha256: string };
+      expect(sharedViaRebuild.bookKey).toBe("shared");
+      expect(sharedViaRebuild.sourceSha256).toBe(sharedManifestBefore.sourceSha256);
+
+      // Never touched: Collection A's own authoritative "shared" is untouched by either B or C —
+      // neither ever reached a real publish (both stopped at awaiting_confirmation), and
+      // finalizeReadyRun is the only thing that ever promotes candidate content into authority.
+      const sharedManifestRawAfter = await readFile(join(workspaceRoot, "compiled/books/shared/manifest.json"), "utf8");
+      expect(sharedManifestRawAfter).toBe(sharedManifestRawBefore);
+      expect(collectionA.books.map((book) => book.bookKey)).toEqual(["shared"]);
+    },
+    30_000,
+  );
+});
+
+describe("shared-reference vs last-reference book removal", () => {
+  it(
+    "removing a shared book from one Collection preserves it for the other Collection still referencing it",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionA = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000c0",
+        skillName: "gate4-shared-a",
+        bookLabels: ["shared", "only-in-a"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const sharedManifestOriginal = await readFile(join(workspaceRoot, "compiled/books/shared/manifest.json"), "utf8");
+      const sharedSha = (JSON.parse(sharedManifestOriginal) as { readonly sourceSha256: string }).sourceSha256;
+
+      const collectionB = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000c1",
+        skillName: "gate4-shared-b",
+        bookLabels: ["only-in-b"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      // Collection B adopts the same "shared" bookKey via reuse_active -> both Collections now
+      // genuinely reference the one Book Package.
+      const sharedCopyForB = `${SOURCE_BOOKS_DIR}/shared-for-b.epub`;
+      await buildRealEpub(join(workspaceRoot, sharedCopyForB), "shared");
+      const preparedB = await prepareUpdate({
+        workspaceRoot,
+        target: collectionB.routeKey,
+        inputExpressions: [`${SOURCE_BOOKS_DIR}/only-in-b.epub`, sharedCopyForB],
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(preparedB.outcome).toBe("awaiting_book_keys");
+      if (preparedB.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const addSharedEntries: BookKeyAssignment["entries"] = [
+        { relativePath: sharedCopyForB, sourceSha256: sharedSha, bookKey: "shared", mode: "reuse_active" },
+      ];
+      const assignedB = await resolveUpdateBookKeyAssignment({
+        workspaceRoot,
+        runId: preparedB.run.runId,
+        assignment: { entries: addSharedEntries, assignmentHash: computeBookKeyAssignmentHash(addSharedEntries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(assignedB.outcome).toBe("awaiting_skill_conflict_choice");
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: preparedB.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-shared-b",
+        skillOutputPath: ".agents/skills/gate4-shared-b",
+        allBookKeys: ["only-in-b", "shared"],
+        rewrittenBookKeys: ["shared"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        onAwaitingCuration: (curationRoot) =>
+          declareAddedBookInCandidateCuration(
+            workspaceRoot,
+            curationRoot,
+            join(workspaceRoot, `.work/collections/${preparedB.run.runId}/compiled`),
+            collectionB.routeKey,
+            { bookKey: "shared", title: "占位书籍 shared", relativePath: sharedCopyForB },
+            () => realAnchorResolverFingerprint(),
+          ),
+      });
+      const dataAfterBAdopts = await readFile(
+        join(workspaceRoot, "dist/data/collections", collectionB.routeKey, "collection.json"),
+        "utf8",
+      );
+      expect(dataAfterBAdopts).toContain("shared");
+
+      // Now remove "shared" from Collection A -> B still references it, so it must survive intact.
+      // Explicit inputExpressions scoped to what actually belongs to A: the shared SOURCE_BOOKS_DIR
+      // directory now also holds Collection B's own only-in-b.epub and shared-for-b.epub, which are
+      // no part of A's own sourceInputs and must not be swept in as spurious "added" entries.
+      const alphaShared = collectionA.books.find((book) => book.bookKey === "shared")!;
+      await rm(join(workspaceRoot, alphaShared.relativePath));
+      const preparedRemoveFromA = await prepareUpdate({
+        workspaceRoot,
+        target: collectionA.routeKey,
+        inputExpressions: [`${SOURCE_BOOKS_DIR}/only-in-a.epub`],
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(preparedRemoveFromA.outcome).toBe("awaiting_removal_confirmation");
+      if (preparedRemoveFromA.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+      const removeEntries: RemovalDecisionSet["entries"] = [
+        { relativePath: alphaShared.relativePath, bookKey: "shared", decision: "remove" },
+      ];
+      const afterRemovalFromA = await resolveRemovalConfirmation({
+        workspaceRoot,
+        runId: preparedRemoveFromA.run.runId,
+        removalDecision: { entries: removeEntries, decisionHash: computeRemovalDecisionHash(removeEntries) },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(afterRemovalFromA.outcome).toBe("awaiting_skill_conflict_choice");
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: preparedRemoveFromA.run.runId,
+        collectionName: "占位 Collection（1 本书）",
+        skillName: "gate4-shared-a",
+        skillOutputPath: ".agents/skills/gate4-shared-a",
+        allBookKeys: ["only-in-a"],
+        rewrittenBookKeys: [],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        onAwaitingCuration: (curationRoot) =>
+          removeBookFromCandidateCuration(curationRoot, collectionA.routeKey, "shared"),
+      });
+
+      // "shared" is fully intact -> Book Package, curation, and (since B still references it) its
+      // presence in B's own published dist/ data.
+      const sharedManifestAfterAllOf = await readFile(join(workspaceRoot, "compiled/books/shared/manifest.json"), "utf8");
+      expect(sharedManifestAfterAllOf).toBe(sharedManifestOriginal);
+      const sharedLockAfter = await stat(join(workspaceRoot, "curation/books/shared/anchors.lock.json"));
+      expect(sharedLockAfter.isFile()).toBe(true);
+      const bDataAfterARemoval = await readFile(
+        join(workspaceRoot, "dist/data/collections", collectionB.routeKey, "collection.json"),
+        "utf8",
+      );
+      expect(bDataAfterARemoval).toContain("shared");
+      const aCollectionYamlAfterRemoval = parseYaml(
+        await readFile(join(workspaceRoot, "curation/collections", collectionA.routeKey, "collection.yaml"), "utf8"),
+      ) as { readonly bookKeys: readonly string[] };
+      expect(aCollectionYamlAfterRemoval.bookKeys).toEqual(["only-in-a"]);
+    },
+    60_000,
+  );
+});
+
+describe("Skill conflict choice matrix (Update/Fold-in, Overwrite, Rename) and ownership", () => {
+  it(
+    "same-owner Overwrite succeeds (update's universal self-conflict, choosing overwrite instead of update_fold_in)",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000d0",
+        skillName: "gate4-overwrite-same",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      await buildRealEpub(join(workspaceRoot, bootstrap.books[0]!.relativePath), "alpha", "alpha-overwrite-same");
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+      const resolved = await resolveUpdateSkillConflictChoice({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        choice: { kind: "overwrite", renamedSkillName: null },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(resolved.outcome).toBe("awaiting_confirmation");
+    },
+    30_000,
+  );
+
+  it(
+    "unowned-legacy Overwrite succeeds (a real directory sits at the Skill path but no Collection claims it)",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      // A pre-existing directory at the exact resolved Skill destination, with no collection.yaml
+      // anywhere declaring it -> assessSkillConflict (skill-conflict.ts) classifies this as
+      // unowned_legacy, not cross_owner: it checks the owner index first (empty, no Collections
+      // exist yet in this fresh workspace), then falls back to a plain path-exists check.
+      await mkdir(join(workspaceRoot, ".agents/skills/gate4-legacy/"), { recursive: true });
+      await writeFile(join(workspaceRoot, ".agents/skills/gate4-legacy/SKILL.md"), "# legacy\n", "utf8");
+
+      const relativePath = `${SOURCE_BOOKS_DIR}/legacy-book.epub`;
+      await buildRealEpub(join(workspaceRoot, relativePath), "legacy-book");
+      const prepared = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [relativePath],
+        proposedSkillName: "gate4-legacy",
+      });
+      if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const sha = prepared.run.pendingBookKeys[0]!.sourceSha256;
+      const entries: BookKeyAssignment["entries"] = [
+        { relativePath, sourceSha256: sha, bookKey: "legacy-book", mode: "new_key" },
+      ];
+      const assigned = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(assigned.outcome).toBe("awaiting_skill_conflict_choice");
+      if (assigned.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+      expect(assigned.run.skillConflictRequest.conflictKind).toBe("unowned_legacy");
+
+      const resolved = await resolveBuildSkillConflictChoice({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        choice: { kind: "overwrite", renamedSkillName: null },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(resolved.outcome).toBe("awaiting_confirmation");
+    },
+    30_000,
+  );
+
+  it(
+    "cross-Collection Overwrite is rejected outright; Rename is accepted instead",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000d1",
+        skillName: "gate4-cross-owner",
+        bookLabels: ["owner-book"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      const relativePath = `${SOURCE_BOOKS_DIR}/challenger.epub`;
+      await buildRealEpub(join(workspaceRoot, relativePath), "challenger");
+      const prepared = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [relativePath],
+        // Same proposed Skill name as the already-published Collection above -> cross_owner.
+        proposedSkillName: "gate4-cross-owner",
+      });
+      if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const sha = prepared.run.pendingBookKeys[0]!.sourceSha256;
+      const entries: BookKeyAssignment["entries"] = [
+        { relativePath, sourceSha256: sha, bookKey: "challenger", mode: "new_key" },
+      ];
+      const assigned = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      if (assigned.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+      expect(assigned.run.skillConflictRequest.conflictKind).toBe("cross_owner");
+
+      // "cross_owner" never allows "overwrite" at all (skill-conflict.ts's allowedSkillConflictChoices)
+      // — a different Collection's own Skill can never be silently overwritten from the outside.
+      await expect(
+        resolveBuildSkillConflictChoice({
+          workspaceRoot,
+          runId: prepared.run.runId,
+          choice: { kind: "overwrite", renamedSkillName: null },
+          getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+        }),
+      ).rejects.toThrow(/cross_owner/);
+
+      const renamed = await resolveBuildSkillConflictChoice({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        choice: { kind: "rename", renamedSkillName: "gate4-cross-owner-renamed" },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(renamed.outcome).toBe("awaiting_confirmation");
+    },
+    30_000,
+  );
+});
+
+describe("Rename an existing, already-published Collection", () => {
+  it(
+    "retains the Collection's UUID, moves route/dist/Skill to the new name, and tombstones the old route/Skill only after commit",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000002000";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-rename-existing",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const oldRouteKey = bootstrap.routeKey;
+      const oldSkillDir = join(workspaceRoot, ".agents/skills/gate4-rename-existing");
+      const alphaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const alphaLockBefore = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+
+      // Nothing about the source itself changes — a Rename is exercised in complete isolation from
+      // any added/modified/removed/renamed source, proving the mechanism works on its own (and,
+      // incidentally, this is also this suite's only fully "unchanged" change-set scenario: prepare
+      // still universally self-conflicts on update's own Skill even when literally nothing else
+      // changed — see change-set classification matrix's "keep_previous" test for the same fact
+      // observed mid-run instead of from a clean prepare).
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: oldRouteKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      const { newRouteKey, result } = await driveUpdateRenameToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        oldRouteKey,
+        collectionId,
+        collectionName: "占位 Collection（1 本书，已改名）",
+        newSkillName: "gate4-rename-existing-v2",
+        newSkillOutputPath: ".agents/skills/gate4-rename-existing-v2",
+        allBookKeys: ["alpha"],
+        rewrittenBookKeys: [],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+      expect(result.outcome).toBe("published");
+      expect(newRouteKey).toBe(deriveGate4RenameRouteKey("gate4-rename-existing-v2", collectionId));
+      expect(newRouteKey).not.toBe(oldRouteKey);
+
+      // The UUID survives the Rename — only the human-facing slug/route/Skill name changed.
+      const newCollectionYaml = parseYaml(
+        await readFile(join(workspaceRoot, "curation/collections", newRouteKey, "collection.yaml"), "utf8"),
+      ) as { readonly id: string; readonly skill_name: string; readonly slug: string };
+      expect(newCollectionYaml.id).toBe(collectionId);
+      expect(newCollectionYaml.skill_name).toBe("gate4-rename-existing-v2");
+      expect(newCollectionYaml.slug).toBe("gate4-rename-existing-v2");
+
+      // The old route's authoritative curation and Skill directory are gone — tombstoned in the
+      // very same transaction that promoted the new ones, never a separate `rm`.
+      await expect(stat(join(workspaceRoot, "curation/collections", oldRouteKey))).rejects.toThrow();
+      await expect(stat(oldSkillDir)).rejects.toThrow();
+
+      // The new Skill directory and dist route are genuinely present and published.
+      const newSkillManifest = await stat(
+        join(workspaceRoot, ".agents/skills/gate4-rename-existing-v2/SKILL.md"),
+      );
+      expect(newSkillManifest.isFile()).toBe(true);
+      const newDistCollection = await stat(
+        join(workspaceRoot, "dist/data/collections", newRouteKey, "collection.json"),
+      );
+      expect(newDistCollection.isFile()).toBe(true);
+      await expect(stat(join(workspaceRoot, "dist/data/collections", oldRouteKey))).rejects.toThrow();
+
+      // Book Package/curation for the one untouched book are byte-for-byte unaffected by the Rename.
+      const alphaManifestAfter = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const alphaLockAfter = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      expect(alphaManifestAfter).toBe(alphaManifestBefore);
+      expect(alphaLockAfter).toBe(alphaLockBefore);
+    },
+    30_000,
+  );
+});
+
+describe("fault injection: Web build, artifact scan, candidate seal, target promote, cleanup", () => {
+  it(
+    "a crash mid candidate assembly (Web build) or mid artifact scan leaves authority and dist byte-for-byte untouched; the next resume republishes cleanly",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000003000";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-fault-webbuild",
+        bookLabels: ["alpha", "beta", "gamma"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const shaBefore = await sha256OfFile(join(workspaceRoot, bootstrap.books[0]!.relativePath));
+      await buildRealEpub(join(workspaceRoot, bootstrap.books[0]!.relativePath), "alpha", "alpha-fault-webbuild");
+      const newSha = await sha256OfFile(join(workspaceRoot, bootstrap.books[0]!.relativePath));
+      expect(newSha).not.toBe(shaBefore);
+
+      const alphaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const betaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/beta/manifest.json"), "utf8");
+      const gammaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/gamma/manifest.json"), "utf8");
+      const buildReportBefore = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      const readyRun = await resolveUpdateRunToReadyToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（3 本书，Web build 故障注入）",
+        skillName: "gate4-fault-webbuild",
+        skillOutputPath: ".agents/skills/gate4-fault-webbuild",
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      const finalizeOnce = (onStep: (label: string) => void) =>
+        finalizeReadyRun({
+          workspaceRoot,
+          run: readyRun,
+          allBookKeys: ["alpha", "beta", "gamma"],
+          rewrittenBookKeys: ["alpha"],
+          sourceInputs: [SOURCE_BOOKS_DIR],
+          deps: realPublishDeps(workspaceRoot),
+          onStep,
+        });
+
+      // First fault: the fixture's own stand-in for "the process died right after candidate
+      // content was assembled, before the Web build's own asset inventory was even scanned" — the
+      // transaction has barely begun (still `beginPublicationTransaction`'s own private candidate
+      // dir, never sealed, never promoted) so authority must be provably untouched.
+      await expect(finalizeOnce((label) => {
+        if (label === "candidate-content-assembled") throw new Error("injected: crash mid Web build");
+      })).rejects.toThrow("injected: crash mid Web build");
+      expect((await readReadyToPublishRun(workspaceRoot, prepared.run.runId)).status).toBe("ready_to_publish");
+      expect(await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8")).toBe(alphaManifestBefore);
+      expect(await readFile(join(workspaceRoot, "compiled/books/beta/manifest.json"), "utf8")).toBe(betaManifestBefore);
+      expect(await readFile(join(workspaceRoot, "compiled/books/gamma/manifest.json"), "utf8")).toBe(gammaManifestBefore);
+      expect(await readFile(join(workspaceRoot, "build-report.json"), "utf8")).toBe(buildReportBefore);
+
+      // Second fault: crash right after the Web build's asset inventory was scanned — still
+      // strictly before any transaction machinery (backup/promote/commit) has run at all.
+      await expect(finalizeOnce((label) => {
+        if (label === "web-assets-scanned") throw new Error("injected: crash mid artifact scan");
+      })).rejects.toThrow("injected: crash mid artifact scan");
+      expect(await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8")).toBe(alphaManifestBefore);
+      expect(await readFile(join(workspaceRoot, "build-report.json"), "utf8")).toBe(buildReportBefore);
+
+      // Resume: the very next attempt against the same run (recoverPublication first discards
+      // both never-activated candidates from the two faults above) republishes cleanly.
+      const finalResult = await finalizeOnce(() => {});
+      expect(finalResult.outcome).toBe("published");
+      const alphaManifestAfter = JSON.parse(
+        await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8"),
+      ) as { readonly sourceSha256: string };
+      expect(alphaManifestAfter.sourceSha256).toBe(newSha);
+      expect(await readFile(join(workspaceRoot, "compiled/books/beta/manifest.json"), "utf8")).toBe(betaManifestBefore);
+      expect(await readFile(join(workspaceRoot, "compiled/books/gamma/manifest.json"), "utf8")).toBe(gammaManifestBefore);
+    },
+    60_000,
+  );
+
+  it(
+    "a crash right after candidate seal leaves authority byte-for-byte untouched; the next resume republishes the exact same candidate",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000003001";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-fault-seal",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      await buildRealEpub(join(workspaceRoot, bootstrap.books[0]!.relativePath), "alpha", "alpha-fault-seal");
+      const newSha = await sha256OfFile(join(workspaceRoot, bootstrap.books[0]!.relativePath));
+
+      const alphaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const distBefore = await readFile(
+        join(workspaceRoot, "dist/data/collections", bootstrap.routeKey, "collection.json"),
+        "utf8",
+      );
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+      const readyRun = await resolveUpdateRunToReadyToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书，seal 故障注入）",
+        skillName: "gate4-fault-seal",
+        skillOutputPath: ".agents/skills/gate4-fault-seal",
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      // "sealed" fires after the precommit intent is already durably persisted to the run-store,
+      // but strictly before any backup/promote of a single real transaction target has happened —
+      // authority must still be exactly the previous, already-published version.
+      await expect(
+        finalizeReadyRun({
+          workspaceRoot,
+          run: readyRun,
+          allBookKeys: ["alpha", "beta"],
+          rewrittenBookKeys: ["alpha"],
+          sourceInputs: [SOURCE_BOOKS_DIR],
+          deps: realPublishDeps(workspaceRoot),
+          onStep: (label) => {
+            if (label === "sealed") throw new Error("injected: crash right after candidate seal");
+          },
+        }),
+      ).rejects.toThrow("injected: crash right after candidate seal");
+
+      const midRun = await readReadyToPublishRun(workspaceRoot, prepared.run.runId);
+      expect(midRun.precommitIntent).not.toBeNull();
+      expect(await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8")).toBe(alphaManifestBefore);
+      expect(
+        await readFile(join(workspaceRoot, "dist/data/collections", bootstrap.routeKey, "collection.json"), "utf8"),
+      ).toBe(distBefore);
+
+      const finalResult = await finalizeReadyRun({
+        workspaceRoot,
+        run: midRun,
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: ["alpha"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+      expect(finalResult.outcome === "published" || finalResult.outcome === "already_committed").toBe(true);
+      const alphaManifestAfter = JSON.parse(
+        await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8"),
+      ) as { readonly sourceSha256: string };
+      expect(alphaManifestAfter.sourceSha256).toBe(newSha);
+    },
+    60_000,
+  );
+
+  it(
+    "a crash mid target-promote (some targets already promoted, none committed) rolls every target back to its previous version on recovery; the next resume republishes all of them together",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000003002";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-fault-promote",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      await buildRealEpub(join(workspaceRoot, bootstrap.books[0]!.relativePath), "alpha", "alpha-fault-promote");
+      const newSha = await sha256OfFile(join(workspaceRoot, bootstrap.books[0]!.relativePath));
+
+      const alphaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const alphaLockBefore = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      const distBefore = await readFile(
+        join(workspaceRoot, "dist/data/collections", bootstrap.routeKey, "collection.json"),
+        "utf8",
+      );
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+      const readyRun = await resolveUpdateRunToReadyToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书，target promote 故障注入）",
+        skillName: "gate4-fault-promote",
+        skillOutputPath: ".agents/skills/gate4-fault-promote",
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      // `computeWorkflowTransactionTargets` always orders `dist`/`local-sources` first, then each
+      // rewritten bookKey's `compiled-book`/`book-curation`, then each Collection's own
+      // `collection-curation`/`source-manifest`/`skill` — by the time `collection-curation` starts
+      // promoting, `dist`, `local-sources`, `compiled-book:alpha`, and `book-curation:alpha` have
+      // already advanced to `promoted` in this attempt, none of it committed yet.
+      await expect(
+        finalizeReadyRun({
+          workspaceRoot,
+          run: readyRun,
+          allBookKeys: ["alpha", "beta"],
+          rewrittenBookKeys: ["alpha"],
+          sourceInputs: [SOURCE_BOOKS_DIR],
+          deps: realPublishDeps(workspaceRoot),
+          onStep: (label) => {
+            if (label === `target:collection-curation:${bootstrap.routeKey}:promote_rename`) {
+              throw new Error("injected: crash mid target promote");
+            }
+          },
+        }),
+      ).rejects.toThrow("injected: crash mid target promote");
+
+      // `commitPublicationTransactionSafely` self-heals inline before ever rethrowing: since
+      // `ACTIVE.json` is already durable but `COMMITTED` never became durable, its own catch block
+      // already called `recoverPublication` (rolling every promoted target back) *before* the
+      // rejection above ever resolved — never a separately-observable "still broken" moment.
+      // `compiled/books/alpha`, `curation/books/alpha`, and `dist` are all back to their exact
+      // previous bytes, even though `compiled-book:alpha`/`book-curation:alpha`/`dist` had all
+      // individually reached `promoted` in this very attempt.
+      expect(await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8")).toBe(alphaManifestBefore);
+      expect(await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8")).toBe(alphaLockBefore);
+      expect(
+        await readFile(join(workspaceRoot, "dist/data/collections", bootstrap.routeKey, "collection.json"), "utf8"),
+      ).toBe(distBefore);
+      expect((await readReadyToPublishRun(workspaceRoot, prepared.run.runId)).status).toBe("ready_to_publish");
+
+      const finalResult = await finalizeReadyRun({
+        workspaceRoot,
+        run: await readReadyToPublishRun(workspaceRoot, prepared.run.runId),
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: ["alpha"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+      expect(finalResult.outcome).toBe("published");
+      const alphaManifestAfter = JSON.parse(
+        await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8"),
+      ) as { readonly sourceSha256: string };
+      expect(alphaManifestAfter.sourceSha256).toBe(newSha);
+    },
+    60_000,
+  );
+
+  it(
+    "a fault mid cleanup, strictly after commit already succeeded, self-heals inline within the same call — the new version is already live and no separate resume is ever needed",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000003003";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-fault-cleanup",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      await buildRealEpub(join(workspaceRoot, bootstrap.books[0]!.relativePath), "alpha", "alpha-fault-cleanup");
+      const newSha = await sha256OfFile(join(workspaceRoot, bootstrap.books[0]!.relativePath));
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+      const readyRun = await resolveUpdateRunToReadyToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书，cleanup 故障注入）",
+        skillName: "gate4-fault-cleanup",
+        skillOutputPath: ".agents/skills/gate4-fault-cleanup",
+        deps: realPublishDeps(workspaceRoot),
+      });
+
+      // "cleanup_intent" fires strictly after the active pointer and COMMITTED marker are already
+      // durable (see transaction.ts's commit sequence) — `commitPublicationTransactionSafely`'s own
+      // catch block sees `committedWasDurable`, re-runs `recoverPublication` right there to finish
+      // the very cleanup this fault interrupted, and then swallows the fault entirely instead of
+      // rethrowing it: a fault this late is provably harmless (the new content was already durably
+      // promoted), so it never needs a second, separate resume call the way an earlier-stage fault
+      // (candidate seal, target promote) does above.
+      const result = await finalizeReadyRun({
+        workspaceRoot,
+        run: readyRun,
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: ["alpha"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        onStep: (label) => {
+          if (label === "cleanup_intent") throw new Error("injected: fault mid cleanup");
+        },
+      });
+      expect(result.outcome).toBe("published");
+
+      const alphaManifestAfter = JSON.parse(
+        await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8"),
+      ) as { readonly sourceSha256: string };
+      expect(alphaManifestAfter.sourceSha256).toBe(newSha);
+      // Cleanup genuinely finished despite the fault: no leftover active transaction.
+      await expect(stat(join(workspaceRoot, ".work/releases/ACTIVE.json"))).rejects.toThrow();
+    },
+    60_000,
+  );
+});
+
+describe("anchor migration isolation matrix", () => {
+  it(
+    "breaking a confirmed anchor classifies the migration as isolated (changed/ambiguous/missing), never silently as unchanged",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000e0",
+        skillName: "gate4-isolate-status",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const alpha = bootstrap.books[0]!;
+      const lockBefore = JSON.parse(await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8")) as {
+        readonly "some-source": { readonly migration: { readonly status: string } };
+      };
+      expect(lockBefore["some-source"].migration.status).toBe("unchanged");
+
+      // A genuinely different variant that also rewrites the one confirmed anchor
+      // (bookMapYaml's rangeHint: "p001-p001") -> the resolver can find no unchanged/exact match.
+      await buildRealEpub(join(workspaceRoot, alpha.relativePath), "alpha", "alpha-totally-different", {
+        breakConfirmedAnchor: true,
+      });
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      // processConditionalAnalyze (update-coordinator.ts) already migrated a fresh candidate lock
+      // for "alpha" (a modified bookKey) during prepareUpdate itself, before this stage was even
+      // reached — real anchor migration classified it as isolated, never silently as unchanged.
+      const candidateLock = JSON.parse(
+        await readFile(
+          join(workspaceRoot, `.work/collections/${prepared.run.runId}/curation/books/alpha/anchors.lock.json`),
+          "utf8",
+        ),
+      ) as { readonly "some-source": { readonly migration: { readonly status: string } } };
+      expect(["changed", "ambiguous", "missing"]).toContain(candidateLock["some-source"].migration.status);
+    },
+    60_000,
+  );
+
+  it(
+    "breaking the one confirmed anchor a Collection's sole cross-book connection depends on blocks the publish and preserves the previous authoritative version byte-for-byte",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000e1",
+        skillName: "gate4-isolate-blocked",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+
+      const buildReportBefore = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+      const alphaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const alphaLockBefore = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      const collectionYamlBefore = await readFile(
+        join(workspaceRoot, "curation/collections", bootstrap.routeKey, "collection.yaml"),
+        "utf8",
+      );
+
+      // Breaks the exact anchor the alpha<->beta connection's own evidence depends on -> isolating
+      // it eliminates the Collection's *only* cross-book edge (release-gate.ts's
+      // cross_book_edges_eliminated), a blocking reason, never merely a degraded/optional one.
+      await buildRealEpub(join(workspaceRoot, alpha.relativePath), "alpha", "alpha-totally-different", {
+        breakConfirmedAnchor: true,
+      });
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      const result = await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-isolate-blocked",
+        skillOutputPath: ".agents/skills/gate4-isolate-blocked",
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: ["alpha"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+      expect(result.outcome).toBe("blocked");
+
+      // Every authority partition this attempt touched stays byte-for-byte at its previous version
+      // — the whole point of the transaction never committing past sealing on a blocked candidate.
+      const buildReportAfter = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+      const alphaManifestAfter = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
+      const alphaLockAfter = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      const collectionYamlAfter = await readFile(
+        join(workspaceRoot, "curation/collections", bootstrap.routeKey, "collection.yaml"),
+        "utf8",
+      );
+      expect(buildReportAfter).toBe(buildReportBefore);
+      expect(alphaManifestAfter).toBe(alphaManifestBefore);
+      expect(alphaLockAfter).toBe(alphaLockBefore);
+      expect(collectionYamlAfter).toBe(collectionYamlBefore);
+    },
+    60_000,
+  );
+});
+
+describe("combined added+removed+modified+Skill-conflict E2E", () => {
+  it(
+    "enforces the unique sequential stop order removal -> book-keys -> Skill-choice -> generation-confirmation -> curation, rejecting any decision submitted early",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000f0",
+        skillName: "gate4-combined",
+        // "gamma" stays completely untouched throughout -> proves the combined run doesn't
+        // needlessly disturb bookKeys the change-set never actually classified.
+        bookLabels: ["alpha", "beta", "gamma"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const gammaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/gamma/manifest.json"), "utf8");
+
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+      await buildRealEpub(join(workspaceRoot, alpha.relativePath), "alpha", "alpha-combined-modified");
+      const beta = bootstrap.books.find((book) => book.bookKey === "beta")!;
+      await rm(join(workspaceRoot, beta.relativePath));
+      const deltaRelativePath = `${SOURCE_BOOKS_DIR}/delta.epub`;
+      await buildRealEpub(join(workspaceRoot, deltaRelativePath), "delta");
+      const deltaSha = await sha256OfFile(join(workspaceRoot, deltaRelativePath));
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      // removed always comes first, even with added/modified also pending.
+      expect(prepared.outcome).toBe("awaiting_removal_confirmation");
+      if (prepared.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+      const runId = prepared.run.runId;
+
+      // Submitting a book-key assignment before the pending removal is resolved must be rejected —
+      // the run is still awaiting_removal_confirmation, not awaiting_book_keys.
+      const prematureBookKeyEntries: BookKeyAssignment["entries"] = [
+        { relativePath: deltaRelativePath, sourceSha256: deltaSha, bookKey: "delta", mode: "new_key" },
+      ];
+      await expect(
+        resolveUpdateBookKeyAssignment({
+          workspaceRoot,
+          runId,
+          assignment: { entries: prematureBookKeyEntries, assignmentHash: computeBookKeyAssignmentHash(prematureBookKeyEntries) },
+          getCurrentParserFingerprint: neverCalledParserFingerprint,
+          getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+        }),
+      ).rejects.toThrow(/awaiting_book_keys/);
+
+      const removeEntries: RemovalDecisionSet["entries"] = [{ relativePath: beta.relativePath, bookKey: "beta", decision: "remove" }];
+      const afterRemoval = await resolveRemovalConfirmation({
+        workspaceRoot,
+        runId,
+        removalDecision: { entries: removeEntries, decisionHash: computeRemovalDecisionHash(removeEntries) },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(afterRemoval.outcome).toBe("awaiting_book_keys");
+
+      // Submitting a Skill-conflict choice before book-key assignment is resolved must be rejected.
+      await expect(
+        resolveUpdateSkillConflictChoice({
+          workspaceRoot,
+          runId,
+          choice: { kind: "update_fold_in", renamedSkillName: null },
+          getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+        }),
+      ).rejects.toThrow(/awaiting_skill_conflict_choice/);
+
+      const assigned = await resolveUpdateBookKeyAssignment({
+        workspaceRoot,
+        runId,
+        assignment: { entries: prematureBookKeyEntries, assignmentHash: computeBookKeyAssignmentHash(prematureBookKeyEntries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(assigned.outcome).toBe("awaiting_skill_conflict_choice");
+
+      // Submitting a generation confirmation before the Skill conflict is resolved must be rejected.
+      await expect(
+        resolveGenerationConfirmation({
+          workspaceRoot,
+          runId,
+          generationDecision: {
+            bookKeys: ["alpha"],
+            collectionName: "x",
+            skillName: "gate4-combined",
+            skillOutputPath: ".agents/skills/gate4-combined",
+            purpose: "synthesis",
+            depth: "study",
+            executionMode: "local",
+            provider: null,
+            remoteContentConsent: null,
+            requestHash: `sha256:${"0".repeat(64)}`,
+          },
+        }),
+      ).rejects.toThrow(/awaiting_confirmation/);
+
+      // The rest of the tail (Skill-choice -> confirmation -> curation -> ready_to_publish -> real
+      // publish) is exactly driveUpdateRunToPublish's own job, already proven stage-by-stage above.
+      const finalResult = await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId,
+        collectionName: "占位 Collection（3 本书）",
+        skillName: "gate4-combined",
+        skillOutputPath: ".agents/skills/gate4-combined",
+        allBookKeys: ["alpha", "gamma", "delta"],
+        rewrittenBookKeys: ["alpha", "delta"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        onAwaitingCuration: async (curationRoot, candidateCompiledRoot) => {
+          // Sequential, not Promise.all: both helpers read-modify-write the same collection.yaml
+          // (bookKeys), and running them concurrently would race — whichever writes last would
+          // silently discard the other's change.
+          await declareAddedBookInCandidateCuration(
+            workspaceRoot,
+            curationRoot,
+            candidateCompiledRoot,
+            bootstrap.routeKey,
+            { bookKey: "delta", title: "占位书籍 delta", relativePath: deltaRelativePath },
+            () => realAnchorResolverFingerprint(),
+          );
+          await removeBookFromCandidateCuration(curationRoot, bootstrap.routeKey, "beta");
+        },
+      });
+      expect(finalResult.outcome).toBe("published");
+
+      const collectionYamlAfter = parseYaml(
+        await readFile(join(workspaceRoot, "curation/collections", bootstrap.routeKey, "collection.yaml"), "utf8"),
+      ) as { readonly bookKeys: readonly string[] };
+      expect([...collectionYamlAfter.bookKeys].sort()).toEqual(["alpha", "delta", "gamma"]);
+
+      // "gamma" was never classified as added/removed/modified/rebuild-required by this run's own
+      // change-set -> its authoritative Book Package must stay byte-for-byte exactly as it was.
+      const gammaManifestAfter = await readFile(join(workspaceRoot, "compiled/books/gamma/manifest.json"), "utf8");
+      expect(gammaManifestAfter).toBe(gammaManifestBefore);
+    },
+    60_000,
+  );
+});
+
+describe("build->owner-update handoff", () => {
+  it(
+    "a build choosing Update/Fold-in on an owned Skill hands off to a unique child update run that reaches a real publish",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const owner = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-000000001000",
+        skillName: "gate4-handoff-owner",
+        bookLabels: ["existing"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      const newBookPath = `${SOURCE_BOOKS_DIR}/joining.epub`;
+      await buildRealEpub(join(workspaceRoot, newBookPath), "joining");
+      const preparedBuild = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [newBookPath],
+        // Same proposed Skill name as the already-published owner -> cross_owner conflict.
+        proposedSkillName: "gate4-handoff-owner",
+      });
+      if (preparedBuild.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const parentRunId = preparedBuild.run.runId;
+      const sha = preparedBuild.run.pendingBookKeys[0]!.sourceSha256;
+      const entries: BookKeyAssignment["entries"] = [
+        { relativePath: newBookPath, sourceSha256: sha, bookKey: "joining", mode: "new_key" },
+      ];
+      const assigned = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: parentRunId,
+        assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      if (assigned.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+      expect(assigned.run.skillConflictRequest.conflictKind).toBe("cross_owner");
+
+      const handoffResolution = await resolveBuildSkillConflictChoice({
+        workspaceRoot,
+        runId: parentRunId,
+        choice: { kind: "update_fold_in", renamedSkillName: null },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(handoffResolution.outcome).toBe("handed_off");
+      if (handoffResolution.outcome !== "handed_off") throw new Error("unreachable");
+
+      // Parent is terminal; child is a genuinely different, unique run with no inherited hash or
+      // candidate root pointing back at the parent's own .work/collections/<parentRunId>/.
+      expect(handoffResolution.parentRun.status).toBe("handed_off");
+      expect(handoffResolution.parentRun.nextAction).toBeNull();
+      const childRun = handoffResolution.childRun;
+      expect(childRun.status).toBe("awaiting_handoff_activation");
+      expect(childRun.operation).toBe("update");
+      expect(childRun.runId).not.toBe(parentRunId);
+      expect(childRun.candidateRoot).toBe(`.work/collections/${childRun.runId}/compiled`);
+      expect(childRun.targetCollectionId).toBe(owner.collectionId);
+      expect(childRun.targetRouteKey).toBe(owner.routeKey);
+
+      const activated = await activateHandoffChild({ workspaceRoot, childRunId: childRun.runId });
+      expect(activated.outcome).toBe("activated");
+      if (activated.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      expect(activated.run.pendingBookKeys.map((entry) => entry.relativePath)).toEqual([newBookPath]);
+
+      const childEntries: BookKeyAssignment["entries"] = [
+        { relativePath: newBookPath, sourceSha256: sha, bookKey: "joining", mode: "new_key" },
+      ];
+      const childAssigned = await resolveUpdateBookKeyAssignment({
+        workspaceRoot,
+        runId: childRun.runId,
+        assignment: { entries: childEntries, assignmentHash: computeBookKeyAssignmentHash(childEntries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(childAssigned.outcome).toBe("awaiting_skill_conflict_choice");
+
+      const finalResult = await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: childRun.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-handoff-owner",
+        skillOutputPath: ".agents/skills/gate4-handoff-owner",
+        allBookKeys: ["existing", "joining"],
+        rewrittenBookKeys: ["joining"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        onAwaitingCuration: (curationRoot, candidateCompiledRoot) =>
+          declareAddedBookInCandidateCuration(
+            workspaceRoot,
+            curationRoot,
+            candidateCompiledRoot,
+            owner.routeKey,
+            { bookKey: "joining", title: "占位书籍 joining", relativePath: newBookPath },
+            () => realAnchorResolverFingerprint(),
+          ),
+      });
+      // Publishes at most once: a single real commit for the whole handoff, driven entirely by the
+      // child — the parent run itself never touches the publication transaction at all.
+      expect(finalResult.outcome).toBe("published");
+
+      const collectionYamlAfter = parseYaml(
+        await readFile(join(workspaceRoot, "curation/collections", owner.routeKey, "collection.yaml"), "utf8"),
+      ) as { readonly bookKeys: readonly string[] };
+      expect([...collectionYamlAfter.bookKeys].sort()).toEqual(["existing", "joining"]);
+    },
+    60_000,
+  );
+});

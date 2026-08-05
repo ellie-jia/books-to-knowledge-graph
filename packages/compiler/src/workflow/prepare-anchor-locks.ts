@@ -151,6 +151,7 @@ async function planReuseUnchanged(
 async function planMigrateOrCreate(
   options: PrepareAnchorLocksOptions,
   bookKey: string,
+  plan: "migrate" | "create",
 ): Promise<{ readonly candidate: AnchorLockCandidate; readonly authorityHash: string | null }> {
   const authorityHash = await readAuthorityLockHash(options.workspaceRoot, bookKey);
   const candidate = await computeAnchorLockCandidate({
@@ -158,6 +159,10 @@ async function planMigrateOrCreate(
     bookKey,
     getAnchorResolverFingerprint: options.getAnchorResolverFingerprint,
     compiledRoot: options.candidateCompiledRoot,
+    // A first-version Book Map is Agent-authored in the run-local candidate tree and must not be
+    // copied into authority before the publication transaction. Existing-book migration continues
+    // to read the authoritative Book Map that the candidate is updating.
+    ...(plan === "create" ? { bookMapCurationRoot: options.candidateCurationRoot } : {}),
   });
   return { candidate, authorityHash };
 }
@@ -188,7 +193,7 @@ export async function prepareBookLock(
     };
   }
 
-  const { candidate, authorityHash } = await planMigrateOrCreate(options, request.bookKey);
+  const { candidate, authorityHash } = await planMigrateOrCreate(options, request.bookKey, request.plan);
   await atomicWriteCandidateLock(options.candidateCurationRoot, request.bookKey, candidate.lock);
   return {
     bookKey: request.bookKey,

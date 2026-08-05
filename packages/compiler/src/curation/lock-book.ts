@@ -52,10 +52,10 @@ function fingerprintOfLockBytes(bytes: string): string {
 }
 
 async function readBookMap(
-  workspaceRoot: string,
+  curationRoot: string,
   bookKey: string,
 ): Promise<{ readonly bookMap: BookMap; readonly raw: string }> {
-  const bookMapPath = join(resolve(workspaceRoot, CURATION_BOOKS_DIR), bookKey, "book-map.yaml");
+  const bookMapPath = join(resolve(curationRoot), "books", bookKey, "book-map.yaml");
   const raw = await readFile(bookMapPath, "utf8");
   return { bookMap: bookMapSchema.parse(parseYaml(raw)), raw };
 }
@@ -111,6 +111,12 @@ export type ComputeAnchorLockCandidateOptions = {
   /** Where to read the candidate Book Package from; defaults to the authoritative `compiled/`. */
   readonly compiledRoot?: string;
   /**
+   * Curation root containing the Book Map used for this candidate computation. Defaults to the
+   * authoritative `curation/`; workflow creation may instead provide its run-local candidate root.
+   * The previous anchor lock remains authoritative regardless of this override.
+   */
+  readonly bookMapCurationRoot?: string;
+  /**
    * 仅供测试注入：worker 计算完成、TypeScript 比对前后一致性之前触发一次回调，用来确定性地
    * 模拟"另一个进程在这个窗口修改了 YAML/lock/compiled 内容"的并发场景。生产路径永远不传。
    */
@@ -159,8 +165,9 @@ async function computeAnchorLockCandidateUnlocked(
 
   const lockPath = join(resolve(workspaceRoot, CURATION_BOOKS_DIR), bookKey, "anchors.lock.json");
   const compiledRoot = options.compiledRoot ?? resolve(workspaceRoot, "compiled");
+  const bookMapCurationRoot = options.bookMapCurationRoot ?? resolve(workspaceRoot, "curation");
 
-  const before = await readBookMap(workspaceRoot, bookKey);
+  const before = await readBookMap(bookMapCurationRoot, bookKey);
   const resolverFingerprintBefore = await options.getAnchorResolverFingerprint(workspaceRoot);
   const previousLockBytesBefore = await readLockBytesOrAbsent(lockPath);
   const previousLockFingerprintBefore = fingerprintOfLockBytes(previousLockBytesBefore);
@@ -220,7 +227,7 @@ async function computeAnchorLockCandidateUnlocked(
     await options._testOnlyAfterWorker();
   }
 
-  const after = await readBookMap(workspaceRoot, bookKey);
+  const after = await readBookMap(bookMapCurationRoot, bookKey);
   const resolverFingerprintAfter = await options.getAnchorResolverFingerprint(workspaceRoot);
   const manifestAfter = buildCanonicalSourceManifest(
     bookKey,

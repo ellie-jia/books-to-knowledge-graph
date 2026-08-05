@@ -167,6 +167,8 @@ describe("prepareBookLock — create", () => {
     await rm(authorityLockPath(root, "book-a"));
     const candidateRoot = join(root, ".work/collections/run_x");
     await cp(join(root, "compiled/books/book-a"), join(candidateRoot, "compiled/books/book-a"), { recursive: true });
+    await cp(join(root, "curation/books/book-a"), join(candidateRoot, "curation/books/book-a"), { recursive: true });
+    await rm(join(candidateRoot, "curation/books/book-a/anchors.lock.json"), { force: true });
     const options = baseOptions(root, candidateRoot);
 
     const prepared = await prepareBookLock(options, { bookKey: "book-a", plan: "create" });
@@ -174,6 +176,22 @@ describe("prepareBookLock — create", () => {
     expect(prepared.plan).toBe("create");
     expect(prepared.authorityLockHashAtPrepareTime).toBeNull();
     expect(prepared.lock["core-concept"]?.migration.status).toBe("unchanged");
+    await expect(readFile(join(root, "curation/books/book-a/book-map.yaml"), "utf8")).resolves.toBeTruthy();
+    await expect(readFile(authorityLockPath(root, "book-a"), "utf8")).rejects.toThrow();
+  });
+
+  it("creates from a candidate-only Book Map without creating an authority orphan", async () => {
+    const root = await freshRoot();
+    const candidateRoot = join(root, ".work/collections/run_x");
+    await cp(join(root, "compiled/books/book-a"), join(candidateRoot, "compiled/books/book-a"), { recursive: true });
+    await cp(join(root, "curation/books/book-a"), join(candidateRoot, "curation/books/book-a"), { recursive: true });
+    await rm(join(candidateRoot, "curation/books/book-a/anchors.lock.json"));
+    await rm(join(root, "curation/books/book-a"), { recursive: true });
+
+    const prepared = await prepareBookLock(baseOptions(root, candidateRoot), { bookKey: "book-a", plan: "create" });
+
+    expect(prepared.lock["core-concept"]?.migration.status).toBe("unchanged");
+    await expect(readFile(join(root, "curation/books/book-a/book-map.yaml"), "utf8")).rejects.toThrow();
     await expect(readFile(authorityLockPath(root, "book-a"), "utf8")).rejects.toThrow();
   });
 });

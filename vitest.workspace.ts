@@ -7,6 +7,11 @@ export default defineWorkspace([
       name: "node",
       include: ["packages/{schema,compiler}/src/**/*.test.ts"],
       environment: "node",
+      // workflow/gate-4.test.ts (P0-F Task 18) chains several real subprocess calls per test —
+      // EPUB build, `analyze`, `curate lock-internal`, and a full publish — comfortably past the
+      // 5000ms default even for a single-book scenario. Heavier scenarios (4-book, multi-stage
+      // update chains) still set their own explicit per-test timeout on top of this default.
+      testTimeout: 20_000,
     },
   },
   {

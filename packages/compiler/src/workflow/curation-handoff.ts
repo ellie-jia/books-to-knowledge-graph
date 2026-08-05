@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { cp, readdir, readFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { cp, readdir, readFile, stat } from "node:fs/promises";
+import { basename, join, relative, resolve } from "node:path";
 import { hashCanonical } from "../fingerprint.js";
 import { CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 
@@ -101,12 +101,32 @@ export function assertSubmissionMatchesRequest(
 
 // --- Seeding (update only) ------------------------------------------------------------------------
 
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 /**
  * `update` seeds the candidate curation root with a full copy of the current authoritative
  * curation (the Collection's own directory plus every one of its declared books, not just the
  * affected ones) so the Agent always edits a complete, coherent snapshot — never a partial one it
  * would have to reconstruct context for. `build` never calls this: its candidate curation root
  * starts empty and is populated by the Agent from scratch.
+ *
+ * A book's `anchors.lock.json` is excluded from this copy when the candidate root already has one
+ * — conditional-analyze (workflow/update-coordinator.ts's `processConditionalAnalyze`, run earlier
+ * in the same `update`) already wrote a freshly migrated candidate lock there for every
+ * modified/rebuild-required/newly-assigned bookKey, reflecting the *current* candidate Book
+ * Package's sourceSha256. Overwriting it with authority's still-old lock here would silently pair
+ * a new Book Package with a stale lock, which `inspectFormalLockSources` then rejects at publish
+ * time as `lock 的 migration.sourceSha256 与当前 Book Package 不一致`. `unchanged`/`renamed`
+ * bookKeys never get a candidate lock from conditional-analyze, so they still take a full,
+ * untouched mirror of authority's lock here, exactly as before.
  */
 export async function seedCandidateCurationForUpdate(
   workspaceRoot: string,
@@ -123,8 +143,13 @@ export async function seedCandidateCurationForUpdate(
     { recursive: true },
   );
   for (const bookKey of collectionBookKeys) {
-    await cp(join(root, CURATION_BOOKS_DIR, bookKey), join(candidateRoot, "books", bookKey), {
+    const candidateBookDir = join(candidateRoot, "books", bookKey);
+    const candidateAlreadyHasFreshLock = await pathExists(join(candidateBookDir, "anchors.lock.json"));
+    await cp(join(root, CURATION_BOOKS_DIR, bookKey), candidateBookDir, {
       recursive: true,
+      ...(candidateAlreadyHasFreshLock
+        ? { filter: (source: string) => basename(source) !== "anchors.lock.json" }
+        : {}),
     });
   }
 }

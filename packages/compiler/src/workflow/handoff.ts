@@ -263,6 +263,19 @@ export async function createHandoffChild(
     ownerRouteKey: handoff.ownerRouteKey,
   });
 
+  // update-coordinator.ts's recomputeAndVerifyChangeSet (called by every one of its resolve*
+  // functions, unconditionally) reads this same context file for every "update"-operation run —
+  // a handoff child is exactly that, but is never created via update-coordinator.ts's own
+  // prepareUpdate (the only other place this file is written), so it must be written here too, or
+  // the child crashes on its very first resolve* call with an ENOENT. A handoff child never carries
+  // an explicit --rebuild request of its own (that flag only exists on a direct prepareUpdate
+  // call) — its "rebuild" classification, if any, only ever comes from descriptor_drift
+  // (toolchain-detected, not user-requested), so an empty list here is always correct, never a
+  // stand-in for a real value this constructor doesn't have.
+  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${handoff.childRunId}/rebuild-book-keys.json`), {
+    rebuildBookKeys: [],
+  });
+
   const createdAt = nowIso(params.clock);
   const childRun: WorkflowRun = {
     schemaVersion: 1,
