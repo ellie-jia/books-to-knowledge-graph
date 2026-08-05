@@ -99,3 +99,11 @@ Gate 1 失败时，先判断这是程序缺陷还是语义失败：
   代替顺序依据；
 - `full-graph` 由 Compiler 合成，Agent 不编写；
 - 没有生成的 preset kind 必须在 Gate 2b 报告中说明不成立的理由，不能为了凑类型而生成。
+
+## 7. 与自然语言唤起的边界
+
+本文档描述的固定顺序（第 1 节）到此结束时，产出的是权威 curation 数据本身，不涉及如何把结果
+展示给用户。用户用自然语言表达"展示知识图谱"时，Agent 不在本文档描述的任何步骤中处理这类
+请求——它是独立的、唯一受控的 `open_collections` 动作（见 product-spec.md §6.8、§9），通过
+`npm run compile -- open-collections` 获取；Agent 只负责打开返回的相对路径，具体展示哪个
+Collection、哪个知识视图，全部交给静态 UI 在页面内完成。

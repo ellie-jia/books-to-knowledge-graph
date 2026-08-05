@@ -735,3 +735,34 @@ describe("compile publish — argv parsing", () => {
     expect(stderr).toContain("不得重复");
   });
 });
+
+describe("compile open-collections", () => {
+  it("prints exactly the canonical open_collections action and exits 0", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stdout, stderr } = await run(["open-collections"], compileDeps(workspaceRoot));
+    expect(code).toBe(0);
+    expect(stdout).toBe('{"action":"open_collections","path":"/collections"}');
+    expect(stderr).toBe("");
+  });
+
+  it("never starts a Web server, guesses a port, or touches the filesystem — workspaceRoot is irrelevant", async () => {
+    // A workspaceRoot that doesn't even exist on disk still succeeds — this command reads/writes nothing.
+    const { code, stdout } = await run(["open-collections"], compileDeps("/nonexistent/workspace/for/this/test"));
+    expect(code).toBe(0);
+    expect(stdout).toBe('{"action":"open_collections","path":"/collections"}');
+  });
+
+  it("rejects any extra flag — no Collection, preset, node, or query parameter is ever accepted", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(["open-collections", "--preset", "full-graph"], compileDeps(workspaceRoot));
+    expect(code).toBe(1);
+    expect(stderr).toContain("未知参数");
+  });
+
+  it("rejects a stray positional argument", async () => {
+    const workspaceRoot = await freshRoot();
+    const { code, stderr } = await run(["open-collections", "negotiation-strategy--a13f2c"], compileDeps(workspaceRoot));
+    expect(code).toBe(1);
+    expect(stderr).toContain("无法识别的参数");
+  });
+});

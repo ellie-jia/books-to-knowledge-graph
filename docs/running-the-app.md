@@ -126,6 +126,22 @@ npm run compile -- publish --route negotiation-strategy--a13f2c
 | Collection Skill | `/collections/negotiation-strategy--a13f2c/skill` |
 | 来源阅读器 | `/collections/negotiation-strategy--a13f2c/sources` |
 
+### 4.1 Agent 自然语言入口
+
+用户对 Agent 表达"展示知识图谱"一类意图时，Agent 不猜测具体 Collection 或知识视图，只执行：
+
+```fish
+npm run compile -- open-collections
+```
+
+stdout 是唯一一段固定的 canonical JSON：
+
+```json
+{"action":"open_collections","path":"/collections"}
+```
+
+这条命令不启动 Web 服务、不猜端口，也不直接调用 GUI；Agent 读取 `path` 后用当前会话已有的
+浏览器能力打开这个站内相对路径，具体选择哪个 Collection 由用户在页面里完成。
 ## 5. 修改代码后的推荐验证流程
 
 ### 5.1 快速检查

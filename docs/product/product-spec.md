@@ -4436,6 +4436,17 @@ Action Contract：
 Agent 不需要判断当前 Collection、书籍数量、跨书关系状态或默认知识展示。页面打开后，所有后续
 跳转由静态 UI 完成。更细粒度的自然语言路由留到后续版本。
 
+Agent 通过以下命令获取这份 canonical JSON：
+
+```fish
+npm run compile -- open-collections
+```
+
+该命令只向 stdout 输出上面这段 JSON，不启动 Web 服务、不猜测端口、不直接调用 GUI。Agent 读取
+`path` 字段后，使用当前会话已有的浏览器能力打开这个站内相对路径；如果当前 host 没有独立的
+action registry 机制，Agent 仍通过这同一条命令合同获取 action，不需要、也不应该为此新增 Web
+API 或仓库私有的伪 registry。
+
 ## 10. 文件优先的存储策略
 
 首版使用文件是合理选择。

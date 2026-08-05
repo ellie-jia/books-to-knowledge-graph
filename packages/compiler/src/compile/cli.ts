@@ -2,6 +2,7 @@ import { DEFAULT_PORTABLE_EXCERPT_POLICY } from "@bkg/schema";
 import { readdir, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderOpenCollectionsAction } from "../actions/open-collections.js";
 import { assertPartitions } from "../assert-partitions.js";
 import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { curationToCompileInput, fixtureToCompileInput, type CompileInput } from "../compile-input.js";
@@ -180,6 +181,7 @@ const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   publish: ["route", "allow-fixture", "dry-run", "workspace"],
   build: ["input", "resume", "workspace", "json"],
   update: ["target", "input", "rebuild", "resume", "workspace", "json"],
+  "open-collections": [],
 };
 
 /**
@@ -544,8 +546,12 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         console.log(renderWorkflowResponse(response, invocation.json));
         return 1;
       }
+      case "open-collections":
+        assertWellFormedArgs("open-collections", rest);
+        console.log(renderOpenCollectionsAction());
+        return 0;
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, build, update`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, build, update, open-collections`);
     }
     return 0;
   } catch (error) {

@@ -31,3 +31,4 @@ export * from "./skill-reference.js";
 export * from "./gate-1.js";
 export * from "./workflow-run.js";
 export * from "./workflow-publication-receipt.js";
+export * from "./agent-action.js";
