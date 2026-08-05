@@ -1,8 +1,10 @@
 import type { KnowledgeNode } from "@bkg/schema";
 import { CANVAS_NODE_SIZE_PX } from "@bkg/schema/src/canvas-layout-metrics.js";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { PROVENANCE_KEYS } from "../components/KnowledgeNodeCard.js";
+import { CANVAS_PORT_OFFSETS_PX, type CanvasPortSide } from "./canvas-edge-routing.js";
 
 export type CanvasNodeData = {
   readonly node: KnowledgeNode;
@@ -17,12 +19,24 @@ export type CanvasFlowNode = Node<CanvasNodeData, "canvasNode">;
 
 export const CANVAS_HANDLE_SIZE_PX = 6;
 
-export const HANDLE_SIDES = [
+export const HANDLE_SIDES: readonly { readonly id: CanvasPortSide; readonly position: Position }[] = [
   { id: "top", position: Position.Top },
   { id: "right", position: Position.Right },
   { id: "bottom", position: Position.Bottom },
   { id: "left", position: Position.Left },
 ] as const;
+
+export const CANVAS_HANDLE_PORTS = HANDLE_SIDES.flatMap(({ id, position }) =>
+  CANVAS_PORT_OFFSETS_PX.map((offset, index) => ({ id: `${id}-${index}`, position, offset })),
+);
+
+function handleStyle(position: Position, offset: number): CSSProperties {
+  const common = { width: CANVAS_HANDLE_SIZE_PX, height: CANVAS_HANDLE_SIZE_PX };
+  if (position === Position.Top || position === Position.Bottom) {
+    return { ...common, left: CANVAS_NODE_SIZE_PX.width / 2 + offset };
+  }
+  return { ...common, top: CANVAS_NODE_SIZE_PX.height / 2 + offset };
+}
 
 /**
  * Fixed 260×96 CSS px box (规格 §6.4「编译期布局」)：the inline size is set directly on the
@@ -65,14 +79,14 @@ export function CanvasNode({ data }: NodeProps<CanvasFlowNode>) {
       data-dimmed={data.dimmed}
       onClick={() => data.onOpen(data.node.id)}
     >
-      {HANDLE_SIDES.flatMap(({ id, position }) => [
+      {CANVAS_HANDLE_PORTS.flatMap(({ id, position, offset }) => [
         <Handle
           key={`${id}-source`}
           id={`${id}-source`}
           type="source"
           position={position}
           className="canvas-node-handle"
-          style={{ width: CANVAS_HANDLE_SIZE_PX, height: CANVAS_HANDLE_SIZE_PX }}
+          style={handleStyle(position, offset)}
         />,
         <Handle
           key={`${id}-target`}
@@ -80,7 +94,7 @@ export function CanvasNode({ data }: NodeProps<CanvasFlowNode>) {
           type="target"
           position={position}
           className="canvas-node-handle"
-          style={{ width: CANVAS_HANDLE_SIZE_PX, height: CANVAS_HANDLE_SIZE_PX }}
+          style={handleStyle(position, offset)}
         />,
       ])}
       <p className="canvas-node-heading" data-testid="canvas-node-meta">

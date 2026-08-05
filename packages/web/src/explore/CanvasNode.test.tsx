@@ -81,11 +81,20 @@ describe("CanvasNode", () => {
   it("owns the DOM handle size used by the static React Flow bounds", () => {
     renderNode();
     const handles = document.querySelectorAll<HTMLElement>(".canvas-node-handle");
-    expect(handles).toHaveLength(8);
+    expect(handles).toHaveLength(24);
     for (const handle of handles) {
       expect(handle.style.width).toBe(`${CANVAS_HANDLE_SIZE_PX}px`);
       expect(handle.style.height).toBe(`${CANVAS_HANDLE_SIZE_PX}px`);
     }
+  });
+
+  it("spreads three deterministic connection ports across every side", () => {
+    renderNode();
+    const rightSources = [0, 1, 2].map((index) =>
+      document.querySelector<HTMLElement>(`.canvas-node-handle[data-handleid="right-${index}-source"]`),
+    );
+    expect(rightSources.every(Boolean)).toBe(true);
+    expect(rightSources.map((handle) => handle!.style.top)).toEqual(["24px", "48px", "72px"]);
   });
 
   it("builds an accessible name from title, provenance, book, and stable displayIndex — not color alone", () => {

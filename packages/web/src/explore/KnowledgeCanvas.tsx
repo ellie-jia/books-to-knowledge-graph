@@ -3,7 +3,6 @@ import { CANVAS_CENTER_NODE_SIZE_PX, CANVAS_NODE_SIZE_PX } from "@bkg/schema/src
 import type { CanvasRuntimePreset } from "@bkg/schema/src/canvas-runtime.js";
 import {
   BaseEdge,
-  getSmoothStepPath,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -21,14 +20,20 @@ import { AccessibleRelationList, type AccessibleRelationEntry } from "./Accessib
 import { buildCanvasModel, type CanvasModelPosition } from "./canvas-model.js";
 import { CanvasControls } from "./CanvasControls.js";
 import { crossBookEdgeStrokeWidth } from "./canvas-edge-visuals.js";
+import {
+  assignCanvasEdgeRoutes,
+  buildCanvasEdgePath,
+  type CanvasEdgeRoute,
+} from "./canvas-edge-routing.js";
 import { CanvasGroup, type CanvasGroupFlowNode } from "./CanvasGroup.js";
 import { CanvasLegend } from "./CanvasLegend.js";
-import { CanvasNode, CANVAS_HANDLE_SIZE_PX, HANDLE_SIDES, type CanvasFlowNode } from "./CanvasNode.js";
+import { CanvasNode, CANVAS_HANDLE_PORTS, CANVAS_HANDLE_SIZE_PX, type CanvasFlowNode } from "./CanvasNode.js";
 import { applyCanvasFocus, edgeMatchesRelation, type CanvasFocus } from "./focus-model.js";
 import { relationTypeLabel } from "../i18n/relation-label.js";
 
 const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 const CANVAS_MIN_ZOOM = 0.1;
+const CANVAS_EDGE_OBSTACLE_CLEARANCE_PX = 12;
 
 type CanvasCenterData = { readonly subject: string };
 type CanvasCenterFlowNode = Node<CanvasCenterData, "canvasCenter">;
@@ -49,13 +54,23 @@ type CanvasEdgeData = {
   readonly hiddenByRelationFocus: boolean;
   readonly relationFocused: boolean;
   readonly relationLabel: string;
+  readonly route: CanvasEdgeRoute;
 };
-type SupportEdgeData = { readonly dimmed: boolean; readonly hiddenByRelationFocus: boolean };
+type SupportEdgeData = {
+  readonly dimmed: boolean;
+  readonly hiddenByRelationFocus: boolean;
+  readonly route: CanvasEdgeRoute;
+};
 
 function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<CanvasEdgeData>>) {
-  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, borderRadius: 12 });
-  const crossBook = data?.crossBook ?? false;
   const zoom = useStore((state) => state.transform[2]);
+  if (!data) return null;
+  const { path, label } = buildCanvasEdgePath(
+    { x: sourceX, y: sourceY },
+    { x: targetX, y: targetY },
+    data.route,
+  );
+  const crossBook = data?.crossBook ?? false;
   const opacity = data?.hiddenByRelationFocus ? 0 : data?.dimmed ? 0.35 : 1;
   const relationLabelWidth = data?.relationLabel
     ? Math.max(
@@ -84,7 +99,7 @@ function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<
       {crossBook && data?.relationLabel ? (
         <g
           className="canvas-edge-label"
-          transform={`translate(${labelX} ${labelY})`}
+          transform={`translate(${label.x} ${label.y})`}
           style={{ opacity }}
         >
           <rect x={-relationLabelWidth / 2} y={-9} width={relationLabelWidth} height={18} rx={9} />
@@ -98,7 +113,12 @@ function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<
 }
 
 function SupportEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<SupportEdgeData>>) {
-  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, borderRadius: 12 });
+  if (!data) return null;
+  const { path } = buildCanvasEdgePath(
+    { x: sourceX, y: sourceY },
+    { x: targetX, y: targetY },
+    data.route,
+  );
   return (
     <BaseEdge
       path={path}
@@ -114,39 +134,24 @@ function SupportEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps
 const NODE_TYPES = { canvasNode: CanvasNode, canvasGroup: CanvasGroup, canvasCenter: CanvasCenter };
 const EDGE_TYPES = { canvasEdge: CanvasEdgeLine, supportLink: SupportEdgeLine };
 
-/**
- * Picks the handle pair whose side best matches the direction from `from` to `to`, so edges
- * route sensibly regardless of a preset's layout direction (containers/columns go sideways,
- * vertical-bands go down, radial spokes go outward). This is presentation only — it never
- * changes which nodes an edge connects.
- */
-function bestHandleSides(from: CanvasModelPosition, to: CanvasModelPosition): { source: string; target: string } {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return dx >= 0 ? { source: "right-source", target: "left-target" } : { source: "left-source", target: "right-target" };
-  }
-  return dy >= 0 ? { source: "bottom-source", target: "top-target" } : { source: "top-source", target: "bottom-target" };
-}
-
 /** Offset of a handle's top-left corner from the node's own top-left, in node-local CSS px. */
-function handleOffset(position: Position): CanvasModelPosition {
+function handleOffset(position: Position, portOffset: number): CanvasModelPosition {
   const half = CANVAS_HANDLE_SIZE_PX / 2;
   switch (position) {
     case Position.Top:
-      return { x: (CANVAS_NODE_SIZE_PX.width - CANVAS_HANDLE_SIZE_PX) / 2, y: -half };
+      return { x: (CANVAS_NODE_SIZE_PX.width - CANVAS_HANDLE_SIZE_PX) / 2 + portOffset, y: -half };
     case Position.Right:
-      return { x: CANVAS_NODE_SIZE_PX.width - half, y: (CANVAS_NODE_SIZE_PX.height - CANVAS_HANDLE_SIZE_PX) / 2 };
+      return { x: CANVAS_NODE_SIZE_PX.width - half, y: (CANVAS_NODE_SIZE_PX.height - CANVAS_HANDLE_SIZE_PX) / 2 + portOffset };
     case Position.Bottom:
-      return { x: (CANVAS_NODE_SIZE_PX.width - CANVAS_HANDLE_SIZE_PX) / 2, y: CANVAS_NODE_SIZE_PX.height - half };
+      return { x: (CANVAS_NODE_SIZE_PX.width - CANVAS_HANDLE_SIZE_PX) / 2 + portOffset, y: CANVAS_NODE_SIZE_PX.height - half };
     case Position.Left:
-      return { x: -half, y: (CANVAS_NODE_SIZE_PX.height - CANVAS_HANDLE_SIZE_PX) / 2 };
+      return { x: -half, y: (CANVAS_NODE_SIZE_PX.height - CANVAS_HANDLE_SIZE_PX) / 2 + portOffset };
   }
 }
 
 /**
  * Every `canvasNode` is the exact same fixed 260×96 box (规格 §6.4「编译期布局」) with the exact
- * same 8 handles (规格: CanvasNode.tsx's `HANDLE_SIDES`), so this geometry is invariant — computed
+ * same fixed handle ports (规格: CanvasNode.tsx's `CANVAS_HANDLE_PORTS`), so this geometry is invariant — computed
  * once, reused by every node. Declaring it statically (rather than leaving `node.handles`
  * undefined and waiting on React Flow to measure the real `<Handle>` DOM elements) is what
  * actually keeps edge rendering independent of a real ResizeObserver/measurement pass: React
@@ -155,8 +160,8 @@ function handleOffset(position: Position): CanvasModelPosition {
  * — which `rfNodes` below does on every focus change, since `focusResult` is one of its
  * dependencies. Without static `handles`, that reset can race a real edge render and lose.
  */
-const CANVAS_NODE_HANDLES: NonNullable<CanvasFlowNode["handles"]> = HANDLE_SIDES.flatMap(({ id, position }) => {
-  const { x, y } = handleOffset(position);
+const CANVAS_NODE_HANDLES: NonNullable<CanvasFlowNode["handles"]> = CANVAS_HANDLE_PORTS.flatMap(({ id, position, offset }) => {
+  const { x, y } = handleOffset(position, offset);
   return (["source", "target"] as const).map((type) => ({
     id: `${id}-${type}`,
     type,
@@ -232,6 +237,22 @@ function KnowledgeCanvasInner({
     return map;
   }, [model]);
 
+  const edgeRoutes = useMemo(() => {
+    const routeInputs = [
+      ...model.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })),
+      ...model.supportLinks.map((link, index) => ({
+        id: `support-${index}`,
+        from: link.fromNodeId,
+        to: link.toSynthesisNodeId,
+      })),
+    ];
+    return assignCanvasEdgeRoutes(routeInputs, positionByNodeId, {
+      nodeWidth: CANVAS_NODE_SIZE_PX.width,
+      nodeHeight: CANVAS_NODE_SIZE_PX.height,
+      obstacleClearance: CANVAS_EDGE_OBSTACLE_CLEARANCE_PX,
+    });
+  }, [model.edges, model.supportLinks, positionByNodeId]);
+
   const rfNodes = useMemo(() => {
     const groupNodes: CanvasGroupFlowNode[] = model.groups.map((entry) => ({
       id: `group-${entry.group.id}`,
@@ -302,9 +323,7 @@ function KnowledgeCanvasInner({
 
   const rfEdges = useMemo(() => {
     const knowledgeEdges: Edge<CanvasEdgeData>[] = model.edges.map((edge) => {
-      const fromPosition = positionByNodeId.get(edge.from);
-      const toPosition = positionByNodeId.get(edge.to);
-      const handles = fromPosition && toPosition ? bestHandleSides(fromPosition, toPosition) : null;
+      const route = edgeRoutes.get(edge.id)!;
       const fromBookKey = nodesById.get(edge.from)?.bookKey ?? null;
       const dimmed = !focusResult.emphasizedEdgeIds.has(edge.id);
       const matchesRelationFocus = edgeMatchesRelation(edge, focus.relation);
@@ -314,7 +333,8 @@ function KnowledgeCanvasInner({
         id: edge.id,
         source: edge.from,
         target: edge.to,
-        ...(handles ? { sourceHandle: handles.source, targetHandle: handles.target } : {}),
+        sourceHandle: route.sourceHandle,
+        targetHandle: route.targetHandle,
         type: "canvasEdge",
         // Ordinary edges sit between group containers and knowledge cards. A cross-book edge
         // selected by the relation focus moves one layer higher so the later-painted node layer
@@ -329,29 +349,30 @@ function KnowledgeCanvasInner({
           hiddenByRelationFocus,
           relationFocused,
           relationLabel: relationTypeLabel(edge.type, t),
+          route,
         },
       };
     });
 
     const supportEdges: Edge<SupportEdgeData>[] = model.supportLinks.map((link, index) => {
-      const fromPosition = positionByNodeId.get(link.fromNodeId);
-      const toPosition = positionByNodeId.get(link.toSynthesisNodeId);
-      const handles = fromPosition && toPosition ? bestHandleSides(fromPosition, toPosition) : null;
+      const id = `support-${index}`;
+      const route = edgeRoutes.get(id)!;
       return {
-        id: `support-${index}`,
+        id,
         source: link.fromNodeId,
         target: link.toSynthesisNodeId,
-        ...(handles ? { sourceHandle: handles.source, targetHandle: handles.target } : {}),
+        sourceHandle: route.sourceHandle,
+        targetHandle: route.targetHandle,
         type: "supportLink",
         zIndex: 1,
         focusable: false,
         selectable: false,
-        data: { dimmed: false, hiddenByRelationFocus: focus.relation !== null },
+        data: { dimmed: false, hiddenByRelationFocus: focus.relation !== null, route },
       };
     });
 
     return [...knowledgeEdges, ...supportEdges];
-  }, [model, positionByNodeId, nodesById, bookByKey, focusResult, focus.relation, t]);
+  }, [model, edgeRoutes, nodesById, bookByKey, focusResult, focus.relation, t]);
 
   // React Flow does not keep the published fit set inside the viewport after its container is
   // resized. Focus remains intentionally absent: emphasis changes must never move the viewport.
