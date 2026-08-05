@@ -3000,7 +3000,7 @@ Agent/用户输入时停在明确的等待态，由 Agent 完成对应动作后�
 四种互斥形态：
 
 ```text
-build  <INPUT> [<INPUT> ...] --workspace <ABS> [--json]
+build  <INPUT> [<INPUT> ...] --skill-name <SKILL_NAME> [--candidate-seed <ABS>] --workspace <ABS> [--json]
 build  --resume <RUN_ID>     --workspace <ABS> [--json]
 update <TARGET> [<INPUT> ...] [--rebuild <BOOK_KEY> ...] --workspace <ABS> [--json]
 update --resume <RUN_ID>      --workspace <ABS> [--json]
@@ -3017,6 +3017,11 @@ uv run --directory parser books-to-knowledge-graph build data/books/优势谈判
 
 - `<INPUT>` 之外出现的所有相对路径都以 `--workspace` 为基准解析，不以 `uv --directory parser`
   切换后的进程 cwd 为基准；
+- `build --skill-name` 是首次创建时必填的 kebab-case Skill 名称，也是新 Collection route 的稳定
+  slug 来源；不得根据文件夹名、书名或模型输出暗中猜测；
+- `build --candidate-seed <ABS>` 是 Agent 使用的可选迁移入口，只接受绝对路径。它只把既有正式
+  策展中的 semantic YAML 导入当前 run 的 candidate curation，丢弃旧 UUID、route、identity lock、
+  source manifest、workflow receipt、dist 和 Skill owner；
 - `--rebuild <BOOK_KEY>` 只允许出现在 `update` 的 prepare 形态，可重复，用于强制重新解析实际
   未变化的来源（见 §11.1 的 `explicit_rebuild`）；
 - `--json` 只切换 stdout 的呈现形式：开启时 stdout 恰为一个 canonical workflow response
@@ -3044,11 +3049,28 @@ stdout/stderr/exit code 原样转发给调用方——`--json` 模式下两侧�
 }
 ```
 
-Agent 完成 `nextAction` 要求的动作后，用同一 `runId` 恢复：
+Agent 完成 `nextAction` 要求的动作后，把决定写入当前 run 的固定 decision 路径，再用同一
+`runId` 恢复：
 
 ```fish
 uv run --directory parser books-to-knowledge-graph build --resume run_01k1... --workspace $bkg_workspace --json
 ```
+
+每次 resume 最多消费当前 `nextAction` 对应的一个决定并推进一个显式状态；不得跳过前序等待态，
+也不得通过修改 `workflow-run.json` 提交决定：
+
+| `nextAction` | Agent 写入的 canonical JSON |
+|---|---|
+| `confirm_removals` | `.work/collections/<runId>/decisions/removal-decision.json` |
+| `assign_book_keys` | `.work/collections/<runId>/decisions/book-key-assignment.json` |
+| `choose_skill_conflict` | `.work/collections/<runId>/decisions/skill-conflict-choice.json` |
+| `confirm_generation` | `.work/collections/<runId>/decisions/generation-decision.json` |
+| `edit_curation` | `.work/collections/<runId>/curation-complete.json` |
+| `publish` | 不写决定文件；resume 运行 Web build、最终校验和可恢复发布事务 |
+
+decision 文件必须通过对应 strict Schema，必须引用当前 request hash/decision hash；未知字段、旧 hash、
+提前出现的下游决定和 operation 不匹配都阻断本次 resume。成功消费后文件保留为审计证据，但后续
+resume 只依据新的 `workflow-run.json.status/nextAction`，不会重复消费旧决定。
 
 `status` 至少覆盖：
 
@@ -3106,6 +3128,7 @@ uv run --directory parser books-to-knowledge-graph build data/books/negotiation 
 uv run --directory parser books-to-knowledge-graph build \
   data/books/优势谈判.epub \
   data/books/哈佛商学院谈判课.epub \
+  --skill-name negotiation-strategy \
   --workspace $bkg_workspace --json
 ```
 

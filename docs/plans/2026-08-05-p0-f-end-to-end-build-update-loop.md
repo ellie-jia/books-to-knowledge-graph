@@ -882,34 +882,34 @@ expect(classifyChanges(previousNamedA, currentSameBytesNamedB).renamed).toEqual(
 - Modify: `packages/compiler/src/publication/transaction.test.ts`
 - Modify: `vitest.workspace.ts`
 
-- [ ] 使用最小合法 EPUB/Book Package fixture 覆盖 added、modified、unique rename、ambiguous
+- [x] 使用最小合法 EPUB/Book Package fixture 覆盖 added、modified、unique rename、ambiguous
   rename、removed-confirm/cancel、unchanged、rebuild-required。
-- [ ] 断言 modified → anchor moved 可以正常发布；changed/ambiguous/missing 走隔离，required floor
+- [x] 断言 modified → anchor moved 可以正常发布；changed/ambiguous/missing 走隔离，required floor
   不足时阻断并保留上一版本。
-- [ ] 断言 1 本、2 本和 4 本 Collection 的 build/update 计划，不把实现写死为谈判 Demo 两本。
-- [ ] 在无 authority owner 的隔离 workspace 验证 fresh build 生成新 UUID/route；在包含既有 owner 的
+- [x] 断言 1 本、2 本和 4 本 Collection 的 build/update 计划，不把实现写死为谈判 Demo 两本。
+- [x] 在无 authority owner 的隔离 workspace 验证 fresh build 生成新 UUID/route；在包含既有 owner 的
   workspace 验证同一输入进入 conflict/update 分支而不是伪装成 fresh build。根正式 workspace 只走
   update/rebuild，测试不得通过删除其 curation 或 Skill 来制造无冲突环境。
-- [ ] 断言两个 Collection 共用一本书时，shared-reference removal 与 last-reference removal 都保留
+- [x] 断言两个 Collection 共用一本书时，shared-reference removal 与 last-reference removal 都保留
   Book Package/Book curation/identity；后者成为 active orphan，Collection source manifest、Skill 和
   dist 不再引用它，但后续 build 可用同 SHA/manifest 安全复用 active bookKey。
-- [ ] 覆盖 Update/Fold-in、Overwrite、Rename；Rename 保留 UUID 并更新 route/Skill 浏览路径。
-- [ ] 增加真实文件级 rename workflow：相同 SHA 从 `a.epub` 改到 `b.epub`，断言继承 previous bookKey、
+- [x] 覆盖 Update/Fold-in、Overwrite、Rename；Rename 保留 UUID 并更新 route/Skill 浏览路径。
+- [x] 增加真实文件级 rename workflow：相同 SHA 从 `a.epub` 改到 `b.epub`，断言继承 previous bookKey、
   Parser 未运行、Book Package/anchor lock hashes 不变，source manifest 只更新展开路径。
-- [ ] 增加 Skill ownership matrix：same-owner Overwrite 成功、unowned legacy directory Overwrite 成功、
+- [x] 增加 Skill ownership matrix：same-owner Overwrite 成功、unowned legacy directory Overwrite 成功、
   cross-Collection Overwrite 阻断；发布后每个 `skillOutputPath` 只有一个 owner。
-- [ ] 增加 build→owner update handoff crash matrix，验证 parent 终态、child 唯一、旧 hash/candidate
+- [x] 增加 build→owner update handoff crash matrix，验证 parent 终态、child 唯一、旧 hash/candidate
   不继承且最多发布一次；增加 explicit rebuild case，证明 unchanged source 仍运行 Parser 并事务推进。
-- [ ] 增加 active identity 工具链矩阵：完全兼容 → `reuse_active` 且 Parser 0 次；Parser descriptor、
+- [x] 增加 active identity 工具链矩阵：完全兼容 → `reuse_active` 且 Parser 0 次；Parser descriptor、
   Book Package schema 或 resolver 任一漂移 → `reuse_identity_rebuild` 且 Parser 1 次、bookKey 不变。
-- [ ] 增加 added+removed+modified+Skill-conflict 组合 E2E，逐次断言唯一 nextAction 顺序为 removal →
+- [x] 增加 added+removed+modified+Skill-conflict 组合 E2E，逐次断言唯一 nextAction 顺序为 removal →
   book keys → Skill choice → generation confirmation → curation，并拒绝提前提交后续决定。
-- [ ] 在 Web build、artifact scan、candidate seal、每类 target promote 和 cleanup 注入失败，逐字节
+- [x] 在 Web build、artifact scan、candidate seal、每类 target promote 和 cleanup 注入失败，逐字节
   验证上一版本保留；下一次启动 recovery 后目标属于同一版本。
-- [ ] 测试 fixture 只能进入允许 synthetic 的测试路径，正式命令必须继续拒绝。
+- [x] 测试 fixture 只能进入允许 synthetic 的测试路径，正式命令必须继续拒绝。
 
-- [ ] Run: `npx vitest run packages/compiler/src/workflow/gate-4.test.ts packages/compiler/src/publication/transaction.test.ts`
-- [ ] Commit: `test(compiler): verify Gate 4 update and recovery matrix`
+- [x] Run: `npx vitest run packages/compiler/src/workflow/gate-4.test.ts packages/compiler/src/publication/transaction.test.ts`
+- [x] Commit: `test(compiler): verify Gate 4 update and recovery matrix`
 
 ## Task 19：用正式两本书重建并执行 Published Web 验收
 
@@ -922,24 +922,24 @@ expect(classifyChanges(previousNamedA, currentSameBytesNamedB).renamed).toEqual(
 - Modify: `docs/running-the-app.md`
 - Modify: `docs/product/product-spec.md`
 
-- [ ] Gate 4 分成两个独立 journey。Journey A 在没有 `curation/`、compiled、Skill owner 的临时
+- [x] Gate 4 分成两个独立 journey。Journey A 在没有 `curation/`、compiled、Skill owner 的临时
   workspace 执行 fresh build；Journey B 在根 workspace 对现有正式 Collection 执行 update/rebuild。
-- [ ] Journey A 复制两本真实 EPUB 到临时 workspace。Agent 可通过 Task 15 importer 使用现有正式
+- [x] Journey A 复制两本真实 EPUB 到临时 workspace。Agent 可通过 Task 15 importer 使用现有正式
   semantic YAML 作为 candidate seed，但 seed 始终位于 run candidate root，不能带入旧 UUID、identity
   locks、source manifest、workflow receipt 或 owner；fresh build 必须生成新 Collection UUID/route。
-- [ ] Journey B 使用根 workspace 的 `negotiation-strategy--a13f2c` owner，执行 update 而不是 build；
+- [x] Journey B 使用根 workspace 的 `negotiation-strategy--a13f2c` owner，执行 update 而不是 build；
   首次调用显式传入 `--rebuild advantage --rebuild harvard`，断言两项被分类为
   reason=`explicit_rebuild` 并实际运行 candidate analyze，同时保留正式 UUID/route/Skill owner。
-- [ ] 两个 journey 的内部 analyze 都只能写 `.work/collections/<runId>/compiled` candidate，确认摘要
+- [x] 两个 journey 的内部 analyze 都只能写 `.work/collections/<runId>/compiled` candidate，确认摘要
   必须记录实际章节、段落、fingerprints、执行模式和最终 Skill 路径。
-- [ ] finalizer 必须重新运行 `npm run build` 并发布全部 route。published server/config 增加绝对
+- [x] finalizer 必须重新运行 `npm run build` 并发布全部 route。published server/config 增加绝对
   `BKG_PUBLISHED_WORKSPACE`，分别服务临时 workspace 与根 workspace 的 `dist/local-sources`；不得默认
   偷读根 workspace 产物。
-- [ ] Published smoke 至少验证：Collection 列表 → 概览 → 两本单书地图 → 两本书各打开一个完整章节
+- [x] Published smoke 至少验证：Collection 列表 → 概览 → 两本单书地图 → 两本书各打开一个完整章节
   → 知识全景 → 一条跨书关系 → 两端来源 → Skill 文件。
-- [ ] 执行一次 unchanged update，证明全部权威 target hashes 不变；执行一次临时 rename/update 后
+- [x] 执行一次 unchanged update，证明全部权威 target hashes 不变；执行一次临时 rename/update 后
   恢复正式输入，证明 rename 与恢复路径。
-- [ ] Gate 记录解析正文边界：两本书完整章节可通过本地来源阅读；知识全景仍是当前代表性策展切片。
+- [x] Gate 记录解析正文边界：两本书完整章节可通过本地来源阅读；知识全景仍是当前代表性策展切片。
 
 验收命令：
 
@@ -952,7 +952,7 @@ env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-t
 set gate4_fresh_workspace (mktemp -d /private/tmp/bkg-gate4-fresh.XXXXXX)
 mkdir -p $gate4_fresh_workspace/data/books
 cp data/books/优势谈判.epub data/books/哈佛商学院谈判课.epub $gate4_fresh_workspace/data/books/
-env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-to-knowledge-graph build data/books/优势谈判.epub data/books/哈佛商学院谈判课.epub --workspace $gate4_fresh_workspace --json
+env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-to-knowledge-graph build data/books/优势谈判.epub data/books/哈佛商学院谈判课.epub --skill-name negotiation-strategy-gate4 --candidate-seed $bkg_project_root/curation --workspace $gate4_fresh_workspace --json
 env BKG_PUBLISHED_WORKSPACE=$gate4_fresh_workspace npm run test:e2e:published --workspace @bkg/web
 env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-to-knowledge-graph update negotiation-strategy--a13f2c --rebuild advantage --rebuild harvard --workspace $bkg_project_root --json
 env BKG_PUBLISHED_WORKSPACE=$bkg_project_root npm run test:e2e:published --workspace @bkg/web
@@ -962,7 +962,7 @@ env BKG_PUBLISHED_WORKSPACE=$bkg_project_root npm run test:e2e:published --works
 fresh build 或带显式 rebuild 的根 workspace update 最终事务推进。动态 run id 后续的
 assignment/confirmation/curation resume 命令及观察必须逐步记录在 Gate 4 验收文件中，不能跳过等待态。
 
-- [ ] Commit: `test: complete the formal Gate 4 workflow journey`
+- [x] Commit: `test(web): verify the formal collection workflow`
 
 ## Task 20：全仓库回归、文档校准和最终审查
 
@@ -972,14 +972,14 @@ assignment/confirmation/curation resume 命令及观察必须逐步记录在 Gat
 - Modify: `docs/running-the-app.md`
 - Modify: `docs/product/product-spec.md`
 
-- [ ] 从文档删除 P0-F “尚未实现”的说明；保留 D1/D2/D3 历史计划的起点记录，不改写历史。
-- [ ] `docs/running-the-app.md` 分开写：开发预览、正式 publish、首次 build、update、resume、取消、
+- [x] 从文档删除 P0-F “尚未实现”的说明；保留 D1/D2/D3 历史计划的起点记录，不改写历史。
+- [x] `docs/running-the-app.md` 分开写：开发预览、正式 publish、首次 build、update、resume、取消、
   recovery 和本地全文边界；所有命令可直接在 fish 执行。
-- [ ] 扫描实现中的 `TODO`、`NotImplementedInPhase`、placeholder、fixture bypass、硬编码正式 route、
+- [x] 扫描实现中的 `TODO`、`NotImplementedInPhase`、placeholder、fixture bypass、硬编码正式 route、
   绝对本机路径和重复状态枚举。
-- [ ] 自审类型一致性：Python JSON ↔ Zod、run status ↔ nextAction、change-set ↔ source manifest、
+- [x] 自审类型一致性：Python JSON ↔ Zod、run status ↔ nextAction、change-set ↔ source manifest、
   transaction kinds ↔ journal validator、build report ↔ acceptance evidence。
-- [ ] 先运行定向测试，再运行完整回归：
+- [x] 先运行定向测试，再运行完整回归：
 
 ```fish
 env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser pytest -q
@@ -993,12 +993,12 @@ npm run test:e2e:published --workspace @bkg/web
 git diff --check
 ```
 
-- [ ] 做 specification-compliance review：逐条映射 §8.1、§11、P0-F 和 Gate 4，没有未解释的
+- [x] 做 specification-compliance review：逐条映射 §8.1、§11、P0-F 和 Gate 4，没有未解释的
   placeholder 或延后项。
-- [ ] 做 security review：路径、symlink、命令参数、原文分区、远程发送确认、candidate 权限、
+- [x] 做 security review：路径、symlink、命令参数、原文分区、远程发送确认、candidate 权限、
   journal 恢复和删除目标。
-- [ ] 做 final code-quality review，修正后重跑受影响测试和完整回归。
-- [ ] Commit: `docs: finalize the end-to-end collection workflow`
+- [x] 做 final code-quality review，修正后重跑受影响测试和完整回归。
+- [x] Commit: `docs: finalize the end-to-end collection workflow`
 
 ---
 

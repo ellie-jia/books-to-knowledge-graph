@@ -1,6 +1,6 @@
 # Agent Curation 工作流
 
-> 状态：v1（P0-C）
+> 状态：v2（P0-F）
 >
 > 适用范围：从确认书单到记录 Gate 1 可行性结论的全过程。
 >
@@ -107,3 +107,19 @@ Gate 1 失败时，先判断这是程序缺陷还是语义失败：
 请求——它是独立的、唯一受控的 `open_collections` 动作（见 product-spec.md §6.8、§9），通过
 `npm run compile -- open-collections` 获取；Agent 只负责打开返回的相对路径，具体展示哪个
 Collection、哪个知识视图，全部交给静态 UI 在页面内完成。
+
+## 8. P0-F 可恢复命令交接
+
+`build` 首次调用必须显式提供 `--skill-name <kebab-case>`；不得根据输入目录或书名猜测 Skill。
+需要复用既有语义策展时，Agent 可以额外提供绝对路径 `--candidate-seed`，但该 seed 只进入当前
+run 的 candidate curation，不能成为 authority 或 Skill owner。
+
+Agent 只读取 CLI `--json` 返回的 `status`、`nextAction`、`runId` 和 `requestPath`。完成当前动作后，
+按 product spec §8.1 的固定路径写入一个 strict decision JSON，再调用相同 operation 的
+`--resume <runId>`。不得解析人类摘要、修改 workflow-run、提前写后续状态，或把测试 fixture helper
+当作正式推进入口。
+
+`edit_curation` 阶段必须编辑 `.work/collections/<runId>/curation/`，并在 run 根写
+`curation-complete.json`。Compiler 会重新计算真实 diff、核对修改范围与自检结果；只有验证通过才
+推进到 `ready_to_publish`。`publish` 的 resume 会重新构建 Web shell，并在同一可恢复事务中推进
+Book Package、curation、locks、source manifest、dist、local-sources、Skill 与 workflow receipt。

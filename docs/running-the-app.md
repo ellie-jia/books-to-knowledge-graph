@@ -6,7 +6,7 @@
 
 - Node.js 20 或更高版本；
 - npm；
-- 只有在运行 Parser 测试或修改 Parser 时才需要 Python 3.12 与 `uv`。
+- Python 3.12 与 `uv`；Parser、build/update、lock broker 和正式 publish 都会使用它们。
 
 确认当前目录和 Node.js 版本：
 
@@ -142,9 +142,74 @@ stdout 是唯一一段固定的 canonical JSON：
 
 这条命令不启动 Web 服务、不猜端口，也不直接调用 GUI；Agent 读取 `path` 后用当前会话已有的
 浏览器能力打开这个站内相对路径，具体选择哪个 Collection 由用户在页面里完成。
-## 5. 修改代码后的推荐验证流程
 
-### 5.1 快速检查
+## 5. 首次 build 与增量 update
+
+`build`/`update` 是可恢复的 Agent 工作流。每次命令只推进一个等待态；调用方必须读取 `--json`
+输出的 `status`、`nextAction` 和 `requestPath`，完成对应固定文件后再 `--resume`。不要解析摘要文字。
+
+首次创建 Collection：
+
+```fish
+set bkg_workspace (pwd)
+env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-to-knowledge-graph build \
+  data/books/优势谈判.epub data/books/哈佛商学院谈判课.epub \
+  --skill-name negotiation-strategy \
+  --workspace $bkg_workspace \
+  --json
+```
+
+如果已有一套经过确认的 semantic YAML 可作为起点，可以额外传入绝对路径
+`--candidate-seed <ABS>`。它只导入语义内容，旧 UUID、route、locks、source manifest、receipt、
+发布产物和 Skill owner 都不会被继承。
+
+更新现有 Collection；省略输入时复用已发布的 `sourceInputs`：
+
+```fish
+env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-to-knowledge-graph update \
+  negotiation-strategy--a13f2c \
+  --workspace $bkg_workspace \
+  --json
+```
+
+强制从未变化的原始 EPUB 重建指定书：
+
+```fish
+env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-to-knowledge-graph update \
+  negotiation-strategy--a13f2c \
+  --rebuild advantage \
+  --rebuild harvard \
+  --workspace $bkg_workspace \
+  --json
+```
+
+恢复命令必须与原 operation 一致：
+
+```fish
+env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-to-knowledge-graph update \
+  --resume <RUN_ID> \
+  --workspace $bkg_workspace \
+  --json
+```
+
+Agent 根据当前 request 只写一个对应决定：
+
+- `decisions/removal-decision.json`
+- `decisions/book-key-assignment.json`
+- `decisions/skill-conflict-choice.json`
+- `decisions/generation-decision.json`
+- `curation-complete.json`
+
+`ready_to_publish` 再 resume 时会先重建 Web shell，然后在同一可恢复事务中推进 compiled、curation、
+locks、source manifest、dist、local-sources 和 Skill。`no_changes` 不启动发布事务，也不改权威产物。
+进程中断后继续执行同一 `--resume`；不要删除 `.work/releases/ACTIVE.json`、journal 或 backup。
+
+取消一个等待中的 run 目前由 Agent 停止恢复并保留 run 记录完成；P0-F 没有删除历史 run 的命令。
+本地全文只写入 `local-sources/`，不会进入 portable `dist/` 或 Skill。
+
+## 6. 修改代码后的推荐验证流程
+
+### 6.1 快速检查
 
 ```fish
 npm run typecheck
@@ -152,7 +217,7 @@ npm run lint
 npm test
 ```
 
-### 5.2 Web 生产构建与安全扫描
+### 6.2 Web 生产构建与安全扫描
 
 ```fish
 npm run build
@@ -161,7 +226,7 @@ npm run check:bundle --workspace @bkg/web
 
 Bundle 检查会确认生产包中没有浏览器端 ELK、完整原文或不应进入构建的本地来源。
 
-### 5.3 浏览器自动化
+### 6.3 浏览器自动化
 
 运行以 Vite 开发服务器为对象的布局与交互测试：
 
@@ -179,7 +244,7 @@ npm run test:e2e:published --workspace @bkg/web
 
 `test:e2e:published` 必须紧跟在 build 和 publish 之后运行，避免误测旧的根 `dist/`。
 
-### 5.4 Parser 测试
+### 6.4 Parser 测试
 
 首次准备 Parser 环境：
 
@@ -193,7 +258,7 @@ uv sync --directory parser
 uv run --directory parser pytest -q
 ```
 
-## 6. 常见问题
+## 7. 常见问题
 
 ### 启动时报 `distRoot 不存在`
 
@@ -234,7 +299,7 @@ publish，并刷新页面。
 如果报告来自 Git preflight，先运行 `git status --short`，确认被追踪修改已经按预期提交，而且发布
 输出目录没有被 Git 错误追踪。
 
-## 7. 最短启动命令
+## 8. 最短启动命令
 
 已经安装依赖且只想快速启动当前正式数据时：
 
