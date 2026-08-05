@@ -1,0 +1,494 @@
+import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import {
+  DEFAULT_PORTABLE_EXCERPT_POLICY,
+  publicationSourceManifestSchema,
+  type PublicationSourceManifest,
+  type WorkflowChangeSummary,
+  type WorkflowRun,
+} from "@bkg/schema";
+import { parse as parseYaml } from "yaml";
+import { canonicalJsonFile } from "../canonical-json.js";
+import { curationToCompileInput } from "../compile-input.js";
+import { createFilesystemReader } from "../publication/authority-inventory.js";
+import { loadCandidateCuration } from "../curation/load-curation.js";
+import { hashCanonical } from "../fingerprint.js";
+import { loadAuthoritativeIdentity } from "../identity-ledger.js";
+import { COMPILED_BOOKS_DIR, COMPILED_COLLECTIONS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
+import {
+  buildPublicationCandidate,
+  computeWorkflowTombstoneTargets,
+  computeWorkflowTransactionTargets,
+  type BuildCandidateCollectionInput,
+  type BuildCandidateResult,
+} from "../publication/build-candidate.js";
+import { buildPublicationReport } from "../publication/build-report.js";
+import { buildIsolationPlan, projectCompileInput } from "../publication/isolation.js";
+import type { RunPublishDeps } from "../publication/publish.js";
+import type { TransactionStepHook } from "../publication/transaction.js";
+import { captureWebAssetInventory } from "../publication/web-assets.js";
+import { resolveSkillDestination } from "../skill/manifest.js";
+import type { PortableAuthorityDocument } from "../publication/artifact-scan.js";
+import { ReleaseBlockedError, finalizeWorkflowRun, type FinalizeWorkflowRunResult } from "./finalize-run.js";
+
+/**
+ * Production bridge from a ready workflow run to the existing publication candidate builder and
+ * crash-safe transaction. Test fixtures call this same entry point; it contains no synthetic data
+ * path or Gate-only bypass.
+ */
+
+async function writeJson(absolutePath: string, value: unknown): Promise<void> {
+  await mkdir(dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, canonicalJsonFile(value), "utf8");
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Copies `preferredSrc` if it exists, else `fallbackSrc` — never both, never neither (throws if neither exists). */
+async function copyPreferringSource(preferredSrc: string, fallbackSrc: string, dest: string): Promise<void> {
+  const source = (await pathExists(preferredSrc)) ? preferredSrc : fallbackSrc;
+  await cp(source, dest, { recursive: true });
+}
+
+function inferFormat(sourceFile: string): string {
+  const dot = sourceFile.lastIndexOf(".");
+  return dot >= 0 ? sourceFile.slice(dot + 1).toLowerCase() : "";
+}
+
+/**
+ * Mechanically derives a `PublicationSourceManifest` from each declared bookKey's own compiled
+ * Book Package manifest already present under `compiledRoot` (an *absolute* path — this is called
+ * against a transaction handle's own candidate directory, never `workspaceRoot`-relative), mirroring
+ * `publish.ts`'s own private `buildFixtureSourceManifest` fixture-mode fallback rather than a full
+ * `AuthorityInventory` re-scan (`buildPublicationSourceManifest`, which needs a real workspace-rooted
+ * directory scan this bridge has no use for — every fact it needs is already sitting in the Book
+ * Package manifests this same transaction just copied in).
+ */
+async function buildMechanicalSourceManifest(
+  compiledRoot: string,
+  collectionId: string,
+  sourceInputs: readonly string[],
+  sourceFiles: WorkflowRun["inputSnapshot"]["files"],
+  bookKeys: readonly string[],
+  anchorResolverFingerprint: string,
+): Promise<PublicationSourceManifest> {
+  const manifests = await Promise.all(
+    bookKeys.map(async (bookKey) => {
+      const raw = await readFile(join(compiledRoot, "books", bookKey, "manifest.json"), "utf8");
+      return JSON.parse(raw) as {
+        readonly bookKey: string;
+        readonly sourceFile: string;
+        readonly sourceSha256: string;
+        readonly sourceGranularity: string;
+        readonly traceabilityStatus: string;
+        readonly parserDescriptor: { readonly parserCodeVersion: string; readonly parserConfigHash: string };
+        readonly parserFingerprint: string;
+      };
+    }),
+  );
+  const descriptor = manifests[0]!.parserDescriptor;
+  const now = new Date().toISOString();
+  const sourceByBookKey = new Map(
+    sourceFiles
+      .filter((file): file is typeof file & { readonly bookKey: string } => file.bookKey !== null)
+      .map((file) => [file.bookKey, file] as const),
+  );
+  const sourceBySha = new Map(sourceFiles.map((file) => [file.sha256, file] as const));
+  return publicationSourceManifestSchema.parse({
+    collectionId,
+    sourceInputs: [...new Set(sourceInputs)],
+    parserVersion: descriptor.parserCodeVersion,
+    parserConfigHash: descriptor.parserConfigHash,
+    parserFingerprint: manifests[0]!.parserFingerprint,
+    anchorResolverFingerprint,
+    scannedAt: now,
+    files: manifests
+      .map((bookManifest) => {
+        // Newly assigned/reused books are still `bookKey:null` in the capture-time input
+        // snapshot; the assignment lives separately on the run. Their source SHA is already
+        // unique and authoritative, so it is the deterministic fallback mapping.
+        const source = sourceByBookKey.get(bookManifest.bookKey) ?? sourceBySha.get(bookManifest.sourceSha256);
+        if (!source) throw new Error(`${bookManifest.bookKey} 未出现在 workflow inputSnapshot 中`);
+        return {
+          sourceKey: bookManifest.bookKey,
+          relativePath: source.relativePath,
+          format: inferFormat(source.relativePath),
+          size: source.size,
+          modifiedAt: new Date(source.mtimeMs).toISOString(),
+          sha256: bookManifest.sourceSha256,
+          bookKey: bookManifest.bookKey,
+          sourceGranularity: bookManifest.sourceGranularity,
+          traceabilityStatus: bookManifest.traceabilityStatus,
+        };
+      })
+      .sort((left, right) => (left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0)),
+  });
+}
+
+
+export type FinalizeReadyRunOptions = {
+  readonly workspaceRoot: string;
+  readonly run: Extract<WorkflowRun, { status: "ready_to_publish" }>;
+  /** Every bookKey the Collection declares *after* this run (including newly assigned, excluding removed). */
+  readonly allBookKeys: readonly string[];
+  /**
+   * BookKeys whose compiled/curation bytes this run actually rewrote — `modified`/`rebuild-required`/
+   * newly-assigned `added` entries, never `unchanged`/`renamed` (see `computeWorkflowTransactionTargets`'s
+   * own contract). Defaults to `allBookKeys` when omitted — a conservative, always-correct choice
+   * that just means an untouched book's bytes get needlessly re-copied into the transaction with
+   * identical content; pass a narrower list for a test that specifically asserts an unchanged book's
+   * transaction target was never declared.
+   */
+  readonly rewrittenBookKeys?: readonly string[];
+  readonly sourceInputs: readonly string[];
+  readonly deps: RunPublishDeps;
+  /** Builds/copies the production Web shell before asset capture; omitted by tests that seed it. */
+  readonly prepareWebAssets?: () => Promise<void>;
+  /**
+   * Present exactly when this run's `skillConflictChoice` was `rename` — `run.targetRouteKey`
+   * itself is never mutated by `resolveUpdateSkillConflictChoice` (see that function: `rename`
+   * only validates the new identity and records the choice into the generation request/decision),
+   * so the caller must supply both the still-authoritative `oldRouteKey` (`run.targetRouteKey`,
+   * where this run's own candidate curation — if any — actually lives on disk) and the
+   * newly-derived `newRouteKey` this publish must promote content *to*. When present, the old
+   * route's Collection curation directory and old Skill directory are tombstoned in the very same
+   * transaction that promotes the new route — never a separate `rm` before or after.
+   */
+  readonly rename?: { readonly oldRouteKey: string; readonly newRouteKey: string };
+  /** Fault-injection hook forwarded verbatim to `finalizeWorkflowRun`/`commitPublicationTransactionSafely` — see `publication/transaction.ts`'s `TransactionStepHook` for the exact step labels. Production callers never pass one. */
+  readonly onStep?: TransactionStepHook;
+};
+
+async function readCollectionSkillFields(
+  candidateOrAuthorityCollectionsRoot: string,
+  routeKey: string,
+): Promise<{ readonly skillOutputPath: string; readonly skill_name: string; readonly bookKeys: readonly string[] }> {
+  const raw = await readFile(join(candidateOrAuthorityCollectionsRoot, routeKey, "collection.yaml"), "utf8");
+  return parseYaml(raw) as { skillOutputPath: string; skill_name: string; bookKeys: readonly string[] };
+}
+
+async function detectNoChangeResult(
+  workspaceRoot: string,
+  run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+) {
+  if (run.operation !== "update" || run.skillConflictChoice?.kind !== "update_fold_in") return null;
+  if (run.bookKeyAssignment !== null || run.removalDecision !== null) return null;
+
+  const root = resolve(workspaceRoot);
+  const rebuild = JSON.parse(
+    await readFile(join(root, `.work/collections/${run.runId}/rebuild-book-keys.json`), "utf8"),
+  ) as { readonly rebuildBookKeys?: unknown };
+  if (!Array.isArray(rebuild.rebuildBookKeys) || rebuild.rebuildBookKeys.length > 0) return null;
+
+  const manifest = publicationSourceManifestSchema.parse(
+    JSON.parse(
+      await readFile(join(root, COMPILED_COLLECTIONS_DIR, run.targetCollectionId, "source-manifest.json"), "utf8"),
+    ),
+  );
+  if (JSON.stringify(manifest.sourceInputs) !== JSON.stringify(run.inputSnapshot.sourceInputs)) return null;
+  const authorityByPath = new Map(manifest.files.map((file) => [file.relativePath, file] as const));
+  if (
+    authorityByPath.size !== run.inputSnapshot.files.length ||
+    run.inputSnapshot.files.some((file) => {
+      const authority = authorityByPath.get(file.relativePath);
+      return authority === undefined || authority.sha256 !== file.sha256 || authority.bookKey !== file.bookKey;
+    })
+  ) {
+    return null;
+  }
+
+  const report = JSON.parse(await readFile(join(root, "build-report.json"), "utf8")) as {
+    readonly publicationFingerprint?: unknown;
+  };
+  if (typeof report.publicationFingerprint !== "string") return null;
+  return {
+    changeSetHash: run.changeSetHash,
+    authoritySnapshotHash: hashCanonical(manifest),
+    publicationFingerprint: report.publicationFingerprint,
+  };
+}
+
+
+export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promise<FinalizeWorkflowRunResult> {
+  const { workspaceRoot, run, deps, rename } = options;
+  const rewrittenBookKeys = options.rewrittenBookKeys ?? options.allBookKeys;
+  const runOwnRoot = join(resolve(workspaceRoot), `.work/collections/${run.runId}`);
+  const authorityRoot = resolve(workspaceRoot);
+  // Every reference to "the target route" below must distinguish two keys once a Rename is in
+  // play: `run.targetRouteKey` is where this run's own *candidate* content actually lives on disk
+  // (`resolveUpdateSkillConflictChoice` never mutates it), while `effectiveTargetRouteKey` is
+  // where this publish must *promote* that content to. Without a rename they are identical.
+  const effectiveTargetRouteKey = rename?.newRouteKey ?? run.targetRouteKey;
+
+  const runHasCollectionCuration = await pathExists(
+    join(runOwnRoot, "curation/collections", run.targetRouteKey, "collection.yaml"),
+  );
+
+  // `dist` is a single atomic tree (`kind: "dist"`, one whole-directory target — see
+  // computeWorkflowTransactionTargets), not scoped per Collection: finalizing *this* run must
+  // reconstruct every currently-declared Collection's content, or committing it would silently
+  // wipe out every other Collection's already-published dist/ output. Every route other than the
+  // target is carried through unchanged, straight from authority. A Rename's old route is still
+  // physically present in authority until this same transaction tombstones it — substitute it for
+  // the new route name up front so every route-keyed computation below already reasons in terms of
+  // where content is going, not where it currently, soon-to-be-obsolete, sits.
+  let authorityCollectionEntries: import("node:fs").Dirent[] = [];
+  try {
+    authorityCollectionEntries = await readdir(join(authorityRoot, CURATION_COLLECTIONS_DIR), { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const allDeclaredRouteKeys = [
+    ...new Set([
+      ...authorityCollectionEntries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .map((routeKey) => (rename && routeKey === rename.oldRouteKey ? rename.newRouteKey : routeKey)),
+      effectiveTargetRouteKey,
+    ]),
+  ].sort();
+
+  const fieldsByRoute = new Map<string, { skillOutputPath: string; skill_name: string; bookKeys: readonly string[] }>();
+  for (const routeKey of allDeclaredRouteKeys) {
+    const isTargetRoute = routeKey === effectiveTargetRouteKey;
+    const collectionsRoot =
+      isTargetRoute && runHasCollectionCuration
+        ? join(runOwnRoot, "curation/collections")
+        : join(authorityRoot, CURATION_COLLECTIONS_DIR);
+    // The on-disk directory name to *read* from: this run's own candidate (when present) is always
+    // keyed by the pre-rename `run.targetRouteKey`; every other route (including a Rename's own new
+    // route, which never existed in authority) reads straight from authority under its own name.
+    const readRouteKey = isTargetRoute && runHasCollectionCuration ? run.targetRouteKey : routeKey;
+    fieldsByRoute.set(routeKey, await readCollectionSkillFields(collectionsRoot, readRouteKey));
+  }
+
+  const collectionIdByRoute = new Map<string, string>([[effectiveTargetRouteKey, run.targetCollectionId]]);
+  const skillRelativePathByRoute = new Map<string, string>();
+  for (const routeKey of allDeclaredRouteKeys) {
+    if (routeKey !== effectiveTargetRouteKey) {
+      const raw = await readFile(join(authorityRoot, CURATION_COLLECTIONS_DIR, routeKey, "collection.yaml"), "utf8");
+      collectionIdByRoute.set(routeKey, (parseYaml(raw) as { id: string }).id);
+    }
+    const fields = fieldsByRoute.get(routeKey)!;
+    const target = await resolveSkillDestination(workspaceRoot, fields.skillOutputPath, fields.skill_name);
+    skillRelativePathByRoute.set(routeKey, target.relativePath);
+  }
+  const bookKeysByRoute = (routeKey: string): readonly string[] =>
+    routeKey === effectiveTargetRouteKey ? options.allBookKeys : fieldsByRoute.get(routeKey)!.bookKeys;
+
+  const nonReceiptTargets = [
+    ...computeWorkflowTransactionTargets(
+      allDeclaredRouteKeys.map((routeKey) => ({
+        routeKey,
+        collectionId: collectionIdByRoute.get(routeKey)!,
+        bookKeys: bookKeysByRoute(routeKey),
+        skillRelativePath: skillRelativePathByRoute.get(routeKey)!,
+      })),
+      rewrittenBookKeys,
+    ),
+  ];
+
+  if (rename) {
+    // The old route's Skill destination must be read from *authority*'s still-unrenamed
+    // collection.yaml — by this point `fieldsByRoute`/`skillRelativePathByRoute` only ever know
+    // about the *new* route, never the old one being superseded.
+    const oldFieldsRaw = await readFile(
+      join(authorityRoot, CURATION_COLLECTIONS_DIR, rename.oldRouteKey, "collection.yaml"),
+      "utf8",
+    );
+    const oldFields = parseYaml(oldFieldsRaw) as { skillOutputPath: string; skill_name: string };
+    const oldSkillTarget = await resolveSkillDestination(workspaceRoot, oldFields.skillOutputPath, oldFields.skill_name);
+    nonReceiptTargets.push(
+      ...computeWorkflowTombstoneTargets([
+        { kind: "collection-curation", routeKey: rename.oldRouteKey },
+        { kind: "skill", skillRelativePath: oldSkillTarget.relativePath },
+      ]),
+    );
+  }
+
+  let capturedForReport: { readonly result: BuildCandidateResult; readonly inputSnapshotHash: string } | null = null;
+
+  const changeSummary: WorkflowChangeSummary = {
+    modifiedBookKeys: [],
+    renamedBookKeys: [],
+    addedBookKeys: [],
+    removedBookKeys: [],
+    rebuildRequiredBookKeys: [],
+  };
+
+  return finalizeWorkflowRun({
+    workspaceRoot,
+    runId: run.runId,
+    nonReceiptTargets,
+    changeSummary,
+    checkNoChanges: async (currentRun) =>
+      currentRun.status === "ready_to_publish" ? detectNoChangeResult(workspaceRoot, currentRun) : null,
+    ...(options.onStep ? { onStep: options.onStep } : {}),
+    writeNonReceiptCandidateFiles: async (candidateRoot) => {
+      // Target route: books from this run's own candidate (falling back to authority per-book),
+      // collection curation from the run's own candidate (falling back to authority wholesale for
+      // a pure rename, whose .work/.../curation/ is never populated at all).
+      for (const bookKey of options.allBookKeys) {
+        await copyPreferringSource(
+          join(runOwnRoot, "compiled/books", bookKey),
+          join(authorityRoot, COMPILED_BOOKS_DIR, bookKey),
+          join(candidateRoot, "compiled/books", bookKey),
+        );
+        await copyPreferringSource(
+          join(runOwnRoot, "curation/books", bookKey),
+          join(authorityRoot, CURATION_BOOKS_DIR, bookKey),
+          join(candidateRoot, "curation/books", bookKey),
+        );
+      }
+      // Source is always keyed by the pre-rename `run.targetRouteKey` (where the candidate — seeded
+      // or Rename-applied — actually lives); destination is `effectiveTargetRouteKey` (identical to
+      // the source key when this isn't a Rename).
+      await copyPreferringSource(
+        join(runOwnRoot, "curation/collections", run.targetRouteKey),
+        join(authorityRoot, CURATION_COLLECTIONS_DIR, run.targetRouteKey),
+        join(candidateRoot, "curation/collections", effectiveTargetRouteKey),
+      );
+
+      // Every other route: entirely unchanged, straight from authority — including its own
+      // already-correct source-manifest.json, never mechanically rebuilt.
+      for (const routeKey of allDeclaredRouteKeys) {
+        if (routeKey === effectiveTargetRouteKey) continue;
+        for (const bookKey of bookKeysByRoute(routeKey)) {
+          if (!(await pathExists(join(candidateRoot, "compiled/books", bookKey)))) {
+            await cp(join(authorityRoot, COMPILED_BOOKS_DIR, bookKey), join(candidateRoot, "compiled/books", bookKey), {
+              recursive: true,
+            });
+          }
+          if (!(await pathExists(join(candidateRoot, "curation/books", bookKey)))) {
+            await cp(join(authorityRoot, CURATION_BOOKS_DIR, bookKey), join(candidateRoot, "curation/books", bookKey), {
+              recursive: true,
+            });
+          }
+        }
+        await cp(
+          join(authorityRoot, CURATION_COLLECTIONS_DIR, routeKey),
+          join(candidateRoot, "curation/collections", routeKey),
+          { recursive: true },
+        );
+        await cp(
+          join(authorityRoot, COMPILED_COLLECTIONS_DIR, collectionIdByRoute.get(routeKey)!),
+          join(candidateRoot, "compiled/collections", collectionIdByRoute.get(routeKey)!),
+          { recursive: true },
+        );
+      }
+      // Every candidate compiled/curation byte is assembled at this point — the fault-injection
+      // matrix's stand-in for "a crash mid Web build" (see gate-4.test.ts's fault-injection
+      // describe block): nothing has touched the transaction's own journal/promote machinery yet,
+      // so a fault here must leave authority completely untouched and simply discard this attempt's
+      // never-activated candidate on the next `recoverPublication` (called at the very top of
+      // `publishWorkflowCandidateWithReceipt`, before this callback ever runs again).
+      await options.onStep?.("candidate-content-assembled");
+
+      const anchorResolverFingerprint = await deps.getAnchorResolverFingerprint(workspaceRoot);
+      const reader = createFilesystemReader(workspaceRoot);
+      const collectionInputs: BuildCandidateCollectionInput[] = [];
+      const portableAuthorityDocuments: PortableAuthorityDocument[] = [];
+
+      for (const routeKey of allDeclaredRouteKeys) {
+        const loaded = await loadCandidateCuration(candidateRoot, routeKey, { anchorResolverFingerprint });
+        const original = curationToCompileInput(loaded);
+        const plan = buildIsolationPlan(original);
+        const projected = projectCompileInput(original, plan);
+        const mode: "normal" | "degraded" = loaded.isolatedSourceRefs.length > 0 ? "degraded" : "normal";
+        await deps.assertGate1PassedForPublish(workspaceRoot, loaded, projected, mode, reader);
+        const previousIdentity = await loadAuthoritativeIdentity(workspaceRoot, original, { reader });
+
+        const sourceManifest =
+          routeKey === effectiveTargetRouteKey
+            ? await (async () => {
+                const manifest = await buildMechanicalSourceManifest(
+                  join(candidateRoot, "compiled"),
+                  run.targetCollectionId,
+                  options.sourceInputs,
+                  run.inputSnapshot.files,
+                  options.allBookKeys,
+                  anchorResolverFingerprint,
+                );
+                await writeJson(join(candidateRoot, "compiled/collections", run.targetCollectionId, "source-manifest.json"), manifest);
+                return manifest;
+              })()
+            : publicationSourceManifestSchema.parse(
+                JSON.parse(
+                  await readFile(
+                    join(candidateRoot, "compiled/collections", collectionIdByRoute.get(routeKey)!, "source-manifest.json"),
+                    "utf8",
+                  ),
+                ),
+              );
+
+        collectionInputs.push({
+          original,
+          skillRelativePath: skillRelativePathByRoute.get(routeKey)!,
+          previousIdentity,
+          sourceManifest,
+        });
+        portableAuthorityDocuments.push(
+          ...loaded.books.map((book) => ({
+            path: `curation/books/${book.manifest.bookKey}/book-map.yaml`,
+            kind: "book-map" as const,
+            parsedValue: book.bookMap,
+          })),
+          { path: `curation/collections/${routeKey}/connections.yaml`, kind: "connections" as const, parsedValue: loaded.connections },
+          { path: `curation/collections/${routeKey}/synthesis.yaml`, kind: "synthesis" as const, parsedValue: loaded.synthesis },
+          { path: `curation/collections/${routeKey}/views`, kind: "views" as const, parsedValue: loaded.views },
+        );
+      }
+
+      await options.prepareWebAssets?.();
+      const webAssets = await captureWebAssetInventory(join(authorityRoot, "packages/web/dist"));
+      // The fault-injection matrix's stand-in for "a crash mid artifact scan": the Web build's own
+      // asset inventory has just been walked and validated (web-assets.ts), still strictly before
+      // any transaction machinery runs — same untouched-authority guarantee as above.
+      await options.onStep?.("web-assets-scanned");
+      const result = await buildPublicationCandidate(collectionInputs, {
+        candidateRoot,
+        portableAuthorityDocuments,
+        webAssets,
+        portableExcerptPolicy: DEFAULT_PORTABLE_EXCERPT_POLICY,
+      });
+      if (result.status === "blocked") {
+        const reason =
+          result.scanReport.blockingFindingCount > 0
+            ? `安全扫描发现 ${result.scanReport.blockingFindingCount} 个 blocking finding`
+            : "release gate 判定为 blocked";
+        throw new ReleaseBlockedError(`发布被阻断：${reason}`);
+      }
+      capturedForReport = {
+        result,
+        inputSnapshotHash: hashCanonical({ runId: run.runId, changeSetHash: run.changeSetHash }),
+      };
+    },
+    buildReport: async (outputManifestHash) => {
+      if (!capturedForReport) throw new Error("finalizeReadyRun: internal error — no captured build result");
+      const report = buildPublicationReport(
+        {
+          status: capturedForReport.result.status,
+          collections: capturedForReport.result.collections,
+          excerptBudget: capturedForReport.result.excerptBudget,
+          securityScan: capturedForReport.result.scanReport,
+          inputSnapshotHash: capturedForReport.inputSnapshotHash,
+          outputManifestHash,
+          portableExcerptPolicy: DEFAULT_PORTABLE_EXCERPT_POLICY,
+        },
+        {
+          ...(deps.clock ? { clock: deps.clock } : {}),
+          ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),
+        },
+      );
+      return { bytes: canonicalJsonFile(report), publicationFingerprint: report.publicationFingerprint };
+    },
+    ...(deps.clock ? { clock: deps.clock } : {}),
+  });
+}

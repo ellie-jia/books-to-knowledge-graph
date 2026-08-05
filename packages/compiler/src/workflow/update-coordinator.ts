@@ -14,7 +14,7 @@ import type {
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { COMPILED_BOOKS_DIR } from "../paths.js";
-import { seedCandidateCurationForUpdate } from "./curation-handoff.js";
+import { persistCurationHandoff, seedCandidateCurationForUpdate } from "./curation-handoff.js";
 import { captureSourceSnapshot } from "../publication/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import {
@@ -852,8 +852,31 @@ export async function resolveGenerationConfirmation(
     join(resolve(workspaceRoot), curationRoot),
     located.collection.bookKeys,
   );
-  const requestPath = `.work/collections/${runId}/curation-notice.json`;
-  await writeJsonFile(join(resolve(workspaceRoot), requestPath), { affectedBookKeys, curationRoot });
+  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
+  const { requestPath } = await persistCurationHandoff(workspaceRoot, runId, {
+    operation: "update",
+    routeKey: located.routeKey,
+    candidateBookPackages: affectedBookKeys.map((bookKey) => ({
+      bookKey,
+      candidatePackageDir: `${run.candidateRoot}/books/${bookKey}`,
+    })),
+    changedSources: {
+      modified: changeSet.modified.map((entry) => entry.bookKey),
+      renamed: changeSet.renamed.map((entry) => ({
+        previousPath: entry.previousPath,
+        currentPath: entry.currentPath,
+        bookKey: entry.bookKey,
+      })),
+      added: addedBookKeys,
+      removed: changeSet.removed.map((entry) => entry.bookKey),
+      rebuildRequired: changeSet.rebuildRequired.map((entry) => entry.bookKey),
+    },
+    affectedBookKeys,
+    previousAuthorityInventoryHash: hashCanonical(authorityManifest),
+    gateProfile: "normal",
+    candidateCurationRoot: curationRoot,
+    requiredSelfChecks: ["connections_resolve", "sources_resolve"],
+  });
   const advanced = await casAdvanceRun(workspaceRoot, {
     ...baseFields(run),
     status: "awaiting_curation",

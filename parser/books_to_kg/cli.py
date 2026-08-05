@@ -1,11 +1,8 @@
 """books-to-knowledge-graph 命令行入口。
 
-P0-B 落地 `analyze`；`resolve` 在 P0-D1 落地。`build` / `update` 的 grammar 在 P0-F 锁定
-（见 `workflow_adapter.py`）：两者把已解析的 argv 转成 TypeScript
-`packages/compiler/src/compile/cli.ts` 的等价 flags，spawn 该 CLI 作为子进程并原样转发它的
-stdout/stderr/exit code——真正驱动 run 状态机的 coordinator 仍是后续任务才接线，TypeScript 侧
-目前对一次语法合法的调用统一返回 `status=blocked`。
-未实现的命令显式抛错，不返回看似成功的空结果。
+`analyze`/`resolve` 在 Python 内执行；`build`/`update` 通过 workflow adapter 把位置参数转换为
+TypeScript Compiler 的严格 flags，并原样转发结构化 workflow-run 状态。调用方只依据 JSON
+中的 status/nextAction/requestPath 推进或恢复，不解析人类可读摘要。
 """
 
 from __future__ import annotations
@@ -18,7 +15,7 @@ from pathlib import Path
 
 from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock, publication_lock
 from books_to_kg.canonical import dumps, dumps_file
-from books_to_kg.config import DEFAULT_PARSER_CONFIG
+from books_to_kg.config import DEFAULT_PARSER_CONFIG, parser_fingerprint
 from books_to_kg.curation.book_package import BookPackageReadError
 from books_to_kg.curation.commands import LockInternalError, run_lock_internal
 from books_to_kg.curation.source_hints import SourceHintError
@@ -41,10 +38,6 @@ from books_to_kg.resolve_local import (
 from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG, resolver_fingerprint
 from books_to_kg.resolver.lock import LockError
 from books_to_kg.workflow_adapter import run_workflow_command
-
-class NotImplementedInPhase(RuntimeError):
-    """当前阶段尚未实现的能力。"""
-
 
 def derive_book_key(filename: str, source_sha256: str) -> str:
     """从文件名推导临时 bookKey。
@@ -86,6 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
     # --target 缺失等统一由 TypeScript 侧的 parseWorkflowInvocation 拒绝，这里不重复一份。
     build = sub.add_parser("build", help="完整生成 Collection")
     build.add_argument("inputs", nargs="*", help="目录、文件或 glob；与 --resume 互斥，二者必须恰好提供一个")
+    build.add_argument("--skill-name", help="首次 build 必填的 kebab-case Skill 名称")
+    build.add_argument("--candidate-seed", help="可选的 semantic YAML seed 绝对路径")
     build.add_argument("--resume", metavar="RUN_ID", help="恢复既有 build run；与位置 inputs 互斥")
     build.add_argument("--workspace", required=True, help="工作区绝对路径")
     build.add_argument("--json", action="store_true", help="stdout 输出 canonical workflow response JSON")
@@ -112,6 +107,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(
         "resolver-fingerprint",
         help="打印当前 Anchor Resolver 的确定性 fingerprint（不含时间戳或本地路径）",
+    )
+    sub.add_parser(
+        "parser-fingerprint",
+        help="打印当前 Parser 默认配置与实现的确定性 fingerprint",
     )
 
     lock_broker = sub.add_parser("hold-book-lock", help=argparse.SUPPRESS)
@@ -486,6 +485,9 @@ def main(argv: list[str] | None = None) -> int:
         return run_workflow_command(args.command, args)
     if args.command == "resolver-fingerprint":
         return _resolver_fingerprint(args)
+    if args.command == "parser-fingerprint":
+        sys.stdout.write(parser_fingerprint(DEFAULT_PARSER_CONFIG) + "\n")
+        return 0
     if args.command == "resolve":
         return _resolve(args)
     if args.command == "hold-book-lock":
@@ -494,7 +496,7 @@ def main(argv: list[str] | None = None) -> int:
         return _hold_publication_lock(args)
     if args.command == "curate" and args.curate_command == "lock-internal":
         return _lock_internal(args)
-    raise NotImplementedInPhase(f"`{args.command}` 将在 P0-F 实现。")
+    raise RuntimeError(f"无法分派命令：{args.command}")
 
 
 if __name__ == "__main__":  # pragma: no cover

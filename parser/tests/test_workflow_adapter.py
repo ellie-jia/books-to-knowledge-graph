@@ -23,11 +23,13 @@ class TestBuildTypescriptArgv:
     def test_build_prepare_single_input(self):
         from books_to_kg.workflow_adapter import build_typescript_argv
 
-        args = build_parser().parse_args(["build", "a.epub", "--workspace", ABS_WORKSPACE])
+        args = build_parser().parse_args(["build", "a.epub", "--skill-name", "test-skill", "--workspace", ABS_WORKSPACE])
         assert build_typescript_argv("build", args) == [
             "build",
             "--input",
             "a.epub",
+            "--skill-name",
+            "test-skill",
             "--workspace",
             ABS_WORKSPACE,
         ]
@@ -35,13 +37,15 @@ class TestBuildTypescriptArgv:
     def test_build_prepare_multiple_inputs_become_repeated_flags(self):
         from books_to_kg.workflow_adapter import build_typescript_argv
 
-        args = build_parser().parse_args(["build", "a.epub", "b.epub", "--workspace", ABS_WORKSPACE, "--json"])
+        args = build_parser().parse_args(["build", "a.epub", "b.epub", "--skill-name", "test-skill", "--workspace", ABS_WORKSPACE, "--json"])
         assert build_typescript_argv("build", args) == [
             "build",
             "--input",
             "a.epub",
             "--input",
             "b.epub",
+            "--skill-name",
+            "test-skill",
             "--workspace",
             ABS_WORKSPACE,
             "--json",
@@ -99,11 +103,13 @@ class TestBuildTypescriptArgv:
         workspace = tmp_path / "workspace"
         workspace.mkdir()
         monkeypatch.chdir(tmp_path)  # 显式不是 workspace 本身，证明解析确实不依赖 cwd。
-        args = build_parser().parse_args(["build", "data/books/x.epub", "--workspace", str(workspace)])
+        args = build_parser().parse_args(["build", "data/books/x.epub", "--skill-name", "test-skill", "--workspace", str(workspace)])
         assert build_typescript_argv("build", args) == [
             "build",
             "--input",
             "data/books/x.epub",
+            "--skill-name",
+            "test-skill",
             "--workspace",
             str(workspace),
         ]
@@ -114,12 +120,14 @@ class TestBuildTypescriptArgv:
         workspace = tmp_path / "workspace"
         (workspace / "data" / "books").mkdir(parents=True)
         args = build_parser().parse_args(
-            ["build", str(workspace / "data" / "books" / "x.epub"), "--workspace", str(workspace)]
+            ["build", str(workspace / "data" / "books" / "x.epub"), "--skill-name", "test-skill", "--workspace", str(workspace)]
         )
         assert build_typescript_argv("build", args) == [
             "build",
             "--input",
             "data/books/x.epub",
+            "--skill-name",
+            "test-skill",
             "--workspace",
             str(workspace),
         ]
@@ -130,11 +138,13 @@ class TestBuildTypescriptArgv:
         workspace = tmp_path / "workspace"
         workspace.mkdir()
         outside = tmp_path / "elsewhere" / "x.epub"
-        args = build_parser().parse_args(["build", str(outside), "--workspace", str(workspace)])
+        args = build_parser().parse_args(["build", str(outside), "--skill-name", "test-skill", "--workspace", str(workspace)])
         assert build_typescript_argv("build", args) == [
             "build",
             "--input",
             str(outside.resolve()),
+            "--skill-name",
+            "test-skill",
             "--workspace",
             str(workspace),
         ]
@@ -143,7 +153,7 @@ class TestBuildTypescriptArgv:
         from books_to_kg.workflow_adapter import WorkflowAdapterError, build_typescript_argv
 
         monkeypatch.chdir(tmp_path)
-        args = build_parser().parse_args(["build", "x", "--workspace", "relative/workspace"])
+        args = build_parser().parse_args(["build", "x", "--skill-name", "test-skill", "--workspace", "relative/workspace"])
         with pytest.raises(WorkflowAdapterError, match="绝对路径"):
             build_typescript_argv("build", args)
 
@@ -152,13 +162,13 @@ class TestWorkflowAdapterSubprocessIntegration:
     """真实 spawn `node --import tsx cli.ts` 子进程；不 mock path resolver 或 subprocess。"""
 
     def test_well_formed_build_returns_nonzero_with_parseable_json(self, tmp_path):
-        code = main(["build", "a.epub", "--workspace", str(tmp_path), "--json"])
+        code = main(["build", "a.epub", "--skill-name", "test-skill", "--workspace", str(tmp_path), "--json"])
         assert code != 0
 
     def test_malformed_invocation_rejected_without_spawning_typescript(self, tmp_path, capsys):
         # --input 和 --resume 同时出现：TypeScript 侧的 parseWorkflowInvocation 会拒绝，
         # 但这条路径本身证明了子进程确实被 spawn 并且它自己的 grammar 校验生效。
-        code = main(["build", "a.epub", "--resume", "run_x", "--workspace", str(tmp_path)])
+        code = main(["build", "a.epub", "--skill-name", "test-skill", "--resume", "run_x", "--workspace", str(tmp_path)])
         assert code != 0
 
     def test_cross_cwd_consistency_from_repo_root_parser_dir_and_an_unrelated_tmp_dir(
@@ -170,29 +180,32 @@ class TestWorkflowAdapterSubprocessIntegration:
         """
         workspace = tmp_path / "workspace"
         (workspace / "data" / "books").mkdir(parents=True)
+        (workspace / "data" / "books" / "advantage.epub").write_bytes(b"workflow-grammar")
 
-        observed: dict[Path, dict] = {}
+        observed: dict[Path, tuple[str, str]] = {}
         for cwd in (REPO_ROOT, PARSER_DIR, tmp_path):
             monkeypatch.chdir(cwd)
             code = main(
                 [
                     "build",
                     "data/books/advantage.epub",
+                    "--skill-name",
+                    "cross-cwd-test",
                     "--workspace",
                     str(workspace),
                     "--json",
                 ]
             )
             captured = capsys.readouterr()
-            assert code != 0, f"cwd={cwd}: {captured.err}"
+            assert code == 0, f"cwd={cwd}: {captured.err}"
             response = json.loads(captured.out)
-            observed[cwd] = response
+            request = json.loads((workspace / response["requestPath"]).read_text())
+            observed[cwd] = (request["pendingBookKeys"][0]["relativePath"], response["status"])
 
         first = observed[REPO_ROOT]
         for cwd, response in observed.items():
             assert response == first, f"cwd={cwd} diverged from REPO_ROOT: {response} != {first}"
-        assert first["receivedInvocation"]["inputs"] == ["data/books/advantage.epub"]
-        assert first["receivedInvocation"]["workspaceRoot"] == str(workspace)
+        assert first == ("data/books/advantage.epub", "awaiting_book_keys")
 
     def test_duplicate_rebuild_key_rejected_by_the_typescript_side(self, tmp_path, capsys):
         code = main(
@@ -217,9 +230,11 @@ class TestWorkflowAdapterSubprocessIntegration:
         """
         from books_to_kg.canonical import dumps
 
-        code = main(["build", "--resume", "run_11111111111111111111111111111111", "--workspace", str(tmp_path), "--json"])
+        source = tmp_path / "book.epub"
+        source.write_bytes(b"canonical-json")
+        code = main(["build", str(source), "--skill-name", "canonical-json", "--workspace", str(tmp_path), "--json"])
         captured = capsys.readouterr()
-        assert code != 0
+        assert code == 0
         response = json.loads(captured.out)
         # dumps() 与 TypeScript 的 canonicalJson 用同一约定（sort_keys、ensure_ascii=False、
         # 紧凑分隔符）：把拿到的 response 重新序列化，必须逐字节等于 stdout 本身（减去换行）。

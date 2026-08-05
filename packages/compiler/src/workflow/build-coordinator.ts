@@ -6,6 +6,7 @@ import {
   type BookKeyAssignment,
   type BookKeyAssignmentEntry,
   type BookManifest,
+  type GenerationDecision,
   type SkillConflictChoice,
   type WorkflowInputSnapshot,
   type WorkflowRun,
@@ -16,7 +17,8 @@ import { captureSourceSnapshot } from "../publication/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { importCandidateSeed, type BookKeyProposal } from "./candidate-seed.js";
 import { classifyChanges, computeChangeSetHash } from "./change-set.js";
-import { DEFAULT_GENERATION_CONFIG, buildGenerationRequest, summarizeCandidateBooks } from "./generation-request.js";
+import { DEFAULT_GENERATION_CONFIG, assertDecisionMatchesRequest, buildGenerationRequest, summarizeCandidateBooks, type GenerationRequest } from "./generation-request.js";
+import { persistCurationHandoff } from "./curation-handoff.js";
 import { runBuildToUpdateHandoff } from "./handoff.js";
 import { locateCollection } from "./locate-collection.js";
 import { resolveBookPackageForAssignment } from "./parser-worker.js";
@@ -153,6 +155,7 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
     const seedResult = await importCandidateSeed(
       options.candidateSeedRoot,
       join(resolve(workspaceRoot), `.work/collections/${runId}/curation`),
+      routeKey,
     );
     seedProposals = seedResult.bookKeyProposals;
   }
@@ -507,4 +510,60 @@ export async function resolveSkillConflictChoice(
     ...(options.clock ? { clock: options.clock } : {}),
   });
   return { outcome: "awaiting_confirmation", run: advancedRun };
+}
+
+/** Build counterpart of update's generation confirmation: all first-version books require Agent curation. */
+export async function resolveBuildGenerationConfirmation(options: {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly generationDecision: GenerationDecision;
+  readonly clock?: () => string;
+}): Promise<{ readonly outcome: "awaiting_curation"; readonly run: WorkflowRun }> {
+  const { workspaceRoot, runId, generationDecision } = options;
+  const { run, hash } = await readRun(workspaceRoot, runId);
+  if (run.operation !== "build" || run.status !== "awaiting_confirmation") {
+    throw new BuildCoordinatorError(`build run 必须处于 awaiting_confirmation，当前是 ${run.status}`);
+  }
+  const request = JSON.parse(
+    await readFile(join(resolve(workspaceRoot), run.requestPath), "utf8"),
+  ) as GenerationRequest;
+  assertDecisionMatchesRequest(request, generationDecision.requestHash);
+  const affectedBookKeys = run.inputSnapshot.files
+    .map((file) => file.bookKey)
+    .filter((bookKey): bookKey is string => bookKey !== null)
+    .sort();
+  const curationRoot = `.work/collections/${runId}/curation`;
+  const { requestPath } = await persistCurationHandoff(workspaceRoot, runId, {
+    operation: "build",
+    routeKey: run.targetRouteKey,
+    candidateBookPackages: affectedBookKeys.map((bookKey) => ({
+      bookKey,
+      candidatePackageDir: `${run.candidateRoot}/books/${bookKey}`,
+    })),
+    changedSources: {
+      modified: [],
+      renamed: [],
+      added: affectedBookKeys,
+      removed: [],
+      rebuildRequired: [],
+    },
+    affectedBookKeys,
+    previousAuthorityInventoryHash: null,
+    gateProfile: "normal",
+    candidateCurationRoot: curationRoot,
+    requiredSelfChecks: ["connections_resolve", "sources_resolve"],
+  });
+  const advanced = await casAdvanceRun(workspaceRoot, {
+    ...baseFields(run),
+    status: "awaiting_curation",
+    nextAction: "edit_curation",
+    requestPath,
+    revision: run.revision + 1,
+    previousHash: hash,
+    updatedAt: nowIso(options.clock),
+    generationDecision,
+    affectedBookKeys,
+    curationRoot,
+  });
+  return { outcome: "awaiting_curation", run: advanced.run };
 }

@@ -254,6 +254,26 @@ describe("commitPublicationTransactionSafely", () => {
     expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
   });
 
+  it("rolls back an identical old/new target interrupted at backup_intent", async () => {
+    const root = await freshRoot();
+    await writeText(root, "build-report.json", '{"marker":"same"}');
+    const handle = await beginPublicationTransaction(root, [FILE_TARGET]);
+    await writeText(handle.candidateRoot, "build-report.json", '{"marker":"same"}');
+    await sealPublicationCandidate(root, handle);
+
+    await expect(
+      commitPublicationTransactionSafely(root, handle, {
+        onStep(label) {
+          if (label === "target:file-target:backup_intent") throw new Error("identical target interruption");
+        },
+      }),
+    ).rejects.toThrow("identical target interruption");
+
+    expect(await readText(root, "build-report.json")).toBe('{"marker":"same"}');
+    expect(await exists(join(root, ".work/releases/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/releases/transactions", handle.transactionId))).toBe(false);
+  });
+
   it("finishes the committed version when cleanup throws after COMMITTED is durable", async () => {
     const root = await freshRoot();
     await writeText(root, "build-report.json", '{"marker":"old"}');

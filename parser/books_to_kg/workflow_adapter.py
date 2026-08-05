@@ -60,6 +60,15 @@ def build_typescript_argv(operation: str, args: argparse.Namespace) -> list[str]
             argv += ["--target", args.target]
         for expression in args.inputs:
             argv += ["--input", normalize_input_expression(expression, workspace_root)]
+        if operation == "build" and args.skill_name is not None:
+            argv += ["--skill-name", args.skill_name]
+        if operation == "build" and args.candidate_seed is not None:
+            candidate_seed = Path(args.candidate_seed)
+            if not candidate_seed.is_absolute():
+                raise WorkflowAdapterError(
+                    f"--candidate-seed 必须是绝对路径，当前是 {candidate_seed}"
+                )
+            argv += ["--candidate-seed", str(candidate_seed.resolve())]
         if operation == "update":
             for book_key in args.rebuild:
                 argv += ["--rebuild", book_key]

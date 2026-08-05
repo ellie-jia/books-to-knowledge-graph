@@ -399,10 +399,16 @@ describe("compile staging", () => {
     expect(stderr).toContain("P0-D3");
   });
 
-  it("still refuses build and update (well-formed, but not yet wired to a coordinator)", async () => {
-    const deps = compileDeps(".");
-    expect(await main(["build", "--input", "x", "--workspace", ABS_WORKSPACE], deps)).toBe(1);
-    expect(await main(["update", "--target", "t", "--workspace", ABS_WORKSPACE], deps)).toBe(1);
+  it("prepares a real build run instead of returning the former placeholder", async () => {
+    const workspaceRoot = await freshRoot();
+    await mkdir(join(workspaceRoot, "data/books"), { recursive: true });
+    await writeFile(join(workspaceRoot, "data/books/x.epub"), "epub-candidate", "utf8");
+    expect(
+      await main(
+        ["build", "--input", "data/books/x.epub", "--skill-name", "test-skill", "--workspace", workspaceRoot],
+        compileDeps(workspaceRoot),
+      ),
+    ).toBe(0);
   });
 
   it("cannot read while an exclusive publication lock is held, and succeeds once it is released", async () => {
@@ -440,11 +446,13 @@ describe("compile staging", () => {
 
 describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)", () => {
   it("build prepare: a single --input", () => {
-    const invocation = parseWorkflowInvocation("build", ["--input", "data/books/x.epub", "--workspace", ABS_WORKSPACE]);
+    const invocation = parseWorkflowInvocation("build", ["--input", "data/books/x.epub", "--skill-name", "test-skill", "--workspace", ABS_WORKSPACE]);
     expect(invocation).toEqual({
       mode: "prepare",
       operation: "build",
       inputs: ["data/books/x.epub"],
+      skillName: "test-skill",
+      candidateSeedRoot: null,
       workspaceRoot: ABS_WORKSPACE,
       json: false,
     });
@@ -456,6 +464,8 @@ describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)"
       "data/books/a.epub",
       "--input",
       "data/books/b.epub",
+      "--skill-name",
+      "test-skill",
       "--workspace",
       ABS_WORKSPACE,
       "--json",
@@ -464,6 +474,8 @@ describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)"
       mode: "prepare",
       operation: "build",
       inputs: ["data/books/a.epub", "data/books/b.epub"],
+      skillName: "test-skill",
+      candidateSeedRoot: null,
       workspaceRoot: ABS_WORKSPACE,
       json: true,
     });
@@ -521,7 +533,7 @@ describe("parseWorkflowInvocation — illegal forms all reject, none create a ru
   it.each<[string, readonly string[], RegExp]>([
     [
       "build: --input and --resume together (prepare/resume mutually exclusive)",
-      ["build", "--input", "x", "--resume", RUN_ID, "--workspace", ABS_WORKSPACE],
+      ["build", "--input", "x", "--skill-name", "test-skill", "--resume", RUN_ID, "--workspace", ABS_WORKSPACE],
       /互斥/,
     ],
     [
@@ -544,7 +556,7 @@ describe("parseWorkflowInvocation — illegal forms all reject, none create a ru
       ["update", "--target", "t", "--rebuild", "k", "--rebuild", "k", "--workspace", ABS_WORKSPACE],
       /重复值/,
     ],
-    ["build: relative --workspace", ["build", "--input", "x", "--workspace", "relative/path"], /绝对路径/],
+    ["build: relative --workspace", ["build", "--input", "x", "--skill-name", "test-skill", "--workspace", "relative/path"], /绝对路径/],
     ["build: missing --input and --resume both", ["build", "--workspace", ABS_WORKSPACE], /--input.*--resume/],
     ["update: missing --target and --resume both", ["update", "--workspace", ABS_WORKSPACE], /--target/],
     [
@@ -554,12 +566,12 @@ describe("parseWorkflowInvocation — illegal forms all reject, none create a ru
     ],
     [
       "build: unknown flag",
-      ["build", "--input", "x", "--foo", "bar", "--workspace", ABS_WORKSPACE],
+      ["build", "--input", "x", "--skill-name", "test-skill", "--foo", "bar", "--workspace", ABS_WORKSPACE],
       /未知参数/,
     ],
     [
       "build: duplicate --workspace (singleton)",
-      ["build", "--input", "x", "--workspace", ABS_WORKSPACE, "--workspace", ABS_WORKSPACE],
+      ["build", "--input", "x", "--skill-name", "test-skill", "--workspace", ABS_WORKSPACE, "--workspace", ABS_WORKSPACE],
       /不得重复/,
     ],
     [
@@ -576,43 +588,50 @@ describe("parseWorkflowInvocation — illegal forms all reject, none create a ru
 });
 
 describe("compile build/update — --json only switches the renderer, never state or exit code", () => {
-  it("same exit code and blocked status whether or not --json is passed", async () => {
-    const plain = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE], compileDeps(ABS_WORKSPACE));
-    const json = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE, "--json"], compileDeps(ABS_WORKSPACE));
+  async function buildWorkspace(json: boolean) {
+    const workspaceRoot = await freshRoot();
+    await mkdir(join(workspaceRoot, "data/books"), { recursive: true });
+    await writeFile(join(workspaceRoot, "data/books/x.epub"), "epub-candidate", "utf8");
+    return run(
+      ["build", "--input", "data/books/x.epub", "--skill-name", "test-skill", "--workspace", workspaceRoot, ...(json ? ["--json"] : [])],
+      compileDeps(workspaceRoot),
+    );
+  }
+
+  it("returns a successful waiting state in both render modes", async () => {
+    const plain = await buildWorkspace(false);
+    const json = await buildWorkspace(true);
     expect(json.code).toBe(plain.code);
+    expect(json.code).toBe(0);
   });
 
   it("--json stdout is exactly one canonical JSON object with the expected shape", async () => {
-    const { code, stdout } = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE, "--json"], compileDeps(ABS_WORKSPACE));
-    expect(code).toBe(1);
+    const { code, stdout } = await buildWorkspace(true);
+    expect(code).toBe(0);
     const parsed = JSON.parse(stdout) as {
       runId: string | null;
       operation: string;
       status: string;
       nextAction: string | null;
       requestPath: string | null;
-      blockedReason: { code: string; message: string };
+      revision: number;
     };
     expect(parsed).toEqual({
-      runId: null,
+      runId: expect.stringMatching(/^run_/),
       operation: "build",
-      status: "blocked",
-      nextAction: null,
-      requestPath: null,
-      blockedReason: { code: "not_implemented", message: expect.any(String) },
-      receivedInvocation: { mode: "prepare", operation: "build", inputs: ["x"], workspaceRoot: ABS_WORKSPACE, json: true },
+      status: "awaiting_book_keys",
+      nextAction: "assign_book_keys",
+      requestPath: expect.stringContaining("book-key-request.json"),
+      revision: 0,
+      targetCollectionId: expect.any(String),
+      targetRouteKey: expect.stringMatching(/^test-skill--/),
     });
   });
 
-  it("--json on a resume invocation echoes the runId back", async () => {
-    const { stdout } = await run(["build", "--resume", RUN_ID, "--workspace", ABS_WORKSPACE, "--json"], compileDeps(ABS_WORKSPACE));
-    expect((JSON.parse(stdout) as { runId: string }).runId).toBe(RUN_ID);
-  });
-
   it("without --json, stdout is a human summary, not JSON", async () => {
-    const { stdout } = await run(["build", "--input", "x", "--workspace", ABS_WORKSPACE], compileDeps(ABS_WORKSPACE));
+    const { stdout } = await buildWorkspace(false);
     expect(() => JSON.parse(stdout)).toThrow();
-    expect(stdout).toContain("status=blocked");
+    expect(stdout).toContain("status=awaiting_book_keys");
   });
 
   it("golden: renders Chinese, emoji, null, numbers, and arrays identically to canonical JSON — no key escaping, no ASCII-escaping of non-ASCII content", () => {

@@ -898,6 +898,17 @@ async function rollbackOneTarget(workspaceRoot: string, txnDir: string, target: 
   if (destinationHash !== null) {
     // Either untouched (destination still holds the pre-transaction tree, backup_intent never
     // ran) or fully promoted (destination holds the new candidate tree). Disambiguate by hash.
+    // When old/new bytes are identical, hash alone cannot distinguish those states. The still-
+    // present candidate plus absent backup is the unique untouched shape; recognize it before
+    // the generic promoted branch, which correctly expects the candidate slot to be empty.
+    if (
+      target.destinationExisted &&
+      destinationHash === target.oldTreeHash &&
+      candidateHash === target.newTreeHash &&
+      backupHash === null
+    ) {
+      return;
+    }
     if (destinationHash === target.newTreeHash) {
       requireTreeHash(target.id, "candidate", candidateHash, null);
       // Promoted: move the wrongly-promoted new tree back to its candidate slot.

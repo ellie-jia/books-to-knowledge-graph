@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { cp, readdir, readFile, stat } from "node:fs/promises";
-import { basename, join, relative, resolve } from "node:path";
+import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { curationCompleteSubmissionSchema, type WorkflowRun } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
+import { casAdvanceRun, readRun } from "./run-store.js";
 
 function sha256OfFileBytes(bytes: Buffer): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -68,14 +70,7 @@ export type SelfCheckResult = {
   readonly notes: string;
 };
 
-export type CurationCompleteSubmission = {
-  readonly requestHash: string;
-  readonly executionMode: "local" | "remote";
-  readonly provider: string | null;
-  /** Workspace-relative paths under the candidate curation root the Agent claims to have touched. */
-  readonly modifiedFiles: readonly string[];
-  readonly selfCheckResults: readonly SelfCheckResult[];
-};
+export type CurationCompleteSubmission = import("@bkg/schema").CurationCompleteSubmission;
 
 /** The Agent's submission must reference the exact request and complete every required self-check. */
 export function assertSubmissionMatchesRequest(
@@ -251,4 +246,88 @@ export function assertCurationCompleteMatchesCandidateDiff(
 /** Convenience: relativize an absolute path for callers that walked the tree with `node:path`. */
 export function toCurationRelativePath(curationRoot: string, absolutePath: string): string {
   return relative(resolve(curationRoot), absolutePath).split("\\").join("/");
+}
+
+const CURATION_BASELINE_FILE = "curation-baseline.json";
+
+async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
+  await mkdir(dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
+}
+
+/** Persists the exact request and pre-Agent tree snapshot used by the later resume CAS. */
+export async function persistCurationHandoff(
+  workspaceRoot: string,
+  runId: string,
+  requestInput: CurationRequestInput,
+): Promise<{ readonly request: CurationRequest; readonly requestPath: string }> {
+  const root = resolve(workspaceRoot);
+  const request = buildCurationRequest(requestInput);
+  const requestPath = `.work/collections/${runId}/curation-request.json`;
+  const candidateRoot = join(root, request.candidateCurationRoot);
+  const baseline = await snapshotCurationTree(candidateRoot);
+  await writeJsonFile(join(root, requestPath), request);
+  await writeJsonFile(join(root, `.work/collections/${runId}/${CURATION_BASELINE_FILE}`), Object.fromEntries(baseline));
+  return { request, requestPath };
+}
+
+function sharedRunFields(run: WorkflowRun) {
+  return {
+    schemaVersion: run.schemaVersion,
+    runId: run.runId,
+    operation: run.operation,
+    createdAt: run.createdAt,
+    targetCollectionId: run.targetCollectionId,
+    targetRouteKey: run.targetRouteKey,
+    candidateRoot: run.candidateRoot,
+    inputSnapshot: run.inputSnapshot,
+    changeSetHash: run.changeSetHash,
+    bookKeyAssignment: run.bookKeyAssignment,
+    removalDecision: run.removalDecision,
+    skillConflictChoice: run.skillConflictChoice,
+    generationDecision: run.generationDecision,
+  };
+}
+
+/** Validates `curation-complete.json` and advances the persisted run exactly one revision. */
+export async function completeCurationHandoff(
+  workspaceRoot: string,
+  runId: string,
+  options: { readonly clock?: () => string } = {},
+): Promise<Extract<WorkflowRun, { status: "ready_to_publish" }>> {
+  const root = resolve(workspaceRoot);
+  const { run, hash } = await readRun(root, runId);
+  if (run.status !== "awaiting_curation") {
+    throw new CurationHandoffError(`run 必须处于 awaiting_curation，当前是 ${run.status}`);
+  }
+  const request = JSON.parse(await readFile(join(root, run.requestPath), "utf8")) as CurationRequest;
+  const submission = curationCompleteSubmissionSchema.parse(
+    JSON.parse(await readFile(join(root, `.work/collections/${runId}/curation-complete.json`), "utf8")),
+  );
+  assertSubmissionMatchesRequest(request, submission);
+
+  const baselineRaw = JSON.parse(
+    await readFile(join(root, `.work/collections/${runId}/${CURATION_BASELINE_FILE}`), "utf8"),
+  ) as Record<string, string>;
+  const before = new Map(Object.entries(baselineRaw));
+  const after = await snapshotCurationTree(join(root, run.curationRoot));
+  const diff = diffCurationSnapshots(before, after);
+  assertCurationCompleteMatchesCandidateDiff(
+    diff,
+    submission.modifiedFiles,
+    allowedCurationScope(run.targetRouteKey, run.affectedBookKeys),
+  );
+
+  const advanced = await casAdvanceRun(root, {
+    ...sharedRunFields(run),
+    status: "ready_to_publish",
+    nextAction: "publish",
+    requestPath: null,
+    revision: run.revision + 1,
+    previousHash: hash,
+    updatedAt: (options.clock ?? (() => new Date().toISOString()))(),
+    precommitIntent: null,
+  });
+  if (advanced.run.status !== "ready_to_publish") throw new CurationHandoffError("内部状态推进失败");
+  return advanced.run;
 }

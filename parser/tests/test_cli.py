@@ -22,7 +22,7 @@ def test_parser_exposes_core_commands():
 
 def test_build_accepts_multiple_inputs_and_globs():
     parser = build_parser()
-    args = parser.parse_args(["build", "a.epub", "b.epub", "--workspace", "/abs"])
+    args = parser.parse_args(["build", "a.epub", "b.epub", "--skill-name", "test-skill", "--workspace", "/abs"])
     assert args.inputs == ["a.epub", "b.epub"]
 
 
@@ -290,12 +290,10 @@ def test_analyze_with_explicit_workspace_resolves_relative_inputs_against_it_not
 ABS_WORKSPACE = str(Path("/tmp/bkg-cli-grammar-fixture-workspace").resolve())
 
 
-def test_build_and_update_still_raise(tmp_path):
-    # 语法合法但 coordinator 尚未接线：TypeScript 侧对合法调用返回 status=blocked（退出码非零），
-    # 不是 argparse 层面的 NotImplementedInPhase——那只保留给真正未知的顶层命令。
-    # 转译成 TypeScript argv 的完整 grammar 覆盖见 test_workflow_adapter.py。
+def test_build_and_update_reject_missing_targets(tmp_path):
+    # Adapter 已接入真实 coordinator；不存在的输入/Collection 必须失败且不创建伪 run。
     for argv in (
-        ["build", "x", "--workspace", ABS_WORKSPACE],
+        ["build", "x", "--skill-name", "test-skill", "--workspace", ABS_WORKSPACE],
         ["update", "x", "--workspace", ABS_WORKSPACE],
     ):
         assert main(argv) != 0

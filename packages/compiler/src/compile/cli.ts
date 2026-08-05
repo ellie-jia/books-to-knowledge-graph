@@ -1,7 +1,16 @@
-import { DEFAULT_PORTABLE_EXCERPT_POLICY } from "@bkg/schema";
-import { readdir, stat } from "node:fs/promises";
+import {
+  DEFAULT_PORTABLE_EXCERPT_POLICY,
+  bookKeyAssignmentSchema,
+  generationDecisionSchema,
+  removalDecisionSetSchema,
+  skillConflictChoiceSchema,
+} from "@bkg/schema";
+import { execFile } from "node:child_process";
+import { cp, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { parse as parseYaml } from "yaml";
 import { renderOpenCollectionsAction } from "../actions/open-collections.js";
 import { assertPartitions } from "../assert-partitions.js";
 import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
@@ -25,6 +34,25 @@ import { validateOutputs } from "../validate-outputs.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import { assertCurrentGate1Passed, assertCurrentGate1PassedForPublish } from "./gate-1-binding.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
+import {
+  prepareBuild,
+  resolveBookKeyAssignment,
+  resolveBuildGenerationConfirmation,
+  resolveSkillConflictChoice,
+} from "../workflow/build-coordinator.js";
+import { readRun } from "../workflow/run-store.js";
+import {
+  prepareUpdate,
+  resolveGenerationConfirmation,
+  resolveRemovalConfirmation,
+  resolveUpdateBookKeyAssignment,
+  resolveUpdateSkillConflictChoice,
+} from "../workflow/update-coordinator.js";
+import { completeCurationHandoff } from "../workflow/curation-handoff.js";
+import { activateHandoffChild } from "../workflow/handoff.js";
+import { finalizeReadyRun } from "../workflow/workflow-publication.js";
+
+const execFileAsync = promisify(execFile);
 
 export type CompileCliDeps = {
   readonly workspaceRoot: string;
@@ -79,7 +107,7 @@ function assertAbsoluteWorkspace(command: string, value: string): string {
 
 // --- Workflow (build/update) invocation grammar -------------------------------------------------
 // Product-spec §8.1's four mutually exclusive forms:
-//   build  <INPUT> [<INPUT> ...] --workspace <ABS> [--json]
+//   build  <INPUT> [<INPUT> ...] --skill-name <NAME> [--candidate-seed <ABS>] --workspace <ABS> [--json]
 //   build  --resume <RUN_ID>     --workspace <ABS> [--json]
 //   update <TARGET> [<INPUT> ...] [--rebuild <BOOK_KEY> ...] --workspace <ABS> [--json]
 //   update --resume <RUN_ID>      --workspace <ABS> [--json]
@@ -88,7 +116,7 @@ function assertAbsoluteWorkspace(command: string, value: string): string {
 // grammar onto the other before spawning this process, never the other way around.
 
 export type WorkflowInvocation =
-  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly workspaceRoot: string; readonly json: boolean }
+  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly skillName: string; readonly candidateSeedRoot: string | null; readonly workspaceRoot: string; readonly json: boolean }
   | { readonly mode: "resume"; readonly operation: "build"; readonly runId: string; readonly workspaceRoot: string; readonly json: boolean }
   | {
       readonly mode: "prepare";
@@ -113,15 +141,31 @@ export function parseWorkflowInvocation(
   const hasResume = resume !== undefined;
 
   if (operation === "build") {
-    if (hasResume === inputs.length > 0) {
+    const skillName = readFlag(args, "skill-name");
+    const candidateSeed = readFlag(args, "candidate-seed");
+    const hasPrepareFields = inputs.length > 0 || skillName !== undefined || candidateSeed !== undefined;
+    if (hasResume && hasPrepareFields) {
+      throw new Error("build：--resume 不得与 --input/--skill-name/--candidate-seed 同时出现（prepare/resume 互斥）");
+    }
+    if (!hasResume && inputs.length === 0) {
       throw new Error(
-        hasResume
-          ? "build：--resume 与 --input 不得同时出现（prepare/resume 互斥）"
-          : "build：必须提供至少一个 --input，或改用 --resume 恢复既有 run",
+        "build：必须提供至少一个 --input，或改用 --resume 恢复既有 run",
       );
     }
     if (hasResume) return { mode: "resume", operation: "build", runId: resume!, workspaceRoot, json };
-    return { mode: "prepare", operation: "build", inputs, workspaceRoot, json };
+    if (skillName === undefined) throw new Error("build：prepare 必须提供 --skill-name");
+    if (candidateSeed !== undefined && !isAbsolute(candidateSeed)) {
+      throw new Error(`build：--candidate-seed 必须是绝对路径：${candidateSeed}`);
+    }
+    return {
+      mode: "prepare",
+      operation: "build",
+      inputs,
+      skillName,
+      candidateSeedRoot: candidateSeed ?? null,
+      workspaceRoot,
+      json,
+    };
   }
 
   const target = readFlag(args, "target");
@@ -138,11 +182,7 @@ export function parseWorkflowInvocation(
   return { mode: "prepare", operation: "update", target, inputs, rebuildBookKeys, workspaceRoot, json };
 }
 
-/**
- * A loose projection of the eventual `WorkflowRun`-shaped stdout contract (product-spec §8.1) —
- * this CLI layer never imports `workflowRunSchema` itself, since the real coordinators (later
- * tasks) own producing a schema-valid run response; this type only needs to be renderable.
- */
+/** The stable stdout projection of the persisted workflow-run machine contract. */
 export type WorkflowCliResponse = {
   readonly runId: string | null;
   readonly operation: "build" | "update";
@@ -179,7 +219,7 @@ const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   staging: ["route", "staging", "allow-fixture", "workspace"],
   publish: ["route", "allow-fixture", "dry-run", "workspace"],
-  build: ["input", "resume", "workspace", "json"],
+  build: ["input", "skill-name", "candidate-seed", "resume", "workspace", "json"],
   update: ["target", "input", "rebuild", "resume", "workspace", "json"],
   "open-collections": [],
 };
@@ -482,31 +522,223 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
 }
 
 /**
- * `build`/`update`'s grammar is locked (this task); the coordinators that actually drive a run
- * through its states are later tasks. Until then, a well-formed invocation still produces a real,
- * renderable `WorkflowCliResponse` (never a bare thrown error) so `--json` output already has a
- * stable, testable shape to golden-match against the Python side — it is just always `blocked`.
- */
-/**
  * `receivedInvocation` echoes back exactly what this process parsed from argv (workspaceRoot,
  * inputs, target, rebuildBookKeys — whichever apply to `mode`) — not required by the state-machine
  * contract itself, but load-bearing for the Task 14 cross-cwd integration test: it is the only way
  * to observe, from the adapter's captured stdout, that a workspace-relative `--input` normalized
  * the exact same way regardless of which directory `uv run --directory parser` was invoked from.
  */
-function notYetImplementedResponse(invocation: WorkflowInvocation): WorkflowCliResponse {
+function workflowRunResponse(run: Awaited<ReturnType<typeof readRun>>["run"]): WorkflowCliResponse {
   return {
-    runId: invocation.mode === "resume" ? invocation.runId : null,
-    operation: invocation.operation,
-    status: "blocked",
-    nextAction: null,
-    requestPath: null,
-    blockedReason: {
-      code: "not_implemented",
-      message: `${invocation.operation} 尚未实现（P0-F 后续任务接线）。当前提供 staging（写 staging，不发布）与 publish（原子发布）。`,
-    },
-    receivedInvocation: invocation,
+    runId: run.runId,
+    operation: run.operation,
+    status: run.status,
+    nextAction: run.nextAction,
+    requestPath: run.requestPath,
+    revision: run.revision,
+    targetCollectionId: run.targetCollectionId,
+    targetRouteKey: run.targetRouteKey,
   };
+}
+
+async function runWebBuildForWorkspace(workspaceRoot: string): Promise<void> {
+  await execFileAsync("npm", ["run", "build"], { cwd: REPO_ROOT });
+  const source = join(REPO_ROOT, "packages/web/dist");
+  const destination = join(resolve(workspaceRoot), "packages/web/dist");
+  if (resolve(source) === resolve(destination)) return;
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(source, destination, { recursive: true, force: true });
+}
+
+async function getCurrentParserFingerprint(): Promise<string> {
+  const { stdout } = await execFileAsync(
+    "uv",
+    ["run", "--directory", join(REPO_ROOT, "parser"), "books-to-knowledge-graph", "parser-fingerprint"],
+    { cwd: REPO_ROOT },
+  );
+  const fingerprint = stdout.trim();
+  if (!/^parser_[a-f0-9]{12}$/.test(fingerprint)) {
+    throw new Error(`Parser 返回了非法 fingerprint：${fingerprint}`);
+  }
+  return fingerprint;
+}
+
+async function readReadyCollectionBookKeys(workspaceRoot: string, run: Awaited<ReturnType<typeof readRun>>["run"]): Promise<readonly string[]> {
+  const candidateCollection = join(
+    resolve(workspaceRoot),
+    `.work/collections/${run.runId}/curation/collections/${run.targetRouteKey}/collection.yaml`,
+  );
+  let raw: string;
+  try {
+    raw = await readFile(candidateCollection, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    raw = await readFile(join(resolve(workspaceRoot), `curation/collections/${run.targetRouteKey}/collection.yaml`), "utf8");
+  }
+  const parsed = parseYaml(raw) as { readonly bookKeys?: unknown };
+  if (!Array.isArray(parsed.bookKeys) || parsed.bookKeys.some((value) => typeof value !== "string")) {
+    throw new Error(`${run.targetRouteKey}/collection.yaml 缺少合法 bookKeys`);
+  }
+  return [...parsed.bookKeys].sort();
+}
+
+async function finalizeReadyWorkflowRun(
+  workspaceRoot: string,
+  run: Extract<Awaited<ReturnType<typeof readRun>>["run"], { status: "ready_to_publish" }>,
+  deps: CompileCliDeps,
+): Promise<Awaited<ReturnType<typeof readRun>>["run"]> {
+  const allBookKeys = await readReadyCollectionBookKeys(workspaceRoot, run);
+  const candidateBooksRoot = join(resolve(workspaceRoot), run.candidateRoot, "books");
+  let rewrittenBookKeys: string[] = [];
+  try {
+    rewrittenBookKeys = (await readdir(candidateBooksRoot, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && allBookKeys.includes(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const result = await finalizeReadyRun({
+    workspaceRoot,
+    run,
+    allBookKeys,
+    rewrittenBookKeys,
+    sourceInputs: run.inputSnapshot.sourceInputs,
+    prepareWebAssets: () => runWebBuildForWorkspace(workspaceRoot),
+    deps: {
+      workspaceRoot,
+      getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+      assertGate1PassedForPublish: deps.assertGate1PassedForPublish,
+      ...(deps.runGit ? { runGit: deps.runGit } : {}),
+      ...(deps.clock ? { clock: deps.clock } : {}),
+      ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),
+    },
+  });
+  return result.run;
+}
+
+async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileCliDeps): Promise<WorkflowCliResponse> {
+  if (resolve(invocation.workspaceRoot) !== resolve(deps.workspaceRoot)) {
+    throw new Error(
+      `${invocation.operation}：argv --workspace（${invocation.workspaceRoot}）与 CLI workspace（${deps.workspaceRoot}）不一致`,
+    );
+  }
+  if (invocation.mode === "resume") {
+    const { run } = await readRun(invocation.workspaceRoot, invocation.runId);
+    if (run.operation !== invocation.operation) {
+      throw new Error(
+        `${invocation.operation}：run ${invocation.runId} 属于 ${run.operation}，必须使用对应 operation 恢复`,
+      );
+    }
+    const decisionsRoot = join(invocation.workspaceRoot, `.work/collections/${run.runId}/decisions`);
+    const readDecision = async (fileName: string): Promise<unknown> =>
+      JSON.parse(await readFile(join(decisionsRoot, fileName), "utf8"));
+    if (run.status === "awaiting_removal_confirmation") {
+      const result = await resolveRemovalConfirmation({
+        workspaceRoot: invocation.workspaceRoot,
+        runId: run.runId,
+        removalDecision: removalDecisionSetSchema.parse(await readDecision("removal-decision.json")),
+        getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+        ...(deps.clock ? { clock: deps.clock } : {}),
+      });
+      return workflowRunResponse(result.run);
+    }
+    if (run.status === "awaiting_book_keys") {
+      const assignment = bookKeyAssignmentSchema.parse(await readDecision("book-key-assignment.json"));
+      const result =
+        run.operation === "build"
+          ? await resolveBookKeyAssignment({
+              workspaceRoot: invocation.workspaceRoot,
+              runId: run.runId,
+              assignment,
+              getCurrentParserFingerprint,
+              getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            })
+          : await resolveUpdateBookKeyAssignment({
+              workspaceRoot: invocation.workspaceRoot,
+              runId: run.runId,
+              assignment,
+              getCurrentParserFingerprint,
+              getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+      return workflowRunResponse(result.run);
+    }
+    if (run.status === "awaiting_skill_conflict_choice") {
+      const choice = skillConflictChoiceSchema.parse(await readDecision("skill-conflict-choice.json"));
+      const result =
+        run.operation === "build"
+          ? await resolveSkillConflictChoice({
+              workspaceRoot: invocation.workspaceRoot,
+              runId: run.runId,
+              choice,
+              getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            })
+          : await resolveUpdateSkillConflictChoice({
+              workspaceRoot: invocation.workspaceRoot,
+              runId: run.runId,
+              choice,
+              getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+      return workflowRunResponse("run" in result ? result.run : result.parentRun);
+    }
+    if (run.status === "awaiting_confirmation") {
+      const generationDecision = generationDecisionSchema.parse(await readDecision("generation-decision.json"));
+      const result =
+        run.operation === "build"
+          ? await resolveBuildGenerationConfirmation({
+              workspaceRoot: invocation.workspaceRoot,
+              runId: run.runId,
+              generationDecision,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            })
+          : await resolveGenerationConfirmation({
+              workspaceRoot: invocation.workspaceRoot,
+              runId: run.runId,
+              generationDecision,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            });
+      return workflowRunResponse(result.run);
+    }
+    if (run.status === "awaiting_curation") {
+      return workflowRunResponse(
+        await completeCurationHandoff(invocation.workspaceRoot, run.runId, deps.clock ? { clock: deps.clock } : {}),
+      );
+    }
+    if (run.status === "awaiting_handoff_activation") {
+      return workflowRunResponse((await activateHandoffChild({
+        workspaceRoot: invocation.workspaceRoot,
+        childRunId: run.runId,
+        ...(deps.clock ? { clock: deps.clock } : {}),
+      })).run);
+    }
+    if (run.status === "ready_to_publish") {
+      return workflowRunResponse(await finalizeReadyWorkflowRun(invocation.workspaceRoot, run, deps));
+    }
+    return workflowRunResponse(run);
+  }
+  if (invocation.operation === "build") {
+    const prepared = await prepareBuild({
+      workspaceRoot: invocation.workspaceRoot,
+      inputExpressions: invocation.inputs,
+      proposedSkillName: invocation.skillName,
+      ...(invocation.candidateSeedRoot ? { candidateSeedRoot: invocation.candidateSeedRoot } : {}),
+      ...(deps.clock ? { clock: deps.clock } : {}),
+    });
+    return workflowRunResponse(prepared.run);
+  }
+  const prepared = await prepareUpdate({
+    workspaceRoot: invocation.workspaceRoot,
+    target: invocation.target,
+    ...(invocation.inputs.length > 0 ? { inputExpressions: invocation.inputs } : {}),
+    rebuildBookKeys: invocation.rebuildBookKeys,
+    getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+    ...(deps.clock ? { clock: deps.clock } : {}),
+  });
+  return workflowRunResponse(prepared.run);
 }
 
 /** `compile publish`：把已解析的 argv 转成结构化选项，再委托给 publication/publish.ts 的编排。 */
@@ -542,9 +774,9 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
       case "build":
       case "update": {
         const invocation = parseWorkflowInvocation(command, rest);
-        const response = notYetImplementedResponse(invocation);
+        const response = await runWorkflowCommand(invocation, deps);
         console.log(renderWorkflowResponse(response, invocation.json));
-        return 1;
+        return response.status === "blocked" || response.status === "stale" ? 1 : 0;
       }
       case "open-collections":
         assertWellFormedArgs("open-collections", rest);

@@ -119,6 +119,7 @@ async function readBookKeyProposals(seedRoot: string): Promise<readonly BookKeyP
 export async function importCandidateSeed(
   seedRoot: string,
   candidateCurationRoot: string,
+  targetRouteKey?: string,
 ): Promise<ImportedCandidateSeed> {
   const absoluteSeedRoot = resolve(seedRoot);
   const absoluteCandidateRoot = resolve(candidateCurationRoot);
@@ -128,16 +129,32 @@ export async function importCandidateSeed(
 
   const copiedFiles: string[] = [];
   const rejectedFiles: string[] = [];
+  const collectionRoutes = new Set(
+    allFiles
+      .map((relativePath) => relativePath.split("/"))
+      .filter((parts) => parts[0] === "collections" && parts.length >= 3)
+      .map((parts) => parts[1]!),
+  );
+  if (targetRouteKey && collectionRoutes.size > 1) {
+    throw new CandidateSeedError(
+      `candidate seed 同时包含多个 Collection route，无法确定性映射到 ${targetRouteKey}：${[...collectionRoutes].sort().join(", ")}`,
+    );
+  }
   for (const relativePath of allFiles) {
     if (relativePath === PROPOSALS_FILE_NAME) continue;
     if (!isAllowedSeedPath(relativePath)) {
       rejectedFiles.push(relativePath);
       continue;
     }
-    const targetPath = join(absoluteCandidateRoot, relativePath);
+    const parts = relativePath.split("/");
+    const targetRelativePath =
+      targetRouteKey && parts[0] === "collections"
+        ? ["collections", targetRouteKey, ...parts.slice(2)].join("/")
+        : relativePath;
+    const targetPath = join(absoluteCandidateRoot, targetRelativePath);
     await mkdir(dirname(targetPath), { recursive: true });
     await copyFile(join(absoluteSeedRoot, relativePath), targetPath);
-    copiedFiles.push(relativePath);
+    copiedFiles.push(targetRelativePath);
   }
 
   const bookKeyProposals = await readBookKeyProposals(absoluteSeedRoot);

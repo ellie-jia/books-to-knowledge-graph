@@ -64,6 +64,32 @@ describe("importCandidateSeed — allowed semantic YAML", () => {
     expect(result.copiedFiles).toEqual(["collections/negotiation--a00001/views/overview.yaml"]);
   });
 
+  it("remaps one seed Collection route to the fresh run route", async () => {
+    const { seed, candidate } = await freshRoots();
+    await writeSeedFile(seed, "collections/seed-route--a00001/connections.yaml", "connections: []\n");
+    await writeSeedFile(seed, "collections/seed-route--a00001/synthesis.yaml", "synthesis: {}\n");
+
+    const result = await importCandidateSeed(seed, candidate, "fresh-route--b00002");
+
+    expect(result.copiedFiles).toEqual([
+      "collections/fresh-route--b00002/connections.yaml",
+      "collections/fresh-route--b00002/synthesis.yaml",
+    ]);
+    await expect(
+      readFile(join(candidate, "collections/fresh-route--b00002/connections.yaml"), "utf8"),
+    ).resolves.toBe("connections: []\n");
+  });
+
+  it("rejects ambiguous seeds with multiple Collection routes before copying", async () => {
+    const { seed, candidate } = await freshRoots();
+    await writeSeedFile(seed, "collections/first--a00001/connections.yaml", "connections: []\n");
+    await writeSeedFile(seed, "collections/second--b00002/connections.yaml", "connections: []\n");
+
+    await expect(importCandidateSeed(seed, candidate, "fresh-route--c00003")).rejects.toThrow(
+      /同时包含多个 Collection route/,
+    );
+  });
+
   it("copies multiple books and multiple view files together", async () => {
     const { seed, candidate } = await freshRoots();
     await writeSeedFile(seed, "books/advantage/book-map.yaml", "book: advantage\n");
