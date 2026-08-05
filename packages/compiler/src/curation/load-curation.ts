@@ -535,3 +535,22 @@ export async function loadCuration(
 
   return { ...snapshot, curationFingerprint: computeCurationFingerprint(snapshot) };
 }
+
+/**
+ * Loads curation from an explicit candidate root (e.g. `.work/collections/<runId>/`, which
+ * mirrors the real workspace's `curation/` and `compiled/` substructure) instead of the
+ * authoritative workspace. This is `loadCuration()` itself with a filesystem reader rebound to
+ * `candidateWorkspaceRoot` — every YAML inventory, Schema, source lock, and Gate 1 check it
+ * performs is identical to the authoritative path. Being staged under `.work/` never relaxes
+ * validation; there is no separate, weaker candidate-loading code path to drift from this one.
+ */
+export async function loadCandidateCuration(
+  candidateWorkspaceRoot: string,
+  routeKey: string,
+  options: { readonly anchorResolverFingerprint: string },
+): Promise<LoadedCuration> {
+  return loadCuration(candidateWorkspaceRoot, routeKey, {
+    ...options,
+    reader: createFilesystemReader(candidateWorkspaceRoot),
+  });
+}

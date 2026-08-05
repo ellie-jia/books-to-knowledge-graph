@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
 import { captureAuthorityInventory, createInventoryReader } from "../publication/authority-inventory.js";
 import { ROUTE_KEY, RESOLVER_FINGERPRINT, writeFormalWorkspace } from "./formal-workspace.test-support.js";
-import { loadCuration } from "./load-curation.js";
+import { loadCandidateCuration, loadCuration } from "./load-curation.js";
 
 let tempRoot = "";
 
@@ -175,6 +175,49 @@ describe("loadCuration", () => {
     await expect(loadCuration(root, ROUTE_KEY, validOptions)).rejects.toThrow(
       /book-b.*anchors\.lock\.json|lock-book/,
     );
+  });
+});
+
+describe("loadCandidateCuration", () => {
+  it("loads from the candidate root, completely ignoring a different authoritative root's content", async () => {
+    const authorityRoot = await freshRoot();
+    await writeFormalWorkspace(authorityRoot);
+
+    const candidateRoot = await mkdtemp(join(tmpdir(), "bkg-curation-candidate-"));
+    try {
+      await writeFormalWorkspace(candidateRoot, { bookAItemTitle: "候选根中的标题" });
+
+      const loaded = await loadCandidateCuration(candidateRoot, ROUTE_KEY, validOptions);
+
+      expect(loaded.books.find((b) => b.manifest.bookKey === "book-a")?.bookMap.items[0]?.title).toBe(
+        "候选根中的标题",
+      );
+    } finally {
+      await rm(candidateRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the exact same validation as the authoritative path — being under .work never relaxes a check", async () => {
+    const candidateRoot = await mkdtemp(join(tmpdir(), "bkg-curation-candidate-"));
+    try {
+      await writeFormalWorkspace(candidateRoot, { skipBookBLock: true });
+      await expect(loadCandidateCuration(candidateRoot, ROUTE_KEY, validOptions)).rejects.toThrow(
+        /book-b.*anchors\.lock\.json|lock-book/,
+      );
+    } finally {
+      await rm(candidateRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a missing compiled book exactly like loadCuration does", async () => {
+    const candidateRoot = await mkdtemp(join(tmpdir(), "bkg-curation-candidate-"));
+    try {
+      await writeFormalWorkspace(candidateRoot);
+      await rm(join(candidateRoot, "compiled/books/book-b"), { recursive: true, force: true });
+      await expect(loadCandidateCuration(candidateRoot, ROUTE_KEY, validOptions)).rejects.toThrow(/book-b/);
+    } finally {
+      await rm(candidateRoot, { recursive: true, force: true });
+    }
   });
 });
 

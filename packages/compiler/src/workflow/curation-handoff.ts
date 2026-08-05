@@ -1,0 +1,229 @@
+import { createHash } from "node:crypto";
+import { cp, readdir, readFile } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
+import { hashCanonical } from "../fingerprint.js";
+import { CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
+
+function sha256OfFileBytes(bytes: Buffer): string {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+/**
+ * `curation-request.json` / `curation-complete.json`: the handoff contract between the Compiler
+ * and the Agent for the `awaiting_curation` stage. The Agent edits YAML directly under the run's
+ * candidate curation root; the Compiler never generates or patches curation content itself. See
+ * product-spec.md §8.6 "Agent 语义自检".
+ */
+
+export class CurationHandoffError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CurationHandoffError";
+  }
+}
+
+export type CandidateBookPackageRef = {
+  readonly bookKey: string;
+  /** Workspace-relative candidate Book Package directory, e.g. `.work/collections/<runId>/compiled/books/<bookKey>`. */
+  readonly candidatePackageDir: string;
+};
+
+export type ChangedSourcesSummary = {
+  readonly modified: readonly string[];
+  readonly renamed: readonly { readonly previousPath: string; readonly currentPath: string; readonly bookKey: string }[];
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+  readonly rebuildRequired: readonly string[];
+};
+
+export type GateProfile = "normal" | "degraded";
+
+export type CurationRequestInput = {
+  readonly operation: "build" | "update";
+  readonly routeKey: string;
+  readonly candidateBookPackages: readonly CandidateBookPackageRef[];
+  readonly changedSources: ChangedSourcesSummary;
+  /** Sorted, deduplicated union of every bookKey the Agent may modify in this run. */
+  readonly affectedBookKeys: readonly string[];
+  /** `null` for `build` — there is no previous authority to compare against yet. */
+  readonly previousAuthorityInventoryHash: string | null;
+  readonly gateProfile: GateProfile;
+  /** Workspace-relative candidate curation root, e.g. `.work/collections/<runId>/curation`. */
+  readonly candidateCurationRoot: string;
+  readonly requiredSelfChecks: readonly string[];
+};
+
+export type CurationRequest = CurationRequestInput & { readonly requestHash: string };
+
+export function buildCurationRequest(input: CurationRequestInput): CurationRequest {
+  if (input.affectedBookKeys.length === 0) {
+    throw new CurationHandoffError("curation request 至少需要一个受影响的 bookKey");
+  }
+  return { ...input, requestHash: hashCanonical(input) };
+}
+
+export type SelfCheckResult = {
+  readonly checkId: string;
+  readonly passed: boolean;
+  readonly notes: string;
+};
+
+export type CurationCompleteSubmission = {
+  readonly requestHash: string;
+  readonly executionMode: "local" | "remote";
+  readonly provider: string | null;
+  /** Workspace-relative paths under the candidate curation root the Agent claims to have touched. */
+  readonly modifiedFiles: readonly string[];
+  readonly selfCheckResults: readonly SelfCheckResult[];
+};
+
+/** The Agent's submission must reference the exact request and complete every required self-check. */
+export function assertSubmissionMatchesRequest(
+  request: CurationRequest,
+  submission: CurationCompleteSubmission,
+): void {
+  if (submission.requestHash !== request.requestHash) {
+    throw new CurationHandoffError(
+      `curation-complete.requestHash（${submission.requestHash}）与当前 request hash` +
+        `（${request.requestHash}）不一致；request 在提交前已发生变化，需要重新确认`,
+    );
+  }
+  const submitted = new Map(submission.selfCheckResults.map((result) => [result.checkId, result]));
+  const missing = request.requiredSelfChecks.filter((checkId) => !submitted.has(checkId));
+  if (missing.length > 0) {
+    throw new CurationHandoffError(`curation-complete 缺少必须完成的自检项：${missing.join(", ")}`);
+  }
+  const failed = [...submitted.values()].filter((result) => !result.passed).map((result) => result.checkId);
+  if (failed.length > 0) {
+    throw new CurationHandoffError(`curation-complete 中以下自检项未通过：${failed.join(", ")}`);
+  }
+}
+
+// --- Seeding (update only) ------------------------------------------------------------------------
+
+/**
+ * `update` seeds the candidate curation root with a full copy of the current authoritative
+ * curation (the Collection's own directory plus every one of its declared books, not just the
+ * affected ones) so the Agent always edits a complete, coherent snapshot — never a partial one it
+ * would have to reconstruct context for. `build` never calls this: its candidate curation root
+ * starts empty and is populated by the Agent from scratch.
+ */
+export async function seedCandidateCurationForUpdate(
+  workspaceRoot: string,
+  routeKey: string,
+  candidateCurationRoot: string,
+  collectionBookKeys: readonly string[],
+): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const candidateRoot = resolve(candidateCurationRoot);
+
+  await cp(
+    join(root, CURATION_COLLECTIONS_DIR, routeKey),
+    join(candidateRoot, "collections", routeKey),
+    { recursive: true },
+  );
+  for (const bookKey of collectionBookKeys) {
+    await cp(join(root, CURATION_BOOKS_DIR, bookKey), join(candidateRoot, "books", bookKey), {
+      recursive: true,
+    });
+  }
+}
+
+// --- Candidate diff verification -------------------------------------------------------------------
+
+/** relativePath (within the curation root) -> sha256 of file content. Symlinks are rejected, not followed. */
+export type CurationTreeSnapshot = ReadonlyMap<string, string>;
+
+async function walk(absoluteDir: string, relativeDir: string, out: Map<string, string>): Promise<void> {
+  let entries;
+  try {
+    entries = await readdir(absoluteDir, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) {
+      throw new CurationHandoffError(`候选 curation 中不得包含 symbolic link：${join(relativeDir, entry.name)}`);
+    }
+    const childAbsolute = join(absoluteDir, entry.name);
+    const childRelative = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      await walk(childAbsolute, childRelative, out);
+    } else if (entry.isFile()) {
+      const bytes = await readFile(childAbsolute);
+      out.set(childRelative, sha256OfFileBytes(bytes));
+    }
+  }
+}
+
+/** Snapshots every file under a candidate curation root, keyed by path relative to that root. */
+export async function snapshotCurationTree(curationRoot: string): Promise<CurationTreeSnapshot> {
+  const out = new Map<string, string>();
+  await walk(resolve(curationRoot), "", out);
+  return out;
+}
+
+export type CurationDiff = {
+  readonly changed: readonly string[];
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+};
+
+/** Compares two snapshots of the same curation root taken before/after the Agent's edits. */
+export function diffCurationSnapshots(before: CurationTreeSnapshot, after: CurationTreeSnapshot): CurationDiff {
+  const changed: string[] = [];
+  const added: string[] = [];
+  const removed: string[] = [];
+  for (const [path, hash] of after) {
+    const previousHash = before.get(path);
+    if (previousHash === undefined) added.push(path);
+    else if (previousHash !== hash) changed.push(path);
+  }
+  for (const path of before.keys()) {
+    if (!after.has(path)) removed.push(path);
+  }
+  const sortFn = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return { changed: changed.sort(sortFn), added: added.sort(sortFn), removed: removed.sort(sortFn) };
+}
+
+/** The path prefixes (relative to the candidate curation root) an Agent may modify for this run. */
+export function allowedCurationScope(routeKey: string, affectedBookKeys: readonly string[]): readonly string[] {
+  return [`collections/${routeKey}/`, ...affectedBookKeys.map((bookKey) => `books/${bookKey}/`)];
+}
+
+/**
+ * Cross-checks the Agent's `modifiedFiles` claim against the real candidate diff: every actually
+ * changed/added/removed file must be declared (no silent under-reporting), and every actually
+ * changed/added/removed file must fall within `allowedScope` (no reaching outside the declared
+ * Collection/Book range) — regardless of whether it was declared. Declaring a file that turned out
+ * unchanged is not an error; only under-reporting and scope violations block the handoff.
+ */
+export function assertCurationCompleteMatchesCandidateDiff(
+  diff: CurationDiff,
+  claimedModifiedFiles: readonly string[],
+  allowedScope: readonly string[],
+): void {
+  const claimed = new Set(claimedModifiedFiles);
+  const actuallyTouched = [...diff.changed, ...diff.added, ...diff.removed].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+  const underReported = actuallyTouched.filter((path) => !claimed.has(path));
+  if (underReported.length > 0) {
+    throw new CurationHandoffError(
+      `候选 curation 中以下文件实际发生了变化，但未出现在 modifiedFiles 声明中：${underReported.join(", ")}`,
+    );
+  }
+
+  const inScope = (path: string) => allowedScope.some((prefix) => path.startsWith(prefix));
+  const outOfScope = actuallyTouched.filter((path) => !inScope(path));
+  if (outOfScope.length > 0) {
+    throw new CurationHandoffError(
+      `以下文件的变更超出本次 request 宣告的 Collection/Book 范围：${outOfScope.join(", ")}`,
+    );
+  }
+}
+
+/** Convenience: relativize an absolute path for callers that walked the tree with `node:path`. */
+export function toCurationRelativePath(curationRoot: string, absolutePath: string): string {
+  return relative(resolve(curationRoot), absolutePath).split("\\").join("/");
+}

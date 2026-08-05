@@ -4019,6 +4019,55 @@ recovery 的发布事务替换正式产物。
 
 自检不能证明语义绝对正确。首版通过来源可追溯和明确 provenance 标识 Agent 整理与作者表达的边界。
 
+### 候选策展交接（P0-F）
+
+`awaiting_curation` 状态把上面两份自检清单封装成一次机器可校验的交接，而不是让 Agent 凭记忆
+执行：coordinator 写出 `curation-request.json`，Agent 编辑运行目录中的候选 YAML 后写回
+`curation-complete.json`，Compiler 只信任自己重新计算出的候选差异，不信任 Agent 的文字描述。
+
+`curation-request.json` 至少包含：
+
+| 字段 | 含义 |
+|---|---|
+| `operation` | `build` 或 `update` |
+| `candidateBookPackages` | 本次涉及的候选 Book Package 目录（workspace-relative） |
+| `changedSources` | §11.1 变更分类结果：modified / renamed / added / removed / rebuildRequired |
+| `affectedBookKeys` | Agent 本次允许修改的 bookKey 全集，排序去重 |
+| `previousAuthorityInventoryHash` | 上一次发布的 authority inventory hash；`build` 为 `null` |
+| `gateProfile` | `normal` 或 `degraded` |
+| `candidateCurationRoot` | 候选 curation 根（workspace-relative） |
+| `requiredSelfChecks` | 本次必须逐项完成的自检 ID，取自上方"确定性校验"与"Agent 语义自检"两份清单 |
+| `requestHash` | 覆盖以上全部字段的 canonical hash |
+
+`build` 的候选 curation 完整位于运行目录，从空白开始由 Agent 创建。`update` 在生成
+`curation-request.json` 之前，先把上一次发布的权威 curation（Collection 目录 + 其声明的
+每一本书，不只是受影响的书）整份复制进候选根，Agent 得到的永远是完整、连贯的上下文，而不是
+需要自己拼出边界的局部片段；但只有 `affectedBookKeys` 对应的书籍目录和 Collection 目录允许
+实际发生变化。
+
+Agent 完成编辑后写出 `curation-complete.json`：
+
+| 字段 | 含义 |
+|---|---|
+| `requestHash` | 必须等于对应 `curation-request.json` 的 `requestHash`，引用旧 hash 一律拒绝 |
+| `executionMode` / `provider` | Agent 基于当前实际执行配置填写，本地模式下 `provider` 为 `null` |
+| `modifiedFiles` | Agent 声明自己触碰过的候选文件（workspace-relative，相对候选 curation 根） |
+| `selfCheckResults` | 每个 `requiredSelfChecks` 条目的通过结果与说明 |
+
+Compiler 收到 `curation-complete.json` 后，独立重新扫描候选 curation 根、与交接前的快照逐文件
+比较 hash，得到真实差异，然后双向校验：真实发生变化的文件必须全部出现在 `modifiedFiles`
+中（漏报阻断），且每一个真实变化的文件都必须落在 `affectedBookKeys` 对应的书籍目录或
+Collection 目录之内（越界阻断，即使 Agent 已经在 `modifiedFiles` 里声明了它）。`modifiedFiles`
+中声明了但实际未变化的文件不算错误。
+
+候选 curation 的加载**复用与权威 curation 完全相同的校验代码路径**（YAML inventory、Schema、
+source lock、Gate 1、路径安全），只是把文件读取根从工作区切换到候选根；候选路径位于 `.work/`
+不构成降低校验强度的理由。
+
+同名 Skill 的 Update/Fold-in 是 Agent 的语义合并责任——Compiler 不做任何 Markdown 层面的字符串
+拼接或补丁；无论选择哪种 Skill 冲突处理方式，最终 Skill 内容都从这份最终候选 curation 完整
+重新生成。
+
 ## 8.7 阶段六：UI 与 Collection Skill 双出口编译
 
 Compiler 只读取一份策展 YAML，同时生成 UI 数据与 Collection Skill，避免两个出口产生不同结论。
