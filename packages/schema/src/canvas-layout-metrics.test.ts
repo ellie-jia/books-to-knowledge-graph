@@ -16,8 +16,8 @@ describe("canvas-layout-metrics", () => {
     expect(CANVAS_NODE_SIZE_PX).toEqual({ width: 260, height: 96 });
   });
 
-  it("fixes the radial center node box at 40x40 CSS px", () => {
-    expect(CANVAS_CENTER_NODE_SIZE_PX).toEqual({ width: 40, height: 40 });
+  it("fixes the radial center topic box at 160x64 CSS px", () => {
+    expect(CANVAS_CENTER_NODE_SIZE_PX).toEqual({ width: 160, height: 64 });
   });
 
   it("fixes the fit padding at 48 CSS px", () => {

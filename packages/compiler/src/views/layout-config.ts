@@ -33,6 +33,10 @@ export const ELK_VERSION = "0.12.0";
  *    （RADIAL_STRATEGY），复合（带子节点的）分组同样适用。
  */
 export const RADIAL_STRATEGY = "synthetic-center-star" as const;
+export const RADIAL_COMPACTION_STRATEGY = "cap-empty-column-gaps" as const;
+export const RADIAL_MAX_COLUMN_GAP_PX = 80;
+/** 聚焦视图只布局回答本身；完整 Collection 上下文留在 full-graph。 */
+export const FOCUSED_PRESET_NODE_STRATEGY = "focus-support-highlight-endpoints" as const;
 
 /** 每种 CanvasLayout 一个固定根配置对象。改这里任何一项都必须改 layoutFingerprint（决定六）。 */
 export const ROOT_LAYOUT_OPTIONS: Record<CanvasLayout, Readonly<Record<string, string>>> = {

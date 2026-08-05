@@ -6,6 +6,7 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  ViewportPortal,
   useReactFlow,
   useStore,
   type Edge,
@@ -25,7 +26,7 @@ import {
   buildCanvasEdgePath,
   type CanvasEdgeRoute,
 } from "./canvas-edge-routing.js";
-import { CanvasGroup, type CanvasGroupFlowNode } from "./CanvasGroup.js";
+import { CanvasGroup } from "./CanvasGroup.js";
 import { CanvasLegend } from "./CanvasLegend.js";
 import { CanvasNode, CANVAS_HANDLE_PORTS, CANVAS_HANDLE_SIZE_PX, type CanvasFlowNode } from "./CanvasNode.js";
 import { applyCanvasFocus, edgeMatchesRelation, type CanvasFocus } from "./focus-model.js";
@@ -34,6 +35,7 @@ import { relationTypeLabel } from "../i18n/relation-label.js";
 const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 const CANVAS_MIN_ZOOM = 0.1;
 const CANVAS_EDGE_OBSTACLE_CLEARANCE_PX = 12;
+const CANVAS_LEAF_GROUP_VISUAL_GUTTER_PX = 8;
 
 type CanvasCenterData = { readonly subject: string };
 type CanvasCenterFlowNode = Node<CanvasCenterData, "canvasCenter">;
@@ -124,14 +126,14 @@ function SupportEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps
       path={path}
       style={{
         stroke: "var(--canvas-edge-support, #b3b3b3)",
-        strokeDasharray: "2 3",
-        opacity: data?.hiddenByRelationFocus ? 0 : data?.dimmed ? 0.35 : 1,
+        strokeWidth: 1,
+        opacity: data?.hiddenByRelationFocus ? 0 : data?.dimmed ? 0.2 : 0.5,
       }}
     />
   );
 }
 
-const NODE_TYPES = { canvasNode: CanvasNode, canvasGroup: CanvasGroup, canvasCenter: CanvasCenter };
+const NODE_TYPES = { canvasNode: CanvasNode, canvasCenter: CanvasCenter };
 const EDGE_TYPES = { canvasEdge: CanvasEdgeLine, supportLink: SupportEdgeLine };
 
 /** Offset of a handle's top-left corner from the node's own top-left, in node-local CSS px. */
@@ -254,22 +256,6 @@ function KnowledgeCanvasInner({
   }, [model.edges, model.supportLinks, positionByNodeId]);
 
   const rfNodes = useMemo(() => {
-    const groupNodes: CanvasGroupFlowNode[] = model.groups.map((entry) => ({
-      id: `group-${entry.group.id}`,
-      type: "canvasGroup",
-      position: { x: entry.bounds.x, y: entry.bounds.y },
-      width: entry.bounds.width,
-      height: entry.bounds.height,
-      draggable: false,
-      selectable: false,
-      focusable: false,
-      zIndex: 0,
-      data: {
-        title: entry.group.title,
-        colorToken: entry.group.kind === "book" ? entry.group.bookKey && bookByKey.get(entry.group.bookKey)?.colorToken || null : null,
-      },
-    }));
-
     const knowledgeNodes: CanvasFlowNode[] = model.nodes.map((entry) => {
       const book = entry.node.bookKey !== null ? bookByKey.get(entry.node.bookKey) : undefined;
       return {
@@ -318,7 +304,7 @@ function KnowledgeCanvasInner({
           ]
         : [];
 
-    return [...groupNodes, ...knowledgeNodes, ...centerNodes];
+    return [...knowledgeNodes, ...centerNodes];
   }, [model, bookByKey, focusResult, onOpenNode, preset.subject]);
 
   const rfEdges = useMemo(() => {
@@ -401,6 +387,9 @@ function KnowledgeCanvasInner({
     fromTitle: nodesById.get(link.fromNodeId)?.title ?? link.fromNodeId,
     toTitle: nodesById.get(link.toSynthesisNodeId)?.title ?? link.toSynthesisNodeId,
   }));
+  const parentGroupIds = new Set(
+    model.groups.flatMap((entry) => entry.group.parentGroupId ? [entry.group.parentGroupId] : []),
+  );
 
   return (
     <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
@@ -442,7 +431,29 @@ function KnowledgeCanvasInner({
           // Surfaces React Flow's own internal error codes (e.g. an edge whose handle id failed
           // to resolve) instead of failing silently.
           onError={(code, message) => console.warn(`[KnowledgeCanvas] React Flow error ${code}: ${message}`)}
-        />
+        >
+          <ViewportPortal>
+            {model.groups.map((entry) => {
+              const gutter = parentGroupIds.has(entry.group.id) ? 0 : CANVAS_LEAF_GROUP_VISUAL_GUTTER_PX;
+              return (
+                <CanvasGroup
+                  key={entry.group.id}
+                  id={entry.group.id}
+                  data={{
+                    title: entry.group.title,
+                    colorToken: entry.group.bookKey
+                      ? (bookByKey.get(entry.group.bookKey)?.colorToken ?? null)
+                      : null,
+                  }}
+                  x={entry.bounds.x + gutter}
+                  y={entry.bounds.y}
+                  width={entry.bounds.width - gutter * 2}
+                  height={entry.bounds.height - gutter}
+                />
+              );
+            })}
+          </ViewportPortal>
+        </ReactFlow>
       </div>
       <CanvasLegend books={canvasBooks} />
       <AccessibleRelationList entries={relationEntries} supportEntries={supportEntries} />

@@ -61,6 +61,24 @@ describe("buildCanvas", () => {
     }
   });
 
+  it("emits local bridges with only their curated focus and highlighted-edge endpoints", async () => {
+    const { input, data } = await setup();
+    const canvas = await buildCanvas(input, data);
+    const bridge = canvas.presets.find((preset) => preset.kind === "local-bridge")!;
+    const groupedNodeIds = new Set(bridge.groups.flatMap((group) => group.nodeIds));
+    const visibleEdgeIds = new Set(bridge.layoutEdgeIds);
+
+    expect(bridge.groups.some((group) => group.kind === "context")).toBe(false);
+    expect(groupedNodeIds).toEqual(new Set(bridge.fitNodeIds));
+    expect(new Set(bridge.focusNodeIds)).toEqual(groupedNodeIds);
+    expect(groupedNodeIds.size).toBeLessThan(data.nodes.length);
+    expect(
+      data.edges
+        .filter((edge) => visibleEdgeIds.has(edge.id))
+        .every((edge) => groupedNodeIds.has(edge.from) && groupedNodeIds.has(edge.to)),
+    ).toBe(true);
+  });
+
   it("rejects duplicate authored priorities so full-graph remains the first quick entry", async () => {
     const { input, data } = await setup();
     const duplicated = {
@@ -149,5 +167,9 @@ describe("buildCanvas", () => {
         (link) => link.toSynthesisNodeId === deriveNodeId(input.collection.id, "second-synthesis"),
       ),
     ).toBe(false);
+    expect(commonQuestion.groups.some((group) => group.kind === "context")).toBe(false);
+    expect(new Set(commonQuestion.groups.flatMap((group) => group.nodeIds))).toEqual(
+      new Set(commonQuestion.fitNodeIds),
+    );
   });
 });

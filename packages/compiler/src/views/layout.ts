@@ -1,5 +1,6 @@
 import ELK, { type ElkExtendedEdge, type ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { CanvasLayout, CanvasPresetKind, CanvasRuntimeGroup, KnowledgeEdge, SupportLink } from "@bkg/schema";
+import { computeCanvasGroupBounds } from "@bkg/schema/src/canvas-group-geometry.js";
 import { hashCanonical } from "../fingerprint.js";
 import {
   CENTER_NODE_SIZE,
@@ -7,15 +8,32 @@ import {
   CONTEXT_EDGE_PRIORITY,
   ELK_VERSION,
   FIT_PADDING,
+  FOCUSED_PRESET_NODE_STRATEGY,
   GROUP_PADDING,
   GROUP_LAYOUT_OPTIONS,
   NODE_SIZE,
   PRIMARY_EDGE_PRIORITY,
+  RADIAL_COMPACTION_STRATEGY,
+  RADIAL_MAX_COLUMN_GAP_PX,
   RADIAL_STRATEGY,
   ROOT_LAYOUT_OPTIONS,
 } from "./layout-config.js";
 
 const CENTER_NODE_ID = "layout-center";
+
+type RadialColumnItem = {
+  readonly id: string;
+  readonly left: number;
+  readonly right: number;
+  readonly nodeIds: readonly string[];
+  readonly center: boolean;
+};
+
+type RadialColumn = {
+  left: number;
+  right: number;
+  readonly items: RadialColumnItem[];
+};
 
 export type LayoutPreset = {
   readonly kind: CanvasPresetKind;
@@ -184,6 +202,90 @@ function extractPositions(
   }
 }
 
+function descendantNodeIds(
+  group: CanvasRuntimeGroup,
+  childrenByParent: ReadonlyMap<string, readonly CanvasRuntimeGroup[]>,
+): readonly string[] {
+  return [
+    ...group.nodeIds,
+    ...(childrenByParent.get(group.id) ?? []).flatMap((child) => descendantNodeIds(child, childrenByParent)),
+  ];
+}
+
+/**
+ * ELK radial correctly prevents group overlap, but can leave one very wide empty column between
+ * the center topic and an asymmetric set of group boxes. Collapse only that empty space: every
+ * group keeps its internal geometry, and x-overlapping groups move as one column.
+ */
+export function compactRadialColumns(
+  groups: readonly CanvasRuntimeGroup[],
+  positions: Record<string, { x: number; y: number }>,
+  centerPosition: { readonly x: number; readonly y: number },
+): { readonly positions: PositionMap; readonly centerPosition: { readonly x: number; readonly y: number } } {
+  const boundsById = computeCanvasGroupBounds(groups, positions);
+  const childrenByParent = new Map<string, CanvasRuntimeGroup[]>();
+  for (const group of groups) {
+    if (group.parentGroupId === null) continue;
+    const siblings = childrenByParent.get(group.parentGroupId) ?? [];
+    siblings.push(group);
+    childrenByParent.set(group.parentGroupId, siblings);
+  }
+
+  const items: RadialColumnItem[] = groups
+    .filter((group) => group.parentGroupId === null)
+    .map((group) => {
+      const bounds = boundsById.get(group.id)!;
+      return {
+        id: group.id,
+        left: bounds.x,
+        right: bounds.x + bounds.width,
+        nodeIds: descendantNodeIds(group, childrenByParent),
+        center: false,
+      };
+    });
+  items.push({
+    id: CENTER_NODE_ID,
+    left: centerPosition.x,
+    right: centerPosition.x + CENTER_NODE_SIZE.width,
+    nodeIds: [],
+    center: true,
+  });
+  items.sort((left, right) => left.left - right.left || left.id.localeCompare(right.id));
+
+  const columns: RadialColumn[] = [];
+  for (const item of items) {
+    const previous = columns.at(-1);
+    if (previous && item.left <= previous.right) {
+      previous.items.push(item);
+      previous.right = Math.max(previous.right, item.right);
+    } else {
+      columns.push({ left: item.left, right: item.right, items: [item] });
+    }
+  }
+
+  let accumulatedShift = 0;
+  let previousRight = columns[0]?.right ?? 0;
+  let compactedCenter = centerPosition;
+  for (let index = 1; index < columns.length; index += 1) {
+    const column = columns[index]!;
+    const adjustedLeft = column.left - accumulatedShift;
+    accumulatedShift += Math.max(0, adjustedLeft - previousRight - RADIAL_MAX_COLUMN_GAP_PX);
+    for (const item of column.items) {
+      if (item.center) {
+        compactedCenter = { x: centerPosition.x - accumulatedShift, y: centerPosition.y };
+        continue;
+      }
+      for (const nodeId of item.nodeIds) {
+        const position = positions[nodeId]!;
+        positions[nodeId] = { x: position.x - accumulatedShift, y: position.y };
+      }
+    }
+    previousRight = column.right - accumulatedShift;
+  }
+
+  return { positions, centerPosition: compactedCenter };
+}
+
 const elk = new ELK();
 
 export async function layoutPreset(
@@ -203,7 +305,9 @@ export async function layoutPreset(
     delete positions[centerNodeId];
   }
 
-  return { positions, centerPosition };
+  return centerPosition && preset.layout === "radial"
+    ? compactRadialColumns(groups, positions, centerPosition)
+    : { positions, centerPosition };
 }
 
 export type LayoutFingerprintOverrides = {
@@ -236,6 +340,9 @@ export function computeLayoutFingerprint(overrides: LayoutFingerprintOverrides =
     containerPadding: overrides.containerPadding ?? CONTAINER_PADDING,
     roundingRule: "round-half-away-from-zero-plus-zero",
     radialStrategy: RADIAL_STRATEGY,
+    radialCompactionStrategy: RADIAL_COMPACTION_STRATEGY,
+    radialMaxColumnGap: RADIAL_MAX_COLUMN_GAP_PX,
+    focusedPresetNodeStrategy: FOCUSED_PRESET_NODE_STRATEGY,
   });
   return `lay_${digest.slice("sha256:".length, "sha256:".length + 16)}`;
 }

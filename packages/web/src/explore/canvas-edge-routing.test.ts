@@ -88,6 +88,7 @@ describe("assignCanvasEdgeRoutes", () => {
     const expandedTop = 100 - metrics.obstacleClearance;
     const expandedBottom = 100 + metrics.nodeHeight + metrics.obstacleClearance;
     expect(route.corridorCoordinate < expandedTop || route.corridorCoordinate > expandedBottom).toBe(true);
+    expect(route.labelPoint.y + 9).toBeLessThan(100 - 4);
   });
 
   it("shortens the target stub when an adjacent card leaves less than the default turning space", () => {
@@ -106,5 +107,44 @@ describe("assignCanvasEdgeRoutes", () => {
     // Retaining one pixel of visual air leaves a seven-pixel perpendicular stub.
     expect(route.targetSide).toBe("bottom");
     expect(route.targetEscapeDistance).toBe(7);
+  });
+
+  it("prevents facing endpoint stubs from crossing into a loop between adjacent cards", () => {
+    const adjacentPositions = new Map([
+      ["upper", { x: 100, y: 100 }],
+      ["lower", { x: 100, y: 216 }],
+    ]);
+    const route = assignCanvasEdgeRoutes(
+      [{ id: "same-book", from: "upper", to: "lower" }],
+      adjacentPositions,
+      metrics,
+    ).get("same-book")!;
+
+    expect(route.sourceSide).toBe("bottom");
+    expect(route.targetSide).toBe("top");
+    expect(route.sourceEscapeDistance).toBe(9);
+    expect(route.targetEscapeDistance).toBe(9);
+    expect(route.sourceEscapeDistance + route.targetEscapeDistance).toBeLessThan(20);
+    expect(buildCanvasEdgePath({ x: 230, y: 196 }, { x: 230, y: 216 }, route).path).toBe(
+      "M 230 196 L 230 216",
+    );
+  });
+
+  it("keeps short facing connections on their own ports instead of side-laning into a capsule", () => {
+    const adjacentPositions = new Map([
+      ["upper", { x: 100, y: 100 }],
+      ["lower", { x: 100, y: 216 }],
+    ]);
+    const routes = assignCanvasEdgeRoutes(
+      [
+        { id: "edge-a", from: "upper", to: "lower" },
+        { id: "edge-b", from: "upper", to: "lower" },
+      ],
+      adjacentPositions,
+      metrics,
+    );
+
+    expect(routes.get("edge-a")?.corridorCoordinate).toBe(206);
+    expect(routes.get("edge-b")?.corridorCoordinate).toBe(254);
   });
 });

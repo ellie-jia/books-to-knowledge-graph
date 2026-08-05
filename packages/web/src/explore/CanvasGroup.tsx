@@ -1,25 +1,32 @@
-import type { Node, NodeProps } from "@xyflow/react";
-
 export type CanvasGroupData = {
   readonly title: string;
-  /** Book containers use their book's stable color; semantic/context/convergence groups don't. */
+  /** Any group owned by a book uses that book's stable color for its title accent. */
   readonly colorToken: string | null;
 };
 
-export type CanvasGroupFlowNode = Node<CanvasGroupData, "canvasGroup">;
+export type CanvasGroupProps = {
+  readonly id: string;
+  readonly data: CanvasGroupData;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
 
 /**
- * A purely geometric background container (规格 §6.4「关键设计决定 5」): its bounds come from
+ * A purely geometric background surface (规格 §6.4「关键设计决定 5」): its bounds come from
  * `buildCanvasModel()`'s bounding box over already-placed nodes, never from its own layout pass.
  * It carries the group's title as plain readable text (layered bands and multi-perspective
- * viewpoints are real structural information, not decoration) but is never interactive itself —
- * clicking through to a node happens on the node buttons layered above it.
+ * viewpoints are real structural information, not decoration). It is rendered through a
+ * `ViewportPortal` below React Flow's edge and knowledge-node layers, so an opaque grouping
+ * surface can never conceal relations or intercept interaction.
  */
-export function CanvasGroup({ data, width, height }: NodeProps<CanvasGroupFlowNode>) {
+export function CanvasGroup({ id, data, x, y, width, height }: CanvasGroupProps) {
   return (
     <div
+      data-id={`group-${id}`}
       className={`canvas-group${data.colorToken !== null ? ` canvas-group--${data.colorToken}` : ""}`}
-      style={{ width: width ?? 0, height: height ?? 0 }}
+      style={{ transform: `translate(${x}px, ${y}px)`, width, height }}
     >
       <span className="canvas-group-title">{data.title}</span>
     </div>

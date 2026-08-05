@@ -383,13 +383,13 @@ describe("KnowledgeCanvas — layered", () => {
 });
 
 describe("KnowledgeCanvas — multi-perspective", () => {
-  it("renders the subject as a non-node center with the exact shared 40x40 CSS px size", () => {
+  it("renders the subject as a non-node center with the exact shared 160x64 CSS px size", () => {
     renderCanvas(MULTI_PERSPECTIVE_PRESET);
     const center = document.querySelector('[data-id="canvas-center"]') as HTMLElement;
     expect(center).toBeTruthy();
     const inner = within(center).getByText("谈判力量").closest(".canvas-center") as HTMLElement;
-    expect(inner.style.width).toBe("40px");
-    expect(inner.style.height).toBe("40px");
+    expect(inner.style.width).toBe("160px");
+    expect(inner.style.height).toBe("64px");
   });
 });
 
@@ -431,8 +431,18 @@ describe("KnowledgeCanvas — legend", () => {
     const legend = screen.getByRole("heading", { name: "图例" }).closest("section")!;
     expect(legend).toHaveTextContent("书籍-alpha");
     expect(legend).toHaveTextContent("书籍-beta");
-    expect(legend).toHaveTextContent("实线");
-    expect(legend).toHaveTextContent("虚线");
+    expect(within(legend).getByRole("heading", { name: "书籍" })).toBeTruthy();
+    expect(within(legend).getByRole("heading", { name: "关系" })).toBeTruthy();
+    expect(within(legend).getByTestId("canvas-legend-book-alpha")).toBeTruthy();
+    expect(within(legend).getByTestId("canvas-legend-book-beta")).toBeTruthy();
+    expect(legend).toHaveTextContent("书内关系");
+    expect(legend).toHaveTextContent("跨书关系");
+    expect(legend).toHaveTextContent("支持综合");
+    expect(legend).toHaveTextContent("跨书关系类型");
+    expect(within(legend).getByTestId("canvas-legend-line-internal")).toBeTruthy();
+    expect(within(legend).getByTestId("canvas-legend-line-cross-book")).toBeTruthy();
+    expect(within(legend).getByTestId("canvas-legend-line-support")).toBeTruthy();
+    expect(within(legend).getByTestId("canvas-legend-relation-label")).toBeEmptyDOMElement();
   });
 });
 

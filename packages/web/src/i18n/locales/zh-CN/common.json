@@ -133,6 +133,8 @@
     "relationsCardHeading": "关系",
     "supportHeading": "支持综合",
     "legendHeading": "图例",
+    "legendBooksHeading": "书籍",
+    "legendRelationsHeading": "关系",
     "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。"
   },
   "methodChain": {

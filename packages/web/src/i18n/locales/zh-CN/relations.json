@@ -18,5 +18,10 @@
   "structure": { "followedBy": "书内顺序：接续", "branchesTo": "书内顺序：分支" },
   "lineInternal": "实线 · 书内关系",
   "lineCrossBook": "虚线 · 跨书关系",
-  "lineSupport": "中性连线 · 支持综合"
+  "lineSupport": "中性连线 · 支持综合",
+  "legendInternal": "书内关系",
+  "legendCrossBook": "跨书关系",
+  "legendSupport": "支持综合",
+  "legendRelationLabel": "跨书关系类型",
+  "legendRelationLabelAccessible": "空白胶囊表示跨书关系类型"
 }

@@ -8,9 +8,11 @@ import {
   FIT_PADDING,
   GROUP_PADDING,
   NODE_SIZE,
+  RADIAL_MAX_COLUMN_GAP_PX,
 } from "./layout-config.js";
 import {
   buildLayoutGraph,
+  compactRadialColumns,
   computeLayoutFingerprint,
   layoutPreset,
   type LayoutData,
@@ -123,6 +125,30 @@ describe("layoutPreset", () => {
     expect(laid.positions.n1).toBeDefined();
     expect(laid.positions.n2).toBeDefined();
     expect(laid.positions.n1).not.toEqual(laid.positions.n2);
+  });
+
+  it("compacts an empty radial column gap without changing geometry inside a theme", () => {
+    const groups = [
+      group({ id: "left", nodeIds: ["n1", "n2"] }),
+      group({ id: "right-top", nodeIds: ["n3"], order: 2 }),
+      group({ id: "right-bottom", nodeIds: ["n4"], order: 3 }),
+    ];
+    const positions = {
+      n1: { x: 20, y: 20 },
+      n2: { x: 20, y: 136 },
+      n3: { x: 700, y: 20 },
+      n4: { x: 700, y: 300 },
+    };
+    const originalInternalDelta = positions.n2.y - positions.n1.y;
+
+    const compacted = compactRadialColumns(groups, positions, { x: 500, y: 180 });
+
+    expect(compacted.centerPosition.x).toBe(380);
+    expect(compacted.positions.n3?.x).toBe(580);
+    expect(compacted.positions.n4?.x).toBe(580);
+    expect(compacted.positions.n2!.y - compacted.positions.n1!.y).toBe(originalInternalDelta);
+    // Left group bounds end at x=300; the compacted center begins after the configured gutter.
+    expect(compacted.centerPosition.x - 300).toBe(RADIAL_MAX_COLUMN_GAP_PX);
   });
 
   it("keeps elkjs out of the browser bundle", async () => {

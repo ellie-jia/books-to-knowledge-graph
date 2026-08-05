@@ -110,9 +110,40 @@ function sortPresets(left: PreparedPreset, right: PreparedPreset): number {
   return left.priority - right.priority || left.key.localeCompare(right.key);
 }
 
-function layoutEdgeIdsFor(kind: CanvasPresetKind, data: DistData): string[] {
-  // V1 所有预设保留完整 KnowledgeEdge 集合；kind 只改变布局权重和视觉聚焦。
-  return data.edges.map((edge) => edge.id).sort();
+const FOCUS_ONLY_KINDS = new Set<CanvasPresetKind>([
+  "common-question",
+  "multi-perspective",
+  "local-bridge",
+]);
+
+function pruneGroupsToVisibleNodes(
+  groups: readonly CanvasRuntimePreset["groups"][number][],
+  visibleNodeIds: ReadonlySet<string>,
+): CanvasRuntimePreset["groups"] {
+  const filtered = groups.map((group) => ({
+    ...group,
+    nodeIds: group.nodeIds.filter((nodeId) => visibleNodeIds.has(nodeId)),
+  }));
+  const retainedGroupIds = new Set(
+    filtered.filter((group) => group.nodeIds.length > 0).map((group) => group.id),
+  );
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const group of filtered) {
+      if (
+        group.parentGroupId !== null &&
+        retainedGroupIds.has(group.id) &&
+        !retainedGroupIds.has(group.parentGroupId)
+      ) {
+        retainedGroupIds.add(group.parentGroupId);
+        changed = true;
+      }
+    }
+  }
+
+  return filtered.filter((group) => retainedGroupIds.has(group.id));
 }
 
 export async function buildCanvas(
@@ -136,7 +167,7 @@ export async function buildCanvas(
   const runtimePresets: CanvasRuntimePreset[] = [];
 
   for (const [index, preset] of prepared.entries()) {
-    const groups = normalizeGrouping(preset, groupingContext);
+    const allGroups = normalizeGrouping(preset, groupingContext);
     const focusNodeIds = resolveNodeRefs(
       refIndex,
       preset.focusNodeKeys,
@@ -154,6 +185,24 @@ export async function buildCanvas(
     if (preset.kind === "common-question" && supportLinks.length === 0) {
       throw new Error(`共答聚焦预设 ${preset.key} 必须聚焦至少一个有书内节点支持的综合节点`);
     }
+    const visibleNodeIds = new Set(
+      FOCUS_ONLY_KINDS.has(preset.kind) ? focusNodeIds : data.nodes.map((node) => node.id),
+    );
+    for (const link of supportLinks) {
+      visibleNodeIds.add(link.fromNodeId);
+      visibleNodeIds.add(link.toSynthesisNodeId);
+    }
+    const highlightedEdges = data.edges.filter((edge) => highlightEdgeIds.includes(edge.id));
+    for (const edge of highlightedEdges) {
+      visibleNodeIds.add(edge.from);
+      visibleNodeIds.add(edge.to);
+    }
+    const groups = FOCUS_ONLY_KINDS.has(preset.kind)
+      ? pruneGroupsToVisibleNodes(allGroups, visibleNodeIds)
+      : allGroups;
+    const visibleEdges = data.edges.filter(
+      (edge) => visibleNodeIds.has(edge.from) && visibleNodeIds.has(edge.to),
+    );
     const laidOut = await layoutPreset(
       {
         kind: preset.kind,
@@ -161,11 +210,12 @@ export async function buildCanvas(
         highlightEdgeIds,
       },
       groups,
-      { edges: data.edges, supportLinks },
+      { edges: visibleEdges, supportLinks },
     );
     const fitNodeIds = focusNodeIds.length > 0
-      ? [...focusNodeIds]
+      ? data.nodes.filter((node) => visibleNodeIds.has(node.id)).map((node) => node.id)
       : data.nodes.map((node) => node.id);
+    const runtimeFocusNodeIds = FOCUS_ONLY_KINDS.has(preset.kind) ? fitNodeIds : focusNodeIds;
 
     runtimePresets.push({
       key: preset.key,
@@ -176,9 +226,9 @@ export async function buildCanvas(
       requiredForRelease: preset.requiredForRelease,
       ...(preset.subject ? { subject: preset.subject } : {}),
       groups,
-      focusNodeIds,
+      focusNodeIds: runtimeFocusNodeIds,
       highlightEdgeIds,
-      layoutEdgeIds: layoutEdgeIdsFor(preset.kind, data),
+      layoutEdgeIds: visibleEdges.map((edge) => edge.id).sort(),
       supportLinks,
       positions: laidOut.positions,
       fitNodeIds,

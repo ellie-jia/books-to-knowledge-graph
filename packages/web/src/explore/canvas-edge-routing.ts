@@ -20,6 +20,7 @@ export type CanvasEdgeRoute = {
   readonly corridorCoordinate: number;
   readonly sourceEscapeDistance: number;
   readonly targetEscapeDistance: number;
+  readonly labelPoint: CanvasPoint;
 };
 
 export type CanvasRoutingMetrics = {
@@ -44,6 +45,10 @@ const ENDPOINT_ESCAPE_PX = 18;
 const OBSTACLE_BOUNDARY_GAP_PX = 1;
 const CORRIDOR_SEARCH_STEP_PX = 12;
 const MAX_CORRIDOR_SEARCH_STEPS = 80;
+const RELATION_LABEL_WIDTH_PX = 120;
+const RELATION_LABEL_HEIGHT_PX = 18;
+const RELATION_LABEL_NODE_GAP_PX = 4;
+const FACING_ENDPOINT_GAP_PX = 2;
 
 type CanvasRect = {
   readonly left: number;
@@ -134,6 +139,65 @@ function expandedObstacles(
     }));
 }
 
+function labelObstacles(
+  positions: ReadonlyMap<string, CanvasPoint>,
+  metrics: CanvasRoutingMetrics,
+): CanvasRect[] {
+  return [...positions.values()].map((position) => ({
+    left: position.x - RELATION_LABEL_NODE_GAP_PX,
+    right: position.x + metrics.nodeWidth + RELATION_LABEL_NODE_GAP_PX,
+    top: position.y - RELATION_LABEL_NODE_GAP_PX,
+    bottom: position.y + metrics.nodeHeight + RELATION_LABEL_NODE_GAP_PX,
+  }));
+}
+
+function labelIntersectsRect(point: CanvasPoint, rect: CanvasRect): boolean {
+  const halfWidth = RELATION_LABEL_WIDTH_PX / 2;
+  const halfHeight = RELATION_LABEL_HEIGHT_PX / 2;
+  return (
+    point.x - halfWidth <= rect.right &&
+    point.x + halfWidth >= rect.left &&
+    point.y - halfHeight <= rect.bottom &&
+    point.y + halfHeight >= rect.top
+  );
+}
+
+function safeLabelPoint(
+  points: readonly CanvasPoint[],
+  obstacles: readonly CanvasRect[],
+  fallback: CanvasPoint,
+): CanvasPoint {
+  const segments = points
+    .slice(1)
+    .map((point, index) => ({ from: points[index]!, to: point }))
+    .filter(({ from, to }) => from.x !== to.x || from.y !== to.y)
+    .sort(
+      (left, right) =>
+        Math.hypot(right.to.x - right.from.x, right.to.y - right.from.y) -
+        Math.hypot(left.to.x - left.from.x, left.to.y - left.from.y),
+    );
+
+  for (const segment of segments) {
+    const horizontal = segment.from.y === segment.to.y;
+    const perpendicularOffsets = horizontal
+      ? [0, -(RELATION_LABEL_HEIGHT_PX / 2 + 8), RELATION_LABEL_HEIGHT_PX / 2 + 8]
+      : [0, -(RELATION_LABEL_WIDTH_PX / 2 + 8), RELATION_LABEL_WIDTH_PX / 2 + 8];
+    for (const ratio of [0.5, 0.25, 0.75]) {
+      const center = {
+        x: segment.from.x + (segment.to.x - segment.from.x) * ratio,
+        y: segment.from.y + (segment.to.y - segment.from.y) * ratio,
+      };
+      for (const offset of perpendicularOffsets) {
+        const candidate = horizontal
+          ? { x: center.x, y: center.y + offset }
+          : { x: center.x + offset, y: center.y };
+        if (!obstacles.some((obstacle) => labelIntersectsRect(candidate, obstacle))) return candidate;
+      }
+    }
+  }
+  return fallback;
+}
+
 function segmentIntersectsRect(from: CanvasPoint, to: CanvasPoint, rect: CanvasRect): boolean {
   if (from.y === to.y) {
     return (
@@ -219,6 +283,40 @@ function safeEndpointEscapeDistance(
   });
   const nearestObstacleDistance = distances.length > 0 ? Math.min(...distances) : Number.POSITIVE_INFINITY;
   return Math.max(0, Math.min(ENDPOINT_ESCAPE_PX, nearestObstacleDistance - OBSTACLE_BOUNDARY_GAP_PX));
+}
+
+function facingEndpointGap(
+  source: CanvasPoint,
+  target: CanvasPoint,
+  sourceSide: CanvasPortSide,
+  targetSide: CanvasPortSide,
+): number | null {
+  if (sourceSide === "right" && targetSide === "left") return target.x - source.x;
+  if (sourceSide === "left" && targetSide === "right") return source.x - target.x;
+  if (sourceSide === "bottom" && targetSide === "top") return target.y - source.y;
+  if (sourceSide === "top" && targetSide === "bottom") return source.y - target.y;
+  return null;
+}
+
+function capFacingEndpointEscapes(
+  sourceEscapeDistance: number,
+  targetEscapeDistance: number,
+  source: CanvasPoint,
+  target: CanvasPoint,
+  sourceSide: CanvasPortSide,
+  targetSide: CanvasPortSide,
+): { readonly source: number; readonly target: number } {
+  const gap = facingEndpointGap(source, target, sourceSide, targetSide);
+  if (gap === null || gap < 0) {
+    return { source: sourceEscapeDistance, target: targetEscapeDistance };
+  }
+  const available = Math.max(0, gap - FACING_ENDPOINT_GAP_PX);
+  const requested = sourceEscapeDistance + targetEscapeDistance;
+  if (requested <= available || requested === 0) {
+    return { source: sourceEscapeDistance, target: targetEscapeDistance };
+  }
+  const scale = available / requested;
+  return { source: sourceEscapeDistance * scale, target: targetEscapeDistance * scale };
 }
 
 function routeIntersectsObstacles(points: readonly CanvasPoint[], obstacles: readonly CanvasRect[]): boolean {
@@ -331,22 +429,65 @@ export function assignCanvasEdgeRoutes(
       const sourcePoint = approximateHandlePoint(sourcePosition, descriptor.sourceSide, portOffset, metrics);
       const targetPoint = approximateHandlePoint(targetPosition, descriptor.targetSide, portOffset, metrics);
       const obstacles = expandedObstacles(positions, new Set([descriptor.edge.from, descriptor.edge.to]), metrics);
-      const sourceEscapeDistance = safeEndpointEscapeDistance(sourcePoint, descriptor.sourceSide, obstacles);
-      const targetEscapeDistance = safeEndpointEscapeDistance(targetPoint, descriptor.targetSide, obstacles);
+      const unconstrainedSourceEscape = safeEndpointEscapeDistance(sourcePoint, descriptor.sourceSide, obstacles);
+      const unconstrainedTargetEscape = safeEndpointEscapeDistance(targetPoint, descriptor.targetSide, obstacles);
+      const cappedEscapes = capFacingEndpointEscapes(
+        unconstrainedSourceEscape,
+        unconstrainedTargetEscape,
+        sourcePoint,
+        targetPoint,
+        descriptor.sourceSide,
+        descriptor.targetSide,
+      );
+      const sourceEscapeDistance = cappedEscapes.source;
+      const targetEscapeDistance = cappedEscapes.target;
       const desiredCoordinate =
         (descriptor.orientation === "horizontal"
           ? (sourcePoint.y + targetPoint.y) / 2
           : (sourcePoint.x + targetPoint.x) / 2) + laneOffset;
-      const corridorCoordinate = nearestFreeCorridor(
-        descriptor,
-        desiredCoordinate,
+      const endpointGap = facingEndpointGap(
         sourcePoint,
         targetPoint,
-        obstacles,
-        reserved,
+        descriptor.sourceSide,
+        descriptor.targetSide,
+      );
+      const usesDirectShortConnection =
+        endpointGap !== null && endpointGap >= 0 && endpointGap < ENDPOINT_ESCAPE_PX * 2 + FACING_ENDPOINT_GAP_PX;
+      const corridorCoordinate = usesDirectShortConnection
+        ? descriptor.orientation === "horizontal"
+          ? (sourcePoint.y + targetPoint.y) / 2
+          : (sourcePoint.x + targetPoint.x) / 2
+        : nearestFreeCorridor(
+            descriptor,
+            desiredCoordinate,
+            sourcePoint,
+            targetPoint,
+            obstacles,
+            reserved,
+            sourceEscapeDistance,
+            targetEscapeDistance,
+          );
+      const routePoints = routePointsForCorridor(
+        sourcePoint,
+        targetPoint,
+        descriptor.sourceSide,
+        descriptor.targetSide,
+        descriptor.orientation,
+        corridorCoordinate,
         sourceEscapeDistance,
         targetEscapeDistance,
       );
+      const fallbackLabelPoint =
+        descriptor.orientation === "horizontal"
+          ? {
+              x: (routePoints[2]!.x + routePoints[3]!.x) / 2,
+              y: corridorCoordinate,
+            }
+          : {
+              x: corridorCoordinate,
+              y: (routePoints[2]!.y + routePoints[3]!.y) / 2,
+            };
+      const labelPoint = safeLabelPoint(routePoints, labelObstacles(positions, metrics), fallbackLabelPoint);
       routes.set(descriptor.edge.id, {
         sourceHandle: `${descriptor.sourceSide}-${portIndex}-source`,
         targetHandle: `${descriptor.targetSide}-${portIndex}-target`,
@@ -357,6 +498,7 @@ export function assignCanvasEdgeRoutes(
         corridorCoordinate,
         sourceEscapeDistance,
         targetEscapeDistance,
+        labelPoint,
       });
       reserved.push({
         orientation: descriptor.orientation,
@@ -383,14 +525,29 @@ function sideVector(side: CanvasPortSide): CanvasPoint {
   }
 }
 
-function removeDuplicatePoints(points: readonly CanvasPoint[]): CanvasPoint[] {
-  return points.filter(
-    (point, index) => index === 0 || point.x !== points[index - 1]!.x || point.y !== points[index - 1]!.y,
-  );
+function simplifyOrthogonalPoints(points: readonly CanvasPoint[]): CanvasPoint[] {
+  const route: CanvasPoint[] = [];
+  for (const point of points) {
+    const previous = route.at(-1);
+    if (previous && point.x === previous.x && point.y === previous.y) continue;
+
+    while (route.length >= 2) {
+      const beforePrevious = route.at(-2)!;
+      const currentPrevious = route.at(-1)!;
+      const sharesVerticalLine =
+        beforePrevious.x === currentPrevious.x && currentPrevious.x === point.x;
+      const sharesHorizontalLine =
+        beforePrevious.y === currentPrevious.y && currentPrevious.y === point.y;
+      if (!sharesVerticalLine && !sharesHorizontalLine) break;
+      route.pop();
+    }
+    route.push(point);
+  }
+  return route;
 }
 
 function roundedOrthogonalPath(points: readonly CanvasPoint[], radius: number): string {
-  const route = removeDuplicatePoints(points);
+  const route = simplifyOrthogonalPoints(points);
   if (route.length < 2) return "";
   let path = `M ${route[0]!.x} ${route[0]!.y}`;
 
@@ -446,7 +603,7 @@ export function buildCanvasEdgePath(
         ],
         10,
       ),
-      label: { x: (sourceEscape.x + targetEscape.x) / 2, y: corridorY },
+      label: route.labelPoint,
     };
   }
 
@@ -463,6 +620,6 @@ export function buildCanvasEdgePath(
       ],
       10,
     ),
-    label: { x: corridorX, y: (sourceEscape.y + targetEscape.y) / 2 },
+    label: route.labelPoint,
   };
 }

@@ -133,6 +133,8 @@
     "relationsCardHeading": "Relations",
     "supportHeading": "Supports synthesis",
     "legendHeading": "Legend",
+    "legendBooksHeading": "Books",
+    "legendRelationsHeading": "Relations",
     "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text."
   },
   "methodChain": {

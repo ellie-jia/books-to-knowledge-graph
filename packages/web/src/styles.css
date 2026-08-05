@@ -1043,39 +1043,56 @@ main {
 .canvas-node--book-6 { border-color: var(--book-6); }
 
 .canvas-group {
-  border: 1px dashed var(--border-strong);
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 0;
+  border: 0;
   border-radius: var(--radius-card);
-  background: transparent;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(58 84 64 / 8%);
   pointer-events: none;
 }
 
 .canvas-group-title {
-  display: inline-block;
-  margin: var(--space-1);
+  position: absolute;
+  top: 3px;
+  left: var(--space-3);
+  right: var(--space-3);
+  display: block;
+  margin: 0;
   font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 13px;
   color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.canvas-group--book-1 { border-color: var(--book-1-soft); }
-.canvas-group--book-2 { border-color: var(--book-2-soft); }
-.canvas-group--book-3 { border-color: var(--book-3-soft); }
-.canvas-group--book-4 { border-color: var(--book-4-soft); }
-.canvas-group--book-5 { border-color: var(--book-5-soft); }
-.canvas-group--book-6 { border-color: var(--book-6-soft); }
+.canvas-group--book-1 .canvas-group-title { color: var(--book-1); }
+.canvas-group--book-2 .canvas-group-title { color: var(--book-2); }
+.canvas-group--book-3 .canvas-group-title { color: var(--book-3); }
+.canvas-group--book-4 .canvas-group-title { color: var(--book-4); }
+.canvas-group--book-5 .canvas-group-title { color: var(--book-5); }
+.canvas-group--book-6 .canvas-group-title { color: var(--book-6); }
 
 .canvas-center {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  background: var(--surface-soft);
-  border: 1px solid var(--border-strong);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 18px;
+  background: var(--canvas-edge-cross-book);
+  border: 0;
+  box-shadow: 0 8px 20px rgb(43 70 52 / 18%);
   text-align: center;
 }
 
 .canvas-center-subject {
-  font-size: 0.7rem;
-  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-on-dark);
 }
 
 .canvas-controls {
@@ -1255,21 +1272,111 @@ main {
   color: var(--text-on-dark);
 }
 
-.canvas-legend ul {
+.canvas-legend-books,
+.canvas-legend-relations {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.canvas-legend-book--book-1 { color: var(--book-1); }
-.canvas-legend-book--book-2 { color: var(--book-2); }
-.canvas-legend-book--book-3 { color: var(--book-3); }
-.canvas-legend-book--book-4 { color: var(--book-4); }
-.canvas-legend-book--book-5 { color: var(--book-5); }
-.canvas-legend-book--book-6 { color: var(--book-6); }
+.canvas-legend-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(320px, 1.2fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.canvas-legend-column h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.canvas-legend-book {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.canvas-legend-book-sample {
+  width: 48px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 2px solid var(--legend-book-color);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(58 84 64 / 8%);
+}
+
+.canvas-legend-relation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.canvas-legend-line-sample {
+  width: 64px;
+  height: 12px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.canvas-legend-line-sample line {
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+
+.canvas-legend-relation--internal .canvas-legend-line-sample line {
+  stroke: var(--text-muted);
+  stroke-width: 1.5px;
+}
+
+.canvas-legend-relation--cross-book .canvas-legend-line-sample line {
+  stroke: var(--canvas-edge-cross-book);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+}
+
+.canvas-legend-relation--support .canvas-legend-line-sample line {
+  stroke: var(--canvas-edge-support, #b3b3b3);
+  stroke-width: 1px;
+  opacity: 0.5;
+}
+
+.canvas-legend-label-sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.7rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.canvas-legend-book--book-1 { --legend-book-color: var(--book-1); }
+.canvas-legend-book--book-2 { --legend-book-color: var(--book-2); }
+.canvas-legend-book--book-3 { --legend-book-color: var(--book-3); }
+.canvas-legend-book--book-4 { --legend-book-color: var(--book-4); }
+.canvas-legend-book--book-5 { --legend-book-color: var(--book-5); }
+.canvas-legend-book--book-6 { --legend-book-color: var(--book-6); }
+
+@media (max-width: 47.999rem) {
+  .canvas-legend-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+}
 
 /* MethodChainView (Task 11, product-spec.md §6.6.2). No React Flow, no absolute positioning —
    desktop groups steps into role columns; mobile falls back to a single flat, wrapping column. */

@@ -73,7 +73,7 @@ export const canvasRuntimePresetSchema = z
     groups: z.array(canvasRuntimeGroupSchema).min(1),
     focusNodeIds: z.array(z.string().min(1)),
     highlightEdgeIds: z.array(z.string().min(1)),
-    /** V1「聚焦只改变视觉权重，不删除节点或边」：每个预设携带完整的 KnowledgeEdge id 集合。 */
+    /** 当前预设中两端都已布局的 KnowledgeEdge id 集合；完整关系集合由 full-graph 携带。 */
     layoutEdgeIds: z.array(z.string().min(1)),
     supportLinks: z.array(supportLinkSchema),
     positions: z.record(z.string().min(1), pointSchema),
