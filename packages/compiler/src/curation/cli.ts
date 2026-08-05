@@ -166,7 +166,12 @@ export type LockBookCommandOptions = {
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
 };
 
-/** `lock-book` 是唯一的公开 lock 写入路径；实际的解析/比较/落盘逻辑在 lock-book.ts。 */
+/**
+ * `curate lock-book` 是唯一手动触发的权威 lock 写入命令，落到
+ * `curation/books/<bookKey>/anchors.lock.json`；实际的解析/比较/落盘逻辑在 lock-book.ts 的
+ * `lockBook()`。P0-F workflow 候选阶段调用 `computeAnchorLockCandidate()`（同一文件），从不
+ * 经过这条命令，也从不写权威文件。
+ */
 export async function runLockBook(options: LockBookCommandOptions): Promise<CommandResult> {
   semanticKeySchema.parse(options.bookKey);
   const result = await lockBook({

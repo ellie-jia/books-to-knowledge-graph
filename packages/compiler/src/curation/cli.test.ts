@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   getCurrentAnchorResolverFingerprint,
+  runLockBook,
   runValidate,
   runValidateBook,
 } from "./cli.js";
@@ -22,6 +23,25 @@ async function freshRoot(): Promise<string> {
 }
 
 const fakeResolverFingerprint = async (): Promise<string> => RESOLVER_FINGERPRINT;
+
+describe("runLockBook", () => {
+  it("still writes the authoritative lock after the candidate/authoritative split (regression)", async () => {
+    const root = await freshRoot();
+    await writeFormalWorkspace(root);
+    await rm(join(root, "curation/books/book-a/anchors.lock.json"));
+
+    const result = await runLockBook({
+      workspaceRoot: root,
+      bookKey: "book-a",
+      confirmLabels: [],
+      getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
+    });
+
+    expect(result.exitCode).toBe(0);
+    const onDisk = JSON.parse(await readFile(join(root, "curation/books/book-a/anchors.lock.json"), "utf8"));
+    expect(onDisk["core-concept"]?.migration.status).toBe("unchanged");
+  });
+});
 
 describe("runValidateBook", () => {
   it("passes with --allow-missing-lock before any lock exists", async () => {

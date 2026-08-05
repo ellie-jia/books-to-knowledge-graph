@@ -14,7 +14,7 @@ import {
   buildAnchors,
   writeFormalWorkspace,
 } from "./formal-workspace.test-support.js";
-import { LockConcurrencyError, LockWorkerError, lockBook } from "./lock-book.js";
+import { LockConcurrencyError, LockWorkerError, computeAnchorLockCandidate, lockBook } from "./lock-book.js";
 
 // 与 parser/books_to_kg/book_write_lock.py 共用同一套逐书排他锁协议：这两段脚本直接
 // 调用 Python 那一侧的锁原语（而不是整个 analyze），用来证明两侧确实在抢同一把锁——
@@ -95,6 +95,34 @@ describe("lockBook", () => {
     expect(result.lock["core-concept"]?.migration.status).toBe("unchanged");
     const onDisk = JSON.parse(await readFile(bookALockPath(root), "utf8"));
     expect(onDisk).toEqual(result.lock);
+  });
+
+  it("regression: computeAnchorLockCandidate never writes the authoritative lock, on success or failure", async () => {
+    const root = await freshRoot();
+    await writeFormalWorkspace(root);
+    const before = await readFile(bookALockPath(root), "utf8");
+
+    // Success case: a well-formed candidate is computed but never promoted to authority.
+    const candidate = await computeAnchorLockCandidate({
+      workspaceRoot: root,
+      bookKey: "book-a",
+      getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
+    });
+    expect(candidate.exitCode).toBe(0);
+    expect(await readFile(bookALockPath(root), "utf8")).toBe(before);
+
+    // Failure case: a bad hint makes the worker fail; still never touches authority.
+    const bookMap = parseYaml(await readFile(bookAMapPath(root), "utf8"));
+    bookMap.sources["core-concept"].chapterHint = "不存在的章节";
+    await writeFile(bookAMapPath(root), stringifyYaml(bookMap), "utf8");
+    await expect(
+      computeAnchorLockCandidate({
+        workspaceRoot: root,
+        bookKey: "book-a",
+        getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
+      }),
+    ).rejects.toThrow(LockWorkerError);
+    expect(await readFile(bookALockPath(root), "utf8")).toBe(before);
   });
 
   it("leaves an existing lock byte-identical when the book map has a bad hint", async () => {
