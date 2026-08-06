@@ -3072,6 +3072,10 @@ decision 文件必须通过对应 strict Schema，必须引用当前 request has
 提前出现的下游决定和 operation 不匹配都阻断本次 resume。成功消费后文件保留为审计证据，但后续
 resume 只依据新的 `workflow-run.json.status/nextAction`，不会重复消费旧决定。
 
+Compiler 写出 `generation-request.json` 时，同时把其 canonical `generationRequestHash` 固定在
+`awaiting_confirmation` run revision 中。消费生成决定时必须满足“request 内容重算 hash = run 绑定
+hash = decision 引用 hash”；同时替换 request 与 decision 也不能改变已经进入确认态的请求。
+
 `status` 至少覆盖：
 
 | `status` | 含义 |
@@ -3273,6 +3277,10 @@ Anchor Resolver fingerprint：resolver_b812d0e4a1c2
 - 远程模式必须在用户确认后才发送原文；确认信息必须来自实际模型提供方和当前配置，不能推测
   输入是否留存或用于训练；
 - 本地模式不得产生远程模型请求；两种模式都执行相同的可携带摘录预算。
+- 最终确认的书单必须与 Compiler 生成的候选书单精确一致；Collection 的 `name`、`purpose`、
+  `depth`、`skill_name` 和 `skillOutputPath` 必须与已确认决定一致。
+- 配置修改后的最终 Skill 目标必须重新执行 allowlist、owner 和 legacy-directory 冲突检查；旧路径的
+  Overwrite/Rename 选择不能授权另一个目标。
 
 ### Skill 目录选择规则
 
@@ -4091,6 +4099,9 @@ Compiler 收到 `curation-complete.json` 后，独立重新扫描候选 curation
 中（漏报阻断），且每一个真实变化的文件都必须落在 `affectedBookKeys` 对应的书籍目录或
 Collection 目录之内（越界阻断，即使 Agent 已经在 `modifiedFiles` 里声明了它）。`modifiedFiles`
 中声明了但实际未变化的文件不算错误。
+
+`curation-complete.json` 的 `executionMode` 与 `provider` 还必须逐字段等于生成确认决定；确认 local
+之后不得以 remote 模式完成策展，remote provider 也不得在确认后替换。
 
 候选 curation 的加载**复用与权威 curation 完全相同的校验代码路径**（YAML inventory、Schema、
 source lock、Gate 1、路径安全），只是把文件读取根从工作区切换到候选根；候选路径位于 `.work/`
