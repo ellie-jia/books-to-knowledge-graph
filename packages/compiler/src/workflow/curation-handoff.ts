@@ -1,7 +1,18 @@
 import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { curationCompleteSubmissionSchema, type WorkflowRun } from "@bkg/schema";
+import {
+  curationBaselineSchema,
+  curationCompleteSubmissionSchema,
+  curationRequestSchema,
+  type CandidateBookPackageRef,
+  type ChangedSourcesSummary,
+  type CurationBaseline,
+  type CurationRequest,
+  type CurationRequestInput,
+  type GateProfile,
+  type WorkflowRun,
+} from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
@@ -24,44 +35,79 @@ export class CurationHandoffError extends Error {
   }
 }
 
-export type CandidateBookPackageRef = {
-  readonly bookKey: string;
-  /** Workspace-relative candidate Book Package directory, e.g. `.work/collections/<runId>/compiled/books/<bookKey>`. */
-  readonly candidatePackageDir: string;
-};
-
-export type ChangedSourcesSummary = {
-  readonly modified: readonly string[];
-  readonly renamed: readonly { readonly previousPath: string; readonly currentPath: string; readonly bookKey: string }[];
-  readonly added: readonly string[];
-  readonly removed: readonly string[];
-  readonly rebuildRequired: readonly string[];
-};
-
-export type GateProfile = "normal" | "degraded";
-
-export type CurationRequestInput = {
-  readonly operation: "build" | "update";
-  readonly routeKey: string;
-  readonly candidateBookPackages: readonly CandidateBookPackageRef[];
-  readonly changedSources: ChangedSourcesSummary;
-  /** Sorted, deduplicated union of every bookKey the Agent may modify in this run. */
-  readonly affectedBookKeys: readonly string[];
-  /** `null` for `build` — there is no previous authority to compare against yet. */
-  readonly previousAuthorityInventoryHash: string | null;
-  readonly gateProfile: GateProfile;
-  /** Workspace-relative candidate curation root, e.g. `.work/collections/<runId>/curation`. */
-  readonly candidateCurationRoot: string;
-  readonly requiredSelfChecks: readonly string[];
-};
-
-export type CurationRequest = CurationRequestInput & { readonly requestHash: string };
+export type { CandidateBookPackageRef, ChangedSourcesSummary, CurationBaseline, CurationRequest, CurationRequestInput, GateProfile };
 
 export function buildCurationRequest(input: CurationRequestInput): CurationRequest {
   if (input.affectedBookKeys.length === 0) {
     throw new CurationHandoffError("curation request 至少需要一个受影响的 bookKey");
   }
-  return { ...input, requestHash: hashCanonical(input) };
+  return curationRequestSchema.parse({ ...input, requestHash: hashCanonical(input) });
+}
+
+/**
+ * The sole safe way to read `curation-request.json` back off disk, mirroring
+ * `generation-request.ts`'s `parseAndVerifyGenerationRequest`: structural validation first, then
+ * the request's own `requestHash` is independently recomputed from its *other* fields and compared
+ * — never just trusted as whatever the file happens to already claim. Only once the file is proven
+ * internally consistent is it checked against `boundRequestHash` — the hash captured onto the
+ * `awaiting_curation` run itself at the moment this request was persisted (`run.curationRequestHash`).
+ * A request edited in place (`requiredSelfChecks` weakened, `affectedBookKeys` narrowed) without its
+ * own `requestHash` changing to match is rejected by the first check; a request wholesale replaced
+ * by a different, internally-consistent one is rejected by the second.
+ */
+export function parseAndVerifyCurationRequest(raw: string, boundRequestHash: string): CurationRequest {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new CurationHandoffError(
+      `curation-request.json 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  const request = curationRequestSchema.parse(parsed);
+  const { requestHash, ...content } = request;
+  const recomputed = hashCanonical(content);
+  if (recomputed !== requestHash) {
+    throw new CurationHandoffError(
+      `curation-request.json 的 requestHash（${requestHash}）与其内容重新计算的结果` +
+        `（${recomputed}）不一致；文件可能已被篡改或与其余字段不同步，拒绝信任`,
+    );
+  }
+  if (requestHash !== boundRequestHash) {
+    throw new CurationHandoffError(
+      `curation-request.json 的 requestHash（${requestHash}）与 run 记录的 curationRequestHash` +
+        `（${boundRequestHash}）不一致；request 在 run 进入 awaiting_curation 后已被替换`,
+    );
+  }
+  return request;
+}
+
+/**
+ * The sole safe way to read `curation-baseline.json` back off disk. Unlike the request, the
+ * baseline carries no self-reported hash of its own — it is compared directly against
+ * `boundBaselineHash` (`run.curationBaselineHash`, captured at the same moment the request was
+ * persisted). A baseline swapped for one that already bakes in the Agent's undeclared edits — which
+ * would otherwise make real changes silently vanish from `diffCurationSnapshots` — is rejected here
+ * before it ever reaches the diff.
+ */
+export function parseAndVerifyCurationBaseline(raw: string, boundBaselineHash: string): CurationBaseline {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new CurationHandoffError(
+      `curation-baseline.json 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  const baseline = curationBaselineSchema.parse(parsed);
+  const recomputed = hashCanonical(baseline);
+  if (recomputed !== boundBaselineHash) {
+    throw new CurationHandoffError(
+      `curation-baseline.json 的内容哈希（${recomputed}）与 run 记录的 curationBaselineHash` +
+        `（${boundBaselineHash}）不一致；baseline 在 run 进入 awaiting_curation 后已被替换`,
+    );
+  }
+  return baseline;
 }
 
 export type SelfCheckResult = {
@@ -91,6 +137,23 @@ export function assertSubmissionMatchesRequest(
   const failed = [...submitted.values()].filter((result) => !result.passed).map((result) => result.checkId);
   if (failed.length > 0) {
     throw new CurationHandoffError(`curation-complete 中以下自检项未通过：${failed.join(", ")}`);
+  }
+}
+
+/** Remote execution is only permitted under the exact mode/provider the user confirmed. */
+export function assertSubmissionMatchesGenerationDecision(
+  run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+  submission: CurationCompleteSubmission,
+): void {
+  const decision = run.generationDecision;
+  if (!decision) {
+    throw new CurationHandoffError("awaiting_curation run 缺少 generationDecision");
+  }
+  if (submission.executionMode !== decision.executionMode || submission.provider !== decision.provider) {
+    throw new CurationHandoffError(
+      `curation-complete 的 executionMode/provider（${submission.executionMode}/${submission.provider ?? "null"}）` +
+        `与已确认配置（${decision.executionMode}/${decision.provider ?? "null"}）不一致`,
+    );
   }
 }
 
@@ -255,20 +318,31 @@ async function writeJsonFile(absolutePath: string, value: unknown): Promise<void
   await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
 }
 
-/** Persists the exact request and pre-Agent tree snapshot used by the later resume CAS. */
+/**
+ * Persists the exact request and pre-Agent tree snapshot used by the later resume CAS, and returns
+ * both their canonical hashes so the caller can bind them onto the `awaiting_curation` run itself
+ * (`curationRequestHash`/`curationBaselineHash`) — the anchor `parseAndVerifyCurationRequest`/
+ * `parseAndVerifyCurationBaseline` check against at resume time, independent of whatever the files
+ * on disk happen to claim about themselves by then.
+ */
 export async function persistCurationHandoff(
   workspaceRoot: string,
   runId: string,
   requestInput: CurationRequestInput,
-): Promise<{ readonly request: CurationRequest; readonly requestPath: string }> {
+): Promise<{
+  readonly request: CurationRequest;
+  readonly requestPath: string;
+  readonly curationBaselineHash: string;
+}> {
   const root = resolve(workspaceRoot);
   const request = buildCurationRequest(requestInput);
   const requestPath = `.work/collections/${runId}/curation-request.json`;
   const candidateRoot = join(root, request.candidateCurationRoot);
   const baseline = await snapshotCurationTree(candidateRoot);
+  const baselineObject = curationBaselineSchema.parse(Object.fromEntries(baseline));
   await writeJsonFile(join(root, requestPath), request);
-  await writeJsonFile(join(root, `.work/collections/${runId}/${CURATION_BASELINE_FILE}`), Object.fromEntries(baseline));
-  return { request, requestPath };
+  await writeJsonFile(join(root, `.work/collections/${runId}/${CURATION_BASELINE_FILE}`), baselineObject);
+  return { request, requestPath, curationBaselineHash: hashCanonical(baselineObject) };
 }
 
 function sharedRunFields(run: WorkflowRun) {
@@ -300,16 +374,17 @@ export async function completeCurationHandoff(
   if (run.status !== "awaiting_curation") {
     throw new CurationHandoffError(`run 必须处于 awaiting_curation，当前是 ${run.status}`);
   }
-  const request = JSON.parse(await readFile(join(root, run.requestPath), "utf8")) as CurationRequest;
+  const requestRaw = await readFile(join(root, run.requestPath), "utf8");
+  const request = parseAndVerifyCurationRequest(requestRaw, run.curationRequestHash);
   const submission = curationCompleteSubmissionSchema.parse(
     JSON.parse(await readFile(join(root, `.work/collections/${runId}/curation-complete.json`), "utf8")),
   );
   assertSubmissionMatchesRequest(request, submission);
+  assertSubmissionMatchesGenerationDecision(run, submission);
 
-  const baselineRaw = JSON.parse(
-    await readFile(join(root, `.work/collections/${runId}/${CURATION_BASELINE_FILE}`), "utf8"),
-  ) as Record<string, string>;
-  const before = new Map(Object.entries(baselineRaw));
+  const baselineRaw = await readFile(join(root, `.work/collections/${runId}/${CURATION_BASELINE_FILE}`), "utf8");
+  const baseline = parseAndVerifyCurationBaseline(baselineRaw, run.curationBaselineHash);
+  const before = new Map(Object.entries(baseline));
   const after = await snapshotCurationTree(join(root, run.curationRoot));
   const diff = diffCurationSnapshots(before, after);
   assertCurationCompleteMatchesCandidateDiff(

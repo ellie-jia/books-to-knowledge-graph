@@ -2,14 +2,19 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import type { WorkflowRun } from "@bkg/schema";
 import { ROUTE_KEY, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
+import { hashCanonical } from "../fingerprint.js";
 import {
   CurationHandoffError,
   allowedCurationScope,
   assertCurationCompleteMatchesCandidateDiff,
   assertSubmissionMatchesRequest,
+  assertSubmissionMatchesGenerationDecision,
   buildCurationRequest,
   diffCurationSnapshots,
+  parseAndVerifyCurationBaseline,
+  parseAndVerifyCurationRequest,
   seedCandidateCurationForUpdate,
   snapshotCurationTree,
   type CurationRequestInput,
@@ -118,6 +123,94 @@ describe("assertSubmissionMatchesRequest", () => {
         ],
       }),
     ).toThrow(/no_isolated_left_unreviewed/);
+  });
+});
+
+describe("assertSubmissionMatchesGenerationDecision", () => {
+  const run = {
+    generationDecision: {
+      executionMode: "local",
+      provider: null,
+    },
+  } as Extract<WorkflowRun, { status: "awaiting_curation" }>;
+
+  it("accepts the exact confirmed execution mode and provider", () => {
+    expect(() =>
+      assertSubmissionMatchesGenerationDecision(run, {
+        requestHash: `sha256:${"a".repeat(64)}`,
+        executionMode: "local",
+        provider: null,
+        modifiedFiles: [],
+        selfCheckResults: [],
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects remote execution after local execution was confirmed", () => {
+    expect(() =>
+      assertSubmissionMatchesGenerationDecision(run, {
+        requestHash: `sha256:${"a".repeat(64)}`,
+        executionMode: "remote",
+        provider: "remote-provider",
+        modifiedFiles: [],
+        selfCheckResults: [],
+      }),
+    ).toThrow(/已确认配置/);
+  });
+});
+
+describe("parseAndVerifyCurationRequest", () => {
+  it("accepts a request whose requestHash matches both its own content and the bound hash", () => {
+    const request = buildCurationRequest(baseRequestInput());
+    const raw = JSON.stringify(request);
+    expect(parseAndVerifyCurationRequest(raw, request.requestHash)).toEqual(request);
+  });
+
+  it("rejects a request edited in place while its requestHash was left untouched", () => {
+    const request = buildCurationRequest(baseRequestInput());
+    const tampered = { ...request, requiredSelfChecks: [] };
+    const raw = JSON.stringify(tampered);
+    expect(() => parseAndVerifyCurationRequest(raw, request.requestHash)).toThrow(CurationHandoffError);
+  });
+
+  it("rejects a wholesale-replaced request that is internally consistent but doesn't match the run-bound hash", () => {
+    const original = buildCurationRequest(baseRequestInput());
+    const replacement = buildCurationRequest(baseRequestInput({ requiredSelfChecks: ["connections_resolve"] }));
+    const raw = JSON.stringify(replacement);
+    expect(() => parseAndVerifyCurationRequest(raw, original.requestHash)).toThrow(CurationHandoffError);
+  });
+
+  it("rejects malformed JSON", () => {
+    expect(() => parseAndVerifyCurationRequest("not json", `sha256:${"0".repeat(64)}`)).toThrow(CurationHandoffError);
+  });
+
+  it("rejects a request that doesn't match the schema", () => {
+    const raw = JSON.stringify({ not: "a curation request" });
+    expect(() => parseAndVerifyCurationRequest(raw, `sha256:${"0".repeat(64)}`)).toThrow();
+  });
+});
+
+describe("parseAndVerifyCurationBaseline", () => {
+  const baseline = { "collections/x/connections.yaml": `sha256:${"c".repeat(64)}` };
+
+  it("accepts a baseline whose content hash matches the bound hash", () => {
+    const boundHash = hashCanonical(baseline);
+    expect(parseAndVerifyCurationBaseline(JSON.stringify(baseline), boundHash)).toEqual(baseline);
+  });
+
+  it("rejects a baseline swapped for a different one after the bound hash was captured", () => {
+    const boundHash = hashCanonical(baseline);
+    const swapped = { "collections/x/connections.yaml": `sha256:${"d".repeat(64)}` };
+    expect(() => parseAndVerifyCurationBaseline(JSON.stringify(swapped), boundHash)).toThrow(CurationHandoffError);
+  });
+
+  it("rejects malformed JSON", () => {
+    expect(() => parseAndVerifyCurationBaseline("not json", `sha256:${"0".repeat(64)}`)).toThrow(CurationHandoffError);
+  });
+
+  it("rejects a baseline whose values aren't valid sha256 hashes", () => {
+    const raw = JSON.stringify({ "collections/x/connections.yaml": "not-a-hash" });
+    expect(() => parseAndVerifyCurationBaseline(raw, `sha256:${"0".repeat(64)}`)).toThrow();
   });
 });
 

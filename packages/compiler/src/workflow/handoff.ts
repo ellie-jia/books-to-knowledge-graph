@@ -15,8 +15,9 @@ import {
   type CurrentSourceFile,
   type PreviousSourceFile,
 } from "./change-set.js";
-import { readAuthoritativeSourceManifest } from "./locate-collection.js";
+import { locateCollection, readAuthoritativeSourceManifest } from "./locate-collection.js";
 import { casAdvanceRun, createRun, generateRunId, readRun, runExists } from "./run-store.js";
+import { computeConditionalOutcome, persistConditionalOutcome } from "./update-coordinator.js";
 
 /**
  * Idempotent, crash-safe parent/child handoff state machine: a `build` run that hits a Skill
@@ -368,6 +369,8 @@ export async function runBuildToUpdateHandoff(
 export type ActivateHandoffChildParams = {
   readonly workspaceRoot: string;
   readonly childRunId: string;
+  /** Only reached when the fold-in has neither `removed` nor `added` entries — see `computeConditionalOutcome`. */
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly clock?: () => string;
 };
 
@@ -418,25 +421,67 @@ export async function activateHandoffChild(params: ActivateHandoffChildParams): 
     return { outcome: "stale", run: staled.run };
   }
 
-  if (foldIn.changeSet.added.length === 0) {
-    throw new HandoffError("Fold-in 且无新增来源需要 bookKey 分配的场景超出当前范围（留给后续任务）");
+  // A legitimate fold-in doesn't always add a new source: the union might turn out to be a pure
+  // removal (an owner file disappeared from disk), a pure modified/rebuild-required/renamed set,
+  // or even a no-op — never just the "added" case this function used to assume was the only
+  // possibility. Route through the same removed -> book-keys -> (Skill-choice or confirmation)
+  // priority order prepareUpdate's own tail already applies (product-spec §11.1), so a fold-in
+  // child behaves exactly like any other update run reaching this same fork.
+  if (foldIn.changeSet.removed.length > 0) {
+    const pendingRemovals = [...foldIn.changeSet.removed]
+      .map((entry) => ({ relativePath: entry.path, bookKey: entry.bookKey }))
+      .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1));
+    const requestPath = `.work/collections/${childRunId}/removal-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingRemovals });
+    const advanced = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(childRun),
+      status: "awaiting_removal_confirmation",
+      nextAction: "confirm_removals",
+      requestPath,
+      revision: childRun.revision + 1,
+      previousHash: childHash,
+      updatedAt: nowIso(params.clock),
+      pendingRemovals,
+    });
+    return { outcome: "activated", run: advanced.run };
   }
-  const pendingBookKeys = [...foldIn.changeSet.added]
-    .map((entry) => ({ relativePath: entry.path, sourceSha256: entry.sha256 }))
-    .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1));
 
-  const requestPath = `.work/collections/${childRunId}/book-key-request.json`;
-  await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingBookKeys });
+  if (foldIn.changeSet.added.length > 0) {
+    const pendingBookKeys = [...foldIn.changeSet.added]
+      .map((entry) => ({ relativePath: entry.path, sourceSha256: entry.sha256 }))
+      .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1));
 
-  const advanced = await casAdvanceRun(workspaceRoot, {
-    ...baseFields(childRun),
-    status: "awaiting_book_keys",
-    nextAction: "assign_book_keys",
-    requestPath,
-    revision: childRun.revision + 1,
-    previousHash: childHash,
-    updatedAt: nowIso(params.clock),
-    pendingBookKeys,
+    const requestPath = `.work/collections/${childRunId}/book-key-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingBookKeys });
+
+    const advanced = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(childRun),
+      status: "awaiting_book_keys",
+      nextAction: "assign_book_keys",
+      requestPath,
+      revision: childRun.revision + 1,
+      previousHash: childHash,
+      updatedAt: nowIso(params.clock),
+      pendingBookKeys,
+    });
+    return { outcome: "activated", run: advanced.run };
+  }
+
+  // Neither removed nor added: a modified/rebuild-required/renamed/no-change fold-in. This is
+  // exactly the fork every other resolve* step in update-coordinator.ts reaches once removal and
+  // book-keys are settled — reuse its own conditional-analyze + Skill-conflict-assessment +
+  // generation-request logic rather than re-deriving it here, where it could silently drift.
+  const located = await locateCollection(workspaceRoot, handoff.ownerRouteKey);
+  const outcome = await computeConditionalOutcome({
+    workspaceRoot,
+    runId: childRunId,
+    candidateRoot: childRun.candidateRoot,
+    inputSnapshot: childRun.inputSnapshot,
+    changeSet: foldIn.changeSet,
+    located,
+    bookKeyAssignment: null,
+    getAnchorResolverFingerprint: params.getAnchorResolverFingerprint,
   });
-  return { outcome: "activated", run: advanced.run };
+  const persisted = await persistConditionalOutcome(workspaceRoot, childRun, childHash, outcome, {}, params.clock);
+  return { outcome: "activated", run: persisted.run };
 }

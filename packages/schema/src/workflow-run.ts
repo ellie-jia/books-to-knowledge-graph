@@ -409,11 +409,29 @@ export const awaitingSkillConflictChoiceStateSchema = waitingState(
   { skillConflictRequest: skillConflictRequestSchema },
 );
 
-export const awaitingConfirmationStateSchema = waitingState("awaiting_confirmation", "confirm_generation", {});
+export const awaitingConfirmationStateSchema = waitingState("awaiting_confirmation", "confirm_generation", {
+  /**
+   * Canonical hash of the Compiler-generated `generation-request.json`, captured when the run enters
+   * `awaiting_confirmation`. The decision's requestHash and the request file's recomputed hash must
+   * both match this value, so replacing the request and decision together cannot change what was
+   * actually presented for confirmation.
+   */
+  generationRequestHash: sha256Schema,
+});
 
 export const awaitingCurationStateSchema = waitingState("awaiting_curation", "edit_curation", {
   affectedBookKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
   curationRoot: workspaceRelativePathSchema,
+  /**
+   * Canonical hashes of `curation-request.json` and `curation-baseline.json` captured at the exact
+   * moment this run entered `awaiting_curation` — never trusted from the files' own self-reported
+   * content at resume time. Either file being edited or replaced in place (a request with its
+   * `requiredSelfChecks` weakened, or a baseline swapped for one that already bakes in the Agent's
+   * undeclared edits) now changes a hash this run itself remembers, not just a field inside the
+   * same mutable file being checked against itself.
+   */
+  curationRequestHash: sha256Schema,
+  curationBaselineHash: sha256Schema,
 });
 
 export const handoffPendingStateSchema = z

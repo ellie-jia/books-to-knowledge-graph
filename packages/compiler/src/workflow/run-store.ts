@@ -202,6 +202,40 @@ export async function createRun(
  * already in a terminal status, this always throws `RunTerminalError` — terminal runs never
  * accept another write, regardless of hash/revision.
  */
+/** Fields fixed for the entire lifetime of a run — no legitimate coordinator transition ever changes any of these across a CAS advance. */
+const IMMUTABLE_IDENTITY_FIELDS = [
+  "schemaVersion",
+  "targetCollectionId",
+  "targetRouteKey",
+  "candidateRoot",
+  "createdAt",
+] as const satisfies readonly (keyof WorkflowRun)[];
+
+/** Decisions accumulate monotonically: once a stage resolves and sets one of these, no later revision may change or clear it. */
+const MONOTONIC_DECISION_FIELDS = [
+  "bookKeyAssignment",
+  "removalDecision",
+  "skillConflictChoice",
+  "generationDecision",
+] as const satisfies readonly (keyof WorkflowRun)[];
+
+function assertIdentityAndDecisionsUnchanged(current: WorkflowRun, nextRun: WorkflowRun): void {
+  for (const field of IMMUTABLE_IDENTITY_FIELDS) {
+    if (!Object.is(current[field], nextRun[field]) && hashCanonical(current[field]) !== hashCanonical(nextRun[field])) {
+      throw new RunStoreError(`run ${nextRun.runId} 的 ${field} 不可变更（曾经=${JSON.stringify(current[field])}，现在=${JSON.stringify(nextRun[field])}）`);
+    }
+  }
+  for (const field of MONOTONIC_DECISION_FIELDS) {
+    const previous = current[field];
+    if (previous === null) continue;
+    if (hashCanonical(previous) !== hashCanonical(nextRun[field])) {
+      throw new RunStoreError(
+        `run ${nextRun.runId} 的 ${field} 一旦被设置就不可再变更或清空——决定必须单调累积，不能改写已经消费过的选择`,
+      );
+    }
+  }
+}
+
 export async function casAdvanceRun(
   workspaceRoot: string,
   nextRun: WorkflowRun,
@@ -219,6 +253,7 @@ export async function casAdvanceRun(
   if (nextRun.operation !== current.run.operation) {
     throw new RunStoreError(`run ${nextRun.runId} 的 operation 不可变更`);
   }
+  assertIdentityAndDecisionsUnchanged(current.run, nextRun);
   const validated = workflowRunSchema.parse(nextRun);
   const absolutePath = join(resolve(workspaceRoot), runFileRelativePath(validated.runId));
   await atomicWriteRunFile(absolutePath, canonicalJsonFile(validated));

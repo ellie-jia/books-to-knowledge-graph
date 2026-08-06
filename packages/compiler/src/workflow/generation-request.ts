@@ -1,4 +1,11 @@
-import type { BookManifest, SkillConflictChoice, SkillConflictRequest, WorkflowInputSnapshot } from "@bkg/schema";
+import {
+  generationRequestSchema,
+  type CandidateBookSummary,
+  type GenerationDefaultConfig,
+  type GenerationDecision,
+  type GenerationRequest,
+  type GenerationRequestInput,
+} from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
 
@@ -17,15 +24,7 @@ export class GenerationRequestError extends Error {
   }
 }
 
-export type CandidateBookSummary = {
-  readonly bookKey: string;
-  readonly title: string;
-  readonly chapterCount: number;
-  readonly paragraphCount: number;
-  readonly sourceGranularity: BookManifest["sourceGranularity"];
-  readonly traceabilityStatus: BookManifest["traceabilityStatus"];
-  readonly parserFingerprint: string;
-};
+export type { CandidateBookSummary, GenerationDefaultConfig, GenerationRequest, GenerationRequestInput };
 
 /** Reads a candidate Book Package (already written under the run's candidate root) for its real facts. */
 export async function summarizeCandidateBook(candidatePackageDir: string): Promise<CandidateBookSummary> {
@@ -41,11 +40,6 @@ export async function summarizeCandidateBook(candidatePackageDir: string): Promi
   };
 }
 
-export type GenerationDefaultConfig = {
-  readonly purpose: "synthesis";
-  readonly depth: "reference" | "study";
-};
-
 /** product-spec.md §8.1 "生成确认": synthesis purpose, `study` depth, unless the Agent overrides. */
 export const DEFAULT_GENERATION_CONFIG: GenerationDefaultConfig = { purpose: "synthesis", depth: "study" };
 
@@ -55,21 +49,6 @@ export async function summarizeCandidateBooks(
 ): Promise<readonly CandidateBookSummary[]> {
   return Promise.all(candidatePackageDirs.map((dir) => summarizeCandidateBook(dir)));
 }
-
-export type GenerationRequestInput = {
-  readonly candidateBooks: readonly CandidateBookSummary[];
-  readonly anchorResolverFingerprint: string;
-  readonly inputSnapshot: WorkflowInputSnapshot;
-  readonly defaultConfig: GenerationDefaultConfig;
-  /** The detected conflict, or `null` when the proposed Skill path has no owner and doesn't exist. */
-  readonly skillConflict: SkillConflictRequest | null;
-  /** The Agent's resolution, or `null` before a conflict has been (or needs to be) resolved. */
-  readonly skillConflictChoice: SkillConflictChoice | null;
-};
-
-export type GenerationRequest = GenerationRequestInput & {
-  readonly requestHash: string;
-};
 
 /**
  * Covers candidate books, the input snapshot, default config, and the Skill conflict set
@@ -85,19 +64,67 @@ export function buildGenerationRequest(input: GenerationRequestInput): Generatio
   if (input.candidateBooks.length === 0) {
     throw new GenerationRequestError("generation request 至少需要一本候选书籍");
   }
-  return { ...input, requestHash: computeGenerationRequestHash(input) };
+  return generationRequestSchema.parse({ ...input, requestHash: computeGenerationRequestHash(input) });
 }
 
 /**
- * The Agent's `generationDecision.requestHash` must reference the exact request it was shown.
- * Any prior decision, or a request recomputed after a change-set/skill-conflict update, produces
- * a different hash — referencing a stale one is rejected outright, never silently accepted.
+ * The sole safe way to read `generation-request.json` back off disk: structural validation first
+ * (a byte-shape that doesn't match `generationRequestSchema` is rejected before any hash logic
+ * runs), then the request's own `requestHash` is independently recomputed from its *other* fields
+ * and compared — never just trusted as whatever the file happens to already claim, which would let
+ * a request be edited in place (bookKeys, candidate summaries, the Skill conflict set) without its
+ * `requestHash` ever having to change to match. Only once the file is proven internally consistent
+ * is the Agent's `generationDecision.requestHash` checked against it — a stale or forged decision
+ * reference is rejected outright, never silently accepted.
  */
-export function assertDecisionMatchesRequest(request: GenerationRequest, decisionRequestHash: string): void {
-  if (decisionRequestHash !== request.requestHash) {
+export function parseAndVerifyGenerationRequest(
+  raw: string,
+  boundRequestHash: string,
+  decisionRequestHash: string,
+): GenerationRequest {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new GenerationRequestError(
+      `generation-request.json 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  const request = generationRequestSchema.parse(parsed);
+  const { requestHash, ...content } = request;
+  const recomputed = computeGenerationRequestHash(content);
+  if (recomputed !== requestHash) {
+    throw new GenerationRequestError(
+      `generation-request.json 的 requestHash（${requestHash}）与其内容重新计算的结果` +
+        `（${recomputed}）不一致；文件可能已被篡改或与其余字段不同步，拒绝信任`,
+    );
+  }
+  if (requestHash !== boundRequestHash) {
+    throw new GenerationRequestError(
+      `generation-request.json 的 requestHash（${requestHash}）与 run 记录的 generationRequestHash` +
+        `（${boundRequestHash}）不一致；request 在 run 进入 awaiting_confirmation 后已被替换`,
+    );
+  }
+  if (decisionRequestHash !== requestHash) {
     throw new GenerationRequestError(
       `generationDecision.requestHash（${decisionRequestHash}）与当前 request hash` +
-        `（${request.requestHash}）不一致；request 在决定提交前已发生变化，需要重新确认`,
+        `（${requestHash}）不一致；request 在决定提交前已发生变化，需要重新确认`,
+    );
+  }
+  return request;
+}
+
+/** The confirmed book range must be exactly the Compiler-generated candidate range. */
+export function assertGenerationDecisionBookKeys(
+  request: GenerationRequest,
+  decision: GenerationDecision,
+): void {
+  const expected = request.candidateBooks.map((book) => book.bookKey).sort();
+  const actual = [...decision.bookKeys].sort();
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new GenerationRequestError(
+      `generationDecision.bookKeys（${actual.join(", ")}）与 generation request 的候选书单` +
+        `（${expected.join(", ")}）不一致`,
     );
   }
 }

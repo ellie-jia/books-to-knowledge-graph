@@ -7,6 +7,7 @@ import { assertNoTargetOverlaps, resolveSkillDestination } from "../skill/manife
 import {
   SkillConflictError,
   allowedSkillConflictChoices,
+  assertConfirmedSkillDestinationAuthorized,
   assertValidSkillConflictChoice,
   assessSkillConflict,
   buildSkillOwnerIndex,
@@ -174,6 +175,35 @@ describe("toSkillConflictRequest", () => {
       skillOutputPath: ".agents/skills/curation-test",
       ownerCollectionId: COLLECTION_ID,
     });
+  });
+});
+
+describe("assertConfirmedSkillDestinationAuthorized", () => {
+  it("accepts the current Collection's own destination after Update/Fold-in", async () => {
+    const root = await freshWorkspace();
+    await expect(
+      assertConfirmedSkillDestinationAuthorized(
+        root,
+        "curation-test",
+        ".agents/skills/curation-test",
+        COLLECTION_ID,
+        { kind: "update_fold_in", renamedSkillName: null },
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("rejects a Rename decision whose final approved-root path is an existing legacy directory", async () => {
+    const root = await freshWorkspace();
+    await mkdir(join(root, ".github/skills/renamed-skill"), { recursive: true });
+    await expect(
+      assertConfirmedSkillDestinationAuthorized(
+        root,
+        "renamed-skill",
+        ".github/skills/renamed-skill",
+        COLLECTION_ID,
+        { kind: "rename", renamedSkillName: "renamed-skill" },
+      ),
+    ).rejects.toThrow(/已经存在/);
   });
 });
 

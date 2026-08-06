@@ -2,14 +2,22 @@ import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parse as parseYaml } from "yaml";
-import type { BookKeyAssignment, RemovalDecisionSet } from "@bkg/schema";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import {
+  generationRequestSchema,
+  workflowPublicationReceiptSchema,
+  type BookKeyAssignment,
+  type GenerationDecision,
+  type RemovalDecisionSet,
+} from "@bkg/schema";
 import type { RunPublishDeps } from "../publication/publish.js";
+import { finalizeReadyWorkflowRun } from "../compile/cli.js";
 import {
   bootstrapPublishedCollection,
   buildRealEpub,
+  confirmCurationAndAdvanceToReadyToPublish,
   declareAddedBookInCandidateCuration,
-  deriveGate4RenameRouteKey,
+  deriveRenameRouteKey,
   driveUpdateRenameToPublish,
   driveUpdateRunToPublish,
   finalizeReadyRun,
@@ -65,6 +73,12 @@ function realPublishDeps(workspaceRoot: string): RunPublishDeps {
     clock: () => "2026-01-01T00:00:00.000Z",
     runtimeVersions: () => ({ node: "test-node", icu: "test-icu", compiler: "test-compiler" }),
   };
+}
+
+/** Reads back the real, transaction-committed `workflow-receipt.json` — never a fabricated stand-in. */
+async function readWorkflowReceipt(workspaceRoot: string, collectionId: string) {
+  const raw = await readFile(join(workspaceRoot, "compiled/collections", collectionId, "workflow-receipt.json"), "utf8");
+  return workflowPublicationReceiptSchema.parse(JSON.parse(raw));
 }
 
 describe("bootstrapPublishedCollection — real EPUB/analyze/lock/publish smoke test", () => {
@@ -178,6 +192,17 @@ describe("update-coordinator's full chain reaches a real publish", () => {
         await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8"),
       ) as { readonly sourceSha256: string };
       expect(manifestAfter.sourceSha256).toBe(newSha);
+
+      // The receipt's changeSummary must name exactly the one bookKey this run actually rewrote —
+      // never the always-empty placeholder finalizeReadyRun used to unconditionally emit.
+      const receipt = await readWorkflowReceipt(workspaceRoot, collectionId);
+      expect(receipt.changeSummary).toEqual({
+        modifiedBookKeys: ["alpha"],
+        renamedBookKeys: [],
+        addedBookKeys: [],
+        removedBookKeys: [],
+        rebuildRequiredBookKeys: [],
+      });
     },
     60_000,
   );
@@ -1058,7 +1083,7 @@ describe("Rename an existing, already-published Collection", () => {
         deps: realPublishDeps(workspaceRoot),
       });
       expect(result.outcome).toBe("published");
-      expect(newRouteKey).toBe(deriveGate4RenameRouteKey("gate4-rename-existing-v2", collectionId));
+      expect(newRouteKey).toBe(deriveRenameRouteKey("gate4-rename-existing-v2", collectionId));
       expect(newRouteKey).not.toBe(oldRouteKey);
 
       // The UUID survives the Rename — only the human-facing slug/route/Skill name changed.
@@ -1653,6 +1678,17 @@ describe("combined added+removed+modified+Skill-conflict E2E", () => {
       // change-set -> its authoritative Book Package must stay byte-for-byte exactly as it was.
       const gammaManifestAfter = await readFile(join(workspaceRoot, "compiled/books/gamma/manifest.json"), "utf8");
       expect(gammaManifestAfter).toBe(gammaManifestBefore);
+
+      // Every bucket this run actually touched shows up in the receipt's changeSummary — "gamma"
+      // (never classified as anything) appears nowhere in it, matching the manifest check above.
+      const receipt = await readWorkflowReceipt(workspaceRoot, bootstrap.collectionId);
+      expect(receipt.changeSummary).toEqual({
+        modifiedBookKeys: ["alpha"],
+        renamedBookKeys: [],
+        addedBookKeys: ["delta"],
+        removedBookKeys: ["beta"],
+        rebuildRequiredBookKeys: [],
+      });
     },
     60_000,
   );
@@ -1716,7 +1752,11 @@ describe("build->owner-update handoff", () => {
       expect(childRun.targetCollectionId).toBe(owner.collectionId);
       expect(childRun.targetRouteKey).toBe(owner.routeKey);
 
-      const activated = await activateHandoffChild({ workspaceRoot, childRunId: childRun.runId });
+      const activated = await activateHandoffChild({
+        workspaceRoot,
+        childRunId: childRun.runId,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
       expect(activated.outcome).toBe("activated");
       if (activated.run.status !== "awaiting_book_keys") throw new Error("unreachable");
       expect(activated.run.pendingBookKeys.map((entry) => entry.relativePath)).toEqual([newBookPath]);
@@ -1763,5 +1803,274 @@ describe("build->owner-update handoff", () => {
       expect([...collectionYamlAfter.bookKeys].sort()).toEqual(["existing", "joining"]);
     },
     60_000,
+  );
+
+  it(
+    "a fold-in with no added source at all (only a renamed owner book) reaches Skill-choice instead of throwing",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const owner = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-000000001100",
+        skillName: "gate4-handoff-fallthrough",
+        bookLabels: ["existing"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const existing = owner.books.find((book) => book.bookKey === "existing")!;
+
+      // The owner's only book moves to a new byte-identical path *before* a same-named build
+      // proposes the very same directory as its own input -> the fold-in union re-scans to a
+      // renamed entry, never modified (computeFoldIn's own drift guard hard-blocks a genuine
+      // content change to a path the owner already tracks — see its doc comment — so `renamed` is
+      // the only way to reach this fork without also adding or removing anything). Neither added
+      // nor removed -> activateHandoffChild's old code threw unconditionally here regardless.
+      const oldAbsolutePath = join(workspaceRoot, existing.relativePath);
+      const newRelativePath = `${SOURCE_BOOKS_DIR}/existing-renamed.epub`;
+      await rename(oldAbsolutePath, join(workspaceRoot, newRelativePath));
+
+      const preparedBuild = await prepareBuild({
+        workspaceRoot,
+        inputExpressions: [SOURCE_BOOKS_DIR],
+        // Same proposed Skill name as the already-published owner -> cross_owner conflict, exactly
+        // like the sibling test above; the build's own (soon-discarded) bookKey assignment for
+        // this path never survives into the child — see runBuildToUpdateHandoff's own contract.
+        proposedSkillName: "gate4-handoff-fallthrough",
+      });
+      if (preparedBuild.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+      const parentRunId = preparedBuild.run.runId;
+      const sha = preparedBuild.run.pendingBookKeys[0]!.sourceSha256;
+      const entries: BookKeyAssignment["entries"] = [
+        { relativePath: newRelativePath, sourceSha256: sha, bookKey: "placeholder-key", mode: "new_key" },
+      ];
+      const assigned = await resolveBuildBookKeyAssignment({
+        workspaceRoot,
+        runId: parentRunId,
+        assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+        getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      if (assigned.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+      expect(assigned.run.skillConflictRequest.conflictKind).toBe("cross_owner");
+
+      const handoffResolution = await resolveBuildSkillConflictChoice({
+        workspaceRoot,
+        runId: parentRunId,
+        choice: { kind: "update_fold_in", renamedSkillName: null },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      if (handoffResolution.outcome !== "handed_off") throw new Error("unreachable");
+      const childRun = handoffResolution.childRun;
+      expect(childRun.status).toBe("awaiting_handoff_activation");
+
+      const activated = await activateHandoffChild({
+        workspaceRoot,
+        childRunId: childRun.runId,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(activated.outcome).toBe("activated");
+      // The whole point of this test: neither added nor removed, so the old code's unconditional
+      // throw is gone and the child reaches update's own universal Skill self-conflict instead.
+      expect(activated.run.status).toBe("awaiting_skill_conflict_choice");
+
+      const finalResult = await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: childRun.runId,
+        collectionName: "占位 Collection（fold-in 无新增）",
+        skillName: "gate4-handoff-fallthrough",
+        skillOutputPath: ".agents/skills/gate4-handoff-fallthrough",
+        allBookKeys: ["existing"],
+        rewrittenBookKeys: [],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+      });
+      expect(finalResult.outcome).toBe("published");
+
+      // Parser never ran again: a rename is byte-identical, exactly like the standalone rename
+      // scenario in "change-set classification matrix" above.
+      const manifestAfter = JSON.parse(
+        await readFile(join(workspaceRoot, "compiled/books/existing/manifest.json"), "utf8"),
+      ) as { readonly sourceSha256: string };
+      expect(manifestAfter.sourceSha256).toBe(sha);
+
+      const receipt = await readWorkflowReceipt(workspaceRoot, owner.collectionId);
+      expect(receipt.changeSummary).toEqual({
+        modifiedBookKeys: [],
+        renamedBookKeys: ["existing"],
+        addedBookKeys: [],
+        removedBookKeys: [],
+        rebuildRequiredBookKeys: [],
+      });
+    },
+    60_000,
+  );
+});
+
+describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + bookKeys binding (P1 #1 + #2)", () => {
+  it(
+    "derives and applies a Rename on the real CLI resume path, never just the test-only fixture",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000001300";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-cli-rename",
+        bookLabels: ["alpha"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const oldRouteKey = bootstrap.routeKey;
+      const oldSkillDir = join(workspaceRoot, ".agents/skills/gate4-cli-rename");
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: oldRouteKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+      if (prepared.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+
+      const afterChoice = await resolveUpdateSkillConflictChoice({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        choice: { kind: "rename", renamedSkillName: "gate4-cli-rename-v2" },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(afterChoice.run.status).toBe("awaiting_confirmation");
+      if (afterChoice.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+
+      const requestRaw = await readFile(join(workspaceRoot, afterChoice.run.requestPath), "utf8");
+      const request = generationRequestSchema.parse(JSON.parse(requestRaw));
+      const generationDecision: GenerationDecision = {
+        bookKeys: request.candidateBooks.map((book) => book.bookKey),
+        collectionName: "占位 Collection（CLI Rename）",
+        skillName: "gate4-cli-rename-v2",
+        skillOutputPath: ".agents/skills/gate4-cli-rename-v2",
+        purpose: "synthesis",
+        depth: "study",
+        executionMode: "local",
+        provider: null,
+        remoteContentConsent: null,
+        requestHash: request.requestHash,
+      };
+      const afterConfirmation = await resolveGenerationConfirmation({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        generationDecision,
+      });
+      expect(afterConfirmation.outcome).toBe("ready_to_publish");
+      if (afterConfirmation.run.status !== "ready_to_publish") throw new Error("unreachable");
+
+      // The real CLI function — never driveUpdateRenameToPublish's own manual rename derivation.
+      // prepareWebAssets stands in for the real `npm run build`: bootstrapPublishedCollection's own
+      // stub dist is already valid, and rebuilding the real Web app is orthogonal to what this test
+      // verifies (see finalizeReadyWorkflowRun's own doc comment).
+      const publishedRun = await finalizeReadyWorkflowRun(workspaceRoot, afterConfirmation.run, realPublishDeps(workspaceRoot), {
+        prepareWebAssets: async () => {},
+      });
+      expect(publishedRun.status).toBe("published");
+
+      const newRouteKey = deriveRenameRouteKey("gate4-cli-rename-v2", collectionId);
+      const newCollectionYaml = parseYaml(
+        await readFile(join(workspaceRoot, "curation/collections", newRouteKey, "collection.yaml"), "utf8"),
+      ) as { readonly id: string; readonly skill_name: string; readonly slug: string };
+      expect(newCollectionYaml.id).toBe(collectionId);
+      expect(newCollectionYaml.skill_name).toBe("gate4-cli-rename-v2");
+      expect(newCollectionYaml.slug).toBe("gate4-cli-rename-v2");
+
+      // Old route/Skill are gone — tombstoned in the same transaction, never a separate rm.
+      await expect(stat(join(workspaceRoot, "curation/collections", oldRouteKey))).rejects.toThrow();
+      await expect(stat(oldSkillDir)).rejects.toThrow();
+
+      const newSkillManifest = await stat(join(workspaceRoot, ".agents/skills/gate4-cli-rename-v2/SKILL.md"));
+      expect(newSkillManifest.isFile()).toBe(true);
+      expect((await readWorkflowReceipt(workspaceRoot, collectionId)).routeKey).toBe(newRouteKey);
+    },
+    30_000,
+  );
+
+  it(
+    "rejects a publish where curation silently narrowed bookKeys without a matching removalDecision",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-000000001301";
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-cli-bookkeys-tamper",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+      await buildRealEpub(join(workspaceRoot, alpha.relativePath), "alpha", "alpha-tamper-test");
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+      if (prepared.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
+
+      const afterChoice = await resolveUpdateSkillConflictChoice({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        choice: { kind: "update_fold_in", renamedSkillName: null },
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      if (afterChoice.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+
+      const requestRaw = await readFile(join(workspaceRoot, afterChoice.run.requestPath), "utf8");
+      const request = generationRequestSchema.parse(JSON.parse(requestRaw));
+      const afterConfirmation = await resolveGenerationConfirmation({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        generationDecision: {
+          bookKeys: request.candidateBooks.map((book) => book.bookKey),
+          collectionName: "占位 Collection（bookKeys 篡改测试）",
+          skillName: "gate4-cli-bookkeys-tamper",
+          skillOutputPath: ".agents/skills/gate4-cli-bookkeys-tamper",
+          purpose: "synthesis",
+          depth: "study",
+          executionMode: "local",
+          provider: null,
+          remoteContentConsent: null,
+          requestHash: request.requestHash,
+        },
+      });
+      expect(afterConfirmation.outcome).toBe("awaiting_curation");
+      if (afterConfirmation.run.status !== "awaiting_curation") throw new Error("unreachable");
+
+      // A compliant Agent edit here would leave bookKeys untouched (nothing was added/removed) —
+      // simulate a buggy/malicious one silently dropping "beta" instead. Still fully within the
+      // declared curation scope (collections/<routeKey>/), so completeCurationHandoff's own
+      // contract checks (self-checks, real diff) have no reason to reject it.
+      const candidateCollectionPath = join(
+        workspaceRoot,
+        afterConfirmation.run.curationRoot,
+        "collections",
+        bootstrap.routeKey,
+        "collection.yaml",
+      );
+      const candidateCollection = parseYaml(await readFile(candidateCollectionPath, "utf8")) as Record<string, unknown>;
+      await writeFile(candidateCollectionPath, stringifyYaml({ ...candidateCollection, bookKeys: ["alpha"] }), "utf8");
+
+      const readyRun = await confirmCurationAndAdvanceToReadyToPublish(workspaceRoot, afterConfirmation.run);
+      expect(readyRun.status).toBe("ready_to_publish");
+      if (readyRun.status !== "ready_to_publish") throw new Error("unreachable");
+
+      // The tampering only shows up here — finalizeReadyWorkflowRun cross-checks bookKeys against
+      // the state machine's own authorized set, never just trusts the (Agent-editable) YAML.
+      await expect(finalizeReadyWorkflowRun(workspaceRoot, readyRun, realPublishDeps(workspaceRoot))).rejects.toThrow(
+        /bookKeys/,
+      );
+
+      // Untouched: no partial/incorrect publish happened.
+      const authorityCollectionYaml = parseYaml(
+        await readFile(join(workspaceRoot, "curation/collections", bootstrap.routeKey, "collection.yaml"), "utf8"),
+      ) as { readonly bookKeys: readonly string[] };
+      expect([...authorityCollectionYaml.bookKeys].sort()).toEqual(["alpha", "beta"]);
+    },
+    30_000,
   );
 });

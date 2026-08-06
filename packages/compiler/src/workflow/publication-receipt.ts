@@ -165,6 +165,8 @@ export type PublishWorkflowCandidateWithReceiptParams = {
   /** From `computeWorkflowTransactionTargets` (or equivalent) — must include a `build-report` target; must NOT include the receipt target. */
   readonly nonReceiptTargets: readonly TransactionTarget[];
   readonly changeSummary: WorkflowChangeSummary;
+  /** Effective route after any Rename; defaults to the run's original targetRouteKey. */
+  readonly receiptRouteKey?: string;
   /** Writes every non-receipt candidate file EXCEPT build-report.json (this function writes that one itself, after computing outputManifestHash). */
   readonly writeNonReceiptCandidateFiles: (candidateRoot: string) => Promise<void>;
   /** Given outputManifestHash (excluding build-report.json and the receipt), returns build-report.json's bytes and the publicationFingerprint recorded inside it. */
@@ -267,7 +269,7 @@ export async function publishWorkflowCandidateWithReceipt(
       requestHash: initialRun.changeSetHash,
       operation: initialRun.operation,
       collectionId: initialRun.targetCollectionId,
-      routeKey: initialRun.targetRouteKey,
+      routeKey: params.receiptRouteKey ?? initialRun.targetRouteKey,
       publicationFingerprint,
       changeSummary: params.changeSummary,
       nonReceiptTargetHashes,

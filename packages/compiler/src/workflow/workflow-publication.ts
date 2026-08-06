@@ -4,10 +4,11 @@ import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   publicationSourceManifestSchema,
   type PublicationSourceManifest,
+  type GenerationDecision,
   type WorkflowChangeSummary,
   type WorkflowRun,
 } from "@bkg/schema";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { curationToCompileInput } from "../compile-input.js";
 import { createFilesystemReader } from "../publication/authority-inventory.js";
@@ -30,6 +31,7 @@ import { captureWebAssetInventory } from "../publication/web-assets.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import type { PortableAuthorityDocument } from "../publication/artifact-scan.js";
 import { ReleaseBlockedError, finalizeWorkflowRun, type FinalizeWorkflowRunResult } from "./finalize-run.js";
+import { recomputeAndVerifyChangeSet } from "./update-coordinator.js";
 
 /**
  * Production bridge from a ready workflow run to the existing publication candidate builder and
@@ -133,6 +135,69 @@ async function buildMechanicalSourceManifest(
 }
 
 
+/**
+ * `<newSkillName>--<same collectionId prefix>` — deterministic, never a fresh random suffix like a
+ * brand-new build's own `deriveRouteKey` (`build-coordinator.ts`) would use: a Rename's route key
+ * must be *reconstructible* the same way on every finalize attempt (a crash-then-resume calls this
+ * again from the same `run.skillConflictChoice`/`run.targetCollectionId`, never re-derives from
+ * scratch), and "Rename 保留现有 Collection UUID" (product-spec §8.1) means the identity survives a
+ * Rename — only the human-facing slug changes, so keying the new route off the UUID that never
+ * changes is what keeps it stable.
+ */
+export function deriveRenameRouteKey(newSkillName: string, collectionId: string): string {
+  return `${newSkillName}--${collectionId.slice(0, 6)}`;
+}
+
+async function writeYamlFile(absolutePath: string, value: unknown): Promise<void> {
+  await mkdir(dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, stringifyYaml(value), "utf8");
+}
+
+/**
+ * Ensures a Rename's confirmed new `skill_name`/`slug`/`skillOutputPath` actually lands in this
+ * run's own candidate curation before `finalizeReadyRun` reads it — even when the run's change-set
+ * affects no bookKey at all, so `resolveGenerationConfirmation` sent it straight to
+ * `ready_to_publish` and `seedCandidateCurationForUpdate` (the only other thing that ever populates
+ * `.work/collections/<runId>/curation/collections/<oldRouteKey>/` for an update) never ran. Seeds a
+ * full copy from authority first if nothing seeded it yet, then applies the three renamed fields on
+ * top — exactly what a real Agent's curation edit would do for a Rename. Must be called with the
+ * *old* route key: this run's own candidate curation, if any exists yet, is always keyed by
+ * `run.targetRouteKey`, never by the not-yet-realized new route.
+ */
+export async function applyRenameToCandidateCuration(
+  workspaceRoot: string,
+  runId: string,
+  oldRouteKey: string,
+  newSkillName: string,
+  newSkillOutputPath: string,
+  confirmedConfig?: Pick<GenerationDecision, "collectionName" | "purpose" | "depth">,
+): Promise<void> {
+  const candidateCollectionDir = join(
+    resolve(workspaceRoot),
+    `.work/collections/${runId}/curation/collections/${oldRouteKey}`,
+  );
+  if (!(await pathExists(join(candidateCollectionDir, "collection.yaml")))) {
+    await cp(join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR, oldRouteKey), candidateCollectionDir, {
+      recursive: true,
+    });
+  }
+  const collectionYamlPath = join(candidateCollectionDir, "collection.yaml");
+  const collection = parseYaml(await readFile(collectionYamlPath, "utf8")) as Record<string, unknown>;
+  await writeYamlFile(collectionYamlPath, {
+    ...collection,
+    skill_name: newSkillName,
+    slug: newSkillName,
+    skillOutputPath: newSkillOutputPath,
+    ...(confirmedConfig
+      ? {
+          name: confirmedConfig.collectionName,
+          purpose: confirmedConfig.purpose,
+          depth: confirmedConfig.depth,
+        }
+      : {}),
+  });
+}
+
 export type FinalizeReadyRunOptions = {
   readonly workspaceRoot: string;
   readonly run: Extract<WorkflowRun, { status: "ready_to_publish" }>;
@@ -216,6 +281,45 @@ async function detectNoChangeResult(
 }
 
 
+function sortedUniqueBookKeys(keys: readonly string[]): string[] {
+  return [...new Set(keys)].sort();
+}
+
+/**
+ * Bookkey-level summary of what this publish actually changed, per `workflowChangeSummarySchema`
+ * (`@bkg/schema`'s `workflowPublicationReceiptSchema`) — sorted, deduplicated, and derived from the
+ * same facts the coordinators themselves already treat as authoritative: the run's own persisted
+ * decisions for identity changes (`bookKeyAssignment` for added, `removalDecision` for removed —
+ * `keep_previous` entries are deliberately excluded, they were never actually removed), and the
+ * verified change-set for content drift (modified/renamed/rebuild-required) a decision alone
+ * doesn't capture. A `build` run has no prior authority state to diff against —
+ * `classifyChanges([], current)` (see `prepareBuild`) always puts every source into `added` — so
+ * recomputing a change-set for it would be both meaningless and impossible (`recomputeAndVerifyChangeSet`
+ * requires an existing authority Collection); its only non-empty field is `addedBookKeys`.
+ */
+async function deriveChangeSummary(
+  workspaceRoot: string,
+  run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+): Promise<WorkflowChangeSummary> {
+  const addedBookKeys = sortedUniqueBookKeys(run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? []);
+  if (run.operation === "build") {
+    return { modifiedBookKeys: [], renamedBookKeys: [], addedBookKeys, removedBookKeys: [], rebuildRequiredBookKeys: [] };
+  }
+  const removedBookKeys = sortedUniqueBookKeys(
+    (run.removalDecision?.entries ?? [])
+      .filter((entry) => entry.decision === "remove")
+      .map((entry) => entry.bookKey),
+  );
+  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  return {
+    modifiedBookKeys: sortedUniqueBookKeys(changeSet.modified.map((entry) => entry.bookKey)),
+    renamedBookKeys: sortedUniqueBookKeys(changeSet.renamed.map((entry) => entry.bookKey)),
+    addedBookKeys,
+    removedBookKeys,
+    rebuildRequiredBookKeys: sortedUniqueBookKeys(changeSet.rebuildRequired.map((entry) => entry.bookKey)),
+  };
+}
+
 export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promise<FinalizeWorkflowRunResult> {
   const { workspaceRoot, run, deps, rename } = options;
   const rewrittenBookKeys = options.rewrittenBookKeys ?? options.allBookKeys;
@@ -295,7 +399,12 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
     ),
   ];
 
-  if (rename) {
+  // A `build` run choosing Rename never had anything published under its own pre-rename route —
+  // `run.targetRouteKey` was only ever a proposal, never realized in authority — so there is
+  // nothing to tombstone; this is its very first publish, straight under the renamed identity. An
+  // `update` run's Rename, by contrast, always renames an already-published route/Skill, which
+  // this block tombstones in the same transaction that promotes the new ones.
+  if (rename && (await pathExists(join(authorityRoot, CURATION_COLLECTIONS_DIR, rename.oldRouteKey, "collection.yaml")))) {
     // The old route's Skill destination must be read from *authority*'s still-unrenamed
     // collection.yaml — by this point `fieldsByRoute`/`skillRelativePathByRoute` only ever know
     // about the *new* route, never the old one being superseded.
@@ -315,19 +424,14 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
 
   let capturedForReport: { readonly result: BuildCandidateResult; readonly inputSnapshotHash: string } | null = null;
 
-  const changeSummary: WorkflowChangeSummary = {
-    modifiedBookKeys: [],
-    renamedBookKeys: [],
-    addedBookKeys: [],
-    removedBookKeys: [],
-    rebuildRequiredBookKeys: [],
-  };
+  const changeSummary = await deriveChangeSummary(workspaceRoot, run);
 
   return finalizeWorkflowRun({
     workspaceRoot,
     runId: run.runId,
     nonReceiptTargets,
     changeSummary,
+    receiptRouteKey: effectiveTargetRouteKey,
     checkNoChanges: async (currentRun) =>
       currentRun.status === "ready_to_publish" ? detectNoChangeResult(workspaceRoot, currentRun) : null,
     ...(options.onStep ? { onStep: options.onStep } : {}),

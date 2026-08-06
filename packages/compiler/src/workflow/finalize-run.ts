@@ -40,6 +40,8 @@ export type FinalizeWorkflowRunParams = {
   /** From `computeWorkflowTransactionTargets` (or equivalent) — must include a `build-report` target; must NOT include the receipt target. */
   readonly nonReceiptTargets: readonly TransactionTarget[];
   readonly changeSummary: WorkflowChangeSummary;
+  /** Effective route after any Rename; omitted when the run keeps its original route. */
+  readonly receiptRouteKey?: string;
   /**
    * Called once, only on a fresh attempt (never on a resume — a run already carrying a
    * `precommitIntent` has already passed this check once and must not be asked again). Return a
@@ -102,6 +104,7 @@ export async function finalizeWorkflowRun(params: FinalizeWorkflowRunParams): Pr
         runHash: initialHash,
         nonReceiptTargets: params.nonReceiptTargets,
         changeSummary: params.changeSummary,
+        ...(params.receiptRouteKey ? { receiptRouteKey: params.receiptRouteKey } : {}),
         writeNonReceiptCandidateFiles: (candidateRoot) => params.writeNonReceiptCandidateFiles(candidateRoot, lockContext),
         buildReport: params.buildReport,
         ...(params.clock ? { clock: params.clock } : {}),

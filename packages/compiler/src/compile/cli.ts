@@ -1,6 +1,7 @@
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   bookKeyAssignmentSchema,
+  collectionCurationSchema,
   generationDecisionSchema,
   removalDecisionSetSchema,
   skillConflictChoiceSchema,
@@ -30,6 +31,7 @@ import { withPublicationReadLock } from "../publication/publication-lock.js";
 import { assertPortablePublication } from "../publication/portable-budget.js";
 import { runPublish, type RunPublishDeps } from "../publication/publish.js";
 import type { BuildReportVersions } from "../publication/build-report.js";
+import { resolveSkillDestination } from "../skill/manifest.js";
 import { validateOutputs } from "../validate-outputs.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import { assertCurrentGate1Passed, assertCurrentGate1PassedForPublish } from "./gate-1-binding.js";
@@ -50,7 +52,8 @@ import {
 } from "../workflow/update-coordinator.js";
 import { completeCurationHandoff } from "../workflow/curation-handoff.js";
 import { activateHandoffChild } from "../workflow/handoff.js";
-import { finalizeReadyRun } from "../workflow/workflow-publication.js";
+import { locateCollection } from "../workflow/locate-collection.js";
+import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "../workflow/workflow-publication.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -563,31 +566,170 @@ async function getCurrentParserFingerprint(): Promise<string> {
   return fingerprint;
 }
 
-async function readReadyCollectionBookKeys(workspaceRoot: string, run: Awaited<ReturnType<typeof readRun>>["run"]): Promise<readonly string[]> {
-  const candidateCollection = join(
+export type ReadyToPublishRun = Extract<Awaited<ReturnType<typeof readRun>>["run"], { status: "ready_to_publish" }>;
+
+/**
+ * Every bookKey the state machine itself has already authorized for this run's final Collection —
+ * never read from the Agent-editable `collection.yaml`. `build`: every bookKey `bookKeyAssignment`
+ * assigned (there is no previous set — this is the Collection's first publish). `update`: the
+ * previously-authoritative set minus anything `removalDecision` confirmed `remove` (never
+ * `keep_previous`, which was never actually removed), plus anything `bookKeyAssignment` newly
+ * assigned — the same removed/added priority `prepareUpdate`'s own tail applies (product-spec
+ * §11.1), independent of whatever bookKeys the candidate curation happens to declare.
+ */
+async function computeAuthorizedBookKeys(workspaceRoot: string, run: ReadyToPublishRun): Promise<readonly string[]> {
+  const addedBookKeys = run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [];
+  if (run.operation === "build") {
+    return [...new Set(addedBookKeys)].sort();
+  }
+  const located = await locateCollection(workspaceRoot, run.targetCollectionId);
+  const removedBookKeys = new Set(
+    (run.removalDecision?.entries ?? []).filter((entry) => entry.decision === "remove").map((entry) => entry.bookKey),
+  );
+  const survivingBookKeys = located.collection.bookKeys.filter((bookKey) => !removedBookKeys.has(bookKey));
+  return [...new Set([...survivingBookKeys, ...addedBookKeys])].sort();
+}
+
+/**
+ * Derives this run's Rename target (if any) purely from its own confirmed
+ * `skillConflictChoice`/`generationDecision` — never from a caller-supplied hint — and applies it to
+ * the candidate curation before anything reads it. `run.targetRouteKey` itself is never mutated by
+ * `resolveUpdateSkillConflictChoice`/`resolveSkillConflictChoice` (a Rename choice only records the
+ * decision), so this is the *only* place a real publish ever reconstructs the new route/Skill
+ * identity — previously only the Gate 4 test suite's own `driveUpdateRenameToPublish` fixture did
+ * this at all, leaving a real Rename choice silently ignored on the formal CLI path.
+ */
+async function resolveRenameTarget(
+  workspaceRoot: string,
+  run: ReadyToPublishRun,
+): Promise<{ readonly oldRouteKey: string; readonly newRouteKey: string } | undefined> {
+  if (run.skillConflictChoice?.kind !== "rename") return undefined;
+  const newSkillName = run.skillConflictChoice.renamedSkillName;
+  if (!run.generationDecision) {
+    throw new Error(`run ${run.runId} 选择了 rename，但 generationDecision 缺失，无法确定新 Skill 身份`);
+  }
+  if (run.generationDecision.skillName !== newSkillName) {
+    throw new Error(
+      `run ${run.runId} 的 skillConflictChoice.renamedSkillName（${newSkillName}）与已确认的` +
+        `generationDecision.skillName（${run.generationDecision.skillName}）不一致`,
+    );
+  }
+  const oldRouteKey = run.targetRouteKey;
+  const newRouteKey = deriveRenameRouteKey(newSkillName, run.targetCollectionId);
+  await applyRenameToCandidateCuration(
+    workspaceRoot,
+    run.runId,
+    oldRouteKey,
+    newSkillName,
+    run.generationDecision.skillOutputPath,
+    run.generationDecision,
+  );
+  return { oldRouteKey, newRouteKey };
+}
+
+/**
+ * Reads back the run's own candidate `collection.yaml` (falling back to authority when curation was
+ * never visited — a pure rename or no-op fold-in skips `awaiting_curation` entirely) and verifies it
+ * still says exactly what the state machine already confirmed: `id` must be this run's own
+ * `targetCollectionId`, `skill_name`/`skillOutputPath` must match `generationDecision`, and
+ * `bookKeys` must equal `computeAuthorizedBookKeys`'s independently derived set — never just trusted
+ * from the Agent-editable YAML. A normal curation edit that silently narrows or widens the declared
+ * bookKeys beyond what removal/bookKey-assignment actually authorized is rejected here, before it
+ * can ever reach a real publish.
+ */
+async function verifyReadyCollection(
+  workspaceRoot: string,
+  run: ReadyToPublishRun,
+  authorizedBookKeys: readonly string[],
+): Promise<void> {
+  const candidateCollectionPath = join(
     resolve(workspaceRoot),
     `.work/collections/${run.runId}/curation/collections/${run.targetRouteKey}/collection.yaml`,
   );
+  const authorityCollectionPath = join(resolve(workspaceRoot), `curation/collections/${run.targetRouteKey}/collection.yaml`);
   let raw: string;
   try {
-    raw = await readFile(candidateCollection, "utf8");
+    raw = await readFile(candidateCollectionPath, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    raw = await readFile(join(resolve(workspaceRoot), `curation/collections/${run.targetRouteKey}/collection.yaml`), "utf8");
+    raw = await readFile(authorityCollectionPath, "utf8");
   }
-  const parsed = parseYaml(raw) as { readonly bookKeys?: unknown };
-  if (!Array.isArray(parsed.bookKeys) || parsed.bookKeys.some((value) => typeof value !== "string")) {
-    throw new Error(`${run.targetRouteKey}/collection.yaml 缺少合法 bookKeys`);
+  const collection = collectionCurationSchema.parse(parseYaml(raw));
+
+  if (collection.id !== run.targetCollectionId) {
+    throw new Error(
+      `${run.targetRouteKey}/collection.yaml 的 id（${collection.id}）与 run 记录的 targetCollectionId` +
+        `（${run.targetCollectionId}）不一致`,
+    );
   }
-  return [...parsed.bookKeys].sort();
+  if (run.generationDecision) {
+    const confirmedBookKeys = [...run.generationDecision.bookKeys].sort();
+    const expectedBookKeys = [...authorizedBookKeys].sort();
+    if (JSON.stringify(confirmedBookKeys) !== JSON.stringify(expectedBookKeys)) {
+      throw new Error(
+        `generationDecision.bookKeys（${confirmedBookKeys.join(", ")}）与状态机授权书单` +
+          `（${expectedBookKeys.join(", ")}）不一致`,
+      );
+    }
+    if (collection.name !== run.generationDecision.collectionName) {
+      throw new Error(
+        `${run.targetRouteKey}/collection.yaml 的 name（${collection.name}）与已确认的 collectionName` +
+          `（${run.generationDecision.collectionName}）不一致`,
+      );
+    }
+    if (collection.purpose !== run.generationDecision.purpose || collection.depth !== run.generationDecision.depth) {
+      throw new Error(
+        `${run.targetRouteKey}/collection.yaml 的 purpose/depth 与 generationDecision 不一致`,
+      );
+    }
+    if (collection.skill_name !== run.generationDecision.skillName) {
+      throw new Error(
+        `${run.targetRouteKey}/collection.yaml 的 skill_name（${collection.skill_name}）与已确认的` +
+          `generationDecision.skillName（${run.generationDecision.skillName}）不一致`,
+      );
+    }
+    // Compared through resolveSkillDestination, never as raw strings: collection.yaml conventionally
+    // carries a trailing slash on skillOutputPath (bootstrapPublishedCollection/prepareBuild both
+    // write it that way) while generationDecision typically doesn't — the same logical target either
+    // way, and this is the one normalization every other consumer of skillOutputPath already trusts.
+    const [candidateSkillTarget, confirmedSkillTarget] = await Promise.all([
+      resolveSkillDestination(workspaceRoot, collection.skillOutputPath, collection.skill_name),
+      resolveSkillDestination(workspaceRoot, run.generationDecision.skillOutputPath, run.generationDecision.skillName),
+    ]);
+    if (candidateSkillTarget.relativePath !== confirmedSkillTarget.relativePath) {
+      throw new Error(
+        `${run.targetRouteKey}/collection.yaml 的 skillOutputPath（${collection.skillOutputPath}）与已确认的` +
+          `generationDecision.skillOutputPath（${run.generationDecision.skillOutputPath}）不一致`,
+      );
+    }
+  }
+  const declaredBookKeys = [...collection.bookKeys].sort();
+  const expectedBookKeys = [...authorizedBookKeys].sort();
+  if (JSON.stringify(declaredBookKeys) !== JSON.stringify(expectedBookKeys)) {
+    throw new Error(
+      `${run.targetRouteKey}/collection.yaml 的 bookKeys（${declaredBookKeys.join(", ") || "空"}）与状态机已确认的` +
+        `最终集合（${expectedBookKeys.join(", ") || "空"}）不一致；可能存在未经授权的书籍增删`,
+    );
+  }
 }
 
-async function finalizeReadyWorkflowRun(
+/**
+ * Exported for direct testing (see gate-4.test.ts) — the same function `runWorkflowCommand`'s own
+ * `ready_to_publish` resume calls. `prepareWebAssets` defaults to the real `npm run build`
+ * (`runWorkflowCommand`'s own call site never overrides it); tests substitute a cheap stand-in so a
+ * real Web build isn't a precondition for exercising Rename/bookKeys-binding logic that has nothing
+ * to do with it.
+ */
+export async function finalizeReadyWorkflowRun(
   workspaceRoot: string,
-  run: Extract<Awaited<ReturnType<typeof readRun>>["run"], { status: "ready_to_publish" }>,
-  deps: CompileCliDeps,
+  run: ReadyToPublishRun,
+  deps: RunPublishDeps,
+  options: { readonly prepareWebAssets?: () => Promise<void> } = {},
 ): Promise<Awaited<ReturnType<typeof readRun>>["run"]> {
-  const allBookKeys = await readReadyCollectionBookKeys(workspaceRoot, run);
+  const rename = await resolveRenameTarget(workspaceRoot, run);
+  const allBookKeys = await computeAuthorizedBookKeys(workspaceRoot, run);
+  await verifyReadyCollection(workspaceRoot, run, allBookKeys);
+
   const candidateBooksRoot = join(resolve(workspaceRoot), run.candidateRoot, "books");
   let rewrittenBookKeys: string[] = [];
   try {
@@ -604,7 +746,8 @@ async function finalizeReadyWorkflowRun(
     allBookKeys,
     rewrittenBookKeys,
     sourceInputs: run.inputSnapshot.sourceInputs,
-    prepareWebAssets: () => runWebBuildForWorkspace(workspaceRoot),
+    prepareWebAssets: options.prepareWebAssets ?? (() => runWebBuildForWorkspace(workspaceRoot)),
+    ...(rename ? { rename } : {}),
     deps: {
       workspaceRoot,
       getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
@@ -712,6 +855,7 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
       return workflowRunResponse((await activateHandoffChild({
         workspaceRoot: invocation.workspaceRoot,
         childRunId: run.runId,
+        getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
         ...(deps.clock ? { clock: deps.clock } : {}),
       })).run);
     }

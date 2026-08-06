@@ -65,6 +65,8 @@ const validAwaitingCuration = {
   ...nullDecisions,
   affectedBookKeys: ["advantage"],
   curationRoot: `.work/collections/${RUN_ID}/curation`,
+  curationRequestHash: SHA,
+  curationBaselineHash: OTHER_SHA,
 };
 
 const validReadyToPublish = {

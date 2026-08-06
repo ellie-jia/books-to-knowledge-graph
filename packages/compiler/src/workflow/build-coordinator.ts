@@ -17,7 +17,13 @@ import { captureSourceSnapshot } from "../publication/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { importCandidateSeed, type BookKeyProposal } from "./candidate-seed.js";
 import { classifyChanges, computeChangeSetHash } from "./change-set.js";
-import { DEFAULT_GENERATION_CONFIG, assertDecisionMatchesRequest, buildGenerationRequest, summarizeCandidateBooks, type GenerationRequest } from "./generation-request.js";
+import {
+  DEFAULT_GENERATION_CONFIG,
+  assertGenerationDecisionBookKeys,
+  buildGenerationRequest,
+  parseAndVerifyGenerationRequest,
+  summarizeCandidateBooks,
+} from "./generation-request.js";
 import { persistCurationHandoff } from "./curation-handoff.js";
 import { runBuildToUpdateHandoff } from "./handoff.js";
 import { locateCollection } from "./locate-collection.js";
@@ -26,6 +32,7 @@ import { prepareBookLock, type BookLockPlanKind } from "./prepare-anchor-locks.j
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
 import {
   allowedSkillConflictChoices,
+  assertConfirmedSkillDestinationAuthorized,
   assertValidSkillConflictChoice,
   assessSkillConflict,
   buildSkillOwnerIndex,
@@ -224,7 +231,7 @@ async function advanceToAwaitingConfirmation(params: {
   const candidateBooks = await summarizeCandidateBooks(candidatePackageDirs);
 
   const request = buildGenerationRequest({
-    candidateBooks,
+    candidateBooks: [...candidateBooks],
     anchorResolverFingerprint: params.anchorResolverFingerprint,
     inputSnapshot: params.inputSnapshot,
     defaultConfig: DEFAULT_GENERATION_CONFIG,
@@ -239,6 +246,7 @@ async function advanceToAwaitingConfirmation(params: {
     status: "awaiting_confirmation",
     nextAction: "confirm_generation",
     requestPath,
+    generationRequestHash: request.requestHash,
     revision: run.revision + 1,
     previousHash: hash,
     updatedAt: nowIso(params.clock),
@@ -524,16 +532,26 @@ export async function resolveBuildGenerationConfirmation(options: {
   if (run.operation !== "build" || run.status !== "awaiting_confirmation") {
     throw new BuildCoordinatorError(`build run 必须处于 awaiting_confirmation，当前是 ${run.status}`);
   }
-  const request = JSON.parse(
-    await readFile(join(resolve(workspaceRoot), run.requestPath), "utf8"),
-  ) as GenerationRequest;
-  assertDecisionMatchesRequest(request, generationDecision.requestHash);
+  const requestRaw = await readFile(join(resolve(workspaceRoot), run.requestPath), "utf8");
+  const generationRequest = parseAndVerifyGenerationRequest(
+    requestRaw,
+    run.generationRequestHash,
+    generationDecision.requestHash,
+  );
+  assertGenerationDecisionBookKeys(generationRequest, generationDecision);
+  await assertConfirmedSkillDestinationAuthorized(
+    workspaceRoot,
+    generationDecision.skillName,
+    generationDecision.skillOutputPath,
+    null,
+    run.skillConflictChoice,
+  );
   const affectedBookKeys = run.inputSnapshot.files
     .map((file) => file.bookKey)
     .filter((bookKey): bookKey is string => bookKey !== null)
     .sort();
   const curationRoot = `.work/collections/${runId}/curation`;
-  const { requestPath } = await persistCurationHandoff(workspaceRoot, runId, {
+  const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     operation: "build",
     routeKey: run.targetRouteKey,
     candidateBookPackages: affectedBookKeys.map((bookKey) => ({
@@ -564,6 +582,8 @@ export async function resolveBuildGenerationConfirmation(options: {
     generationDecision,
     affectedBookKeys,
     curationRoot,
+    curationRequestHash: request.requestHash,
+    curationBaselineHash,
   });
   return { outcome: "awaiting_curation", run: advanced.run };
 }

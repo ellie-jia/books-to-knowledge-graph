@@ -28,10 +28,10 @@ import {
 } from "./change-set.js";
 import {
   DEFAULT_GENERATION_CONFIG,
-  assertDecisionMatchesRequest,
+  assertGenerationDecisionBookKeys,
   buildGenerationRequest,
+  parseAndVerifyGenerationRequest,
   summarizeCandidateBooks,
-  type GenerationRequest,
 } from "./generation-request.js";
 import { locateCollection, readAuthoritativeSourceManifest, type LocatedCollection } from "./locate-collection.js";
 import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
@@ -39,6 +39,7 @@ import { prepareBookLock } from "./prepare-anchor-locks.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
 import {
   allowedSkillConflictChoices,
+  assertConfirmedSkillDestinationAuthorized,
   assertValidSkillConflictChoice,
   assessSkillConflict,
   buildSkillOwnerIndex,
@@ -149,7 +150,7 @@ async function readPersistedRebuildBookKeys(workspaceRoot: string, runId: string
 
 // --- Change-set derivation --------------------------------------------------------------------
 
-function bookKeyLookup(changeSet: ChangeSet): ReadonlyMap<string, string> {
+function bookKeyLookup(changeSet: ChangeSet): Map<string, string> {
   const map = new Map<string, string>();
   for (const entry of changeSet.unchanged) map.set(entry.path, entry.bookKey);
   for (const entry of changeSet.modified) map.set(entry.path, entry.bookKey);
@@ -164,8 +165,12 @@ function buildInputSnapshot(
   sourceInputs: readonly string[],
   currentFiles: readonly SizedCurrentFile[],
   changeSet: ChangeSet,
+  bookKeyAssignment: BookKeyAssignment | null = null,
 ): WorkflowInputSnapshot {
   const bookKeyByPath = bookKeyLookup(changeSet);
+  for (const entry of bookKeyAssignment?.entries ?? []) {
+    bookKeyByPath.set(entry.relativePath, entry.bookKey);
+  }
   return {
     sourceInputs: [...sourceInputs],
     // The schema requires `files` sorted by relativePath — callers don't all supply pre-sorted
@@ -185,9 +190,11 @@ function buildInputSnapshot(
 /**
  * Re-derives the change-set from a fresh authority read + the run's own already-captured input
  * snapshot, and asserts it still matches `run.changeSetHash` — a stale plan is rejected outright,
- * never silently trusted.
+ * never silently trusted. Exported for `workflow-publication.ts`'s `finalizeReadyRun`, which needs
+ * the same verified per-bookKey breakdown to derive a real `changeSummary` for the publication
+ * receipt (see product-spec.md §8.1) rather than duplicating this recompute-and-verify logic.
  */
-async function recomputeAndVerifyChangeSet(
+export async function recomputeAndVerifyChangeSet(
   workspaceRoot: string,
   run: WorkflowRun,
 ): Promise<{ readonly changeSet: ChangeSet; readonly located: LocatedCollection }> {
@@ -296,11 +303,12 @@ async function processConditionalAnalyze(
 // --- Compute (no persistence) the outcome of conditional-analyze + Skill conflict + (if clear) ----
 // --- the generation request -------------------------------------------------------------------
 
-type ConditionalOutcome =
+export type ConditionalOutcome =
   | {
       readonly kind: "awaiting_confirmation";
       readonly inputSnapshot: WorkflowInputSnapshot;
       readonly requestPath: string;
+      readonly generationRequestHash: string;
     }
   | {
       readonly kind: "awaiting_skill_conflict_choice";
@@ -309,22 +317,28 @@ type ConditionalOutcome =
       readonly skillConflictRequest: SkillConflictRequest;
     };
 
-async function computeConditionalOutcome(params: {
+/**
+ * Exported so `handoff.ts`'s `activateHandoffChild` can reach the exact same conditional-analyze +
+ * Skill-conflict-assessment + generation-request logic a normal `prepareUpdate`/resolve* call
+ * reaches once removal/book-keys are settled — never a re-implementation that could drift from it
+ * (see this repo's P0-F review: a fold-in child re-deriving this itself is exactly the "测试 helper
+ * 与正式 CLI 分叉" failure mode the review flagged elsewhere). Takes an already-built
+ * `inputSnapshot` directly rather than `sourceInputs`/`currentFiles` — every caller already has one
+ * on hand (either just built, or already sitting on the run/fold-in computation being resumed).
+ */
+export async function computeConditionalOutcome(params: {
   readonly workspaceRoot: string;
   readonly runId: string;
   readonly candidateRoot: string;
-  readonly sourceInputs: readonly string[];
-  readonly currentFiles: readonly SizedCurrentFile[];
+  readonly inputSnapshot: WorkflowInputSnapshot;
   readonly changeSet: ChangeSet;
   readonly located: LocatedCollection;
   readonly bookKeyAssignment: BookKeyAssignment | null;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
 }): Promise<ConditionalOutcome> {
-  const { workspaceRoot, runId } = params;
+  const { workspaceRoot, runId, inputSnapshot } = params;
   const anchorResolverFingerprint = await params.getAnchorResolverFingerprint(workspaceRoot);
   await processConditionalAnalyze(workspaceRoot, params.candidateRoot, runId, params.changeSet, params.bookKeyAssignment, anchorResolverFingerprint);
-
-  const inputSnapshot = buildInputSnapshot(params.sourceInputs, params.currentFiles, params.changeSet);
 
   // update always checks its own already-declared Skill destination (from collection.yaml) —
   // never a caller-chosen root; only a Rename choice (resolveUpdateSkillConflictChoice) ever
@@ -343,7 +357,7 @@ async function computeConditionalOutcome(params: {
     return { kind: "awaiting_skill_conflict_choice", inputSnapshot, requestPath, skillConflictRequest };
   }
 
-  const requestPath = await writeGenerationRequest({
+  const { requestPath, requestHash } = await writeGenerationRequest({
     workspaceRoot,
     runId,
     candidateRoot: params.candidateRoot,
@@ -352,7 +366,7 @@ async function computeConditionalOutcome(params: {
     skillConflict: null,
     skillConflictChoice: null,
   });
-  return { kind: "awaiting_confirmation", inputSnapshot, requestPath };
+  return { kind: "awaiting_confirmation", inputSnapshot, requestPath, generationRequestHash: requestHash };
 }
 
 /**
@@ -380,14 +394,14 @@ async function writeGenerationRequest(params: {
   readonly anchorResolverFingerprint: string;
   readonly skillConflict: Parameters<typeof buildGenerationRequest>[0]["skillConflict"];
   readonly skillConflictChoice: SkillConflictChoice | null;
-}): Promise<string> {
+}): Promise<{ readonly requestPath: string; readonly requestHash: string }> {
   const bookKeys = params.inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null);
   const candidatePackageDirs = await Promise.all(
     bookKeys.map((bookKey) => resolveBookPackageDir(params.workspaceRoot, params.candidateRoot, bookKey)),
   );
   const candidateBooks = await summarizeCandidateBooks(candidatePackageDirs);
   const request = buildGenerationRequest({
-    candidateBooks,
+    candidateBooks: [...candidateBooks],
     anchorResolverFingerprint: params.anchorResolverFingerprint,
     inputSnapshot: params.inputSnapshot,
     defaultConfig: DEFAULT_GENERATION_CONFIG,
@@ -396,7 +410,7 @@ async function writeGenerationRequest(params: {
   });
   const requestPath = `.work/collections/${params.runId}/generation-request.json`;
   await writeJsonFile(join(resolve(params.workspaceRoot), requestPath), request);
-  return requestPath;
+  return { requestPath, requestHash: request.requestHash };
 }
 
 export type UpdateCoordinatorResult =
@@ -502,8 +516,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     workspaceRoot,
     runId,
     candidateRoot,
-    sourceInputs: snapshot.sourceInputs,
-    currentFiles: eligibleFiles,
+    inputSnapshot: initialInputSnapshot,
     changeSet,
     located,
     bookKeyAssignment: null,
@@ -526,6 +539,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     status: "awaiting_confirmation",
     nextAction: "confirm_generation",
     requestPath: outcome.requestPath,
+    generationRequestHash: outcome.generationRequestHash,
   });
   return { outcome: "awaiting_confirmation", run: created.run };
 }
@@ -604,6 +618,7 @@ export async function resolveRemovalConfirmation(options: ResolveRemovalConfirma
     effectiveCurrentFiles.map((file) => ({ relativePath: file.relativePath, sha256: file.sha256 })),
     { explicitRebuildBookKeys: rebuildBookKeys },
   );
+  const effectiveInputSnapshot = buildInputSnapshot(run.inputSnapshot.sourceInputs, effectiveCurrentFiles, effectiveChangeSet);
   if (effectiveChangeSet.added.length > 0) {
     const pendingBookKeys = [...effectiveChangeSet.added]
       .map((entry) => ({ relativePath: entry.path, sourceSha256: entry.sha256 }))
@@ -618,7 +633,7 @@ export async function resolveRemovalConfirmation(options: ResolveRemovalConfirma
       revision: run.revision + 1,
       previousHash: hash,
       updatedAt: nowIso(options.clock),
-      inputSnapshot: buildInputSnapshot(run.inputSnapshot.sourceInputs, effectiveCurrentFiles, effectiveChangeSet),
+      inputSnapshot: effectiveInputSnapshot,
       changeSetHash: computeChangeSetHash(effectiveChangeSet),
       removalDecision,
       pendingBookKeys,
@@ -630,8 +645,7 @@ export async function resolveRemovalConfirmation(options: ResolveRemovalConfirma
     workspaceRoot,
     runId,
     candidateRoot: run.candidateRoot,
-    sourceInputs: run.inputSnapshot.sourceInputs,
-    currentFiles: effectiveCurrentFiles,
+    inputSnapshot: effectiveInputSnapshot,
     changeSet: effectiveChangeSet,
     located,
     bookKeyAssignment: null,
@@ -695,8 +709,7 @@ export async function resolveUpdateBookKeyAssignment(
     workspaceRoot,
     runId,
     candidateRoot: run.candidateRoot,
-    sourceInputs: run.inputSnapshot.sourceInputs,
-    currentFiles: run.inputSnapshot.files,
+    inputSnapshot: buildInputSnapshot(run.inputSnapshot.sourceInputs, run.inputSnapshot.files, changeSet, assignment),
     changeSet,
     located,
     bookKeyAssignment: assignment,
@@ -707,7 +720,8 @@ export async function resolveUpdateBookKeyAssignment(
 
 // --- Shared: persist a computed ConditionalOutcome exactly once -----------------------------------
 
-async function persistConditionalOutcome(
+/** Exported so `handoff.ts`'s `activateHandoffChild` can persist a fold-in child's own `ConditionalOutcome` the same way. */
+export async function persistConditionalOutcome(
   workspaceRoot: string,
   run: WorkflowRun,
   hash: string,
@@ -739,6 +753,7 @@ async function persistConditionalOutcome(
     status: "awaiting_confirmation",
     nextAction: "confirm_generation",
     requestPath: outcome.requestPath,
+    generationRequestHash: outcome.generationRequestHash,
   });
   return { outcome: "awaiting_confirmation", run: advanced.run };
 }
@@ -775,7 +790,7 @@ export async function resolveUpdateSkillConflictChoice(
   }
 
   const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
-  const requestPath = await writeGenerationRequest({
+  const { requestPath, requestHash } = await writeGenerationRequest({
     workspaceRoot,
     runId,
     candidateRoot: run.candidateRoot,
@@ -789,6 +804,7 @@ export async function resolveUpdateSkillConflictChoice(
     status: "awaiting_confirmation",
     nextAction: "confirm_generation",
     requestPath,
+    generationRequestHash: requestHash,
     revision: run.revision + 1,
     previousHash: hash,
     updatedAt: nowIso(options.clock),
@@ -823,10 +839,21 @@ export async function resolveGenerationConfirmation(
     throw new UpdateCoordinatorError(`run 必须处于 awaiting_confirmation 状态，当前是 ${run.status}`);
   }
   const requestRaw = await readFile(join(resolve(workspaceRoot), run.requestPath), "utf8");
-  const request = JSON.parse(requestRaw) as GenerationRequest;
-  assertDecisionMatchesRequest(request, generationDecision.requestHash);
+  const generationRequest = parseAndVerifyGenerationRequest(
+    requestRaw,
+    run.generationRequestHash,
+    generationDecision.requestHash,
+  );
+  assertGenerationDecisionBookKeys(generationRequest, generationDecision);
 
   const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  await assertConfirmedSkillDestinationAuthorized(
+    workspaceRoot,
+    generationDecision.skillName,
+    generationDecision.skillOutputPath,
+    located.collection.id,
+    run.skillConflictChoice,
+  );
   const addedBookKeys = run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [];
   const affectedBookKeys = computeAffectedBookKeys(changeSet, addedBookKeys);
 
@@ -853,7 +880,7 @@ export async function resolveGenerationConfirmation(
     located.collection.bookKeys,
   );
   const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
-  const { requestPath } = await persistCurationHandoff(workspaceRoot, runId, {
+  const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     operation: "update",
     routeKey: located.routeKey,
     candidateBookPackages: affectedBookKeys.map((bookKey) => ({
@@ -871,7 +898,7 @@ export async function resolveGenerationConfirmation(
       removed: changeSet.removed.map((entry) => entry.bookKey),
       rebuildRequired: changeSet.rebuildRequired.map((entry) => entry.bookKey),
     },
-    affectedBookKeys,
+    affectedBookKeys: [...affectedBookKeys],
     previousAuthorityInventoryHash: hashCanonical(authorityManifest),
     gateProfile: "normal",
     candidateCurationRoot: curationRoot,
@@ -888,6 +915,8 @@ export async function resolveGenerationConfirmation(
     generationDecision,
     affectedBookKeys: [...affectedBookKeys],
     curationRoot,
+    curationRequestHash: request.requestHash,
+    curationBaselineHash,
   });
   return { outcome: "awaiting_curation", run: advanced.run };
 }

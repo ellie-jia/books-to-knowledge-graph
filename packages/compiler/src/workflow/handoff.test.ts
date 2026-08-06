@@ -37,6 +37,16 @@ async function sha256Of(bytes: string): Promise<string> {
   return `sha256:${createHash("sha256").update(bytes, "utf8").digest("hex")}`;
 }
 
+/**
+ * None of this file's fixtures use real EPUBs, so nothing here can exercise
+ * `activateHandoffChild`'s conditional-analyze fallthrough (only reached when the fold-in has no
+ * `removed`/`added` entries) — every test either takes the `added` branch or short-circuits
+ * earlier. Throwing here proves that assumption instead of silently relying on it.
+ */
+const neverCalledAnchorResolverFingerprint = async (): Promise<string> => {
+  throw new Error("getAnchorResolverFingerprint: not expected to be invoked by any test in this file");
+};
+
 const OWNER_ID = "019d02d4-8a10-7a68-bc37-12825b7bc001";
 const OWNER_ROUTE = "negotiation-strategy--a13f2c";
 const NEW_BUILD_ID = "019d02d4-8a10-7a68-bc37-12825b7bc999";
@@ -359,11 +369,19 @@ describe("runBuildToUpdateHandoff — four CAS-boundary fault injection points, 
       ownerRouteKey: OWNER_ROUTE,
     });
 
-    const first = await activateHandoffChild({ workspaceRoot, childRunId: childRun.runId });
+    const first = await activateHandoffChild({
+      workspaceRoot,
+      childRunId: childRun.runId,
+      getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
+    });
     expect(first.outcome).toBe("activated");
     expect(first.run.status).toBe("awaiting_book_keys");
 
-    const second = await activateHandoffChild({ workspaceRoot, childRunId: childRun.runId });
+    const second = await activateHandoffChild({
+      workspaceRoot,
+      childRunId: childRun.runId,
+      getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
+    });
     expect(second.outcome).toBe("already_active");
     expect(second.run.status).toBe("awaiting_book_keys");
     // No revision bump: the second call never wrote anything.
@@ -383,7 +401,13 @@ describe("activateHandoffChild — validation and drift", () => {
     });
     const created = await createHandoffChild({ workspaceRoot, parentRun: begun.run });
 
-    await expect(activateHandoffChild({ workspaceRoot, childRunId: created.run.runId })).rejects.toThrow(HandoffError);
+    await expect(
+      activateHandoffChild({
+        workspaceRoot,
+        childRunId: created.run.runId,
+        getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
+      }),
+    ).rejects.toThrow(HandoffError);
   });
 
   it("writes pendingBookKeys derived from the added entries (C) and points requestPath at a real file", async () => {
@@ -396,7 +420,11 @@ describe("activateHandoffChild — validation and drift", () => {
       ownerRouteKey: OWNER_ROUTE,
     });
 
-    const activated = await activateHandoffChild({ workspaceRoot, childRunId: childRun.runId });
+    const activated = await activateHandoffChild({
+      workspaceRoot,
+      childRunId: childRun.runId,
+      getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
+    });
     if (activated.run.status !== "awaiting_book_keys") throw new Error("test setup: expected awaiting_book_keys");
     expect(activated.run.pendingBookKeys.map((entry) => entry.relativePath)).toEqual(["data/books/c.epub"]);
     expect(activated.run.requestPath).not.toBeNull();
@@ -404,6 +432,38 @@ describe("activateHandoffChild — validation and drift", () => {
     expect(JSON.parse(requestBytes).pendingBookKeys).toEqual([
       { relativePath: "data/books/c.epub", sourceSha256: expect.any(String) },
     ]);
+  });
+
+  it("routes a fold-in with a removed owner file to awaiting_removal_confirmation ahead of the pending added entry, not a throw", async () => {
+    const { workspaceRoot, parentRun, parentHash } = await setupWorkspaceWithParent();
+    // Owner's book A disappears from disk before the fold-in is ever computed (at handoff-child
+    // creation time, not just re-verified at activation) -> both scans agree it's `removed`, so
+    // this never hits the "owner drifted since creation" staleness path either. C (proposed by the
+    // parent build) is still a genuinely new file, so this also proves removed wins the same
+    // priority order prepareUpdate's own tail applies — the old code would have silently ignored
+    // the pending removal and jumped straight to book-key assignment for C alone.
+    await rm(join(workspaceRoot, "data/books/a.epub"));
+
+    const { childRun } = await runBuildToUpdateHandoff({
+      workspaceRoot,
+      parentRun,
+      parentHash,
+      ownerCollectionId: OWNER_ID,
+      ownerRouteKey: OWNER_ROUTE,
+    });
+
+    const activated = await activateHandoffChild({
+      workspaceRoot,
+      childRunId: childRun.runId,
+      getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
+    });
+    expect(activated.outcome).toBe("activated");
+    expect(activated.run.status).toBe("awaiting_removal_confirmation");
+    if (activated.run.status !== "awaiting_removal_confirmation") throw new Error("unreachable");
+    expect(activated.run.pendingRemovals).toEqual([{ relativePath: "data/books/a.epub", bookKey: "book-a" }]);
+    expect(activated.run.requestPath).not.toBeNull();
+    const requestBytes = await readFile(join(workspaceRoot, activated.run.requestPath!), "utf8");
+    expect(JSON.parse(requestBytes).pendingRemovals).toEqual([{ relativePath: "data/books/a.epub", bookKey: "book-a" }]);
   });
 
   it("transitions to stale when the owner's authoritative manifest drifts between child creation and activation", async () => {
@@ -467,7 +527,11 @@ describe("activateHandoffChild — validation and drift", () => {
     };
     await writeText(workspaceRoot, `compiled/collections/${OWNER_ID}/source-manifest.json`, JSON.stringify(driftedManifest));
 
-    const activated = await activateHandoffChild({ workspaceRoot, childRunId: created.run.runId });
+    const activated = await activateHandoffChild({
+      workspaceRoot,
+      childRunId: created.run.runId,
+      getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
+    });
     expect(activated.outcome).toBe("stale");
     expect(activated.run.status).toBe("stale");
   });

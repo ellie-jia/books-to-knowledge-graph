@@ -5,6 +5,7 @@ import {
   collectionCurationSchema,
   semanticKeySchema,
   type SkillConflictChoiceKind,
+  type SkillConflictChoice,
   type SkillConflictKind,
   type SkillConflictRequest,
 } from "@bkg/schema";
@@ -170,4 +171,45 @@ export async function validateSkillRename(
     throw new SkillConflictError(`Rename 目标 ${target.relativePath} 已经存在，必须选择一个尚不存在的路径`);
   }
   return target;
+}
+
+/**
+ * Re-assesses the destination carried by the final generation decision. Configuration may change
+ * during confirmation, so authorization obtained for an earlier path must never be reused for a
+ * different owner or legacy directory.
+ */
+export async function assertConfirmedSkillDestinationAuthorized(
+  workspaceRoot: string,
+  skillName: string,
+  skillOutputPath: string,
+  currentCollectionId: string | null,
+  choice: SkillConflictChoice | null,
+): Promise<void> {
+  const ownerIndex = await buildSkillOwnerIndex(workspaceRoot);
+  if (choice?.kind === "rename") {
+    if (choice.renamedSkillName !== skillName) {
+      throw new SkillConflictError(
+        `Rename 选择的 skill_name（${choice.renamedSkillName}）与最终确认值（${skillName}）不一致`,
+      );
+    }
+    await validateSkillRename(workspaceRoot, skillName, skillOutputPath, ownerIndex);
+    return;
+  }
+
+  const target = await resolveSkillDestination(workspaceRoot, skillOutputPath, skillName);
+  const assessment = await assessSkillConflict(workspaceRoot, target, currentCollectionId, ownerIndex);
+  if (assessment.kind === "no_conflict") {
+    if (choice !== null) {
+      throw new SkillConflictError(
+        `最终 Skill 目标 ${target.relativePath} 已不同于先前冲突选择所针对的目标；请重新生成冲突请求并确认`,
+      );
+    }
+    return;
+  }
+  if (choice === null) {
+    throw new SkillConflictError(
+      `最终 Skill 目标 ${target.relativePath} 新出现 ${assessment.kind} 冲突，必须先完成冲突选择`,
+    );
+  }
+  assertValidSkillConflictChoice(assessment.kind, choice.kind);
 }

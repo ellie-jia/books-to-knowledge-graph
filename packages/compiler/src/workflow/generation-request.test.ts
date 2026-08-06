@@ -7,9 +7,9 @@ import { TEST_PARSER_FINGERPRINT, writeFormalWorkspace } from "../curation/forma
 import {
   DEFAULT_GENERATION_CONFIG,
   GenerationRequestError,
-  assertDecisionMatchesRequest,
   buildGenerationRequest,
   computeGenerationRequestHash,
+  parseAndVerifyGenerationRequest,
   summarizeCandidateBook,
   summarizeCandidateBooks,
   type CandidateBookSummary,
@@ -39,7 +39,7 @@ const INPUT_SNAPSHOT: WorkflowInputSnapshot = {
 
 function baseInput(candidateBooks: readonly CandidateBookSummary[]): GenerationRequestInput {
   return {
-    candidateBooks,
+    candidateBooks: [...candidateBooks],
     anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
     inputSnapshot: INPUT_SNAPSHOT,
     defaultConfig: { purpose: "synthesis", depth: "study" },
@@ -144,19 +144,67 @@ describe("computeGenerationRequestHash", () => {
   });
 });
 
-describe("assertDecisionMatchesRequest", () => {
-  it("accepts a decision whose requestHash matches the current request", async () => {
+describe("parseAndVerifyGenerationRequest", () => {
+  it("accepts a decision whose requestHash matches the current, internally-consistent request", async () => {
     const root = await freshWorkspace();
     const bookA = await summarizeCandidateBook(join(root, "compiled/books/book-a"));
     const request = buildGenerationRequest(baseInput([bookA]));
-    expect(() => assertDecisionMatchesRequest(request, request.requestHash)).not.toThrow();
+    const raw = JSON.stringify(request);
+    expect(parseAndVerifyGenerationRequest(raw, request.requestHash, request.requestHash)).toEqual(request);
   });
 
   it("rejects a decision that references a stale request hash", async () => {
     const root = await freshWorkspace();
     const bookA = await summarizeCandidateBook(join(root, "compiled/books/book-a"));
     const request = buildGenerationRequest(baseInput([bookA]));
+    const raw = JSON.stringify(request);
     const staleHash = `sha256:${"0".repeat(64)}`;
-    expect(() => assertDecisionMatchesRequest(request, staleHash)).toThrow(GenerationRequestError);
+    expect(() => parseAndVerifyGenerationRequest(raw, request.requestHash, staleHash)).toThrow(GenerationRequestError);
+  });
+
+  it("rejects a request whose content was edited in place while its requestHash was left untouched", async () => {
+    const root = await freshWorkspace();
+    const bookA = await summarizeCandidateBook(join(root, "compiled/books/book-a"));
+    const request = buildGenerationRequest(baseInput([bookA]));
+    const tampered = {
+      ...request,
+      candidateBooks: [{ ...bookA, title: "A Different Title" }],
+    };
+    const raw = JSON.stringify(tampered);
+    expect(() => parseAndVerifyGenerationRequest(raw, request.requestHash, request.requestHash)).toThrow(
+      GenerationRequestError,
+    );
+  });
+
+  it("rejects a self-consistent replacement request even when the decision references its new hash", async () => {
+    const root = await freshWorkspace();
+    const bookA = await summarizeCandidateBook(join(root, "compiled/books/book-a"));
+    const original = buildGenerationRequest(baseInput([bookA]));
+    const replacement = buildGenerationRequest({
+      ...baseInput([bookA]),
+      anchorResolverFingerprint: "resolver_replacement",
+    });
+    expect(() =>
+      parseAndVerifyGenerationRequest(
+        JSON.stringify(replacement),
+        original.requestHash,
+        replacement.requestHash,
+      ),
+    ).toThrow(/generationRequestHash/);
+  });
+
+  it("rejects malformed JSON", () => {
+    expect(() =>
+      parseAndVerifyGenerationRequest("not json", `sha256:${"0".repeat(64)}`, `sha256:${"0".repeat(64)}`),
+    ).toThrow(
+      GenerationRequestError,
+    );
+  });
+
+  it("rejects a request that doesn't match the schema", () => {
+    const raw = JSON.stringify({ not: "a generation request" });
+    expect(() =>
+      parseAndVerifyGenerationRequest(raw, `sha256:${"0".repeat(64)}`, `sha256:${"0".repeat(64)}`),
+    ).toThrow();
   });
 });

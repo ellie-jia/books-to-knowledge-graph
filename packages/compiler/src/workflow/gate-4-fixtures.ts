@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  generationRequestSchema,
   parserConfigHash,
   parserDescriptorFingerprint,
   type GenerationDecision,
@@ -15,16 +16,22 @@ import { lockBook } from "../curation/lock-book.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { type RunPublishDeps, runPublish } from "../publication/publish.js";
+import {
+  completeCurationHandoff,
+  diffCurationSnapshots,
+  parseAndVerifyCurationBaseline,
+  parseAndVerifyCurationRequest,
+  snapshotCurationTree,
+} from "./curation-handoff.js";
 import type { FinalizeWorkflowRunResult } from "./finalize-run.js";
 import type { TransactionStepHook } from "../publication/transaction.js";
-import type { GenerationRequest } from "./generation-request.js";
 import { resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
-import { casAdvanceRun, computeRunHash, readRun } from "./run-store.js";
+import { readRun } from "./run-store.js";
 import { resolveGenerationConfirmation, resolveUpdateSkillConflictChoice } from "./update-coordinator.js";
-import { finalizeReadyRun } from "./workflow-publication.js";
+import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "./workflow-publication.js";
 
-export { finalizeReadyRun } from "./workflow-publication.js";
+export { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "./workflow-publication.js";
 
 /**
  * Shared, real-file-level test fixtures for Gate 4's change matrix and fault-injection suite —
@@ -208,6 +215,11 @@ function connectionsYaml(books: readonly BookSpec[]) {
 async function writeYaml(absolutePath: string, value: unknown): Promise<void> {
   await mkdir(dirname(absolutePath), { recursive: true });
   await writeFile(absolutePath, stringifyYaml(value), "utf8");
+}
+
+async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
+  await mkdir(dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
 }
 
 /**
@@ -422,49 +434,15 @@ export async function writeMinimalWebDist(workspaceRoot: string): Promise<void> 
 
 // --- Bridging a ready_to_publish workflow run to an actual, atomically-committed publish ----------
 
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await stat(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function baseFields(run: WorkflowRun) {
-  return {
-    schemaVersion: run.schemaVersion,
-    runId: run.runId,
-    operation: run.operation,
-    revision: run.revision,
-    previousHash: run.previousHash,
-    createdAt: run.createdAt,
-    updatedAt: run.updatedAt,
-    targetCollectionId: run.targetCollectionId,
-    targetRouteKey: run.targetRouteKey,
-    candidateRoot: run.candidateRoot,
-    inputSnapshot: run.inputSnapshot,
-    changeSetHash: run.changeSetHash,
-    bookKeyAssignment: run.bookKeyAssignment,
-    removalDecision: run.removalDecision,
-    skillConflictChoice: run.skillConflictChoice,
-    generationDecision: run.generationDecision,
-  };
-}
-
 /**
- * `awaiting_curation` → `ready_to_publish` has no coordinator function anywhere in this codebase —
- * by design, per product-spec §8.6 "Agent 语义自检": the Compiler never generates or patches
- * curation content itself, and confirming an Agent's real semantic edits is fundamentally an
- * interactive step `curation-handoff.ts` (Task 8) only validates the *contract* for
- * (`assertSubmissionMatchesRequest`/`assertCurationCompleteMatchesCandidateDiff`), never
- * CAS-advances a run. This mirrors `finalize-run.test.ts`'s own `createReadyToPublishRun` fixture,
- * which constructs a `ready_to_publish` run directly via `createRun` rather than through any
- * coordinator — the same test-support gap, at the previous state instead of the first one. Callers
- * that care about the handoff contract itself should exercise `curation-handoff.ts` directly before
- * calling this; callers that only need a real run to reach real publish can call this immediately
- * after `resolveGenerationConfirmation` lands at `awaiting_curation` with no further edits (the
- * candidate curation `seedCandidateCurationForUpdate` already copied is schema-valid as-is).
+ * Stands in for the real Agent's `curation-complete.json` submission — writes exactly what a
+ * compliant Agent would (every required self-check reported as passed, `modifiedFiles` set to the
+ * real, freshly computed candidate diff so under-reporting can never trip
+ * `assertCurationCompleteMatchesCandidateDiff`) — then drives through the real
+ * `completeCurationHandoff`, never a synthetic bypass. Per product-spec §8.6 "Agent 语义自检", the
+ * Compiler never generates or patches curation content itself; this only ever confirms whatever the
+ * candidate curation already contains at the point it's called (either untouched from
+ * `seedCandidateCurationForUpdate`, or already edited by an `onAwaitingCuration` callback).
  */
 export async function confirmCurationAndAdvanceToReadyToPublish(
   workspaceRoot: string,
@@ -474,72 +452,30 @@ export async function confirmCurationAndAdvanceToReadyToPublish(
   if (run.status !== "awaiting_curation") {
     throw new Error(`confirmCurationAndAdvanceToReadyToPublish: run 必须处于 awaiting_curation，当前是 ${run.status}`);
   }
-  const now = options?.clock ?? (() => new Date().toISOString());
-  // CAS's previousHash must be the hash of `run` itself (its current on-disk revision) — not
-  // `run.previousHash`, which already points one revision further back and would always lose the
-  // race against whatever actually wrote this revision.
-  const { run: advanced } = await casAdvanceRun(workspaceRoot, {
-    ...baseFields(run),
-    status: "ready_to_publish",
-    nextAction: "publish",
-    requestPath: null,
-    revision: run.revision + 1,
-    previousHash: computeRunHash(run),
-    updatedAt: now(),
-    precommitIntent: null,
-  });
-  if (advanced.status !== "ready_to_publish") {
-    throw new Error(`confirmCurationAndAdvanceToReadyToPublish: 内部错误，advanced.status=${advanced.status}`);
-  }
-  return advanced;
-}
+  const root = resolve(workspaceRoot);
+  const requestRaw = await readFile(join(root, run.requestPath), "utf8");
+  const request = parseAndVerifyCurationRequest(requestRaw, run.curationRequestHash);
 
-/**
- * `<newSkillName>--<same collectionId prefix>` — the same `<slug>--<shortId>` shape every route
- * key in this fixture module uses (`routeKeySchema`), but deliberately keyed off the *existing*
- * Collection's own `collectionId`, never a fresh random suffix: this is exactly what "Rename 保留
- * 现有 Collection UUID" (product-spec §8.1) means for a route key that is itself partially derived
- * from that UUID — the identity survives a Rename, only the human-facing slug changes.
- */
-export function deriveGate4RenameRouteKey(newSkillName: string, collectionId: string): string {
-  return `${newSkillName}--${collectionId.slice(0, 6)}`;
-}
+  const baselineRaw = await readFile(join(root, `.work/collections/${run.runId}/curation-baseline.json`), "utf8");
+  const baseline = parseAndVerifyCurationBaseline(baselineRaw, run.curationBaselineHash);
+  const before = new Map(Object.entries(baseline));
+  const after = await snapshotCurationTree(join(root, run.curationRoot));
+  const diff = diffCurationSnapshots(before, after);
+  const modifiedFiles = [...diff.changed, ...diff.added, ...diff.removed].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-/**
- * Ensures a Rename's confirmed new `skill_name`/`slug`/`skillOutputPath` actually lands in this
- * run's own candidate curation — even when the run's change-set affects no bookKey at all, so
- * `resolveGenerationConfirmation` sends it straight to `ready_to_publish` and
- * `seedCandidateCurationForUpdate` (`curation-handoff.ts`) — the *only* other thing that ever
- * populates `.work/collections/<runId>/curation/collections/<oldRouteKey>/` for an update — is
- * never called at all. Mirrors exactly what a real Agent's curation edit would do for a Rename:
- * seed a full copy from authority first if nothing seeded it yet, then apply the three renamed
- * fields on top. Must be called with the *old* route key — this run's own candidate curation, if
- * any exists yet, is always keyed by `run.targetRouteKey`, never by the not-yet-realized new route.
- */
-export async function applyRenameToCandidateCuration(
-  workspaceRoot: string,
-  runId: string,
-  oldRouteKey: string,
-  newSkillName: string,
-  newSkillOutputPath: string,
-): Promise<void> {
-  const candidateCollectionDir = join(
-    resolve(workspaceRoot),
-    `.work/collections/${runId}/curation/collections/${oldRouteKey}`,
-  );
-  if (!(await pathExists(join(candidateCollectionDir, "collection.yaml")))) {
-    await cp(join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR, oldRouteKey), candidateCollectionDir, {
-      recursive: true,
-    });
-  }
-  const collectionYamlPath = join(candidateCollectionDir, "collection.yaml");
-  const collection = parseYaml(await readFile(collectionYamlPath, "utf8")) as Record<string, unknown>;
-  await writeYaml(collectionYamlPath, {
-    ...collection,
-    skill_name: newSkillName,
-    slug: newSkillName,
-    skillOutputPath: newSkillOutputPath,
+  await writeJsonFile(join(root, `.work/collections/${run.runId}/curation-complete.json`), {
+    requestHash: request.requestHash,
+    executionMode: "local",
+    provider: null,
+    modifiedFiles,
+    selfCheckResults: request.requiredSelfChecks.map((checkId) => ({
+      checkId,
+      passed: true,
+      notes: "Gate 4 fixture: real diff verified above, self-check assumed passing",
+    })),
   });
+
+  return completeCurationHandoff(workspaceRoot, run.runId, options ?? {});
 }
 
 /**
@@ -635,7 +571,7 @@ export async function resolveUpdateRunToReadyToPublish(
   }
 
   const requestRaw = await readFile(join(resolve(workspaceRoot), afterSkillChoice.run.requestPath), "utf8");
-  const request = JSON.parse(requestRaw) as GenerationRequest;
+  const request = generationRequestSchema.parse(JSON.parse(requestRaw));
   const generationDecision: GenerationDecision = {
     bookKeys: request.candidateBooks.map((book) => book.bookKey),
     collectionName: options.collectionName,
@@ -727,7 +663,7 @@ export async function driveUpdateRenameToPublish(
   options: DriveUpdateRenameToPublishOptions,
 ): Promise<{ readonly newRouteKey: string; readonly result: FinalizeWorkflowRunResult }> {
   const { workspaceRoot, runId, oldRouteKey, collectionId } = options;
-  const newRouteKey = deriveGate4RenameRouteKey(options.newSkillName, collectionId);
+  const newRouteKey = deriveRenameRouteKey(options.newSkillName, collectionId);
 
   const afterSkillChoice = await resolveUpdateSkillConflictChoice({
     workspaceRoot,
@@ -740,7 +676,7 @@ export async function driveUpdateRenameToPublish(
   }
 
   const requestRaw = await readFile(join(resolve(workspaceRoot), afterSkillChoice.run.requestPath), "utf8");
-  const request = JSON.parse(requestRaw) as GenerationRequest;
+  const request = generationRequestSchema.parse(JSON.parse(requestRaw));
   const generationDecision: GenerationDecision = {
     bookKeys: request.candidateBooks.map((book) => book.bookKey),
     collectionName: options.collectionName,

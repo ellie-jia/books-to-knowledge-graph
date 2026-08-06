@@ -63,6 +63,7 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
     status: "awaiting_confirmation",
     nextAction: "confirm_generation",
     requestPath: `.work/collections/${runId}/generation-request.json`,
+    generationRequestHash: SHA,
     bookKeyAssignment: null,
     removalDecision: null,
     skillConflictChoice: null,
@@ -126,8 +127,11 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
 }
 
 function noChangesFixture(runId: string): WorkflowRun {
+  const awaiting = awaitingConfirmationFixture(runId);
+  if (awaiting.status !== "awaiting_confirmation") throw new Error("unreachable");
+  const { generationRequestHash: _generationRequestHash, ...confirmed } = awaiting;
   return {
-    ...awaitingConfirmationFixture(runId),
+    ...confirmed,
     status: "no_changes",
     nextAction: null,
     requestPath: null,
