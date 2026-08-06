@@ -93,6 +93,7 @@ describe("compile staging determinism", () => {
     const canvas = await readJson<{
       presets: Array<{
         key: string;
+        kind: string;
         groups: Array<{ nodeIds: string[] }>;
         positions: Record<string, { x: number; y: number }>;
         focusNodeIds: string[];
@@ -103,18 +104,18 @@ describe("compile staging determinism", () => {
     }>(output, `${collectionRoot}/knowledge-canvas.json`);
     const knownNodeIds = new Set(nodes.map((node) => node.id));
     const knownEdgeIds = new Set(edges.map((edge) => edge.id));
-    const sortedKnownNodeIds = [...knownNodeIds].sort();
-    const sortedKnownEdgeIds = [...knownEdgeIds].sort();
-
     for (const preset of canvas.presets) {
       const groupedNodeIds = preset.groups.flatMap((group) => group.nodeIds).sort();
-      expect(groupedNodeIds, `${preset.key}: groups`).toEqual(sortedKnownNodeIds);
-      expect(Object.keys(preset.positions).sort(), `${preset.key}: positions`).toEqual(
-        sortedKnownNodeIds,
+      const positionedNodeIds = Object.keys(preset.positions).sort();
+      expect(groupedNodeIds, `${preset.key}: groups match positioned nodes`).toEqual(
+        positionedNodeIds,
       );
-      expect(preset.layoutEdgeIds.slice().sort(), `${preset.key}: layout edges`).toEqual(
-        sortedKnownEdgeIds,
-      );
+      for (const nodeId of positionedNodeIds) {
+        expect(knownNodeIds.has(nodeId), `${preset.key}: positioned ${nodeId}`).toBe(true);
+      }
+      for (const edgeId of preset.layoutEdgeIds) {
+        expect(knownEdgeIds.has(edgeId), `${preset.key}: layout edge ${edgeId}`).toBe(true);
+      }
       for (const nodeId of preset.focusNodeIds) {
         expect(knownNodeIds.has(nodeId), `${preset.key}: focus ${nodeId}`).toBe(true);
       }

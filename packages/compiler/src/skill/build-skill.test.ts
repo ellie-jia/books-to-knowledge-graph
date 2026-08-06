@@ -376,8 +376,13 @@ describe("buildCollectionSkill", () => {
     const skill = buildCollectionSkill(input);
 
     expect(commonQuestion.kind).toBe("common-question");
-    expect(commonQuestion.focusNodeIds).toEqual([synthesis.id]);
     expect(commonQuestion.supportLinks).toHaveLength(2);
+    expect(commonQuestion.focusNodeIds.slice().sort()).toEqual(
+      [...new Set([
+        synthesis.id,
+        ...commonQuestion.supportLinks.flatMap((link) => [link.fromNodeId, link.toSynthesisNodeId]),
+      ])].sort(),
+    );
     const questionModule = read(skill, "modules/authority-question.md");
     expect(questionModule).toContain("核实对方的真实决定权");
     expect(questionModule).toContain("找到真正的决策链条");
@@ -407,7 +412,9 @@ describe("buildCollectionSkill", () => {
     const skill = buildCollectionSkill(input);
     const module = read(skill, "modules/authority-question.md");
 
-    expect(commonQuestion.focusNodeIds).toHaveLength(2);
+    expect(commonQuestion.focusNodeIds.slice().sort()).toEqual(
+      [...new Set(commonQuestion.supportLinks.flatMap((link) => [link.fromNodeId, link.toSynthesisNodeId]))].sort(),
+    );
     expect(module).toContain("核实对方的真实决定权");
     expect(module).toContain("找到真正的决策链条");
     expect(module).toContain("views-alpha/verify-authority-evidence");

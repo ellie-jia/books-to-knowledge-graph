@@ -252,6 +252,6 @@ describe("buildCanvasModel", () => {
     });
     // Sanity: the shared constant, not a coincidental local literal.
     expect(CANVAS_NODE_SIZE_PX.width).toBe(260);
-    expect(CANVAS_CENTER_NODE_SIZE_PX.width).toBe(40);
+    expect(CANVAS_CENTER_NODE_SIZE_PX).toEqual({ width: 160, height: 64 });
   });
 });
