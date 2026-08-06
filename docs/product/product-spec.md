@@ -1475,6 +1475,66 @@ dist/data/
     └── views/<methodChainKey>.json
 ```
 
+### P1-A 证据化视图导读
+
+P0 的 Canvas `reason`、MethodChain `goal`、KnowledgeEdge `explanation` 和节点摘要已能说明
+“当前视图为什么存在”，但还不足以让用户只看视图就理解完整道理。P1-A 在现有
+Canvas 和 MethodChain 上增加统一 `guide`，不建立第二套节点、关系或方法顺序真源：
+
+```yaml
+guide:
+  summary: 两本书先区分停滞类型，再分别重建继续谈判的动力与流程。
+  conclusion: 让停滞重新推进，需要同时降低继续行动的阻力，并改变持续制造僵局的结构。
+  steps:
+    - key: diagnose-stalemate
+      title: 先判断谈判为什么停滞
+      explanation: 普通僵局、困境和接近放弃的死胡同会需要不同干预。
+      why: 如果没有分清状态，直接施加压力或让步都可能放大原有问题。
+      how:
+        - 检查是利益冲突、缺乏动力、流程失控还是决策权不足。
+      nodeKeys:
+        - advantage/stalemate-rebuild-momentum-item
+        - harvard/control-the-process-item
+      edgeKeys: []
+      sourceRefs:
+        - advantage/stalemate-rebuild-momentum
+        - harvard/control-the-process
+  conditions:
+    - text: 双方仍有至少一项可以调整的议题、流程或参与者。
+      sourceRefs:
+        - advantage/stalemate-rebuild-momentum
+  limitations:
+    - text: 谈判已经进入双方都接近放弃的死胡同时，仅改变现有流程可能不足以恢复推进。
+      sourceRefs:
+        - advantage/impasse-third-party
+```
+
+固定合同：
+
+- `guide` 是已有知识结构的证据化解说，不是独立的 KnowledgeNode、KnowledgeEdge
+  或问答记录；
+- P1-A 对所有 Agent 创作的非 `full-graph` Canvas 预设和 MethodChain 要求 `guide`；
+  Compiler 合成的 `full-graph` 保留简短 `reason`，不伪造一条覆盖全图的线性论证；
+- `guide.steps[].nodeKeys` 至少引用一个已策展节点，`sourceRefs` 至少引用一个已确认
+  SourceSpan；`edgeKeys` 只能引用现有关系，不能以导读文字替代关系策展；
+- `conditions` 和 `limitations` 都是可校验的证据声明，每条至少引用一个 `sourceRef`；
+- Canvas 的节点与边仍是图形真源；导读步骤只能聚合和解释它们，不能声明图中
+  不存在的结构关系；
+- MethodChain 的 `steps`/`transitions`/`branches` 仍是方法顺序真源。`guide.steps`
+  必须按主链顺序引用节点，不得重排、增加或绕过 transition；
+- `guide` 可以说明方法怎么做、为什么有效以及使用边界，但不根据当前用户情况生成
+  个人行动方案、执行勾选状态或个性化问答；后三者仍属于 P2；
+- 前端不生成、补全或改写导读；策展 YAML 是唯一文字真源，Compiler 只解析 scoped
+  refs、校验证据和投影运行时 ID；
+- 桌面端和移动端共用同一份运行时导读。页面默认显示 `summary` 和 `conclusion`，
+  “如何理解这张图”展开后显示步骤、条件和限制；
+- 选中导读步骤时仅高亮其声明的 `nodeIds` 和 `edgeIds`；关闭导读或选中另一步
+  不改变 URL 中的当前视图，也不覆盖用户已确认的书籍、内容和关系聚焦条件。
+
+P1-A 的第一批正式导读基于当前两书代表性策展切片生成，只承诺“在当前已策展
+知识范围内完整解释”，不宣称已经考虑两本书的全部内容。P1-B 扩展逐章知识后，
+使用同一 `guide` 合同重新生成受影响导读，不重做前端和运行时合同。
+
 - Book Map 提供书内节点、书内边和稳定逻辑分组；
 - `connections.yaml` 提供具体节点之间的跨书边；
 - Agent 继续输出问题、层级、视角和桥梁的语义数据；
@@ -5000,18 +5060,64 @@ Gate 4 通过标准：新增、修改、重命名、删除和未变化书籍均�
 章节可通过本地来源完整阅读”不等于穷尽两本书的全部知识——知识图谱仍是 §3.4 定义的代表性
 策展切片，Gate 4 验证的是可重建性，不是内容穷尽度。
 
-### P1：策展效率与大图能力
+### P1：策展深度、通用生成与大图能力
+
+P1 以已通过 Gate 4 的 P0-F `build/update/resume` 、候选策展根和可恢复发布为基础，
+不新建第二套工作流。实施顺序是 P1-A → P1-B → P1-C；大图与多格式能力可在不
+破坏三者合同的前提下后续扩展。
+
+#### P1-A：证据化完整推理视图
+
+- 为所有 Agent 创作的非 `full-graph` Canvas 预设和 MethodChain 增加统一 `guide`；
+- 导读说清当前视图回答什么、每一步怎么做、为什么有效、适用条件和限制；
+- 每个步骤引用已策展节点、可选关系和已确认 SourceSpan；
+- Canvas 导读选中与节点/关系高亮联动，MethodChain 导读不重排方法真源；
+- UI 使用折叠的“如何理解这张图”区域，桌面和移动共用同一运行时数据；
+- 当前两书正式策展作为第一套黄金样本，验收范围限于现有代表性知识切片；
+- P1-A 不生成个人行动方案、执行状态或在线问答。
+
+Gate 5 通过标准：当前正式 Collection 的 6 个 Agent 创作 Canvas 预设和 1 个 MethodChain
+全部具有可校验导读；每个推理步骤至少引用一个已策展节点和一个已确认来源；
+MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、结论、步骤、条件和限制，
+并通过键盘选中某个步骤高亮其已声明节点/关系；UI 和 Collection Skill 使用同一策展
+真源，发布扫描和引文预算通过；验收记录明确该 Gate 只覆盖当前代表性知识切片。
+
+#### P1-B：全书逐章知识覆盖
+
+- 为每个可用章节生成独立 `ChapterDigest`，包含摘要、概念、方法、机制、条件、
+  限制和稳定来源引用；
+- 长章节按 anchor 范围确定性分块，每个分块都有处理状态，章节级合并不丢失来源归属；
+- 逐书发布章节覆盖报告：解析章节数、分析章节数、候选知识数、提升节点数和
+  没有提升节点的章节理由；
+- `ChapterDigest` 保证“每章都经过结构化处理”，不宣称穷尽章节中的每个知识点；
+- Book Map 仍只把高价值知识提升为 KnowledgeNode；ChapterDigest、章节、主题和分块
+  都不成为图关系端点；
+- P1-B 使用 P1-A 同一 `guide` 合同重新生成受影响推理，不重做前端；
+- 未变化章节复用已确认 Digest，受影响节点、关系和导读通过明确依赖图增量重建。
+
+#### P1-C：通用 Agent 策展
+
+- 把 P1-A/P1-B 已验证的策展步骤封装为领域无关的项目 Agent Skill；
+- Skill 只处理 P0-F `awaiting_curation` 指向的 candidate root，不直接改写 authority；
+- Agent 生成 ChapterDigest、Book Map、候选跨书连接、最终关系、Canvas/MethodChain
+  和 `guide`，通过 Compiler 校验后提交 P0-F 完成凭证；
+- CLI 内不嵌入模型 SDK；Agent 使用当前宿主的实际 provider/config，并记录生成凭证；
+- 同一文件夹输入支持 `quick | standard | deep` 策展 profile；profile、Schema 与 Prompt
+  版本进入 `curationFingerprint`；
+- 原始书籍未变、但策展合同或 profile 变化时进入 `recuration-required`，只重跑语义策展和
+  受影响编译输出，不重跑 Parser；
+- 至少使用一组非谈判类 EPUB 做通用性验收，禁止在 Prompt、Schema、Compiler 或 UI
+  中硬编码正式 Demo 的书名、问题和关系。
+
+#### P1-D：策展效率、多格式与大图
 
 - PDF、DOCX、HTML 等格式的结构感知解析层；
 - 新格式达到 paragraph 粒度后的 Collection 入库支持；
 - Collection 内知识搜索与搜索 UI；可发布的 `dist/data/search-index.json` 只索引节点、关系、
-  预设和章节的标题与概要；
+  预设、章节和 ChapterDigest 的标题与概要；
 - 原文全文搜索索引只能写入 `local-sources/search-fulltext/`，不能进入 `dist/`；
-- 自动候选连接发现；
-- Canvas 预设和方法链预览；
-- 重新编译前后的差异摘要；
-- 新增书籍的增量编译；
-- 临时未编译的知识展示草稿；
+- 自动候选连接发现、Canvas 预设和方法链预览；
+- 重新编译前后的差异摘要和临时未编译的知识展示草稿；
 - 大图阶段折叠与局部邻域展开；
 - 阶段摘要节点与跨书聚合边；
 - 展开和折叠后的无损关系还原。
@@ -5366,3 +5472,11 @@ Licensed under the MIT License
     享受 quoted 降级；
 83. 所有 `OutputFile.path` 在任何写盘前完成 containment 校验；dry-run 在 `finally` 删除含正文的
     完整 candidate，只保留限长且已扫描的 preview。
+84. P1-A 不新增第二套推理图真源；`guide` 只解释已策展节点、关系和 MethodChain
+    顺序，每个推理步骤都必须有已确认 SourceSpan。
+85. 完整章节覆盖与精选图谱是两层数据；`ChapterDigest` 覆盖所有可用章节，但只有
+    高价值知识会被提升为 KnowledgeNode，且两者都不宣称穷尽全书每个知识点。
+86. 通用 Agent 策展是 P0-F `awaiting_curation` 的外部 Skill 实现，不在 CLI 内嵌入模型
+    SDK，不跳过用户确认、candidate root、Compiler 校验或可恢复发布。
+87. 策展 Schema、Prompt 或 profile 漂移使用独立 `recuration-required`；原始书籍未变时不得
+    为了重做语义策展而伪造 source 变更或无条件重跑 Parser。

@@ -60,6 +60,12 @@ dist/skills/             Collection Skill 浏览副本
 .agents/skills/          Agent 使用的 Collection Skill
 ```
 
+P1-A 的证据化视图导读和 P1-B 的 `ChapterDigest` 都属于可携带策展结果，不因为
+它们由 Agent 生成就可以携带更多原文。它们可以保存摘要、机制解释、方法步骤、适用条件、
+限制和逻辑引用，但所有逐字原文仍只能通过已注册 SourceSpan 的限长 `quote` 进入可携带产物。
+完整章节、分块正文、为还原作者表达而排列的连续改写以及未受预算约束的 worked example
+仍不得进入 `curation/`、`dist/` 或 Skill。
+
 ### 2.3 发布结构
 
 保持 `local-sources/` 与 `dist/` 平级，不使用 `dist/local/`：
