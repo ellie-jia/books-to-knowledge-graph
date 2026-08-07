@@ -31,6 +31,7 @@ import { captureWebAssetInventory } from "../publication/web-assets.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import type { PortableAuthorityDocument } from "../publication/artifact-scan.js";
 import { ReleaseBlockedError, finalizeWorkflowRun, type FinalizeWorkflowRunResult } from "./finalize-run.js";
+import { assertGuideAuthoritySnapshotUnchanged } from "./curation-handoff.js";
 import { recomputeAndVerifyChangeSet } from "./update-coordinator.js";
 
 /**
@@ -275,6 +276,8 @@ async function detectNoChangeResult(
   if (typeof report.publicationFingerprint !== "string") return null;
   return {
     changeSetHash: run.changeSetHash,
+    curationScope: run.curationScope,
+    guideRecurationAuthoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
     authoritySnapshotHash: hashCanonical(manifest),
     publicationFingerprint: report.publicationFingerprint,
   };
@@ -304,6 +307,9 @@ async function deriveChangeSummary(
   const addedBookKeys = sortedUniqueBookKeys(run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? []);
   if (run.operation === "build") {
     return { modifiedBookKeys: [], renamedBookKeys: [], addedBookKeys, removedBookKeys: [], rebuildRequiredBookKeys: [] };
+  }
+  if (run.curationScope === "view_guides") {
+    return { modifiedBookKeys: [], renamedBookKeys: [], addedBookKeys: [], removedBookKeys: [], rebuildRequiredBookKeys: [] };
   }
   const removedBookKeys = sortedUniqueBookKeys(
     (run.removalDecision?.entries ?? [])
@@ -431,6 +437,15 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
     runId: run.runId,
     nonReceiptTargets,
     changeSummary,
+    checkFresh: async (currentRun) => {
+      if (currentRun.curationScope !== "view_guides") return null;
+      try {
+        await assertGuideAuthoritySnapshotUnchanged(resolve(workspaceRoot), currentRun);
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+    },
     receiptRouteKey: effectiveTargetRouteKey,
     checkNoChanges: async (currentRun) =>
       currentRun.status === "ready_to_publish" ? detectNoChangeResult(workspaceRoot, currentRun) : null,
@@ -512,6 +527,18 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
         const sourceManifest =
           routeKey === effectiveTargetRouteKey
             ? await (async () => {
+                if (run.curationScope === "view_guides") {
+                  const manifest = publicationSourceManifestSchema.parse(
+                    JSON.parse(
+                      await readFile(
+                        join(authorityRoot, COMPILED_COLLECTIONS_DIR, run.targetCollectionId, "source-manifest.json"),
+                        "utf8",
+                      ),
+                    ),
+                  );
+                  await writeJson(join(candidateRoot, "compiled/collections", run.targetCollectionId, "source-manifest.json"), manifest);
+                  return manifest;
+                }
                 const manifest = await buildMechanicalSourceManifest(
                   join(candidateRoot, "compiled"),
                   run.targetCollectionId,

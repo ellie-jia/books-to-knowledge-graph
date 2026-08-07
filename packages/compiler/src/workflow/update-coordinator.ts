@@ -125,6 +125,8 @@ function baseFields(run: WorkflowRun) {
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,
+    curationScope: run.curationScope,
+    guideRecurationAuthoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
     bookKeyAssignment: run.bookKeyAssignment,
     removalDecision: run.removalDecision,
     skillConflictChoice: run.skillConflictChoice,
@@ -458,7 +460,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   const createdAt = nowIso(options.clock);
   const candidateRoot = `.work/collections/${runId}/compiled`;
   const identity = {
-    schemaVersion: 1 as const,
+    schemaVersion: 2 as const,
     runId,
     operation: "update" as const,
     revision: 0,
@@ -469,6 +471,8 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     targetRouteKey: located.routeKey,
     candidateRoot,
     changeSetHash,
+    curationScope: "source_changes" as const,
+    guideRecurationAuthoritySnapshotHash: null,
     bookKeyAssignment: null,
     removalDecision: null,
     skillConflictChoice: null,
@@ -881,6 +885,8 @@ export async function resolveGenerationConfirmation(
   );
   const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
+    curationScope: "source_changes",
+    authoritySnapshotHash: null,
     operation: "update",
     routeKey: located.routeKey,
     candidateBookPackages: affectedBookKeys.map((bookKey) => ({

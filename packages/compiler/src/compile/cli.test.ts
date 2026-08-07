@@ -494,6 +494,7 @@ describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)"
       target: "negotiation-strategy--a13f2c",
       inputs: [],
       rebuildBookKeys: [],
+      recurateGuides: false,
       workspaceRoot: ABS_WORKSPACE,
       json: false,
     });
@@ -518,6 +519,7 @@ describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)"
       target: "negotiation-strategy--a13f2c",
       inputs: ["data/books/negotiation"],
       rebuildBookKeys: ["advantage", "harvard"],
+      recurateGuides: false,
       workspaceRoot: ABS_WORKSPACE,
       json: false,
     });

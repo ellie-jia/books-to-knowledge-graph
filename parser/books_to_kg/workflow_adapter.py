@@ -72,6 +72,8 @@ def build_typescript_argv(operation: str, args: argparse.Namespace) -> list[str]
         if operation == "update":
             for book_key in args.rebuild:
                 argv += ["--rebuild", book_key]
+            if getattr(args, "recurate_guides", False):
+                argv.append("--recurate-guides")
     argv += ["--workspace", str(workspace_root)]
     if args.json:
         argv.append("--json")

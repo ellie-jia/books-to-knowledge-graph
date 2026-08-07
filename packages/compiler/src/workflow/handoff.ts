@@ -71,6 +71,8 @@ function baseFields(run: WorkflowRun) {
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,
+    curationScope: run.curationScope,
+    guideRecurationAuthoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
     bookKeyAssignment: run.bookKeyAssignment,
     removalDecision: run.removalDecision,
     skillConflictChoice: run.skillConflictChoice,
@@ -279,7 +281,7 @@ export async function createHandoffChild(
 
   const createdAt = nowIso(params.clock);
   const childRun: WorkflowRun = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId: handoff.childRunId,
     operation: "update",
     revision: 0,
@@ -291,6 +293,8 @@ export async function createHandoffChild(
     candidateRoot: `.work/collections/${handoff.childRunId}/compiled`,
     inputSnapshot: foldIn.inputSnapshot,
     changeSetHash: foldIn.changeSetHash,
+    curationScope: "source_changes",
+    guideRecurationAuthoritySnapshotHash: null,
     status: "awaiting_handoff_activation",
     nextAction: "activate_handoff",
     requestPath,

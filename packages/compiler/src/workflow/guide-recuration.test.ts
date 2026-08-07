@@ -1,0 +1,118 @@
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { computeWorkflowTransactionTargets } from "../publication/build-candidate.js";
+import { completeCurationHandoff, assertGuideAuthoritySnapshotUnchanged } from "./curation-handoff.js";
+import { finalizeWorkflowRun } from "./finalize-run.js";
+import { prepareGuideRecuration } from "./guide-recuration.js";
+
+const ROUTE = "negotiation-strategy--a13f2c";
+const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
+let workspaceRoot = "";
+
+afterEach(async () => {
+  if (workspaceRoot) await rm(workspaceRoot, { recursive: true, force: true });
+  workspaceRoot = "";
+});
+
+async function freshFormalWorkspace(): Promise<string> {
+  workspaceRoot = await mkdtemp(join(tmpdir(), "bkg-guide-recuration-"));
+  await Promise.all([
+    cp(`curation/collections/${ROUTE}`, join(workspaceRoot, `curation/collections/${ROUTE}`), { recursive: true }),
+    cp("curation/books/advantage", join(workspaceRoot, "curation/books/advantage"), { recursive: true }),
+    cp("curation/books/harvard", join(workspaceRoot, "curation/books/harvard"), { recursive: true }),
+    cp(`compiled/collections/${COLLECTION_ID}`, join(workspaceRoot, `compiled/collections/${COLLECTION_ID}`), { recursive: true }),
+  ]);
+  return workspaceRoot;
+}
+
+async function changeCandidateSummary(runId: string, suffix: string): Promise<string> {
+  const relativePath = `collections/${ROUTE}/views/common-question-stalemate.yaml`;
+  const absolutePath = join(workspaceRoot, `.work/collections/${runId}/curation`, relativePath);
+  const value = parseYaml(await readFile(absolutePath, "utf8")) as { guide: { summary: string } };
+  value.guide.summary = `${value.guide.summary}${suffix}`;
+  await writeFile(absolutePath, stringifyYaml(value), "utf8");
+  return relativePath;
+}
+
+async function submit(runId: string, modifiedFiles: string[]) {
+  const request = JSON.parse(
+    await readFile(join(workspaceRoot, `.work/collections/${runId}/curation-request.json`), "utf8"),
+  ) as { requestHash: string; requiredSelfChecks: string[] };
+  await writeFile(
+    join(workspaceRoot, `.work/collections/${runId}/curation-complete.json`),
+    `${JSON.stringify({
+      requestHash: request.requestHash,
+      executionMode: "local",
+      provider: null,
+      modifiedFiles,
+      selfCheckResults: request.requiredSelfChecks.map((checkId) => ({ checkId, passed: true, notes: "verified" })),
+    })}\n`,
+    "utf8",
+  );
+  return completeCurationHandoff(workspaceRoot, runId);
+}
+
+describe("guide-only workflow integration", () => {
+  it("binds a complete authority snapshot, accepts only a guide edit, and declares zero Book transaction targets", async () => {
+    await freshFormalWorkspace();
+    const prepared = await prepareGuideRecuration({ workspaceRoot, target: ROUTE, clock: () => "2026-08-06T00:00:00.000Z" });
+    expect(prepared.curationScope).toBe("view_guides");
+    expect(prepared.affectedBookKeys).toEqual([]);
+    const snapshotPath = join(workspaceRoot, `.work/collections/${prepared.runId}/guide-recuration-authority-snapshot.json`);
+    const snapshot = JSON.parse(await readFile(snapshotPath, "utf8")) as { snapshotHash: string; viewFiles: unknown[] };
+    expect(snapshot.snapshotHash).toBe(prepared.guideRecurationAuthoritySnapshotHash);
+    expect(snapshot.viewFiles).toHaveLength(5);
+
+    const modified = await changeCandidateSummary(prepared.runId, "（集成测试）");
+    const ready = await submit(prepared.runId, [modified]);
+    expect(ready.status).toBe("ready_to_publish");
+
+    const targets = computeWorkflowTransactionTargets(
+      [{ routeKey: ROUTE, collectionId: COLLECTION_ID, bookKeys: ["advantage", "harvard"], skillRelativePath: ".agents/skills/negotiation-strategy" }],
+      [],
+    );
+    expect(targets.map((target) => target.id).filter((id) => id.startsWith("compiled-book:") || id.startsWith("book-curation:"))).toEqual([]);
+  });
+
+  it("rejects a lost update when another guide run changes authority after prepare", async () => {
+    await freshFormalWorkspace();
+    const first = await prepareGuideRecuration({ workspaceRoot, target: ROUTE });
+    const second = await prepareGuideRecuration({ workspaceRoot, target: ROUTE });
+    const firstModified = await changeCandidateSummary(first.runId, "（第一个 run）");
+    const secondModified = await changeCandidateSummary(second.runId, "（第二个 run）");
+    await submit(first.runId, [firstModified]);
+    await submit(second.runId, [secondModified]);
+    const firstCandidate = join(
+      workspaceRoot,
+      `.work/collections/${first.runId}/curation/collections/${ROUTE}/views/common-question-stalemate.yaml`,
+    );
+    const authority = join(workspaceRoot, `curation/collections/${ROUTE}/views/common-question-stalemate.yaml`);
+    await cp(firstCandidate, authority);
+    const result = await finalizeWorkflowRun({
+      workspaceRoot,
+      runId: second.runId,
+      nonReceiptTargets: [],
+      changeSummary: { modifiedBookKeys: [], renamedBookKeys: [], addedBookKeys: [], removedBookKeys: [], rebuildRequiredBookKeys: [] },
+      checkFresh: async (run) => {
+        try {
+          await assertGuideAuthoritySnapshotUnchanged(workspaceRoot, run);
+          return null;
+        } catch (error) {
+          return error instanceof Error ? error.message : String(error);
+        }
+      },
+      checkNoChanges: async () => null,
+      writeNonReceiptCandidateFiles: async () => {
+        throw new Error("stale guide run must not write a transaction candidate");
+      },
+      buildReport: async () => {
+        throw new Error("stale guide run must not build a report");
+      },
+    });
+    expect(result.outcome).toBe("stale");
+    expect(result.run.status).toBe("stale");
+  });
+});

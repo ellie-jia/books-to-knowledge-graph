@@ -40,6 +40,8 @@ async function freshWorkspace(): Promise<string> {
 function baseRequestInput(overrides: Partial<CurationRequestInput> = {}): CurationRequestInput {
   return {
     operation: "update",
+    curationScope: "source_changes",
+    authoritySnapshotHash: null,
     routeKey: ROUTE_KEY,
     candidateBookPackages: [{ bookKey: "book-a", candidatePackageDir: ".work/collections/run_x/compiled/books/book-a" }],
     changedSources: { modified: ["book-a"], renamed: [], added: [], removed: [], rebuildRequired: [] },

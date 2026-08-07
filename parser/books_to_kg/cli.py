@@ -98,6 +98,11 @@ def build_parser() -> argparse.ArgumentParser:
     update.add_argument("--resume", metavar="RUN_ID", help="恢复既有 update run；与 target/inputs/--rebuild 互斥")
     update.add_argument("--workspace", required=True, help="工作区绝对路径")
     update.add_argument("--json", action="store_true", help="stdout 输出 canonical workflow response JSON")
+    update.add_argument(
+        "--recurate-guides",
+        action="store_true",
+        help="仅更新正式 Collection 视图导读；当前版本只完成参数转发",
+    )
 
     resolve = sub.add_parser("resolve", help="从当前 workspace 的本地来源解析 sourceKey")
     resolve.add_argument("--collection", required=True, help="不可变 Collection UUID")

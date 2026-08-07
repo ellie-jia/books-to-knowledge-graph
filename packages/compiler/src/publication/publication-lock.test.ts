@@ -282,7 +282,7 @@ describe("withPublicationWriteLock: a real higher-level consumer (finalizeWorkfl
 
   async function createReadyToPublishRun(workspaceRoot: string, runId: string): Promise<void> {
     const run: WorkflowRun = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       runId,
       operation: "update",
       revision: 0,
@@ -293,6 +293,8 @@ describe("withPublicationWriteLock: a real higher-level consumer (finalizeWorkfl
       targetRouteKey: ROUTE_KEY,
       candidateRoot: `.work/collections/${runId}/compiled`,
       changeSetHash: SHA,
+      curationScope: "source_changes",
+      guideRecurationAuthoritySnapshotHash: null,
       inputSnapshot: { sourceInputs: ["data/books/advantage"], files: [] },
       status: "ready_to_publish",
       nextAction: "publish",

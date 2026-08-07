@@ -108,7 +108,7 @@ async function createParentRun(
   overrides: { readonly runId: string; readonly shaB: string; readonly shaC: string },
 ): Promise<{ readonly run: WorkflowRun; readonly hash: string }> {
   const run: WorkflowRun = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId: overrides.runId,
     operation: "build",
     revision: 0,
@@ -126,6 +126,8 @@ async function createParentRun(
       ],
     },
     changeSetHash: `sha256:${"1".repeat(64)}`,
+    curationScope: "source_changes",
+    guideRecurationAuthoritySnapshotHash: null,
     status: "awaiting_skill_conflict_choice",
     nextAction: "choose_skill_conflict",
     requestPath: `.work/collections/${overrides.runId}/skill-conflict-request.json`,

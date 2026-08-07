@@ -51,6 +51,7 @@ import {
   resolveUpdateSkillConflictChoice,
 } from "../workflow/update-coordinator.js";
 import { completeCurationHandoff } from "../workflow/curation-handoff.js";
+import { prepareGuideRecuration } from "../workflow/guide-recuration.js";
 import { activateHandoffChild } from "../workflow/handoff.js";
 import { locateCollection } from "../workflow/locate-collection.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "../workflow/workflow-publication.js";
@@ -127,6 +128,7 @@ export type WorkflowInvocation =
       readonly target: string;
       readonly inputs: readonly string[];
       readonly rebuildBookKeys: readonly string[];
+      readonly recurateGuides: boolean;
       readonly workspaceRoot: string;
       readonly json: boolean;
     }
@@ -174,7 +176,11 @@ export function parseWorkflowInvocation(
   const target = readFlag(args, "target");
   const rebuildBookKeys = readFlags(args, "rebuild");
   assertNoDuplicateValues("update", "rebuild", rebuildBookKeys);
-  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0;
+  const recurateGuides = args.includes("--recurate-guides");
+  if (recurateGuides && (inputs.length > 0 || rebuildBookKeys.length > 0)) {
+    throw new Error("update：--recurate-guides 只能与 target 一起使用，不能与 --input/--rebuild 同时出现");
+  }
+  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0 || recurateGuides;
   if (hasResume && hasPrepareFields) {
     throw new Error("update：--resume 不得与 --target/--input/--rebuild 同时出现（prepare/resume 互斥）");
   }
@@ -182,7 +188,16 @@ export function parseWorkflowInvocation(
   if (target === undefined) {
     throw new Error("update：缺少必需参数 --target，或改用 --resume 恢复既有 run");
   }
-  return { mode: "prepare", operation: "update", target, inputs, rebuildBookKeys, workspaceRoot, json };
+  return {
+    mode: "prepare",
+    operation: "update",
+    target,
+    inputs,
+    rebuildBookKeys,
+    recurateGuides,
+    workspaceRoot,
+    json,
+  };
 }
 
 /** The stable stdout projection of the persisted workflow-run machine contract. */
@@ -218,12 +233,12 @@ export function renderWorkflowResponse(response: WorkflowCliResponse, json: bool
  * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
  */
 const REPEATED_FLAGS = new Set(["route", "input", "rebuild"]);
-const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json"]);
+const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json", "recurate-guides"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   staging: ["route", "staging", "allow-fixture", "workspace"],
   publish: ["route", "allow-fixture", "dry-run", "workspace"],
   build: ["input", "skill-name", "candidate-seed", "resume", "workspace", "json"],
-  update: ["target", "input", "rebuild", "resume", "workspace", "json"],
+  update: ["target", "input", "rebuild", "resume", "workspace", "json", "recurate-guides"],
   "open-collections": [],
 };
 
@@ -873,6 +888,14 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
       ...(deps.clock ? { clock: deps.clock } : {}),
     });
     return workflowRunResponse(prepared.run);
+  }
+  if (invocation.recurateGuides) {
+    const preparedGuides = await prepareGuideRecuration({
+      workspaceRoot: invocation.workspaceRoot,
+      target: invocation.target,
+      ...(deps.clock ? { clock: deps.clock } : {}),
+    });
+    return workflowRunResponse(preparedGuides);
   }
   const prepared = await prepareUpdate({
     workspaceRoot: invocation.workspaceRoot,

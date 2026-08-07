@@ -86,6 +86,8 @@ function baseFields(run: WorkflowRun) {
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,
+    curationScope: run.curationScope,
+    guideRecurationAuthoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
     bookKeyAssignment: run.bookKeyAssignment,
     removalDecision: run.removalDecision,
     skillConflictChoice: run.skillConflictChoice,
@@ -179,7 +181,7 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
 
   const createdAt = nowIso(options.clock);
   const run: WorkflowRun = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId,
     operation: "build",
     revision: 0,
@@ -200,6 +202,8 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
       })),
     },
     changeSetHash,
+    curationScope: "source_changes",
+    guideRecurationAuthoritySnapshotHash: null,
     status: "awaiting_book_keys",
     nextAction: "assign_book_keys",
     requestPath,
@@ -552,6 +556,8 @@ export async function resolveBuildGenerationConfirmation(options: {
     .sort();
   const curationRoot = `.work/collections/${runId}/curation`;
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
+    curationScope: "source_changes",
+    authoritySnapshotHash: null,
     operation: "build",
     routeKey: run.targetRouteKey,
     candidateBookPackages: affectedBookKeys.map((bookKey) => ({

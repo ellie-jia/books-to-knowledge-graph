@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { TERMINAL_WORKFLOW_STATUSES, workflowRunSchema, type WorkflowRun } from "@bkg/schema";
+import { TERMINAL_WORKFLOW_STATUSES, WORKFLOW_RUN_SCHEMA_VERSION, workflowRunSchema, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 
@@ -121,7 +121,7 @@ function parseRunBytes(bytes: string, subject: string): WorkflowRun {
     typeof parsed !== "object" ||
     parsed === null ||
     !("schemaVersion" in parsed) ||
-    (parsed as { schemaVersion: unknown }).schemaVersion !== 1
+    (parsed as { schemaVersion: unknown }).schemaVersion !== WORKFLOW_RUN_SCHEMA_VERSION
   ) {
     throw new RunCorruptedError(`${subject} 的 schemaVersion 不受支持`);
   }

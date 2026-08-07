@@ -37,7 +37,7 @@ const TIMESTAMP = "2026-08-05T00:00:00+08:00";
 
 function awaitingConfirmationFixture(runId: string): WorkflowRun {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId,
     operation: "build",
     revision: 0,
@@ -48,6 +48,8 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
     targetRouteKey: ROUTE_KEY,
     candidateRoot: `.work/collections/${runId}/compiled`,
     changeSetHash: SHA,
+    curationScope: "source_changes",
+    guideRecurationAuthoritySnapshotHash: null,
     inputSnapshot: {
       sourceInputs: ["data/books/negotiation"],
       files: [
@@ -74,7 +76,7 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
 /** Deliberately packs Chinese text, emoji, ints, null, nested objects and a sorted array. */
 function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: number; hash: string }): WorkflowRun {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId,
     operation: "build",
     revision: previous.revision + 1,
@@ -85,6 +87,8 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
     targetRouteKey: ROUTE_KEY,
     candidateRoot: `.work/collections/${runId}/compiled`,
     changeSetHash: SHA,
+    curationScope: "source_changes",
+    guideRecurationAuthoritySnapshotHash: null,
     inputSnapshot: {
       sourceInputs: ["data/books/优势谈判.epub", "data/books/哈佛商学院谈判课.epub"],
       files: [

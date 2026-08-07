@@ -50,6 +50,8 @@ export type FinalizeWorkflowRunParams = {
    * transaction, and never touches authority or the Web build.
    */
   readonly checkNoChanges: (run: WorkflowRun) => Promise<NoChangeResult | null>;
+  /** Final authority-CAS check executed under the publication lock after recovery and before any candidate/intent write. Return a reason to advance the run to `stale`. */
+  readonly checkFresh?: (run: WorkflowRun) => Promise<string | null>;
   /** Writes every non-receipt candidate file except build-report.json. Receives the same lockContext this function acquired, for a real implementation's own per-book locking. */
   readonly writeNonReceiptCandidateFiles: (candidateRoot: string, lockContext: PublicationWriteContext) => Promise<void>;
   /** Given outputManifestHash, returns build-report.json's bytes and the publicationFingerprint recorded inside it. Throw ReleaseBlockedError if the release gate blocks this publish. */
@@ -74,6 +76,24 @@ export async function finalizeWorkflowRun(params: FinalizeWorkflowRunParams): Pr
 
     // Lock acquired -> recovery, unconditionally and first, before any other decision.
     await recoverPublication(workspaceRoot);
+
+    if (initialRun.precommitIntent === null && params.checkFresh) {
+      const staleReason = await params.checkFresh(initialRun);
+      if (staleReason) {
+        const { precommitIntent: _droppedIntent, ...withoutIntent } = initialRun;
+        const finalized = await casAdvanceRun(workspaceRoot, {
+          ...withoutIntent,
+          status: "stale",
+          nextAction: null,
+          requestPath: null,
+          revision: initialRun.revision + 1,
+          previousHash: initialHash,
+          updatedAt: now(),
+          staleReason: { code: "authority_drift", message: staleReason },
+        });
+        return { outcome: "stale", run: finalized.run };
+      }
+    }
 
     // A run resuming with an existing precommitIntent has already passed this check on the
     // attempt that created that intent — asking again could contradict a receipt already

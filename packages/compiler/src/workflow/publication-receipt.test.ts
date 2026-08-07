@@ -78,7 +78,7 @@ async function createReadyToPublishRun(
   overrides: { readonly runId: string; readonly changeSetHash?: string },
 ): Promise<{ readonly run: WorkflowRun; readonly hash: string }> {
   const run: WorkflowRun = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId: overrides.runId,
     operation: "update",
     revision: 0,
@@ -89,6 +89,8 @@ async function createReadyToPublishRun(
     targetRouteKey: ROUTE_KEY,
     candidateRoot: `.work/collections/${overrides.runId}/compiled`,
     changeSetHash: overrides.changeSetHash ?? SHA,
+    curationScope: "source_changes",
+    guideRecurationAuthoritySnapshotHash: null,
     inputSnapshot: {
       sourceInputs: ["data/books/advantage"],
       files: [

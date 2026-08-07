@@ -4,7 +4,9 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import {
   curationBaselineSchema,
   curationCompleteSubmissionSchema,
+  curationRequestInputSchema,
   curationRequestSchema,
+  guideRecurationAuthoritySnapshotSchema,
   type CandidateBookPackageRef,
   type ChangedSourcesSummary,
   type CurationBaseline,
@@ -15,7 +17,10 @@ import {
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
+import { COMPILED_COLLECTIONS_DIR } from "../paths.js";
+import { resolveSkillDestination } from "../skill/manifest.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
+import { assertGuideOnlyCandidateMutation } from "./guide-recuration-validation.js";
 
 function sha256OfFileBytes(bytes: Buffer): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -38,10 +43,9 @@ export class CurationHandoffError extends Error {
 export type { CandidateBookPackageRef, ChangedSourcesSummary, CurationBaseline, CurationRequest, CurationRequestInput, GateProfile };
 
 export function buildCurationRequest(input: CurationRequestInput): CurationRequest {
-  if (input.affectedBookKeys.length === 0) {
-    throw new CurationHandoffError("curation request 至少需要一个受影响的 bookKey");
-  }
-  return curationRequestSchema.parse({ ...input, requestHash: hashCanonical(input) });
+  const parsed = curationRequestInputSchema.safeParse(input);
+  if (!parsed.success) throw new CurationHandoffError(parsed.error.message);
+  return curationRequestSchema.parse({ ...parsed.data, requestHash: hashCanonical(parsed.data) });
 }
 
 /**
@@ -318,6 +322,88 @@ async function writeJsonFile(absolutePath: string, value: unknown): Promise<void
   await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
 }
 
+export async function assertGuideAuthoritySnapshotUnchanged(
+  root: string,
+  run: Pick<WorkflowRun, "runId" | "guideRecurationAuthoritySnapshotHash">,
+): Promise<void> {
+  const snapshotPath = join(root, `.work/collections/${run.runId}/guide-recuration-authority-snapshot.json`);
+  const snapshot = guideRecurationAuthoritySnapshotSchema.parse(JSON.parse(await readFile(snapshotPath, "utf8")));
+  const { snapshotHash, ...snapshotInput } = snapshot;
+  if (
+    run.guideRecurationAuthoritySnapshotHash === null ||
+    snapshotHash !== run.guideRecurationAuthoritySnapshotHash ||
+    hashCanonical(snapshotInput) !== snapshotHash
+  ) {
+    throw new CurationHandoffError("guide recuration authority snapshot 与 run 绑定的 hash 不一致");
+  }
+  const collectionPrefix = `${CURATION_COLLECTIONS_DIR}/${snapshot.routeKey}`;
+  const currentCollectionSnapshot = new Map<string, string>();
+  await walk(join(root, collectionPrefix), "", currentCollectionSnapshot);
+  const currentFiles = [...currentCollectionSnapshot]
+    .map(([relativePath, sha256]) => ({ relativePath: `${collectionPrefix}/${relativePath}`, sha256 }))
+    .sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+  const expectedFiles = snapshot.collectionFiles.map(({ relativePath, sha256 }) => ({ relativePath, sha256 }));
+  if (hashCanonical(currentFiles) !== hashCanonical(expectedFiles)) {
+    throw new CurationHandoffError(
+      "authority 在 guide-only recuration 期间新增、删除或修改了 Collection 文件",
+    );
+  }
+  if (hashCanonical({ collectionFiles: currentFiles }) !== snapshot.collectionTreeHash) {
+    throw new CurationHandoffError("authority snapshot 与当前 Collection tree hash 不一致");
+  }
+  for (const view of snapshot.viewFiles) {
+    if (sha256OfFileBytes(Buffer.from(view.contentsUtf8, "utf8")) !== view.sha256) {
+      throw new CurationHandoffError(`snapshot 中的 view contents/hash 不一致：${view.relativePath}`);
+    }
+  }
+  const hashDirectory = async (directory: string): Promise<string | null> => {
+    const entries: Array<{ relativePath: string; sha256: string }> = [];
+    const walkDirectory = async (current: string, prefix: string): Promise<void> => {
+      let children;
+      try {
+        children = await readdir(current, { withFileTypes: true });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT" && prefix === "") return;
+        throw error;
+      }
+      for (const child of children.sort((left, right) => left.name.localeCompare(right.name))) {
+        const childRelative = prefix ? `${prefix}/${child.name}` : child.name;
+        const childAbsolute = join(current, child.name);
+        if (child.isDirectory()) await walkDirectory(childAbsolute, childRelative);
+        else if (child.isFile()) entries.push({ relativePath: childRelative, sha256: sha256OfFileBytes(await readFile(childAbsolute)) });
+      }
+    };
+    await walkDirectory(directory, "");
+    return entries.length === 0 ? null : hashCanonical(entries);
+  };
+  const compiledCollectionHash = await hashDirectory(
+    join(root, COMPILED_COLLECTIONS_DIR, snapshot.collectionId),
+  );
+  const skillTarget = await resolveSkillDestination(
+    root,
+    snapshot.identity.skillOutputPath,
+    snapshot.identity.skillName,
+  );
+  const skillTargetHash = await hashDirectory(join(root, skillTarget.relativePath));
+  const sourceManifestRaw = JSON.parse(
+    await readFile(join(root, COMPILED_COLLECTIONS_DIR, snapshot.collectionId, "source-manifest.json"), "utf8"),
+  );
+  const sourceManifestHash = hashCanonical(sourceManifestRaw);
+  if (
+    compiledCollectionHash !== snapshot.compiledCollectionHash ||
+    skillTargetHash !== snapshot.skillTargetHash ||
+    sourceManifestHash !== snapshot.sourceManifestHash ||
+    hashCanonical({
+      collectionTreeHash: snapshot.collectionTreeHash,
+      compiledCollectionHash,
+      skillTargetHash,
+      sourceManifestHash,
+    }) !== snapshot.authorityInventoryHash
+  ) {
+    throw new CurationHandoffError("guide-only recuration 的 Collection/Skill/compiled authority 已发生变化");
+  }
+}
+
 /**
  * Persists the exact request and pre-Agent tree snapshot used by the later resume CAS, and returns
  * both their canonical hashes so the caller can bind them onto the `awaiting_curation` run itself
@@ -356,6 +442,8 @@ function sharedRunFields(run: WorkflowRun) {
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,
+    curationScope: run.curationScope,
+    guideRecurationAuthoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
     bookKeyAssignment: run.bookKeyAssignment,
     removalDecision: run.removalDecision,
     skillConflictChoice: run.skillConflictChoice,
@@ -380,7 +468,14 @@ export async function completeCurationHandoff(
     JSON.parse(await readFile(join(root, `.work/collections/${runId}/curation-complete.json`), "utf8")),
   );
   assertSubmissionMatchesRequest(request, submission);
-  assertSubmissionMatchesGenerationDecision(run, submission);
+  if (run.curationScope !== "view_guides") {
+    assertSubmissionMatchesGenerationDecision(run, submission);
+  } else if (submission.executionMode !== "local" || submission.provider !== null) {
+    throw new CurationHandoffError("guide-only recuration 只能使用 local executionMode 且不得声明 provider");
+  } else {
+    await assertGuideAuthoritySnapshotUnchanged(root, run);
+    await assertGuideOnlyCandidateMutation(root, run);
+  }
 
   const baselineRaw = await readFile(join(root, `.work/collections/${runId}/${CURATION_BASELINE_FILE}`), "utf8");
   const baseline = parseAndVerifyCurationBaseline(baselineRaw, run.curationBaselineHash);
@@ -390,7 +485,9 @@ export async function completeCurationHandoff(
   assertCurationCompleteMatchesCandidateDiff(
     diff,
     submission.modifiedFiles,
-    allowedCurationScope(run.targetRouteKey, run.affectedBookKeys),
+    run.curationScope === "view_guides"
+      ? [`collections/${run.targetRouteKey}/views/`]
+      : allowedCurationScope(run.targetRouteKey, run.affectedBookKeys),
   );
 
   const advanced = await casAdvanceRun(root, {
