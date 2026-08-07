@@ -121,6 +121,7 @@ npm run compile -- publish --route negotiation-strategy--a13f2c
 | Collection 概览 | `/collections/negotiation-strategy--a13f2c` |
 | 默认知识图入口 | `/collections/negotiation-strategy--a13f2c/graph` |
 | 完整跨书知识网络 | `/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=full-graph` |
+| “如何让停滞的谈判重新推进”导读 | `/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=restart-stalled-negotiation` |
 | 正式 MethodChain | `/collections/negotiation-strategy--a13f2c/explore/stalemate-to-audience` |
 | 书间关联目录 | `/collections/negotiation-strategy--a13f2c/connections` |
 | Collection Skill | `/collections/negotiation-strategy--a13f2c/skill` |
@@ -207,6 +208,40 @@ locks、source manifest、dist、local-sources 和 Skill。`no_changes` 不启�
 取消一个等待中的 run 目前由 Agent 停止恢复并保留 run 记录完成；P0-F 没有删除历史 run 的命令。
 本地全文只写入 `local-sources/`，不会进入 portable `dist/` 或 Skill。
 
+### 5.1 只更新正式视图导读
+
+已经发布的 Collection 可以只重新策展问题、跨书主题和方法路径的导读，不重新运行 Parser，也不
+改写任何 Book Package 或 Book curation。必须使用受约束的 guide-only workflow，不能直接编辑
+authority 后调用 `publish`：
+
+```fish
+set bkg_workspace (pwd)
+set p1a_response_file (mktemp -t bkg-p1a-response)
+env UV_CACHE_DIR=/private/tmp/bkg-p1a-uv-cache uv run --directory parser books-to-knowledge-graph update \
+  negotiation-strategy--a13f2c \
+  --recurate-guides \
+  --workspace $bkg_workspace \
+  --json > $p1a_response_file
+set p1a_run_id (node --input-type=module -e 'import fs from "node:fs"; const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); if (value.status !== "awaiting_curation" || value.nextAction !== "edit_curation" || typeof value.runId !== "string") throw new Error("run is not awaiting guide curation"); process.stdout.write(value.runId);' $p1a_response_file)
+set p1a_run_file ".work/collections/$p1a_run_id/workflow-run.json"
+set p1a_curation_root (node --input-type=module -e 'import fs from "node:fs"; const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); if (value.status !== "awaiting_curation" || value.curationScope !== "view_guides" || typeof value.curationRoot !== "string") throw new Error("run is not awaiting guide curation"); process.stdout.write(value.curationRoot);' $p1a_run_file)
+```
+
+Agent 只能修改
+`$p1a_curation_root/collections/negotiation-strategy--a13f2c/views/` 中已有文件的 `guide`
+字段；文件集合和所有其他策展字段必须保持不变。Agent 按 `curation-request.json` 完成 Schema、引用、
+证据闭包和 portable 内容自检，写入匹配的 `curation-complete.json` 后，用同一个 run 恢复并发布：
+
+```fish
+env UV_CACHE_DIR=/private/tmp/bkg-p1a-uv-cache uv run --directory parser books-to-knowledge-graph update \
+  --resume $p1a_run_id \
+  --workspace $bkg_workspace \
+  --json
+```
+
+prepare、完成策展和取得发布写锁后三个时点都会重验 authority snapshot。并发 run 若发现另一项发布
+已经改变 Collection、Skill、compiled 数据或 source manifest，会进入 `stale`，不会覆盖较新的导读。
+
 ## 6. 修改代码后的推荐验证流程
 
 ### 6.1 快速检查
@@ -237,12 +272,12 @@ npm run test:e2e --workspace @bkg/web
 验证刚生成的正式根 `dist/`：
 
 ```fish
-npm run build
-npm run compile -- publish --route negotiation-strategy--a13f2c
 npm run test:e2e:published --workspace @bkg/web
 ```
 
-`test:e2e:published` 必须紧跟在 build 和 publish 之后运行，避免误测旧的根 `dist/`。
+`test:e2e:published` 会先构建 Web、发现全部正式 Collection route、一次性 publish，再启动正式静态
+服务器。它不会复用旧服务器或旧的根 `dist/`；其中 Gate 5 journey 不做网络 mock，会同时核对导读、
+图节点和 Collection Skill。
 
 ### 6.4 Parser 测试
 
