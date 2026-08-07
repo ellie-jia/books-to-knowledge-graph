@@ -36,35 +36,76 @@ export const changedSourcesSummarySchema = z
   .strict();
 
 export const gateProfileSchema = z.enum(["normal", "degraded"]);
+export const curationScopeSchema = z.enum(["source_changes", "view_guides"]);
+
+const curationScopeFields = {
+  curationScope: curationScopeSchema.default("source_changes"),
+  authoritySnapshotHash: sha256Schema.nullable().default(null),
+};
+
+function refineCurationScope(
+  value: {
+    curationScope: "source_changes" | "view_guides";
+    authoritySnapshotHash: string | null;
+    candidateBookPackages: readonly CandidateBookPackageRef[];
+    changedSources: ChangedSourcesSummary;
+    affectedBookKeys: readonly string[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.curationScope === "view_guides") {
+    if (value.authoritySnapshotHash === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "view_guides 必须绑定 authoritySnapshotHash" });
+    }
+    if (value.candidateBookPackages.length > 0 || value.affectedBookKeys.length > 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "view_guides 不得携带 Book Package 或 affectedBookKeys" });
+    }
+    const changed = value.changedSources;
+    if (Object.values(changed).some((items) => items.length > 0)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "view_guides 不得携带 changedSources" });
+    }
+  } else {
+    if (value.authoritySnapshotHash !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "source_changes 不得携带 authoritySnapshotHash" });
+    }
+    if (value.affectedBookKeys.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "source_changes 至少需要一个 affectedBookKey" });
+    }
+  }
+}
 
 export const curationRequestInputSchema = z
   .object({
+    ...curationScopeFields,
     operation: workflowOperationSchema,
     routeKey: routeKeySchema,
     candidateBookPackages: z.array(candidateBookPackageRefSchema),
     changedSources: changedSourcesSummarySchema,
-    affectedBookKeys: z.array(semanticKeySchema).min(1),
+    affectedBookKeys: z.array(semanticKeySchema),
     previousAuthorityInventoryHash: sha256Schema.nullable(),
     gateProfile: gateProfileSchema,
     candidateCurationRoot: workspaceRelativePathSchema,
     requiredSelfChecks: z.array(z.string().min(1)),
   })
-  .strict();
+  .strict()
+  .superRefine(refineCurationScope);
 
 export const curationRequestSchema = z
   .object({
+    ...curationScopeFields,
     operation: workflowOperationSchema,
     routeKey: routeKeySchema,
     candidateBookPackages: z.array(candidateBookPackageRefSchema),
     changedSources: changedSourcesSummarySchema,
-    affectedBookKeys: z.array(semanticKeySchema).min(1),
+    affectedBookKeys: z.array(semanticKeySchema),
     previousAuthorityInventoryHash: sha256Schema.nullable(),
     gateProfile: gateProfileSchema,
     candidateCurationRoot: workspaceRelativePathSchema,
     requiredSelfChecks: z.array(z.string().min(1)),
     requestHash: sha256Schema,
   })
-  .strict();
+  .strict()
+  .superRefine(refineCurationScope);
 
 /** `relativePath` (within the candidate curation root) -> sha256 of file content, snapshotted before the Agent's edits. */
 export const curationBaselineSchema = z.record(workspaceRelativePathSchema, sha256Schema);
@@ -72,6 +113,7 @@ export const curationBaselineSchema = z.record(workspaceRelativePathSchema, sha2
 export type CandidateBookPackageRef = z.infer<typeof candidateBookPackageRefSchema>;
 export type ChangedSourcesSummary = z.infer<typeof changedSourcesSummarySchema>;
 export type GateProfile = z.infer<typeof gateProfileSchema>;
+export type CurationScope = z.infer<typeof curationScopeSchema>;
 export type CurationRequestInput = z.infer<typeof curationRequestInputSchema>;
 export type CurationRequest = z.infer<typeof curationRequestSchema>;
 export type CurationBaseline = z.infer<typeof curationBaselineSchema>;

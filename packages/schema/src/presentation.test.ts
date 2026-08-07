@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { canvasSemanticPresetSchema, methodChainSchema } from "./presentation.js";
 
+const guide = {
+  summary: "说明视图。",
+  conclusion: "得到结论。",
+  steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeKeys: ["fixture-alpha/node"], edgeKeys: [], sourceRefs: ["fixture-alpha/source"] }],
+  conditions: [{ text: "条件。", sourceRefs: ["fixture-alpha/source"] }],
+  limitations: [{ text: "限制。", sourceRefs: ["fixture-alpha/source"] }],
+};
+
 const bookColumnsPreset = {
   key: "breaking-deadlock",
   kind: "common-question",
@@ -19,6 +27,7 @@ const bookColumnsPreset = {
   layout: "columns",
   focusNodeKeys: ["fixture-alpha/suspend-core-dispute"],
   highlightEdgeKeys: ["collection/suspend-supports-reframe"],
+  guide,
 };
 
 describe("canvasSemanticPresetSchema", () => {
@@ -95,6 +104,7 @@ describe("canvasSemanticPresetSchema", () => {
       layout: "vertical-bands",
       focusNodeKeys: [],
       highlightEdgeKeys: [],
+      guide,
     };
     expect(canvasSemanticPresetSchema.parse(layered)).toBeTruthy();
 
@@ -143,6 +153,7 @@ const chain = {
   ],
   branches: [],
   phases: [],
+  guide,
 };
 
 describe("methodChainSchema", () => {

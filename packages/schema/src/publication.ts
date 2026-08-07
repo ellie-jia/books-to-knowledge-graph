@@ -2,7 +2,7 @@ import { z } from "zod";
 import { sha256Schema } from "./primitives.js";
 import { collectionIdSchema } from "./runtime.js";
 
-export const SKILL_TEMPLATE_VERSION = "skill-template-1";
+export const SKILL_TEMPLATE_VERSION = "skill-template-2";
 export const ARTIFACT_SCAN_RULES_VERSION = "scan-rules-1";
 /**
  * v2 adds the `workflow-receipt` target kind (see `transaction.ts`'s `TransactionTargetKind`

@@ -7,7 +7,7 @@ import { collectionIdSchema, routeKeySchema } from "./runtime.js";
  * persisted record that `run-store.ts` reads/writes; the CLI's `--json` stdout response (built in
  * a later task) is a small projection of it, not this shape itself. See product-spec.md §8.1.
  */
-export const WORKFLOW_RUN_SCHEMA_VERSION = 1;
+export const WORKFLOW_RUN_SCHEMA_VERSION = 2;
 
 // --- Ordering helpers -------------------------------------------------------------------------
 // Mirrors packages/schema/src/publication.ts's private sortedUniqueArray/compareCodePoints: kept
@@ -103,6 +103,7 @@ export const workspaceRelativePathSchema = z
 export const runIdSchema = z.string().regex(/^run_[0-9a-f]{32}$/, "runId 必须是 run_ + 32 位十六进制");
 
 export const workflowOperationSchema = z.enum(["build", "update"]);
+export const workflowCurationScopeSchema = z.enum(["source_changes", "view_guides"]);
 
 /** Mirrors publication.ts's `pub_...` format without importing it — see the same note above. */
 const publicationFingerprintSchema = z.string().regex(/^pub_[a-zA-Z0-9_-]+$/);
@@ -350,6 +351,8 @@ const runIdentityShape = {
    * the filesystem.
    */
   changeSetHash: sha256Schema,
+  curationScope: workflowCurationScopeSchema,
+  guideRecurationAuthoritySnapshotHash: sha256Schema.nullable(),
 };
 
 /** Decisions accumulate across states; each is null until its stage has been resolved. */
@@ -420,7 +423,7 @@ export const awaitingConfirmationStateSchema = waitingState("awaiting_confirmati
 });
 
 export const awaitingCurationStateSchema = waitingState("awaiting_curation", "edit_curation", {
-  affectedBookKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
+  affectedBookKeys: sortedUniqueArray(semanticKeySchema, (key) => key),
   curationRoot: workspaceRelativePathSchema,
   /**
    * Canonical hashes of `curation-request.json` and `curation-baseline.json` captured at the exact
@@ -495,6 +498,7 @@ export const workflowRunSchema = z.discriminatedUnion("status", [
 
 export type WorkflowRunStatus = WorkflowRun["status"];
 export type WorkflowOperation = z.infer<typeof workflowOperationSchema>;
+export type WorkflowCurationScope = z.infer<typeof workflowCurationScopeSchema>;
 export type WorkflowSourceFile = z.infer<typeof workflowSourceFileSchema>;
 export type WorkflowInputSnapshot = z.infer<typeof workflowInputSnapshotSchema>;
 export type BookKeyAssignmentMode = z.infer<typeof bookKeyAssignmentModeSchema>;

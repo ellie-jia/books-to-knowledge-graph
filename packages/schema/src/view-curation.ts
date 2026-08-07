@@ -7,6 +7,7 @@ import {
 } from "./presentation.js";
 import { semanticKeySchema } from "./primitives.js";
 import { scopedEdgeRefSchema, scopedNodeRefSchema } from "./refs.js";
+import { viewGuideCurationSchema } from "./view-guide.js";
 
 /** 决定四：full-graph 由 Compiler 合成，作者写 kind: full-graph 一律编译失败。 */
 const canvasPresetFileSchema = canvasSemanticPresetObjectSchema.extend({
@@ -32,6 +33,7 @@ const bridgeSchema = z
     requiredForRelease: z.boolean(),
     coreEdgeKeys: z.array(scopedEdgeRefSchema).min(1),
     defaultContext: bridgeDefaultContextSchema,
+    guide: viewGuideCurationSchema,
   })
   .strict();
 

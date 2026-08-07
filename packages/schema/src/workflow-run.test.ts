@@ -25,7 +25,7 @@ const OTHER_SHA = `sha256:${"b".repeat(64)}`;
 const TIMESTAMP = "2026-08-05T00:00:00+08:00";
 
 const baseIdentity = {
-  schemaVersion: 1 as const,
+  schemaVersion: 2 as const,
   runId: RUN_ID,
   operation: "build" as const,
   revision: 0,
@@ -36,6 +36,8 @@ const baseIdentity = {
   targetRouteKey: ROUTE_KEY,
   candidateRoot: `.work/collections/${RUN_ID}/compiled`,
   changeSetHash: SHA,
+  curationScope: "source_changes" as const,
+  guideRecurationAuthoritySnapshotHash: null,
   inputSnapshot: {
     sourceInputs: ["data/books/negotiation"],
     files: [
@@ -525,7 +527,7 @@ describe("workflowRunSchema discriminated union", () => {
 
   it("rejects an unknown schema version", () => {
     expect(
-      workflowRunSchema.safeParse({ ...validReadyToPublish, schemaVersion: 2 }).success,
+      workflowRunSchema.safeParse({ ...validReadyToPublish, schemaVersion: 1 }).success,
     ).toBe(false);
   });
 

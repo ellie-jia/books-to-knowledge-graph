@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { canvasRuntimeGroupSchema, canvasRuntimePresetSchema } from "./canvas-runtime.js";
+import {
+  canvasRuntimeGroupSchema,
+  canvasRuntimePresetSchema,
+  knowledgePresentationSchema,
+} from "./canvas-runtime.js";
 
 const semanticGroup = {
   id: "views-alpha/alpha-diagnosis",
@@ -83,6 +87,7 @@ const runtimePreset = {
   fitPadding: 48,
   dimNonFocus: false,
   quickAccess: true,
+  guide: null,
 };
 
 describe("canvasRuntimePresetSchema", () => {
@@ -140,5 +145,24 @@ describe("canvasRuntimePresetSchema", () => {
         ],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("knowledgePresentationSchema", () => {
+  const presentation = {
+    schemaVersion: 2,
+    key: "knowledge-canvas",
+    type: "canvas",
+    routeKey: "views-alpha--f00002",
+    layoutFingerprint: "lay_abc123",
+    presets: [runtimePreset],
+  };
+
+  it("accepts the evidence-guide runtime contract as schema version 2", () => {
+    expect(knowledgePresentationSchema.parse(presentation)).toBeTruthy();
+  });
+
+  it("rejects legacy schema version 1 even when the rest of the object has the new shape", () => {
+    expect(knowledgePresentationSchema.safeParse({ ...presentation, schemaVersion: 1 }).success).toBe(false);
   });
 });

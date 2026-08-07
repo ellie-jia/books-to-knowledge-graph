@@ -5,6 +5,7 @@ import {
   scopedGroupRefSchema,
   scopedNodeRefSchema,
 } from "./refs.js";
+import { viewGuideCurationSchema } from "./view-guide.js";
 
 export const ungroupedPlacementSchema = z.enum([
   "context-periphery",
@@ -104,6 +105,7 @@ export const canvasSemanticPresetObjectSchema = z
     layout: canvasLayoutSchema,
     focusNodeKeys: z.array(scopedNodeRefSchema).default([]),
     highlightEdgeKeys: z.array(scopedEdgeRefSchema).default([]),
+    guide: viewGuideCurationSchema,
   })
   .strict();
 
@@ -221,6 +223,7 @@ export const methodChainObjectSchema = z
       .default([]),
     branches: z.array(branchSchema).default([]),
     phases: z.array(phaseSchema).default([]),
+    guide: viewGuideCurationSchema,
   })
   .strict();
 

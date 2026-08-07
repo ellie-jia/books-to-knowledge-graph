@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { viewCurationFileSchema } from "./view-curation.js";
 
+const guide = {
+  summary: "说明视图。",
+  conclusion: "得到结论。",
+  steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeKeys: ["views-alpha/node"], edgeKeys: [], sourceRefs: ["views-alpha/source"] }],
+  conditions: [{ text: "条件。", sourceRefs: ["views-alpha/source"] }],
+  limitations: [{ text: "限制。", sourceRefs: ["views-alpha/source"] }],
+};
+
 const preset = {
   type: "canvas-preset",
   key: "power-layers",
@@ -19,6 +27,7 @@ const preset = {
   },
   layout: "vertical-bands",
   highlightEdgeKeys: ["collection/power-vs-standards"],
+  guide,
 };
 
 const localBridges = {
@@ -38,6 +47,7 @@ const localBridges = {
         nodeKeys: ["views-alpha/detect-stall", "views-alpha/verify-authority", "views-beta/decision-chain"],
         edgeKeys: ["views-alpha/detect-before-verify"],
       },
+      guide,
     },
   ],
 };
@@ -56,6 +66,7 @@ const methodChain = {
   transitions: [
     { from: "views-alpha/detect-stall", to: "views-alpha/verify-authority", edgeKey: "views-alpha/detect-before-verify" },
   ],
+  guide,
 };
 
 const overview = {

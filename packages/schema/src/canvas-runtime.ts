@@ -2,6 +2,7 @@ import { z } from "zod";
 import { semanticKeySchema } from "./primitives.js";
 import { canvasPresetKindSchema, ungroupedPlacementSchema } from "./presentation.js";
 import { routeKeySchema } from "./runtime.js";
+import { viewGuideRuntimeSchema } from "./view-guide.js";
 
 export const canvasRuntimeGroupKindSchema = z.enum(["semantic", "book", "context", "convergence"]);
 
@@ -83,6 +84,7 @@ export const canvasRuntimePresetSchema = z
     quickAccess: z.boolean(),
     /** 仅 radial 布局（多视角）：合成中心节点的坐标，不是 KnowledgeNode，不进 positions。 */
     centerPosition: pointSchema.optional(),
+    guide: viewGuideRuntimeSchema.nullable(),
   })
   .strict()
   .superRefine((preset, ctx) => {
@@ -172,12 +174,18 @@ export const canvasRuntimePresetSchema = z
         });
       }
     });
+    if (preset.kind === "full-graph" && preset.guide !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "full-graph 必须没有 guide", path: ["guide"] });
+    }
+    if (preset.kind !== "full-graph" && preset.guide === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "作者视图必须有 guide", path: ["guide"] });
+    }
   });
 
 /** `dist/data/collections/<routeKey>/knowledge-canvas.json` 的完整形状。 */
 export const knowledgePresentationSchema = z
   .object({
-    schemaVersion: z.number().int().positive(),
+    schemaVersion: z.literal(2),
     key: z.literal("knowledge-canvas"),
     type: z.literal("canvas"),
     routeKey: routeKeySchema,

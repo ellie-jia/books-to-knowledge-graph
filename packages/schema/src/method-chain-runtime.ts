@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { methodChainRoleSchema } from "./presentation.js";
 import { semanticKeySchema } from "./primitives.js";
+import { viewGuideRuntimeSchema } from "./view-guide.js";
 
 const runtimeStepSchema = z
   .object({
@@ -46,7 +47,7 @@ const runtimePhaseSchema = z
 
 export const methodChainRuntimeSchema = z
   .object({
-    schemaVersion: z.number().int().positive(),
+    schemaVersion: z.literal(2),
     type: z.literal("method-chain"),
     key: semanticKeySchema,
     title: z.string().min(1),
@@ -57,6 +58,7 @@ export const methodChainRuntimeSchema = z
     transitions: z.array(runtimeTransitionSchema),
     branches: z.array(runtimeBranchSchema),
     phases: z.array(runtimePhaseSchema),
+    guide: viewGuideRuntimeSchema,
   })
   .strict();
 
