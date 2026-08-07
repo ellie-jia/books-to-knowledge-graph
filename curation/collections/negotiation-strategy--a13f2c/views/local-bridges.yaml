@@ -16,6 +16,36 @@ bridges:
         - harvard/audience-behind-the-table-item
       edgeKeys:
         - harvard/control-process-then-manage-audience
+    guide:
+      summary: 把“改变一个要素以重建动力”落实为优先重设谈判流程。
+      conclusion: 选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。
+      steps:
+        - key: understand-left
+          title: 先识别动力问题
+          explanation: 困境需要改变一个具体要素以重建动力。
+          why: 继续争论金额只会重复原有停滞。
+          how:
+            - 识别失去动力的时点
+            - 列出可改变的人员、场合、安排和流程
+          nodeKeys: [advantage/stalemate-rebuild-momentum-item]
+          edgeKeys: []
+          sourceRefs: [advantage/stalemate-rebuild-momentum]
+        - key: combine-right
+          title: 把动力重建落实为流程重设
+          explanation: 掌控流程把“改变要素”收敛为讨论起点和提案形成方式。
+          why: 流程调整杠杆大且不必先让出实质利益。
+          how:
+            - 重设讨论起点
+            - 明确由谁起草首案及如何推进议题
+          nodeKeys: [advantage/stalemate-rebuild-momentum-item, harvard/control-the-process-item]
+          edgeKeys: [collection/stalemate-momentum-and-process-control]
+          sourceRefs: [advantage/stalemate-rebuild-momentum, harvard/control-the-process]
+      conditions:
+        - text: 双方仍愿继续，但当前流程无法产生新进展。
+          sourceRefs: [advantage/stalemate-rebuild-momentum]
+      limitations:
+        - text: 本视图只处理双方仍愿继续但失去动力的困境，不覆盖其他停滞层级。
+          sourceRefs: [advantage/stalemate-rebuild-momentum]
   - key: set-aside-audience-bridge
     title: 从积累动力到照顾幕后听众
     reason: 把谈判节奏调整与协议观感重构组合起来。
@@ -31,6 +61,36 @@ bridges:
         - harvard/audience-behind-the-table-item
       edgeKeys:
         - harvard/control-process-then-manage-audience
+    guide:
+      summary: 先通过搁置争议积累进展，再重构协议表述以照顾双方幕后听众。
+      conclusion: 先积累实质动力，再让双方都能向各自听众解释结果，可以同时降低节奏和观感上的阻力。
+      steps:
+        - key: understand-left
+          title: 先积累外围进展
+          explanation: 搁置争议先用外围小问题积累谈判动力。
+          why: 直接强攻最大分歧容易让双方继续固守立场。
+          how:
+            - 标记暂时无法解决的议题
+            - 先完成可以交换或确认的小事项
+          nodeKeys: [advantage/deadlock-set-aside-item]
+          edgeKeys: []
+          sourceRefs: [advantage/deadlock-set-aside]
+        - key: combine-right
+          title: 让结果能对幕后听众交代
+          explanation: 幕后听众视角帮助双方把已取得的进展表述为可接受结果。
+          why: 协议观感会决定谈判者是否敢于改变公开立场。
+          how:
+            - 列出双方需要交代的听众
+            - 用不改变实质的表述呈现各自所得
+          nodeKeys: [advantage/deadlock-set-aside-item, harvard/audience-behind-the-table-item]
+          edgeKeys: [collection/set-aside-and-audience-framing]
+          sourceRefs: [advantage/deadlock-set-aside, harvard/audience-behind-the-table]
+      conditions:
+        - text: 存在可先处理的外围事项，且双方需要向幕后听众交代。
+          sourceRefs: [advantage/deadlock-set-aside, harvard/audience-behind-the-table]
+      limitations:
+        - text: 搁置不能替代最终处理核心分歧。
+          sourceRefs: [advantage/deadlock-set-aside]
   - key: information-icap-bridge
     title: 从情报意识到 ICAP 分析
     reason: 把主动搜集信息的原则落实为利益、约束、备选方案和角度四项分析。
@@ -44,6 +104,36 @@ bridges:
         - advantage/information-gathering-item
         - harvard/icap-analysis-item
       edgeKeys: []
+    guide:
+      summary: 把主动搜集情报的原则转成利益、约束、备选方案和角度四项分析。
+      conclusion: 情报意识只有进入 ICAP 的持续更新，才会成为可执行的判断框架。
+      steps:
+        - key: understand-left
+          title: 先主动搜集情报
+          explanation: 情报搜集从承认未知和主动提问开始。
+          why: 不提问就无法区分猜测与事实。
+          how:
+            - 列出当前未知
+            - 通过问题和外部准备收集对方信息
+          nodeKeys: [advantage/information-gathering-item]
+          edgeKeys: []
+          sourceRefs: [advantage/information-gathering]
+        - key: combine-right
+          title: 用 ICAP 结构化信息
+          explanation: ICAP 将信息分别放入利益、约束、备选方案和角度。
+          why: 结构化分类让信息能直接支持方案和让步判断。
+          how:
+            - 把每条信息归入 ICAP
+            - 持续标记证据、假设和待验证项
+          nodeKeys: [advantage/information-gathering-item, harvard/icap-analysis-item]
+          edgeKeys: [collection/information-gathering-to-icap]
+          sourceRefs: [advantage/information-gathering, harvard/icap-analysis]
+      conditions:
+        - text: 谈判者可以持续提问并修正对利益、约束、备选方案和角度的判断。
+          sourceRefs: [advantage/information-gathering, harvard/icap-analysis]
+      limitations:
+        - text: 分类结果是待验证模型，不是对方真实动机的确定事实。
+          sourceRefs: [harvard/icap-analysis]
   - key: impasse-empathy-bridge
     title: 第三方介入与同理心反例
     reason: 对照死胡同必须引入第三方的断言与没有第三方也能化解极端危机的案例。
@@ -57,3 +147,33 @@ bridges:
         - advantage/impasse-third-party-item
         - harvard/empathy-cuban-missile-crisis-item
       edgeKeys: []
+    guide:
+      summary: 对照第三方介入与主动理解对方动机两条破局路径。
+      conclusion: 第三方介入是一种升级路线；准确理解对方有时能在升级前发现新的选择。
+      steps:
+        - key: understand-left
+          title: 先确认是否进入死胡同
+          explanation: 真正的死胡同可能需要中立第三方调解或仲裁。
+          why: 双方接近放弃时，原有互动方式可能无法自行恢复。
+          how:
+            - 确认双方是否已接近放弃
+            - 区分需要建议的调解和需要裁决的仲裁
+          nodeKeys: [advantage/impasse-third-party-item]
+          edgeKeys: []
+          sourceRefs: [advantage/impasse-third-party]
+        - key: combine-right
+          title: 在升级前检验同理心选项
+          explanation: 同理心先检验是否能从对方动机中发现未被看见的选项。
+          why: 理解不等于认同，却可能避免不必要的升级。
+          how:
+            - 从对方利益和约束重述其行为
+            - 在引入第三方前检验由此产生的新选项
+          nodeKeys: [advantage/impasse-third-party-item, harvard/empathy-cuban-missile-crisis-item]
+          edgeKeys: [collection/impasse-third-party-vs-empathy]
+          sourceRefs: [advantage/impasse-third-party, harvard/empathy-cuban-missile-crisis]
+      conditions:
+        - text: 在升级前仍有机会重新理解对方利益和约束。
+          sourceRefs: [harvard/empathy-cuban-missile-crisis]
+      limitations:
+        - text: 同理心理解不能保证解除真正的死胡同。
+          sourceRefs: [advantage/impasse-third-party]

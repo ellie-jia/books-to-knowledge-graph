@@ -18,3 +18,43 @@ transitions:
   - from: harvard/control-the-process-item
     to: harvard/audience-behind-the-table-item
     edgeKey: harvard/control-process-then-manage-audience
+guide:
+  summary: 按动力诊断、流程重设、幕后听众三个连续环节推进停滞谈判。
+  conclusion: 先确认动力问题，再掌控流程变量，最后让结果能被双方的幕后听众接受。
+  steps:
+    - key: diagnose-momentum
+      title: 诊断动力问题
+      explanation: 把反复重申却没有进展识别为动力问题。
+      why: 只有先确认不是单一议题僵局或真正死胡同，才适合调整推进方式。
+      how:
+        - 识别反复出现的立场
+        - 确认双方仍愿继续谈判
+      nodeKeys: [advantage/stalemate-rebuild-momentum-item]
+      edgeKeys: []
+      sourceRefs: [advantage/stalemate-rebuild-momentum]
+    - key: redesign-process
+      title: 重设谈判流程
+      explanation: 把重建动力落实为改变讨论起点和提案形成流程。
+      why: 流程是可调整而又不必先牺牲实质利益的高杠杆变量。
+      how:
+        - 选择新的讨论起点
+        - 明确首案起草和议题推进方式
+      nodeKeys: [harvard/control-the-process-item]
+      edgeKeys: [collection/stalemate-momentum-and-process-control]
+      sourceRefs: [advantage/stalemate-rebuild-momentum, harvard/control-the-process]
+    - key: make-result-defensible
+      title: 让结果可被对内说明
+      explanation: 在流程产生方案后，检查双方如何向幕后听众解释结果。
+      why: 无法对内交代的方案即使实质合理，也可能被拒绝。
+      how:
+        - 列出双方幕后听众
+        - 调整表述使双方都能说明所得
+      nodeKeys: [harvard/audience-behind-the-table-item]
+      edgeKeys: [harvard/control-process-then-manage-audience]
+      sourceRefs: [harvard/audience-behind-the-table, harvard/process-before-substance]
+  conditions:
+    - text: 当前停滞主要来自动力和流程，且结果需要双方对内说明。
+      sourceRefs: [advantage/stalemate-rebuild-momentum, harvard/audience-behind-the-table]
+  limitations:
+    - text: 这条路径适用于双方仍愿继续但失去动力的困境，不代表所有停滞都能由流程调整解决。
+      sourceRefs: [advantage/stalemate-rebuild-momentum]

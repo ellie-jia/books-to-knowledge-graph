@@ -43,3 +43,67 @@ focusNodeKeys:
   - harvard/icap-analysis-item
 highlightEdgeKeys:
   - collection/information-gathering-to-icap
+guide:
+  summary: 谈判力量同时来自个人所处的位置与情境、对流程和架构的控制，以及对他人信息模型的理解。
+  conclusion: 力量不是单一资源，而是塑造位置、流程和对方信息模型的综合能力。
+  steps:
+    - key: position-and-context
+      title: 识别位置与情境力量
+      explanation: 头衔、流程位置和信息掌握会改变对方对你影响力的判断。
+      why: 先识别力量来源，才能区分稳定权力与暂时的情境优势。
+      how:
+        - 列出双方的正式身份和流程位置
+        - 检查哪些信息被共享、保留或用来施压
+      nodeKeys:
+        - advantage/legitimate-power-item
+        - advantage/situational-power-item
+        - advantage/information-power-item
+      edgeKeys: []
+      sourceRefs:
+        - advantage/legitimate-power
+        - advantage/situational-power
+        - advantage/information-power
+    - key: frame-and-control-process
+      title: 塑造架构与流程
+      explanation: 架构决定选项如何被评价，流程决定从什么问题和提案开始讨论。
+      why: 不改变实质利益，也可能通过重构表述和流程改变可接受结果的范围。
+      how:
+        - 检查当前表述偏向了谁的评价标准
+        - 尽早争取讨论起点、提案起草和先谈流程的权利
+      nodeKeys:
+        - harvard/reframe-not-concede-item
+        - harvard/control-the-process-item
+        - harvard/process-before-substance-item
+      edgeKeys: []
+      sourceRefs:
+        - harvard/reframe-not-concede
+        - harvard/control-the-process
+        - harvard/process-before-substance
+    - key: understand-and-structure-information
+      title: 把信息转成对方模型
+      explanation: 主动提问提供原料，同理心理解动机，ICAP 把信息整理为利益、约束、备选方案和角度。
+      why: 零散信息只有形成可更新的对方模型，才能支持选择和交换判断。
+      how:
+        - 主动承认未知并持续提问
+        - 用 ICAP 分类信息并随谈判进展更新
+      nodeKeys:
+        - advantage/information-gathering-item
+        - harvard/empathy-cuban-missile-crisis-item
+        - harvard/icap-analysis-item
+      edgeKeys:
+        - collection/information-gathering-to-icap
+      sourceRefs:
+        - advantage/information-gathering
+        - harvard/empathy-cuban-missile-crisis
+        - harvard/icap-analysis
+  conditions:
+    - text: 使用前先区分正式权力、情境权力和暂时的信息优势。
+      sourceRefs:
+        - advantage/legitimate-power
+        - advantage/situational-power
+        - advantage/information-power
+  limitations:
+    - text: ICAP 是持续更新的判断框架，不保证信息完整或对方愿意披露。
+      sourceRefs:
+        - advantage/information-gathering
+        - harvard/icap-analysis
