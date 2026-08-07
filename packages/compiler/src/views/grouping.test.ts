@@ -33,6 +33,7 @@ function makeRefIndex(options: {
   return {
     nodeIdByRef: new Map(Object.entries(options.nodeIdByRef)),
     edgeIdByRef: new Map(),
+    sourceKeyByRef: new Map(),
     groupByRef: new Map(Object.entries(options.groupByRef ?? {})),
     knownScopes: new Set(options.knownScopes),
   };

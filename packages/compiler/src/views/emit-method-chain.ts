@@ -2,6 +2,7 @@ import type { KnowledgeEdge, MethodChain, MethodChainRuntime } from "@bkg/schema
 import type { CompileInput } from "../compile-input.js";
 import type { DistData } from "../emit-dist-data.js";
 import { buildRefIndex, resolveEdgeRef, resolveNodeRef } from "./resolve-refs.js";
+import { assertMethodChainGuideCoverage, buildViewGuide } from "./emit-view-guide.js";
 
 function assertUnique(values: readonly string[], label: string): void {
   if (new Set(values).size !== values.length) throw new Error(`${label} 存在重复值`);
@@ -51,6 +52,7 @@ function buildOneMethodChain(
   if (chain.transitions.length !== Math.max(0, chain.steps.length - 1)) {
     throw new Error(`方法链 ${chain.key} 的主链 transition 必须与相邻步骤一一对应`);
   }
+  assertMethodChainGuideCoverage(chain, chain.guide);
 
   const transitions = chain.transitions.map((transition, index) => {
     const expectedFrom = chain.steps[index]!.nodeKey;
@@ -117,7 +119,7 @@ function buildOneMethodChain(
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: "method-chain",
     key: chain.key,
     title: chain.title,
@@ -128,6 +130,10 @@ function buildOneMethodChain(
     transitions,
     branches,
     phases,
+    guide: buildViewGuide(chain.guide, refs, {
+      nodesById: new Map(data.nodes.map((node) => [node.id, node])),
+      edgesById: new Map(data.edges.map((edge) => [edge.id, edge])),
+    }),
   };
 }
 

@@ -29,6 +29,7 @@ export type AuthoredBridgePreset = Readonly<{
   requiredForRelease: boolean;
   coreEdgeKeys: BridgeEntry["coreEdgeKeys"];
   defaultContext: BridgeEntry["defaultContext"];
+  guide: BridgeEntry["guide"];
 }>;
 
 /** `local-bridges` 文件在这里被拆平：每个 bridge 独立成一个预设条目，与直写的 canvas-preset 共用同一个 key 命名空间。 */
@@ -53,6 +54,7 @@ function bridgeToPreset(bridge: BridgeEntry): AuthoredBridgePreset {
     requiredForRelease: bridge.requiredForRelease,
     coreEdgeKeys: bridge.coreEdgeKeys,
     defaultContext: bridge.defaultContext,
+    guide: bridge.guide,
   };
 }
 

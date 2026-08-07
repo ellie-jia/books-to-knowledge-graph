@@ -20,7 +20,12 @@ function refsIntersect(refs: readonly string[], removed: ReadonlySet<string>): b
 }
 
 function presetNodeRefs(preset: ViewPreset, input: CompileInput): string[] {
-  if (preset.authoring === "local-bridge") return [...preset.defaultContext.nodeKeys];
+  if (preset.authoring === "local-bridge") {
+    return [
+      ...preset.defaultContext.nodeKeys,
+      ...preset.guide.steps.flatMap((step) => step.nodeKeys),
+    ];
+  }
 
   const refs = [...preset.focusNodeKeys];
   if (preset.grouping.type === "custom") {
@@ -37,14 +42,27 @@ function presetNodeRefs(preset: ViewPreset, input: CompileInput): string[] {
     );
     refs.push(...preset.grouping.groupRefs.flatMap((groupRef) => themes.get(groupRef) ?? []));
   }
+  refs.push(...preset.guide.steps.flatMap((step) => step.nodeKeys));
   return refs;
 }
 
 function presetEdgeRefs(preset: ViewPreset): string[] {
   if (preset.authoring === "local-bridge") {
-    return [...preset.coreEdgeKeys, ...preset.defaultContext.edgeKeys];
+    return [
+      ...preset.coreEdgeKeys,
+      ...preset.defaultContext.edgeKeys,
+      ...preset.guide.steps.flatMap((step) => step.edgeKeys),
+    ];
   }
-  return [...preset.highlightEdgeKeys];
+  return [...preset.highlightEdgeKeys, ...preset.guide.steps.flatMap((step) => step.edgeKeys)];
+}
+
+function presetSourceRefs(preset: ViewPreset): string[] {
+  return [
+    ...preset.guide.steps.flatMap((step) => step.sourceRefs),
+    ...preset.guide.conditions.flatMap((statement) => statement.sourceRefs),
+    ...preset.guide.limitations.flatMap((statement) => statement.sourceRefs),
+  ];
 }
 
 function methodNodeRefs(chain: CompileInput["views"]["methodChains"][number]): string[] {
@@ -54,6 +72,7 @@ function methodNodeRefs(chain: CompileInput["views"]["methodChains"][number]): s
     ...chain.transitions.flatMap((transition) => [transition.from, transition.to]),
     ...chain.branches.flatMap((branch) => [branch.fromNodeKey, ...branch.nodeKeys]),
     ...chain.phases.flatMap((phase) => phase.nodeKeys),
+    ...chain.guide.steps.flatMap((step) => step.nodeKeys),
   ];
 }
 
@@ -61,6 +80,15 @@ function methodEdgeRefs(chain: CompileInput["views"]["methodChains"][number]): s
   return [
     ...chain.transitions.map((transition) => transition.edgeKey),
     ...chain.branches.flatMap((branch) => branch.edgeKeys),
+    ...chain.guide.steps.flatMap((step) => step.edgeKeys),
+  ];
+}
+
+function methodSourceRefs(chain: CompileInput["views"]["methodChains"][number]): string[] {
+  return [
+    ...chain.guide.steps.flatMap((step) => step.sourceRefs),
+    ...chain.guide.conditions.flatMap((statement) => statement.sourceRefs),
+    ...chain.guide.limitations.flatMap((statement) => statement.sourceRefs),
   ];
 }
 
@@ -149,7 +177,8 @@ export function buildIsolationPlan(input: CompileInput): IsolationPlan {
   for (const preset of input.views.presets) {
     if (
       refsIntersect(presetNodeRefs(preset, input), nodeRefs) ||
-      refsIntersect(presetEdgeRefs(preset), edgeRefs)
+      refsIntersect(presetEdgeRefs(preset), edgeRefs) ||
+      refsIntersect(presetSourceRefs(preset), sourceRefs)
     ) {
       invalidCanvasKeys.add(preset.key);
       addReason(
@@ -163,7 +192,8 @@ export function buildIsolationPlan(input: CompileInput): IsolationPlan {
   for (const chain of input.views.methodChains) {
     if (
       refsIntersect(methodNodeRefs(chain), nodeRefs) ||
-      refsIntersect(methodEdgeRefs(chain), edgeRefs)
+      refsIntersect(methodEdgeRefs(chain), edgeRefs) ||
+      refsIntersect(methodSourceRefs(chain), sourceRefs)
     ) {
       invalidMethodChainKeys.add(chain.key);
       addReason(

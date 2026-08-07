@@ -17,3 +17,29 @@ bridges:
         - views-beta/decision-chain
       edgeKeys:
         - views-alpha/detect-before-verify
+    guide:
+      summary: 说明权限核验如何连接到决策链。
+      conclusion: 先核验权限，再把结果交给决策链。
+      steps:
+        - key: connect
+          title: 连接核验与决策
+          explanation: 将两个局部节点放入同一推进路径。
+          why: 明确连接可以减少跨书跳跃。
+          how:
+            - 核验起点和终点
+          nodeKeys:
+            - views-alpha/verify-authority
+            - views-beta/decision-chain
+          edgeKeys:
+            - collection/authority-to-decision-chain
+          sourceRefs:
+            - views-alpha/verify-authority-evidence
+            - views-beta/decision-chain-evidence
+      conditions:
+        - text: 两端节点都必须存在。
+          sourceRefs:
+            - views-alpha/verify-authority-evidence
+      limitations:
+        - text: 桥梁不改变两端节点的原始含义。
+          sourceRefs:
+            - views-beta/decision-chain-evidence

@@ -19,3 +19,21 @@ grouping:
       nodeKeys: [publication-beta/beta-observe]
 layout: vertical-bands
 highlightEdgeKeys: [collection/alpha-to-beta]
+guide:
+  summary: 说明可选发布视图的观察入口。
+  conclusion: 先观察两端，再判断是否保留视图。
+  steps:
+    - key: observe
+      title: 观察两端
+      explanation: 查看可选视图中的起点节点。
+      why: 观察有助于判断视图是否仍有价值。
+      how: [检查起点节点]
+      nodeKeys: [publication-alpha/alpha-observe]
+      edgeKeys: []
+      sourceRefs: [publication-alpha/alpha-one]
+  conditions:
+    - text: 起点节点必须存在。
+      sourceRefs: [publication-alpha/alpha-one]
+  limitations:
+    - text: 可选视图可能因依赖隔离而被移除。
+      sourceRefs: [publication-alpha/alpha-one]

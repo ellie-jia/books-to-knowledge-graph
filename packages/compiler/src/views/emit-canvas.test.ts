@@ -12,6 +12,22 @@ import { localSourceFingerprintsFor } from "../local-source-fingerprints.test-su
 import { buildCanvas } from "./emit-canvas.js";
 
 const ROOT = "fixtures/ui/views";
+const guide = {
+  summary: "说明问题。",
+  conclusion: "按步骤理解。",
+  steps: [{
+    key: "step",
+    title: "步骤",
+    explanation: "解释。",
+    why: "原因。",
+    how: ["执行"],
+    nodeKeys: ["views-alpha/verify-authority"],
+    edgeKeys: [],
+    sourceRefs: ["views-alpha/verify-authority-evidence"],
+  }],
+  conditions: [{ text: "条件。", sourceRefs: ["views-alpha/verify-authority-evidence"] }],
+  limitations: [{ text: "限制。", sourceRefs: ["views-alpha/verify-authority-evidence"] }],
+};
 
 async function setup() {
   const input = fixtureToCompileInput(await loadFixture(ROOT));
@@ -147,6 +163,7 @@ describe("buildCanvas", () => {
               "collection/combined-authority-playbook",
             ],
             highlightEdgeKeys: [],
+            guide,
           },
         ],
       },

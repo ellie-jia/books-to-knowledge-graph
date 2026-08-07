@@ -23,7 +23,7 @@ import { assertNoIdCollisions, buildNodeIdIndex, deriveEdgeId, deriveNodeId } fr
 import type { LoadedBook } from "./load-fixture.js";
 import { buildSynthesisNodes } from "./synthesis-nodes.js";
 
-export const COMPILER_PUBLICATION_VERSION = "1.2.0";
+export const COMPILER_PUBLICATION_VERSION = "1.3.0";
 
 export type DistData = {
   readonly collection: Collection;

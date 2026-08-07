@@ -12,6 +12,7 @@ export type GroupRefTarget = { readonly bookKey: string; readonly theme: BookMap
 export type RefIndex = {
   readonly nodeIdByRef: ReadonlyMap<string, string>;
   readonly edgeIdByRef: ReadonlyMap<string, string>;
+  readonly sourceKeyByRef: ReadonlyMap<string, string>;
   readonly groupByRef: ReadonlyMap<string, GroupRefTarget>;
   readonly knownScopes: ReadonlySet<string>;
 };
@@ -28,8 +29,12 @@ export function buildRefIndex(input: CompileInput): RefIndex {
   }
 
   const edgeIdByRef = new Map<string, string>();
+  const sourceKeyByRef = new Map<string, string>();
   for (const book of input.books) {
     const bookKey = book.manifest.bookKey;
+    for (const label of Object.keys(book.bookMap.sources)) {
+      sourceKeyByRef.set(`${bookKey}/${label}`, `${bookKey}/${label}`);
+    }
     for (const relation of book.bookMap.relations) {
       edgeIdByRef.set(`${bookKey}/${relation.key}`, deriveEdgeId(bookKey, relation.key));
     }
@@ -56,7 +61,7 @@ export function buildRefIndex(input: CompileInput): RefIndex {
     ...input.books.map((book) => book.manifest.bookKey),
   ]);
 
-  return { nodeIdByRef, edgeIdByRef, groupByRef, knownScopes };
+  return { nodeIdByRef, edgeIdByRef, sourceKeyByRef, groupByRef, knownScopes };
 }
 
 function assertKnownScope(index: RefIndex, ref: string, context: string): void {
@@ -115,6 +120,18 @@ export function resolveEdgeRefs(
   context: string,
 ): string[] {
   return refs.map((ref) => resolveEdgeRef(index, ref, context));
+}
+
+export function resolveSourceRef(index: RefIndex, ref: string, context: string): string {
+  const sourceKey = index.sourceKeyByRef.get(ref);
+  if (sourceKey) return sourceKey;
+  assertKnownScope(index, ref, context);
+  if (index.nodeIdByRef.has(ref)) throw new Error(`${context} 引用的 ${ref} 不是 SourceSpan`);
+  if (index.edgeIdByRef.has(ref)) throw new Error(`${context} 引用的 ${ref} 不是 SourceSpan`);
+  if (parseScopedRef(ref).scope === RESERVED_COLLECTION_SCOPE) {
+    throw new Error(`${context} 引用的 ${ref} 不是 SourceSpan`);
+  }
+  throw new Error(`${context} 引用的来源不存在：${ref}`);
 }
 
 export function resolveGroupRefs(

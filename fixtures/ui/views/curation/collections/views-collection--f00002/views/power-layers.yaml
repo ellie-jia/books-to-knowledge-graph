@@ -22,3 +22,27 @@ grouping:
 layout: vertical-bands
 highlightEdgeKeys:
   - collection/power-vs-standards
+guide:
+  summary: 解释两种力量来源如何共同影响判断。
+  conclusion: 先区分感知与标准，再组合两者进行判断。
+  steps:
+    - key: compare-layers
+      title: 对照两种力量
+      explanation: 分别观察心理感知和客观标准。
+      why: 对照可以避免把单一信号当成完整结论。
+      how:
+        - 检查对方如何感知力量
+        - 对照可验证的客观标准
+      nodeKeys:
+        - views-alpha/perceived-power
+      edgeKeys: []
+      sourceRefs:
+        - views-alpha/perceived-power-evidence
+  conditions:
+    - text: 两种力量都必须有可核验材料。
+      sourceRefs:
+        - views-alpha/perceived-power-evidence
+  limitations:
+    - text: 该视图不替代完整的谈判判断。
+      sourceRefs:
+        - views-alpha/perceived-power-evidence

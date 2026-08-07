@@ -39,3 +39,50 @@ phases:
     title: 进入决策链
     nodeKeys:
       - views-beta/decision-chain
+guide:
+  summary: 按诊断、核验和决策顺序理解这条方法链。
+  conclusion: 先核验问题，再进入有依据的决策。
+  steps:
+    - key: diagnose
+      title: 识别停滞
+      explanation: 从表面停滞开始检查问题。
+      why: 先识别问题才能选择后续方法。
+      how:
+        - 观察当前停滞表现
+      nodeKeys:
+        - views-alpha/detect-stall
+      edgeKeys: []
+      sourceRefs:
+        - views-alpha/detect-stall-evidence
+    - key: verify
+      title: 核验权限
+      explanation: 检查进入决策链所需的权限。
+      why: 权限核验能减少无效推进。
+      how:
+        - 核对当前权限
+      nodeKeys:
+        - views-alpha/verify-authority
+      edgeKeys:
+        - views-alpha/detect-before-verify
+      sourceRefs:
+        - views-alpha/verify-authority-evidence
+    - key: decide
+      title: 进入决策
+      explanation: 将核验结果用于下一步决策。
+      why: 决策需要建立在前面的核验之上。
+      how:
+        - 选择下一项决策
+      nodeKeys:
+        - views-beta/decision-chain
+      edgeKeys:
+        - collection/authority-to-decision-chain
+      sourceRefs:
+        - views-beta/decision-chain-evidence
+  conditions:
+    - text: 当前问题必须能够进入这条主链。
+      sourceRefs:
+        - views-alpha/detect-stall-evidence
+  limitations:
+    - text: 分支节点不属于这条主链的导读。
+      sourceRefs:
+        - views-beta/decision-chain-evidence

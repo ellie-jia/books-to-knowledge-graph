@@ -19,3 +19,22 @@ grouping:
       nodeKeys: [publication-beta/beta-decide]
 layout: vertical-bands
 highlightEdgeKeys: [collection/alpha-to-beta]
+guide:
+  summary: 解释发布路径中的两个决策节点。
+  conclusion: 先观察，再作出跨书决策。
+  steps:
+    - key: decide
+      title: 完成发布决策
+      explanation: 对照两个书籍节点的决策作用。
+      why: 明确顺序可以稳定发布判断。
+      how:
+        - 先检查 Alpha 决策
+      nodeKeys: [publication-alpha/alpha-decide]
+      edgeKeys: []
+      sourceRefs: [publication-alpha/alpha-two]
+  conditions:
+    - text: 发布节点必须已确认。
+      sourceRefs: [publication-alpha/alpha-two]
+  limitations:
+    - text: 该测试视图不代表完整发布流程。
+      sourceRefs: [publication-alpha/alpha-two]

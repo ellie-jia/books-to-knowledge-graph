@@ -12,6 +12,7 @@ import { normalizeGrouping, type NormalizableGrouping } from "./grouping.js";
 import { computeLayoutFingerprint, layoutPreset } from "./layout.js";
 import { FIT_PADDING } from "./layout-config.js";
 import { buildRefIndex, resolveEdgeRefs, resolveNodeRefs } from "./resolve-refs.js";
+import { buildViewGuide } from "./emit-view-guide.js";
 import type { ViewPreset } from "./load-views.js";
 
 type PreparedPreset = NormalizableGrouping & {
@@ -23,6 +24,7 @@ type PreparedPreset = NormalizableGrouping & {
   readonly layout: CanvasLayout;
   readonly focusNodeKeys: readonly string[];
   readonly highlightEdgeKeys: readonly string[];
+  readonly guide: import("@bkg/schema").ViewGuideCuration | null;
 };
 
 function fullGraphPreset(input: CompileInput): PreparedPreset {
@@ -42,6 +44,7 @@ function fullGraphPreset(input: CompileInput): PreparedPreset {
     layout: "containers",
     focusNodeKeys: [],
     highlightEdgeKeys: [],
+    guide: null,
   };
 }
 
@@ -66,6 +69,7 @@ function prepareAuthoredPreset(input: CompileInput, preset: ViewPreset): Prepare
       layout: preset.layout,
       focusNodeKeys: preset.focusNodeKeys,
       highlightEdgeKeys: preset.highlightEdgeKeys,
+      guide: preset.guide,
     };
   }
 
@@ -80,6 +84,7 @@ function prepareAuthoredPreset(input: CompileInput, preset: ViewPreset): Prepare
     layout: "containers",
     focusNodeKeys: preset.defaultContext.nodeKeys,
     highlightEdgeKeys: preset.coreEdgeKeys,
+    guide: preset.guide,
   };
 }
 
@@ -236,11 +241,15 @@ export async function buildCanvas(
       dimNonFocus: focusNodeIds.length > 0,
       quickAccess: index < 5,
       ...(laidOut.centerPosition ? { centerPosition: laidOut.centerPosition } : {}),
+      guide: preset.guide === null ? null : buildViewGuide(preset.guide, refIndex, {
+        nodesById: new Map(data.nodes.map((node) => [node.id, node])),
+        edgesById: new Map(data.edges.map((edge) => [edge.id, edge])),
+      }),
     });
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key: "knowledge-canvas",
     type: "canvas",
     routeKey: input.routeKey,

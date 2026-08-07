@@ -116,6 +116,9 @@ const STRUCTURE = {
   conditions: "Conditions and Limits",
   workedScenario: "Worked Scenario",
   sourceReferences: "Source References",
+  summary: "Summary",
+  conclusion: "Conclusion",
+  reasoningSteps: "Reasoning Steps",
   relatedModules: "Related Modules",
   primaryFocus: "Primary Focus",
   frameworks: "Core Frameworks and Methods",
@@ -283,6 +286,28 @@ function sourceReferenceBlock(context: BuildContext, sourceKeys: readonly string
     .join("\n");
 }
 
+function guideBlocks(context: BuildContext, guide: NonNullable<CanvasRuntimePreset["guide"]>): string[] {
+  const steps = guide.steps.map((step) => [
+    `- **${escapeMarkdownText(step.title)}**: ${escapeMarkdownText(step.explanation)}`,
+    `  - ${escapeMarkdownText(step.why)}`,
+    ...step.how.map((action) => `  - ${escapeMarkdownText(action)}`),
+  ].join("\n")).join("\n");
+  const statements = (items: typeof guide.conditions) =>
+    items.map((item) => bullet(escapeMarkdownText(item.text))).join("\n");
+  return [
+    markdownHeading(2, STRUCTURE.summary),
+    escapeMarkdownText(guide.summary),
+    markdownHeading(2, STRUCTURE.conclusion),
+    escapeMarkdownText(guide.conclusion),
+    markdownHeading(2, STRUCTURE.reasoningSteps),
+    steps,
+    markdownHeading(2, STRUCTURE.conditions),
+    statements(guide.conditions),
+    markdownHeading(2, STRUCTURE.limitationsLabel),
+    statements(guide.limitations),
+  ];
+}
+
 function relatedModules(context: BuildContext, currentKey: string): string {
   const keys = context.viewIndex.entries
     .map((entry) => entry.presetKey ?? entry.viewKey)
@@ -317,11 +342,15 @@ function canvasModule(context: BuildContext, preset: CanvasRuntimePreset): Outpu
   const sourceKeys = [
     ...nodes.flatMap((node) => node.sourceKeys),
     ...edges.flatMap((edge) => edge.evidenceSourceKeys),
+    ...(preset.guide?.steps.flatMap((step) => step.sourceKeys) ?? []),
+    ...(preset.guide?.conditions.flatMap((item) => item.sourceKeys) ?? []),
+    ...(preset.guide?.limitations.flatMap((item) => item.sourceKeys) ?? []),
   ];
   return {
     path: `modules/${preset.key}.md`,
     contents: renderMarkdown([
       markdownHeading(1, preset.title),
+      ... (preset.guide ? guideBlocks(context, preset.guide) : []),
       markdownHeading(2, STRUCTURE.whenToUse),
       escapeMarkdownText(preset.reason),
       markdownHeading(2, STRUCTURE.sourcePerspectives),
@@ -357,6 +386,7 @@ function methodChainModule(context: BuildContext, chain: MethodChainRuntime): Ou
     path: `modules/${chain.key}.md`,
     contents: renderMarkdown([
       markdownHeading(1, chain.title),
+      ...guideBlocks(context, chain.guide),
       markdownHeading(2, STRUCTURE.whenToUse),
       escapeMarkdownText(chain.goal),
       markdownHeading(2, STRUCTURE.sourcePerspectives),
@@ -377,6 +407,9 @@ function methodChainModule(context: BuildContext, chain: MethodChainRuntime): Ou
       sourceReferenceBlock(context, [
         ...nodes.flatMap((node) => node.sourceKeys),
         ...edges.flatMap((edge) => edge.evidenceSourceKeys),
+        ...chain.guide.steps.flatMap((step) => step.sourceKeys),
+        ...chain.guide.conditions.flatMap((item) => item.sourceKeys),
+        ...chain.guide.limitations.flatMap((item) => item.sourceKeys),
       ]),
       markdownHeading(2, STRUCTURE.relatedModules),
       relatedModules(context, chain.key),

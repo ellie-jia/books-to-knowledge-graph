@@ -18,3 +18,37 @@ transitions:
   - from: publication-alpha/alpha-decide
     to: publication-beta/beta-decide
     edgeKey: collection/alpha-to-beta
+guide:
+  summary: 按观察、决定和跨书转移理解发布方法链。
+  conclusion: 观察结果后作出决定，再进入下一本书的决策。
+  steps:
+    - key: observe
+      title: 先观察
+      explanation: 从观察节点开始建立判断。
+      why: 观察是后续决定的基础。
+      how: [读取观察结果]
+      nodeKeys: [publication-alpha/alpha-observe]
+      edgeKeys: []
+      sourceRefs: [publication-alpha/alpha-one]
+    - key: decide
+      title: 作出决定
+      explanation: 将观察结果转成决定。
+      why: 决定使方法链继续前进。
+      how: [执行 Alpha 决定]
+      nodeKeys: [publication-alpha/alpha-decide]
+      edgeKeys: [publication-alpha/observe-to-decide]
+      sourceRefs: [publication-alpha/alpha-two]
+    - key: transfer
+      title: 跨书转移
+      explanation: 把决定交给下一本书的节点。
+      why: 跨书转移形成完整发布路径。
+      how: [进入 Beta 决定]
+      nodeKeys: [publication-beta/beta-decide]
+      edgeKeys: [collection/alpha-to-beta]
+      sourceRefs: [publication-beta/beta-two]
+  conditions:
+    - text: 观察结果必须能够支持决定。
+      sourceRefs: [publication-alpha/alpha-one]
+  limitations:
+    - text: 该方法链只覆盖测试发布路径。
+      sourceRefs: [publication-beta/beta-two]

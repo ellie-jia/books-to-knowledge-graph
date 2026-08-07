@@ -25,6 +25,27 @@ function viewsDir(root: string): string {
   return join(root, "curation/collections", ROUTE, "views");
 }
 
+const SINGLE_NODE_GUIDE_YAML = [
+  "guide:",
+  "  summary: 验证视图加载。",
+  "  conclusion: 验证目标错误仍优先报告。",
+  "  steps:",
+  "    - key: verify",
+  "      title: 验证",
+  "      explanation: 使用一个有效节点完成导读形状。",
+  "      why: 避免缺失导读遮蔽目标错误。",
+  "      how: [检查目标错误]",
+  "      nodeKeys: [views-alpha/detect-stall]",
+  "      edgeKeys: []",
+  "      sourceRefs: [views-alpha/detect-stall-evidence]",
+  "  conditions:",
+  "    - text: 测试 fixture 可用。",
+  "      sourceRefs: [views-alpha/detect-stall-evidence]",
+  "  limitations:",
+  "    - text: 仅用于加载测试。",
+  "      sourceRefs: [views-alpha/detect-stall-evidence]",
+];
+
 describe("loadViews", () => {
   it("reads view files in filename order so the artifact is byte-stable", async () => {
     const views = await loadViews(FIXTURE, ROUTE);
@@ -87,6 +108,7 @@ describe("loadViews", () => {
         "      order: 2",
         "      nodeKeys: [views-beta/objective-standards]",
         "layout: radial",
+        ...SINGLE_NODE_GUIDE_YAML,
         "",
       ].join("\n"),
       "utf8",
@@ -111,6 +133,7 @@ describe("loadViews", () => {
           "steps:",
           "  - nodeKey: views-alpha/detect-stall",
           "    role: judgment",
+          ...SINGLE_NODE_GUIDE_YAML,
           "",
         ].join("\n"),
         "utf8",
@@ -134,7 +157,7 @@ describe("loadViews bound to an AuthorityReader", () => {
 
     await writeFile(
       join(viewsDir(root), "zzz-added-after-capture.yaml"),
-      ["type: method-chain", "key: added-after-capture", "title: 之后添加", "goal: 验证 reader 隔离。", "requiredForRelease: false", "entryNodeKeys: [views-alpha/detect-stall]", "steps:", "  - nodeKey: views-alpha/detect-stall", "    role: judgment", ""].join("\n"),
+      ["type: method-chain", "key: added-after-capture", "title: 之后添加", "goal: 验证 reader 隔离。", "requiredForRelease: false", "entryNodeKeys: [views-alpha/detect-stall]", "steps:", "  - nodeKey: views-alpha/detect-stall", "    role: judgment", ...SINGLE_NODE_GUIDE_YAML, ""].join("\n"),
       "utf8",
     );
 
