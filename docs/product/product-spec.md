@@ -5076,6 +5076,36 @@ P1 以已通过 Gate 4 的 P0-F `build/update/resume` 、候选策展根和可�
 - 当前两书正式策展作为第一套黄金样本，验收范围限于现有代表性知识切片；
 - P1-A 不生成个人行动方案、执行状态或在线问答。
 
+P1-A 的 `guide` 是唯一的视图导读真源：作者使用 scoped `nodeKeys`、`edgeKeys` 和
+`sourceRefs`，Compiler 解析后投影为运行时 ID 与 canonical source key；Web 和 Collection
+Skill 都只消费同一运行时导读，不生成或重写文字。`guide.steps[].nodeKeys` 只解释已有
+KnowledgeNode、KnowledgeEdge、SourceSpan 和 MethodChain 顺序，MethodChain 的
+`steps`/`transitions`/`branches` 仍是方法顺序真源，`full-graph.guide` 必须为 `null`。
+
+每一步至少有一个 `how`、节点和来源；每个导读至少有一个 condition 和 limitation，且每个
+声明都引用来源。最多 8 步、每步 6 个 how、6 个 condition、6 个 limitation、12 个节点、
+12 条边和 16 个来源；全部导读文本最多 12,000 graphemes，正式黄金导读每个最多 6,000。
+Compiler 对每一步计算证据闭包：直接 Book 节点来源、递归展开 synthesis `supportedBy`
+得到的叶节点来源，以及边的 `evidenceSourceKeys`；声明的来源必须属于闭包。条件和限制
+只能引用步骤已声明的来源。导读是可携带的生成 prose，不是 quote，不得包含机器本地路径、
+提示注入形状、长段复制文本或隐藏执行指令。
+
+P1-A 另提供严格限定的 `--recurate-guides`。它不是通用 `recuration-required`，不运行
+Parser、不改变 source manifest、不允许 rename/overwrite，也不接受 Book Package 或
+Book curation 事务目标；只有当前 owner 对当前正式 Collection 使用固定
+`update_fold_in`，且只允许修改相对 view 文件中的 `guide` 字段。prepare 时写入运行绑定的
+`guide-recuration-authority-snapshot.json`，在 generation、completion、publication lock
+和恢复时校验 snapshot hash、Collection/Skill/book identity、文件集合及所有非 guide 值；
+检查失败进入 stale，避免 lost update。legacy 缺少 guide 的正式视图只能在该 bootstrap
+流程中读取，普通 load/compile/publish 仍严格要求 guide。
+
+版本化的 workflow run、curation request 和 publication receipt 都记录 `view_guides`；
+guide-only run 的 affected Book/package/source 数组为空，requiredSelfChecks 必须覆盖 view
+Schema、ref resolution、guide evidence closure、portable scan 和 deterministic emit。发布
+沿用 P0-F 的 candidate、CAS、lock、transaction、receipt 和 recovery kernel，且
+`rewrittenBookKeys` 为空。Gate 5 通过标准还要求 `gate-5-published-reasoning.spec.ts`
+在当前正式发布产物上无 mock 完成 UI 与 Skill 同源验收；完整推理只覆盖当前代表性策展切片。
+
 Gate 5 通过标准：当前正式 Collection 的 6 个 Agent 创作 Canvas 预设和 1 个 MethodChain
 全部具有可校验导读；每个推理步骤至少引用一个已策展节点和一个已确认来源；
 MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、结论、步骤、条件和限制，

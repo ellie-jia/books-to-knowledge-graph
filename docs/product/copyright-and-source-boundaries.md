@@ -66,6 +66,11 @@ P1-A 的证据化视图导读和 P1-B 的 `ChapterDigest` 都属于可携带策�
 完整章节、分块正文、为还原作者表达而排列的连续改写以及未受预算约束的 worked example
 仍不得进入 `curation/`、`dist/` 或 Skill。
 
+P1-A 的证据化视图导读只保存便携的生成 prose 和对已确认 SourceSpan 的逻辑引用；导读
+不是 quote 字段，也不能替代 SourceSpan。所有逐字原文仍只能通过已注册 SourceSpan 的
+限长 `quote` 进入可携带产物，UI 与 Skill 必须复用同一 canonical quote。导读文本须经过
+不可信生成内容扫描，禁止机器本地路径、提示注入形状、隐藏执行指令和超预算复制文本。
+
 ### 2.3 发布结构
 
 保持 `local-sources/` 与 `dist/` 平级，不使用 `dist/local/`：
