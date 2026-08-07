@@ -26,6 +26,35 @@ function fail(file: string, message: string): never {
   throw new Error(`${file}：${message}`);
 }
 
+function validateViewGuideContract(
+  guide: NonNullable<KnowledgePresentation["presets"][number]["guide"]>,
+  file: string,
+  nodeIds: ReadonlySet<string>,
+  edgeById: ReadonlyMap<string, KnowledgeEdge>,
+  sourceKeys: ReadonlySet<string>,
+): void {
+  for (const step of guide.steps) {
+    for (const nodeId of step.nodeIds) {
+      if (!nodeIds.has(nodeId)) fail(file, `guide step ${step.key} 引用了不存在的节点：${nodeId}`);
+    }
+    for (const edgeId of step.edgeIds) {
+      const edge = edgeById.get(edgeId);
+      if (!edge) fail(file, `guide step ${step.key} 引用了不存在的边：${edgeId}`);
+      if (!step.nodeIds.includes(edge.from) && !step.nodeIds.includes(edge.to)) {
+        fail(file, `guide step ${step.key} 的边 ${edgeId} 不接触该步骤节点`);
+      }
+    }
+    for (const sourceKey of step.sourceKeys) {
+      if (!sourceKeys.has(sourceKey)) fail(file, `guide step ${step.key} 引用了不存在的来源：${sourceKey}`);
+    }
+  }
+  for (const statement of [...guide.conditions, ...guide.limitations]) {
+    for (const sourceKey of statement.sourceKeys) {
+      if (!sourceKeys.has(sourceKey)) fail(file, `guide statement 引用了不存在的来源：${sourceKey}`);
+    }
+  }
+}
+
 export function validateExplorationDataset(dataset: ExplorationDataset): void {
   const { collection, books, nodes, edges, sources, knowledgePresentation, viewIndex } = dataset;
   const nodeIds = new Set(nodes.map((node) => node.id));
@@ -108,6 +137,9 @@ export function validateExplorationDataset(dataset: ExplorationDataset): void {
         fail(file, `supportLinks 引用了不存在的节点：${link.toSynthesisNodeId}`);
       }
     }
+    if (preset.guide !== null) {
+      validateViewGuideContract(preset.guide, file, nodeIds, new Map(edges.map((edge) => [edge.id, edge])), sourceKeys);
+    }
   }
 
   const presetKeys = new Set(knowledgePresentation.presets.map((preset) => preset.key));
@@ -124,11 +156,12 @@ export function validateExplorationDataset(dataset: ExplorationDataset): void {
  */
 export function validateMethodChainContract(
   chain: MethodChainRuntime,
-  dataset: Pick<ExplorationDataset, "nodes" | "edges">,
+  dataset: Pick<ExplorationDataset, "nodes" | "edges"> & Partial<Pick<ExplorationDataset, "sources">>,
 ): void {
   const nodeIds = new Set(dataset.nodes.map((node) => node.id));
   const edgeById = new Map(dataset.edges.map((edge) => [edge.id, edge]));
   const file = `views/${chain.key}.json`;
+  const sourceKeys = new Set((dataset.sources ?? []).map((source) => source.key));
 
   for (const nodeId of chain.entryNodeIds) {
     if (!nodeIds.has(nodeId)) fail(file, `entryNodeIds 引用了不存在的节点：${nodeId}`);
@@ -170,4 +203,5 @@ export function validateMethodChainContract(
       if (!nodeIds.has(nodeId)) fail(file, `phases 引用了不存在的节点：${nodeId}`);
     }
   }
+  validateViewGuideContract(chain.guide, file, nodeIds, edgeById, sourceKeys.size === 0 ? new Set(chain.guide.steps.flatMap((step) => step.sourceKeys)) : sourceKeys);
 }

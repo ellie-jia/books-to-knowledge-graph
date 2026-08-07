@@ -51,7 +51,7 @@ const edgeById = new Map(EDGES.map((e) => [e.id, e]));
 
 function chain(overrides: Partial<MethodChainRuntime> = {}): MethodChainRuntime {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: "method-chain",
     key: "break-stalemate",
     title: "打破谈判僵局",
@@ -71,6 +71,13 @@ function chain(overrides: Partial<MethodChainRuntime> = {}): MethodChainRuntime 
     ],
     branches: [],
     phases: [],
+    guide: {
+      summary: "说明方法链。",
+      conclusion: "按主链推进。",
+      steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeIds: ["n_diagnose"], edgeIds: [], sourceKeys: ["advantage/s"] }],
+      conditions: [{ text: "条件。", sourceKeys: ["advantage/s"] }],
+      limitations: [{ text: "限制。", sourceKeys: ["advantage/s"] }],
+    },
     ...overrides,
   };
 }

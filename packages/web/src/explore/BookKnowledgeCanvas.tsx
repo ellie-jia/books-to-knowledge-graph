@@ -29,6 +29,7 @@ export function buildBookCanvasPreset(book: BookRuntime): CanvasRuntimePreset {
     fitPadding: CANVAS_FIT_PADDING_PX,
     dimNonFocus: false,
     quickAccess: true,
+    guide: null,
   };
 }
 

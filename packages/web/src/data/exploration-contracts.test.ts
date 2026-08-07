@@ -26,7 +26,7 @@ const collection: Collection = {
   bookKeys: ["alpha"],
   defaultCanvasPresetKey: "full-graph",
   sourceMaintenanceStatus: null,
-  schemaVersion: 1,
+  schemaVersion: 2,
 };
 
 const nodes: KnowledgeNode[] = [
@@ -126,7 +126,7 @@ const books: BookRuntime[] = [
 ];
 
 const knowledgePresentation: KnowledgePresentation = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: "knowledge-canvas",
   type: "canvas",
   routeKey: ROUTE_KEY,
@@ -172,6 +172,7 @@ const knowledgePresentation: KnowledgePresentation = {
       fitPadding: 48,
       dimNonFocus: false,
       quickAccess: true,
+      guide: null,
     },
   ],
 };
@@ -334,7 +335,7 @@ describe("validateExplorationDataset", () => {
 });
 
 const chain: MethodChainRuntime = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   type: "method-chain",
   key: "fixture-chain",
   title: "占位链路",
@@ -348,6 +349,13 @@ const chain: MethodChainRuntime = {
   transitions: [{ fromNodeId: "n_one", toNodeId: "n_two", edgeId: "e_one" }],
   branches: [],
   phases: [],
+  guide: {
+    summary: "说明方法链。",
+    conclusion: "按主链推进。",
+    steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeIds: ["n_one"], edgeIds: [], sourceKeys: ["alpha/s1"] }],
+    conditions: [{ text: "条件。", sourceKeys: ["alpha/s1"] }],
+    limitations: [{ text: "限制。", sourceKeys: ["alpha/s1"] }],
+  },
 };
 
 describe("validateMethodChainContract", () => {

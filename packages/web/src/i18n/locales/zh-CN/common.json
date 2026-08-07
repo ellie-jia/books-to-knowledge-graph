@@ -158,6 +158,14 @@
     "branchDisclosureLabel": "查看分支：{{when}}",
     "branchesHeading": "备选分支"
   },
+  "viewGuide": {
+    "label": "视图推理导读",
+    "eyebrow": "推理导读",
+    "expand": "如何理解这张图",
+    "collapse": "收起导读",
+    "conditions": "适用条件",
+    "limitations": "限制"
+  },
   "explore": {
     "quickViewsLabel": "快捷视图",
     "knowledgeOverviewLabel": "知识全景",

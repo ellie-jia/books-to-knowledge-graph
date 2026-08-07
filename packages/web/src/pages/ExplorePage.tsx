@@ -3,7 +3,7 @@ import type { KnowledgePresentation } from "@bkg/schema/src/canvas-runtime.js";
 import type { MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js";
 import type { Collection } from "@bkg/schema/src/runtime.js";
 import type { ViewIndex } from "@bkg/schema/src/view-index.js";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, type LoaderFunctionArgs, useLoaderData, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ViewPicker } from "../components/ViewPicker.js";
@@ -25,6 +25,8 @@ import { KnowledgeCanvas } from "../explore/KnowledgeCanvas.js";
 import { buildMethodChainModel } from "../explore/method-chain-model.js";
 import { MethodChainView } from "../explore/MethodChainView.js";
 import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
+import { ViewGuide } from "../explore/ViewGuide.js";
+import { buildViewGuideEvidenceModel } from "../explore/view-guide-model.js";
 import { useMediaQuery } from "../hooks/use-media-query.js";
 
 type ExploreDataset = {
@@ -79,7 +81,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<E
   if (!entry) return { kind: "redirect", targetPath: graphAliasTarget(routeKey) };
 
   const chain = await loadMethodChain(routeKey, viewKey, signal);
-  validateMethodChainContract(chain, { nodes, edges });
+  validateMethodChainContract(chain, { nodes, edges, sources });
 
   return { kind: "dataset", ...base, chain };
 }
@@ -92,6 +94,7 @@ export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);
+  const [activeGuideStepKey, setActiveGuideStepKey] = useState<string | null>(null);
 
   const isCanvasView = data.kind === "dataset" && data.chain === null;
   const requestedPresetKey = searchParams.get("preset");
@@ -147,6 +150,24 @@ export function ExplorePage() {
     () => (data.kind === "dataset" && data.chain ? buildMethodChainModel(data.chain, nodeById, edgeById) : null),
     [data, nodeById, edgeById],
   );
+  const effectivePresetKey = isInvalidPreset ? data.collection.defaultCanvasPresetKey : requestedPresetKey;
+  const activePreset = isCanvasView
+    ? data.knowledgePresentation.presets.find((preset) => preset.key === effectivePresetKey)
+    : undefined;
+  const activeGuide = isCanvasView ? activePreset?.guide : data.kind === "dataset" ? data.chain?.guide : null;
+  const guideModel = activeGuide
+    ? buildViewGuideEvidenceModel(activeGuide, {
+        nodesById: nodeById,
+        sourcesByKey: sourceBySpanKey,
+        booksByKey: bookByKey,
+      })
+    : null;
+  const guideFocus = useMemo(() => {
+    const step = guideModel?.steps.find((candidate) => candidate.key === activeGuideStepKey);
+    return step
+      ? { nodeIds: new Set(step.nodes.map((node) => node.id)), edgeIds: new Set(step.edgeIds) }
+      : undefined;
+  }, [activeGuideStepKey, guideModel]);
 
   const requestedNodeId = searchParams.get("node");
   const openNode = requestedNodeId !== null ? nodeById.get(requestedNodeId) : undefined;
@@ -193,12 +214,14 @@ export function ExplorePage() {
   }
 
   function handleSelectCanvasPreset(presetKey: string): void {
+    setActiveGuideStepKey(null);
     const next = new URLSearchParams(searchParams);
     next.set("preset", presetKey);
     navigate({ pathname: `/collections/${encodeURIComponent(routeKey!)}/explore/knowledge-canvas`, search: `?${next.toString()}` });
   }
 
   function handleSelectMethodChain(nextViewKey: string): void {
+    setActiveGuideStepKey(null);
     const next = new URLSearchParams(searchParams);
     next.delete("preset");
     const search = next.toString();
@@ -209,11 +232,6 @@ export function ExplorePage() {
   }
 
   if (data.kind === "redirect") return <Navigate to={data.targetPath} replace />;
-
-  const effectivePresetKey = isInvalidPreset ? data.collection.defaultCanvasPresetKey : requestedPresetKey;
-  const activePreset = isCanvasView
-    ? data.knowledgePresentation.presets.find((preset) => preset.key === effectivePresetKey)
-    : undefined;
 
   return (
     <div data-testid="page-explore">
@@ -226,14 +244,34 @@ export function ExplorePage() {
         onSelectMethodChain={handleSelectMethodChain}
       />
 
+      {guideModel ? (
+        <ViewGuide
+          model={guideModel}
+          activeStepKey={activeGuideStepKey}
+          onSelectStep={setActiveGuideStepKey}
+          onOpenNode={handleOpenNode}
+        />
+      ) : null}
       {isCanvasView && activePreset ? (
         isDesktop ? (
-          <KnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
+          <KnowledgeCanvas
+            preset={activePreset}
+            nodes={data.nodes}
+            edges={data.edges}
+            books={data.books}
+            onOpenNode={handleOpenNode}
+            {...(guideFocus ? { guideFocus } : {})}
+          />
         ) : (
           <MobileKnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
         )
       ) : methodChainModel && data.kind === "dataset" ? (
-        <MethodChainView model={methodChainModel} books={data.books} onOpenNode={handleOpenNode} />
+        <MethodChainView
+          model={methodChainModel}
+          books={data.books}
+          onOpenNode={handleOpenNode}
+          {...(guideFocus ? { activeNodeIds: guideFocus.nodeIds } : {})}
+        />
       ) : null}
 
       {openNode ? (

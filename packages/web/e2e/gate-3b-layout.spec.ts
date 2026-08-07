@@ -107,11 +107,11 @@ for (const viewport of VIEWPORTS) {
         const renderedEdgeCount = page.locator(".react-flow__edge");
 
         await expect.poll(layerOrder).toEqual({ edges: "1", nodes: "2" });
-        await expect(renderedEdgeCount).toHaveCount(6);
+        await expect(renderedEdgeCount).toHaveCount(4);
 
         await chooseRelationFocus(page, /跨书关联|Cross-book relations/);
         await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
-        await expect(renderedEdgeCount).toHaveCount(6);
+        await expect(renderedEdgeCount).toHaveCount(4);
         const crossBookPath = page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path');
         await expect(crossBookPath).toHaveCSS("opacity", "1");
         await expect(crossBookPath).toHaveAttribute("d", /\S/);
@@ -142,11 +142,10 @@ for (const viewport of VIEWPORTS) {
         );
         expect(svgWidth).toBeGreaterThan(0);
         await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
-        await expect(page.locator('[data-testid^="rf__edge-support-"] .react-flow__edge-path').first()).toHaveCSS("opacity", "0");
 
         await chooseRelationFocus(page, /书内关系|Within-book relations/);
         await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
-        await expect(renderedEdgeCount).toHaveCount(6);
+        await expect(renderedEdgeCount).toHaveCount(4);
         await expect(page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
         await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveCSS("opacity", "1");
         await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveAttribute("d", /\S/);

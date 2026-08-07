@@ -251,6 +251,7 @@ export type KnowledgeCanvasProps = {
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
   readonly onOpenNode: (nodeId: string) => void;
+  readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
   /** Overridable for tests; defaults to the real media query. */
   readonly reducedMotion?: boolean;
 };
@@ -261,6 +262,7 @@ function KnowledgeCanvasInner({
   edges,
   books,
   onOpenNode,
+  guideFocus,
   reducedMotion = false,
 }: KnowledgeCanvasProps) {
   const { t } = useTranslation();
@@ -336,13 +338,13 @@ function KnowledgeCanvasInner({
         nodes,
         edges,
         {
-          focusNodeIds: model.focusNodeIds,
-          highlightEdgeIds: model.highlightEdgeIds,
+          focusNodeIds: new Set([...model.focusNodeIds, ...(guideFocus?.nodeIds ?? [])]),
+          highlightEdgeIds: new Set([...model.highlightEdgeIds, ...(guideFocus?.edgeIds ?? [])]),
           dimNonFocus: model.dimNonFocus,
         },
         focus,
       ),
-    [nodes, edges, model, focus],
+    [nodes, edges, model, focus, guideFocus],
   );
 
   const positionByNodeId = useMemo(() => {

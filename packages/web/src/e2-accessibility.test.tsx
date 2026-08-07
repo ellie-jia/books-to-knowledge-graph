@@ -182,6 +182,13 @@ function preset(key: string, kind: "full-graph" | "common-question" | "layered" 
     fitPadding: 48,
     dimNonFocus: false,
     quickAccess: true,
+    guide: kind === "full-graph" ? null : {
+      summary: "说明视图。",
+      conclusion: "按步骤理解。",
+      steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeIds: ["n_a1"], edgeIds: [], sourceKeys: [`${BOOK_A}/s1`] }],
+      conditions: [{ text: "条件。", sourceKeys: [`${BOOK_A}/s1`] }],
+      limitations: [{ text: "限制。", sourceKeys: [`${BOOK_A}/s1`] }],
+    },
   };
 }
 
@@ -194,7 +201,7 @@ const PRESETS = [
 ];
 
 const KNOWLEDGE_PRESENTATION = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: "knowledge-canvas",
   type: "canvas" as const,
   routeKey: ROUTE_KEY,
@@ -203,7 +210,7 @@ const KNOWLEDGE_PRESENTATION = {
 };
 
 const METHOD_CHAIN = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   type: "method-chain" as const,
   key: "opening-moves",
   title: "开局步骤",
@@ -217,6 +224,16 @@ const METHOD_CHAIN = {
   transitions: [{ fromNodeId: "n_a1", toNodeId: "n_b1", edgeId: "e_1" }],
   branches: [{ when: "对方拒绝讨论", fromNodeId: "n_a1", nodeIds: ["n_syn"], edgeIds: [] }],
   phases: [{ key: "phase-a", title: "第一阶段", nodeIds: ["n_a1"] }],
+  guide: {
+    summary: "说明方法链。",
+    conclusion: "按主链推进。",
+    steps: [
+      { key: "observe", title: "观察", explanation: "先观察。", why: "建立基础。", how: ["读取信息"], nodeIds: ["n_a1"], edgeIds: [], sourceKeys: [`${BOOK_A}/s1`] },
+      { key: "act", title: "行动", explanation: "再行动。", why: "推动进展。", how: ["选择行动"], nodeIds: ["n_b1"], edgeIds: ["e_1"], sourceKeys: [`${BOOK_B}/s1`] },
+    ],
+    conditions: [{ text: "仍可继续。", sourceKeys: [`${BOOK_A}/s1`] }],
+    limitations: [{ text: "不覆盖死胡同。", sourceKeys: [`${BOOK_B}/s1`] }],
+  },
 };
 
 const VIEW_INDEX = {

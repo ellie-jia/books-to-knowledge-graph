@@ -91,7 +91,7 @@ const edgeById = new Map(EDGES.map((e) => [e.id, e]));
 const BOOKS = [book("advantage", 1, "优势谈判"), book("harvard", 2, "哈佛谈判术")];
 
 const CHAIN: MethodChainRuntime = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   type: "method-chain",
   key: "break-stalemate",
   title: "打破谈判僵局",
@@ -124,6 +124,13 @@ const CHAIN: MethodChainRuntime = {
     },
   ],
   phases: [{ key: "diagnosis", title: "评估僵局", nodeIds: ["n_diagnose", "n_interests"] }],
+  guide: {
+    summary: "说明方法链。",
+    conclusion: "按主链推进。",
+    steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeIds: ["n_diagnose"], edgeIds: [], sourceKeys: ["advantage/s"] }],
+    conditions: [{ text: "条件。", sourceKeys: ["advantage/s"] }],
+    limitations: [{ text: "限制。", sourceKeys: ["advantage/s"] }],
+  },
 };
 
 function renderChain() {

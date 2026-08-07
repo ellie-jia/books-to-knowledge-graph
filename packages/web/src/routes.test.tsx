@@ -142,7 +142,7 @@ describe("routes", () => {
       { id: "g2s", key: "theme-b", bookKey: "beta", parentGroupId: "g2", title: "主题 B", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_2"] },
     ];
     const knowledgePresentation = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       key: "knowledge-canvas",
       type: "canvas",
       routeKey,
@@ -151,6 +151,7 @@ describe("routes", () => {
         {
           key: "full-graph",
           kind: "full-graph",
+          guide: null,
           title: "完整全景",
           reason: "r",
           priority: 0,

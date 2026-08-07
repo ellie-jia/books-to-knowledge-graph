@@ -43,7 +43,7 @@ const MULTI_BOOK_COLLECTION = {
 const SINGLE_BOOK_COLLECTION = { ...MULTI_BOOK_COLLECTION, bookKeys: ["advantage"] };
 
 const KNOWLEDGE_PRESENTATION = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: "knowledge-canvas",
   type: "canvas",
   routeKey: ROUTE_KEY,
@@ -52,6 +52,7 @@ const KNOWLEDGE_PRESENTATION = {
     {
       key: "full-graph",
       kind: "full-graph",
+      guide: null,
       title: "完整全景",
       reason: "r",
       priority: 0,

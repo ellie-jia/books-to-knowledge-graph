@@ -15,6 +15,7 @@ export type MethodChainViewProps = {
   readonly model: MethodChainModel;
   readonly books: readonly BookRuntime[];
   readonly onOpenNode: (nodeId: string) => void;
+  readonly activeNodeIds?: ReadonlySet<string>;
 };
 
 function toCardModel(node: KnowledgeNode, bookByKey: ReadonlyMap<string, BookRuntime>): NodeCardModel {
@@ -37,6 +38,7 @@ function StepCard({
   branchesByOriginNodeId,
   bookByKey,
   onOpenNode,
+  activeNodeIds,
 }: {
   step: MethodChainStepView;
   /** Only passed on mobile — desktop shows every transition in its own separate list instead. */
@@ -44,10 +46,11 @@ function StepCard({
   branchesByOriginNodeId: ReadonlyMap<string, readonly MethodChainBranchView[]>;
   bookByKey: ReadonlyMap<string, BookRuntime>;
   onOpenNode: (nodeId: string) => void;
+  activeNodeIds?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   return (
-    <li className="method-chain-step" data-role={step.role}>
+    <li className={`method-chain-step${activeNodeIds?.has(step.node.id) ? " is-guide-active" : ""}`} data-role={step.role}>
       {incomingTransitions.map((transition) => (
         <p key={transition.edge.id} className="method-chain-transition-note">
           {transition.edge.explanation}
@@ -108,11 +111,13 @@ function BranchDisclosure({
   branchesByOriginNodeId,
   bookByKey,
   onOpenNode,
+  activeNodeIds,
 }: {
   branch: MethodChainBranchView;
   branchesByOriginNodeId: ReadonlyMap<string, readonly MethodChainBranchView[]>;
   bookByKey: ReadonlyMap<string, BookRuntime>;
   onOpenNode: (nodeId: string) => void;
+  activeNodeIds?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -129,7 +134,10 @@ function BranchDisclosure({
       {expanded ? (
         <ol className="method-chain-branch-steps">
           {branch.steps.map((step) => (
-            <li key={step.node.id}>
+            <li
+              key={step.node.id}
+              className={activeNodeIds?.has(step.node.id) ? "is-guide-active" : undefined}
+            >
               {step.incomingEdge ? (
                 <p className="method-chain-transition-note">{step.incomingEdge.explanation}</p>
               ) : null}
@@ -139,6 +147,7 @@ function BranchDisclosure({
                 branchesByOriginNodeId={branchesByOriginNodeId}
                 bookByKey={bookByKey}
                 onOpenNode={onOpenNode}
+                {...(activeNodeIds ? { activeNodeIds } : {})}
               />
             </li>
           ))}
@@ -153,11 +162,13 @@ function BranchesList({
   branchesByOriginNodeId,
   bookByKey,
   onOpenNode,
+  activeNodeIds,
 }: {
   branches: readonly MethodChainBranchView[];
   branchesByOriginNodeId: ReadonlyMap<string, readonly MethodChainBranchView[]>;
   bookByKey: ReadonlyMap<string, BookRuntime>;
   onOpenNode: (nodeId: string) => void;
+  activeNodeIds?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   if (branches.length === 0) return null;
@@ -173,6 +184,7 @@ function BranchesList({
             branchesByOriginNodeId={branchesByOriginNodeId}
             bookByKey={bookByKey}
             onOpenNode={onOpenNode}
+            {...(activeNodeIds ? { activeNodeIds } : {})}
           />
         ))}
       </ul>
@@ -185,11 +197,13 @@ function DesktopSection({
   branchesByOriginNodeId,
   bookByKey,
   onOpenNode,
+  activeNodeIds,
 }: {
   section: MethodChainSection;
   branchesByOriginNodeId: ReadonlyMap<string, readonly MethodChainBranchView[]>;
   bookByKey: ReadonlyMap<string, BookRuntime>;
   onOpenNode: (nodeId: string) => void;
+  activeNodeIds?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   return (
@@ -207,6 +221,7 @@ function DesktopSection({
                   branchesByOriginNodeId={branchesByOriginNodeId}
                   bookByKey={bookByKey}
                   onOpenNode={onOpenNode}
+                  {...(activeNodeIds ? { activeNodeIds } : {})}
                 />
               ))}
             </ul>
@@ -223,12 +238,14 @@ function MobileSection({
   branchesByOriginNodeId,
   bookByKey,
   onOpenNode,
+  activeNodeIds,
 }: {
   section: MethodChainSection;
   incomingByNodeId: ReadonlyMap<string, readonly MethodChainTransitionView[]>;
   branchesByOriginNodeId: ReadonlyMap<string, readonly MethodChainBranchView[]>;
   bookByKey: ReadonlyMap<string, BookRuntime>;
   onOpenNode: (nodeId: string) => void;
+  activeNodeIds?: ReadonlySet<string>;
 }) {
   return (
     <div className="method-chain-section">
@@ -242,6 +259,7 @@ function MobileSection({
             branchesByOriginNodeId={branchesByOriginNodeId}
             bookByKey={bookByKey}
             onOpenNode={onOpenNode}
+            {...(activeNodeIds ? { activeNodeIds } : {})}
           />
         ))}
       </ol>
@@ -257,7 +275,7 @@ function MobileSection({
  * 之间。phase 标题始终展开、没有折叠控件；branch 默认收起，用原生 button + aria-expanded
  * 的 disclosure 展开。
  */
-export function MethodChainView({ model, books, onOpenNode }: MethodChainViewProps) {
+export function MethodChainView({ model, books, onOpenNode, activeNodeIds }: MethodChainViewProps) {
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const bookByKey = new Map(books.map((book) => [book.key, book]));
   const incomingByNodeId = incomingTransitionsByNodeId(model.transitions);
@@ -281,6 +299,7 @@ export function MethodChainView({ model, books, onOpenNode }: MethodChainViewPro
             branchesByOriginNodeId={branchesByOriginNodeId}
             bookByKey={bookByKey}
             onOpenNode={onOpenNode}
+            {...(activeNodeIds ? { activeNodeIds } : {})}
           />
         ) : (
           <MobileSection
@@ -290,6 +309,7 @@ export function MethodChainView({ model, books, onOpenNode }: MethodChainViewPro
             branchesByOriginNodeId={branchesByOriginNodeId}
             bookByKey={bookByKey}
             onOpenNode={onOpenNode}
+            {...(activeNodeIds ? { activeNodeIds } : {})}
           />
         ),
       )}

@@ -88,6 +88,7 @@ const FULL_GRAPH_PRESET: CanvasRuntimePreset = {
   fitPadding: 48,
   dimNonFocus: false,
   quickAccess: true,
+  guide: null,
 };
 
 const COMMON_QUESTION_PRESET: CanvasRuntimePreset = {

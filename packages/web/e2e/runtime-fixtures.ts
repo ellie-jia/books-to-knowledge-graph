@@ -314,6 +314,22 @@ function e2Preset(key: string, kind: "full-graph" | "common-question" | "layered
     fitPadding: 48,
     dimNonFocus: false,
     quickAccess: true,
+    guide: kind === "full-graph" ? null : {
+      summary: "说明这个测试视图。",
+      conclusion: "结合两本书理解这个视图。",
+      steps: [{
+        key: "connect-books",
+        title: "连接两本书",
+        explanation: "先识别两端知识，再理解它们的关系。",
+        why: "关系需要同时由两个节点和来源支撑。",
+        how: ["阅读第一个节点", "对照第二个节点"],
+        nodeIds: ["n_a1", "n_b1"],
+        edgeIds: ["e_1"],
+        sourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`],
+      }],
+      conditions: [{ text: "两本书都包含相关知识。", sourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`] }],
+      limitations: [{ text: "这个测试导读不代表完整策展。", sourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`] }],
+    },
   };
 }
 
@@ -326,7 +342,7 @@ export const E2_PRESETS = [
 ];
 
 export const E2_KNOWLEDGE_PRESENTATION = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: "knowledge-canvas",
   type: "canvas" as const,
   routeKey: E2_ROUTE_KEY,
@@ -335,7 +351,7 @@ export const E2_KNOWLEDGE_PRESENTATION = {
 };
 
 export const E2_METHOD_CHAIN = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   type: "method-chain" as const,
   key: "opening-moves",
   title: "开局步骤",
@@ -350,6 +366,34 @@ export const E2_METHOD_CHAIN = {
   // 单节点分支没有内部相邻边；fromNodeId 只决定 disclosure 附着位置。
   branches: [{ when: "对方拒绝讨论核心争议", fromNodeId: "n_a1", nodeIds: ["n_b2"], edgeIds: [] }],
   phases: [{ key: "phase-a", title: "评估僵局", nodeIds: ["n_a1"] }],
+  guide: {
+    summary: "说明测试方法链。",
+    conclusion: "先识别僵局，再回到共同利益。",
+    steps: [
+      {
+        key: "diagnose",
+        title: "识别僵局",
+        explanation: "先判断谈判为什么停滞。",
+        why: "正确诊断才能选择下一步。",
+        how: ["识别反复出现的立场"],
+        nodeIds: ["n_a1"],
+        edgeIds: [],
+        sourceKeys: [`${E2_BOOK_A}/s1`],
+      },
+      {
+        key: "return-to-interests",
+        title: "回到共同利益",
+        explanation: "把诊断连接到利益讨论。",
+        why: "共同利益可以形成新的推进空间。",
+        how: ["列出双方仍然共享的目标"],
+        nodeIds: ["n_b1"],
+        edgeIds: ["e_1"],
+        sourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`],
+      },
+    ],
+    conditions: [{ text: "双方仍愿继续讨论。", sourceKeys: [`${E2_BOOK_A}/s1`] }],
+    limitations: [{ text: "不覆盖所有谈判情境。", sourceKeys: [`${E2_BOOK_B}/s1`] }],
+  },
 };
 
 export const E2_VIEW_INDEX = {

@@ -138,18 +138,25 @@ function makePreset(overrides: Record<string, unknown>) {
     fitPadding: 48,
     dimNonFocus: false,
     quickAccess: true,
+    guide: {
+      summary: "说明视图。",
+      conclusion: "按步骤理解。",
+      steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeIds: ["n_1"], edgeIds: [], sourceKeys: ["advantage/s1"] }],
+      conditions: [{ text: "条件。", sourceKeys: ["advantage/s1"] }],
+      limitations: [{ text: "限制。", sourceKeys: ["advantage/s1"] }],
+    },
     ...overrides,
   };
 }
 
 const KNOWLEDGE_PRESENTATION = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: "knowledge-canvas",
   type: "canvas",
   routeKey: ROUTE_KEY,
   layoutFingerprint: "lay_abc123",
   presets: [
-    makePreset({ key: "full-graph", kind: "full-graph", title: "完整全景", priority: 0 }),
+    makePreset({ key: "full-graph", kind: "full-graph", title: "完整全景", priority: 0, guide: null }),
     makePreset({ key: "decision-authority", kind: "local-bridge", title: "决策权限", priority: 1 }),
   ],
 };
@@ -165,7 +172,7 @@ const VIEW_INDEX = {
 };
 
 const METHOD_CHAIN = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   type: "method-chain" as const,
   key: "opening-moves",
   title: "开局步骤",
@@ -179,6 +186,16 @@ const METHOD_CHAIN = {
   transitions: [{ fromNodeId: "n_1", toNodeId: "n_2", edgeId: "e_1" }],
   branches: [],
   phases: [],
+  guide: {
+    summary: "说明开局步骤。",
+    conclusion: "先识别，再行动。",
+    steps: [
+      { key: "diagnose", title: "先识别", explanation: "识别问题。", why: "避免误判。", how: ["检查问题"], nodeIds: ["n_1"], edgeIds: [], sourceKeys: ["advantage/s1"] },
+      { key: "act", title: "再行动", explanation: "进入行动。", why: "推动进展。", how: ["选择行动"], nodeIds: ["n_2"], edgeIds: ["e_1"], sourceKeys: ["harvard/s1"] },
+    ],
+    conditions: [{ text: "双方仍愿继续。", sourceKeys: ["advantage/s1"] }],
+    limitations: [{ text: "不覆盖真正死胡同。", sourceKeys: ["harvard/s1"] }],
+  },
 };
 
 function fetchRouter(url: string): FakeResponse {

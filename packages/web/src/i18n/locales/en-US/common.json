@@ -158,6 +158,14 @@
     "branchDisclosureLabel": "View branch: {{when}}",
     "branchesHeading": "Alternative branches"
   },
+  "viewGuide": {
+    "label": "Reasoning guide for this view",
+    "eyebrow": "Reasoning guide",
+    "expand": "How to understand this view",
+    "collapse": "Hide guide",
+    "conditions": "When to use it",
+    "limitations": "Limitations"
+  },
   "explore": {
     "quickViewsLabel": "Quick views",
     "knowledgeOverviewLabel": "Knowledge overview",

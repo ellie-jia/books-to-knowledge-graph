@@ -71,6 +71,7 @@ const fullGraphPreset: CanvasRuntimePreset = {
   fitPadding: 48,
   dimNonFocus: true,
   quickAccess: true,
+  guide: null,
 };
 
 const nodesById = new Map<string, KnowledgeNode>([
