@@ -13,13 +13,13 @@ from dataclasses import asdict, dataclass
 from books_to_kg.canonical import dumps
 
 #: 解析器代码版本。任何影响输出的实现改动都必须递增。
-PARSER_CODE_VERSION = "1.1.0"
+PARSER_CODE_VERSION = "1.2.0"
 
 #: anchors.json / chapters.json / paragraphs.jsonl 的结构版本。
 ANCHOR_SCHEMA_VERSION = 1
 
 #: Book Package 结构版本，写入 manifest.bookPackageSchemaVersion。
-BOOK_PACKAGE_SCHEMA_VERSION = 2
+BOOK_PACKAGE_SCHEMA_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -45,6 +45,9 @@ class ParserConfig:
     max_entry_uncompressed_bytes: int = 50 * 1024 * 1024
     max_total_uncompressed_bytes: int = 300 * 1024 * 1024
     max_compression_ratio: float = 200.0
+    text_unit_contract: str = "unicode-scalar-v1"
+    max_paragraph_unicode_scalars: int = 12_000
+    max_paragraph_utf8_bytes: int = 36_000
 
 
 DEFAULT_PARSER_CONFIG = ParserConfig()

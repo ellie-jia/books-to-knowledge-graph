@@ -7,6 +7,11 @@ import {
   sourceGranularitySchema,
   traceabilityStatusSchema,
 } from "./primitives.js";
+import { countUnicodeScalarsV1, utf8ByteLengthV1 } from "./unicode-scalar-contract.js";
+
+export const BOOK_PACKAGE_SCHEMA_VERSION = 3;
+export const MAX_PARAGRAPH_UNICODE_SCALARS = 12_000;
+export const MAX_PARAGRAPH_UTF8_BYTES = 36_000;
 
 const parserConfigSchema = z
   .object({
@@ -21,15 +26,25 @@ const parserConfigSchema = z
     max_entry_uncompressed_bytes: z.number().int().positive(),
     max_total_uncompressed_bytes: z.number().int().positive(),
     max_compression_ratio: z.number().positive(),
+    text_unit_contract: z.literal("unicode-scalar-v1"),
+    max_paragraph_unicode_scalars: z.literal(MAX_PARAGRAPH_UNICODE_SCALARS),
+    max_paragraph_utf8_bytes: z.literal(MAX_PARAGRAPH_UTF8_BYTES),
   })
   .strict();
 
-type ParserConfigDescriptor = z.infer<typeof parserConfigSchema>;
+type ParserConfigDescriptor = Omit<
+  z.infer<typeof parserConfigSchema>,
+  "text_unit_contract" | "max_paragraph_unicode_scalars" | "max_paragraph_utf8_bytes"
+> & {
+  readonly text_unit_contract?: string;
+  readonly max_paragraph_unicode_scalars?: number;
+  readonly max_paragraph_utf8_bytes?: number;
+};
 
 type ParserDescriptorFingerprintPayload = {
   readonly parserCodeVersion: string;
   readonly anchorSchemaVersion: number;
-  readonly bookPackageSchemaVersion: 2;
+  readonly bookPackageSchemaVersion: number;
   readonly parserConfigHash: string;
   readonly extractionBackend: string;
   readonly normalizationConfig: ParserConfigDescriptor;
@@ -84,7 +99,7 @@ export const parserDescriptorSchema = z
   .object({
     parserCodeVersion: z.string().min(1),
     anchorSchemaVersion: z.number().int().positive(),
-    bookPackageSchemaVersion: z.literal(2),
+    bookPackageSchemaVersion: z.literal(3),
     parserConfigHash: z.string().regex(/^cfg_[a-f0-9]+$/),
     extractionBackend: z.string().min(1),
     normalizationConfig: parserConfigSchema,
@@ -128,7 +143,7 @@ export const bookManifestSchema = z
     sourceSha256: sha256Schema,
     parserFingerprint: z.string().min(1),
     parserDescriptor: parserDescriptorSchema,
-    bookPackageSchemaVersion: z.literal(2),
+    bookPackageSchemaVersion: z.literal(3),
     sourceGranularity: sourceGranularitySchema,
     traceabilityStatus: traceabilityStatusSchema,
     contentType: z.enum(["text", "technical"]),
@@ -167,7 +182,25 @@ export const paragraphRecordSchema = z
     order: z.number().int().positive(),
     text: z.string().min(1),
   })
-  .strict();
+  .strict()
+  .superRefine((paragraph, ctx) => {
+    try {
+      assertParagraphWithinBookPackageLimits(paragraph.text);
+    } catch (error) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["text"], message: String(error) });
+    }
+  });
+
+export function assertParagraphWithinBookPackageLimits(text: string): void {
+  const scalarCount = countUnicodeScalarsV1(text);
+  const byteCount = utf8ByteLengthV1(text);
+  if (scalarCount > MAX_PARAGRAPH_UNICODE_SCALARS) {
+    throw new Error(`paragraph exceeds ${MAX_PARAGRAPH_UNICODE_SCALARS} Unicode scalars`);
+  }
+  if (byteCount > MAX_PARAGRAPH_UTF8_BYTES) {
+    throw new Error(`paragraph exceeds ${MAX_PARAGRAPH_UTF8_BYTES} UTF-8 bytes`);
+  }
+}
 
 export const anchorRecordSchema = z
   .object({
@@ -203,8 +236,14 @@ export const anchorsFileSchema = z
     }
   });
 
-export type BookManifest = z.infer<typeof bookManifestSchema>;
-export type ParserDescriptor = z.infer<typeof parserDescriptorSchema>;
+export type ParserDescriptor = Omit<z.infer<typeof parserDescriptorSchema>, "bookPackageSchemaVersion" | "normalizationConfig"> & {
+  readonly bookPackageSchemaVersion: number;
+  readonly normalizationConfig: ParserConfigDescriptor;
+};
+export type BookManifest = Omit<z.infer<typeof bookManifestSchema>, "bookPackageSchemaVersion" | "parserDescriptor"> & {
+  readonly bookPackageSchemaVersion: number;
+  readonly parserDescriptor: ParserDescriptor;
+};
 export type ChaptersFile = z.infer<typeof chaptersFileSchema>;
 export type ParagraphRecord = z.infer<typeof paragraphRecordSchema>;
 export type AnchorRecord = z.infer<typeof anchorRecordSchema>;

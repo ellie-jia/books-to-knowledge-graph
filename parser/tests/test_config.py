@@ -1,6 +1,11 @@
 from dataclasses import replace
 
-from books_to_kg.config import DEFAULT_PARSER_CONFIG, parser_fingerprint
+from books_to_kg.config import (
+    BOOK_PACKAGE_SCHEMA_VERSION,
+    DEFAULT_PARSER_CONFIG,
+    PARSER_CODE_VERSION,
+    parser_fingerprint,
+)
 
 
 def test_fingerprint_is_deterministic():
@@ -37,3 +42,35 @@ def test_eligibility_thresholds_are_explicit_not_implicit():
     assert DEFAULT_PARSER_CONFIG.min_paragraph_count > 0
     assert DEFAULT_PARSER_CONFIG.min_body_character_count > 0
     assert 0 < DEFAULT_PARSER_CONFIG.min_nav_coverage_ratio <= 1
+
+
+def test_p1b_version_bump():
+    assert PARSER_CODE_VERSION == "1.2.0"
+    assert BOOK_PACKAGE_SCHEMA_VERSION == 3
+
+
+def test_p1b_paragraph_bound_fields_are_explicit():
+    assert DEFAULT_PARSER_CONFIG.text_unit_contract == "unicode-scalar-v1"
+    assert DEFAULT_PARSER_CONFIG.max_paragraph_unicode_scalars == 12_000
+    assert DEFAULT_PARSER_CONFIG.max_paragraph_utf8_bytes == 36_000
+
+
+def test_text_unit_contract_change_changes_fingerprint():
+    changed = replace(DEFAULT_PARSER_CONFIG, text_unit_contract="unicode-scalar-v2")
+    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+
+
+def test_max_paragraph_unicode_scalars_change_changes_fingerprint():
+    changed = replace(
+        DEFAULT_PARSER_CONFIG,
+        max_paragraph_unicode_scalars=DEFAULT_PARSER_CONFIG.max_paragraph_unicode_scalars + 1,
+    )
+    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+
+
+def test_max_paragraph_utf8_bytes_change_changes_fingerprint():
+    changed = replace(
+        DEFAULT_PARSER_CONFIG,
+        max_paragraph_utf8_bytes=DEFAULT_PARSER_CONFIG.max_paragraph_utf8_bytes + 1,
+    )
+    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)

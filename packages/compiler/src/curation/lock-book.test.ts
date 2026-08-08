@@ -559,7 +559,7 @@ describe("runSource", () => {
     sourceSha256: `sha256:${"7".repeat(64)}`,
     parserFingerprint: TEST_PARSER_FINGERPRINT,
     parserDescriptor: TEST_PARSER_DESCRIPTOR,
-    bookPackageSchemaVersion: 2,
+    bookPackageSchemaVersion: 3,
         sourceGranularity: "paragraph",
         traceabilityStatus: "ready",
         contentType: "text",

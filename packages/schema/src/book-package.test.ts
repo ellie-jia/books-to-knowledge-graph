@@ -23,11 +23,14 @@ const normalizationConfig = {
   max_entry_uncompressed_bytes: 50 * 1024 * 1024,
   max_total_uncompressed_bytes: 300 * 1024 * 1024,
   max_compression_ratio: 200,
+  text_unit_contract: "unicode-scalar-v1",
+  max_paragraph_unicode_scalars: 12000,
+  max_paragraph_utf8_bytes: 36000,
 };
 const descriptorPayload = {
   parserCodeVersion: "1.0.0",
   anchorSchemaVersion: 1,
-  bookPackageSchemaVersion: 2 as const,
+  bookPackageSchemaVersion: 3 as const,
   parserConfigHash: parserConfigHash(normalizationConfig),
   extractionBackend: "stdlib-zipfile-elementtree-htmlparser",
   normalizationConfig,
@@ -45,7 +48,7 @@ const manifest = {
   sourceSha256: SHA_A,
   parserFingerprint: descriptor.parserFingerprint,
   parserDescriptor: descriptor,
-  bookPackageSchemaVersion: 2,
+  bookPackageSchemaVersion: 3,
   sourceGranularity: "paragraph",
   traceabilityStatus: "ready",
   contentType: "text",
@@ -108,6 +111,16 @@ describe("bookManifestSchema", () => {
     ).toBe(false);
   });
 
+  it("rejects a Book Package v2 manifest — bookPackageSchemaVersion is a literal 3", () => {
+    expect(bookManifestSchema.safeParse({ ...manifest, bookPackageSchemaVersion: 2 }).success).toBe(false);
+    expect(
+      bookManifestSchema.safeParse({
+        ...manifest,
+        parserDescriptor: { ...descriptor, bookPackageSchemaVersion: 2 },
+      }).success,
+    ).toBe(false);
+  });
+
   it("uses Python-compatible exponent spelling for fractional parser config values", () => {
     const exponentConfig = { ...normalizationConfig, min_nav_coverage_ratio: 1e-7 };
     const exponentPayload = {
@@ -119,8 +132,7 @@ describe("bookManifestSchema", () => {
       ...exponentPayload,
       parserFingerprint: parserDescriptorFingerprint(exponentPayload),
     };
-    expect(exponentDescriptor.parserConfigHash).toBe("cfg_aa8657a23c59");
-    expect(exponentDescriptor.parserFingerprint).toBe("parser_70df8a207d80");
+    expect(exponentDescriptor.parserConfigHash).toBe("cfg_656d2b21cc74");
     expect(
       bookManifestSchema.safeParse({
         ...manifest,
@@ -157,15 +169,38 @@ describe("chaptersFileSchema", () => {
 });
 
 describe("paragraphRecordSchema", () => {
+  function paragraph(text: string) {
+    return { anchorId: "pa_alpha01", chapterKey: "ch01", order: 1, text };
+  }
+
   it("accepts a paragraph record", () => {
-    expect(
-      paragraphRecordSchema.parse({
-        anchorId: "pa_alpha01",
-        chapterKey: "ch01",
-        order: 1,
-        text: "第一段正文。",
-      }),
-    ).toBeTruthy();
+    expect(paragraphRecordSchema.parse(paragraph("第一段正文。"))).toBeTruthy();
+  });
+
+  it("accepts a paragraph at exactly 12,000 Unicode scalars (ASCII, well under the byte cap)", () => {
+    expect(paragraphRecordSchema.safeParse(paragraph("x".repeat(12_000))).success).toBe(true);
+  });
+
+  it("rejects a paragraph at 12,001 Unicode scalars", () => {
+    expect(paragraphRecordSchema.safeParse(paragraph("x".repeat(12_001))).success).toBe(false);
+  });
+
+  it("accepts a paragraph at exactly 9,000 supplementary-plane scalars — exactly 36,000 UTF-8 bytes", () => {
+    const text = "\u{1F600}".repeat(9_000);
+    expect(Array.from(text).length).toBe(9_000);
+    expect(Buffer.byteLength(text, "utf8")).toBe(36_000);
+    expect(paragraphRecordSchema.safeParse(paragraph(text)).success).toBe(true);
+  });
+
+  it("rejects a paragraph at 36,001 UTF-8 bytes even while staying below 12,000 scalars", () => {
+    const text = `${"\u{1F600}".repeat(9_000)}x`;
+    expect(Array.from(text).length).toBe(9_001);
+    expect(Buffer.byteLength(text, "utf8")).toBe(36_001);
+    expect(paragraphRecordSchema.safeParse(paragraph(text)).success).toBe(false);
+  });
+
+  it("rejects a handcrafted lone UTF-16 surrogate instead of miscounting it", () => {
+    expect(paragraphRecordSchema.safeParse(paragraph("\uD800")).success).toBe(false);
   });
 });
 

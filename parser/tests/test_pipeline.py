@@ -1,4 +1,5 @@
 import json
+import unicodedata
 
 from books_to_kg.config import DEFAULT_PARSER_CONFIG
 from books_to_kg.package_writer import write_book_package
@@ -86,6 +87,44 @@ def test_paragraphs_jsonl_has_one_object_per_line(tmp_path):
     assert len(lines) == 3
     first = json.loads(lines[0])
     assert set(first) == {"anchorId", "chapterKey", "order", "text"}
+
+
+def test_a_combining_mark_cluster_past_the_byte_cap_splits_and_produces_a_complete_v3_package(tmp_path):
+    # One base scalar plus thousands of stacked combining marks: one grapheme cluster, split at scalar boundaries.
+    raw_cluster = "e" + "\u0301" * 18_100
+    normalized_cluster = unicodedata.normalize(DEFAULT_PARSER_CONFIG.unicode_normalization, raw_cluster)
+    assert len(normalized_cluster.encode("utf-8")) > DEFAULT_PARSER_CONFIG.max_paragraph_utf8_bytes
+
+    path = build_epub(
+        tmp_path / "combining.epub",
+        docs=[FixtureDoc(href="text/ch01.xhtml", paragraphs=(raw_cluster, "第二段。"))],
+        nav_points=[NavPoint(label="第一章 甲", target="text/ch01.xhtml")],
+    )
+    result = parse_epub(path, book_key="combining-book", config=DEFAULT_PARSER_CONFIG)
+
+    # The huge cluster alone must have been split into more than one anchor.
+    assert len(result.anchors) > 2
+    assert [c.chapter_key for c in result.chapters] == ["ch01"]
+
+    out = tmp_path / "pkg"
+    write_book_package(out, result)
+
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["bookPackageSchemaVersion"] == 3
+
+    paragraphs = [
+        json.loads(line) for line in (out / "paragraphs.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    for paragraph in paragraphs:
+        assert len(paragraph["text"]) <= DEFAULT_PARSER_CONFIG.max_paragraph_unicode_scalars
+        assert len(paragraph["text"].encode("utf-8")) <= DEFAULT_PARSER_CONFIG.max_paragraph_utf8_bytes
+
+    reconstructed = "".join(p["text"] for p in paragraphs)
+    assert reconstructed == normalized_cluster + "第二段。"
+
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))["anchors"]
+    assert [a["chapterKey"] for a in anchors] == ["ch01"] * len(anchors)
+    assert [a["paragraphOrder"] for a in anchors] == sorted(a["paragraphOrder"] for a in anchors)
 
 
 def test_protected_content_aborts_without_writing_anchors(tmp_path):

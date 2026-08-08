@@ -25,7 +25,7 @@ def test_manifest_persists_the_exact_descriptor_that_created_its_fingerprint(tmp
 
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     expected = parser_descriptor(DEFAULT_PARSER_CONFIG)
-    assert manifest["bookPackageSchemaVersion"] == 2
+    assert manifest["bookPackageSchemaVersion"] == 3
     assert manifest["parserDescriptor"] == expected
     assert manifest["parserDescriptor"]["parserFingerprint"] == manifest["parserFingerprint"]
     assert manifest["parserFingerprint"] == parser_fingerprint(DEFAULT_PARSER_CONFIG)
@@ -46,4 +46,7 @@ def test_descriptor_is_not_inferred_after_parse(tmp_path):
         "max_entry_uncompressed_bytes": 50 * 1024 * 1024,
         "max_total_uncompressed_bytes": 300 * 1024 * 1024,
         "max_compression_ratio": 200.0,
+        "text_unit_contract": "unicode-scalar-v1",
+        "max_paragraph_unicode_scalars": 12_000,
+        "max_paragraph_utf8_bytes": 36_000,
     }

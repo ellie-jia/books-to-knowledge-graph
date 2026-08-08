@@ -21,6 +21,7 @@ BLOCK_TAGS = frozenset(
 DROP_TAGS = frozenset({"script", "style", "head", "title"})
 
 _WHITESPACE = re.compile(r"\s+")
+SENTENCE_ENDERS = frozenset("。！？.!?…")
 
 
 def normalize_text(raw: str, config: ParserConfig) -> str:
@@ -77,6 +78,36 @@ class _BlockCollector(HTMLParser):
         self._flush()
 
 
+def split_normalized_block(text: str, config: ParserConfig) -> tuple[str, ...]:
+    """Split one normalized block without changing its scalar sequence."""
+    if not text:
+        return ()
+    result: list[str] = []
+    remaining = text
+    while remaining:
+        if (
+            len(remaining) <= config.max_paragraph_unicode_scalars
+            and len(remaining.encode("utf-8")) <= config.max_paragraph_utf8_bytes
+        ):
+            result.append(remaining)
+            break
+
+        prefix = remaining[: config.max_paragraph_unicode_scalars]
+        while prefix and len(prefix.encode("utf-8")) > config.max_paragraph_utf8_bytes:
+            prefix = prefix[:-1]
+        if not prefix:
+            raise ValueError("unable to split a normalized block within paragraph limits")
+
+        cut = len(prefix)
+        for index in range(len(prefix) - 1, len(prefix) // 2 - 1, -1):
+            if prefix[index] in SENTENCE_ENDERS:
+                cut = index + 1
+                break
+        result.append(prefix[:cut])
+        remaining = remaining[cut:]
+    return tuple(result)
+
+
 def extract_blocks(html: str, config: ParserConfig) -> tuple[tuple[str, ...], int]:
     """返回 (段落, 被清理的不可见字符数)。
 
@@ -94,5 +125,5 @@ def extract_blocks(html: str, config: ParserConfig) -> tuple[tuple[str, ...], in
         removed_total += removed
         text = normalize_text(cleaned, config)
         if len(text) >= config.min_paragraph_characters:
-            result.append(text)
+            result.extend(split_normalized_block(text, config))
     return tuple(result), removed_total

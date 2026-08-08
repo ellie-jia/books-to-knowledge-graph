@@ -1,14 +1,1 @@
-{
-  "bookKey": "views-alpha",
-  "title": "Views Alpha",
-  "author": "Fixture Author C",
-  "language": "zh-CN",
-  "sourceFile": "fixtures/ui/views/books/views-alpha.txt",
-  "sourceSha256": "sha256:b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
-  "parserFingerprint": "parser_7e9faefd4772",
-  "parserDescriptor": {"parserCodeVersion":"fixture-1","anchorSchemaVersion":1,"bookPackageSchemaVersion":2,"parserConfigHash":"cfg_c9199f86f469","extractionBackend":"fixture-parser","normalizationConfig":{"unicode_normalization":"NFC","extraction_backend":"fixture-parser","min_paragraph_characters":2,"min_paragraph_count":1,"min_body_character_count":2,"min_nav_coverage_ratio":0.6,"min_chapter_paragraphs":1,"max_archive_entries":5000,"max_entry_uncompressed_bytes":52428800,"max_total_uncompressed_bytes":314572800,"max_compression_ratio":200},"pythonVersion":"3.12.0","unicodeVersion":"15.0.0","parserFingerprint":"parser_7e9faefd4772"},
-  "bookPackageSchemaVersion": 2,
-  "sourceGranularity": "paragraph",
-  "traceabilityStatus": "ready",
-  "contentType": "text"
-}
+{"bookKey":"views-alpha","title":"Views Alpha","author":"Fixture Author C","language":"zh-CN","sourceFile":"fixtures/ui/views/books/views-alpha.txt","sourceSha256":"sha256:b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0","parserFingerprint":"parser_bf32e68437a7","parserDescriptor":{"parserCodeVersion":"1.2.0","anchorSchemaVersion":1,"bookPackageSchemaVersion":3,"parserConfigHash":"cfg_b18861b87563","extractionBackend":"fixture-parser","normalizationConfig":{"unicode_normalization":"NFC","extraction_backend":"fixture-parser","min_paragraph_characters":2,"min_paragraph_count":1,"min_body_character_count":2,"min_nav_coverage_ratio":0.6,"min_chapter_paragraphs":1,"max_archive_entries":5000,"max_entry_uncompressed_bytes":52428800,"max_total_uncompressed_bytes":314572800,"max_compression_ratio":200,"text_unit_contract":"unicode-scalar-v1","max_paragraph_unicode_scalars":12000,"max_paragraph_utf8_bytes":36000},"pythonVersion":"3.12.0","unicodeVersion":"15.0.0","parserFingerprint":"parser_bf32e68437a7"},"bookPackageSchemaVersion":3,"sourceGranularity":"paragraph","traceabilityStatus":"ready","contentType":"text"}
