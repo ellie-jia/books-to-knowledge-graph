@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { generationDepthSchema, generationPurposeSchema } from "./generation-config.js";
 import { countGraphemes } from "./graphemes.js";
 import { semanticKeySchema, semanticRelationTypeSchema } from "./primitives.js";
 import {
@@ -27,8 +28,8 @@ export const collectionCurationSchema = z
     bookKeys: z.array(semanticKeySchema).min(1),
     sourceInputs: z.array(z.string().min(1)).min(1),
     skillOutputPath: z.string().min(1),
-    purpose: z.string().min(1),
-    depth: z.enum(["reference", "study"]),
+    purpose: generationPurposeSchema,
+    depth: generationDepthSchema,
     defaultCanvasPresetKey: semanticKeySchema,
     releasePolicy: z
       .object({

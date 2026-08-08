@@ -37,7 +37,7 @@ const TIMESTAMP = "2026-08-05T00:00:00+08:00";
 
 function awaitingConfirmationFixture(runId: string): WorkflowRun {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     runId,
     operation: "build",
     revision: 0,
@@ -76,7 +76,7 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
 /** Deliberately packs Chinese text, emoji, ints, null, nested objects and a sorted array. */
 function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: number; hash: string }): WorkflowRun {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     runId,
     operation: "build",
     revision: previous.revision + 1,
@@ -125,6 +125,7 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
       executionMode: "local",
       provider: null,
       remoteContentConsent: null,
+      chapterTransferEstimate: null,
       requestHash: SHA,
     },
   };

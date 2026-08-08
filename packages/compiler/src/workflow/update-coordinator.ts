@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { WORKFLOW_RUN_SCHEMA_VERSION } from "@bkg/schema";
 import type {
   BookKeyAssignment,
   BookKeyAssignmentEntry,
@@ -27,7 +28,6 @@ import {
   type PreviousSourceFile,
 } from "./change-set.js";
 import {
-  DEFAULT_GENERATION_CONFIG,
   assertGenerationDecisionBookKeys,
   buildGenerationRequest,
   parseAndVerifyGenerationRequest,
@@ -367,6 +367,14 @@ export async function computeConditionalOutcome(params: {
     anchorResolverFingerprint,
     skillConflict: null,
     skillConflictChoice: null,
+    confirmationDefaults: {
+      bookKeys: [...new Set(inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null))].sort(),
+      collectionName: params.located.collection.name,
+      skillName: params.located.collection.skill_name,
+      skillOutputPath: target.relativePath,
+      purpose: params.located.collection.purpose,
+      depth: params.located.collection.depth,
+    },
   });
   return { kind: "awaiting_confirmation", inputSnapshot, requestPath, generationRequestHash: requestHash };
 }
@@ -396,6 +404,7 @@ async function writeGenerationRequest(params: {
   readonly anchorResolverFingerprint: string;
   readonly skillConflict: Parameters<typeof buildGenerationRequest>[0]["skillConflict"];
   readonly skillConflictChoice: SkillConflictChoice | null;
+  readonly confirmationDefaults: Parameters<typeof buildGenerationRequest>[0]["confirmationDefaults"];
 }): Promise<{ readonly requestPath: string; readonly requestHash: string }> {
   const bookKeys = params.inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null);
   const candidatePackageDirs = await Promise.all(
@@ -406,7 +415,8 @@ async function writeGenerationRequest(params: {
     candidateBooks: [...candidateBooks],
     anchorResolverFingerprint: params.anchorResolverFingerprint,
     inputSnapshot: params.inputSnapshot,
-    defaultConfig: DEFAULT_GENERATION_CONFIG,
+    confirmationDefaults: params.confirmationDefaults,
+    chapterTransferManifest: null,
     skillConflict: params.skillConflict,
     skillConflictChoice: params.skillConflictChoice,
   });
@@ -460,9 +470,9 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   const createdAt = nowIso(options.clock);
   const candidateRoot = `.work/collections/${runId}/compiled`;
   const identity = {
-    schemaVersion: 2 as const,
+    schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
     runId,
-    operation: "update" as const,
+    operation: "update",
     revision: 0,
     previousHash: null,
     createdAt,
@@ -471,13 +481,13 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     targetRouteKey: located.routeKey,
     candidateRoot,
     changeSetHash,
-    curationScope: "source_changes" as const,
+    curationScope: "source_changes",
     guideRecurationAuthoritySnapshotHash: null,
     bookKeyAssignment: null,
     removalDecision: null,
     skillConflictChoice: null,
     generationDecision: null,
-  };
+  } as const;
 
   if (changeSet.removed.length > 0) {
     const pendingRemovals = [...changeSet.removed]
@@ -794,6 +804,18 @@ export async function resolveUpdateSkillConflictChoice(
   }
 
   const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
+  const located = await locateCollection(workspaceRoot, run.targetRouteKey);
+  const effectiveSkillName = choice.kind === "rename" ? choice.renamedSkillName! : located.collection.skill_name;
+  const effectiveSkillPath = await resolveSkillDestination(
+    workspaceRoot,
+    `${skillRoot}/${effectiveSkillName}/`,
+    effectiveSkillName,
+  );
+  const effectiveBookKeys = [...new Set(
+    run.inputSnapshot.files
+      .map((file) => file.bookKey)
+      .filter((key): key is string => key !== null),
+  )].sort();
   const { requestPath, requestHash } = await writeGenerationRequest({
     workspaceRoot,
     runId,
@@ -802,6 +824,14 @@ export async function resolveUpdateSkillConflictChoice(
     anchorResolverFingerprint,
     skillConflict: run.skillConflictRequest,
     skillConflictChoice: choice,
+    confirmationDefaults: {
+      bookKeys: effectiveBookKeys,
+      collectionName: located.collection.name,
+      skillName: effectiveSkillName,
+      skillOutputPath: effectiveSkillPath.relativePath,
+      purpose: located.collection.purpose,
+      depth: located.collection.depth,
+    },
   });
   const advanced = await casAdvanceRun(workspaceRoot, {
     ...baseFields(run),

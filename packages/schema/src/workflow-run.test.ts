@@ -25,7 +25,7 @@ const OTHER_SHA = `sha256:${"b".repeat(64)}`;
 const TIMESTAMP = "2026-08-05T00:00:00+08:00";
 
 const baseIdentity = {
-  schemaVersion: 2 as const,
+  schemaVersion: 3 as const,
   runId: RUN_ID,
   operation: "build" as const,
   revision: 0,
@@ -388,8 +388,8 @@ describe("generationDecisionSchema", () => {
     requestHash: SHA,
   };
 
-  const local = { executionMode: "local" as const, provider: null, remoteContentConsent: null };
-  const remote = { executionMode: "remote" as const, provider: "anthropic", remoteContentConsent: true as const };
+  const local = { executionMode: "local" as const, provider: null, remoteContentConsent: null, chapterTransferEstimate: null };
+  const remote = { executionMode: "remote" as const, provider: "anthropic", remoteContentConsent: true as const, chapterTransferEstimate: null };
 
   it("requires a real provider string when executionMode is remote", () => {
     expect(
@@ -429,6 +429,110 @@ describe("generationDecisionSchema", () => {
         excerptText: "整段原文",
       }).success,
     ).toBe(false);
+  });
+
+  describe("chapterTransferEstimate", () => {
+    const validEstimate = {
+      requestHash: SHA,
+      provider: "anthropic",
+      model: "claude-test",
+      estimatedInputTokens: 1000,
+      estimatedOutputTokens: 2000,
+      estimateMethod: "actual host tokenizer count",
+    };
+
+    it("requires chapterTransferEstimate to be explicitly present (no default)", () => {
+      const { chapterTransferEstimate: _omitted, ...withoutField } = { ...base, ...local };
+      expect(generationDecisionSchema.safeParse(withoutField).success).toBe(false);
+    });
+
+    it("forbids a non-null chapterTransferEstimate when executionMode is local", () => {
+      expect(
+        generationDecisionSchema.safeParse({ ...base, ...local, chapterTransferEstimate: validEstimate }).success,
+      ).toBe(false);
+    });
+
+    it("accepts a remote decision with a null chapterTransferEstimate (no chapter analysis requested)", () => {
+      expect(generationDecisionSchema.safeParse({ ...base, ...remote, chapterTransferEstimate: null }).success).toBe(true);
+    });
+
+    it("accepts a remote decision with a well-formed non-null chapterTransferEstimate", () => {
+      expect(
+        generationDecisionSchema.safeParse({
+          ...base,
+          ...remote,
+          chapterTransferEstimate: { ...validEstimate, requestHash: base.requestHash, provider: "anthropic" },
+        }).success,
+      ).toBe(true);
+    });
+
+    it("rejects a chapterTransferEstimate.requestHash that disagrees with the decision's own requestHash", () => {
+      expect(
+        generationDecisionSchema.safeParse({
+          ...base,
+          ...remote,
+          chapterTransferEstimate: { ...validEstimate, requestHash: OTHER_SHA, provider: "anthropic" },
+        }).success,
+      ).toBe(false);
+    });
+
+    it("rejects a chapterTransferEstimate.provider that disagrees with the decision's own provider", () => {
+      expect(
+        generationDecisionSchema.safeParse({
+          ...base,
+          ...remote,
+          chapterTransferEstimate: { ...validEstimate, requestHash: base.requestHash, provider: "openai" },
+        }).success,
+      ).toBe(false);
+    });
+
+    it("rejects a reserved provider-neutral estimateMethod string only at Task 7's request-aware layer — Task 6 accepts any non-empty method here", () => {
+      // Task 6 only validates the standalone shape; rejecting reserved manifest-derived method
+      // names requires chapterTransferManifest context that does not exist at this layer yet.
+      expect(
+        generationDecisionSchema.safeParse({
+          ...base,
+          ...remote,
+          chapterTransferEstimate: { ...validEstimate, requestHash: base.requestHash, provider: "anthropic", estimateMethod: "ceil_transfer_utf8_bytes_div_3" },
+        }).success,
+      ).toBe(true);
+    });
+
+    it("accepts provider/model at exactly 160 graphemes and rejects 161", () => {
+      const at160 = { ...validEstimate, requestHash: base.requestHash, provider: "字".repeat(160) };
+      expect(generationDecisionSchema.safeParse({ ...base, ...remote, provider: "anthropic", chapterTransferEstimate: { ...at160, provider: "anthropic" } }).success).toBe(true);
+      const over = { ...validEstimate, requestHash: base.requestHash, provider: "anthropic", model: "字".repeat(161) };
+      expect(generationDecisionSchema.safeParse({ ...base, ...remote, chapterTransferEstimate: over }).success).toBe(false);
+    });
+
+    it("accepts estimateMethod at exactly 500 graphemes and rejects 501", () => {
+      const at500 = { ...validEstimate, requestHash: base.requestHash, provider: "anthropic", estimateMethod: "字".repeat(500) };
+      expect(generationDecisionSchema.safeParse({ ...base, ...remote, chapterTransferEstimate: at500 }).success).toBe(true);
+      const over = { ...validEstimate, requestHash: base.requestHash, provider: "anthropic", estimateMethod: "字".repeat(501) };
+      expect(generationDecisionSchema.safeParse({ ...base, ...remote, chapterTransferEstimate: over }).success).toBe(false);
+    });
+
+    it("rejects non-positive or non-integer token estimates", () => {
+      for (const bad of [0, -1, 1.5]) {
+        expect(
+          generationDecisionSchema.safeParse({
+            ...base,
+            ...remote,
+            chapterTransferEstimate: { ...validEstimate, requestHash: base.requestHash, provider: "anthropic", estimatedInputTokens: bad },
+          }).success,
+        ).toBe(false);
+      }
+    });
+
+    it("rejects an unrecognized field on chapterTransferEstimate (strict)", () => {
+      expect(
+        generationDecisionSchema.safeParse({
+          ...base,
+          ...remote,
+          chapterTransferEstimate: { ...validEstimate, requestHash: base.requestHash, provider: "anthropic", extra: true },
+        }).success,
+      ).toBe(false);
+    });
   });
 });
 

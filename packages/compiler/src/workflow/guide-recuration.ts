@@ -4,6 +4,7 @@ import { join, relative, resolve } from "node:path";
 import {
   guideRecurationAuthoritySnapshotInputSchema,
   guideRecurationAuthoritySnapshotSchema,
+  WORKFLOW_RUN_SCHEMA_VERSION,
   type GuideRecurationAuthoritySnapshot,
   type CurationRequestInput,
   type WorkflowRun,
@@ -141,7 +142,7 @@ export async function prepareGuideRecuration(options: {
   await rename(temporarySnapshotPath, snapshotPath);
   const persisted = await persistCurationHandoff(options.workspaceRoot, runId, requestInput);
   const run = await createRun(options.workspaceRoot, {
-    schemaVersion: 2,
+    schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
     runId,
     operation: "update",
     revision: 0,

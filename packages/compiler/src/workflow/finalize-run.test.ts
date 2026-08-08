@@ -73,7 +73,7 @@ async function createReadyToPublishRun(
   overrides: { readonly runId: string; readonly changeSetHash?: string },
 ): Promise<{ readonly run: WorkflowRun; readonly hash: string }> {
   const run: WorkflowRun = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     runId: overrides.runId,
     operation: "update",
     revision: 0,

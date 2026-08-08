@@ -582,6 +582,7 @@ export async function resolveUpdateRunToReadyToPublish(
     executionMode: "local",
     provider: null,
     remoteContentConsent: null,
+    chapterTransferEstimate: null,
     requestHash: request.requestHash,
   };
 
@@ -687,6 +688,7 @@ export async function driveUpdateRenameToPublish(
     executionMode: "local",
     provider: null,
     remoteContentConsent: null,
+    chapterTransferEstimate: null,
     requestHash: request.requestHash,
   };
 

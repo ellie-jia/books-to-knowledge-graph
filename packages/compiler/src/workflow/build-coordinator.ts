@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   bookManifestSchema,
+  WORKFLOW_RUN_SCHEMA_VERSION,
   type BookKeyAssignment,
   type BookKeyAssignmentEntry,
   type BookManifest,
@@ -181,7 +182,7 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
 
   const createdAt = nowIso(options.clock);
   const run: WorkflowRun = {
-    schemaVersion: 2,
+    schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
     runId,
     operation: "build",
     revision: 0,
@@ -233,12 +234,21 @@ async function advanceToAwaitingConfirmation(params: {
   const bookKeys = params.inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null);
   const candidatePackageDirs = bookKeys.map((bookKey) => join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey));
   const candidateBooks = await summarizeCandidateBooks(candidatePackageDirs);
+  const sortedBookKeys = [...new Set(bookKeys)].sort();
+  const skillName = run.targetRouteKey.split("--")[0]!;
 
   const request = buildGenerationRequest({
     candidateBooks: [...candidateBooks],
     anchorResolverFingerprint: params.anchorResolverFingerprint,
     inputSnapshot: params.inputSnapshot,
-    defaultConfig: DEFAULT_GENERATION_CONFIG,
+    confirmationDefaults: {
+      bookKeys: sortedBookKeys,
+      collectionName: skillName,
+      skillName,
+      skillOutputPath: `${DEFAULT_SKILL_ROOT}/${skillName}`,
+      ...DEFAULT_GENERATION_CONFIG,
+    },
+    chapterTransferManifest: null,
     skillConflict: params.skillConflict,
     skillConflictChoice: params.skillConflictChoice,
   });

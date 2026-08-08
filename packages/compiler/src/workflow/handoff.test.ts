@@ -108,7 +108,7 @@ async function createParentRun(
   overrides: { readonly runId: string; readonly shaB: string; readonly shaC: string },
 ): Promise<{ readonly run: WorkflowRun; readonly hash: string }> {
   const run: WorkflowRun = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     runId: overrides.runId,
     operation: "build",
     revision: 0,

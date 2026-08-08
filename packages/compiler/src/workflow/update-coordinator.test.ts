@@ -613,6 +613,7 @@ describe("state-entry validation: each stage only accepts a run at its Schema-al
           executionMode: "local",
           provider: null,
           remoteContentConsent: null,
+          chapterTransferEstimate: null,
           requestHash: `sha256:${"0".repeat(64)}`,
         },
       }),
@@ -867,6 +868,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
         executionMode: "local",
         provider: null,
         remoteContentConsent: null,
+        chapterTransferEstimate: null,
         requestHash: request.requestHash,
       },
     });
@@ -901,6 +903,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
           executionMode: "local",
           provider: null,
           remoteContentConsent: null,
+          chapterTransferEstimate: null,
           requestHash: `sha256:${"0".repeat(64)}`,
         },
       }),
@@ -997,6 +1000,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
         executionMode: "local",
         provider: null,
         remoteContentConsent: null,
+        chapterTransferEstimate: null,
         requestHash: request.requestHash,
       },
     });

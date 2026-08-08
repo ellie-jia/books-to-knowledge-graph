@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { chapterTransferEstimateSchema } from "./chapter-transfer.js";
+import { generationDepthSchema, generationPurposeSchema } from "./generation-config.js";
+export { generationDepthSchema, generationPurposeSchema } from "./generation-config.js";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 import { collectionIdSchema, routeKeySchema } from "./runtime.js";
 
@@ -7,7 +10,7 @@ import { collectionIdSchema, routeKeySchema } from "./runtime.js";
  * persisted record that `run-store.ts` reads/writes; the CLI's `--json` stdout response (built in
  * a later task) is a small projection of it, not this shape itself. See product-spec.md §8.1.
  */
-export const WORKFLOW_RUN_SCHEMA_VERSION = 2;
+export const WORKFLOW_RUN_SCHEMA_VERSION = 3;
 
 // --- Ordering helpers -------------------------------------------------------------------------
 // Mirrors packages/schema/src/publication.ts's private sortedUniqueArray/compareCodePoints: kept
@@ -41,7 +44,7 @@ function strictlySortedUnique<T>(values: readonly T[], key: (value: T) => string
  * `minLength` is enforced inside the same `superRefine` rather than via a chained `.min()`:
  * `.superRefine()` returns a `ZodEffects`, which has no array-specific methods to chain further.
  */
-function sortedUniqueArray<T extends z.ZodTypeAny>(
+export function sortedUniqueArray<T extends z.ZodTypeAny>(
   schema: T,
   key: (value: z.infer<T>) => string,
   minLength = 0,
@@ -211,7 +214,6 @@ export const skillConflictChoiceSchema = z
 // --- Generation decision --------------------------------------------------------------------------
 
 export const executionModeSchema = z.enum(["local", "remote"]);
-export const generationDepthSchema = z.enum(["reference", "study"]);
 
 export const generationDecisionSchema = z
   .object({
@@ -220,7 +222,7 @@ export const generationDecisionSchema = z
     skillName: semanticKeySchema,
     skillOutputPath: workspaceRelativePathSchema,
     /** V1 only ships the synthesis purpose described in product-spec §8.1; not a free-form enum. */
-    purpose: z.literal("synthesis"),
+    purpose: generationPurposeSchema,
     depth: generationDepthSchema,
     executionMode: executionModeSchema,
     /** Required (non-null) exactly when executionMode is "remote"; CLI must never guess this. */
@@ -232,6 +234,13 @@ export const generationDecisionSchema = z
      */
     remoteContentConsent: z.literal(true).nullable(),
     requestHash: sha256Schema,
+    /**
+     * Required (never defaulted) so no v2 record or accidental omission can hide it. Task 6 only
+     * enforces the executionMode-only half of the truth table (local ⇒ null); the full
+     * chapterTransferManifest-aware three-branch table is Task 7's `chapterTransferManifest`-bound
+     * refinement once that field exists on the request/decision.
+     */
+    chapterTransferEstimate: chapterTransferEstimateSchema.nullable(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -249,6 +258,15 @@ export const generationDecisionSchema = z
     }
     if (value.executionMode === "local" && value.remoteContentConsent !== null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "本地模式不得包含 remoteContentConsent 字段" });
+    }
+    if (value.executionMode === "local" && value.chapterTransferEstimate !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "本地模式不得包含 chapterTransferEstimate" });
+    }
+    if (value.chapterTransferEstimate !== null && value.chapterTransferEstimate.requestHash !== value.requestHash) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "chapterTransferEstimate.requestHash 必须等于 decision 的 requestHash" });
+    }
+    if (value.chapterTransferEstimate !== null && value.provider !== null && value.chapterTransferEstimate.provider !== value.provider) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "chapterTransferEstimate.provider 必须等于 decision 的 provider" });
     }
   });
 

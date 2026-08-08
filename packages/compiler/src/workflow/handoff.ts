@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { WORKFLOW_RUN_SCHEMA_VERSION } from "@bkg/schema";
 import type {
   HandoffFromParent,
   PublicationSourceManifest,
@@ -281,7 +282,7 @@ export async function createHandoffChild(
 
   const createdAt = nowIso(params.clock);
   const childRun: WorkflowRun = {
-    schemaVersion: 2,
+    schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
     runId: handoff.childRunId,
     operation: "update",
     revision: 0,
