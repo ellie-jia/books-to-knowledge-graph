@@ -3,9 +3,9 @@ import { computeCurationFingerprint } from "./fingerprint.js";
 import type { CurationSnapshot, LoadedBook } from "./load-curation.js";
 
 const parserDescriptor = {
-  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 2 as const,
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 3 as const,
   parserConfigHash: "cfg_123456789abc", extractionBackend: "test-parser",
-  normalizationConfig: { unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1 },
+  normalizationConfig: { unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1, text_unit_contract: "unicode-scalar-v1", max_paragraph_unicode_scalars: 12000, max_paragraph_utf8_bytes: 36000 },
   pythonVersion: "3.12.0", unicodeVersion: "15.0.0", parserFingerprint: "parser_test000001",
 };
 
@@ -20,7 +20,7 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
       sourceSha256: `sha256:${"1".repeat(64)}`,
       parserFingerprint: "parser_test000001",
       parserDescriptor,
-      bookPackageSchemaVersion: 2,
+      bookPackageSchemaVersion: 3,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       contentType: "text",
@@ -112,7 +112,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
       purpose: "synthesis",
       depth: "study",
       defaultCanvasPresetKey: "full-graph",
-      releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0 },
+      releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
     },
     books: [makeBook()],
     connections: { connections: [] },
@@ -161,7 +161,7 @@ describe("computeCurationFingerprint", () => {
   it("changes when the release policy floor changes", () => {
     const snapshot = makeSnapshot();
     const changed = makeSnapshot({
-      collection: { ...snapshot.collection, releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3 } },
+      collection: { ...snapshot.collection, releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3, minChapterDigestCoverageRatio: 0 } },
     });
     expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(snapshot));
   });
@@ -353,7 +353,7 @@ describe("computeCurationFingerprint", () => {
   it("changes when a book's Book Package schema version changes", () => {
     const base = makeSnapshot();
     const changed = makeSnapshot({
-      books: [makeBook({ manifest: { ...base.books[0]!.manifest, bookPackageSchemaVersion: 3 as never } })],
+      books: [makeBook({ manifest: { ...base.books[0]!.manifest, bookPackageSchemaVersion: 4 as never } })],
     });
     expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
   });

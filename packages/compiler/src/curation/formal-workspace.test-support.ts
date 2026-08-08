@@ -20,9 +20,11 @@ const TEST_PARSER_CONFIG = {
   min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6,
   min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1,
   max_total_uncompressed_bytes: 1, max_compression_ratio: 1,
+  text_unit_contract: "unicode-scalar-v1", max_paragraph_unicode_scalars: 12_000,
+  max_paragraph_utf8_bytes: 36_000,
 };
 const TEST_PARSER_DESCRIPTOR_PAYLOAD = {
-  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 2 as const,
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 3 as const,
   parserConfigHash: parserConfigHash(TEST_PARSER_CONFIG), extractionBackend: "test-parser",
   normalizationConfig: TEST_PARSER_CONFIG, pythonVersion: "3.12.0", unicodeVersion: "15.0.0",
 };
@@ -102,7 +104,7 @@ function manifestPayload(bookKey: string, title: string, overrides: ManifestOver
     sourceSha256: `sha256:${"7".repeat(64)}`,
     parserFingerprint: TEST_PARSER_FINGERPRINT,
     parserDescriptor: TEST_PARSER_DESCRIPTOR,
-    bookPackageSchemaVersion: 2,
+    bookPackageSchemaVersion: 3,
     sourceGranularity: "paragraph",
     traceabilityStatus: "ready",
     contentType: "text",
@@ -365,7 +367,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     purpose: "synthesis",
     depth: "study",
     defaultCanvasPresetKey: "full-graph",
-    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 },
+    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   });
   await writeYaml(join(root, `curation/collections/${routeKey}/connections.yaml`), {
     connections: [

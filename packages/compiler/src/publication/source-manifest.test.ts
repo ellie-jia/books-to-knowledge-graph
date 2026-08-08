@@ -50,7 +50,7 @@ function manifest(
     sourceSha256,
     parserFingerprint: TEST_PARSER_FINGERPRINT,
     parserDescriptor: TEST_PARSER_DESCRIPTOR,
-    bookPackageSchemaVersion: 2,
+    bookPackageSchemaVersion: 3,
     sourceGranularity: "paragraph",
     traceabilityStatus: "ready",
     contentType: "text",
@@ -72,7 +72,7 @@ function collection(sourceInputs: readonly string[], bookKeys: readonly string[]
     purpose: "synthesis",
     depth: "study",
     defaultCanvasPresetKey: "full-graph",
-    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 },
+    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };
 }
 
@@ -100,7 +100,7 @@ async function inventoryWithSourceInputs(root: string, sourceInputs: readonly st
     "purpose: synthesis",
     "depth: study",
     "defaultCanvasPresetKey: full-graph",
-    "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 }",
+    "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
     "",
   ].join("\n");
   await mkdir(join(root, "curation/collections", routeKey), { recursive: true });

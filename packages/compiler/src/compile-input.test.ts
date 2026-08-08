@@ -24,7 +24,7 @@ function fakeLoadedCuration(): LoadedCuration {
     purpose: "synthesis",
     depth: "study",
     defaultCanvasPresetKey: "full-graph",
-    releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0 },
+    releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };
   return {
     routeKey: "fake-collection--f00099",

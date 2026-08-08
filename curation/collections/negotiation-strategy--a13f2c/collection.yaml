@@ -17,3 +17,4 @@ defaultCanvasPresetKey: full-graph
 releasePolicy:
   minNodeCount: 12
   minCrossBookEdgeCount: 3
+  minChapterDigestCoverageRatio: 0

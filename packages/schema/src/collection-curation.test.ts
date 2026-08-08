@@ -14,7 +14,7 @@ const validCollection = {
   purpose: "synthesis",
   depth: "study",
   defaultCanvasPresetKey: "full-graph",
-  releasePolicy: { minNodeCount: 2, minCrossBookEdgeCount: 1 },
+  releasePolicy: { minNodeCount: 2, minCrossBookEdgeCount: 1, minChapterDigestCoverageRatio: 0 },
 };
 
 describe("collectionCurationSchema", () => {
@@ -34,6 +34,26 @@ describe("collectionCurationSchema", () => {
   it("rejects a negative release threshold", () => {
     const bad = { ...validCollection, releasePolicy: { minNodeCount: -1, minCrossBookEdgeCount: 0 } };
     expect(collectionCurationSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("requires minChapterDigestCoverageRatio — omitting it fails", () => {
+    const { minChapterDigestCoverageRatio: _omitted, ...rest } = validCollection.releasePolicy;
+    const bad = { ...validCollection, releasePolicy: rest };
+    expect(collectionCurationSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("accepts minChapterDigestCoverageRatio at both boundaries of [0,1]", () => {
+    for (const ratio of [0, 1]) {
+      const ok = { ...validCollection, releasePolicy: { ...validCollection.releasePolicy, minChapterDigestCoverageRatio: ratio } };
+      expect(collectionCurationSchema.safeParse(ok).success).toBe(true);
+    }
+  });
+
+  it("rejects minChapterDigestCoverageRatio outside [0,1]", () => {
+    for (const ratio of [-0.01, 1.01, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const bad = { ...validCollection, releasePolicy: { ...validCollection.releasePolicy, minChapterDigestCoverageRatio: ratio } };
+      expect(collectionCurationSchema.safeParse(bad).success).toBe(false);
+    }
   });
 
   it("rejects duplicate book keys", () => {

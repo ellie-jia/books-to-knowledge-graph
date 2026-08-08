@@ -80,13 +80,16 @@ const TEST_PARSER_CONFIG = {
   max_entry_uncompressed_bytes: 1,
   max_total_uncompressed_bytes: 1,
   max_compression_ratio: 1,
+  text_unit_contract: "unicode-scalar-v1",
+  max_paragraph_unicode_scalars: 12000,
+  max_paragraph_utf8_bytes: 36000,
 };
 
 function testParserDescriptor(seed: string) {
   const payload = {
     parserCodeVersion: seed,
     anchorSchemaVersion: 1,
-    bookPackageSchemaVersion: 2 as const,
+    bookPackageSchemaVersion: 3 as const,
     parserConfigHash: parserConfigHash(TEST_PARSER_CONFIG),
     extractionBackend: "test-parser",
     normalizationConfig: TEST_PARSER_CONFIG,
@@ -123,7 +126,7 @@ async function writeAuthoritativeBook(
       sourceSha256: sha256,
       parserFingerprint: fingerprint,
       parserDescriptor: descriptor,
-      bookPackageSchemaVersion: 2,
+      bookPackageSchemaVersion: 3,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       contentType: "text",
@@ -265,7 +268,7 @@ async function setupPublishedCollection(
       purpose: "synthesis",
       depth: "study",
       defaultCanvasPresetKey: "full-graph",
-      releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 },
+      releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
     }),
   );
   return { shaByBookKey };

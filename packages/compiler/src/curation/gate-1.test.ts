@@ -16,9 +16,9 @@ const ROUTE_KEY = "negotiation-strategy--a13f2c";
 const FINGERPRINT = `sha256:${"a".repeat(64)}`;
 const SEMANTIC_FINGERPRINT_PLACEHOLDER = `sha256:${"b".repeat(64)}`;
 const parserDescriptor = {
-  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 2 as const,
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 3 as const,
   parserConfigHash: "cfg_123456789abc", extractionBackend: "test-parser",
-  normalizationConfig: { unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1 },
+  normalizationConfig: { unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1, text_unit_contract: "unicode-scalar-v1", max_paragraph_unicode_scalars: 12000, max_paragraph_utf8_bytes: 36000 },
   pythonVersion: "3.12.0", unicodeVersion: "15.0.0", parserFingerprint: "parser_test000001",
 };
 
@@ -70,7 +70,7 @@ function makeBook(bookKey: string, items: readonly ItemSpec[], relations: readon
       sourceSha256: `sha256:${"3".repeat(64)}`,
       parserFingerprint: "parser_test000001",
       parserDescriptor,
-      bookPackageSchemaVersion: 2,
+      bookPackageSchemaVersion: 3,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       contentType: "text",
@@ -185,7 +185,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
       purpose: "synthesis",
       depth: "study",
       defaultCanvasPresetKey: "full-graph",
-      releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3 },
+      releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3, minChapterDigestCoverageRatio: 0 },
     },
     books: [makeBook("advantage", ADVANTAGE_ITEMS), makeBook("harvard", HARVARD_ITEMS)],
     connections: makeConnections(BASE_CONNECTIONS),
@@ -300,7 +300,7 @@ describe("evaluateGate1 — baseline", () => {
 describe("evaluateGate1 — demo release floor", () => {
   it("fails when releasePolicy.minNodeCount is below the demo floor even inside a newly matching fingerprint", () => {
     const loaded = makeLoaded({
-      collection: { ...makeSnapshot().collection, releasePolicy: { minNodeCount: 11, minCrossBookEdgeCount: 3 } },
+      collection: { ...makeSnapshot().collection, releasePolicy: { minNodeCount: 11, minCrossBookEdgeCount: 3, minChapterDigestCoverageRatio: 0 } },
     });
     const result = evaluateGate1(loaded, makeAssessment({ curationFingerprint: loaded.curationFingerprint }));
     expect(result.passed).toBe(false);
@@ -309,7 +309,7 @@ describe("evaluateGate1 — demo release floor", () => {
 
   it("fails when releasePolicy.minCrossBookEdgeCount is below the demo floor", () => {
     const loaded = makeLoaded({
-      collection: { ...makeSnapshot().collection, releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 2 } },
+      collection: { ...makeSnapshot().collection, releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 2, minChapterDigestCoverageRatio: 0 } },
     });
     const result = evaluateGate1(loaded, makeAssessment({ curationFingerprint: loaded.curationFingerprint }));
     expect(result.failures.map((f) => f.code)).toContain("demo_release_floor");

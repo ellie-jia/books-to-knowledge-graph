@@ -34,6 +34,7 @@ export const collectionCurationSchema = z
       .object({
         minNodeCount: z.number().int().nonnegative(),
         minCrossBookEdgeCount: z.number().int().nonnegative(),
+        minChapterDigestCoverageRatio: z.number().finite().min(0).max(1),
       })
       .strict(),
   })

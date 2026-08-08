@@ -223,7 +223,7 @@ async function writeSecondCollection(root: string): Promise<void> {
     "purpose: synthesis",
     "depth: study",
     "defaultCanvasPresetKey: full-graph",
-    "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 }",
+    "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
     "",
   ].join("\n");
   await writeFile(join(root, "curation/collections", routeKey, "collection.yaml"), yaml, "utf8");
@@ -269,7 +269,7 @@ describe("publishing all routes yields one owner per Skill target with no overla
       "purpose: synthesis",
       "depth: study",
       "defaultCanvasPresetKey: full-graph",
-      "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 }",
+      "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
       "",
     ].join("\n");
     await writeFile(join(root, "curation/collections", routeKey, "collection.yaml"), yaml, "utf8");

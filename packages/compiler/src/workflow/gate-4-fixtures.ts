@@ -386,7 +386,7 @@ export async function bootstrapPublishedCollection(options: BootstrapOptions): P
     purpose: "synthesis",
     depth: "study",
     defaultCanvasPresetKey: "full-graph",
-    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 },
+    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   });
   await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "connections.yaml"), connectionsYaml(books));
   await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "views/overview.yaml"), {

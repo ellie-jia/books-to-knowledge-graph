@@ -75,7 +75,7 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
         sourceSha256: `sha256:${"7".repeat(64)}`,
         parserFingerprint: TEST_PARSER_FINGERPRINT,
         parserDescriptor: TEST_PARSER_DESCRIPTOR,
-        bookPackageSchemaVersion: 2,
+        bookPackageSchemaVersion: 3,
     sourceGranularity: "paragraph",
     traceabilityStatus: "ready",
     contentType: "text",
@@ -190,7 +190,7 @@ async function writeGateFixtureWorkspace(root: string): Promise<void> {
     purpose: "synthesis",
     depth: "study",
     defaultCanvasPresetKey: "full-graph",
-    releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3 },
+    releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3, minChapterDigestCoverageRatio: 0 },
   });
   await writeYamlFile(join(root, `curation/collections/${ROUTE_KEY}/connections.yaml`), {
     connections: CONNECTIONS.map((spec) => ({

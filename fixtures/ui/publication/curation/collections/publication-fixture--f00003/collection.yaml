@@ -13,3 +13,4 @@ defaultCanvasPresetKey: required-publication-preset
 releasePolicy:
   minNodeCount: 4
   minCrossBookEdgeCount: 1
+  minChapterDigestCoverageRatio: 0

@@ -355,7 +355,7 @@ describe("shared bookKey removal (P0-F active orphan book contract)", () => {
         "purpose: synthesis",
         "depth: study",
         "defaultCanvasPresetKey: full-graph",
-        "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 }",
+        "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
         "",
       ].join("\n"),
     );
