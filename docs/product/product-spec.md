@@ -5510,3 +5510,17 @@ Licensed under the MIT License
     SDK，不跳过用户确认、candidate root、Compiler 校验或可恢复发布。
 87. 策展 Schema、Prompt 或 profile 漂移使用独立 `recuration-required`；原始书籍未变时不得
     为了重做语义策展而伪造 source 变更或无条件重跑 Parser。
+88. P1-B：全书逐章知识覆盖使用 `ChapterDigest` 与 `zeroPromotionReason`，章节、主题和分块都不成为图关系端点；
+    `digestContractFingerprint`、`generationDecisionHash` 与 `chapterTransferManifest` 绑定每次分析。
+89. Parser v3 使用 `unicode-scalar-v1`，段落上限为 `12_000` Unicode scalar、`36_000` UTF-8 bytes，
+    私有章节请求上限为 `131_072` bytes；外部 Agent JSON 大小上限、`sourceRefs.max(64)`、
+    `promotedNodeRefs.max(32)`、`262_144` 与 `16_777_216` 的文件上限均在解析前执行。
+90. `authority loader 不读取 .work`；候选 provenance 只在私有 candidate 中存在，durable authority 只保存
+    已验证的 Digest、lock、completion 与 merge commitments。确定性检查和 `agent_semantic` attestation 分开。
+91. `minChapterDigestCoverageRatio` 是 Collection release policy 的必填项；正式 P1-B Collection 要求 `1`，
+    bootstrap fixture 可显式使用 `0`。`skillOutputPath 必须使用规范化后的 workspace-relative path`。
+92. `chapterTransferEstimate`、`estimatedInputTokens`、`estimatedOutputTokens`、`maxOutputTokens`、
+    `requiredConfirmation` 与 `ambiguous chapter identity` 属于生成确认的机器合同。
+93. 违反段落上限的手写、过期或合同不匹配候选进入终态 `blocked`，`blockedReason.code` 固定为
+    `chapter_input_oversize`，不静默从覆盖率中剔除该章节。下一阶段 P1-C：通用 Agent 策展负责把
+    本阶段证明过的流程封装为领域无关 Skill。

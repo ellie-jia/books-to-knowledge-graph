@@ -581,3 +581,46 @@ anchorId。
 
 本文件负责解释版权与来源边界，`product-spec.md` 负责产品和运行时总合同。后续修改上述字段时
 必须在同一次变更中同步两份文档，不再保留“冲突时临时选择其一”的过渡规则。
+
+## 14. P1-B 章节 Digest 边界
+
+- `ChapterDigest` 只携带由同章 `SourceSpan` 支持的摘要和语义单元；完整章节正文、私有
+  `ChapterChunkRequest`、completion 与 merge receipt 永不进入 `dist/data`、Collection Skill
+  或 Git 中的策展 YAML。
+- 分析请求只在 `.work/collections/<runId>/chapter-analysis/` 下逐 chunk 保存，单个请求最多
+  `131_072` UTF-8 bytes；外部 Agent JSON 大小上限为 `262_144` bytes，Digest YAML 与 lock
+  文件分别受 `262_144` 和 `16_777_216` bytes 的解析前限制。
+- `authority loader 不读取 .work`。候选 provenance 只用于本次运行的校验，durable authority
+  只承诺已验证的 hash、SourceSpan identity、Digest 与覆盖 lock，不保存原文或 prompt body。
+- Web 与 Skill 使用同一 compiled Digest；章节、主题和分块只是导航与覆盖元数据，章节 Digest
+  不会把任何新关系端点写入 Knowledge Graph。
+
+## 15. P1-B 远程章节分析的传输披露与确认
+
+章节分析的私有分块请求（`private chunk request`）只在
+`.work/collections/<runId>/chapter-analysis/` 下逐 chunk 生成。无论本地还是远程执行，
+披露与实际行为都遵守同一条约束——`一次只发送一个有界 chunk`：不发送整本书、不发送无关
+chunk、不发送其它私有 completion、也不发送本机路径。远程展示对象把这条约束固定编码为
+`transferDisclosure.mode = "one_private_chunk_at_a_time"`，而不是一句可被改写的人工摘要。
+
+远程模式在创建任何分块请求之前，必须先重新校验并展示这些机器字段：
+
+```text
+provider / model
+chapterTransferManifest：涉及的书/章节/chunk/段落范围、来源字节数
+transferUtf8Bytes：将要发送的序列化请求字节数
+estimatedInputTokens / estimatedOutputTokens / maxOutputTokens
+```
+
+展示对象由 `shownHash` 对上述全部已展示字段做规范化哈希绑定；写入决定前重新校验请求哈希与
+`shownHash`，防止确认后被替换。用户看到完整展示后，必须输入固定确认词才会写入对应的
+generation decision：本地执行输入 `LOCAL`，远程发送输入 `SEND`；输入其它任何内容都视为取消，
+不写入决定，也不创建分块请求。`remoteContentConsent` 只有在用户显式输入 `SEND` 后才为
+`true`；本地决定固定为 `remoteContentConsent=null`，不能因为宿主本身运行在远程基础设施上就
+被推断为已同意发送书籍原文。
+
+`ChapterDigest 不携带逐字原文`：Digest schema 没有 quote 字段，逐字原文只能通过已注册
+SourceSpan 的限长 `quote` 进入可携带产物。分析过程中的私有中间产物同样不可携带——
+`request/completion 不进入发布产物或 Git`：`ChapterChunkRequest`、`ChapterChunkCompletion`
+与章节 merge receipt 只存在于 `.work/collections/<runId>/chapter-analysis/`，发布扫描、
+Collection Skill 输出与 Git 中的策展 YAML 都不包含它们。
