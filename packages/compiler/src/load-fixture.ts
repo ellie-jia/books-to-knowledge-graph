@@ -19,6 +19,11 @@ import {
 } from "./curation/load-curation.js";
 import { computeBookPackageContentFingerprint } from "./curation/book-package-content.js";
 import { computeCurationFingerprint } from "./curation/fingerprint.js";
+import {
+  crossValidateChapterDigestsWithBookPackage,
+  loadDurableChapterDigestCuration,
+} from "./curation/load-chapter-digests.js";
+import { createFilesystemReader } from "./publication/authority-inventory.js";
 import { validateBookPackageConsistency } from "./validate-book-package.js";
 import { loadViews, type LoadedViews } from "./views/load-views.js";
 
@@ -80,6 +85,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
   const books: LoadedBook[] = [];
   const seenManifestBookKeys = new Set<string>();
   const bookPackageContentFingerprints: Record<string, string> = {};
+  const reader = createFilesystemReader(root);
   for (const dirName of bookDirs.sort()) {
     const packageDir = join(root, COMPILED_BOOKS_DIR, dirName);
     const { manifest, chapters, anchors, paragraphs, rawBytes } = await readBookPackageFiles(packageDir);
@@ -99,17 +105,27 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
     seenManifestBookKeys.add(manifest.bookKey);
     bookPackageContentFingerprints[manifest.bookKey] = computeBookPackageContentFingerprint(rawBytes);
 
+    const bookMap = bookMapSchema.parse(await readYaml(join(root, CURATION_BOOKS_DIR, dirName, "book-map.yaml")));
+    const anchorsLock = anchorsLockSchema.parse(
+      await readJson(join(root, CURATION_BOOKS_DIR, dirName, "anchors.lock.json")),
+    );
+    const durableChapterDigests = await loadDurableChapterDigestCuration(reader, dirName, bookMap);
+
     books.push({
       manifest,
       chapters,
       anchors,
       paragraphs,
-      bookMap: bookMapSchema.parse(
-        await readYaml(join(root, CURATION_BOOKS_DIR, dirName, "book-map.yaml")),
-      ),
-      anchorsLock: anchorsLockSchema.parse(
-        await readJson(join(root, CURATION_BOOKS_DIR, dirName, "anchors.lock.json")),
-      ),
+      bookMap,
+      anchorsLock,
+      chapterDigests: crossValidateChapterDigestsWithBookPackage(durableChapterDigests, {
+        manifest,
+        chapters,
+        paragraphs,
+        anchors,
+        bookMap,
+        anchorsLock,
+      }),
     });
   }
 

@@ -366,6 +366,144 @@ describe("computeCurationFingerprint", () => {
     expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
   });
 
+  describe("chapter Digest sensitivity", () => {
+    const sha = (digit: string) => `sha256:${digit.repeat(64)}`;
+
+    function digest(overrides: Partial<{ summaryText: string; conceptOrder: readonly string[] }> = {}) {
+      const conceptOrder = overrides.conceptOrder ?? ["alpha", "beta"];
+      return {
+        schemaVersion: 1 as const,
+        bookKey: "book-a",
+        chapterKey: "ch01",
+        summary: { text: overrides.summaryText ?? "本章摘要。", sourceRefs: ["core-concept"] },
+        concepts: conceptOrder.map((key) => ({
+          key,
+          term: key,
+          definition: `${key} 的定义。`,
+          sourceRefs: ["core-concept"],
+          promotedNodeRefs: [],
+        })),
+        methods: [],
+        mechanisms: [],
+        conditions: [],
+        limitations: [],
+        zeroPromotionReason: "占位：本测试不关心提升节点。",
+      };
+    }
+
+    function lock() {
+      return {
+        schemaVersion: 2 as const,
+        bookKey: "book-a",
+        entries: [
+          {
+            chapterKey: "ch01",
+            chapterContentHash: sha("a"),
+            plannerFingerprint: sha("b"),
+            digestContractFingerprint: sha("c"),
+            chunkPlanHash: sha("d"),
+            chunkCount: 0,
+            chunkCompletions: [],
+            mergeReceiptHash: sha("e"),
+            digestHash: sha("f"),
+            sourceRefs: ["core-concept"],
+            promotedNodeRefs: [],
+          },
+        ],
+      };
+    }
+
+    function withChapterDigests(overrides: Partial<{ summaryText: string; conceptOrder: readonly string[] }> = {}) {
+      return makeSnapshot({
+        books: [
+          makeBook({
+            chapterDigests: {
+              durable: { state: "present", digests: [digest(overrides)], lock: lock() },
+              report: {
+                schemaVersion: 1,
+                bookKey: "book-a",
+                parsedChapterCount: 1,
+                analyzedChapterCount: 1,
+                semanticUnitCount: 2,
+                promotedNodeCount: 0,
+                unavailableChapterCount: 0,
+                coverageRatio: 1,
+                chapters: [
+                  {
+                    chapterKey: "ch01",
+                    state: "ready",
+                    chunkCount: 0,
+                    semanticUnitCount: 2,
+                    promotedNodeIds: [],
+                    zeroPromotionReason: "占位：本测试不关心提升节点。",
+                    digestPath: "data/books/book-a/chapter-digests/ch01.json",
+                  },
+                ],
+              },
+            },
+          }),
+        ],
+      });
+    }
+
+    it("changes the fingerprint versus no chapter Digest at all", () => {
+      expect(computeCurationFingerprint(withChapterDigests())).not.toBe(computeCurationFingerprint(makeSnapshot()));
+    });
+
+    it("changes when Digest summary text changes", () => {
+      const base = withChapterDigests();
+      const changed = withChapterDigests({ summaryText: "改写后的摘要。" });
+      expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
+    });
+
+    it("changes when a Digest's own authored array order changes (order-sensitive)", () => {
+      const base = withChapterDigests({ conceptOrder: ["alpha", "beta"] });
+      const reordered = withChapterDigests({ conceptOrder: ["beta", "alpha"] });
+      expect(computeCurationFingerprint(reordered)).not.toBe(computeCurationFingerprint(base));
+    });
+
+    it("is independent of chapter-file discovery order across multiple chapters", () => {
+      const chapterA = digest({ summaryText: "第一章。" });
+      const chapterB = { ...digest({ summaryText: "第二章。" }), chapterKey: "ch02" };
+      const lockTwoChapters = { ...lock(), entries: [...lock().entries, { ...lock().entries[0]!, chapterKey: "ch02" }] };
+      const reportTwoChapters = {
+        schemaVersion: 1 as const,
+        bookKey: "book-a",
+        parsedChapterCount: 2,
+        analyzedChapterCount: 2,
+        semanticUnitCount: 4,
+        promotedNodeCount: 0,
+        unavailableChapterCount: 0,
+        coverageRatio: 1,
+        chapters: [
+          { chapterKey: "ch01", state: "ready" as const, chunkCount: 0, semanticUnitCount: 2, promotedNodeIds: [], zeroPromotionReason: "占位。", digestPath: "d1" },
+          { chapterKey: "ch02", state: "ready" as const, chunkCount: 0, semanticUnitCount: 2, promotedNodeIds: [], zeroPromotionReason: "占位。", digestPath: "d2" },
+        ],
+      };
+      const forward = makeSnapshot({
+        books: [
+          makeBook({
+            chapterDigests: {
+              durable: { state: "present", digests: [chapterA, chapterB], lock: lockTwoChapters },
+              report: reportTwoChapters,
+            },
+          }),
+        ],
+      });
+      const backward = makeSnapshot({
+        books: [
+          makeBook({
+            chapterDigests: {
+              durable: { state: "present", digests: [chapterB, chapterA], lock: lockTwoChapters },
+              report: reportTwoChapters,
+            },
+          }),
+        ],
+      });
+      expect(computeCurationFingerprint(forward)).toBe(computeCurationFingerprint(backward));
+    });
+  });
+
   it("is order-independent across the books array", () => {
     const bookB = makeBook({
       manifest: { ...makeBook().manifest, bookKey: "book-b" },

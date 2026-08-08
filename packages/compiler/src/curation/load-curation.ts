@@ -37,6 +37,11 @@ import {
 } from "../publication/authority-inventory.js";
 import { validateBookPackageConsistency, verifyAnchorIdentityReproducible } from "../validate-book-package.js";
 import { loadViews, type LoadedViews } from "../views/load-views.js";
+import {
+  crossValidateChapterDigestsWithBookPackage,
+  loadDurableChapterDigestCuration,
+  type CrossValidatedChapterDigests,
+} from "./load-chapter-digests.js";
 
 export type LoadedBook = {
   readonly manifest: BookManifest;
@@ -45,6 +50,7 @@ export type LoadedBook = {
   readonly paragraphs: readonly ParagraphRecord[];
   readonly bookMap: BookMap;
   readonly anchorsLock: AnchorsLock;
+  readonly chapterDigests?: CrossValidatedChapterDigests;
 };
 
 export type CurationSnapshot = {
@@ -489,13 +495,21 @@ export async function loadCuration(
     }
     checkLockLabelsMatchBookMap(bookKey, loaded.bookMap, anchorsLock);
 
-    books.push({
+    const loadedBook = {
       manifest: loaded.manifest,
       chapters: loaded.chapters,
       anchors: loaded.anchors,
       paragraphs: loaded.paragraphs,
       bookMap: loaded.bookMap,
       anchorsLock,
+    };
+    const durableChapterDigests = await loadDurableChapterDigestCuration(reader, bookKey, loaded.bookMap);
+    books.push({
+      ...loadedBook,
+      chapterDigests: crossValidateChapterDigestsWithBookPackage(durableChapterDigests, {
+        ...loaded,
+        anchorsLock,
+      }),
     });
     bookPackageContentFingerprints[bookKey] = loaded.bookPackageContentFingerprint;
   }

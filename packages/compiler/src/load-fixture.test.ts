@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -190,5 +190,74 @@ describe("loadFixture", () => {
     expect(() => buildDistData(fixtureToCompileInput(fixture))).toThrow(
       DependencyIsolationRequiredError,
     );
+  });
+
+  it("cross-validates chapter Digests through the shared loader — wholly absent becomes an explicit all-unavailable model", async () => {
+    const loaded = await loadFixture(FIXTURE);
+    const alpha = loaded.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    expect(alpha.chapterDigests).toBeDefined();
+    expect(alpha.chapterDigests!.durable).toEqual({ state: "absent", digests: [], lock: null });
+    expect(alpha.chapterDigests!.report.coverageRatio).toBe(0);
+    expect(alpha.chapterDigests!.report.chapters.every((chapter) => chapter.state === "unavailable")).toBe(true);
+  });
+
+  it("loads a real Digest/lock pair for a fixture book through the shared curation loader, not a fixture-only parser", async () => {
+    const root = await copyFixtureToTemp();
+    const digest = {
+      schemaVersion: 1,
+      bookKey: "fixture-alpha",
+      chapterKey: "ch01",
+      summary: { text: "本章讲述如何处理谈判僵局。", sourceRefs: ["deadlock-peripheral-issues"] },
+      concepts: [
+        {
+          key: "peripheral-first",
+          term: "先外围后核心",
+          definition: "遇到僵局时先处理外围议题，恢复推进后再回到核心争议。",
+          sourceRefs: ["deadlock-peripheral-issues"],
+          promotedNodeRefs: ["suspend-core-dispute"],
+        },
+      ],
+      methods: [],
+      mechanisms: [],
+      conditions: [],
+      limitations: [],
+    };
+    const { hashCanonical } = await import("./fingerprint.js");
+    const { DIGEST_CONTRACT_FINGERPRINT } = await import("./chapter-analysis/contract.js");
+    const sha = (seed: string) => `sha256:${"0123456789abcdef"[seed.charCodeAt(0) % 16]!.repeat(64)}`;
+    const lock = {
+      schemaVersion: 2,
+      bookKey: "fixture-alpha",
+      entries: [
+        {
+          chapterKey: "ch01",
+          chapterContentHash: sha("a"),
+          plannerFingerprint: sha("b"),
+          digestContractFingerprint: DIGEST_CONTRACT_FINGERPRINT,
+          chunkPlanHash: sha("c"),
+          chunkCount: 1,
+          chunkCompletions: [{ chunkKey: "ch01--001", requestHash: sha("d"), completionHash: sha("e") }],
+          mergeReceiptHash: sha("f"),
+          digestHash: hashCanonical(digest),
+          sourceRefs: ["deadlock-peripheral-issues"],
+          promotedNodeRefs: ["suspend-core-dispute"],
+        },
+      ],
+    };
+    const digestsDir = join(root, "curation/books/fixture-alpha/chapter-digests");
+    await mkdir(digestsDir, { recursive: true });
+    await writeFile(join(digestsDir, "ch01.yaml"), stringifyYaml(digest), "utf8");
+    await writeFile(
+      join(root, "curation/books/fixture-alpha/chapter-digests.lock.json"),
+      `${JSON.stringify(lock)}\n`,
+      "utf8",
+    );
+
+    const loaded = await loadFixture(root);
+    const alpha = loaded.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    expect(alpha.chapterDigests!.durable.state).toBe("present");
+    const ch01 = alpha.chapterDigests!.report.chapters.find((chapter) => chapter.chapterKey === "ch01");
+    expect(ch01?.state).toBe("ready");
+    expect(ch01?.semanticUnitCount).toBe(1);
   });
 });
