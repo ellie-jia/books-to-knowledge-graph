@@ -47,7 +47,7 @@ const MINIMAL_CANVAS = {
 
 function makeBook(key: string, title: string, fingerprint: string) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex: 1,
     title,
@@ -57,7 +57,7 @@ function makeBook(key: string, title: string, fingerprint: string) {
     focusSummary: "s",
     colorToken: "book-1",
     localSourceFingerprint: fingerprint,
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: ["n_1"],
     internalEdgeIds: [],

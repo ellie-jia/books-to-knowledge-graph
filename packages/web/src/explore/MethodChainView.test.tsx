@@ -41,7 +41,7 @@ function edge(id: string, from: string, to: string, explanation: string): Knowle
 
 function book(key: string, displayIndex: number, title: string): BookRuntime {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex,
     title,
@@ -51,7 +51,7 @@ function book(key: string, displayIndex: number, title: string): BookRuntime {
     focusSummary: "s",
     colorToken: `book-${displayIndex}`,
     localSourceFingerprint: "lsrc_7f21a9",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: [],
     internalEdgeIds: [],

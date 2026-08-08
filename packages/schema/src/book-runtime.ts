@@ -13,6 +13,8 @@ const outlineEntrySchema = z
     chapterKey: chapterKeySchema,
     title: z.string().min(1),
     order: z.number().int().positive(),
+    digestPath: z.string().min(1).nullable(),
+    digestState: z.enum(["ready", "unavailable"]),
   })
   .strict();
 
@@ -35,9 +37,11 @@ export const bookCanvasSchema = z
   })
   .strict();
 
+export const BOOK_RUNTIME_SCHEMA_VERSION = 2;
+
 export const bookRuntimeSchema = z
   .object({
-    schemaVersion: z.number().int().positive(),
+    schemaVersion: z.literal(BOOK_RUNTIME_SCHEMA_VERSION),
     key: z.string().min(1),
     displayIndex: z.number().int().positive(),
     /** 所有页面可见位置统一使用的策展短名称。 */

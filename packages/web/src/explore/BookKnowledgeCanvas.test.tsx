@@ -83,7 +83,7 @@ function edge(id: string, from: string, to: string): KnowledgeEdge {
 
 function book(overrides: Partial<BookRuntime> = {}): BookRuntime {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key: "advantage",
     displayIndex: 1,
     title: "优势谈判",
@@ -93,7 +93,7 @@ function book(overrides: Partial<BookRuntime> = {}): BookRuntime {
     focusSummary: "占位。",
     colorToken: "book-1",
     localSourceFingerprint: "lsrc_aaaaaa",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: ["n_1", "n_2"],
     internalEdgeIds: ["e_1"],

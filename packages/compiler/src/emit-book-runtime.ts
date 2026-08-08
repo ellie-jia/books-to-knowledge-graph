@@ -1,4 +1,4 @@
-import type { BookRuntime } from "@bkg/schema";
+import { BOOK_RUNTIME_SCHEMA_VERSION, type BookRuntime } from "@bkg/schema";
 import type { CompileInput } from "./compile-input.js";
 import type { DistData } from "./emit-dist-data.js";
 import { deriveEdgeId, deriveNodeId } from "./ids.js";
@@ -24,7 +24,7 @@ export async function buildBookRuntimes(input: CompileInput, data: DistData): Pr
       .map((node) => node.id);
 
     return {
-      schemaVersion: 1,
+      schemaVersion: BOOK_RUNTIME_SCHEMA_VERSION,
       key: bookKey,
       displayIndex: card.displayIndex,
       title: card.title,
@@ -37,11 +37,18 @@ export async function buildBookRuntimes(input: CompileInput, data: DistData): Pr
       outline: book.chapters.chapters
         .slice()
         .sort((left, right) => left.order - right.order)
-        .map((chapter) => ({
-          chapterKey: chapter.chapterKey,
-          title: chapter.title,
-          order: chapter.order,
-        })),
+        .map((chapter) => {
+          const coverage = book.chapterDigests?.report.chapters.find(
+            (candidate) => candidate.chapterKey === chapter.chapterKey,
+          );
+          return {
+            chapterKey: chapter.chapterKey,
+            title: chapter.title,
+            order: chapter.order,
+            digestPath: coverage?.digestPath ?? null,
+            digestState: coverage?.state ?? "unavailable",
+          };
+        }),
       themes: book.bookMap.themes.map((theme) => ({
         key: theme.key,
         title: theme.title,

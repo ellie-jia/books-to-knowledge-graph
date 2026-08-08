@@ -50,7 +50,7 @@ const SINGLE_BOOK_COLLECTION = { ...COLLECTION, bookKeys: ["advantage"] };
 
 function makeBook(key: string, displayIndex: number, title: string, nodeId: string) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex,
     title,
@@ -60,7 +60,7 @@ function makeBook(key: string, displayIndex: number, title: string, nodeId: stri
     focusSummary: "s",
     colorToken: `book-${displayIndex}`,
     localSourceFingerprint: "lsrc_7f21a9",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: [nodeId],
     internalEdgeIds: [],

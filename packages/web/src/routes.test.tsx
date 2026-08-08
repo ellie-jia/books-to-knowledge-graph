@@ -92,7 +92,7 @@ describe("routes", () => {
     stubReactFlowMeasurements();
     const routeKey = "fixture-collection--f00001";
     const book = (key: string, nodeId: string) => ({
-      schemaVersion: 1,
+      schemaVersion: 2,
       key,
       displayIndex: key === "alpha" ? 1 : 2,
       title: key === "alpha" ? "Alpha" : "Beta",
@@ -102,7 +102,7 @@ describe("routes", () => {
       focusSummary: "s",
       colorToken: key === "alpha" ? "book-1" : "book-2",
       localSourceFingerprint: "lsrc_7f21a9",
-      outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+      outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
       themes: [],
       nodeIds: [nodeId],
       internalEdgeIds: [],

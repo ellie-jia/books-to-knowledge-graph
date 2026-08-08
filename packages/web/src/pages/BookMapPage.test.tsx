@@ -120,7 +120,7 @@ const MINIMAL_CANVAS = {
 };
 
 const BOOK = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: BOOK_KEY,
   displayIndex: 1,
   title: "优势谈判",
@@ -131,8 +131,8 @@ const BOOK = {
   colorToken: "book-1",
   localSourceFingerprint: "lsrc_7f21a9",
   outline: [
-    { chapterKey: "ch01", title: "第一章", order: 1 },
-    { chapterKey: "ch02", title: "第二章", order: 2 },
+    { chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" },
+    { chapterKey: "ch02", title: "第二章", order: 2, digestPath: null, digestState: "unavailable" },
   ],
   themes: [
     { key: "opening", title: "开局策略", nodeIds: ["n_2", "n_1"] }, // deliberately not id-sorted
@@ -289,7 +289,7 @@ describe("BookMapPage", () => {
       [`/data/collections/${ROUTE_KEY}/sources.json`]: SOURCES.map((source) =>
         source.chapterKey === "ch02" ? { ...source, chapterKey: "ch01" } : source,
       ),
-      [`/data/books/${BOOK_KEY}.json`]: { ...BOOK, outline: [...BOOK.outline, { chapterKey: "ch03", title: "第三章", order: 3 }] },
+      [`/data/books/${BOOK_KEY}.json`]: { ...BOOK, outline: [...BOOK.outline, { chapterKey: "ch03", title: "第三章", order: 3, digestPath: null, digestState: "unavailable" }] },
     });
     renderPage(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}?chapter=ch03`);
 

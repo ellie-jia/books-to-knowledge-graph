@@ -110,7 +110,7 @@ const COLLECTION = {
 
 function book(key: string, displayIndex: number, title: string, nodeId: string) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex,
     title,
@@ -120,7 +120,7 @@ function book(key: string, displayIndex: number, title: string, nodeId: string) 
     focusSummary: `${title} 的重点摘要。`,
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: "lsrc_e2a11y01",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: [nodeId],
     internalEdgeIds: [],

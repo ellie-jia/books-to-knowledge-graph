@@ -121,7 +121,7 @@ const MINIMAL_CANVAS = {
 
 function makeBook(overrides: Partial<Record<string, unknown>> = {}) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key: "advantage",
     displayIndex: 1,
     title: "优势谈判",
@@ -131,7 +131,7 @@ function makeBook(overrides: Partial<Record<string, unknown>> = {}) {
     focusSummary: "通过策略、节奏、信息和让步设计影响谈判过程。",
     colorToken: "book-1",
     localSourceFingerprint: "lsrc_7f21a9",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: ["n_a1", "n_a2"],
     internalEdgeIds: [],

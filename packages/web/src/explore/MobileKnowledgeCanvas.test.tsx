@@ -44,7 +44,7 @@ function group(overrides: Partial<CanvasRuntimeGroup> & Pick<CanvasRuntimeGroup,
 
 function book(key: string, displayIndex: number, title: string, colorToken: `book-${number}`): BookRuntime {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex,
     title,
@@ -54,7 +54,7 @@ function book(key: string, displayIndex: number, title: string, colorToken: `boo
     focusSummary: "占位。",
     colorToken,
     localSourceFingerprint: "lsrc_aaaaaa",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: [],
     internalEdgeIds: [],

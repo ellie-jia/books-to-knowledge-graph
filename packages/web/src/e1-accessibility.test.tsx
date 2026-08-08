@@ -96,7 +96,7 @@ function collectionMulti(degraded: boolean) {
 
 function bookRuntime(key: string, title: string, displayIndex: number) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex,
     title,
@@ -106,7 +106,7 @@ function bookRuntime(key: string, title: string, displayIndex: number) {
     focusSummary: `${title} 的重点摘要。`,
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: "lsrc_a11y0001",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     // bookRuntimeSchema requires nodeIds.min(1); CollectionOverviewPage never cross-checks it
     // against nodes.json (only BookMapPage does), so a placeholder id with no matching node is fine.
@@ -233,7 +233,7 @@ const COLLECTION_SOLO = {
 };
 
 const BOOK_SOLO = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: SOLO_BOOK,
   displayIndex: 1,
   title: "单书样例",
@@ -244,8 +244,8 @@ const BOOK_SOLO = {
   colorToken: "book-1",
   localSourceFingerprint: SOLO_FINGERPRINT,
   outline: [
-    { chapterKey: "ch01", title: "第一章：示例章节", order: 1 },
-    { chapterKey: "ch02", title: "第二章：空章节", order: 2 },
+    { chapterKey: "ch01", title: "第一章：示例章节", order: 1, digestPath: null, digestState: "unavailable" },
+    { chapterKey: "ch02", title: "第二章：空章节", order: 2, digestPath: null, digestState: "unavailable" },
   ],
   themes: [{ key: "theme-a", title: "示例主题", nodeIds: ["n_1"] }],
   nodeIds: ["n_1"],

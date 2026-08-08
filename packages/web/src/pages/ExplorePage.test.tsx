@@ -86,7 +86,7 @@ const SOURCES = [
 
 function makeBook(key: string, title: string, nodeId: string) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex: key === "advantage" ? 1 : 2,
     title,
@@ -96,7 +96,7 @@ function makeBook(key: string, title: string, nodeId: string) {
     focusSummary: "s",
     colorToken: key === "advantage" ? "book-1" : "book-2",
     localSourceFingerprint: "lsrc_7f21a9",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: [nodeId],
     internalEdgeIds: [],

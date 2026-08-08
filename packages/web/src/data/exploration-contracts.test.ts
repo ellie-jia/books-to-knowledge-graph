@@ -79,7 +79,7 @@ const sources: SourceSpan[] = [
 
 const books: BookRuntime[] = [
   {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key: "alpha",
     displayIndex: 1,
     title: "Alpha",
@@ -89,7 +89,7 @@ const books: BookRuntime[] = [
     focusSummary: "占位。",
     colorToken: "book-1",
     localSourceFingerprint: "lsrc_aaaaaa",
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
     themes: [],
     nodeIds: ["n_one", "n_two"],
     internalEdgeIds: ["e_one"],
