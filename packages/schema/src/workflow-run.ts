@@ -440,8 +440,23 @@ export const awaitingConfirmationStateSchema = waitingState("awaiting_confirmati
   generationRequestHash: sha256Schema,
 });
 
+/**
+ * Mirrors `curation-handoff.ts`'s exported `affectedChapterGroupSchema` (not imported directly —
+ * that module imports *from* this one, so the reverse import would be circular). Both schemas
+ * must be kept in sync; `curation-handoff.test.ts` and `workflow-run.test.ts` each lock their own
+ * copy's shape.
+ */
+const localAffectedChapterGroupSchema = z
+  .object({
+    bookKey: semanticKeySchema,
+    chapterKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
+  })
+  .strict();
+
 export const awaitingCurationStateSchema = waitingState("awaiting_curation", "edit_curation", {
   affectedBookKeys: sortedUniqueArray(semanticKeySchema, (key) => key),
+  affectedChapters: sortedUniqueArray(localAffectedChapterGroupSchema, (group) => group.bookKey),
+  chapterAnalysisRoot: workspaceRelativePathSchema.nullable(),
   curationRoot: workspaceRelativePathSchema,
   /**
    * Canonical hashes of `curation-request.json` and `curation-baseline.json` captured at the exact

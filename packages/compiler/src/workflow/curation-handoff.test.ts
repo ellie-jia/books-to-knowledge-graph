@@ -46,6 +46,8 @@ function baseRequestInput(overrides: Partial<CurationRequestInput> = {}): Curati
     candidateBookPackages: [{ bookKey: "book-a", candidatePackageDir: ".work/collections/run_x/compiled/books/book-a" }],
     changedSources: { modified: ["book-a"], renamed: [], added: [], removed: [], rebuildRequired: [] },
     affectedBookKeys: ["book-a"],
+    affectedChapters: [],
+    chapterAnalysisRoot: null,
     previousAuthorityInventoryHash: `sha256:${"a".repeat(64)}`,
     gateProfile: "normal",
     candidateCurationRoot: ".work/collections/run_x/curation",

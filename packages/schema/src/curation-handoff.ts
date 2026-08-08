@@ -1,7 +1,21 @@
 import { z } from "zod";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 import { routeKeySchema } from "./runtime.js";
-import { workflowOperationSchema, workspaceRelativePathSchema } from "./workflow-run.js";
+import { sortedUniqueArray, workflowOperationSchema, workspaceRelativePathSchema } from "./workflow-run.js";
+
+/**
+ * One book's changed/rebuild-required chapter keys. Chapter identity (not paragraph/anchor
+ * detail) is all the curation handoff needs to know to bound the private chapter-analysis
+ * request set — see chapter-analysis/change-set.ts for how this set is actually computed.
+ */
+export const affectedChapterGroupSchema = z
+  .object({
+    bookKey: semanticKeySchema,
+    chapterKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
+  })
+  .strict();
+
+export type AffectedChapterGroup = z.infer<typeof affectedChapterGroupSchema>;
 
 /**
  * `.work/collections/<runId>/curation-request.json` and `curation-baseline.json` — the other half
@@ -50,6 +64,8 @@ function refineCurationScope(
     candidateBookPackages: readonly CandidateBookPackageRef[];
     changedSources: ChangedSourcesSummary;
     affectedBookKeys: readonly string[];
+    affectedChapters: readonly AffectedChapterGroup[];
+    chapterAnalysisRoot: string | null;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -64,12 +80,27 @@ function refineCurationScope(
     if (Object.values(changed).some((items) => items.length > 0)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "view_guides 不得携带 changedSources" });
     }
+    if (value.affectedChapters.length > 0 || value.chapterAnalysisRoot !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "view_guides 不得携带 affectedChapters 或 chapterAnalysisRoot" });
+    }
   } else {
     if (value.authoritySnapshotHash !== null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "source_changes 不得携带 authoritySnapshotHash" });
     }
     if (value.affectedBookKeys.length === 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "source_changes 至少需要一个 affectedBookKey" });
+    }
+    const affectedBookKeySet = new Set(value.affectedBookKeys);
+    for (const group of value.affectedChapters) {
+      if (!affectedBookKeySet.has(group.bookKey)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `affectedChapters 引用了不在 affectedBookKeys 中的 bookKey：${group.bookKey}`,
+        });
+      }
+    }
+    if (value.affectedChapters.length > 0 && value.chapterAnalysisRoot === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "affectedChapters 非空时必须绑定 chapterAnalysisRoot" });
     }
   }
 }
@@ -82,6 +113,8 @@ export const curationRequestInputSchema = z
     candidateBookPackages: z.array(candidateBookPackageRefSchema),
     changedSources: changedSourcesSummarySchema,
     affectedBookKeys: z.array(semanticKeySchema),
+    affectedChapters: sortedUniqueArray(affectedChapterGroupSchema, (group) => group.bookKey),
+    chapterAnalysisRoot: workspaceRelativePathSchema.nullable(),
     previousAuthorityInventoryHash: sha256Schema.nullable(),
     gateProfile: gateProfileSchema,
     candidateCurationRoot: workspaceRelativePathSchema,
@@ -98,6 +131,8 @@ export const curationRequestSchema = z
     candidateBookPackages: z.array(candidateBookPackageRefSchema),
     changedSources: changedSourcesSummarySchema,
     affectedBookKeys: z.array(semanticKeySchema),
+    affectedChapters: sortedUniqueArray(affectedChapterGroupSchema, (group) => group.bookKey),
+    chapterAnalysisRoot: workspaceRelativePathSchema.nullable(),
     previousAuthorityInventoryHash: sha256Schema.nullable(),
     gateProfile: gateProfileSchema,
     candidateCurationRoot: workspaceRelativePathSchema,

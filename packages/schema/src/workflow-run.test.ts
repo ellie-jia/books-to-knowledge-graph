@@ -66,6 +66,8 @@ const validAwaitingCuration = {
   requestPath: `.work/collections/${RUN_ID}/curation-request.json`,
   ...nullDecisions,
   affectedBookKeys: ["advantage"],
+  affectedChapters: [],
+  chapterAnalysisRoot: null,
   curationRoot: `.work/collections/${RUN_ID}/curation`,
   curationRequestHash: SHA,
   curationBaselineHash: OTHER_SHA,
