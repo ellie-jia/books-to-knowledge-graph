@@ -70,6 +70,20 @@
     "viewToggleLabel": "Knowledge structure display",
     "noInternalRelations": "No explicit within-book relations yet"
   },
+  "chapterDigest": {
+    "title": "Chapter knowledge digest",
+    "loading": "Loading chapter digest…",
+    "unavailable": "No publishable digest is available for this chapter. The full chapter remains available through local sources.",
+    "error": "The chapter digest could not be loaded. Try again later.",
+    "retry": "Retry",
+    "sources": "Sources:",
+    "semanticUnits": "Concepts, mechanisms, and conditions",
+    "methods": "Methods",
+    "promotedNodes": "Promoted into the knowledge graph",
+    "noPromotedNodes": "No nodes from this chapter are promoted into the knowledge graph.",
+    "when": "When to use:",
+    "why": "Why it works:"
+  },
   "nodeDetails": {
     "relationsHeading": "Related knowledge",
     "noRelations": "No related knowledge yet.",

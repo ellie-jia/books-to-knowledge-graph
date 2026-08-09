@@ -18,6 +18,8 @@ import { methodChainRuntimeSchema, type MethodChainRuntime } from "@bkg/schema/s
 import { collectionSchema, distIndexSchema, type Collection, type DistIndex } from "@bkg/schema/src/runtime.js";
 import { sourceSpanSchema, type SourceSpan } from "@bkg/schema/src/source.js";
 import { viewIndexSchema, type ViewIndex } from "@bkg/schema/src/view-index.js";
+import { chapterCoverageReportSchema, type ChapterCoverageReport } from "@bkg/schema/src/chapter-coverage.js";
+import { chapterDigestRuntimeSchema, type ChapterDigestRuntime } from "@bkg/schema/src/chapter-digest.js";
 import { DIST_DATA_BASE, LOCAL_SOURCES_BASE } from "../data-paths.js";
 import { fetchJson } from "./fetch-json.js";
 
@@ -39,6 +41,26 @@ export function loadCollection(routeKey: string, signal?: AbortSignal): Promise<
 
 export function loadBook(bookKey: string, signal?: AbortSignal): Promise<BookRuntime> {
   return fetchJson(`${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}.json`, bookRuntimeSchema, signal);
+}
+
+export function loadChapterDigest(
+  bookKey: string,
+  chapterKey: string,
+  signal?: AbortSignal,
+): Promise<ChapterDigestRuntime> {
+  return fetchJson(
+    `${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}/chapter-digests/${encodeURIComponent(chapterKey)}.json`,
+    chapterDigestRuntimeSchema,
+    signal,
+  );
+}
+
+export function loadChapterCoverage(bookKey: string, signal?: AbortSignal): Promise<ChapterCoverageReport> {
+  return fetchJson(
+    `${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}/chapter-coverage.json`,
+    chapterCoverageReportSchema,
+    signal,
+  );
 }
 
 export function loadNodes(routeKey: string, signal?: AbortSignal): Promise<readonly KnowledgeNode[]> {

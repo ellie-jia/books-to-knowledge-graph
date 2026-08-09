@@ -70,6 +70,20 @@
     "viewToggleLabel": "知识结构呈现方式",
     "noInternalRelations": "暂无显式书内关系"
   },
+  "chapterDigest": {
+    "title": "章节知识摘要",
+    "loading": "正在加载章节摘要…",
+    "unavailable": "本章节暂无可发布的知识摘要。完整章节仍可通过本地来源查看。",
+    "error": "章节摘要加载失败，请稍后重试。",
+    "retry": "重试",
+    "sources": "来源：",
+    "semanticUnits": "概念、机制与条件",
+    "methods": "方法",
+    "promotedNodes": "本章进入知识图谱",
+    "noPromotedNodes": "本章没有提升到知识图谱的节点。",
+    "when": "适用时机：",
+    "why": "为什么有效："
+  },
   "nodeDetails": {
     "relationsHeading": "相关知识点",
     "noRelations": "暂无关联知识点。",

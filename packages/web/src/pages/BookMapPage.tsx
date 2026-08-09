@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
 import { BookOutline } from "../components/BookOutline.js";
+import { ChapterDigest } from "../components/ChapterDigest.js";
 import type { NodeCardModel } from "../components/KnowledgeNodeCard.js";
 import { NodeDetails } from "../components/NodeDetails.js";
 import { buildRelations } from "../components/node-details-model.js";
@@ -258,6 +259,15 @@ export function BookMapPage() {
 
         <div className="book-map-content">
           {activeChapterEntry ? <h2 data-testid="chapter-title">{activeChapterEntry.title}</h2> : null}
+          {activeChapterEntry ? (
+            <ChapterDigest
+              bookKey={book.key}
+              chapter={activeChapterEntry}
+              routeKey={routeKey}
+              availableSourceKeys={new Set(sourceBySpanKey.keys())}
+              onOpenNode={handleOpenNode}
+            />
+          ) : null}
 
           <div className="book-map-view-toggle" role="group" aria-label={t("common:bookMap.viewToggleLabel")}>
             <button type="button" aria-pressed={!showGraph} onClick={() => handleSelectView("cards")}>
