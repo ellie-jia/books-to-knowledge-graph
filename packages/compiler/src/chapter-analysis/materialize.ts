@@ -117,6 +117,10 @@ export async function materializeChapterChunkRequests(
   analysisRoot: string,
   books: readonly ChapterAnalysisBook[],
   decision: GenerationDecision,
+  options: {
+    /** Stable fault-injection boundary used by Task 15 crash/resume tests. */
+    readonly onStep?: (label: string) => void | Promise<void>;
+  } = {},
 ): Promise<void> {
   const stagingRoot = join(analysisRoot, `.requests-${randomUUID()}`);
   try {
@@ -144,12 +148,15 @@ export async function materializeChapterChunkRequests(
           }),
         });
         await writeFile(join(stagingChunks, `${chunk.chunkKey}-request.json`), canonicalJsonFile(request), "utf8");
+        await options.onStep?.(`request:${book.bookKey}:${chunk.chunkKey}:written`);
       }
     }
+    await options.onStep?.("requests_staged");
     for (const book of [...books].sort((left, right) => left.bookKey.localeCompare(right.bookKey))) {
       const finalChunks = join(analysisRoot, book.bookKey, "chunks");
       await rm(finalChunks, { recursive: true, force: true });
       await rename(join(stagingRoot, book.bookKey, "chunks"), finalChunks);
+      await options.onStep?.(`request-book:${book.bookKey}:promoted`);
     }
   } finally {
     await rm(stagingRoot, { recursive: true, force: true });

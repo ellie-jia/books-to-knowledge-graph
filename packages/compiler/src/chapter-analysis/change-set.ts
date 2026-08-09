@@ -75,6 +75,20 @@ export function buildChapterChangeSet(
 ): ChapterChangeSet {
   const previousByKey = new Map(previous.map((chapter) => [chapter.chapterKey, chapter]));
   const currentByKey = new Map(current.map((chapter) => [chapter.chapterKey, chapter]));
+  const unmatchedPreviousByContent = new Map<string, ChapterSnapshot[]>();
+  const unmatchedCurrentByContent = new Map<string, ChapterSnapshot[]>();
+  for (const chapter of previous) {
+    if (currentByKey.has(chapter.chapterKey)) continue;
+    const matches = unmatchedPreviousByContent.get(chapter.contentHash) ?? [];
+    matches.push(chapter);
+    unmatchedPreviousByContent.set(chapter.contentHash, matches);
+  }
+  for (const chapter of current) {
+    if (previousByKey.has(chapter.chapterKey)) continue;
+    const matches = unmatchedCurrentByContent.get(chapter.contentHash) ?? [];
+    matches.push(chapter);
+    unmatchedCurrentByContent.set(chapter.contentHash, matches);
+  }
   const changes: ChapterChange[] = [];
 
   for (const chapter of [...current].sort((a, b) => codePointSort(a.chapterKey, b.chapterKey))) {
@@ -91,15 +105,12 @@ export function buildChapterChangeSet(
       continue;
     }
 
-    const renameCandidates = previous.filter(
-      (candidate) =>
-        !currentByKey.has(candidate.chapterKey) &&
-        candidate.contentHash === chapter.contentHash,
-    );
-    if (renameCandidates.length === 1) {
+    const previousMatches = unmatchedPreviousByContent.get(chapter.contentHash) ?? [];
+    const currentMatches = unmatchedCurrentByContent.get(chapter.contentHash) ?? [];
+    if (previousMatches.length === 1 && currentMatches.length === 1) {
       changes.push({
         chapterKey: chapter.chapterKey,
-        previousChapterKey: renameCandidates[0]!.chapterKey,
+        previousChapterKey: previousMatches[0]!.chapterKey,
         kind: "renamed",
         rebuildRequired: true,
         reuseDigest: false,

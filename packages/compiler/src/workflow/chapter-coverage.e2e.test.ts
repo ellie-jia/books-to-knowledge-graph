@@ -1,15 +1,20 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AnchorsFile, ChapterDigestsLock } from "@bkg/schema";
+import type { AnchorsFile, ChapterDigestsLock, GenerationDecision } from "@bkg/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { DIGEST_CONTRACT_FINGERPRINT } from "../chapter-analysis/contract.js";
+import { buildChapterChangeSet, type ChapterSnapshot } from "../chapter-analysis/change-set.js";
 import {
   computeChapterChunkPlanHash,
   computeChapterChunkPlannerFingerprint,
 } from "../chapter-analysis/chunk-plan.js";
 import { planChapterReuse } from "../chapter-analysis/reuse.js";
+import {
+  materializeChapterChunkRequests,
+  prepareChapterAnalysis,
+} from "../chapter-analysis/materialize.js";
 import type { ChapterChunkPlan } from "../chapter-analysis/types.js";
 import { chapterContentHash } from "../curation/load-chapter-digests.js";
 import { pruneRemovedChapterDigests } from "./update-coordinator.js";
@@ -65,14 +70,14 @@ function plan(chapterKeys: readonly string[]): ChapterChunkPlan {
   };
 }
 
-function lockFor(currentPlan: ChapterChunkPlan): ChapterDigestsLock {
+function lockFor(currentPlan: ChapterChunkPlan, currentAnchors: AnchorsFile = anchors): ChapterDigestsLock {
   const plannerFingerprint = computeChapterChunkPlannerFingerprint(currentPlan);
   return {
     schemaVersion: 2,
     bookKey: "alpha",
     entries: currentPlan.chunks.map((chunk) => ({
       chapterKey: chunk.chapterKey,
-      chapterContentHash: chapterContentHash({ anchors: anchors.anchors, chapterKey: chunk.chapterKey }),
+      chapterContentHash: chapterContentHash({ anchors: currentAnchors.anchors, chapterKey: chunk.chapterKey }),
       plannerFingerprint,
       digestContractFingerprint: DIGEST_CONTRACT_FINGERPRINT,
       chunkPlanHash: computeChapterChunkPlanHash([chunk]),
@@ -89,6 +94,63 @@ function lockFor(currentPlan: ChapterChunkPlan): ChapterDigestsLock {
     })),
   };
 }
+
+function oneChapterPlan(chapterKey: string, anchorId: string, textHash: string): ChapterChunkPlan {
+  return {
+    ...plan([]),
+    chunks: [{
+      bookKey: "alpha",
+      chapterKey,
+      ordinal: 1,
+      chunkKey: `${chapterKey}--001`,
+      firstAnchorId: anchorId,
+      lastAnchorId: anchorId,
+      previousAnchorId: null,
+      nextAnchorId: null,
+      paragraphCount: 1,
+      unicodeScalarCount: 8,
+      utf8ByteCount: 24,
+      paragraphAnchorIds: [anchorId],
+      paragraphTextHashes: [textHash],
+    }],
+  };
+}
+
+function snapshot(
+  chapterKey: string,
+  contentHash: string,
+  proofSeed = chapterKey,
+): ChapterSnapshot {
+  return {
+    chapterKey,
+    contentHash,
+    plannerFingerprint: "planner",
+    chunkPlanHash: sha(`plan:${proofSeed}`),
+    digestContractFingerprint: DIGEST_CONTRACT_FINGERPRINT,
+    chunkCompletions: [{
+      chunkKey: `${chapterKey}--001`,
+      requestHash: sha(`request:${proofSeed}`),
+      completionHash: sha(`completion:${proofSeed}`),
+    }],
+    mergeReceiptHash: sha(`merge:${proofSeed}`),
+    digestHash: sha(`digest:${proofSeed}`),
+    sourceIdentityHash: sha(`source:${proofSeed}`),
+  };
+}
+
+const localDecision = (requestHash: string): GenerationDecision => ({
+  bookKeys: ["contract-book"],
+  collectionName: "Chapter coverage crash test",
+  skillName: "chapter-coverage-crash-test",
+  skillOutputPath: ".agents/skills/chapter-coverage-crash-test",
+  purpose: "synthesis",
+  depth: "study",
+  executionMode: "local",
+  provider: null,
+  remoteContentConsent: null,
+  chapterTransferEstimate: null,
+  requestHash,
+});
 
 describe("incremental chapter coverage workflow", () => {
   it("requests only a changed chapter and keeps unrelated Digest bytes reusable", async () => {
@@ -125,6 +187,11 @@ describe("incremental chapter coverage workflow", () => {
       `${JSON.stringify(lockFor(plan(["ch01", "ch02", "ch03"])))}\n`,
       "utf8",
     );
+    const identityBytes = '{"bookKey":"alpha","items":{}}\n';
+    const unrelatedCollectionBytes = "id: unrelated\nbookKeys:\n  - beta\n";
+    await writeFile(join(root, "books/alpha/identity.lock.json"), identityBytes, "utf8");
+    await mkdir(join(root, "collections/unrelated"), { recursive: true });
+    await writeFile(join(root, "collections/unrelated/collection.yaml"), unrelatedCollectionBytes, "utf8");
 
     await pruneRemovedChapterDigests(root, new Map([["alpha", ["ch03"]]]));
 
@@ -133,6 +200,8 @@ describe("incremental chapter coverage workflow", () => {
     await expect(readFile(join(digestRoot, "ch03.yaml"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     const persisted = JSON.parse(await readFile(join(root, "books/alpha/chapter-digests.lock.json"), "utf8")) as ChapterDigestsLock;
     expect(persisted.entries.map((entry) => entry.chapterKey)).toEqual(["ch01", "ch02"]);
+    expect(await readFile(join(root, "books/alpha/identity.lock.json"), "utf8")).toBe(identityBytes);
+    expect(await readFile(join(root, "collections/unrelated/collection.yaml"), "utf8")).toBe(unrelatedCollectionBytes);
   });
 
   it("invalidates every affected chapter when the Digest contract drifts", () => {
@@ -148,5 +217,119 @@ describe("incremental chapter coverage workflow", () => {
       reusableChapterKeys: [],
       removedChapterKeys: [],
     });
+  });
+
+  it("rebuilds a unique chapter-key rename under the new key without reusing old private proof hashes", () => {
+    const previous = [snapshot("old-key", sha("same-content"), "old-proof")];
+    const current = [snapshot("new-key", sha("same-content"), "new-proof")];
+
+    const result = buildChapterChangeSet(previous, current);
+
+    expect(result.changes).toEqual([{
+      chapterKey: "new-key",
+      previousChapterKey: "old-key",
+      kind: "renamed",
+      rebuildRequired: true,
+      reuseDigest: false,
+    }]);
+    expect(result.affectedChapterKeys).toEqual(["new-key"]);
+    expect(result.reusableChapterKeys).toEqual([]);
+    expect(current[0]!.chunkCompletions).not.toEqual(previous[0]!.chunkCompletions);
+    expect(current[0]!.mergeReceiptHash).not.toBe(previous[0]!.mergeReceiptHash);
+
+    const anchorId = "pa_rename000001";
+    const textHash = sha("same paragraph");
+    const oldAnchors: AnchorsFile = {
+      bookKey: "alpha",
+      anchors: [{
+        anchorId,
+        chapterKey: "old-key",
+        paragraphOrder: 1,
+        textHash,
+        spineHref: "old.xhtml",
+        fragment: null,
+        occurrenceIndexAmongSameHash: 0,
+        previousHash: null,
+        nextHash: null,
+      }],
+    };
+    const newAnchors: AnchorsFile = {
+      ...oldAnchors,
+      anchors: oldAnchors.anchors.map((anchor) => ({ ...anchor, chapterKey: "new-key", spineHref: "new.xhtml" })),
+    };
+    const renameReusePlan = planChapterReuse(
+      oneChapterPlan("new-key", anchorId, textHash),
+      newAnchors,
+      lockFor(oneChapterPlan("old-key", anchorId, textHash), oldAnchors),
+    );
+    expect(renameReusePlan).toEqual({
+      affectedChapterKeys: ["new-key"],
+      reusableChapterKeys: [],
+      removedChapterKeys: ["old-key"],
+    });
+  });
+
+  it("treats ambiguous chapter identities as sorted remove+add work and keeps stable-key reorders reusable", () => {
+    const sameContent = sha("same-content");
+    const ambiguous = buildChapterChangeSet(
+      [snapshot("old", sameContent)],
+      [snapshot("new-b", sameContent), snapshot("new-a", sameContent)],
+    );
+    expect(ambiguous.changes.map((change) => [change.chapterKey, change.kind])).toEqual([
+      ["new-a", "added"],
+      ["new-b", "added"],
+      ["old", "removed"],
+    ]);
+    expect(ambiguous.affectedChapterKeys).toEqual(["new-a", "new-b"]);
+
+    const reorderedWithAddition = buildChapterChangeSet(
+      [snapshot("ch01", sha("one")), snapshot("ch02", sha("two"))],
+      [snapshot("ch02", sha("two")), snapshot("ch03", sha("three")), snapshot("ch01", sha("one"))],
+    );
+    expect(reorderedWithAddition.changes.map((change) => [change.chapterKey, change.kind])).toEqual([
+      ["ch01", "unchanged"],
+      ["ch02", "unchanged"],
+      ["ch03", "added"],
+    ]);
+    expect(reorderedWithAddition.reusableChapterKeys).toEqual(["ch01", "ch02"]);
+    expect(reorderedWithAddition.affectedChapterKeys).toEqual(["ch03"]);
+  });
+
+  it("keeps the previous complete request set after a staging crash and replaces it deterministically on resume", async () => {
+    root = await mkdtemp(join(tmpdir(), "bkg-chapter-request-crash-"));
+    const packageDir = join(root, "compiled/books/contract-book");
+    await mkdir(join(root, "compiled/books"), { recursive: true });
+    await cp(join(process.cwd(), "fixtures/book-package/contract"), packageDir, { recursive: true });
+    const runId = `run_${"9".repeat(32)}`;
+    const books = [{ bookKey: "contract-book", packageDir }] as const;
+    const prepared = await prepareChapterAnalysis(root, runId, books);
+    const firstDecision = localDecision(sha("first-decision"));
+    await materializeChapterChunkRequests(root, runId, prepared.analysisRoot, books, firstDecision);
+
+    const chunksRoot = join(prepared.analysisRoot, "contract-book/chunks");
+    const beforeNames = (await readdir(chunksRoot)).sort();
+    const before = await Promise.all(beforeNames.map((name) => readFile(join(chunksRoot, name), "utf8")));
+    const secondDecision = localDecision(sha("second-decision"));
+    await expect(materializeChapterChunkRequests(
+      root,
+      runId,
+      prepared.analysisRoot,
+      books,
+      secondDecision,
+      {
+        onStep(label) {
+          if (label.includes(":written")) throw new Error("injected request staging crash");
+        },
+      },
+    )).rejects.toThrow("injected request staging crash");
+
+    expect((await readdir(chunksRoot)).sort()).toEqual(beforeNames);
+    expect(await Promise.all(beforeNames.map((name) => readFile(join(chunksRoot, name), "utf8")))).toEqual(before);
+    expect((await readdir(prepared.analysisRoot)).filter((name) => name.startsWith(".requests-"))).toEqual([]);
+
+    await materializeChapterChunkRequests(root, runId, prepared.analysisRoot, books, secondDecision);
+    const after = await Promise.all(beforeNames.map((name) => readFile(join(chunksRoot, name), "utf8")));
+    expect(after).not.toEqual(before);
+    expect((await readdir(prepared.analysisRoot)).filter((name) => name.startsWith(".requests-"))).toEqual([]);
   });
 });

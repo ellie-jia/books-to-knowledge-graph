@@ -14,7 +14,7 @@ import {
   publishWorkflowCandidateWithReceipt,
   PublicationReceiptError,
 } from "./publication-receipt.js";
-import { createRun } from "./run-store.js";
+import { createRun, readRun } from "./run-store.js";
 
 let root = "";
 
@@ -61,8 +61,27 @@ const NON_RECEIPT_TARGETS: readonly TransactionTarget[] = [
   { id: "build-report", kind: "build-report", relativePath: "build-report.json" },
 ];
 
+const CHAPTER_COVERAGE_TARGETS: readonly TransactionTarget[] = [
+  ...NON_RECEIPT_TARGETS,
+  { id: "book-curation:alpha", kind: "book-curation", relativePath: "curation/books/alpha" },
+];
+
 async function writeMinimalNonReceiptCandidate(candidateRoot: string, marker: string): Promise<void> {
   await writeText(candidateRoot, "dist/data.json", JSON.stringify({ marker }));
+}
+
+async function writeChapterCoverageCandidate(candidateRoot: string, marker: string): Promise<void> {
+  await writeMinimalNonReceiptCandidate(candidateRoot, marker);
+  await writeText(
+    candidateRoot,
+    "curation/books/alpha/chapter-digests/ch01.yaml",
+    `schemaVersion: 1\nbookKey: alpha\nchapterKey: ch01\nsummary:\n  statement: ${marker}\n`,
+  );
+  await writeText(
+    candidateRoot,
+    "curation/books/alpha/chapter-digests.lock.json",
+    `${JSON.stringify({ schemaVersion: 2, bookKey: "alpha", marker })}\n`,
+  );
 }
 
 function fakeBuildReport(marker: string) {
@@ -608,6 +627,74 @@ describe("publishWorkflowCandidateWithReceipt — crash points after precommit_i
     if (result.outcome !== "already_committed") throw new Error("unreachable");
     expect(result.run.status).toBe("published");
   });
+});
+
+describe("publishWorkflowCandidateWithReceipt — chapter coverage crash matrix", () => {
+  const digestPath = "curation/books/alpha/chapter-digests/ch01.yaml";
+
+  it("leaves the previous chapter authority untouched when candidate assembly fails", async () => {
+    const workspaceRoot = await freshRoot();
+    const runId = `run_${"7".repeat(32)}`;
+    const { run, hash } = await createReadyToPublishRun(workspaceRoot, { runId });
+    await writeText(workspaceRoot, digestPath, "old chapter digest\n");
+
+    await expect(publishWorkflowCandidateWithReceipt({
+      workspaceRoot,
+      run,
+      runHash: hash,
+      nonReceiptTargets: CHAPTER_COVERAGE_TARGETS,
+      changeSummary: EMPTY_CHANGE_SUMMARY,
+      async writeNonReceiptCandidateFiles(candidateRoot) {
+        await writeChapterCoverageCandidate(candidateRoot, "new");
+        throw new Error("injected candidate scan failure");
+      },
+      buildReport: fakeBuildReport("new"),
+    })).rejects.toThrow("injected candidate scan failure");
+
+    expect(await readFile(join(workspaceRoot, digestPath), "utf8")).toBe("old chapter digest\n");
+    expect(await recoverPublication(workspaceRoot)).toEqual({ action: "none" });
+  });
+
+  it.each(["receipt_candidate_written", "sealed", "target:book-curation:alpha:promote_rename", "publish_finalizing"])(
+    "resumes chapter Digest publication exactly once after '%s'",
+    async (failureLabel) => {
+      const workspaceRoot = await freshRoot();
+      const runId = `run_${"8".repeat(32)}`;
+      const { run, hash } = await createReadyToPublishRun(workspaceRoot, { runId });
+      await writeText(workspaceRoot, digestPath, "old chapter digest\n");
+
+      await expect(publishWorkflowCandidateWithReceipt({
+        workspaceRoot,
+        run,
+        runHash: hash,
+        nonReceiptTargets: CHAPTER_COVERAGE_TARGETS,
+        changeSummary: EMPTY_CHANGE_SUMMARY,
+        writeNonReceiptCandidateFiles: (candidateRoot) => writeChapterCoverageCandidate(candidateRoot, "new"),
+        buildReport: fakeBuildReport("new"),
+        onStep(label) {
+          if (label === failureLabel) throw new Error(`injected chapter failure at ${failureLabel}`);
+        },
+      })).rejects.toThrow(`injected chapter failure at ${failureLabel}`);
+
+      const midRunRaw = JSON.parse(
+        await readFile(join(workspaceRoot, `.work/collections/${runId}/workflow-run.json`), "utf8"),
+      ) as WorkflowRun;
+      const result = await publishWorkflowCandidateWithReceipt({
+        workspaceRoot,
+        run: midRunRaw,
+        runHash: hashCanonical(midRunRaw),
+        nonReceiptTargets: CHAPTER_COVERAGE_TARGETS,
+        changeSummary: EMPTY_CHANGE_SUMMARY,
+        writeNonReceiptCandidateFiles: (candidateRoot) => writeChapterCoverageCandidate(candidateRoot, "new"),
+        buildReport: fakeBuildReport("new"),
+      });
+
+      expect(result.outcome === "published" || result.outcome === "already_committed").toBe(true);
+      expect(await readFile(join(workspaceRoot, digestPath), "utf8")).toContain("statement: new");
+      expect((await readRun(workspaceRoot, runId)).run.status).toBe("published");
+      expect(await recoverPublication(workspaceRoot)).toEqual({ action: "none" });
+    },
+  );
 });
 
 describe("publishWorkflowCandidateWithReceipt — a later run replacing an earlier one's receipt", () => {

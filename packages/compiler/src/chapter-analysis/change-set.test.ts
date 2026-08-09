@@ -53,6 +53,20 @@ describe("buildChapterChangeSet", () => {
     ]);
   });
 
+  it("never pairs one previous chapter to multiple current chapters with identical content", () => {
+    const result = buildChapterChangeSet(
+      [chapter("old", "same")],
+      [chapter("new-a", "same"), chapter("new-b", "same")],
+    );
+    expect(result.changes.map((change) => [change.chapterKey, change.previousChapterKey, change.kind])).toEqual([
+      ["new-a", null, "added"],
+      ["new-b", null, "added"],
+      ["old", "old", "removed"],
+    ]);
+    expect(result.affectedChapterKeys).toEqual(["new-a", "new-b"]);
+    expect(result.reusableChapterKeys).toEqual([]);
+  });
+
   it("marks a wholly new chapter as added with no previous pairing at all", () => {
     const result = buildChapterChangeSet([chapter("ch01")], [chapter("ch01"), chapter("ch02")]);
     expect(result.changes).toEqual([
