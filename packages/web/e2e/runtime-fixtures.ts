@@ -42,7 +42,7 @@ export const COLLECTION = {
 };
 
 export const BOOK = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   key: BOOK_KEY,
   displayIndex: 1,
   title: "E2E 示例书",
@@ -53,8 +53,8 @@ export const BOOK = {
   colorToken: "book-1",
   localSourceFingerprint: FINGERPRINT,
   outline: [
-    { chapterKey: "ch01", title: "第一章：示例章节", order: 1 },
-    { chapterKey: "ch02", title: "第二章：另一个示例章节", order: 2 },
+    { chapterKey: "ch01", title: "第一章：示例章节", order: 1, digestPath: "books/e2e-book/chapter-digests/ch01.json", digestState: "ready" },
+    { chapterKey: "ch02", title: "第二章：另一个示例章节", order: 2, digestPath: null, digestState: "unavailable" },
   ],
   themes: [
     { key: "theme-a", title: "示例主题", nodeIds: ["n_1", "n_2"] },
@@ -70,6 +70,27 @@ export const BOOK = {
     positions: {},
     edgeIds: [],
   },
+};
+
+export const CHAPTER_01_DIGEST = {
+  schemaVersion: 1,
+  bookKey: BOOK_KEY,
+  chapterKey: "ch01",
+  summary: { text: "示例章节摘要。", sourceKeys: [`${BOOK_KEY}/s1`] },
+  concepts: [],
+  methods: [{
+    key: "example-method",
+    title: "示例方法",
+    whenToUse: "需要验证章节摘要展示时。",
+    how: ["阅读摘要。"],
+    whyItWorks: "它覆盖页面的完整方法结构。",
+    sourceKeys: [`${BOOK_KEY}/s1`],
+    limitations: [],
+    promotedNodeIds: ["n_1"],
+  }],
+  mechanisms: [],
+  conditions: [],
+  limitations: [],
 };
 
 export const NODES = [
@@ -176,6 +197,7 @@ export async function registerRuntimeFixtures(page: Page): Promise<void> {
   await jsonRoute(page, "**/data/index.json", DIST_INDEX);
   await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/collection.json`, COLLECTION);
   await jsonRoute(page, `**/data/books/${BOOK_KEY}.json`, BOOK);
+  await jsonRoute(page, `**/data/books/${BOOK_KEY}/chapter-digests/ch01.json`, CHAPTER_01_DIGEST);
   await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/nodes.json`, NODES);
   await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/edges.json`, EDGES);
   await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/sources.json`, SOURCES);
@@ -232,7 +254,7 @@ export const E2_COLLECTION = {
 
 function e2Book(key: string, displayIndex: number, title: string, nodeIds: readonly string[]) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     key,
     displayIndex,
     title,
@@ -242,7 +264,7 @@ function e2Book(key: string, displayIndex: number, title: string, nodeIds: reado
     focusSummary: `${title} 的重点摘要。`,
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: E2_FINGERPRINT,
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1 }],
+    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" as const }],
     themes: [],
     nodeIds,
     internalEdgeIds: key === E2_BOOK_A ? ["e_4"] : [],
