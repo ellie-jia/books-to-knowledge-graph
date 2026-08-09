@@ -12,19 +12,18 @@
 
 ## Status, prerequisites, and scope
 
-**Status: IN PROGRESS — implementation and automated regression are complete through the runtime/Web boundary; formal-book execution remains pending.**
+**Status: IN PROGRESS — implementation, local Gate 6 acceptance, and Task 15 publication-safety coverage are complete; the plan's original remote-host replay remains pending.**
 
 ### Execution status (2026-08-09)
 
-The plan has been continued inline on the existing working tree. Tasks 2–12 are implemented or
-connected to the existing P0-F/P1-A workflow, including chapter planning, bounded transfer
-contracts, candidate finalization, runtime/Skill emission, portable-authority checks, release
-coverage gating, lazy Web loading, and published-E2E selection. The remaining formal-book work is
-not marked complete: Task 13 requires a real remote host Agent run, explicit user confirmation of
-the exact transfer manifest/model/estimates, chapter-by-chapter curation, and successful
-publication. Task 14's formal journey is present but can only pass after that publication. Task 15
-and the final Gate 6 acceptance therefore remain open until the formal run exists. The acceptance
-record is maintained at `docs/acceptance/2026-08-07-gate-6.md`.
+The plan has been continued inline on the existing working tree. Tasks 2–12 and 14–16 are
+implemented or connected to the existing P0-F/P1-A workflow, including chapter planning, bounded
+transfer contracts, candidate finalization, runtime/Skill emission, portable-authority checks,
+release coverage gating, lazy Web loading, published E2E, incremental rename/add/remove/reorder
+coverage, and a chapter-aware crash/resume matrix. Gate 6 has passed using the local execution
+branch documented in `docs/acceptance/2026-08-07-gate-6.md`. The only remaining literal plan item is
+Task 13's original remote-host replay with a fresh explicit remote transfer confirmation; it is not
+required for the already-passed local execution branch.
 
 - 必须先完成并合入 P0-F，通过 Gate 4。
 - 必须再完成并合入 P1-A，通过 Gate 5。
@@ -1795,23 +1794,23 @@ git commit -m "test(web): verify published chapter knowledge journeys"
 - Modify: `packages/compiler/src/publication/build-candidate.test.ts`
 - Modify: `packages/compiler/src/publication/transaction.test.ts`
 
-- [ ] **Step 1: Add a one-chapter modification journey**
+- [x] **Step 1: Add a one-chapter modification journey**
 
 In a temporary workspace, publish version A, change one paragraph in one chapter, and update. Assert only that chapter receives chunk requests; unchanged Digest/lock bytes are identical. If the edited evidence reaches a node/edge/view, only its deterministic dependency closure is requested for review.
 
-- [ ] **Step 2: Add chapter add/remove/reorder journeys**
+- [x] **Step 2: Add chapter add/remove/reorder journeys**
 
 Prove that a unique anchor-content match classifies a chapter-key rename but still creates fresh requests/completions and replaces the old Digest/lock member; prove no old private hash is reused. For an ambiguous identity set, assert there is no guessed pair and the result is exactly sorted unmatched removals plus current added/rebuild-required chapters with fresh requests—not `blocked` and not a new workflow status. Also cover removed Digest cleanup, no Book identity retirement, and no unrelated Collection output changes.
 
-- [ ] **Step 3: Add contract-drift behavior**
+- [x] **Step 3: Add contract-drift behavior**
 
 Changing planner/Digest contract marks all affected chapter Digests stale inside the existing `awaiting_curation` flow. Explicitly document that P1-B does not add the future `recuration-required` CLI state; P1-C will replace this temporary rebuild-mediated trigger.
 
-- [ ] **Step 4: Add crash matrix**
+- [x] **Step 4: Add crash matrix**
 
 Inject failure while creating private requests, after completions, after Digest finalization, during candidate scan, before final seal, during target promotion and after commit. Previous authority remains byte-identical until commit; resume commits at most once.
 
-- [ ] **Step 5: Run targeted E2E tests**
+- [x] **Step 5: Run targeted E2E tests**
 
 Run:
 
@@ -1828,7 +1827,7 @@ npx vitest run \
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```fish
 git add packages/compiler/src/workflow/chapter-coverage.e2e.test.ts packages/compiler/src/workflow/build-coordinator.test.ts packages/compiler/src/workflow/update-coordinator.test.ts packages/compiler/src/workflow/finalize-run.test.ts packages/compiler/src/workflow/publication-receipt.test.ts
