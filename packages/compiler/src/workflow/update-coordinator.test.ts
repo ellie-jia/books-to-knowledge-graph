@@ -6,20 +6,70 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { parserConfigHash, parserDescriptorFingerprint, type BookKeyAssignmentEntry, type RemovalDecisionSet } from "@bkg/schema";
+import {
+  chapterDigestsLockSchema,
+  parserConfigHash,
+  parserDescriptorFingerprint,
+  type BookKeyAssignmentEntry,
+  type RemovalDecisionSet,
+} from "@bkg/schema";
 import { stringify as stringifyYaml } from "yaml";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { readRun } from "./run-store.js";
 import {
   UpdateCoordinatorError,
+  assignmentModeRequiresFullChapterAnalysis,
   computeBookKeyAssignmentHash,
   computeRemovalDecisionHash,
   prepareUpdate,
+  pruneRemovedChapterDigests,
   resolveGenerationConfirmation,
   resolveRemovalConfirmation,
   resolveUpdateBookKeyAssignment,
   resolveUpdateSkillConflictChoice,
 } from "./update-coordinator.js";
+
+describe("chapter Digest incremental maintenance", () => {
+  it("reuses an active compatible identity but fully analyzes new or toolchain-rebuilt identities", () => {
+    expect(assignmentModeRequiresFullChapterAnalysis("reuse_active")).toBe(false);
+    expect(assignmentModeRequiresFullChapterAnalysis("new_key")).toBe(true);
+    expect(assignmentModeRequiresFullChapterAnalysis("reuse_identity_rebuild")).toBe(true);
+  });
+
+  it("removes deleted chapters from both the Digest directory and its durable lock", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-prune-chapter-digests-"));
+    tempRoots.push(root);
+    const bookRoot = join(root, "books/book-a");
+    await mkdir(join(bookRoot, "chapter-digests"), { recursive: true });
+    await writeFile(join(bookRoot, "chapter-digests/ch01.yaml"), "chapterKey: ch01\n", "utf8");
+    await writeFile(join(bookRoot, "chapter-digests/ch02.yaml"), "chapterKey: ch02\n", "utf8");
+    const entry = (chapterKey: string) => ({
+      chapterKey,
+      chapterContentHash: sha256Of(`${chapterKey}-content`),
+      plannerFingerprint: sha256Of("planner"),
+      digestContractFingerprint: sha256Of("contract"),
+      chunkPlanHash: sha256Of(`${chapterKey}-plan`),
+      chunkCount: 1,
+      chunkCompletions: [{ chunkKey: `${chapterKey}--001`, requestHash: sha256Of("request"), completionHash: sha256Of("completion") }],
+      mergeReceiptHash: sha256Of("merge"),
+      digestHash: sha256Of(`${chapterKey}-digest`),
+      sourceRefs: [],
+      promotedNodeRefs: [],
+    });
+    await writeFile(
+      join(bookRoot, "chapter-digests.lock.json"),
+      `${JSON.stringify({ schemaVersion: 2, bookKey: "book-a", entries: [entry("ch01"), entry("ch02")] })}\n`,
+      "utf8",
+    );
+
+    await pruneRemovedChapterDigests(root, new Map([["book-a", ["ch02"]]]));
+
+    await expect(readFile(join(bookRoot, "chapter-digests/ch02.yaml"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readFile(join(bookRoot, "chapter-digests/ch01.yaml"), "utf8")).toContain("ch01");
+    const lock = chapterDigestsLockSchema.parse(JSON.parse(await readFile(join(bookRoot, "chapter-digests.lock.json"), "utf8")));
+    expect(lock.entries.map((item) => item.chapterKey)).toEqual(["ch01"]);
+  });
+});
 
 const execFileAsync = promisify(execFile);
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");

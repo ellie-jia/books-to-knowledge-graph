@@ -13,6 +13,7 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import { curationToCompileInput } from "../compile-input.js";
 import { createFilesystemReader } from "../publication/authority-inventory.js";
 import { loadCandidateCuration } from "../curation/load-curation.js";
+import type { LoadedCuration } from "../curation/load-curation.js";
 import { hashCanonical } from "../fingerprint.js";
 import { loadAuthoritativeIdentity } from "../identity-ledger.js";
 import { COMPILED_BOOKS_DIR, COMPILED_COLLECTIONS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
@@ -29,9 +30,9 @@ import type { RunPublishDeps } from "../publication/publish.js";
 import type { TransactionStepHook } from "../publication/transaction.js";
 import { captureWebAssetInventory } from "../publication/web-assets.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
-import type { PortableAuthorityDocument } from "../publication/artifact-scan.js";
+import { collectPortableAuthorityDocuments } from "../publication/portable-authority-documents.js";
 import { ReleaseBlockedError, finalizeWorkflowRun, type FinalizeWorkflowRunResult } from "./finalize-run.js";
-import { assertGuideAuthoritySnapshotUnchanged } from "./curation-handoff.js";
+import { assertGuideAuthoritySnapshotUnchanged, assertReadyCurationCandidateUnchanged } from "./curation-handoff.js";
 import { recomputeAndVerifyChangeSet } from "./update-coordinator.js";
 
 /**
@@ -327,6 +328,7 @@ async function deriveChangeSummary(
 }
 
 export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promise<FinalizeWorkflowRunResult> {
+  await assertReadyCurationCandidateUnchanged(options.workspaceRoot, options.run.runId);
   const { workspaceRoot, run, deps, rename } = options;
   const rewrittenBookKeys = options.rewrittenBookKeys ?? options.allBookKeys;
   const runOwnRoot = join(resolve(workspaceRoot), `.work/collections/${run.runId}`);
@@ -513,10 +515,11 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       const anchorResolverFingerprint = await deps.getAnchorResolverFingerprint(workspaceRoot);
       const reader = createFilesystemReader(workspaceRoot);
       const collectionInputs: BuildCandidateCollectionInput[] = [];
-      const portableAuthorityDocuments: PortableAuthorityDocument[] = [];
+      const loadedForPortableScan: LoadedCuration[] = [];
 
       for (const routeKey of allDeclaredRouteKeys) {
         const loaded = await loadCandidateCuration(candidateRoot, routeKey, { anchorResolverFingerprint });
+        loadedForPortableScan.push(loaded);
         const original = curationToCompileInput(loaded);
         const plan = buildIsolationPlan(original);
         const projected = projectCompileInput(original, plan);
@@ -565,17 +568,8 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
           previousIdentity,
           sourceManifest,
         });
-        portableAuthorityDocuments.push(
-          ...loaded.books.map((book) => ({
-            path: `curation/books/${book.manifest.bookKey}/book-map.yaml`,
-            kind: "book-map" as const,
-            parsedValue: book.bookMap,
-          })),
-          { path: `curation/collections/${routeKey}/connections.yaml`, kind: "connections" as const, parsedValue: loaded.connections },
-          { path: `curation/collections/${routeKey}/synthesis.yaml`, kind: "synthesis" as const, parsedValue: loaded.synthesis },
-          { path: `curation/collections/${routeKey}/views`, kind: "views" as const, parsedValue: loaded.views },
-        );
       }
+      const portableAuthorityDocuments = collectPortableAuthorityDocuments(loadedForPortableScan);
 
       await options.prepareWebAssets?.();
       const webAssets = await captureWebAssetInventory(join(authorityRoot, "packages/web/dist"));

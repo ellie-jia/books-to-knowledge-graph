@@ -17,6 +17,29 @@ const DEFAULTS = {
   plannerVersion: "chapter-chunk-planner-1",
 };
 
+export function computeChapterChunkPlanHash(chunks: readonly ChapterChunk[]): string {
+  return hashCanonical(chunks.map(({ paragraphAnchorIds, paragraphTextHashes, ...chunk }) => ({
+    ...chunk,
+    anchorTextHashes: paragraphAnchorIds.map((anchorId, index) => ({
+      anchorId,
+      textHash: paragraphTextHashes[index],
+    })),
+  })));
+}
+
+export function computeChapterChunkPlannerFingerprint(
+  plan: Pick<ChapterChunkPlan, "plannerVersion" | "textUnitContract" | "targetUnicodeScalars" | "maxParagraphs" | "maxParagraphUnicodeScalars" | "maxParagraphUtf8Bytes">,
+): string {
+  return hashCanonical({
+    plannerVersion: plan.plannerVersion,
+    textUnitContract: plan.textUnitContract,
+    targetUnicodeScalars: plan.targetUnicodeScalars,
+    maxParagraphs: plan.maxParagraphs,
+    maxParagraphUnicodeScalars: plan.maxParagraphUnicodeScalars,
+    maxParagraphUtf8Bytes: plan.maxParagraphUtf8Bytes,
+  });
+}
+
 export type ChunkPlanBook = {
   readonly manifest: { readonly bookKey: string };
   readonly chapters: ChaptersFile;
@@ -102,13 +125,6 @@ export function buildChapterChunkPlan(
     flush();
   }
 
-  const canonicalChunks = chunks.map(({ paragraphAnchorIds, paragraphTextHashes, ...chunk }) => ({
-    ...chunk,
-    anchorTextHashes: paragraphAnchorIds.map((anchorId, index) => ({
-      anchorId,
-      textHash: paragraphTextHashes[index],
-    })),
-  }));
   return {
     plannerVersion: config.plannerVersion,
     textUnitContract: config.textUnitContract,
@@ -117,7 +133,7 @@ export function buildChapterChunkPlan(
     maxParagraphUnicodeScalars: config.maxParagraphUnicodeScalars,
     maxParagraphUtf8Bytes: config.maxParagraphUtf8Bytes,
     chunks,
-    chunkPlanHash: hashCanonical(canonicalChunks),
+    chunkPlanHash: computeChapterChunkPlanHash(chunks),
   };
 }
 

@@ -63,7 +63,7 @@ function validReport() {
         semanticUnitCount: 3,
         promotedNodeIds: ["n_advantage_anchoring-node"],
         zeroPromotionReason: null,
-        digestPath: "data/books/advantage/chapter-digests/ch01.json",
+        digestPath: "books/advantage/chapter-digests/ch01.json",
       },
       {
         chapterKey: "ch02",
@@ -168,7 +168,7 @@ describe("chapterCoverageReportSchema", () => {
     const report = validReport();
     const bad = {
       ...report,
-      chapters: [report.chapters[0]!, { ...report.chapters[1]!, digestPath: "data/books/advantage/chapter-digests/ch02.json" }],
+      chapters: [report.chapters[0]!, { ...report.chapters[1]!, digestPath: "books/advantage/chapter-digests/ch02.json" }],
     };
     // digestPath is structurally allowed to be non-null regardless of state at the Schema layer;
     // the compiler cross-validator (not this Schema) is responsible for state/path consistency.

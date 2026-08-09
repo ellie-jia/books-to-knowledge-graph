@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   bookManifestSchema,
@@ -21,6 +21,7 @@ import { classifyChanges, computeChangeSetHash } from "./change-set.js";
 import {
   DEFAULT_GENERATION_CONFIG,
   assertGenerationDecisionBookKeys,
+  assertGenerationDecisionMatchesRequest,
   buildGenerationRequest,
   parseAndVerifyGenerationRequest,
   summarizeCandidateBooks,
@@ -30,6 +31,9 @@ import { runBuildToUpdateHandoff } from "./handoff.js";
 import { locateCollection } from "./locate-collection.js";
 import { resolveBookPackageForAssignment } from "./parser-worker.js";
 import { prepareBookLock, type BookLockPlanKind } from "./prepare-anchor-locks.js";
+import { materializeChapterChunkRequests, prepareChapterAnalysis, type ChapterAnalysisBook } from "../chapter-analysis/materialize.js";
+import { ChapterInputOversizeError } from "../chapter-analysis/types.js";
+import { requiredSelfChecks } from "../chapter-analysis/self-check-registry.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
 import {
   allowedSkillConflictChoices,
@@ -59,6 +63,10 @@ export class BuildCoordinatorError extends Error {
 
 function nowIso(clock?: () => string): string {
   return (clock ?? (() => new Date().toISOString()))();
+}
+
+function isChapterInputOversize(error: unknown): error is ChapterInputOversizeError {
+  return error instanceof ChapterInputOversizeError;
 }
 
 async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
@@ -234,6 +242,11 @@ async function advanceToAwaitingConfirmation(params: {
   const bookKeys = params.inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null);
   const candidatePackageDirs = bookKeys.map((bookKey) => join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey));
   const candidateBooks = await summarizeCandidateBooks(candidatePackageDirs);
+  const analysisBooks: ChapterAnalysisBook[] = [...new Set(bookKeys)].sort().map((bookKey) => ({
+    bookKey,
+    packageDir: join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey),
+  }));
+  const chapterAnalysis = await prepareChapterAnalysis(workspaceRoot, run.runId, analysisBooks);
   const sortedBookKeys = [...new Set(bookKeys)].sort();
   const skillName = run.targetRouteKey.split("--")[0]!;
 
@@ -248,7 +261,7 @@ async function advanceToAwaitingConfirmation(params: {
       skillOutputPath: `${DEFAULT_SKILL_ROOT}/${skillName}`,
       ...DEFAULT_GENERATION_CONFIG,
     },
-    chapterTransferManifest: null,
+    chapterTransferManifest: chapterAnalysis.manifest,
     skillConflict: params.skillConflict,
     skillConflictChoice: params.skillConflictChoice,
   });
@@ -540,7 +553,7 @@ export async function resolveBuildGenerationConfirmation(options: {
   readonly runId: string;
   readonly generationDecision: GenerationDecision;
   readonly clock?: () => string;
-}): Promise<{ readonly outcome: "awaiting_curation"; readonly run: WorkflowRun }> {
+}): Promise<{ readonly outcome: "awaiting_curation" | "blocked"; readonly run: WorkflowRun }> {
   const { workspaceRoot, runId, generationDecision } = options;
   const { run, hash } = await readRun(workspaceRoot, runId);
   if (run.operation !== "build" || run.status !== "awaiting_confirmation") {
@@ -553,6 +566,7 @@ export async function resolveBuildGenerationConfirmation(options: {
     generationDecision.requestHash,
   );
   assertGenerationDecisionBookKeys(generationRequest, generationDecision);
+  assertGenerationDecisionMatchesRequest(generationRequest, generationDecision);
   await assertConfirmedSkillDestinationAuthorized(
     workspaceRoot,
     generationDecision.skillName,
@@ -564,6 +578,58 @@ export async function resolveBuildGenerationConfirmation(options: {
     .map((file) => file.bookKey)
     .filter((bookKey): bookKey is string => bookKey !== null)
     .sort();
+  const analysisBooks: ChapterAnalysisBook[] = [...new Set(affectedBookKeys)].sort().map((bookKey) => ({
+    bookKey,
+    packageDir: join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey),
+  }));
+  if (generationRequest.chapterTransferManifest === null) {
+    throw new BuildCoordinatorError("build generation request 缺少章节传输清单");
+  }
+  const chapterAnalysisRoot = join(resolve(workspaceRoot), ".work/collections", runId, "chapter-analysis");
+  let confirmedManifest;
+  try {
+    confirmedManifest = await prepareChapterAnalysis(workspaceRoot, runId, analysisBooks);
+  } catch (error) {
+    if (!isChapterInputOversize(error)) throw error;
+    await rm(chapterAnalysisRoot, { recursive: true, force: true });
+    const blocked = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(run),
+      status: "blocked",
+      nextAction: null,
+      requestPath: null,
+      revision: run.revision + 1,
+      previousHash: hash,
+      updatedAt: nowIso(options.clock),
+      generationDecision,
+      blockedReason: { code: error.code, message: error.message },
+    });
+    return { outcome: "blocked", run: blocked.run };
+  }
+  if (hashCanonical(confirmedManifest.manifest) !== hashCanonical(generationRequest.chapterTransferManifest)) {
+    throw new BuildCoordinatorError("generation request 的章节传输清单与确认后候选 Book Package 不一致，拒绝继续");
+  }
+  try {
+    await materializeChapterChunkRequests(workspaceRoot, runId, chapterAnalysisRoot, analysisBooks, generationDecision);
+  } catch (error) {
+    if (!isChapterInputOversize(error)) throw error;
+    await rm(chapterAnalysisRoot, { recursive: true, force: true });
+    const blocked = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(run),
+      status: "blocked",
+      nextAction: null,
+      requestPath: null,
+      revision: run.revision + 1,
+      previousHash: hash,
+      updatedAt: nowIso(options.clock),
+      generationDecision,
+      blockedReason: { code: error.code, message: error.message },
+    });
+    return { outcome: "blocked", run: blocked.run };
+  }
+  const affectedChapters = generationRequest.chapterTransferManifest.books.map((book) => ({
+    bookKey: book.bookKey,
+    chapterKeys: book.chapters.map((chapter) => chapter.chapterKey).sort(),
+  }));
   const curationRoot = `.work/collections/${runId}/curation`;
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     curationScope: "source_changes",
@@ -582,12 +648,12 @@ export async function resolveBuildGenerationConfirmation(options: {
       rebuildRequired: [],
     },
     affectedBookKeys,
-    affectedChapters: [],
-    chapterAnalysisRoot: null,
+    affectedChapters,
+    chapterAnalysisRoot: `.work/collections/${runId}/chapter-analysis`,
     previousAuthorityInventoryHash: null,
     gateProfile: "normal",
     candidateCurationRoot: curationRoot,
-    requiredSelfChecks: ["connections_resolve", "sources_resolve"],
+    requiredSelfChecks: requiredSelfChecks("source_changes"),
   });
   const advanced = await casAdvanceRun(workspaceRoot, {
     ...baseFields(run),
@@ -599,8 +665,8 @@ export async function resolveBuildGenerationConfirmation(options: {
     updatedAt: nowIso(options.clock),
     generationDecision,
     affectedBookKeys,
-    affectedChapters: [],
-    chapterAnalysisRoot: null,
+    affectedChapters,
+    chapterAnalysisRoot: `.work/collections/${runId}/chapter-analysis`,
     curationRoot,
     curationRequestHash: request.requestHash,
     curationBaselineHash,

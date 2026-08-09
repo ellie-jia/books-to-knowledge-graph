@@ -1,10 +1,15 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { computeWorkflowTransactionTargets } from "../publication/build-candidate.js";
-import { completeCurationHandoff, assertGuideAuthoritySnapshotUnchanged } from "./curation-handoff.js";
+import {
+  assertGuideAuthoritySnapshotUnchanged,
+  completeCurationHandoff,
+  hashCurationTreeSnapshot,
+  snapshotCurationTree,
+} from "./curation-handoff.js";
 import { finalizeWorkflowRun } from "./finalize-run.js";
 import { prepareGuideRecuration } from "./guide-recuration.js";
 
@@ -23,8 +28,46 @@ async function freshFormalWorkspace(): Promise<string> {
     cp(`curation/collections/${ROUTE}`, join(workspaceRoot, `curation/collections/${ROUTE}`), { recursive: true }),
     cp("curation/books/advantage", join(workspaceRoot, "curation/books/advantage"), { recursive: true }),
     cp("curation/books/harvard", join(workspaceRoot, "curation/books/harvard"), { recursive: true }),
-    cp(`compiled/collections/${COLLECTION_ID}`, join(workspaceRoot, `compiled/collections/${COLLECTION_ID}`), { recursive: true }),
   ]);
+  const manifestRoot = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}`);
+  await mkdir(manifestRoot, { recursive: true });
+  await writeFile(
+    join(manifestRoot, "source-manifest.json"),
+    `${JSON.stringify({
+      collectionId: COLLECTION_ID,
+      sourceInputs: ["data/books/优势谈判.epub", "data/books/哈佛商学院谈判课.epub"],
+      parserVersion: "3.0.0",
+      parserConfigHash: "cfg_guide_recuration_test",
+      parserFingerprint: "parser_guide_recuration_test",
+      anchorResolverFingerprint: "resolver_guide_recuration_test",
+      scannedAt: "2026-08-06T00:00:00.000Z",
+      files: [
+        {
+          sourceKey: "advantage-source",
+          relativePath: "data/books/优势谈判.epub",
+          format: "epub",
+          size: 1,
+          modifiedAt: "2026-08-06T00:00:00.000Z",
+          sha256: `sha256:${"a".repeat(64)}`,
+          bookKey: "advantage",
+          sourceGranularity: "paragraph",
+          traceabilityStatus: "ready",
+        },
+        {
+          sourceKey: "harvard-source",
+          relativePath: "data/books/哈佛商学院谈判课.epub",
+          format: "epub",
+          size: 1,
+          modifiedAt: "2026-08-06T00:00:00.000Z",
+          sha256: `sha256:${"b".repeat(64)}`,
+          bookKey: "harvard",
+          sourceGranularity: "paragraph",
+          traceabilityStatus: "ready",
+        },
+      ],
+    })}\n`,
+    "utf8",
+  );
   return workspaceRoot;
 }
 
@@ -41,12 +84,16 @@ async function submit(runId: string, modifiedFiles: string[]) {
   const request = JSON.parse(
     await readFile(join(workspaceRoot, `.work/collections/${runId}/curation-request.json`), "utf8"),
   ) as { requestHash: string; requiredSelfChecks: string[] };
+  const candidateCurationHash = hashCurationTreeSnapshot(
+    await snapshotCurationTree(join(workspaceRoot, `.work/collections/${runId}/curation`)),
+  );
   await writeFile(
     join(workspaceRoot, `.work/collections/${runId}/curation-complete.json`),
     `${JSON.stringify({
       requestHash: request.requestHash,
       executionMode: "local",
       provider: null,
+      candidateCurationHash,
       modifiedFiles,
       selfCheckResults: request.requiredSelfChecks.map((checkId) => ({ checkId, passed: true, notes: "verified" })),
     })}\n`,

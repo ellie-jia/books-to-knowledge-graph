@@ -19,6 +19,7 @@ import { type RunPublishDeps, runPublish } from "../publication/publish.js";
 import {
   completeCurationHandoff,
   diffCurationSnapshots,
+  hashCurationTreeSnapshot,
   parseAndVerifyCurationBaseline,
   parseAndVerifyCurationRequest,
   snapshotCurationTree,
@@ -467,6 +468,7 @@ export async function confirmCurationAndAdvanceToReadyToPublish(
     requestHash: request.requestHash,
     executionMode: "local",
     provider: null,
+    candidateCurationHash: hashCurationTreeSnapshot(after),
     modifiedFiles,
     selfCheckResults: request.requiredSelfChecks.map((checkId) => ({
       checkId,

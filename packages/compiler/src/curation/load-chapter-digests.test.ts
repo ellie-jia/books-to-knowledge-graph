@@ -202,6 +202,18 @@ describe("loadDurableChapterDigestCuration — bootstrap matrix", () => {
     expect(result.digests[0]!.chapterKey).toBe("ch01");
   });
 
+  it("rejects lock source and promotion commitments that do not match the bound Digest", async () => {
+    const workspace = await freshRoot();
+    const digest = digestFixture();
+    await writeDigestWorkspace(workspace, "advantage", [digest], [
+      lockEntryFor(digest, { sourceRefs: ["different-source"] }),
+    ]);
+    const reader = createFilesystemReader(workspace);
+    await expect(loadDurableChapterDigestCuration(reader, "advantage", bookMapFixture())).rejects.toThrow(
+      /reference commitments mismatch/,
+    );
+  });
+
   it("rejects a lock with no chapter-digests directory", async () => {
     const workspace = await freshRoot();
     const digest = digestFixture();
@@ -521,6 +533,37 @@ describe("crossValidateChapterDigestsWithBookPackage", () => {
     // concepts(1) + methods(1) + method.limitations(2) + mechanisms(0) + conditions(1) + limitations(0) = 5
     expect(report.semanticUnitCount).toBe(5);
     expect(report.chapters[0]!.semanticUnitCount).toBe(5);
+  });
+
+  it("includes promotions from nested method limitations in the chapter coverage report", () => {
+    const label = "ch01-concept";
+    const digest = digestForChapter("ch01", {
+      concepts: [],
+      methods: [{
+        key: "m1",
+        title: "方法",
+        whenToUse: "适用时机",
+        how: ["执行"],
+        whyItWorks: "原因",
+        sourceRefs: [label],
+        promotedNodeRefs: [],
+        limitations: [{ key: "m1-l1", text: "限制", sourceRefs: [label], promotedNodeRefs: ["promoted-node"] }],
+      }],
+    });
+    const durable = { state: "present" as const, digests: [digest], lock: { schemaVersion: 2 as const, bookKey: "advantage", entries: [lockEntryFor(digest)] } };
+    const bookPackage = bookPackageFixture(["ch01"]);
+    bookPackage.bookMap.items.push({
+      key: "promoted-node",
+      type: "claim",
+      title: "已提升节点",
+      summary: "说明",
+      sourceRefs: [label],
+      provenance: "author_explicit",
+      titleSource: "curated_label",
+    });
+    const { report } = crossValidateChapterDigestsWithBookPackage(durable, bookPackage);
+    expect(report.promotedNodeCount).toBe(1);
+    expect(report.chapters[0]!.promotedNodeIds).toEqual(["n_advantage_promoted-node"]);
   });
 
   it("sums semanticUnitCount across multiple chapters, excluding the summary", () => {

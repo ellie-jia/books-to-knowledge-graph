@@ -389,6 +389,8 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
         viewIndex: runtime.viewIndex,
         overview: runtime.overview,
         skill: runtime.skill,
+        chapterDigests: runtime.chapterDigests,
+        chapterCoverageReports: runtime.chapterCoverageReports,
         identityCandidates,
       });
     }
@@ -422,6 +424,11 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
         build.canvas,
         build.methodChains,
         build.viewIndex,
+        {
+          skill: build.skill,
+          chapterDigests: build.chapterDigests,
+          chapterCoverageReports: build.chapterCoverageReports,
+        },
       );
     }
 
@@ -495,6 +502,14 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
         ...bookRuntimes.map((book) => ({
           path: `${DIST_DATA_DIR}/books/${book.key}.json`,
           contents: canonicalJsonFile(book),
+        })),
+        ...build.chapterCoverageReports.map((report) => ({
+          path: `${DIST_DATA_DIR}/books/${report.bookKey}/chapter-coverage.json`,
+          contents: canonicalJsonFile(report),
+        })),
+        ...build.chapterDigests.map((entry) => ({
+          path: `${DIST_DATA_DIR}/books/${entry.bookKey}/chapter-digests/${entry.digest.chapterKey}.json`,
+          contents: canonicalJsonFile(entry.digest),
         })),
         ...skill.files.map((file) => ({
           path: `${DIST_SKILLS_DIR}/${input.routeKey}/${file.path}`,

@@ -31,8 +31,15 @@ export function assertSelfChecksForScope(scope: "view_guides" | "source_changes"
   if (new Set(allowed).size !== allowed.length) throw new Error("Self-check IDs must be unique");
 }
 
-export function requiredSelfChecks(scope: "view_guides" | "source_changes"): SelfCheckId[] {
-  return (Object.keys(SELF_CHECK_REGISTRY) as SelfCheckId[]).filter((id) =>
-    appliesToScope(id, scope),
-  );
+export function requiredSelfChecks(
+  scope: "view_guides" | "source_changes",
+  options: { readonly includeChapterAnalysis?: boolean } = {},
+): SelfCheckId[] {
+  return (Object.keys(SELF_CHECK_REGISTRY) as SelfCheckId[]).filter((id) => {
+    if (!appliesToScope(id, scope)) return false;
+    if (scope === "source_changes" && options.includeChapterAnalysis === false) {
+      return !id.startsWith("chapter_") && id !== "no_isolated_left_unreviewed";
+    }
+    return true;
+  });
 }

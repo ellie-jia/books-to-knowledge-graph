@@ -5,6 +5,7 @@ const VALID = {
   requestHash: `sha256:${"a".repeat(64)}`,
   executionMode: "local" as const,
   provider: null,
+  candidateCurationHash: `sha256:${"b".repeat(64)}`,
   modifiedFiles: ["collections/example--a00001/connections.yaml"],
   selfCheckResults: [{ checkId: "connections_resolve", passed: true, notes: "ok" }],
 };

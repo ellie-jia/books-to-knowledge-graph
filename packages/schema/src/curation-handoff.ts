@@ -166,6 +166,7 @@ export const curationCompleteSubmissionSchema = z
     requestHash: sha256Schema,
     executionMode: z.enum(["local", "remote"]),
     provider: z.string().min(1).nullable(),
+    candidateCurationHash: sha256Schema,
     modifiedFiles: z.array(workspaceRelativePathSchema),
     selfCheckResults: z.array(curationSelfCheckResultSchema),
   })

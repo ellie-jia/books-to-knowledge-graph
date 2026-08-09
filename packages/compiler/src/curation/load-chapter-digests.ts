@@ -27,6 +27,24 @@ export type CrossValidatedChapterDigests = {
   readonly report: ChapterCoverageReport;
 };
 
+function aggregateDigestRefs(digest: ChapterDigestCuration): {
+  readonly sourceRefs: readonly string[];
+  readonly promotedNodeRefs: readonly string[];
+} {
+  const items = [
+    ...digest.concepts,
+    ...digest.methods,
+    ...digest.mechanisms,
+    ...digest.conditions,
+    ...digest.limitations,
+    ...digest.methods.flatMap((method) => method.limitations),
+  ];
+  return {
+    sourceRefs: [...new Set([digest.summary.sourceRefs, ...items.map((item) => item.sourceRefs)].flat())].sort(),
+    promotedNodeRefs: [...new Set(items.flatMap((item) => item.promotedNodeRefs))].sort(),
+  };
+}
+
 async function readBounded(reader: AuthorityReader, path: string, limit: number): Promise<string | null> {
   try {
     const value = await reader.readText(path);
@@ -42,9 +60,12 @@ export async function loadDurableChapterDigestCuration(
   reader: AuthorityReader,
   bookKey: string,
   bookMap: BookMap,
+  options: { readonly curationPrefix?: string } = {},
 ): Promise<DurableChapterDigestCuration> {
-  const dir = `curation/books/${bookKey}/chapter-digests`;
-  const lockPath = `curation/books/${bookKey}/chapter-digests.lock.json`;
+  const rawPrefix = options.curationPrefix === undefined ? "curation" : options.curationPrefix;
+  const prefix = rawPrefix.length === 0 ? "" : `${rawPrefix.replace(/\/+$/, "")}/`;
+  const dir = `${prefix}books/${bookKey}/chapter-digests`;
+  const lockPath = `${prefix}books/${bookKey}/chapter-digests.lock.json`;
   const lockRaw = await readBounded(reader, lockPath, MAX_DIGEST_LOCK_BYTES);
   const names = await reader.list(dir).catch((error) => {
     if (isMissingPathError(error)) return [] as string[];
@@ -67,8 +88,16 @@ export async function loadDurableChapterDigestCuration(
     const digest = chapterDigestCurationSchema.parse(parseYaml(raw));
     if (digest.bookKey !== bookKey || digest.chapterKey !== chapterKey) throw new Error(`Digest path/key mismatch: ${name}`);
     validateDigestRefs(digest, bookMap);
-    if (hashCanonical(digest) !== lock.entries.find((entry) => entry.chapterKey === chapterKey)?.digestHash) {
+    const lockEntry = lock.entries.find((entry) => entry.chapterKey === chapterKey);
+    if (hashCanonical(digest) !== lockEntry?.digestHash) {
       throw new Error(`Digest hash mismatch: ${chapterKey}`);
+    }
+    const refs = aggregateDigestRefs(digest);
+    if (
+      JSON.stringify(refs.sourceRefs) !== JSON.stringify(lockEntry.sourceRefs) ||
+      JSON.stringify(refs.promotedNodeRefs) !== JSON.stringify(lockEntry.promotedNodeRefs)
+    ) {
+      throw new Error(`Digest reference commitments mismatch: ${chapterKey}`);
     }
     digests.push(digest);
   }
@@ -141,6 +170,24 @@ function assertSameChapterEvidence(
   }
 }
 
+/** Validates one candidate Digest before its generated lock exists. */
+export function validateChapterDigestCuration(
+  digest: ChapterDigestCuration,
+  input: {
+    readonly bookMap: BookMap;
+    readonly anchorsLock: AnchorsLock;
+    readonly anchors: AnchorsFile;
+  },
+): void {
+  validateDigestRefs(digest, input.bookMap);
+  assertSameChapterEvidence(
+    digest,
+    input.bookMap,
+    input.anchorsLock,
+    new Map(input.anchors.anchors.map((anchor) => [anchor.anchorId, anchor.chapterKey])),
+  );
+}
+
 export function crossValidateChapterDigestsWithBookPackage(
   durable: DurableChapterDigestCuration,
   input: {
@@ -181,6 +228,7 @@ export function crossValidateChapterDigestsWithBookPackage(
     const promoted = [...new Set([
       ...digest.concepts.flatMap((item) => item.promotedNodeRefs),
       ...digest.methods.flatMap((item) => item.promotedNodeRefs),
+      ...digest.methods.flatMap((method) => method.limitations.flatMap((item) => item.promotedNodeRefs)),
       ...digest.mechanisms.flatMap((item) => item.promotedNodeRefs),
       ...digest.conditions.flatMap((item) => item.promotedNodeRefs),
       ...digest.limitations.flatMap((item) => item.promotedNodeRefs),
@@ -193,7 +241,7 @@ export function crossValidateChapterDigestsWithBookPackage(
       semanticUnitCount: units,
       promotedNodeIds: promoted.map((key) => `n_${input.bookMap.book}_${key}`),
       zeroPromotionReason: digest.zeroPromotionReason ?? null,
-      digestPath: `data/books/${input.manifest.bookKey}/chapter-digests/${chapter.chapterKey}.json`,
+      digestPath: `books/${input.manifest.bookKey}/chapter-digests/${chapter.chapterKey}.json`,
     };
   });
   const report = {
@@ -210,7 +258,10 @@ export function crossValidateChapterDigestsWithBookPackage(
   return { durable, report };
 }
 
-export function chapterContentHash(input: { readonly anchors: readonly AnchorsFile["anchors"][number][]; readonly chapterKey: string }): string {
+export function chapterContentHash(input: {
+  readonly anchors: readonly Pick<AnchorsFile["anchors"][number], "anchorId" | "chapterKey" | "textHash" | "paragraphOrder">[];
+  readonly chapterKey: string;
+}): string {
   return hashCanonical(
     input.anchors
       .filter((anchor) => anchor.chapterKey === input.chapterKey)

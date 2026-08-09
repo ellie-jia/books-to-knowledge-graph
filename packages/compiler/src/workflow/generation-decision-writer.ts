@@ -3,8 +3,9 @@ import { link, lstat, mkdir, open, readFile, unlink } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { generationDecisionSchema, type GenerationDecision } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
+import { hashCanonical } from "../fingerprint.js";
 import { assertShownHashValid, type GenerationConfirmationShown } from "./generation-confirmation-shown.js";
-import { parseAndVerifyGenerationRequest } from "./generation-request.js";
+import { assertGenerationDecisionMatchesRequest, parseAndVerifyGenerationRequest } from "./generation-request.js";
 import { readRun, runDirectoryRelativePath } from "./run-store.js";
 
 /**
@@ -130,7 +131,7 @@ async function verifyShownBoundToRun(
   workspaceRoot: string,
   runId: string,
   shown: GenerationConfirmationShown,
-): Promise<void> {
+): Promise<Awaited<ReturnType<typeof parseAndVerifyGenerationRequest>>> {
   assertShownHashValid(shown);
   if (shown.runId !== runId) {
     throw new GenerationDecisionWriterError(`shown 对象绑定的 runId（${shown.runId}）与当前 run（${runId}）不一致`);
@@ -144,6 +145,10 @@ async function verifyShownBoundToRun(
   if (shown.requestHash !== request.requestHash) {
     throw new GenerationDecisionWriterError("shown.requestHash 与已验证的 generation request 不一致");
   }
+  if (hashCanonical(shown.chapterTransferManifest) !== hashCanonical(request.chapterTransferManifest)) {
+    throw new GenerationDecisionWriterError("shown.chapterTransferManifest 与已验证的 generation request 不一致");
+  }
+  return request;
 }
 
 export async function writeLocalDecision(options: {
@@ -154,7 +159,7 @@ export async function writeLocalDecision(options: {
   if (options.shown.executionMode !== "local") {
     throw new GenerationDecisionWriterError("write-local-decision 需要 executionMode=local 的 shown 对象");
   }
-  await verifyShownBoundToRun(options.workspaceRoot, options.runId, options.shown);
+  const request = await verifyShownBoundToRun(options.workspaceRoot, options.runId, options.shown);
 
   const decision = generationDecisionSchema.parse({
     bookKeys: options.shown.effectiveConfig.bookKeys,
@@ -169,6 +174,7 @@ export async function writeLocalDecision(options: {
     chapterTransferEstimate: null,
     requestHash: options.shown.requestHash,
   });
+  assertGenerationDecisionMatchesRequest(request, decision);
   await writeDecisionFileAtomically(options.workspaceRoot, options.runId, canonicalJsonFile(decision));
   return decision;
 }
@@ -181,7 +187,7 @@ export async function writeRemoteDecision(options: {
   if (options.shown.executionMode !== "remote") {
     throw new GenerationDecisionWriterError("write-remote-decision 需要 executionMode=remote 的 shown 对象");
   }
-  await verifyShownBoundToRun(options.workspaceRoot, options.runId, options.shown);
+  const request = await verifyShownBoundToRun(options.workspaceRoot, options.runId, options.shown);
 
   const decision = generationDecisionSchema.parse({
     bookKeys: options.shown.effectiveConfig.bookKeys,
@@ -196,6 +202,7 @@ export async function writeRemoteDecision(options: {
     chapterTransferEstimate: options.shown.chapterTransferEstimate,
     requestHash: options.shown.requestHash,
   });
+  assertGenerationDecisionMatchesRequest(request, decision);
   await writeDecisionFileAtomically(options.workspaceRoot, options.runId, canonicalJsonFile(decision));
   return decision;
 }

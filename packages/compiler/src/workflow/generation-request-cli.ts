@@ -1,5 +1,6 @@
 import { lstat, readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   generationDepthSchema,
   generationPurposeSchema,
@@ -272,4 +273,10 @@ export async function main(argv: readonly string[]): Promise<CommandResult> {
   } catch (error) {
     return { exitCode: 1, messages: [error instanceof Error ? error.message : String(error)] };
   }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const result = await main(process.argv.slice(2));
+  for (const message of result.messages) console.log(message);
+  process.exitCode = result.exitCode;
 }

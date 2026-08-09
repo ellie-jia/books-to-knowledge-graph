@@ -1,7 +1,7 @@
 import {
   generationRequestSchema,
   type CandidateBookSummary,
-  type GenerationDefaultConfig,
+  type GenerationConfirmationDefaults,
   type GenerationDecision,
   type GenerationRequest,
   type GenerationRequestInput,
@@ -24,7 +24,7 @@ export class GenerationRequestError extends Error {
   }
 }
 
-export type { CandidateBookSummary, GenerationDefaultConfig, GenerationRequest, GenerationRequestInput };
+export type { CandidateBookSummary, GenerationConfirmationDefaults, GenerationRequest, GenerationRequestInput };
 
 /** Reads a candidate Book Package (already written under the run's candidate root) for its real facts. */
 export async function summarizeCandidateBook(candidatePackageDir: string): Promise<CandidateBookSummary> {
@@ -41,7 +41,7 @@ export async function summarizeCandidateBook(candidatePackageDir: string): Promi
 }
 
 /** product-spec.md §8.1 "生成确认": synthesis purpose, `study` depth, unless the Agent overrides. */
-export const DEFAULT_GENERATION_CONFIG: GenerationDefaultConfig = { purpose: "synthesis", depth: "study" };
+export const DEFAULT_GENERATION_CONFIG = { purpose: "synthesis" as const, depth: "study" as const };
 
 /** Batch form of `summarizeCandidateBook`, in the given order — build-coordinator.ts always has more than one candidate book to summarize at once. */
 export async function summarizeCandidateBooks(
@@ -126,5 +126,35 @@ export function assertGenerationDecisionBookKeys(
       `generationDecision.bookKeys（${actual.join(", ")}）与 generation request 的候选书单` +
         `（${expected.join(", ")}）不一致`,
     );
+  }
+}
+
+const RESERVED_PROVIDER_NEUTRAL_ESTIMATE_METHODS = new Set([
+  "ceil_transfer_utf8_bytes_div_3",
+  "chunks_times_2048_target",
+  "deterministic_manifest_fallback",
+]);
+
+/** Validates the request-aware execution truth table at the final decision boundary. */
+export function assertGenerationDecisionMatchesRequest(
+  request: GenerationRequest,
+  decision: GenerationDecision,
+): void {
+  if (decision.executionMode === "remote" && request.chapterTransferManifest === null) {
+    throw new GenerationRequestError("chapterTransferManifest 为 null 时不得选择 remote；请重新确认并使用 local");
+  }
+  if (decision.executionMode === "remote" && decision.chapterTransferEstimate === null) {
+    throw new GenerationRequestError("remote 决策必须携带 chapterTransferEstimate");
+  }
+  if (decision.chapterTransferEstimate !== null) {
+    if (request.chapterTransferManifest === null) {
+      throw new GenerationRequestError("没有章节传输清单时不得携带 chapterTransferEstimate");
+    }
+    if (decision.chapterTransferEstimate.estimatedOutputTokens > request.chapterTransferManifest.totals.maxOutputTokens) {
+      throw new GenerationRequestError("chapterTransferEstimate.estimatedOutputTokens 超过清单的 maxOutputTokens");
+    }
+    if (RESERVED_PROVIDER_NEUTRAL_ESTIMATE_METHODS.has(decision.chapterTransferEstimate.estimateMethod)) {
+      throw new GenerationRequestError("chapterTransferEstimate.estimateMethod 必须标识实际 provider/model estimator");
+    }
   }
 }

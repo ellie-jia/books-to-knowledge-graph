@@ -3,6 +3,7 @@ import { assertPartitions } from "./assert-partitions.js";
 import { canonicalJsonFile } from "./canonical-json.js";
 import { fixtureToCompileInput } from "./compile-input.js";
 import { buildBookRuntimes } from "./emit-book-runtime.js";
+import { buildChapterDigestOutputs } from "./emit-chapter-digests.js";
 import { buildDistData } from "./emit-dist-data.js";
 import { buildDistIndex } from "./emit-dist-index.js";
 import { buildLocalSources } from "./emit-local-sources.js";
@@ -62,6 +63,12 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
     canvas,
     methodChains,
     viewIndex,
+    chapterDigests: input.books.flatMap((book) =>
+      buildChapterDigestOutputs(book).map((entry) => ({
+        bookKey: book.manifest.bookKey,
+        digest: entry.runtime,
+      })),
+    ),
   });
   const data = {
     ...initialData,
@@ -99,6 +106,14 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
     canvas,
     methodChains,
     viewIndex,
+    {
+      chapterDigests: input.books.flatMap((book) =>
+        buildChapterDigestOutputs(book).map((entry) => ({ bookKey: book.manifest.bookKey, digest: entry.runtime })),
+      ),
+      chapterCoverageReports: input.books
+        .map((book) => book.chapterDigests?.report)
+        .filter((report): report is NonNullable<typeof report> => report !== undefined),
+    },
   );
 
   const collectionDir = `${DIST_DATA_DIR}/collections/${fixture.routeKey}`;
@@ -128,6 +143,20 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
       path: `${DIST_DATA_DIR}/books/${book.key}.json`,
       contents: canonicalJsonFile(book),
     })),
+    ...input.books.flatMap((book) =>
+      [
+        ...(book.chapterDigests
+          ? [{
+              path: `${DIST_DATA_DIR}/books/${book.manifest.bookKey}/chapter-coverage.json`,
+              contents: canonicalJsonFile(book.chapterDigests.report),
+            }]
+          : []),
+        ...buildChapterDigestOutputs(book).map((digest) => ({
+          path: `${DIST_DATA_DIR}/books/${book.manifest.bookKey}/chapter-digests/${digest.chapterKey}.json`,
+          contents: canonicalJsonFile(digest.runtime),
+        })),
+      ],
+    ),
     ...skill.files.map((file) => ({
       path: `${DIST_SKILLS_DIR}/${fixture.routeKey}/${file.path}`,
       contents: file.contents,

@@ -42,7 +42,15 @@ function baseInput(candidateBooks: readonly CandidateBookSummary[]): GenerationR
     candidateBooks: [...candidateBooks],
     anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
     inputSnapshot: INPUT_SNAPSHOT,
-    defaultConfig: { purpose: "synthesis", depth: "study" },
+    confirmationDefaults: {
+      bookKeys: [...candidateBooks].map((book) => book.bookKey).sort(),
+      collectionName: "curation-test",
+      skillName: "curation-test",
+      skillOutputPath: ".agents/skills/curation-test",
+      purpose: "synthesis",
+      depth: "study",
+    },
+    chapterTransferManifest: null,
     skillConflict: null,
     skillConflictChoice: null,
   };

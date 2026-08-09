@@ -138,6 +138,10 @@ export function assertSubmissionMatchesRequest(
   if (missing.length > 0) {
     throw new CurationHandoffError(`curation-complete 缺少必须完成的自检项：${missing.join(", ")}`);
   }
+  const extra = [...submitted.keys()].filter((checkId) => !request.requiredSelfChecks.includes(checkId)).sort();
+  if (extra.length > 0) {
+    throw new CurationHandoffError(`curation-complete 包含本次 request 未要求的自检项：${extra.join(", ")}`);
+  }
   const failed = [...submitted.values()].filter((result) => !result.passed).map((result) => result.checkId);
   if (failed.length > 0) {
     throw new CurationHandoffError(`curation-complete 中以下自检项未通过：${failed.join(", ")}`);
@@ -251,6 +255,28 @@ export async function snapshotCurationTree(curationRoot: string): Promise<Curati
   return out;
 }
 
+export function hashCurationTreeSnapshot(snapshot: CurationTreeSnapshot): string {
+  return hashCanonical([...snapshot.entries()]
+    .map(([relativePath, sha256]) => ({ relativePath, sha256 }))
+    .sort((left, right) => left.relativePath.localeCompare(right.relativePath)));
+}
+
+export async function assertReadyCurationCandidateUnchanged(workspaceRoot: string, runId: string): Promise<void> {
+  const root = resolve(workspaceRoot);
+  let submissionRaw: string;
+  try {
+    submissionRaw = await readFile(join(root, `.work/collections/${runId}/curation-complete.json`), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  const submission = curationCompleteSubmissionSchema.parse(JSON.parse(submissionRaw));
+  const current = await snapshotCurationTree(join(root, `.work/collections/${runId}/curation`));
+  if (hashCurationTreeSnapshot(current) !== submission.candidateCurationHash) {
+    throw new CurationHandoffError("candidate curation 在完成验收后发生了变化；拒绝发布未经确认的内容");
+  }
+}
+
 export type CurationDiff = {
   readonly changed: readonly string[];
   readonly added: readonly string[];
@@ -315,7 +341,8 @@ export function toCurationRelativePath(curationRoot: string, absolutePath: strin
   return relative(resolve(curationRoot), absolutePath).split("\\").join("/");
 }
 
-const CURATION_BASELINE_FILE = "curation-baseline.json";
+/** Exported so `chapter-analysis/finalize.ts` can read the same baseline file by its one true name. */
+export const CURATION_BASELINE_FILE = "curation-baseline.json";
 
 async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
   await mkdir(dirname(absolutePath), { recursive: true });
@@ -481,6 +508,9 @@ export async function completeCurationHandoff(
   const baseline = parseAndVerifyCurationBaseline(baselineRaw, run.curationBaselineHash);
   const before = new Map(Object.entries(baseline));
   const after = await snapshotCurationTree(join(root, run.curationRoot));
+  if (hashCurationTreeSnapshot(after) !== submission.candidateCurationHash) {
+    throw new CurationHandoffError("curation-complete.candidateCurationHash 与候选策展树不一致");
+  }
   const diff = diffCurationSnapshots(before, after);
   assertCurationCompleteMatchesCandidateDiff(
     diff,

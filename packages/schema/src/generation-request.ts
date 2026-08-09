@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { sha256Schema, semanticKeySchema, sourceGranularitySchema, traceabilityStatusSchema } from "./primitives.js";
-import { executionModeSchema, generationDepthSchema, skillConflictChoiceSchema, skillConflictRequestSchema, workflowInputSnapshotSchema } from "./workflow-run.js";
+import { chapterTransferManifestSchema } from "./chapter-transfer.js";
+import {
+  executionModeSchema,
+  generationDepthSchema,
+  generationPurposeSchema,
+  skillConflictChoiceSchema,
+  skillConflictRequestSchema,
+  sortedUniqueArray,
+  workflowInputSnapshotSchema,
+  workspaceRelativePathSchema,
+} from "./workflow-run.js";
 
 /**
  * `.work/collections/<runId>/generation-request.json` — the machine-verifiable confirmation
@@ -21,9 +31,13 @@ export const candidateBookSummarySchema = z
   })
   .strict();
 
-export const generationDefaultConfigSchema = z
+export const generationConfirmationDefaultsSchema = z
   .object({
-    purpose: z.literal("synthesis"),
+    bookKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
+    collectionName: z.string().trim().min(1),
+    skillName: semanticKeySchema,
+    skillOutputPath: workspaceRelativePathSchema,
+    purpose: generationPurposeSchema,
     depth: generationDepthSchema,
   })
   .strict();
@@ -33,7 +47,8 @@ export const generationRequestInputSchema = z
     candidateBooks: z.array(candidateBookSummarySchema).min(1),
     anchorResolverFingerprint: z.string().min(1),
     inputSnapshot: workflowInputSnapshotSchema,
-    defaultConfig: generationDefaultConfigSchema,
+    confirmationDefaults: generationConfirmationDefaultsSchema,
+    chapterTransferManifest: chapterTransferManifestSchema.nullable(),
     skillConflict: skillConflictRequestSchema.nullable(),
     skillConflictChoice: skillConflictChoiceSchema.nullable(),
   })
@@ -44,7 +59,8 @@ export const generationRequestSchema = z
     candidateBooks: z.array(candidateBookSummarySchema).min(1),
     anchorResolverFingerprint: z.string().min(1),
     inputSnapshot: workflowInputSnapshotSchema,
-    defaultConfig: generationDefaultConfigSchema,
+    confirmationDefaults: generationConfirmationDefaultsSchema,
+    chapterTransferManifest: chapterTransferManifestSchema.nullable(),
     skillConflict: skillConflictRequestSchema.nullable(),
     skillConflictChoice: skillConflictChoiceSchema.nullable(),
     requestHash: sha256Schema,
@@ -52,7 +68,7 @@ export const generationRequestSchema = z
   .strict();
 
 export type CandidateBookSummary = z.infer<typeof candidateBookSummarySchema>;
-export type GenerationDefaultConfig = z.infer<typeof generationDefaultConfigSchema>;
+export type GenerationConfirmationDefaults = z.infer<typeof generationConfirmationDefaultsSchema>;
 export type GenerationRequestInput = z.infer<typeof generationRequestInputSchema>;
 export type GenerationRequest = z.infer<typeof generationRequestSchema>;
 

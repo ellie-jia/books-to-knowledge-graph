@@ -9,10 +9,12 @@ import {
   CurationHandoffError,
   allowedCurationScope,
   assertCurationCompleteMatchesCandidateDiff,
+  assertReadyCurationCandidateUnchanged,
   assertSubmissionMatchesRequest,
   assertSubmissionMatchesGenerationDecision,
   buildCurationRequest,
   diffCurationSnapshots,
+  hashCurationTreeSnapshot,
   parseAndVerifyCurationBaseline,
   parseAndVerifyCurationRequest,
   seedCandidateCurationForUpdate,
@@ -78,6 +80,7 @@ describe("assertSubmissionMatchesRequest", () => {
         requestHash: request.requestHash,
         executionMode: "local",
         provider: null,
+        candidateCurationHash: `sha256:${"a".repeat(64)}`,
         modifiedFiles: [],
         selfCheckResults: [
           { checkId: "connections_resolve", passed: true, notes: "ok" },
@@ -93,6 +96,7 @@ describe("assertSubmissionMatchesRequest", () => {
         requestHash: `sha256:${"0".repeat(64)}`,
         executionMode: "local",
         provider: null,
+        candidateCurationHash: `sha256:${"a".repeat(64)}`,
         modifiedFiles: [],
         selfCheckResults: [
           { checkId: "connections_resolve", passed: true, notes: "ok" },
@@ -108,6 +112,7 @@ describe("assertSubmissionMatchesRequest", () => {
         requestHash: request.requestHash,
         executionMode: "local",
         provider: null,
+        candidateCurationHash: `sha256:${"a".repeat(64)}`,
         modifiedFiles: [],
         selfCheckResults: [{ checkId: "connections_resolve", passed: true, notes: "ok" }],
       }),
@@ -120,6 +125,7 @@ describe("assertSubmissionMatchesRequest", () => {
         requestHash: request.requestHash,
         executionMode: "local",
         provider: null,
+        candidateCurationHash: `sha256:${"a".repeat(64)}`,
         modifiedFiles: [],
         selfCheckResults: [
           { checkId: "connections_resolve", passed: true, notes: "ok" },
@@ -144,6 +150,7 @@ describe("assertSubmissionMatchesGenerationDecision", () => {
         requestHash: `sha256:${"a".repeat(64)}`,
         executionMode: "local",
         provider: null,
+        candidateCurationHash: `sha256:${"a".repeat(64)}`,
         modifiedFiles: [],
         selfCheckResults: [],
       }),
@@ -156,6 +163,7 @@ describe("assertSubmissionMatchesGenerationDecision", () => {
         requestHash: `sha256:${"a".repeat(64)}`,
         executionMode: "remote",
         provider: "remote-provider",
+        candidateCurationHash: `sha256:${"a".repeat(64)}`,
         modifiedFiles: [],
         selfCheckResults: [],
       }),
@@ -215,6 +223,34 @@ describe("parseAndVerifyCurationBaseline", () => {
   it("rejects a baseline whose values aren't valid sha256 hashes", () => {
     const raw = JSON.stringify({ "collections/x/connections.yaml": "not-a-hash" });
     expect(() => parseAndVerifyCurationBaseline(raw, `sha256:${"0".repeat(64)}`)).toThrow();
+  });
+});
+
+describe("assertReadyCurationCandidateUnchanged", () => {
+  it("rejects a candidate changed after the Agent submitted its completion receipt", async () => {
+    const root = await freshDir("bkg-ready-candidate-");
+    tempRoot = root;
+    const runId = "run_ready_candidate";
+    const curationRoot = join(root, `.work/collections/${runId}/curation`);
+    await mkdir(curationRoot, { recursive: true });
+    await writeFile(join(curationRoot, "collection.yaml"), "name: original\n", "utf8");
+    const candidateCurationHash = hashCurationTreeSnapshot(await snapshotCurationTree(curationRoot));
+    await writeFile(
+      join(root, `.work/collections/${runId}/curation-complete.json`),
+      `${JSON.stringify({
+        requestHash: `sha256:${"a".repeat(64)}`,
+        executionMode: "local",
+        provider: null,
+        candidateCurationHash,
+        modifiedFiles: ["collection.yaml"],
+        selfCheckResults: [],
+      })}\n`,
+      "utf8",
+    );
+
+    await expect(assertReadyCurationCandidateUnchanged(root, runId)).resolves.toBeUndefined();
+    await writeFile(join(curationRoot, "collection.yaml"), "name: changed after review\n", "utf8");
+    await expect(assertReadyCurationCandidateUnchanged(root, runId)).rejects.toThrow(/完成验收后发生了变化/);
   });
 });
 
