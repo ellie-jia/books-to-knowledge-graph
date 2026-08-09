@@ -2,6 +2,8 @@ import {
   artifactManifestSchema,
   artifactScanReportSchema,
   bookRuntimeSchema,
+  chapterCoverageReportSchema,
+  chapterDigestRuntimeSchema,
   bookSchema,
   buildReportSchema,
   collectionOverviewSchema,
@@ -41,6 +43,8 @@ export type PublicationValidationExtras = {
   readonly scanReport?: unknown;
   readonly buildReport?: unknown;
   readonly sourceManifest?: unknown;
+  readonly chapterDigests?: readonly { readonly bookKey: string; readonly digest: unknown }[];
+  readonly chapterCoverageReports?: readonly unknown[];
 };
 
 /**
@@ -81,6 +85,36 @@ export function validateOutputs(
   if (canvas) knowledgePresentationSchema.parse(canvas);
   for (const chain of methodChains) methodChainRuntimeSchema.parse(chain);
   if (viewIndex) viewIndexSchema.parse(viewIndex);
+  const digestEntries = publicationExtras?.chapterDigests ?? [];
+  const digestKeys = new Set<string>();
+  for (const entry of digestEntries) {
+    const digest = chapterDigestRuntimeSchema.parse(entry.digest);
+    if (digest.bookKey !== entry.bookKey) throw new Error(`chapter Digest bookKey mismatch: ${entry.bookKey}/${digest.chapterKey}`);
+    const key = `${digest.bookKey}/${digest.chapterKey}`;
+    if (digestKeys.has(key)) throw new Error(`duplicate chapter Digest runtime: ${key}`);
+    digestKeys.add(key);
+  }
+  const reports = (publicationExtras?.chapterCoverageReports ?? []).map((report) => chapterCoverageReportSchema.parse(report));
+  if (new Set(reports.map((report) => report.bookKey)).size !== reports.length) {
+    throw new Error("duplicate chapter coverage report");
+  }
+  for (const book of bookRuntimes) {
+    const report = reports.find((candidate) => candidate.bookKey === book.key);
+    for (const outline of book.outline) {
+      const digestKey = `${book.key}/${outline.chapterKey}`;
+      const ready = outline.digestState === "ready";
+      if (ready !== digestKeys.has(digestKey)) {
+        throw new Error(`BookRuntime outline 与 Digest runtime 不一致：${digestKey}`);
+      }
+      if (ready && outline.digestPath !== `books/${book.key}/chapter-digests/${outline.chapterKey}.json`) {
+        throw new Error(`BookRuntime digestPath 不规范：${digestKey}`);
+      }
+      if (!ready && outline.digestPath !== null) throw new Error(`unavailable chapter 不得有 digestPath：${digestKey}`);
+      if (report && report.chapters.find((chapter) => chapter.chapterKey === outline.chapterKey)?.state !== (ready ? "ready" : "unavailable")) {
+        throw new Error(`BookRuntime outline 与 coverage report 不一致：${digestKey}`);
+      }
+    }
+  }
   localSourceRootIndexSchema.parse(localSources.rootIndex);
   for (const book of localSources.books) {
     localSourceBookIndexSchema.parse(book.index);

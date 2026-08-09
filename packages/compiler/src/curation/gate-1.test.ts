@@ -825,6 +825,28 @@ describe("computeGate1SemanticFingerprint", () => {
     expect(computeGate1SemanticFingerprint(retargeted)).not.toBe(base);
   });
 
+  it("ignores a source used only by a chapter Digest, outside Gate 1 nodes, relations, themes and connections", () => {
+    const snapshot = makeSnapshot();
+    const base = computeGate1SemanticFingerprint(snapshot);
+    const first = snapshot.books[0]!;
+    const templateEntry = Object.values(first.anchorsLock)[0]!;
+    const withDigestOnlySource = {
+      ...snapshot,
+      books: snapshot.books.map((book, index) => index === 0 ? {
+        ...book,
+        bookMap: {
+          ...book.bookMap,
+          sources: {
+            ...book.bookMap.sources,
+            "chapter-digest-only": { chapterHint: "附录", rangeHint: "p001-p002", quoteHint: "仅供逐章 Digest 使用" },
+          },
+        },
+        anchorsLock: { ...book.anchorsLock, "chapter-digest-only": templateEntry },
+      } : book),
+    };
+    expect(computeGate1SemanticFingerprint(withDigestOnlySource)).toBe(base);
+  });
+
   it("changes when connections.yaml changes", () => {
     const base = computeGate1SemanticFingerprint(makeSnapshot());
     const retitled = computeGate1SemanticFingerprint(

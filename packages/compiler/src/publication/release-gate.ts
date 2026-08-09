@@ -122,6 +122,21 @@ export function evaluateRelease(
     });
   }
 
+  const requiredChapterCoverage = original.collection.releasePolicy.minChapterDigestCoverageRatio;
+  if (requiredChapterCoverage > 0) {
+    for (const book of projected.books) {
+      const report = book.chapterDigests?.report;
+      const ratio = report?.coverageRatio ?? 0;
+      if (!report || report.parsedChapterCount === 0 || ratio < requiredChapterCoverage) {
+        reasons.push({
+          code: "chapter_digest_coverage_below_floor",
+          objectKey: book.manifest.bookKey,
+          detail: `Chapter Digest coverage ${ratio} is below releasePolicy.minChapterDigestCoverageRatio ${requiredChapterCoverage}`,
+        });
+      }
+    }
+  }
+
   if (
     projectedCrossBookEdgeCount < original.collection.releasePolicy.minCrossBookEdgeCount
   ) {

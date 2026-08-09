@@ -531,7 +531,7 @@ export function scanPortableAuthority(documents: readonly PortableAuthorityDocum
   const findings = documents.flatMap((document) =>
     scanJsonValue(document.path, "", document.parsedValue, false, {
       quoteKeyNames: AUTHORITY_QUOTE_KEYS,
-      portableChecks: false,
+      portableChecks: true,
     }),
   );
   return buildReport(findings);

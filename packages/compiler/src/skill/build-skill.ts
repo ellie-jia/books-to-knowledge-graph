@@ -5,6 +5,7 @@ import {
   skillReferenceIndexSchema,
   type ArtifactManifest,
   type BookRuntime,
+  type ChapterDigestRuntime,
   type CanvasRuntimePreset,
   type CollectionSkillManifest,
   type KnowledgeEdge,
@@ -123,6 +124,10 @@ const STRUCTURE = {
   primaryFocus: "Primary Focus",
   frameworks: "Core Frameworks and Methods",
   chapterIndex: "Chapter Index",
+  concepts: "Concepts",
+  methods: "Methods",
+  mechanisms: "Mechanisms",
+  limitations: "Limitations",
   crossBookModules: "Cross-book Modules",
   bookSpecific: "Book-specific Knowledge",
   knowledgeMap: "Knowledge Map",
@@ -166,6 +171,16 @@ export type SkillBuildInput = {
   readonly canvas: KnowledgePresentation;
   readonly methodChains: readonly MethodChainRuntime[];
   readonly viewIndex: ViewIndex;
+  readonly chapterDigests?: readonly {
+    readonly bookKey: string;
+    readonly digest: ChapterDigestRuntime;
+  }[];
+  readonly chapterCoverageReports?: readonly {
+    readonly bookKey: string;
+    readonly parsedChapterCount: number;
+    readonly analyzedChapterCount: number;
+    readonly coverageRatio: number;
+  }[];
 };
 
 export type SkillBuild = {
@@ -483,8 +498,10 @@ function bookFiles(
   const crossBookNodeIds = new Set(
     context.data.edges.filter((edge) => edge.crossBook).flatMap((edge) => [edge.from, edge.to]),
   );
-  return context.input.collection.bookKeys.map((bookKey) => {
+  return context.input.collection.bookKeys.flatMap((bookKey) => {
     const runtime = context.books.find((book) => book.key === bookKey)!;
+    const digests = context.chapterDigests?.filter((item) => item.bookKey === bookKey) ?? [];
+    const coverage = context.chapterCoverageReports?.find((report) => report.bookKey === bookKey);
     const participating = [...moduleNodeIds]
       .filter(([, nodeIds]) => runtime.nodeIds.some((nodeId) => nodeIds.has(nodeId)))
       .map(([key]) => key);
@@ -494,7 +511,7 @@ function bookFiles(
     const sourceKeys = sortedUnique(
       runtime.nodeIds.flatMap((nodeId) => context.nodesById.get(nodeId)!.sourceKeys),
     );
-    return {
+    const files: OutputFile[] = [{
       path: `books/${bookKey}.md`,
       contents: renderMarkdown([
         markdownHeading(1, runtime.title),
@@ -508,9 +525,14 @@ function bookFiles(
         runtime.outline
           .map(
             (chapter) =>
-              `${chapter.order}. ${escapeMarkdownText(chapter.title)} (${inlineCode(chapter.chapterKey)})`,
+              chapter.digestState === "ready"
+                ? `${chapter.order}. [${escapeMarkdownText(chapter.title)}](books/${bookKey}/chapters/${chapter.chapterKey}.md) (${inlineCode(chapter.chapterKey)})`
+                : `${chapter.order}. ${escapeMarkdownText(chapter.title)} (${inlineCode(chapter.chapterKey)}; Digest unavailable)`,
           )
           .join("\n"),
+        coverage
+          ? `Coverage: ${coverage.analyzedChapterCount}/${coverage.parsedChapterCount} chapters (${Math.round(coverage.coverageRatio * 100)}%).`
+          : "",
         markdownHeading(2, STRUCTURE.crossBookModules),
         participating.length > 0
           ? sortedUnique(participating).map(bullet).join("\n")
@@ -522,7 +544,52 @@ function bookFiles(
         markdownHeading(2, STRUCTURE.sourceReferences),
         sourceReferenceBlock(context, sourceKeys),
       ]),
-    };
+    }];
+    for (const entry of digests) {
+      const promotedNodeLinks = entry.digest.concepts
+        .flatMap((item) => item.promotedNodeIds)
+        .concat(entry.digest.methods.flatMap((item) => item.promotedNodeIds))
+        .concat(entry.digest.mechanisms.flatMap((item) => item.promotedNodeIds))
+        .concat(entry.digest.conditions.flatMap((item) => item.promotedNodeIds))
+        .concat(entry.digest.limitations.flatMap((item) => item.promotedNodeIds));
+      files.push({
+        path: `books/${bookKey}/chapters/${entry.digest.chapterKey}.md`,
+        contents: renderMarkdown([
+          markdownHeading(1, runtime.outline.find((chapter) => chapter.chapterKey === entry.digest.chapterKey)?.title ?? entry.digest.chapterKey),
+          markdownHeading(2, STRUCTURE.summary),
+          escapeMarkdownText(entry.digest.summary.text),
+          markdownHeading(2, STRUCTURE.concepts),
+          entry.digest.concepts.map((item) => bullet(`${item.term}: ${item.definition}`)).join("\n"),
+          markdownHeading(2, STRUCTURE.methods),
+          entry.digest.methods.flatMap((item) => [
+            bullet(`${item.title}: ${item.whenToUse}`),
+            ...item.how.map((step, index) => bullet(`${item.title} step ${index + 1}: ${step}`)),
+            bullet(`Why it works: ${item.whyItWorks}`),
+            ...item.limitations.map((limitation) => bullet(`Limitation: ${limitation.text}`)),
+          ]).join("\n"),
+          markdownHeading(2, STRUCTURE.mechanisms),
+          entry.digest.mechanisms.map((item) => bullet(`${item.title}: ${item.explanation}`)).join("\n"),
+          markdownHeading(2, STRUCTURE.conditions),
+          entry.digest.conditions.map((item) => bullet(item.text)).join("\n"),
+          markdownHeading(2, STRUCTURE.limitations),
+          entry.digest.limitations.map((item) => bullet(item.text)).join("\n"),
+          markdownHeading(2, "Promoted Nodes"),
+          promotedNodeLinks.length > 0
+            ? sortedUnique(promotedNodeLinks).map((nodeId) => `- [${escapeMarkdownText(nodeId)}](#node-${encodeURIComponent(nodeId)})`).join("\n")
+            : context.copy.noFocusNodes,
+          markdownHeading(2, STRUCTURE.sourceReferences),
+          sourceReferenceBlock(context, [
+            ...entry.digest.summary.sourceKeys,
+            ...entry.digest.concepts.flatMap((item) => item.sourceKeys),
+            ...entry.digest.methods.flatMap((item) => item.sourceKeys),
+            ...entry.digest.mechanisms.flatMap((item) => item.sourceKeys),
+            ...entry.digest.conditions.flatMap((item) => item.sourceKeys),
+            ...entry.digest.limitations.flatMap((item) => item.sourceKeys),
+          ]),
+        ]),
+      });
+    }
+    return files;
   });
 }
 

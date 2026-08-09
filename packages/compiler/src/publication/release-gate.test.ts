@@ -165,6 +165,51 @@ describe("degraded publication release gate", () => {
     expect(reasonCodes(decision)).toContain("cross_book_edge_count_below_floor");
   });
 
+  it.each([
+    [1, 20, 20, "published"],
+    [1, 19, 20, "blocked"],
+    [0.8, 16, 20, "published"],
+    [0.8, 15, 20, "blocked"],
+  ] as const)("enforces chapter coverage floor %s for %s/%s chapters", async (floor, analyzed, parsed, status) => {
+    const input = await loadInput();
+    const withCoverage: CompileInput = {
+      ...input,
+      collection: {
+        ...input.collection,
+        releasePolicy: { ...input.collection.releasePolicy, minChapterDigestCoverageRatio: floor },
+      },
+      books: input.books.map((book) => ({
+        ...book,
+        chapterDigests: {
+          durable: { state: "absent" as const, digests: [], lock: null },
+          report: {
+            schemaVersion: 1 as const,
+            bookKey: book.manifest.bookKey,
+            parsedChapterCount: parsed,
+            analyzedChapterCount: analyzed,
+            semanticUnitCount: analyzed,
+            promotedNodeCount: 0,
+            unavailableChapterCount: parsed - analyzed,
+            coverageRatio: analyzed / parsed,
+            chapters: Array.from({ length: parsed }, (_, index) => ({
+              chapterKey: `ch${String(index + 1).padStart(2, "0")}`,
+              state: index < analyzed ? "ready" as const : "unavailable" as const,
+              chunkCount: index < analyzed ? 1 : 0,
+              semanticUnitCount: index < analyzed ? 1 : 0,
+              promotedNodeIds: [],
+              zeroPromotionReason: index < analyzed ? "No reusable promotion." : null,
+              digestPath: index < analyzed ? `books/${book.manifest.bookKey}/chapter-digests/ch${String(index + 1).padStart(2, "0")}.json` : null,
+            })),
+          },
+        },
+      })),
+    };
+
+    const decision = evaluateRelease(withCoverage, withCoverage, emptyPlan());
+    expect(decision.status).toBe(status);
+    expect(reasonCodes(decision).includes("chapter_digest_coverage_below_floor")).toBe(status === "blocked");
+  });
+
   it("blocks when isolation reduces existing cross-book edges to zero even with a zero floor", async () => {
     const input = await loadInput();
     const zeroFloor = {
@@ -208,7 +253,7 @@ describe("degraded publication release gate", () => {
       collection: {
         ...input.collection,
         defaultCanvasPresetKey: "full-graph",
-        releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0 },
+        releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
       },
       books: input.books.map((book) => ({
         ...book,

@@ -697,6 +697,21 @@ describe("scanPortableAuthority", () => {
     expect(report.findings).toEqual([]);
     expect(report.blockingFindingCount).toBe(0);
   });
+
+  it("applies portable path and HTML checks to Digest authority", () => {
+    const report = scanPortableAuthority([
+      {
+        path: "curation/books/book-a/chapter-digests/ch01.yaml",
+        kind: "chapter-digest",
+        parsedValue: { summary: { text: "/Users/alice/private.epub <script>alert(1)</script>" } },
+      },
+    ]);
+
+    expect(report.findings.map((finding) => finding.ruleId)).toEqual(expect.arrayContaining([
+      "path.local_absolute",
+      "html.script_tag",
+    ]));
+  });
 });
 
 describe("mergeArtifactScanReports and assertNoBlockingFindings", () => {

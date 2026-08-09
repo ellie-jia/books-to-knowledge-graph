@@ -18,6 +18,7 @@ import { CURATION_COLLECTIONS_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import type { OutputFile } from "../write-outputs.js";
 import type { PortableAuthorityDocument } from "./artifact-scan.js";
+import { collectPortableAuthorityDocuments } from "./portable-authority-documents.js";
 import {
   assertAuthorityInventoryUnchanged,
   captureAuthorityInventory,
@@ -323,11 +324,12 @@ export async function runPublicationOverlayUnderLock(options: RunPublicationOver
     const now = deps.clock ?? (() => new Date().toISOString());
     const collections: CollectionMeta[] = [];
     const collectionInputs: BuildCandidateCollectionInput[] = [];
-    const portableAuthorityDocuments: PortableAuthorityDocument[] = [];
+    const loadedForPortableScan: LoadedCuration[] = [];
 
     for (const routeKey of finalRouteKeys) {
       const isCandidate = candidateRoutes.has(routeKey);
       const loaded = isCandidate ? loadedCandidate.get(routeKey)! : loadedAuthority.get(routeKey)!;
+      loadedForPortableScan.push(loaded);
       const original = curationToCompileInput(loaded);
       const plan = buildIsolationPlan(original);
       const projected = projectCompileInput(original, plan);
@@ -352,29 +354,8 @@ export async function runPublicationOverlayUnderLock(options: RunPublicationOver
         skillRelativePath: skillTarget.relativePath,
       });
 
-      for (const book of loaded.books) {
-        portableAuthorityDocuments.push({
-          path: `curation/books/${book.manifest.bookKey}/book-map.yaml`,
-          kind: "book-map",
-          parsedValue: book.bookMap,
-        });
-      }
-      portableAuthorityDocuments.push({
-        path: `${CURATION_COLLECTIONS_DIR}/${routeKey}/connections.yaml`,
-        kind: "connections",
-        parsedValue: loaded.connections,
-      });
-      portableAuthorityDocuments.push({
-        path: `${CURATION_COLLECTIONS_DIR}/${routeKey}/synthesis.yaml`,
-        kind: "synthesis",
-        parsedValue: loaded.synthesis,
-      });
-      portableAuthorityDocuments.push({
-        path: `${CURATION_COLLECTIONS_DIR}/${routeKey}/views`,
-        kind: "views",
-        parsedValue: loaded.views,
-      });
     }
+    const portableAuthorityDocuments = collectPortableAuthorityDocuments(loadedForPortableScan);
 
     const inputSnapshotHash = hashCanonical({
       authorityInventoryHash: inventoryBefore.inventoryHash,

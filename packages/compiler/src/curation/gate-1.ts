@@ -290,16 +290,28 @@ export function evaluateGate1(loaded: LoadedCuration, assessment: Gate1Assessmen
  * Book Map 的语义身份：去掉 chapterHint/rangeHint 这类随迁移/重新解析而漂移的展示坐标，
  * 只保留 quoteHint 与其余纯语义字段（items/relations/themes 均已不含 anchor 派生内容）。
  */
-function semanticBookMap(bookMap: BookMap): unknown {
+function gateRelevantSourceLabels(bookKey: string, bookMap: BookMap, connections: Connections): ReadonlySet<string> {
+  const labels = new Set<string>();
+  for (const item of bookMap.items) for (const label of item.sourceRefs) labels.add(label);
+  for (const relation of bookMap.relations) for (const label of relation.evidenceSourceRefs) labels.add(label);
+  for (const theme of bookMap.themes) for (const label of theme.sourceRefs) labels.add(label);
+  for (const connection of connections.connections) {
+    for (const ref of connection.evidenceSourceRefs) {
+      if (scopedRefBook(ref) === bookKey) labels.add(scopedRefLocalKey(ref));
+    }
+  }
+  return labels;
+}
+
+function semanticBookMap(bookMap: BookMap, relevantSources: ReadonlySet<string>): unknown {
   const { short_title: shortTitle, ...semanticFields } = bookMap;
   void shortTitle;
   return {
     ...semanticFields,
     sources: Object.fromEntries(
-      Object.entries(bookMap.sources).map(([label, declaration]) => [
-        label,
-        { quoteHint: declaration.quoteHint },
-      ]),
+      Object.entries(bookMap.sources)
+        .filter(([label]) => relevantSources.has(label))
+        .map(([label, declaration]) => [label, { quoteHint: declaration.quoteHint }]),
     ),
   };
 }
@@ -307,9 +319,10 @@ function semanticBookMap(bookMap: BookMap): unknown {
 /** bookKey + sourceLabel + 有序 confirmed textHashes——decision ten 定义的"稳定语义身份"。 */
 function confirmedSourceIdentity(
   book: Pick<LoadedBook, "bookMap" | "anchorsLock">,
+  relevantSources: ReadonlySet<string>,
 ): Readonly<Record<string, readonly string[]>> {
   const identity: Record<string, readonly string[]> = {};
-  for (const label of Object.keys(book.bookMap.sources).sort()) {
+  for (const label of [...relevantSources].sort()) {
     const entry = book.anchorsLock[label];
     identity[label] = entry ? entry.confirmed.anchors.map((anchor) => anchor.textHash) : [];
   }
@@ -330,11 +343,14 @@ export type Gate1SemanticFingerprintSubject = {
  */
 export function computeGate1SemanticFingerprint(subject: Gate1SemanticFingerprintSubject): string {
   const books = [...subject.books]
-    .map((book) => ({
-      bookKey: book.manifest.bookKey,
-      bookMap: semanticBookMap(book.bookMap),
-      confirmedSourceIdentity: confirmedSourceIdentity(book),
-    }))
+    .map((book) => {
+      const relevantSources = gateRelevantSourceLabels(book.manifest.bookKey, book.bookMap, subject.connections);
+      return {
+        bookKey: book.manifest.bookKey,
+        bookMap: semanticBookMap(book.bookMap, relevantSources),
+        confirmedSourceIdentity: confirmedSourceIdentity(book, relevantSources),
+      };
+    })
     .sort((left, right) => (left.bookKey < right.bookKey ? -1 : left.bookKey > right.bookKey ? 1 : 0));
   return hashCanonical({ books, connections: subject.connections });
 }

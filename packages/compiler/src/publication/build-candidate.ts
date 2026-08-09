@@ -2,6 +2,8 @@ import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
   BookRuntime,
+  ChapterCoverageReport,
+  ChapterDigestRuntime,
   CollectionOverview,
   KnowledgePresentation,
   MethodChainRuntime,
@@ -14,6 +16,7 @@ import { DEFAULT_PORTABLE_EXCERPT_POLICY } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import type { CompileInput, PublicationProjection } from "../compile-input.js";
 import { buildBookRuntimes } from "../emit-book-runtime.js";
+import { buildChapterDigestOutputs } from "../emit-chapter-digests.js";
 import { buildDistData, type DistData } from "../emit-dist-data.js";
 import { buildDistIndex } from "../emit-dist-index.js";
 import { buildLocalSources, type LocalSources } from "../emit-local-sources.js";
@@ -60,6 +63,8 @@ export type CollectionRuntimeBuild = {
   readonly overview: CollectionOverview;
   readonly skill: SkillBuild;
   readonly presentationKeys: readonly string[];
+  readonly chapterDigests: readonly { readonly bookKey: string; readonly digest: ChapterDigestRuntime }[];
+  readonly chapterCoverageReports: readonly ChapterCoverageReport[];
 };
 
 /**
@@ -84,12 +89,39 @@ export async function buildCollectionRuntime(
   const viewIndex = buildViewIndex(input, canvas, methodChains);
   const keys = presentationKeys(canvas, methodChains);
   const overview = buildOverview(input, initialData, viewIndex);
-  const skill = buildCollectionSkill({ input, data: initialData, books: bookRuntimes, canvas, methodChains, viewIndex });
+  const chapterDigests = input.books.flatMap((book) =>
+    buildChapterDigestOutputs(book).map((entry) => ({ bookKey: book.manifest.bookKey, digest: entry.runtime })),
+  );
+  const chapterCoverageReports = input.books
+    .map((book) => book.chapterDigests?.report)
+    .filter((report): report is ChapterCoverageReport => report !== undefined);
+  const skill = buildCollectionSkill({
+    input,
+    data: initialData,
+    books: bookRuntimes,
+    canvas,
+    methodChains,
+    viewIndex,
+    chapterDigests,
+    chapterCoverageReports,
+  });
   const data: DistData = {
     ...initialData,
     excerptRegistry: registerSkillExcerptUsage(initialData.excerptRegistry, skill, input.collection.id, input.routeKey),
   };
-  return { localSources, data, bookRuntimes, canvas, methodChains, viewIndex, overview, skill, presentationKeys: keys };
+  return {
+    localSources,
+    data,
+    bookRuntimes,
+    canvas,
+    methodChains,
+    viewIndex,
+    overview,
+    skill,
+    presentationKeys: keys,
+    chapterDigests,
+    chapterCoverageReports,
+  };
 }
 
 export type BuildCandidateCollectionInput = {
@@ -428,7 +460,12 @@ export async function buildPublicationCandidate(
       runtime.canvas,
       runtime.methodChains,
       runtime.viewIndex,
-      { skill: runtime.skill, sourceManifest: collection.sourceManifest },
+      {
+        skill: runtime.skill,
+        sourceManifest: collection.sourceManifest,
+        chapterDigests: runtime.chapterDigests,
+        chapterCoverageReports: runtime.chapterCoverageReports,
+      },
     );
 
     summaries.push({
@@ -557,6 +594,14 @@ async function writeCandidateTree(
       ...runtime.bookRuntimes.map((book) => ({
         path: `${DIST_DATA_DIR}/books/${book.key}.json`,
         contents: canonicalJsonFile(book),
+      })),
+      ...runtime.chapterCoverageReports.map((report) => ({
+        path: `${DIST_DATA_DIR}/books/${report.bookKey}/chapter-coverage.json`,
+        contents: canonicalJsonFile(report),
+      })),
+      ...runtime.chapterDigests.map((entry) => ({
+        path: `${DIST_DATA_DIR}/books/${entry.bookKey}/chapter-digests/${entry.digest.chapterKey}.json`,
+        contents: canonicalJsonFile(entry.digest),
       })),
       // Decision 2: one renderer, the exact same bytes land in both outlets. Never re-derive.
       ...runtime.skill.files.map((file) => ({

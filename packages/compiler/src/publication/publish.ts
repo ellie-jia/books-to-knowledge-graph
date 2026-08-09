@@ -8,6 +8,7 @@ import {
 import { fixtureToCompileInput, type CompileInput } from "../compile-input.js";
 import { createFilesystemReader, type AuthorityReader } from "./authority-inventory.js";
 import { type BuildCandidateCollectionInput } from "./build-candidate.js";
+import { collectPortableAuthorityDocuments } from "./portable-authority-documents.js";
 import type { BuildReportVersions } from "./build-report.js";
 import type { RunGit } from "./git-preflight.js";
 import { loadAuthoritativeIdentity } from "../identity-ledger.js";
@@ -185,7 +186,7 @@ async function runFixturePublish(
       workspaceRoot,
       collections: [meta],
       collectionInputs: [collectionInput],
-      portableAuthorityDocuments: [],
+      portableAuthorityDocuments: collectPortableAuthorityDocuments([fixture]),
       inputSnapshotHash: hashCanonical({ fixture: true, routeKey, curationFingerprint: original.curationFingerprint }),
       dryRun: options.dryRun,
       deps,

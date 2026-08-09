@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
-import { resolve, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { collectionCurationSchema, routeKeySchema, semanticKeySchema } from "@bkg/schema";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
@@ -193,6 +193,13 @@ async function captureDirectory(root: string, capture: MutableCapture, relativeP
   if (existing) return existing.state === "listed" ? existing.entries : [];
 
   const absolute = resolveContained(root, relativePath);
+  const stat = await lstat(absolute).catch((error: NodeJS.ErrnoException) => {
+    if (isEnoent(error)) return null;
+    throw error;
+  });
+  if (stat?.isSymbolicLink()) {
+    throw new AuthorityInventoryError(`authority 目录不得是 symbolic link：${relativePath}`);
+  }
   const names = await readdir(absolute)
     .then((entries) => [...entries].sort())
     .catch((error: NodeJS.ErrnoException) => {
@@ -202,6 +209,12 @@ async function captureDirectory(root: string, capture: MutableCapture, relativeP
   if (names === null) {
     capture.directories.set(relativePath, { state: "missing", path: relativePath });
     return [];
+  }
+  for (const name of names) {
+    const child = await lstat(join(absolute, name));
+    if (child.isSymbolicLink()) {
+      throw new AuthorityInventoryError(`authority 目录成员不得是 symbolic link：${relativePath}/${name}`);
+    }
   }
   capture.directories.set(relativePath, { state: "listed", path: relativePath, entries: names });
   return names;
@@ -346,6 +359,17 @@ export async function captureAuthorityInventory(
     await captureFile(root, capture, `${bookDir}/book-map.yaml`);
     await captureFile(root, capture, `${bookDir}/anchors.lock.json`);
     await captureFile(root, capture, `${bookDir}/identity.lock.json`);
+
+    // Chapter Digests are authority curation, not private chapter-analysis proof. Capture the
+    // directory membership and every listed YAML before publication so the immutable reader can
+    // reproduce both the present and wholly-absent bootstrap states without falling through to
+    // live filesystem bytes.
+    const digestDir = `${bookDir}/chapter-digests`;
+    const digestNames = await captureDirectory(root, capture, digestDir);
+    for (const name of digestNames) {
+      await captureFile(root, capture, `${digestDir}/${name}`);
+    }
+    await captureFile(root, capture, `${bookDir}/chapter-digests.lock.json`);
 
     const packageDir = `${COMPILED_BOOKS_DIR}/${bookKey}`;
     await captureFile(root, capture, `${packageDir}/manifest.json`);

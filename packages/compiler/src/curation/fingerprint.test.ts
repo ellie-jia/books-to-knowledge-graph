@@ -436,7 +436,7 @@ describe("computeCurationFingerprint", () => {
                     semanticUnitCount: 2,
                     promotedNodeIds: [],
                     zeroPromotionReason: "占位：本测试不关心提升节点。",
-                    digestPath: "data/books/book-a/chapter-digests/ch01.json",
+                    digestPath: "books/book-a/chapter-digests/ch01.json",
                   },
                 ],
               },
