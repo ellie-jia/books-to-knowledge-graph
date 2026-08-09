@@ -205,6 +205,30 @@ Agent 根据当前 request 只写一个对应决定：
 locks、source manifest、dist、local-sources 和 Skill。`no_changes` 不启动发布事务，也不改权威产物。
 进程中断后继续执行同一 `--resume`；不要删除 `.work/releases/ACTIVE.json`、journal 或 backup。
 
+### 5.2 章节 Digest 的验证与发布
+
+source-change run 在 `awaiting_curation/edit_curation` 时，章节请求、完成回执和 merge receipt
+都必须留在该 run 的私有目录。先验证精确 chunk 覆盖，再生成候选 Digest lock 与完成提交：
+
+```fish
+node --import tsx packages/compiler/src/chapter-analysis/cli.ts validate-completions \
+  --run <RUN_ID> --workspace (pwd)
+node --import tsx packages/compiler/src/chapter-analysis/cli.ts finalize \
+  --run <RUN_ID> --workspace (pwd) --write-curation-complete
+env UV_CACHE_DIR=/private/tmp/bkg-p1b-uv-cache uv run --directory parser books-to-knowledge-graph update \
+  --resume <RUN_ID> --workspace (pwd) --json
+```
+
+远程章节分析必须先通过 `verify-confirmation`，再用 `show-confirmation --execution-mode remote`
+展示实际 provider/model、章节范围、chunk/paragraph 数量、传输字节和 host-specific token 估算；
+用户明确输入 `SEND` 后才能写入 remote decision。没有 `chapterTransferManifest` 的 run 只能走
+local 分支，不能把 null 描述成“零传输”。完整章节仍只通过 local source 路由访问。
+
+发布门槛读取每本书的 coverage report。正式 Collection 的
+`minChapterDigestCoverageRatio: 1` 要求所有可用章节都有 ready Digest；缺失的 Digest 会让发布
+进入 blocked/degraded 评估，不会被当作空章节静默跳过。这个流程验证的是“每章都经过结构化处理”，
+不是“穷尽全书所有知识点”。
+
 取消一个等待中的 run 目前由 Agent 停止恢复并保留 run 记录完成；P0-F 没有删除历史 run 的命令。
 本地全文只写入 `local-sources/`，不会进入 portable `dist/` 或 Skill。
 

@@ -123,3 +123,27 @@ Agent 只读取 CLI `--json` 返回的 `status`、`nextAction`、`runId` 和 `re
 `curation-complete.json`。Compiler 会重新计算真实 diff、核对修改范围与自检结果；只有验证通过才
 推进到 `ready_to_publish`。`publish` 的 resume 会重新构建 Web shell，并在同一可恢复事务中推进
 Book Package、curation、locks、source manifest、dist、local-sources、Skill 与 workflow receipt。
+
+## 9. P1-B 章节知识交接
+
+P1-B 将 Parser 的每个可用章节映射为独立的 `ChapterDigest`，但不把完整章节正文复制到
+`dist/`、Skill 或策展 YAML。完整正文只留在 `compiled/`、候选 Book Package 和
+`local-sources/`；Digest 的 source refs 必须回到同章 anchor。
+
+确认生成后，Compiler 会从确认时绑定的 Book Package 重算 `chapterTransferManifest`，只有 canonical
+清单仍然相同才会在当前 run 的私有目录物化有界 `*-request.json`。请求和完成文件只允许位于当前
+run 的 `chapter-analysis/` 与 `curation/` 目录：
+
+```fish
+node --import tsx packages/compiler/src/chapter-analysis/cli.ts validate-completions \
+  --run <RUN_ID> --workspace (pwd)
+node --import tsx packages/compiler/src/chapter-analysis/cli.ts finalize \
+  --run <RUN_ID> --workspace (pwd) --write-curation-complete
+```
+
+`finalize` 只修改当前 run 的候选 curation 与私有证明目录；真正的 authority 写入仍由 P0-F 的
+resume/publish 事务完成。章节语义自检由外部 Agent 通过固定的
+`chapter-analysis/agent-self-checks.json` 提交，不能由 Compiler 代填。
+
+P1-B 是受控的 formal-book 流程，不提供任意文件夹自动策展。任意文件夹的通用 Agent Skill、
+自动发现与批量语义处理属于 P1-C。
