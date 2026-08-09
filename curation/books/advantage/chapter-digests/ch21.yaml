@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch21
+summary:
+  text: 比诱饵更进一步：先提出虚假或夸大的要求并让你以为那是对方最关心的事，再主动撤销该要求，并以此为由索取你本不愿给的让步。词源是熏鲱鱼干扰猎狐犬追踪——议题本身就是为了带偏。
+  sourceRefs: &a1
+    - chapter-ch21
+concepts:
+  - key: advantage-ch21-concept
+    term: 红鲱鱼旨在迷惑，不在解决。
+    definition: 红鲱鱼旨在迷惑，不在解决。；重复施压会稀释最初拒绝的理由感（如孩子反复要看电影）。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch21-method
+    title: 红鲱鱼法（识别）
+    whenToUse: 适用于对方反复纠缠某一议题、理由在重复中变弱，或突然“大度撤销”并要求你对等回报时。判断：该议题是否与其真实利益链条匹配？撤销后是否立刻挂钩你的核心让步？反制步骤：把议题与不愿让的条款解绑；持续问真正优先序；不承认“我放弃X，所以你必须给Y”的道德账户。有效因为注意力被占满后，原初反对理由显得小题大做；失败模式是把凭空议题与实质让步在心理上捆成一套。
+      诱饵：制造假问题，用“解决它”换你的实质让步。红鲱鱼：提出假要求，再以撤销该要求本身作为要价依据。两者都转移焦点，兑换机制不同。
+    how:
+      - 识别对方最吵的议题是否真是其最高利益。
+      - 区分诱饵（用解决换让步）与红鲱鱼（用撤销换让步）。
+      - 拒绝将假议题与核心让步打包交换。
+      - 反复确认优先序，把讨论拉回真实约束。
+    whyItWorks: 把谈判议题分成“利益相关”与“烟雾弹”。烟雾弹被撤销时，账户归零，不产生你欠对方的让步义务。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch21-method-limitation
+        text: 因对方反复纠缠而忘记自己最初为何拒绝。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch21-mechanism
+    title: 作用机制
+    explanation: 把谈判议题分成“利益相关”与“烟雾弹”。烟雾弹被撤销时，账户归零，不产生你欠对方的让步义务。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch21-condition
+    text: 适用于对方反复纠缠某一议题、理由在重复中变弱，或突然“大度撤销”并要求你对等回报时。判断：该议题是否与其真实利益链条匹配？撤销后是否立刻挂钩你的核心让步？反制步骤：把议题与不愿让的条款解绑；持续问真正优先序；不承认“我放弃X，所以你必须给Y”的道德账户。有效因为注意力被占满后，原初反对理由显得小题大做；失败模式是把凭空议题与实质让步在心理上捆成一套。
+      诱饵：制造假问题，用“解决它”换你的实质让步。红鲱鱼：提出假要求，再以撤销该要求本身作为要价依据。两者都转移焦点，兑换机制不同。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch21-limitation
+    text: 接受“我都撤销了A，你总得在B上让”的绑架逻辑。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第20节 红鲱鱼法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch55
+summary:
+  text: 八力之二。视角翻转：不是“买家下单奖励了你”，而是“你把优质产品/服务给他，是你在奖励买家”。谁让对方相信“得到你是福气”，谁就拥有影响力。
+  sourceRefs: &a1
+    - chapter-ch55
+concepts:
+  - key: advantage-ch55-concept
+    term: 奖赏形式：钱、赞扬、原谅、分配头衔/工作/假期；下放分配权即交出控制权。
+    definition: 奖赏形式：钱、赞扬、原谅、分配头衔/工作/假期；下放分配权即交出控制权。；顶级辩护律师靠“请到我是福气”支撑高收费。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch55-method
+    title: “唯一解决者”定位法
+    whenToUse: 适用场景：销售、求职、晋升、专业服务报价；尤其易陷入“最低价竞争”时。步骤：写下3条“客户因得到你而超值”的理由，其中一条须是“他们得到了我”；推销时绝不强调价格；让对方相信你是唯一能解决问题的人。为什么有效：最低价等于承认“很多人能解决，我只是更便宜”；差异化根本在你对产品与客户问题的了解与创造力。失败模式：乞求施舍业务；大单前因误认“对方在奖励我”而如履薄冰；自夸越界成傲慢。
+      适用场景：对方暗示游艇、滑雪屋、下周大项目等隐含奖赏以换让步时。步骤：当面认清“这是奖赏力”，不因此偏离正轨。为什么有效：一旦识破，对方控制力消失，你更自信。失败模式：被隐含奖赏乱了阵脚，仓促让步。
+    how:
+      - 写下3条客户选你而非对手的理由，确保含“他们得到了我”。
+      - 销售话术去掉“最低价”，改讲你如何解决问题。
+      - 大单前自检：是否误把订单当成对方对你的奖励？
+      - 对方暗示未来项目/游艇等隐含奖赏时，当面命名并稳住条件。
+    whyItWorks: 成交=你在颁奖，非你在领赏。视角决定自信要全部业务，还是战战兢兢讨价。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch55-method-limitation
+        text: 认为买家下单是奖励自己。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch55-mechanism
+    title: 作用机制
+    explanation: 成交=你在颁奖，非你在领赏。视角决定自信要全部业务，还是战战兢兢讨价。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch55-condition
+    text: 适用场景：销售、求职、晋升、专业服务报价；尤其易陷入“最低价竞争”时。步骤：写下3条“客户因得到你而超值”的理由，其中一条须是“他们得到了我”；推销时绝不强调价格；让对方相信你是唯一能解决问题的人。为什么有效：最低价等于承认“很多人能解决，我只是更便宜”；差异化根本在你对产品与客户问题的了解与创造力。失败模式：乞求施舍业务；大单前因误认“对方在奖励我”而如履薄冰；自夸越界成傲慢。
+      适用场景：对方暗示游艇、滑雪屋、下周大项目等隐含奖赏以换让步时。步骤：当面认清“这是奖赏力”，不因此偏离正轨。为什么有效：一旦识破，对方控制力消失，你更自信。失败模式：被隐含奖赏乱了阵脚，仓促让步。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch55-limitation
+    text: 用最低价当卖点。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第54节 奖赏力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

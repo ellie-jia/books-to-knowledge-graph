@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch05
+summary:
+  text: 战略性歧义通过保留多种可接受解释，让各方在不公开击败自身既有立场的情况下同意同一文本。
+  sourceRefs: &a1
+    - chapter-ch05
+concepts:
+  - key: harvard-ch05-concept
+    term: 战略性歧义
+    definition: 精心控制的模糊并非遗漏，而是为不同听众保留兼容解释的协议设计。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch05-method
+    title: 为非关键解释留白
+    whenToUse: 各方能接受同一行动安排，却无法接受同一象征性解释时。
+    how:
+      - 区分必须明确执行的条款与可以保留解释空间的表述。
+      - 确保不同解释不会导致执行结果相互冲突。
+      - 建立后续澄清和争议处理机制。
+    whyItWorks: 它降低公开改口的身份成本，使行动共识不必等待叙事共识。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch05-method-limitation
+        text: 执行义务、金额、期限和安全边界不能用歧义掩盖。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch05-mechanism
+    title: 分离行动与叙事
+    explanation: 各方可以共享可执行安排，同时向各自听众维持不同但不冲突的解释。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch05-condition
+    text: 分歧主要在象征与解释层，而非未来履约行为。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch05-limitation
+    text: 歧义过度会把当前冲突推迟成履约争议。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第四章 战略性歧义”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

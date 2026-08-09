@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch15
+summary:
+  text: 利用同理心之力，要把理解转化为提议设计：先让对方感到被准确听见，再针对其约束创造可接受选择。
+  sourceRefs: &a1
+    - chapter-ch15
+concepts:
+  - key: harvard-ch15-concept
+    term: 理解先于影响
+    definition: 被准确理解会降低防御，使对方更愿意披露信息并考虑新提议。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch15-method
+    title: 以理解设计方案
+    whenToUse: 对方拒绝的理由包含身份、内部政治或未被承认的风险时。
+    how:
+      - 先总结对方关切并获得确认。
+      - 把每项关切转成设计约束。
+      - 提出同时回应约束与己方利益的选项。
+    whyItWorks: 方案直接回应对方真实决策标准，而非己方想象的标准。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch15-method-limitation
+        text: 不得把对方披露的脆弱信息用于威胁或羞辱。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch15-mechanism
+    title: 防御下降与信息开放
+    explanation: 感到被理解会降低维护立场的需要，使隐藏利益更容易进入讨论。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch15-condition
+    text: 回应必须具体对应对方表达，而不是套用通用安抚话术。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch15-limitation
+    text: 同理心不能代替可信承诺和执行保障。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十四章 利用同理心之力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

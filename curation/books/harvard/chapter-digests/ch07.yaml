@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch07
+summary:
+  text: 谁先定义议题、程序和默认选项，谁就可能让后续讨论围绕自己的架构展开；但先发优势取决于可信与准备。
+  sourceRefs: &a1
+    - chapter-ch07
+concepts:
+  - key: harvard-ch07-concept
+    term: 先发制人的架构优势
+    definition: 最先提出的议程、标签和比较基准会成为后续判断的默认参照。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch07-method
+    title: 提前设置议程与基准
+    whenToUse: 谈判尚未形成稳定议程，且你掌握足够事实支撑初始结构时。
+    how:
+      - 在会前明确希望讨论的议题顺序与评价标准。
+      - 用事实和共同目标解释为什么该结构合理。
+      - 预留对方修改议程的通道以保持程序正当性。
+    whyItWorks: 默认参照降低了后续信息的解释自由度，使讨论路径产生惯性。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch07-method-limitation
+        text: 仓促抢先会暴露准备不足，也可能被视为控制程序。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch07-mechanism
+    title: 锚定与路径依赖
+    explanation: 初始结构会影响哪些问题先被看见、哪些选项显得正常，并提高改换结构的成本。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch07-condition
+    text: 初始架构必须能经受事实核验，并让对方看到参与空间。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch07-limitation
+    text: 对方拥有更强信息或程序权力时，过度抢先可能引发反制。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第六章 先发制人的优势”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

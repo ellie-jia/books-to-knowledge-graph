@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch09
+summary:
+  text: 巧用流程需要把大冲突拆成可处理步骤，选择合适参与者与沟通场域，并以小进展积累合作惯性。
+  sourceRefs: &a1
+    - chapter-ch09
+concepts:
+  - key: harvard-ch09-concept
+    term: 流程分解
+    definition: 把一次必须解决全部问题的对抗，改造成多个有顺序、有反馈的小型互动。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch09-method
+    title: 从低风险进展建立流程
+    whenToUse: 整体协议过重、双方缺乏信任但仍能在局部协作时。
+    how:
+      - 先处理可验证且风险较低的议题。
+      - 让合适的人在合适场域讨论敏感问题。
+      - 把局部进展写成下一步的程序承诺。
+    whyItWorks: 小成功提供关于合作意愿的新证据，并降低继续互动的不确定性。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch09-method-limitation
+        text: 容易议题不能无限占用时间，必须连接到核心争议。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch09-mechanism
+    title: 合作惯性
+    explanation: 连续的小承诺会改变双方对彼此可靠性和谈判可行性的预期。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch09-condition
+    text: 局部议题必须有真实价值，并能为核心谈判提供信息或信任。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch09-limitation
+    text: 对方可能利用渐进流程拖延，同时在外部改善自己的替代方案。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第八章 巧用流程之力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

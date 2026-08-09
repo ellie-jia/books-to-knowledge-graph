@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch06
+summary:
+  text: 架构能够改变看法，却不能消除真实利益冲突；当对方不信任新表述或结构无法改变约束时，应转向流程与实质方案。
+  sourceRefs: &a1
+    - chapter-ch06
+concepts:
+  - key: harvard-ch06-concept
+    term: 架构的边界
+    definition: 重新表述只有在它改变合法理解或可辩护性时有效，不能把不可行方案变成可行方案。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch06-method
+    title: 检验重构是否触及障碍
+    whenToUse: 尝试多种表达后仍没有行为变化时。
+    how:
+      - 列出重构前后实际权利、成本和风险是否变化。
+      - 询问对方拒绝来自解释还是实质约束。
+      - 若是实质约束，停止修辞迭代并改变流程或方案。
+    whyItWorks: 边界检验避免把实质问题误诊为沟通问题。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch06-method-limitation
+        text: 过早断言架构无效，会错过低成本解决面子与解释障碍的机会。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch06-mechanism
+    title: 可信度约束
+    explanation: 重构只有在对方认为它真诚且与现实一致时才会影响判断。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch06-condition
+    text: 必须能够从对方反应中区分意义障碍与资源障碍。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch06-limitation
+    text: 权力极不对称或信任已崩溃时，对方可能拒绝任何由你提出的新框架。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第五章 架构的局限”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

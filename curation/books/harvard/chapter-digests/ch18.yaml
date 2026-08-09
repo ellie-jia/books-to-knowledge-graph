@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch18
+summary:
+  text: 把对方视为共同解决问题的伙伴，可以改变信息分享、归因和方案创造；合作姿态仍需边界与可验证承诺。
+  sourceRefs: &a1
+    - chapter-ch18
+concepts:
+  - key: harvard-ch18-concept
+    term: 伙伴式问题解决
+    definition: 人可以在利益不同的同时，共同面对一个需要设计的难题，而非把彼此当作问题本身。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch18-method
+    title: 把人和问题重新分开
+    whenToUse: 身份攻击和敌意归因妨碍讨论实质约束时。
+    how:
+      - 用共同任务描述问题。
+      - 邀请双方共同定义评价标准。
+      - 以小型联合验证替代相互断言。
+    whyItWorks: 共同任务降低防御，并把竞争转向方案质量。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch18-method-limitation
+        text: 伙伴语言不能取消必要的审慎、记录和退出选择。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch18-mechanism
+    title: 共同身份与联合注意
+    explanation: 当双方把注意力指向外部问题，互动从相互防御转为共同探索。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch18-condition
+    text: 对方至少愿意接受某个共同问题定义。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch18-limitation
+    text: 在欺骗或严重权力滥用情境中，过早强调伙伴关系会弱化保护。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十七章 是合作伙伴，而非敌对方”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

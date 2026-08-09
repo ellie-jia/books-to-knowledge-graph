@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch13
+summary:
+  text: 当双方陷入可预测的攻击—防御循环时，需要改变交往规则，而不是在原规则下更用力地表达同一立场。
+  sourceRefs: &a1
+    - chapter-ch13
+concepts:
+  - key: harvard-ch13-concept
+    term: 互动规则
+    definition: 重复冲突常由回应模式维持：一种行为触发对方熟悉的反应，反应又证明最初的敌意判断。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch13-method
+    title: 中断负向循环
+    whenToUse: 对话内容变化不大，冲突却按固定顺序升级时。
+    how:
+      - 描述可观察的互动循环而不归咎人格。
+      - 共同约定一个替代回应规则。
+      - 在低风险议题上试行并复盘。
+    whyItWorks: 改变一个环节即可破坏自我强化的敌对反馈。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch13-method-limitation
+        text: 若一方持续从旧规则获益，仅靠共同约定可能不够。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch13-mechanism
+    title: 反馈循环
+    explanation: 行为与解释相互强化，使双方把自己看成回应者、把对方看成挑衅者。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch13-condition
+    text: 双方至少能承认互动模式存在，并愿意测试不同回应。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch13-limitation
+    text: 把结构问题描述成人际沟通问题，会掩盖真实权力滥用。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十二章 改变交往规则”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

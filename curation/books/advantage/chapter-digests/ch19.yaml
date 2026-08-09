@@ -1,0 +1,47 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch19
+summary:
+  text: 对方若以谈判能力为傲，卡住的往往不是价格或条款，而是自尊心：即使提议公平且满足需求，也不愿觉得“输给你”。最后一刻的微小让步，能把“认输”改写成“做了一笔交易”。
+  sourceRefs: &a1
+    - chapter-ch19
+concepts:
+  - key: advantage-ch19-concept
+    term: 永远不要提前交出最佳方案，结尾需要可动用的小筹码。
+    definition: 永远不要提前交出最佳方案，结尾需要可动用的小筹码。；谈完后必须祝贺对方，哪怕你认为其表现很差。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch19-method
+    title: 易于接受处境法
+    whenToUse: 适用于对手在意胜负感、接近谈成却突然僵住时——尤其对方曾向老板或同事夸口“看我怎么谈”。步骤：主条件已到位后，再给出时机正确、体量可极小的让步（亲自监督安装、带船演示操控、办公设备自动补货、附送防滑链、90天再订同价、招聘中承诺90天后再评估薪资、账期30改45天、以两年价延质保至三年）。判断标准：对方可以说“既然你愿意这样，我们就接受”。有效因为时机创造互惠压力，让步大小次要；失败模式是开局就把所有让步交完，结尾无筹码，或事后吹嘘“你再坚持一点我就给更多”。
+    how:
+      - 识别对方是否在意谈判者形象，而非仅价格。
+      - 预留结尾可用的微小让步，勿开局交完。
+      - 让步强调时机与姿态，金额可极小。
+      - 谈完祝贺对方，强化其胜利感。
+    whyItWorks: 把对方自尊心当作隐性约束条件：协议在“面子可接受”时才可签字。结尾小让步是购买对方的胜利叙事，不是经济最优，而是关系与履约的润滑。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch19-method-limitation
+        text: 开局耗尽让步，结尾只能硬压对方接受。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch19-mechanism
+    title: 作用机制
+    explanation: 把对方自尊心当作隐性约束条件：协议在“面子可接受”时才可签字。结尾小让步是购买对方的胜利叙事，不是经济最优，而是关系与履约的润滑。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch19-condition
+    text: 适用于对手在意胜负感、接近谈成却突然僵住时——尤其对方曾向老板或同事夸口“看我怎么谈”。步骤：主条件已到位后，再给出时机正确、体量可极小的让步（亲自监督安装、带船演示操控、办公设备自动补货、附送防滑链、90天再订同价、招聘中承诺90天后再评估薪资、账期30改45天、以两年价延质保至三年）。判断标准：对方可以说“既然你愿意这样，我们就接受”。有效因为时机创造互惠压力，让步大小次要；失败模式是开局就把所有让步交完，结尾无筹码，或事后吹嘘“你再坚持一点我就给更多”。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch19-limitation
+    text: 事后说“你再撑一下我就给你X”。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第18节 易于接受处境法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

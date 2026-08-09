@@ -1,0 +1,53 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch64
+summary:
+  text: 多数人误以为驱动对方的与驱动自己的相同。优势谈判者先诊断对方真实驱动力——他到底想实现什么——才能在不损己方前提下满足对方。识别驱动因素是通往双赢的诀窍。
+  sourceRefs: &a1
+    - chapter-ch64
+concepts:
+  - key: advantage-ch64-concept
+    term: 弱者因怕被设局，既不深究也不透露驱动力，无法坦诚。
+    definition: 弱者因怕被设局，既不深究也不透露驱动力，无法坦诚。；知情程度决定双赢概率。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch64-method
+    title: 五种驱动力辨识与对策
+    whenToUse: 适用场景：谈前评估关系性质（一次性 vs 持续）；谈中选择信息策略与方案设计时。佩斯蒂洛判据：一次性专注结果；持续关系则让双方满意、只拿所需、不让人难堪。五种： -
+      竞争：一心打败你、少共享、不信任（如车商）——与双赢背道而驰。 - 解决：互信共创方案，不受政策/传统束缚——最理想；警惕伪装，太完美要小心。 - 个人：图风光/私利——可拖到期限；对工会代表可先开极端要求助其邀功。 -
+      组织：本人认同但组织难接受——帮他说服股东/法务/监管（公众更激进立场让妥协显重大）。 - 态度：坚信互相喜欢就能解决、只肯面谈——易被表象迷惑；更优是造出双方受益方案。
+      为什么有效：越懂驱动力越能低成本满足真实诉求。失败模式：以己度人；对解决驱动照单全信；只会应对竞争驱动；用友情替代利益设计。
+    how:
+      - 谈前判定：一次性还是持续关系，并设定相应胜利标准。
+      - 观察信息共享与信任度，区分竞争 vs 解决驱动。
+      - 解决驱动显得“太完美”时，分批摊牌，防伪装回切竞争。
+      - 对个人驱动者，摸清其期限与邀功需求再设计节奏。
+    whyItWorks: 对方动机=待诊断变量，非你的镜像。谈前先问“什么推动他上桌”，再换掉一刀切报价。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch64-method-limitation
+        text: 以己度人。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch64-mechanism
+    title: 作用机制
+    explanation: 对方动机=待诊断变量，非你的镜像。谈前先问“什么推动他上桌”，再换掉一刀切报价。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch64-condition
+    text: 适用场景：谈前评估关系性质（一次性 vs 持续）；谈中选择信息策略与方案设计时。佩斯蒂洛判据：一次性专注结果；持续关系则让双方满意、只拿所需、不让人难堪。五种： - 竞争：一心打败你、少共享、不信任（如车商）——与双赢背道而驰。
+      - 解决：互信共创方案，不受政策/传统束缚——最理想；警惕伪装，太完美要小心。 - 个人：图风光/私利——可拖到期限；对工会代表可先开极端要求助其邀功。 -
+      组织：本人认同但组织难接受——帮他说服股东/法务/监管（公众更激进立场让妥协显重大）。 - 态度：坚信互相喜欢就能解决、只肯面谈——易被表象迷惑；更优是造出双方受益方案。
+      为什么有效：越懂驱动力越能低成本满足真实诉求。失败模式：以己度人；对解决驱动照单全信；只会应对竞争驱动；用友情替代利益设计。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch64-limitation
+    text: 轻信伪装的解决驱动。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第63节 谈判驱动力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

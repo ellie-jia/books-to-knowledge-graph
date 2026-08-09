@@ -1,0 +1,47 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch43
+summary:
+  text: 对方常把己方难题扔给你，使“没预算”“不能授权”“你必须提前施工”听起来像你的义务。国际谈判者式回应：立刻验证其是否真足以扼杀交易，还是随口试探；一旦你动手“帮他解决”，山芋就认定归你。作者提醒：别替别人操心到失眠——难题归位才谈得清交换。
+  sourceRefs: &a1
+    - chapter-ch43
+concepts:
+  - key: advantage-ch43-concept
+    term: “没预算”不等于“太贵”；对方未提降价时，先别自己削价。
+    definition: “没预算”不等于“太贵”；对方未提降价时，先别自己削价。；程序问题常可改程序、找有权者、调账期——别迷信流程不可动摇。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch43-method
+    title: 验证有效性（第一反应）
+    whenToUse: 适用于预算不足、权限不够、排期危机等程序借口。步骤：不先降价或揽责；用假设性高价值选项测试（“若房源完美但定金须1.5万，还看吗？”“耐磨加倍仅贵10%，要看吗？”）；或问“谁有权批准超预算/取消加收？”；或问预算年度截止日，把开支挪到下一周期。有效因多数“硬约束”一测即软；失败是立刻打折或接锅，使试探固化成真实需求。书中银行朋友段子也同理：妻子直接告知经理“我们还不上”，难题瞬间回到债权人侧。
+    how:
+      - 识别甩锅话术，暂停接招。
+      - 立刻用假设选项或权限/账期问题验证。
+      - “没预算”时问截止日与谁能批。
+      - 未验证前不降价、不揽施工危机。
+    whyItWorks: 把甩来的约束当成待检验假设，而非既成事实。验证句是探针；探针未完成前，任何揽责都等于签字认领。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch43-method-limitation
+        text: 听见“预算没有”立刻削价。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch43-mechanism
+    title: 作用机制
+    explanation: 把甩来的约束当成待检验假设，而非既成事实。验证句是探针；探针未完成前，任何揽责都等于签字认领。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch43-condition
+    text: 适用于预算不足、权限不够、排期危机等程序借口。步骤：不先降价或揽责；用假设性高价值选项测试（“若房源完美但定金须1.5万，还看吗？”“耐磨加倍仅贵10%，要看吗？”）；或问“谁有权批准超预算/取消加收？”；或问预算年度截止日，把开支挪到下一周期。有效因多数“硬约束”一测即软；失败是立刻打折或接锅，使试探固化成真实需求。书中银行朋友段子也同理：妻子直接告知经理“我们还不上”，难题瞬间回到债权人侧。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch43-limitation
+    text: 接受“不能授权”为终局，不追问谁能破例。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第42节 烫手山芋”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

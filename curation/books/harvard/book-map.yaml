@@ -46,128 +46,218 @@ sources:
     chapterHint: 第十六章 勾画谈判空间
     rangeHint: p001-p022
     quoteHint: 谈判空间包含了所有与谈判有关的谈判方
+  chapter-ch01:
+    chapterHint: 引言 最古老的和平谈判课
+    rangeHint: p001-p033
+    quoteHint: 简言之，谈判并不是单向的。谈判，不论处于何种情境，亦不论关乎何种事件，在
+  chapter-ch02:
+    chapterHint: 第一章 架构之力
+    rangeHint: p001-p034
+    quoteHint: 谈判的“架构”就是一个心理镜头。它是个“意义生发器”，影响着人们如何看待
+  chapter-ch03:
+    chapterHint: 第二章 利用架构之力
+    rangeHint: p001-p053
+    quoteHint: 每一年，我们不是采取单一税率，而是根据销售的数量规定一个幅度（最小值和最
+  chapter-ch04:
+    chapterHint: 第三章 适恰性逻辑
+    rangeHint: p001-p042
+    quoteHint: 人们如何做出决策？人们如何确定他应该说“是”还是“不”，该选择“A”还是
+  chapter-ch05:
+    chapterHint: 第四章 战略性歧义
+    rangeHint: p001-p027
+    quoteHint: 为了更好地鉴别战略性歧义在谈判者的工具箱中发挥什么作用——也为了有助于勾
+  chapter-ch06:
+    chapterHint: 第五章 架构的局限
+    rangeHint: p001-p027
+    quoteHint: 战略性歧义是在现在冲突最小化和未来冲突最小化之间做出权衡。如果你想减少未
+  chapter-ch07:
+    chapterHint: 第六章 先发制人的优势
+    rangeHint: p001-p030
+    quoteHint: 我们之前也有一定了解，有关架构之力，先行者优势威力强大，不容小觑。框架越
+  chapter-ch08:
+    chapterHint: 第七章 流程之力
+    rangeHint: p001-p077
+    quoteHint: 真正体现麦迪逊才情的不仅仅是他的准备程度，而且在于他所关注的重点。大多数
+  chapter-ch09:
+    chapterHint: 第八章 巧用流程之力
+    rangeHint: p001-p058
+    quoteHint: 调解员的策略对于其他所有类型谈判都非常重要。对谈判者来说，尤其是在接下来
+  chapter-ch10:
+    chapterHint: 第九章 保持前行动力
+    rangeHint: p001-p034
+    quoteHint: 同时就多个项目进行谈判比单就一个问题谈判好处更多，之前我们已经就此进行了
+  chapter-ch11:
+    chapterHint: 第十章 保持前行动力
+    rangeHint: p001-p034
+    quoteHint: 在所有类型的冲突中都有这样一个问题：谈判者没有为谈判继续而寻找办法。当和
+  chapter-ch12:
+    chapterHint: 第十一章 流程的局限
+    rangeHint: p001-p043
+    quoteHint: 为什么我们同大公司谈判的方法，没有变成像越战时期那些谈判一样是在做无用功
+  chapter-ch13:
+    chapterHint: 第十二章 改变交往规则
+    rangeHint: p001-p035
+    quoteHint: 正如我们刚才讨论过的，不是所有谈判中，都能轻易给你的让步贴上标签，都能轻
+  chapter-ch14:
+    chapterHint: 第十三章 同理心之力
+    rangeHint: p001-p088
+    quoteHint: 在所有类型的谈判中，你换位思考的能力越强——能够尽自己最大努力去了解各方
+  chapter-ch15:
+    chapterHint: 第十四章 利用同理心之力
+    rangeHint: p001-p055
+    quoteHint: 谈判伊始就能理解对方的想法，站在他们的角度考虑问题，还是远远不够的；我们
+  chapter-ch16:
+    chapterHint: 第十五章 以退为进
+    rangeHint: p001-p030
+    quoteHint: 大多情况下，让另一方改变或放弃他们的想法既困难又费时，而且重新构建谈判流
+  chapter-ch17:
+    chapterHint: 第十六章 勾画谈判空间
+    rangeHint: p001-p062
+    quoteHint: 有的时候谈判空间很大，前路漫无边际，而且，达成共识的路也充满着艰难险阻。
+  chapter-ch18:
+    chapterHint: 第十七章 是合作伙伴，而非敌对方
+    rangeHint: p001-p035
+    quoteHint: 在这种情况下，有一个便捷的方法来帮助你找准目标并从众多备选方案中选择最佳
+  chapter-ch19:
+    chapterHint: 第十八章 对比地图
+    rangeHint: p001-p042
+    quoteHint: 人与人之间的矛盾冲突是既自然又正常的现象，然而不同民族间的冲突矛盾特征的
+  chapter-ch20:
+    chapterHint: 第十九章 未来之路
+    rangeHint: p001-p064
+    quoteHint: 与此相对，我们更应该关注的是原则，因为原则往往数量相对较少，并且经常能够
+  chapter-ch21:
+    chapterHint: 关于作者
+    rangeHint: p001-p114
+    quoteHint: "[49]1993—1994年，双方在“不罢赛，不停摆”的承诺下开始谈判新"
 themes:
   - key: framing-power
     title: 架构之力
-    sourceRefs: [reframe-not-concede, audience-behind-the-table, strategic-ambiguity, first-mover-framing]
-    itemRefs: [reframe-not-concede-item, audience-behind-the-table-item, strategic-ambiguity-item, first-mover-framing-item]
+    sourceRefs:
+      - reframe-not-concede
+      - audience-behind-the-table
+      - strategic-ambiguity
+      - first-mover-framing
+    itemRefs:
+      - reframe-not-concede-item
+      - audience-behind-the-table-item
+      - strategic-ambiguity-item
+      - first-mover-framing-item
   - key: process-power
     title: 流程之力
-    sourceRefs: [control-the-process, process-before-substance, reshape-terms-of-engagement-early]
-    itemRefs: [control-the-process-item, process-before-substance-item, reshape-terms-of-engagement-early-item]
+    sourceRefs:
+      - control-the-process
+      - process-before-substance
+      - reshape-terms-of-engagement-early
+    itemRefs:
+      - control-the-process-item
+      - process-before-substance-item
+      - reshape-terms-of-engagement-early-item
   - key: empathy-power
     title: 同理心之力
-    sourceRefs: [empathy-cuban-missile-crisis, give-ground-to-move-forward, icap-analysis, mapping-negotiation-space]
-    itemRefs: [empathy-cuban-missile-crisis-item, give-ground-to-move-forward-item, icap-analysis-item, mapping-negotiation-space-item]
+    sourceRefs:
+      - empathy-cuban-missile-crisis
+      - give-ground-to-move-forward
+      - icap-analysis
+      - mapping-negotiation-space
+    itemRefs:
+      - empathy-cuban-missile-crisis-item
+      - give-ground-to-move-forward-item
+      - icap-analysis-item
+      - mapping-negotiation-space-item
 items:
   - key: reframe-not-concede-item
     type: principle
     title: 重构架构而非让步实质
-    summary: >-
-      谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用"三资金桶"
-      取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它
+    summary: 谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用"三资金桶" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它
       决定了各方如何评估选项、愿意接受什么。
-    sourceRefs: [reframe-not-concede]
+    sourceRefs:
+      - reframe-not-concede
     provenance: author_explicit
     titleSource: curated_label
   - key: audience-behind-the-table-item
     type: condition
     title: 幕后听众问题
-    summary: >-
-      谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的
-      "观感"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键，
-      而不必额外让出实质利益。
-    sourceRefs: [audience-behind-the-table]
+    summary: 谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的 "观感"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。
+    sourceRefs:
+      - audience-behind-the-table
     provenance: author_explicit
     titleSource: curated_label
   - key: strategic-ambiguity-item
     type: method
     title: 战略性歧义
-    summary: >-
-      当双方都不愿在核心原则上让步时，故意使用模糊的语言可以让各方各自解读、都能签字，美印民用核能协议
-      就是靠刻意含糊的条款绕开了核试验权的分歧。但战略性歧义只有在存在其他机制保障履约、且双方并非根本
-      互不信任时才适用，否则会适得其反。
-    sourceRefs: [strategic-ambiguity]
+    summary: 当双方都不愿在核心原则上让步时，故意使用模糊的语言可以让各方各自解读、都能签字，美印民用核能协议 就是靠刻意含糊的条款绕开了核试验权的分歧。但战略性歧义只有在存在其他机制保障履约、且双方并非根本 互不信任时才适用，否则会适得其反。
+    sourceRefs:
+      - strategic-ambiguity
     provenance: author_explicit
     titleSource: author_term
   - key: first-mover-framing-item
     type: principle
     title: 先发制人：尽早控制架构
-    summary: >-
-      谁先确立谈判的讨论框架，谁就能持续影响后续的走向，摩洛哥与美国两百多年的友好关系正是源于摩洛哥
-      主动、及早地设定了双边关系的基调。如果当下的框架对己不利，应该尽早提出新的框架，而不是等到僵局
-      形成后再补救。
-    sourceRefs: [first-mover-framing]
+    summary: 谁先确立谈判的讨论框架，谁就能持续影响后续的走向，摩洛哥与美国两百多年的友好关系正是源于摩洛哥 主动、及早地设定了双边关系的基调。如果当下的框架对己不利，应该尽早提出新的框架，而不是等到僵局 形成后再补救。
+    sourceRefs:
+      - first-mover-framing
     provenance: author_explicit
     titleSource: curated_label
   - key: control-the-process-item
     type: method
     title: 掌控谈判流程本身
-    summary: >-
-      谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能
-      决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从"如何修改
+    summary: 谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能 决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从"如何修改
       邦联条例"改成了"什么是最佳政府体制"。
-    sourceRefs: [control-the-process]
+    sourceRefs:
+      - control-the-process
     provenance: author_explicit
     titleSource: curated_label
   - key: process-before-substance-item
     type: principle
     title: 先谈流程，后谈实质
-    summary: >-
-      在深入讨论实质条款或做出让步之前，应该先就谈判的流程本身达成理解和一致，太阳微系统公司的创始人
-      正是因为坚持不在流程被单方面推翻后继续让步，反而促成投资方回到原有条款。忽视流程、急于谈实质
-      内容，容易让谈判在毫无预警的情况下脱轨。
-    sourceRefs: [process-before-substance]
+    summary: 在深入讨论实质条款或做出让步之前，应该先就谈判的流程本身达成理解和一致，太阳微系统公司的创始人 正是因为坚持不在流程被单方面推翻后继续让步，反而促成投资方回到原有条款。忽视流程、急于谈实质 内容，容易让谈判在毫无预警的情况下脱轨。
+    sourceRefs:
+      - process-before-substance
     provenance: author_explicit
     titleSource: curated_label
   - key: reshape-terms-of-engagement-early-item
     type: method
     title: 及早重塑交往条款
-    summary: >-
-      关系早期的互动成本较低，此时主动重塑未来合作的条款往往比日后再改动划算得多，《老友记》主演大卫·
-      修蒙牺牲自己作为最高片酬演员的优势、提议六人平分片酬，就是在关系早期用较小代价换来了长期的团结
+    summary: 关系早期的互动成本较低，此时主动重塑未来合作的条款往往比日后再改动划算得多，《老友记》主演大卫· 修蒙牺牲自己作为最高片酬演员的优势、提议六人平分片酬，就是在关系早期用较小代价换来了长期的团结
       与互信。为避免善意让步被误读为软弱，还应该明确说明这么做的理由。
-    sourceRefs: [reshape-terms-of-engagement-early]
+    sourceRefs:
+      - reshape-terms-of-engagement-early
     provenance: author_explicit
     titleSource: curated_label
   - key: empathy-cuban-missile-crisis-item
     type: principle
     title: 同理心：理解而非认同
-    summary: >-
-      同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场
-      思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。
+    summary: 同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场 思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。
       越能理解对方的动机、利益与约束，能用来打破僵局的选择就越多。
-    sourceRefs: [empathy-cuban-missile-crisis]
+    sourceRefs:
+      - empathy-cuban-missile-crisis
     provenance: author_explicit
     titleSource: curated_label
   - key: give-ground-to-move-forward-item
     type: method
     title: 以退为进
-    summary: >-
-      当对方的立场根植于其核心信念、难以靠说理改变时，与其正面对抗，不如先接纳并顺应这种观点，再借力
-      实现自己的目标，沙特国王让新引进的电台和电视台首播《古兰经》朗诵，就是借助而非对抗宗教人士的
-      顾虑，为技术现代化铺路。
-    sourceRefs: [give-ground-to-move-forward]
+    summary: 当对方的立场根植于其核心信念、难以靠说理改变时，与其正面对抗，不如先接纳并顺应这种观点，再借力 实现自己的目标，沙特国王让新引进的电台和电视台首播《古兰经》朗诵，就是借助而非对抗宗教人士的 顾虑，为技术现代化铺路。
+    sourceRefs:
+      - give-ground-to-move-forward
     provenance: author_explicit
     titleSource: author_term
   - key: icap-analysis-item
     type: method
     title: ICAP分析法
-    summary: >-
-      ICAP分析法要求谈判者系统梳理对方的利益、约束条件、备选方案和看待问题的角度，并在谈判过程中随时
-      更新这四项判断。理解对方的备选方案能避免做出让步却换不到对方回报，理解对方的约束条件则能避免
+    summary: ICAP分析法要求谈判者系统梳理对方的利益、约束条件、备选方案和看待问题的角度，并在谈判过程中随时 更新这四项判断。理解对方的备选方案能避免做出让步却换不到对方回报，理解对方的约束条件则能避免
       误判对方"不愿"和"不能"让步的区别。
-    sourceRefs: [icap-analysis]
+    sourceRefs:
+      - icap-analysis
     provenance: author_explicit
     titleSource: author_term
   - key: mapping-negotiation-space-item
     type: method
     title: 勾画谈判空间
-    summary: >-
-      谈判空间不应只包含直接对坐的两方，还应纳入所有会影响谈判结果、或受谈判结果影响的相关方，路易斯
-      安那购地案中，美国之所以能以极低代价买下整片领土，正是因为法国真正忌惮的是与英国结盟的美国，
+    summary: 谈判空间不应只包含直接对坐的两方，还应纳入所有会影响谈判结果、或受谈判结果影响的相关方，路易斯 安那购地案中，美国之所以能以极低代价买下整片领土，正是因为法国真正忌惮的是与英国结盟的美国，
       而不是土地本身的价值。只考虑与自己直接对话的一方，是谈判中最容易犯的错误之一。
-    sourceRefs: [mapping-negotiation-space]
+    sourceRefs:
+      - mapping-negotiation-space
     provenance: author_explicit
     titleSource: author_term
 relations:
@@ -175,13 +265,8 @@ relations:
     from: control-the-process-item
     to: audience-behind-the-table-item
     type: followed_by
-    explanation: >-
-      掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定，
-      接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。
+    explanation: 掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定， 接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。
     provenance: agent_curated
-    # 第八章原文明确主张"谈判流程先于实质内容"（谈判实质之前先谈流程），是书中直接谈到
-    # 两阶段先后顺序的段落，而不是从 control-the-process / audience-behind-the-table
-    # 两端来源反推出的并集。
     evidenceSourceRefs:
       - process-before-substance
 retiredKeys:

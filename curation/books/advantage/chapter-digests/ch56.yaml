@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch56
+summary:
+  text: 八力之三，奖赏力的反面：只要你认定某人能惩罚你，他就获得控制你的权力。强制力几乎总是主观的——在感觉而非现实中；最大强制力之一是用嘲笑令人难堪。
+  sourceRefs: &a1
+    - chapter-ch56
+concepts:
+  - key: advantage-ch56-concept
+    term: 其他强制形式：泄密、勾起痛苦、派艰难任务、浪费时间、令重做、限制发展。
+    definition: 其他强制形式：泄密、勾起痛苦、派艰难任务、浪费时间、令重做、限制发展。；强制力是你授予对方的——恐惧在你心里生成。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch56-method
+    title: 胡萝卜加大棒组合式
+    whenToUse: 适用场景：需说服对方行动（销售、管理、维修交涉、政治动员）且不宜单靠威胁时。步骤：先暗示得不到会有不快；对方将让步时立刻切回奖赏模式致谢。父母、销售、政治、丘吉尔1940演讲皆激励与强制并用。为什么有效：单用强制粗暴易反弹；与奖赏组合更强且留有台阶。失败模式：只威胁发飙（“5点修不好就告破产”）；对方屈服后你沾沾自喜再加码，招致报复。
+      适用场景：开高价怕被嘲笑；新人把每次拒绝当惩罚；对方用强制力施压时。步骤：写下3条“不与你成交的损失”，核心含“他们没得到你”；认清强制力主观性；把销售当数字游戏。为什么有效：增值后“不买是对方损失”；识破主观恐惧则对方控制力消失。失败模式：怕嘲笑不敢狮子大开口；把拒绝当羞辱。
+    how:
+      - 说服时准备奖赏与强制两套话术，威胁后立刻留致谢台阶。
+      - 写下3条对方不选你的损失，含“他们没有得到你”。
+      - 感到怕被嘲笑时，仍按夹叉法提出看似合理的极限要价。
+      - 把拒绝当数字游戏的一部分，而非对你的惩罚。
+    whyItWorks: 强制力=主观授权。破解靠认清主观性；怕被嘲笑常阻断看似合理的极限要价。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch56-method-limitation
+        text: 只会威胁，不懂配合奖赏。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch56-mechanism
+    title: 作用机制
+    explanation: 强制力=主观授权。破解靠认清主观性；怕被嘲笑常阻断看似合理的极限要价。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch56-condition
+    text: 适用场景：需说服对方行动（销售、管理、维修交涉、政治动员）且不宜单靠威胁时。步骤：先暗示得不到会有不快；对方将让步时立刻切回奖赏模式致谢。父母、销售、政治、丘吉尔1940演讲皆激励与强制并用。为什么有效：单用强制粗暴易反弹；与奖赏组合更强且留有台阶。失败模式：只威胁发飙（“5点修不好就告破产”）；对方屈服后你沾沾自喜再加码，招致报复。
+      适用场景：开高价怕被嘲笑；新人把每次拒绝当惩罚；对方用强制力施压时。步骤：写下3条“不与你成交的损失”，核心含“他们没得到你”；认清强制力主观性；把销售当数字游戏。为什么有效：增值后“不买是对方损失”；识破主观恐惧则对方控制力消失。失败模式：怕嘲笑不敢狮子大开口；把拒绝当羞辱。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch56-limitation
+    text: 怕嘲笑不敢高开。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第55节 强制力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

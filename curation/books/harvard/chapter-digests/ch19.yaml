@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch19
+summary:
+  text: 对比地图通过比较双方如何看待事实、动机和选择，定位真正的认知分歧，并选择可以验证的部分先推进。
+  sourceRefs: &a1
+    - chapter-ch19
+concepts:
+  - key: harvard-ch19-concept
+    term: 对比地图
+    definition: 不是只记录双方立场，而是并列双方对因果、意图、风险和公平的解释。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch19-method
+    title: 绘制并验证认知差异
+    whenToUse: 双方使用相同事实却得出完全不同结论时。
+    how:
+      - 分别记录双方对关键事件和动机的解释。
+      - 标出共同事实、不同推断和未知信息。
+      - 选择可验证的推断设计小测试或补充信息。
+    whyItWorks: 把隐含解释显性化，能避免继续用更多事实回答错误的分歧。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch19-method-limitation
+        text: 地图必须由双方纠正，不能成为己方给对方贴标签的工具。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch19-mechanism
+    title: 事实与解释分离
+    explanation: 将观察、推断和价值判断拆开后，部分冲突可通过证据解决，剩余冲突也更清晰。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch19-condition
+    text: 至少存在一些双方认可的事实或可共同验证的信息。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch19-limitation
+    text: 价值冲突不能仅靠事实核验消除。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十八章 对比地图”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

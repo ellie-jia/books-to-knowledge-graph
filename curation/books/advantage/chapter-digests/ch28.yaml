@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch28
+summary:
+  text: 谈判中装得比实际知道的少，通常比炫技更有利：多数人想赢过“强者”、却愿帮助“显得迟钝或不了解情况的人”。装傻消解好胜心，打开请对方解释、延期决策与索取让步的空间；只在自己专业领域不可装傻。
+  sourceRefs: &a1
+    - chapter-ch28
+concepts:
+  - key: advantage-ch28-concept
+    term: 精明即傻、傻即精明：表现无知直到仍可信的边界。
+    definition: 精明即傻、傻即精明：表现无知直到仍可信的边界。；装傻是双赢入口：对立情绪下降才可能同情对方立场。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch28-method
+    title: 战略性装傻
+    whenToUse: 适用于价格、条款解释、对方指责或复杂数字场合。做法：问词义（“狂妄自大是什么意思？”）；请对方再讲一遍数字；说“我不知道，你怎么看？”。收益选项：争取思考时间；诉诸委员会/董事会；请法律或技术专家审；恳请额外让步；配合好人/坏人而不正面对抗；借翻笔记拖延。判断：对方开始教你、帮你，而非与你对决。有效因同情替代竞争；失败模式是专业领域装不懂（外科、建筑安全）损害信任，或装过头易被戳穿。
+      自视为老谋深算高手，易被看成：决策过快、不商议、不咨询专家、不屑求让步、不服管束、不记笔记——选项全部收窄。
+    how:
+      - 默认姿态：知道得比表现出来的少。
+      - 多用定义追问与“请再讲一遍”。
+      - 用装傻换取延期、专家审查与额外让步。
+      - 绝不在自身专业领域装无知。
+    whyItWorks: 把对方的好胜心当作阻力函数：你越像强敌，阻力越大；你越像需要帮助的人，对方越转入协助模式。装傻是降低摩擦系数，不是降低实质准备。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch28-method-limitation
+        text: 开场炫耀谈判资历与行业洞见。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch28-mechanism
+    title: 作用机制
+    explanation: 把对方的好胜心当作阻力函数：你越像强敌，阻力越大；你越像需要帮助的人，对方越转入协助模式。装傻是降低摩擦系数，不是降低实质准备。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch28-condition
+    text: 适用于价格、条款解释、对方指责或复杂数字场合。做法：问词义（“狂妄自大是什么意思？”）；请对方再讲一遍数字；说“我不知道，你怎么看？”。收益选项：争取思考时间；诉诸委员会/董事会；请法律或技术专家审；恳请额外让步；配合好人/坏人而不正面对抗；借翻笔记拖延。判断：对方开始教你、帮你，而非与你对决。有效因同情替代竞争；失败模式是专业领域装不懂（外科、建筑安全）损害信任，或装过头易被戳穿。
+      自视为老谋深算高手，易被看成：决策过快、不商议、不咨询专家、不屑求让步、不服管束、不记笔记——选项全部收窄。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch28-limitation
+    text: 在心脏外科、结构安全等专业上装不懂。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第27节 装傻是聪明”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

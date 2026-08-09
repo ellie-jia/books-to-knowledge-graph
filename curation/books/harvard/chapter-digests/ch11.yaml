@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch11
+summary:
+  text: 前行动力不仅靠速度，还靠处理挫折、维护关系和在必要时暂停；有目的的停顿可以保护长期进程。
+  sourceRefs: &a1
+    - chapter-ch11
+concepts:
+  - key: harvard-ch11-concept
+    term: 有目的的暂停
+    definition: 暂停与中断不同：暂停说明原因、保留沟通渠道并约定重启条件。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch11-method
+    title: 在失速前重置节奏
+    whenToUse: 情绪、信息不足或内部授权使继续会议只会重复立场时。
+    how:
+      - 指出当前阻碍并共同确认暂停目的。
+      - 列明暂停期间需要完成的准备。
+      - 约定明确的重启时间与议程。
+    whyItWorks: 受控暂停降低情绪与认知负荷，同时维持谈判仍在继续的共同预期。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch11-method-limitation
+        text: 没有重启条件的暂停很容易变成事实退出。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch11-mechanism
+    title: 节奏管理
+    explanation: 调整互动频率和强度可以防止短期挫折破坏长期合作预期。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch11-condition
+    text: 双方能同意暂停的目的，并保留最低限度的联络。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch11-limitation
+    text: 一方若利用暂停单方面改变事实，暂停会恶化信任。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十章 保持前行动力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

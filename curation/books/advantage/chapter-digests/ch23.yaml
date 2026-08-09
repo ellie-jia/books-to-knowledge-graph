@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch23
+summary:
+  text: 卖方在报价中故意漏计一项吸引人的成本（如车载CD机），诱使买方因“捡漏”而匆忙成交；或事后“发现错误”逼买方加钱。变体是故意得出错误结论，让买方在纠正时不自觉做出购买承诺。
+  sourceRefs: &a1
+    - chapter-ch23
+concepts:
+  - key: advantage-ch23-concept
+    term: 作者将其归为极不道德、可用来对付无德对手的手法；防御重点是勿贪小便宜。
+    definition: 作者将其归为极不道德、可用来对付无德对手的手法；防御重点是勿贪小便宜。；当场指出错误通常比事后被“发现”更省钱、更体面。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch23-method
+    title: 蓄意犯错法（识别与反制）
+    whenToUse: 适用于报价明显偏低、漏项或销售员催你“快定别让别人发现”时。反制标准：任何“好到不正常”的漏计都先当面指出，而非抢签。有效（对施术者）因为贪婪压缩买方审查时间，且事后纠错让买方羞愧难拒；对你则失败于当场点破：“你是不是打算免收CD机费用才催我现在决定？”
+      销售员问诱导性问题并故意说错你的意图（“你今天不必开走吧？”“你不会要冰箱吧？”“你不想加导航吧？”），你纠正时等于表态要买、要配置。防御：分离“澄清事实”与“购买承诺”，纠正误解时不升级为成交用语。
+    how:
+      - 报价异常优惠时，先逐项核对是否漏计。
+      - 当场礼貌指出疑似错误，而非利用它。
+      - 分离澄清与承诺：纠正对方说法时不附加成交。
+      - 拒绝“现在不定就没了”对漏项交易的绑定。
+    whyItWorks: 把异常低价当成钩子而非礼物：钩子的作用是改变你的时间偏好与风险偏好，使你从审慎谈判者变成抢购者。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch23-method-limitation
+        text: 发现漏项却沉默抢签。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch23-mechanism
+    title: 作用机制
+    explanation: 把异常低价当成钩子而非礼物：钩子的作用是改变你的时间偏好与风险偏好，使你从审慎谈判者变成抢购者。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch23-condition
+    text: 适用于报价明显偏低、漏项或销售员催你“快定别让别人发现”时。反制标准：任何“好到不正常”的漏计都先当面指出，而非抢签。有效（对施术者）因为贪婪压缩买方审查时间，且事后纠错让买方羞愧难拒；对你则失败于当场点破：“你是不是打算免收CD机费用才催我现在决定？”
+      销售员问诱导性问题并故意说错你的意图（“你今天不必开走吧？”“你不会要冰箱吧？”“你不想加导航吧？”），你纠正时等于表态要买、要配置。防御：分离“澄清事实”与“购买承诺”，纠正误解时不升级为成交用语。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch23-limitation
+    text: 被催促时放弃核对整份报价。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第22节 蓄意犯错法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

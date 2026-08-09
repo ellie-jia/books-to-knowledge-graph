@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch17
+summary:
+  text: 勾画谈判空间要系统列出各方利益、约束、替代方案、时间与听众，从立场背后寻找可以组合的差异。
+  sourceRefs: &a1
+    - chapter-ch17
+concepts:
+  - key: harvard-ch17-concept
+    term: 谈判空间地图
+    definition: 可谈空间由多维变量构成，不是双方在单一数字上的一条直线。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch17-method
+    title: 建立多维谈判地图
+    whenToUse: 讨论被单一争议占据，双方声称没有交换空间时。
+    how:
+      - 分别列出己方与对方的利益、约束和替代方案。
+      - 标记各变量的优先级、时间偏好和不确定性。
+      - 寻找评价不同但可交换的变量组合。
+    whyItWorks: 差异只有被显式放进同一地图，才能转化为互利交换。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch17-method-limitation
+        text: 地图基于假设时必须标注不确定性并持续更新。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch17-mechanism
+    title: 从立场转向变量
+    explanation: 将整体冲突拆为多个评价不同的变量，能减少零和直觉并扩大组合空间。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch17-condition
+    text: 双方至少在两个变量上存在不同偏好或不同时间价值。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch17-limitation
+    text: 遗漏关键幕后听众或执行约束，会让地图产生虚假可行方案。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十六章 勾画谈判空间”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

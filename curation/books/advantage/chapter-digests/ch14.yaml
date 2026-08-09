@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch14
+summary:
+  text: 对方每次要求让步，无论多小，都应立即问能得到什么回报。交换不仅可能带来实际收益，还会提高己方让步的感知价值，并阻止对方把你的配合当成可无限索取的惯例。
+  sourceRefs: &a1
+    - chapter-ch14
+concepts:
+  - key: advantage-ch14-concept
+    term: 回报可能是提前付款、增加定金、后续订单或忽略一个小瑕疵。
+    definition: 回报可能是提前付款、增加定金、后续订单或忽略一个小瑕疵。；开放式询问通常优于先点名具体回报。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch14-method
+    title: 取舍法
+    whenToUse: 适用于提前交货、先行入住、额外服务、条款调整等任何新增请求。标准话术是：“如果我们能为你做这件事，你能为我们做点什么呢？”先用模糊的内部权威表示需要核实，再开放式询问回报，让对方先提出。它有效是因为对方可能给出你未想到、价值更高的条件；同时，每次索取都有成本，能抑制连续小要求。
+      即使所求之事对你很容易，也不要说“没问题”。先呈现它需要协调和内部批准，再完成交换。这样既保存该让步未来作为人情依据的价值，也避免对方认为它毫无成本。失败模式是夸大到失真，或用强硬交换破坏合作氛围。
+    how:
+      - 将开放式索取回报设为每次让步的固定动作。
+      - 先询问对方能提供什么，不急于报具体条件。
+      - 即使容易做到，也体现协调成本。
+      - 对方不给建议时，再提出明确交换条件。
+    whyItWorks: 把每次让步视为一种有价格的选择权，而非免费善意。若第一次免费，便为后续请求建立零价格锚；若第一次就交换，对方会在提出下一项要求前计算成本。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch14-method-limitation
+        text: 因事情容易、自己也有好处便立即答应。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch14-mechanism
+    title: 作用机制
+    explanation: 把每次让步视为一种有价格的选择权，而非免费善意。若第一次免费，便为后续请求建立零价格锚；若第一次就交换，对方会在提出下一项要求前计算成本。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch14-condition
+    text: 适用于提前交货、先行入住、额外服务、条款调整等任何新增请求。标准话术是：“如果我们能为你做这件事，你能为我们做点什么呢？”先用模糊的内部权威表示需要核实，再开放式询问回报，让对方先提出。它有效是因为对方可能给出你未想到、价值更高的条件；同时，每次索取都有成本，能抑制连续小要求。
+      即使所求之事对你很容易，也不要说“没问题”。先呈现它需要协调和内部批准，再完成交换。这样既保存该让步未来作为人情依据的价值，也避免对方认为它毫无成本。失败模式是夸大到失真，或用强硬交换破坏合作氛围。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch14-limitation
+    text: 把话术改成“我做这个，你必须做那个”，制造对抗。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第13节 一定要索取回报”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

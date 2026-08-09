@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch04
+summary:
+  text: 听到对方报价或要求时，应立即表现出惊讶和退缩。对方往往是在试探，并会从你的可见反应判断要求是否有望实现；毫无反应会被理解为条件并不过分，促使其立场更强硬。
+  sourceRefs: &a1
+    - chapter-ch04
+concepts:
+  - key: advantage-ch04-concept
+    term: 对方提出要求，不代表其真心期待你全盘接受。
+    definition: 对方提出要求，不代表其真心期待你全盘接受。；未退缩会给对方许可感：“也许我可以要求更多。”
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch04-method
+    title: 退缩反应
+    whenToUse: 适用于价格、折扣、免费服务、延保、提前入住等任何新要求。步骤是：听到提议后先以表情、身体动作或惊叹声传达震惊，再进入实质回应；电话中也要用声音完成。判断标准是对方能否明确感知“这个条件超出预期”。它有效是因为人们会观察非语言反馈，且多数人更相信看到的反应。失败模式是反应过度到显得讽刺，或只在心里震惊、外表却若无其事。
+      双方各自都有开价到极限的区间，重叠部分就是可成交范围。退缩不会改变真实底线，却会改变对方对你区间的估计，阻止其把试探性要求误判为可轻易获得。
+    how:
+      - 把“先退缩、后回应”练成收到提议时的默认顺序。
+      - 面谈使用表情和身体动作，电话使用停顿与惊叹声。
+      - 退缩后观察对方是否自行解释或让步。
+      - 保持反应清晰但自然，避免侮辱对方。
+    whyItWorks: 把每次报价看成一次探测，对方同时在“读仪表盘”。你的反应就是仪表读数：无波动表示仍在舒适区，明显退缩则表示已触及阻力，需要修正方向。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch04-method-limitation
+        text: 为保持体面而刻意不露惊讶。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch04-mechanism
+    title: 作用机制
+    explanation: 把每次报价看成一次探测，对方同时在“读仪表盘”。你的反应就是仪表读数：无波动表示仍在舒适区，明显退缩则表示已触及阻力，需要修正方向。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch04-condition
+    text: 适用于价格、折扣、免费服务、延保、提前入住等任何新要求。步骤是：听到提议后先以表情、身体动作或惊叹声传达震惊，再进入实质回应；电话中也要用声音完成。判断标准是对方能否明确感知“这个条件超出预期”。它有效是因为人们会观察非语言反馈，且多数人更相信看到的反应。失败模式是反应过度到显得讽刺，或只在心里震惊、外表却若无其事。
+      双方各自都有开价到极限的区间，重叠部分就是可成交范围。退缩不会改变真实底线，却会改变对方对你区间的估计，阻止其把试探性要求误判为可轻易获得。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch04-limitation
+    text: 先平静接受，再长篇解释为何条件困难。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第3节 做出退缩的样子”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

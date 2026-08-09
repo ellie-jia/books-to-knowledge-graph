@@ -1,0 +1,47 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch32
+summary:
+  text: 多数人对印刷文字的相信程度高于同等口头信息。因此提议、涨价通知、客户证言与报价应尽量书面呈现；高价标的更应用专业打印/软件生成的详尽标书，其说服力可显著高于手写报价。
+  sourceRefs: &a1
+    - chapter-ch32
+concepts:
+  - key: advantage-ch32-concept
+    term: 演示活页夹上的自夸与客户溢美之词，即便明知刚从文印店拿出，仍更具可信度。
+    definition: 演示活页夹上的自夸与客户溢美之词，即便明知刚从文印店拿出，仍更具可信度。；电脑生成的详尽标书可胜过半价的手写标（装修：4.9万打印标赢过约2.4万手写标）。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch32-method
+    title: 书面说服原则
+    whenToUse: 适用于销售演示、涨价预告、酒店规则、工程投标等。步骤：能写就写；电话谈妥后用传真或邮件重申；涨价务必发书面通知给销售团队，使其能出示“老板通知”而非仅口头警告——“下月要涨，现在就定”远弱于递上打印通知；高价商品若无报价软件应尽快配备，用分项打印标书呈现，作者称第一笔大单常可收回软件成本。判断：同样内容，书面是否比口述更少被质疑？《偷拍》竖牌“特拉华关闭了”且骑警只指牌子不说话，路人仍深信并追问“关多久、新泽西还开吗”——说明印刷本身具权威光环。假日酒店门上打印退房提示后，准时退房率约达97%。
+    how:
+      - 提议、要求、涨价与关键数字尽量书面化。
+      - 电话结论立刻邮件/传真复述。
+      - 给一线销售可出示的书面政策文件。
+      - 高价交易使用专业、分项清晰的打印报价。
+    whyItWorks: 把纸面当作信任加速器：相同命题换载体，被质疑的概率下降。谈判产出应沉淀为可展示的文本资产。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch32-method-limitation
+        text: 重要条件只停留在口头。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch32-mechanism
+    title: 作用机制
+    explanation: 把纸面当作信任加速器：相同命题换载体，被质疑的概率下降。谈判产出应沉淀为可展示的文本资产。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch32-condition
+    text: 适用于销售演示、涨价预告、酒店规则、工程投标等。步骤：能写就写；电话谈妥后用传真或邮件重申；涨价务必发书面通知给销售团队，使其能出示“老板通知”而非仅口头警告——“下月要涨，现在就定”远弱于递上打印通知；高价商品若无报价软件应尽快配备，用分项打印标书呈现，作者称第一笔大单常可收回软件成本。判断：同样内容，书面是否比口述更少被质疑？《偷拍》竖牌“特拉华关闭了”且骑警只指牌子不说话，路人仍深信并追问“关多久、新泽西还开吗”——说明印刷本身具权威光环。假日酒店门上打印退房提示后，准时退房率约达97%。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch32-limitation
+    text: 涨价仅靠销售口头转告，无文件可出示。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第31节 白纸黑字令人信服”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

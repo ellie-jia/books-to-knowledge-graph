@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch51
+summary:
+  text: 优势谈判不是靠凶狠强硬，而是靠可培养的特质：探寻信息的勇气、超过对手的耐心、狮子大开口的胆识、促成双赢的正直，以及善于倾听的意愿。高手往往平和，而非刻薄。
+  sourceRefs: &a1
+    - chapter-ch51
+concepts:
+  - key: advantage-ch51-concept
+    term: 弱者只依对方选择性告知谈判，处于下风。
+    definition: 弱者只依对方选择性告知谈判，处于下风。；倾听比说话更重要。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch51-method
+    title: 五特质自检清单
+    whenToUse: 适用场景：谈前自检、谈中校准行为；长期养成谈判者人格。判断标准：勇气（问对方不愿答的棘手问题，同一问多方/隔时核对）、耐心（不因时间压力签损人不利己之约）、胆识（夸大初始要价，不怕嘲笑）、正直（对方脆弱时仍在不损己方前提下寻让步）、倾听（识别真实需求）。为什么有效：弱者只靠对方选择性告知谈判；胆识决定开局空间；正直与倾听打开双赢。失败模式：怕嘲笑而下调极限要价；急于成交；没听几句就贴标签抗拒再听。
+      适用场景：信息搜集、需求识别、建立信任的面谈。步骤：身体前倾、微偏头、提问复述反馈；听速约为说速4倍，用“挑最长词/换句”维持专注；中缝便笺左记事实、右记评价；等对方说完再评判。为什么有效：记笔记促对方用词更精确，并传递“我在意”。失败模式：边听边定罪名；只听方式不听内容而走神。
+    how:
+      - 谈前列出你确信对方不会答的棘手问题，并准备问。
+      - 同一问题问多人、隔时再问，核对一致性。
+      - 写下看似合理的极限要价，开场不道歉地提出。
+      - 感到时间压力时，先问：这是否损害各方最佳利益？
+    whyItWorks: 谈判力与夸大初始要价的胆量成正比；满足别人愿望，别人才满足你。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch51-method-limitation
+        text: 不敢质疑，被牵着走。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch51-mechanism
+    title: 作用机制
+    explanation: 谈判力与夸大初始要价的胆量成正比；满足别人愿望，别人才满足你。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch51-condition
+    text: 适用场景：谈前自检、谈中校准行为；长期养成谈判者人格。判断标准：勇气（问对方不愿答的棘手问题，同一问多方/隔时核对）、耐心（不因时间压力签损人不利己之约）、胆识（夸大初始要价，不怕嘲笑）、正直（对方脆弱时仍在不损己方前提下寻让步）、倾听（识别真实需求）。为什么有效：弱者只靠对方选择性告知谈判；胆识决定开局空间；正直与倾听打开双赢。失败模式：怕嘲笑而下调极限要价；急于成交；没听几句就贴标签抗拒再听。
+      适用场景：信息搜集、需求识别、建立信任的面谈。步骤：身体前倾、微偏头、提问复述反馈；听速约为说速4倍，用“挑最长词/换句”维持专注；中缝便笺左记事实、右记评价；等对方说完再评判。为什么有效：记笔记促对方用词更精确，并传递“我在意”。失败模式：边听边定罪名；只听方式不听内容而走神。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch51-limitation
+    text: 怕嘲笑而下调开价。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第50节 优势谈判者的性格”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

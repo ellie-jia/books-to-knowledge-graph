@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch16
+summary:
+  text: 以退为进是主动降低威胁、承认部分合理性或让出程序空间，从而换取信息与重新合作，而不是放弃核心利益。
+  sourceRefs: &a1
+    - chapter-ch16
+concepts:
+  - key: harvard-ch16-concept
+    term: 策略性退让
+    definition: 在非核心层面后退，可以改变对方对敌意和风险的判断，为核心目标创造前进空间。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch16-method
+    title: 选择可逆的低成本退让
+    whenToUse: 正面对抗强化对方防御，而己方仍需维持关系和信息流时。
+    how:
+      - 区分核心利益与可调整的表达、顺序或程序。
+      - 明确承认对方合理部分。
+      - 用低成本退让换取具体下一步或信息。
+    whyItWorks: 降低威胁会中断对方的防御脚本，并创造互惠压力。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch16-method-limitation
+        text: 退让若没有边界与目的，可能被解释为弱势并引发追加要求。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch16-mechanism
+    title: 威胁降级
+    explanation: 对方不再需要用强硬来证明安全或身份后，探索选项的心理成本下降。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch16-condition
+    text: 退让应可控、可解释，并保留核心底线。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch16-limitation
+    text: 在持续恶意或强制情境中，单方面降级未必得到互惠。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十五章 以退为进”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

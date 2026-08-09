@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch10
+summary:
+  text: 保持前行动力的关键是让每轮互动产生明确下一步，避免停顿被重新解释为失败或敌意。
+  sourceRefs: &a1
+    - chapter-ch10
+concepts:
+  - key: harvard-ch10-concept
+    term: 谈判动量
+    definition: 进展感来自连续、可见且可归因的下一步，而不必每次都有重大实质让步。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch10-method
+    title: 把会议结束在下一步
+    whenToUse: 谈判尚有空间但容易因间隔、疲劳或组织协调而失速时。
+    how:
+      - 在每次互动结束前确认完成事项。
+      - 指定下一步负责人、时间和交付物。
+      - 将未决问题拆成可准备的信息任务。
+    whyItWorks: 明确的程序承诺减少重启成本，并防止各方在空档期回到最悲观解释。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch10-method-limitation
+        text: 不能用程序忙碌掩盖核心议题毫无进展。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch10-mechanism
+    title: 连续承诺
+    explanation: 小型可兑现承诺累积可靠性，并把继续谈判变成默认路径。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch10-condition
+    text: 各方仍有内部能力履行下一步，且任务可被观察。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch10-limitation
+    text: 任务过多或期限不现实会消耗信誉而非建立动量。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第九章 保持前行动力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

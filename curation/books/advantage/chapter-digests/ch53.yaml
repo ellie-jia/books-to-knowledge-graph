@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch53
+summary:
+  text: 塑造谈判者的三条底层信念：谈判永远是双向的（对方也承压）、谈判是有规则的游戏（策略真管用）、“不”只是初始立场而非拒绝。信念决定压力下能否稳住。
+  sourceRefs: &a1
+    - chapter-ch53
+concepts:
+  - key: advantage-ch53-concept
+    term: 你手上的牌总比想象的好。
+    definition: 你手上的牌总比想象的好。；谈判像象棋：熟规则则游刃有余。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch53-method
+    title: 双向压力补偿法
+    whenToUse: 适用场景：感觉自己弱势（贷款、加薪、大客户压价）时；听到“我有更便宜选择”等施压话术时。步骤：进场前替对方脑补其压力（银行广告费与放贷KPI；老板怕失去关键员工）；用精神补偿抵消“我牌更差”的错觉。为什么有效：每方只看见自己压力、看不见对方压力，故总低估己方牌力。失败模式：未补偿就上桌；把客户“我认识更便宜的人”当真。
+      适用场景：老板/客户勃然大怒拒绝、看似终局关门时。判断：把怒斥“滚出去”框定为亮出的初始立场，而非拒绝。为什么有效：孩子被怒斥后仍当谈判开局；“不”常是姿态。失败模式：听成终局而放弃；只信理论不实操，信念扎不了根。
+    how:
+      - 上桌前写下：对方可能承受的3种压力，用来精神补偿。
+      - 听到“我有更便宜的选择”，默认他来找你必有压力，不降格自贬。
+      - 遭怒斥拒绝时，内心默念“这是开场立场”，再规划下一步。
+      - 选一场低风险谈判，实操钳子或退缩，用结果强化信念。
+    whyItWorks: 把谈判当规则化博弈而非人品对撞：冷静套招，把对方情绪降格为棋盘上的一步。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch53-method-limitation
+        text: 自视为天然弱势，未做精神补偿。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch53-mechanism
+    title: 作用机制
+    explanation: 把谈判当规则化博弈而非人品对撞：冷静套招，把对方情绪降格为棋盘上的一步。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch53-condition
+    text: 适用场景：感觉自己弱势（贷款、加薪、大客户压价）时；听到“我有更便宜选择”等施压话术时。步骤：进场前替对方脑补其压力（银行广告费与放贷KPI；老板怕失去关键员工）；用精神补偿抵消“我牌更差”的错觉。为什么有效：每方只看见自己压力、看不见对方压力，故总低估己方牌力。失败模式：未补偿就上桌；把客户“我认识更便宜的人”当真。
+      适用场景：老板/客户勃然大怒拒绝、看似终局关门时。判断：把怒斥“滚出去”框定为亮出的初始立场，而非拒绝。为什么有效：孩子被怒斥后仍当谈判开局；“不”常是姿态。失败模式：听成终局而放弃；只信理论不实操，信念扎不了根。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch53-limitation
+    text: 相信“我有更便宜选择”话术。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第52节 优势谈判者的信念”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

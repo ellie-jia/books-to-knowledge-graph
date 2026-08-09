@@ -1,0 +1,46 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch21
+summary:
+  text: 作者的外交、政府与商业谈判经历构成全书案例来源；阅读这些方法时应区分经验性原则与具体情境。
+  sourceRefs: &a1
+    - chapter-ch21
+concepts:
+  - key: harvard-ch21-concept
+    term: 经验型谈判知识
+    definition: 谈判原则来自跨领域案例比较，但案例结论需要在新的权力、文化和制度条件下重新检验。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch21-method
+    title: 情境化使用案例
+    whenToUse: 把书中案例迁移到自己的组织、行业或关系中时。
+    how:
+      - 提取案例中的机制而非照抄表面动作。
+      - 比较原案例与当前情境的权力、听众和程序差异。
+      - 用低风险试验验证是否适用。
+    whyItWorks: 机制层迁移比动作模仿更能保留因果逻辑并适应新情境。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch21-method-limitation
+        text: 作者权威不能代替对当前事实和伦理边界的独立判断。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch21-mechanism
+    title: 案例归纳
+    explanation: 多种场景中重复出现的互动模式可形成可迁移假设，但不是普遍定律。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch21-condition
+    text: 使用者能获得足够情境信息，并愿意根据反馈修正。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch21-limitation
+    text: 传记与案例选择可能放大成功经验、弱化失败与反例。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “关于作者”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

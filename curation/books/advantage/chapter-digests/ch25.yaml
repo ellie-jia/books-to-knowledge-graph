@@ -1,0 +1,49 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch25
+summary:
+  text: 协议达成之后再抬价或加条件，利用对方已投入的沉没成本、公开承诺或情感卷入逼其再让一截。无耻但常得逞，因另一方怕丢面子、取消发布会或割舍交易。
+  sourceRefs: &a1
+    - chapter-ch25
+concepts:
+  - key: advantage-ch25-concept
+    term: 沉没成本与公开日程是勒索杠杆。
+    definition: 沉没成本与公开日程是勒索杠杆。；回应可退出、可还治、可冷静买单，但须去掉情绪自动反应。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch25-method
+    title: 得寸进尺（识别）
+    whenToUse: 适用于签字仪式前夜、新闻发布将至、或“事后听听内心声音”式加价。判断：主协议已清，新要求无新对价。作者情感上倾向原则性退出，亦承认若加价后仍是好生意且有财力，可排除情绪、冷静接受——决策标准是交易净值，不是被勒索的愤怒。
+      反击：用更高权威称董事会规定谈成即不再重开，否则强制你退出；再接易于接受处境法，价不动可谈其他小让利；或以其道还治——欢迎重开，因你方亦后悔，对方既违约则你方相应涨价。预防：细节不留“稍后解决”；建立个人关系使对方手下留情；索取大额定金提高退出成本；结构上追求双赢降低毁约动机。对照：亦有牧场主、帕尔默豪斯卖方信守握手价的正直反例。
+    how:
+      - 协议后新要求先定性：有无新对价，还是纯加码。
+      - 用更高权威与“不再重开”规则挡回，必要时退出。
+      - 可对等宣称重开并上调己方条件。
+      - 谈前清掉所有“稍后解决”，提高定金。
+    whyItWorks: 把“协议后加价”看成对你承诺成本的套利：对方赌你取消交易的成本高于加价。防御是提高对方毁约成本，或降低你沉没成本的可见性。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch25-method-limitation
+        text: 因愤怒原则性退出，却未算清交易是否仍极优。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch25-mechanism
+    title: 作用机制
+    explanation: 把“协议后加价”看成对你承诺成本的套利：对方赌你取消交易的成本高于加价。防御是提高对方毁约成本，或降低你沉没成本的可见性。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch25-condition
+    text: 适用于签字仪式前夜、新闻发布将至、或“事后听听内心声音”式加价。判断：主协议已清，新要求无新对价。作者情感上倾向原则性退出，亦承认若加价后仍是好生意且有财力，可排除情绪、冷静接受——决策标准是交易净值，不是被勒索的愤怒。
+      反击：用更高权威称董事会规定谈成即不再重开，否则强制你退出；再接易于接受处境法，价不动可谈其他小让利；或以其道还治——欢迎重开，因你方亦后悔，对方既违约则你方相应涨价。预防：细节不留“稍后解决”；建立个人关系使对方手下留情；索取大额定金提高退出成本；结构上追求双赢降低毁约动机。对照：亦有牧场主、帕尔默豪斯卖方信守握手价的正直反例。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch25-limitation
+    text: 因怕丢脸立刻加钱，无更高权威缓冲。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第24节 得寸进尺法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

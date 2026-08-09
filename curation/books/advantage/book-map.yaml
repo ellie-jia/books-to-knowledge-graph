@@ -54,154 +54,421 @@ sources:
     chapterHint: 第38节 情报的重要性
     rangeHint: p001-p012
     quoteHint: 一方能够搜集的关于另一方的情报越多，这一方获胜的机会也就越大
+  chapter-ch01:
+    chapterHint: 引言 何谓优势谈判？
+    rangeHint: p001-p015
+    quoteHint: 此次推出的第3版基本上如实体现了我们置身其间的美丽新世界(1)。该版新增
+  chapter-ch02:
+    chapterHint: 第1节 狮子大开口
+    rangeHint: p001-p082
+    quoteHint: 你努力的目标应该是推进看似合理的极限要价。假如你的最初要价显得实在太过分
+  chapter-ch03:
+    chapterHint: 第2节 永远不要接受首次报价
+    rangeHint: p001-p037
+    quoteHint: 我把报价的事托付给经纪人后就回了我在加州拉哈布拉海茨的家。坦率地说，我当
+  chapter-ch04:
+    chapterHint: 第3节 做出退缩的样子
+    rangeHint: p001-p025
+    quoteHint: 在上述每一种情形中，对方可能都没想到你会答应他们的要求，但如果你没有露出
+  chapter-ch05:
+    chapterHint: 第4节 避免对抗性谈判
+    rangeHint: p001-p017
+    quoteHint: 你在谈判开始的几分钟所说的话通常会决定谈判的气氛。这就是为什么我觉得律师
+  chapter-ch06:
+    chapterHint: 第5节 不情愿的卖家和不情愿的买家
+    rangeHint: p001-p029
+    quoteHint: 优势谈判者知道，通过运用“不情愿的卖家法”，你在谈判开始前就扩大了谈判范
+  chapter-ch07:
+    chapterHint: 第6节 钳子策略
+    rangeHint: p001-p026
+    quoteHint: 如果这还不够，请记住通过谈判获得的收入都是净利，与毛利不是一个概念。这意
+  chapter-ch08:
+    chapterHint: 第7节 如何对付无决策权的人
+    rangeHint: p001-p079
+    quoteHint: 如果你是做销售的，想想看，在你的生活中，你有没有做过一笔大买卖，对方从一
+  chapter-ch09:
+    chapterHint: 第8节 持续衰减的服务价值
+    rangeHint: p001-p015
+    quoteHint: 当你和另一个人打交道时，你该想到会发生如下这些事情：对方很快会忘记你所作
+  chapter-ch10:
+    chapterHint: 第9节 永远不要主动提议分摊差额
+    rangeHint: p001-p019
+    quoteHint: · 4．让对方提出平分差额，实际上你是在鼓励对方作出妥协，然后你可以假装
+  chapter-ch11:
+    chapterHint: 第10节 遇到僵局时怎么办
+    rangeHint: p001-p018
+    quoteHint: 先解决小问题，为谈判制造一些动力，这使得大问题更容易得以解决。谈判新手似
+  chapter-ch12:
+    chapterHint: 第11节 遇到困境时怎么办
+    rangeHint: p001-p019
+    quoteHint: 你有时会陷入困境，它介于僵局和死胡同之间，表现为双方依旧各说各的理，但在
+  chapter-ch13:
+    chapterHint: 第12节 遇到死胡同时怎么办
+    rangeHint: p001-p014
+    quoteHint: 陷入死胡同的局面很少出现，但如果你真的深陷其中，唯一的解决办法是引入第三
+  chapter-ch14:
+    chapterHint: 第13节 一定要索取回报
+    rangeHint: p001-p018
+    quoteHint: 当你要求回报时，会发生以下情况：你可能会有所收获。你房子的买家可能愿意增
+  chapter-ch15:
+    chapterHint: 第14节 好人／坏人法
+    rangeHint: p001-p029
+    quoteHint: 假如你认为我在这一点上夸大其词，考虑一下这种情况：你是否曾在某个时候对一
+  chapter-ch16:
+    chapterHint: 第15节 蚕食法
+    rangeHint: p001-p040
+    quoteHint: 你可以把优势谈判过程想象成推球上山——那是一个比你大得多的巨型橡皮球。你
+  chapter-ch17:
+    chapterHint: 第16节 如何缩减让步幅度
+    rangeHint: p001-p021
+    quoteHint: 另一个错误是在最后一次让利的幅度非常大。假设你的降价幅度是600美元，随
+  chapter-ch18:
+    chapterHint: 第17节 撤销提议法
+    rangeHint: p001-p030
+    quoteHint: · 2．为避免直接对抗，虚构一个模糊的“更高权威”充当坏人，持续将自己定
+  chapter-ch19:
+    chapterHint: 第18节 易于接受处境法
+    rangeHint: p001-p024
+    quoteHint: 你可以说：“我们不能在价格上再让一分钱，但我告诉你，如果你接受这个价格，
+  chapter-ch20:
+    chapterHint: 第19节 诱饵法
+    rangeHint: p001-p023
+    quoteHint: 你的朋友说：“我不相信那个采购员告诉你的是实话。我听着根本不像真的。那些
+  chapter-ch21:
+    chapterHint: 第20节 红鲱鱼法
+    rangeHint: p001-p017
+    quoteHint: 经烘干和腌制的鲱鱼肉会变成暗红色，就像烟熏鲑鱼一样。英国人称之为为“熏鲱
+  chapter-ch22:
+    chapterHint: 第21节 摘樱桃法
+    rangeHint: p001-p017
+    quoteHint: 随后你找到最喜欢的那家，说：“我想买你们的设备，只是我希望你们提供更长的
+  chapter-ch23:
+    chapterHint: 第22节 蓄意犯错法
+    rangeHint: p001-p006
+    quoteHint: “蓄意犯错法”是一种极不道德的手段，可以用它来对付缺乏道德的人。当卖家准
+  chapter-ch24:
+    chapterHint: 第23节 先斩后奏法
+    rangeHint: p001-p004
+    quoteHint: “先斩后奏法”猎取的目标是工作繁忙或懒惰的人；它假定对方不会采取行动，而
+  chapter-ch25:
+    chapterHint: 第24节 得寸进尺法
+    rangeHint: p001-p016
+    quoteHint: 大企业的成长史充斥着这样的故事，一些人凭借着自己的影响力，抓住他人不愿放
+  chapter-ch26:
+    chapterHint: 第25节 暗布信息法
+    rangeHint: p001-p007
+    quoteHint: 这张字条的内容是真实的还是暗布的信息？尽管这张字条上的字迹潦草，内容也未
+  chapter-ch27:
+    chapterHint: 第26节 让对方先表态
+    rangeHint: p001-p021
+    quoteHint: 刘易斯·克拉维茨是亚特兰大的一名高管教练，也是前再就业顾问，他给人的忠告
+  chapter-ch28:
+    chapterHint: 第27节 装傻是聪明
+    rangeHint: p001-p025
+    quoteHint: 注意不要在你自己的专业领域里装傻。如果你是心脏外科医生，不要说：“我不清
+  chapter-ch29:
+    chapterHint: 第28节 别让对方起草合同
+    rangeHint: p001-p026
+    quoteHint: 在谈判中，比较典型的做法是你们先口头协商细节，然后把它们写下来，供双方审
+  chapter-ch30:
+    chapterHint: 第29节 每次都要读合同
+    rangeHint: p001-p009
+    quoteHint: 我本来以为这种现象并不常见，另一方怎么会以偷偷更改合同的方式伤害你呢？后
+  chapter-ch31:
+    chapterHint: 第30节 大钱变小钱
+    rangeHint: p001-p018
+    quoteHint: 在现实生活中，人们会用各种方式描述一件东西的价格。如果你去波音飞机公司，
+  chapter-ch32:
+    chapterHint: 第31节 白纸黑字令人信服
+    rangeHint: p001-p007
+    quoteHint: 人们相信白纸黑字的东西。这就是为什么我非常喜欢用演示活页夹。你和某人坐下
+  chapter-ch33:
+    chapterHint: 第32节 专注于问题
+    rangeHint: p001-p016
+    quoteHint: 你看，人们是多么容易被他人的一些动作分心，从而不再专注于谈判中的实质性问
+  chapter-ch34:
+    chapterHint: 第33节 总是祝贺对方
+    rangeHint: p001-p005
+    quoteHint: 优势谈判者总是想要对方认为他们自己是谈判的赢家。想做到这一点，你必须从谈
+  chapter-ch35:
+    chapterHint: 第34节 调解的艺术
+    rangeHint: p001-p082
+    quoteHint: 当进行直接谈判时，你倾向于假设，如果对方试探性地透露一个想法，那恐怕预示
+  chapter-ch36:
+    chapterHint: 第35节 仲裁的艺术
+    rangeHint: p001-p049
+    quoteHint: 一般来说，无论谁赢了，双方各自承担相关的法律费用，除非他们有约在先，输家
+  chapter-ch37:
+    chapterHint: 第36节 解决冲突的艺术
+    rangeHint: p001-p063
+    quoteHint: 劫持人质的人或许会说：“如果州长不在中午12点前打电话，我就要杀一名人质
+  chapter-ch38:
+    chapterHint: 第37节 时间压力
+    rangeHint: p001-p059
+    quoteHint: 有些人心术不正，故意用这招对付你。有些问题本来可以很早就提出来并且能很快
+  chapter-ch39:
+    chapterHint: 第38节 情报的重要性
+    rangeHint: p001-p119
+    quoteHint: 等他们再也想不出还有什么可抱怨的，我就在最后一项下面画一条线，然后把记录
+  chapter-ch40:
+    chapterHint: 第39节 随时准备退出谈判
+    rangeHint: p001-p045
+    quoteHint: 在研讨会上，当人们告诉我他们在谈判中犯了错时，我发现这一点始终是犯错的原
+  chapter-ch41:
+    chapterHint: 第40节 接受或者放弃
+    rangeHint: p001-p018
+    quoteHint: 如果你表述的方式过于生硬，对方或许会心生反感，千万要小心。不要用“要么接
+  chapter-ch42:
+    chapterHint: 第41节 既成事实
+    rangeHint: p001-p014
+    quoteHint: 打个比方，如果你曾给某人寄过一张数额低于对方要求的支票，并在其背面注明“
+  chapter-ch43:
+    chapterHint: 第42节 烫手山芋
+    rangeHint: p001-p037
+    quoteHint: 我需要在这里坦白。我对自己接下来的想法感到非常惭愧，但我想分享给你，因为
+  chapter-ch44:
+    chapterHint: 第43节 最后通牒
+    rangeHint: p001-p013
+    quoteHint: 3．拖延时间。当一方用最后通牒威胁另一方时，时间是最重要的因素。他们发出
+  chapter-ch45:
+    chapterHint: 第44节 怎样与美国人谈判
+    rangeHint: p001-p049
+    quoteHint: 大多数外国人完全排斥我们对交易的依赖。假如他们真的选择签署一份合同，那也
+  chapter-ch46:
+    chapterHint: 第45节 怎样与美国人谈判（给非美国人的指南）
+    rangeHint: p001-p077
+    quoteHint: 保罗·麦卡特尼创作的一首歌里的歌词提到，有太多的人伸手去拿一块蛋糕。每当
+  chapter-ch47:
+    chapterHint: 第46节 美国人谈判的特点
+    rangeHint: p001-p041
+    quoteHint: 我们常会听到人们上来就问，不时还掺杂着一些习语：“你的底线是什么？”我们
+  chapter-ch48:
+    chapterHint: 第47节 非美国人谈判的特点
+    rangeHint: p001-p077
+    quoteHint: 有一个古老的笑话，说的是天堂里的餐厅有一个德国经理、一个法国领班，一群英
+  chapter-ch49:
+    chapterHint: 第48节 肢体语言的潜台词
+    rangeHint: p001-p131
+    quoteHint: 还有一件非常重要且需牢记的事，人们倾向于相信眼见为实，耳听为虚。举个例子
+  chapter-ch50:
+    chapterHint: 第49节 会话中的隐含意义
+    rangeHint: p001-p058
+    quoteHint: 这说明两件事。首先，它告诉你这个人会接受别人提出的建议，哪怕他声称自己没
+  chapter-ch51:
+    chapterHint: 第50节 优势谈判者的性格
+    rangeHint: p001-p033
+    quoteHint: 水平欠佳的谈判者总是不愿质疑对方说的任何话，所以他们只会基于对方选择性告
+  chapter-ch52:
+    chapterHint: 第51节 优势谈判者的态度
+    rangeHint: p001-p058
+    quoteHint: 一个优势谈判者喜欢走进胜负不明的谈判场。正因为不知道自己会凯旋还是会败下
+  chapter-ch53:
+    chapterHint: 第52节 优势谈判者的信念
+    rangeHint: p001-p022
+    quoteHint: · 1．双方通常都认为自己属于弱势方，因为每一方都知道自己受到的压力，但
+  chapter-ch54:
+    chapterHint: 第53节 合法力
+    rangeHint: p001-p059
+    quoteHint: 既定程序是另一种形式的合法力。“我们一直都是这样做的”是一种有力的表述。
+  chapter-ch55:
+    chapterHint: 第54节 奖赏力
+    rangeHint: p001-p025
+    quoteHint: 奖赏力体现在多种形式中。钱是显而易见的一种，但还有很多，其中包括赞扬对方
+  chapter-ch56:
+    chapterHint: 第55节 强制力
+    rangeHint: p001-p036
+    quoteHint: 这里有一些其他形式的强制权力：嘲笑他人或使人难堪；泄露秘密来影响他人名誉
+  chapter-ch57:
+    chapterHint: 第56节 感召力
+    rangeHint: p001-p021
+    quoteHint: 例如，你可以运用强制力，通过威胁解雇一个人来激励他。然而，如果你长期依赖
+  chapter-ch58:
+    chapterHint: 第57节 领袖力
+    rangeHint: p001-p024
+    quoteHint: 在亚利桑那州图森市，我在和一个刚刚在政治事件中见过比尔·克林顿的人交谈。
+  chapter-ch59:
+    chapterHint: 第58节 专长力
+    rangeHint: p001-p025
+    quoteHint: 如今，专业知识不再是你学习并获得之后便万事大吉了，因为你去年知道的不足以
+  chapter-ch60:
+    chapterHint: 第59节 情境力
+    rangeHint: p001-p015
+    quoteHint: 个人力量的第七要素是情境力。我们都很熟悉这种权力。比如一个在邮局工作的人
+  chapter-ch61:
+    chapterHint: 第60节 信息力
+    rangeHint: p001-p019
+    quoteHint: 当我们意识到他们这样做可能只是用来对付我们的谈判策略时，他们就不能再用它
+  chapter-ch62:
+    chapterHint: 第61节 混合力
+    rangeHint: p001-p024
+    quoteHint: 他令对方折服的力量是这样获得的：他在彰显自身感召力、领袖力和专长力方面做
+  chapter-ch63:
+    chapterHint: 第62节 其他形式的力量
+    rangeHint: p001-p022
+    quoteHint: 从前述内容即可看出，力量的确存在于混乱中。只是你要保护好自己，别到最后被
+  chapter-ch64:
+    chapterHint: 第63节 谈判驱动力
+    rangeHint: p001-p037
+    quoteHint: 优势谈判者知道，我们想要的可能与他们想要的没有差别。我们需要深入了解对方
+  chapter-ch65:
+    chapterHint: 第64节 双赢谈判
+    rangeHint: p001-p047
+    quoteHint: · 3．优势谈判的意思是从你谈判的方式来看，你可以得到你想要的，但仍然让
+  chapter-ch66:
+    chapterHint: 结论 最后的一些想法
+    rangeHint: p001-p018
+    quoteHint: 我一直在设法强调我的理念，即在任何谈判中，目标都不是击败你的对手，而是创
 themes:
   - key: opening-moves
     title: 开局定价策略
-    sourceRefs: [high-opening, reject-first-offer, vise-technique]
-    itemRefs: [high-opening-item, reject-first-offer-item, vise-technique-item]
+    sourceRefs:
+      - high-opening
+      - reject-first-offer
+      - vise-technique
+    itemRefs:
+      - high-opening-item
+      - reject-first-offer-item
+      - vise-technique-item
   - key: breaking-deadlocks
     title: 僵局、困境与死胡同的分级应对
-    sourceRefs: [deadlock-set-aside, stalemate-rebuild-momentum, impasse-third-party]
-    itemRefs: [deadlock-set-aside-item, stalemate-rebuild-momentum-item, impasse-third-party-item]
+    sourceRefs:
+      - deadlock-set-aside
+      - stalemate-rebuild-momentum
+      - impasse-third-party
+    itemRefs:
+      - deadlock-set-aside-item
+      - stalemate-rebuild-momentum-item
+      - impasse-third-party-item
   - key: pressure-concession-gambits
     title: 让步与施压战术
-    sourceRefs: [trade-off-reciprocity, good-guy-bad-guy, nibbling]
-    itemRefs: [trade-off-reciprocity-item, good-guy-bad-guy-item, nibbling-item]
+    sourceRefs:
+      - trade-off-reciprocity
+      - good-guy-bad-guy
+      - nibbling
+    itemRefs:
+      - trade-off-reciprocity-item
+      - good-guy-bad-guy-item
+      - nibbling-item
   - key: sources-of-power
     title: 谈判者的个人力量来源
-    sourceRefs: [legitimate-power, situational-power, information-power]
-    itemRefs: [legitimate-power-item, situational-power-item, information-power-item]
+    sourceRefs:
+      - legitimate-power
+      - situational-power
+      - information-power
+    itemRefs:
+      - legitimate-power-item
+      - situational-power-item
+      - information-power-item
   - key: information-gathering-theme
     title: 谈判前的情报搜集
-    sourceRefs: [information-gathering]
-    itemRefs: [information-gathering-item]
+    sourceRefs:
+      - information-gathering
+    itemRefs:
+      - information-gathering-item
 items:
   - key: high-opening-item
     type: principle
     title: 狮子大开口与夹叉法
-    summary: >-
-      优势谈判的基本准则是开价应远高于自己实际预期，这样既能留出议价空间、抬高对方对价值的感知，
-      又能避免谈判过早陷入僵局并让对方在成交后觉得自己赢了。用夹叉法（以目标价为中点、按对方开价
+    summary: 优势谈判的基本准则是开价应远高于自己实际预期，这样既能留出议价空间、抬高对方对价值的感知， 又能避免谈判过早陷入僵局并让对方在成交后觉得自己赢了。用夹叉法（以目标价为中点、按对方开价
       的对称幅度还价）可以在缺乏可靠依据时判断该开多高的价。
-    sourceRefs: [high-opening]
+    sourceRefs:
+      - high-opening
     provenance: author_explicit
     titleSource: curated_label
   - key: reject-first-offer-item
     type: principle
     title: 永远不要接受首次报价
-    summary: >-
-      直接接受对方的首次报价或还价，会让对方自动产生"我本可以做得更好"和"这里面是不是有什么问题"
-      两种想法，反而不利于长期合作关系。即使报价已经达到心理预期，也应该先用讨价还价的姿态回应，
-      再决定是否接受。
-    sourceRefs: [reject-first-offer]
+    summary: 直接接受对方的首次报价或还价，会让对方自动产生"我本可以做得更好"和"这里面是不是有什么问题" 两种想法，反而不利于长期合作关系。即使报价已经达到心理预期，也应该先用讨价还价的姿态回应， 再决定是否接受。
+    sourceRefs:
+      - reject-first-offer
     provenance: author_explicit
     titleSource: author_term
   - key: vise-technique-item
     type: method
     title: 钳子策略
-    summary: >-
-      钳子策略只用一句"你必须做得更好"回应对方的报价，然后保持沉默，逼迫经验不足的对手主动做出
-      更大让步。如果对方用同样的话反问，可以用追问具体数字的方式把对方锁定在细节上，而不是被动接招。
-    sourceRefs: [vise-technique]
+    summary: 钳子策略只用一句"你必须做得更好"回应对方的报价，然后保持沉默，逼迫经验不足的对手主动做出 更大让步。如果对方用同样的话反问，可以用追问具体数字的方式把对方锁定在细节上，而不是被动接招。
+    sourceRefs:
+      - vise-technique
     provenance: author_explicit
     titleSource: author_term
   - key: deadlock-set-aside-item
     type: condition
     title: 僵局与搁置术
-    summary: >-
-      僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。
-      遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头
-      处理大问题。
-    sourceRefs: [deadlock-set-aside]
+    summary: 僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。 遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头 处理大问题。
+    sourceRefs:
+      - deadlock-set-aside
     provenance: author_explicit
     titleSource: curated_label
   - key: stalemate-rebuild-momentum-item
     type: condition
     title: 困境与动力重建
-    summary: >-
-      困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的"稳态"。
-      走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为
-      谈判注入前进的动力。
-    sourceRefs: [stalemate-rebuild-momentum]
+    summary: 困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的"稳态"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。
+    sourceRefs:
+      - stalemate-rebuild-momentum
     provenance: author_explicit
     titleSource: curated_label
   - key: impasse-third-party-item
     type: condition
     title: 死胡同与第三方介入
-    summary: >-
-      死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现，
-      唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力，
-      引入第三方不代表谈判者能力不足。
-    sourceRefs: [impasse-third-party]
+    summary: 死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现， 唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力， 引入第三方不代表谈判者能力不足。
+    sourceRefs:
+      - impasse-third-party
     provenance: author_explicit
     titleSource: curated_label
   - key: trade-off-reciprocity-item
     type: method
     title: 取舍法：让步必须索取回报
-    summary: >-
-      只要对方要求一点让步，就应该当场索取回报，哪怕只是含糊地问一句对方能为自己做什么，这样做既
-      能提升己方让步的价值，也能防止对方得寸进尺地零敲碎打。要求回报时不宜提出具体条件，否则会显
-      得咄咄逼人，容易激化谈判气氛。
-    sourceRefs: [trade-off-reciprocity]
+    summary: 只要对方要求一点让步，就应该当场索取回报，哪怕只是含糊地问一句对方能为自己做什么，这样做既 能提升己方让步的价值，也能防止对方得寸进尺地零敲碎打。要求回报时不宜提出具体条件，否则会显 得咄咄逼人，容易激化谈判气氛。
+    sourceRefs:
+      - trade-off-reciprocity
     provenance: author_explicit
     titleSource: curated_label
   - key: good-guy-bad-guy-item
     type: method
     title: 好人／坏人法
-    summary: >-
-      好人／坏人法是让谈判小组里的一人扮演强硬的"坏人"、另一人扮演通情达理的"好人"，借此在不引发
-      对抗的情况下向对方持续施压。识破这一招最有效的反制方式就是当面点破它，对方通常会因为招数被
-      识破而收敛。
-    sourceRefs: [good-guy-bad-guy]
+    summary: 好人／坏人法是让谈判小组里的一人扮演强硬的"坏人"、另一人扮演通情达理的"好人"，借此在不引发 对抗的情况下向对方持续施压。识破这一招最有效的反制方式就是当面点破它，对方通常会因为招数被 识破而收敛。
+    sourceRefs:
+      - good-guy-bad-guy
     provenance: author_explicit
     titleSource: author_term
   - key: nibbling-item
     type: method
     title: 蚕食法
-    summary: >-
-      蚕食法利用人在做出决定后会不断为这个决定寻找理由、强化认同的心理倾向，在双方已经就主要条款
-      达成一致后，再一点一点地提出最初被拒绝的小要求。防范被对方蚕食的办法是提前用书面形式列出所
-      有附加项目的收费标准，避免临场被动让步。
-    sourceRefs: [nibbling]
+    summary: 蚕食法利用人在做出决定后会不断为这个决定寻找理由、强化认同的心理倾向，在双方已经就主要条款 达成一致后，再一点一点地提出最初被拒绝的小要求。防范被对方蚕食的办法是提前用书面形式列出所 有附加项目的收费标准，避免临场被动让步。
+    sourceRefs:
+      - nibbling
     provenance: author_explicit
     titleSource: author_term
   - key: legitimate-power-item
     type: principle
     title: 合法力
-    summary: >-
-      任何拥有头衔、明确市场定位或代表既定行事程序的一方，都会自然获得合法力，让对方在心理上更容
-      易让步。谈判者应善用自己的头衔并选择在自己的主场谈判，但也要提醒自己头衔本身与提议的实际价
-      值无关，不必被对方的头衔吓退。
-    sourceRefs: [legitimate-power]
+    summary: 任何拥有头衔、明确市场定位或代表既定行事程序的一方，都会自然获得合法力，让对方在心理上更容 易让步。谈判者应善用自己的头衔并选择在自己的主场谈判，但也要提醒自己头衔本身与提议的实际价 值无关，不必被对方的头衔吓退。
+    sourceRefs:
+      - legitimate-power
     provenance: author_explicit
     titleSource: author_term
   - key: situational-power-item
     type: principle
     title: 情境力
-    summary: >-
-      情境力是指某些平时并不掌握实权的人，会因为身处特定岗位或流程节点（例如审批、验收）而暂时拥
-      有支配对方的权力，这在大机构和政府部门中尤其常见。遇到对方动用情境力时，与其动怒对抗，不如
-      认清这只是情境使然，体面地做出必要的让步。
-    sourceRefs: [situational-power]
+    summary: 情境力是指某些平时并不掌握实权的人，会因为身处特定岗位或流程节点（例如审批、验收）而暂时拥 有支配对方的权力，这在大机构和政府部门中尤其常见。遇到对方动用情境力时，与其动怒对抗，不如 认清这只是情境使然，体面地做出必要的让步。
+    sourceRefs:
+      - situational-power
     provenance: author_explicit
     titleSource: author_term
   - key: information-power-item
     type: principle
     title: 信息力
-    summary: >-
-      分享信息能拉近与对方的关系，而隐瞒信息则常被用作制造心理压力的手段，但在信息高度透明的网络
-      时代，这种威慑力正在减弱。一旦意识到对方的"稍后讨论"只是心理战术而非真正的信息屏障，这种施
-      压方式就不再能吓倒你。
-    sourceRefs: [information-power]
+    summary: 分享信息能拉近与对方的关系，而隐瞒信息则常被用作制造心理压力的手段，但在信息高度透明的网络 时代，这种威慑力正在减弱。一旦意识到对方的"稍后讨论"只是心理战术而非真正的信息屏障，这种施 压方式就不再能吓倒你。
+    sourceRefs:
+      - information-power
     provenance: author_explicit
     titleSource: author_term
   - key: information-gathering-item
     type: method
     title: 谈判前的情报搜集
-    summary: >-
-      谈判前搜集对方信息的价值毋庸置疑，但大多数人因为不愿承认自己不了解情况，很少在谈判前花时间
-      做功课。优势谈判者会主动承认自己的不确定、大胆提问，即使对方不回答，提问本身也是一种信息搜集。
-    sourceRefs: [information-gathering]
+    summary: 谈判前搜集对方信息的价值毋庸置疑，但大多数人因为不愿承认自己不了解情况，很少在谈判前花时间 做功课。优势谈判者会主动承认自己的不确定、大胆提问，即使对方不回答，提问本身也是一种信息搜集。
+    sourceRefs:
+      - information-gathering
     provenance: author_explicit
     titleSource: curated_label
 relations: []

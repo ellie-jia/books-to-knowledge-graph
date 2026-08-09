@@ -1,0 +1,47 @@
+schemaVersion: 1
+bookKey: harvard
+chapterKey: ch20
+summary:
+  text: 未来的谈判能力来自把架构、流程和同理心组合成诊断—介入—反馈循环，而不是背诵孤立技巧。
+  sourceRefs: &a1
+    - chapter-ch20
+concepts:
+  - key: harvard-ch20-concept
+    term: 组合式谈判能力
+    definition: 三种力量相互补充：架构处理意义，流程处理互动，同理心处理对方视角。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: harvard-ch20-method
+    title: 运行诊断反馈循环
+    whenToUse: 复杂谈判包含多重障碍，单一工具只能产生短暂改善时。
+    how:
+      - 建立当前障碍假设。
+      - 选择一个最小可逆介入。
+      - 观察行为与信息变化并更新假设。
+      - 按需组合下一种力量。
+    whyItWorks: 迭代让工具选择基于反馈，而非固定脚本。
+    sourceRefs: *a1
+    limitations:
+      - key: harvard-ch20-method-limitation
+        text: 频繁换工具而不观察结果，会制造混乱并削弱可信度。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: harvard-ch20-mechanism
+    title: 学习型谈判
+    explanation: 每次互动既推进议题，也产生关于对方、流程和架构的新信息。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: harvard-ch20-condition
+    text: 团队需要记录假设、行动和反馈，而非只记录报价。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: harvard-ch20-limitation
+    text: 高度紧迫情境可能没有足够时间完成多轮实验。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第十九章 未来之路”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

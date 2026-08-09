@@ -1,0 +1,47 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch42
+summary:
+  text: 假定对方会接受你单边设定的方案并付诸行动（寄不足额支票注明“已全额支付”、径改合同条款发回），赌“求饶比获准更容易”。在对方忙碌或懒得重开谈判时可能奏效，但几乎必然激怒并损害关系；若仍在乎对方反应与再合作，作者明确劝你不要轻易使用。
+  sourceRefs: &a1
+    - chapter-ch42
+concepts:
+  - key: advantage-ch42-concept
+    term: 与第23节视角互补：彼处重识别与书面异议；此处重作为压力点的主动运用与风险。
+    definition: 与第23节视角互补：彼处重识别与书面异议；此处重作为压力点的主动运用与风险。；原理常被说成“乞求原谅易过获得许可”。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch42-method
+    title: 既成事实法（使用边界）
+    whenToUse: 适用于金额争议、合同个别条款异议、对方讹诈式要价等你愿承担关系代价的场景。机制：造成不可轻易逆转的现状，再就赔偿或默认展开谈。书中称加州等地曾立法约束汽修店未经认可估价即维修扣车一类做法——说明该手法在消费场景可被规制。失败/危险：对方若强势反击，代价可远超所得；索尼挖角华纳合约制作人一例中，作者称先斩后奏激怒史蒂夫·罗斯，最终和解代价极高（书中数字，作案例非定律）。
+    how:
+      - 先问：是否还在乎对方感受与再合作。
+      - 在乎则改用协商；不在乎再评估法律与报复风险。
+      - 若用：行动干净、随后接触谈补偿/确认，留台阶。
+      - 合同异议可改稿发回，但预期可能换来敌意。
+    whyItWorks: 把单边行动当成高风险期权：省下的是谈判摩擦，买下的是敌意与报复权。只有当关系期权价值接近零，或法律/事实路径清晰时，才认真考虑行权。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch42-method-limitation
+        text: 对仍需长期合作的对象轻率先斩后奏。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch42-mechanism
+    title: 作用机制
+    explanation: 把单边行动当成高风险期权：省下的是谈判摩擦，买下的是敌意与报复权。只有当关系期权价值接近零，或法律/事实路径清晰时，才认真考虑行权。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch42-condition
+    text: 适用于金额争议、合同个别条款异议、对方讹诈式要价等你愿承担关系代价的场景。机制：造成不可轻易逆转的现状，再就赔偿或默认展开谈。书中称加州等地曾立法约束汽修店未经认可估价即维修扣车一类做法——说明该手法在消费场景可被规制。失败/危险：对方若强势反击，代价可远超所得；索尼挖角华纳合约制作人一例中，作者称先斩后奏激怒史蒂夫·罗斯，最终和解代价极高（书中数字，作案例非定律）。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch42-limitation
+    text: 以为对方会因木已成舟而必然软化。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第41节 既成事实”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。

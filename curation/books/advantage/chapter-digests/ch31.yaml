@@ -1,0 +1,47 @@
+schemaVersion: 1
+bookKey: advantage
+chapterKey: ch31
+summary:
+  text: 卖方常把总价拆成听起来微不足道的单位（每英里、每天、每周、每人、每月、每块砖），降低你的抗拒；优势谈判者反向思考——始终还原为总金额与年度总成本，再决定是否值得认真谈。
+  sourceRefs: &a1
+    - chapter-ch31
+concepts:
+  - key: advantage-ch31-concept
+    term: 房产中介“每天35美分”在30年按揭下可累计逾7000美元。
+    definition: 房产中介“每天35美分”在30年按揭下可累计逾7000美元。；波音跨美成本可以说成每乘客每英里11美分，而非整笔5.2万。
+    sourceRefs: *a1
+    promotedNodeRefs: &a2 []
+methods:
+  - key: advantage-ch31-method
+    title: 大钱变小钱（攻防）
+    whenToUse: 进攻（己方报价）：在合法真实前提下，用最小可比单位陈述投资，降低心理门槛。防御（听报价）：把百分比利息、月供、单价、每人每小时工资涨幅、月保费、地价月供、单块砖瓦成本等乘回期限、人数或采购量，得到真钱。判断：若单位化后“不值一谈”，乘回总量后是否变成必须谈判的大数？例如单价涨5美分×年采购量。有效因心理账户对小单位麻木；赌场筹码与信用卡同理——离“真钱”越远，花得越多、档次越高；百货推行自有卡，亦因持卡客买得更多、买得更好。
+    how:
+      - 任何单位报价先乘回总量、期限与人数。
+      - 采购涨价用年总成本决定是否谈判。
+      - 己方陈述可用真实的最小单位降低抗拒。
+      - 警惕月供、百分比、每人每小时等框架。
+    whyItWorks: 价格有两张脸：沟通脸（单位）与决策脸（总量）。你只用决策脸做接受/拒绝；沟通脸仅用于表达，不用于自我催眠。
+    sourceRefs: *a1
+    limitations:
+      - key: advantage-ch31-method-limitation
+        text: 听见每天/每月小数就放弃议价。
+        sourceRefs: *a1
+        promotedNodeRefs: *a2
+    promotedNodeRefs: *a2
+mechanisms:
+  - key: advantage-ch31-mechanism
+    title: 作用机制
+    explanation: 价格有两张脸：沟通脸（单位）与决策脸（总量）。你只用决策脸做接受/拒绝；沟通脸仅用于表达，不用于自我催眠。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+conditions:
+  - key: advantage-ch31-condition
+    text: 进攻（己方报价）：在合法真实前提下，用最小可比单位陈述投资，降低心理门槛。防御（听报价）：把百分比利息、月供、单价、每人每小时工资涨幅、月保费、地价月供、单块砖瓦成本等乘回期限、人数或采购量，得到真钱。判断：若单位化后“不值一谈”，乘回总量后是否变成必须谈判的大数？例如单价涨5美分×年采购量。有效因心理账户对小单位麻木；赌场筹码与信用卡同理——离“真钱”越远，花得越多、档次越高；百货推行自有卡，亦因持卡客买得更多、买得更好。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+limitations:
+  - key: advantage-ch31-limitation
+    text: 接受“只涨5美分”而不算年采购总额。
+    sourceRefs: *a1
+    promotedNodeRefs: *a2
+zeroPromotionReason: “第30节 大钱变小钱”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
