@@ -537,7 +537,13 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
         const plan = buildIsolationPlan(original);
         const projected = projectCompileInput(original, plan);
         const mode: "normal" | "degraded" = loaded.isolatedSourceRefs.length > 0 ? "degraded" : "normal";
-        await deps.assertGate1PassedForPublish(workspaceRoot, loaded, projected, mode, reader);
+        // Non-target routes are copied byte-for-byte from authority into this transaction. Their
+        // Gate 1 artifacts are not part of this workflow's change set, so requiring a legacy
+        // assessment/report for every carried-through Collection can block an otherwise valid
+        // targeted Agent publication.
+        if (routeKey === effectiveTargetRouteKey) {
+          await deps.assertGate1PassedForPublish(workspaceRoot, loaded, projected, mode, reader);
+        }
         const previousIdentity = await loadAuthoritativeIdentity(workspaceRoot, original, { reader });
 
         const sourceManifest =

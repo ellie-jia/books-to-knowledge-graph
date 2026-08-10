@@ -2,6 +2,7 @@ import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   bookKeyAssignmentSchema,
   collectionCurationSchema,
+  curationCompleteSubmissionSchema,
   curationProfileSchema,
   generationDecisionSchema,
   recurationDecisionSchema,
@@ -793,15 +794,26 @@ export async function finalizeReadyWorkflowRun(
   await verifyReadyCollection(workspaceRoot, run, allBookKeys);
 
   const candidateBooksRoot = join(resolve(workspaceRoot), run.candidateRoot, "books");
-  let rewrittenBookKeys: string[] = [];
+  let candidateBookKeys: string[] = [];
   try {
-    rewrittenBookKeys = (await readdir(candidateBooksRoot, { withFileTypes: true }))
+    candidateBookKeys = (await readdir(candidateBooksRoot, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory() && allBookKeys.includes(entry.name))
       .map((entry) => entry.name)
       .sort();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
+  let curationModifiedFiles: readonly string[] = [];
+  try {
+    const submission = curationCompleteSubmissionSchema.parse(JSON.parse(await readFile(
+      join(resolve(workspaceRoot), `.work/collections/${run.runId}/curation-complete.json`),
+      "utf8",
+    )));
+    curationModifiedFiles = submission.modifiedFiles;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const rewrittenBookKeys = deriveRewrittenBookKeys(candidateBookKeys, curationModifiedFiles, allBookKeys);
   const result = await finalizeReadyRun({
     workspaceRoot,
     run,
@@ -823,6 +835,26 @@ export async function finalizeReadyWorkflowRun(
     },
   });
   return result.run;
+}
+
+/**
+ * Source rebuilds expose rewritten books under candidateRoot/books. Semantic recuration has no
+ * candidate Book Package, but its verified curation-complete diff names the Book curation
+ * directories that must join the same transaction. Union both signals so a successful semantic
+ * publication cannot update dist while silently leaving authority Book Maps and Digests behind.
+ */
+export function deriveRewrittenBookKeys(
+  candidateBookKeys: readonly string[],
+  curationModifiedFiles: readonly string[],
+  allBookKeys: readonly string[],
+): string[] {
+  const allowed = new Set(allBookKeys);
+  const rewritten = new Set(candidateBookKeys.filter((bookKey) => allowed.has(bookKey)));
+  for (const path of curationModifiedFiles) {
+    const match = /^books\/([^/]+)\//u.exec(path);
+    if (match && allowed.has(match[1]!)) rewritten.add(match[1]!);
+  }
+  return [...rewritten].sort();
 }
 
 async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileCliDeps): Promise<WorkflowCliResponse> {

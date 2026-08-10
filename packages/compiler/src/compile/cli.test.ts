@@ -15,7 +15,7 @@ import {
 } from "../curation/formal-workspace.test-support.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { withPublicationWriteLock } from "../publication/publication-lock.js";
-import { main, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
+import { deriveRewrittenBookKeys, main, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
 
 /**
  * BOOK_A_ANCHORS/BOOK_B_ANCHORS 各只有 2 段极短占位正文，真实 2% 可携带引文预算下
@@ -104,6 +104,36 @@ async function run(
     errorSpy.mockRestore();
   }
 }
+
+describe("deriveRewrittenBookKeys", () => {
+  it("includes Book curation changed only by semantic recuration", () => {
+    expect(deriveRewrittenBookKeys(
+      [],
+      [
+        "books/advantage/book-map.yaml",
+        "books/harvard/chapter-digests/ch01.yaml",
+        "collections/negotiation/connections.yaml",
+      ],
+      ["advantage", "harvard"],
+    )).toEqual(["advantage", "harvard"]);
+  });
+
+  it("unions source rebuilds with curation changes and ignores books outside the run", () => {
+    expect(deriveRewrittenBookKeys(
+      ["advantage"],
+      ["books/harvard/book-map.yaml", "books/unrelated/book-map.yaml"],
+      ["advantage", "harvard"],
+    )).toEqual(["advantage", "harvard"]);
+  });
+
+  it("does not turn Collection-only curation into Book transaction targets", () => {
+    expect(deriveRewrittenBookKeys(
+      [],
+      ["collections/negotiation/views/overview.yaml"],
+      ["advantage", "harvard"],
+    )).toEqual([]);
+  });
+});
 
 describe("compile staging", () => {
   it("compiles the formal route into a staging directory", async () => {

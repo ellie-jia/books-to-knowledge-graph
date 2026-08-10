@@ -636,6 +636,11 @@ export async function resolveRecurationConfirmation(
   }
   const bookKeys = [...located.collection.bookKeys].sort();
   const candidateBooks = await summarizeCandidateBooks(bookKeys.map((bookKey) => join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey)));
+  const skillDestination = await resolveSkillDestination(
+    workspaceRoot,
+    located.collection.skillOutputPath,
+    located.collection.skill_name,
+  );
   const request = buildGenerationRequest({
     candidateBooks: [...candidateBooks],
     anchorResolverFingerprint: await options.getAnchorResolverFingerprint(workspaceRoot),
@@ -644,7 +649,7 @@ export async function resolveRecurationConfirmation(
       bookKeys,
       collectionName: located.collection.name,
       skillName: located.collection.skill_name,
-      skillOutputPath: located.collection.skillOutputPath,
+      skillOutputPath: skillDestination.relativePath,
       purpose: located.collection.purpose,
       depth: located.collection.depth,
       curationProfile: await readRunCurationProfile(workspaceRoot, runId),

@@ -27,6 +27,7 @@ import {
   prepareUpdate,
   pruneRemovedChapterDigests,
   resolveGenerationConfirmation,
+  resolveRecurationConfirmation,
   resolveRemovalConfirmation,
   resolveUpdateBookKeyAssignment,
   resolveUpdateSkillConflictChoice,
@@ -334,6 +335,41 @@ async function setupPublishedCollection(
 const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
 const ROUTE_KEY = "negotiation-strategy--a13f2c";
 const SKILL_NAME = "negotiation-strategy";
+
+describe("semantic recuration confirmation", () => {
+  it("normalizes the authority Skill destination before binding generation confirmation", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: ROUTE_KEY,
+      recurate: true,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_recuration_confirmation");
+    if (prepared.run.status !== "awaiting_recuration_confirmation") throw new Error("unreachable");
+
+    const confirmed = await resolveRecurationConfirmation({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      recurationDecision: {
+        decision: "accept",
+        requestHash: prepared.run.recurationRequestHash,
+        confirmedAt: "2026-08-10T00:00:00.000Z",
+        reason: "验证路径规范化。",
+      },
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(confirmed.outcome).toBe("awaiting_confirmation");
+    const request = JSON.parse(await readFile(join(workspaceRoot, `.work/collections/${prepared.run.runId}/generation-request.json`), "utf8")) as { confirmationDefaults: { skillOutputPath: string } };
+    expect(request.confirmationDefaults.skillOutputPath).toBe(`.agents/skills/${SKILL_NAME}`);
+  });
+});
 
 function submitAssignment(entries: readonly BookKeyAssignmentEntry[]) {
   return { entries: [...entries].sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1)), assignmentHash: computeBookKeyAssignmentHash(entries) };
