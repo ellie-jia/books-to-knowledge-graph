@@ -38,8 +38,10 @@ export function AccessibleRelationList({
   }
 
   return (
-    <section aria-labelledby="canvas-relations-heading" className="canvas-relation-list">
-      <h2 id="canvas-relations-heading">{t("common:canvas.relationsHeading")}</h2>
+    <details className="canvas-relation-list">
+      <summary>
+        <h2>{t("common:canvas.relationsHeading")}</h2>
+      </summary>
       <ul>
         {entries.map((entry) => (
           <li key={entry.edge.id}>
@@ -60,6 +62,6 @@ export function AccessibleRelationList({
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }

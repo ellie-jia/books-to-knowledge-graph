@@ -589,20 +589,37 @@ function KnowledgeCanvasInner({
     model.groups.flatMap((entry) => entry.group.parentGroupId ? [entry.group.parentGroupId] : []),
   );
 
+  // F-18/F-19: quantified filter feedback lives here, not just node dimming — visibleNodeCount
+  // and hasActiveFocus are scoped to this preset's own node set, not the collection-wide `nodes`.
+  const visibleNodeCount = model.nodes.filter((entry) => focusResult.emphasizedNodeIds.has(entry.node.id)).length;
+  const totalNodeCount = model.nodes.length;
+  const hasActiveFocus = focus.bookKeys !== null || focus.provenance !== null || focus.relation !== null;
+
   return (
     <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
-      <h2 className="knowledge-canvas-title">
+      {/* F-06: for full-graph, the ViewPicker overview button right above already shows this exact
+          label — keep the heading for outline/screen-reader structure but drop the visible repeat. */}
+      <h2 className={preset.kind === "full-graph" ? "knowledge-canvas-title visually-hidden" : "knowledge-canvas-title"}>
         {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
       </h2>
       <p className="knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="knowledge-canvas-subject">{preset.subject}</p> : null}
       <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
+      <div className="knowledge-canvas-status-row">
+        <p className="knowledge-canvas-node-count">
+          {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
+        </p>
+        {hasActiveFocus ? (
+          <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
+            {t("common:canvas.resetFocus")}
+          </button>
+        ) : null}
+      </div>
       <div
         className="knowledge-canvas-flow"
         data-relation-focus={focus.relation ?? "all"}
         data-relation-focus-active={focus.relation !== null}
         data-support-focus-active={supportFocusActive}
-        style={{ width: "100%", height: "32rem" }}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           const edgeElement = (event.target as Element).closest<SVGElement>(".react-flow__edge[data-id]");
@@ -678,8 +695,11 @@ function KnowledgeCanvasInner({
             })}
           </ViewportPortal>
         </ReactFlow>
+        {/* F-08: floats inside the canvas frame instead of trailing far below it. */}
+        <div className="canvas-legend-float">
+          <CanvasLegend books={canvasBooks} />
+        </div>
       </div>
-      <CanvasLegend books={canvasBooks} />
       <AccessibleRelationList entries={relationEntries} supportEntries={supportEntries} />
       {selectedRelation ? (
         <RelationDetails

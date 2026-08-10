@@ -118,14 +118,30 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
     colorToken: book.colorToken,
   }));
 
+  // F-18/F-19: same quantified filter feedback as the desktop canvas.
+  const visibleNodeCount = model.nodes.filter((entry) => focusResult.emphasizedNodeIds.has(entry.node.id)).length;
+  const totalNodeCount = model.nodes.length;
+  const hasActiveFocus = focus.bookKeys !== null || focus.provenance !== null || focus.relation !== null;
+
   return (
     <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas">
-      <p className="mobile-knowledge-canvas-title">
+      {/* F-06: the ViewPicker overview button right above already shows this exact label on full-graph. */}
+      <p className={preset.kind === "full-graph" ? "mobile-knowledge-canvas-title visually-hidden" : "mobile-knowledge-canvas-title"}>
         {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
       </p>
       <p className="mobile-knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="mobile-knowledge-canvas-subject">{preset.subject}</p> : null}
       <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
+      <div className="knowledge-canvas-status-row">
+        <p className="knowledge-canvas-node-count">
+          {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
+        </p>
+        {hasActiveFocus ? (
+          <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
+            {t("common:canvas.resetFocus")}
+          </button>
+        ) : null}
+      </div>
 
       {tracks.map((track) => (
         <div key={track.key} data-testid="mobile-knowledge-track">

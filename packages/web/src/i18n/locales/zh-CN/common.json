@@ -128,11 +128,11 @@
     "clearBookSelection": "取消全选",
     "cancelBookSelection": "取消",
     "confirmBookSelection": "确认",
-    "focusContentLegend": "聚焦内容",
+    "focusContentLegend": "聚焦立场来源",
     "focusRelationLegend": "聚焦关系",
-    "focusContentButtonPrefix": "聚焦内容：",
+    "focusContentButtonPrefix": "聚焦立场来源：",
     "focusRelationButtonPrefix": "聚焦关系：",
-    "focusContentDialogTitle": "选择聚焦内容",
+    "focusContentDialogTitle": "选择聚焦立场来源",
     "focusRelationDialogTitle": "选择聚焦关系",
     "focusChoiceDialogHint": "确认后才会更新画布。",
     "cancelFocusSelection": "取消",
@@ -163,7 +163,9 @@
     "relationDetailsSupportExplanation": "“{{from}}”是形成综合结论“{{to}}”的依据之一。",
     "edgeAccessibleName": "{{from}} 到 {{to}}：{{relation}}，点击查看关系说明",
     "supportAccessibleName": "{{from}} 到综合结论 {{to}}：支持综合，点击查看关系说明",
-    "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。"
+    "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。",
+    "nodeCountStat": "显示 {{visible}} / {{total}} 个节点",
+    "resetFocus": "重置筛选"
   },
   "methodChain": {
     "entryLabel": "起点",

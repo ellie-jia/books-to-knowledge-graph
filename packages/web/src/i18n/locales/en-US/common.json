@@ -128,11 +128,11 @@
     "clearBookSelection": "Clear selection",
     "cancelBookSelection": "Cancel",
     "confirmBookSelection": "Confirm",
-    "focusContentLegend": "Focus content",
+    "focusContentLegend": "Focus viewpoint source",
     "focusRelationLegend": "Focus relation",
-    "focusContentButtonPrefix": "Focus content: ",
+    "focusContentButtonPrefix": "Focus viewpoint source: ",
     "focusRelationButtonPrefix": "Focus relations: ",
-    "focusContentDialogTitle": "Choose content to focus",
+    "focusContentDialogTitle": "Choose a viewpoint source to focus",
     "focusRelationDialogTitle": "Choose relations to focus",
     "focusChoiceDialogHint": "The canvas updates only after you confirm.",
     "cancelFocusSelection": "Cancel",
@@ -163,7 +163,9 @@
     "relationDetailsSupportExplanation": "“{{from}}” is one of the knowledge inputs used to form the synthesis “{{to}}.”",
     "edgeAccessibleName": "{{from}} to {{to}}: {{relation}}. Open relation details",
     "supportAccessibleName": "{{from}} to synthesis {{to}}: supports synthesis. Open relation details",
-    "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text."
+    "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text.",
+    "nodeCountStat": "Showing {{visible}} / {{total}} nodes",
+    "resetFocus": "Reset filters"
   },
   "methodChain": {
     "entryLabel": "Starting point",

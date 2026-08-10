@@ -221,8 +221,8 @@ describe("MobileKnowledgeCanvas", () => {
       cardTitles().findIndex((title) => title.includes("识别谈判僵局")),
     );
 
-    await user.click(screen.getByRole("button", { name: /聚焦内容：/ }));
-    const dialog = screen.getByRole("dialog", { name: "选择聚焦内容" });
+    await user.click(screen.getByRole("button", { name: /聚焦立场来源：/ }));
+    const dialog = screen.getByRole("dialog", { name: "选择聚焦立场来源" });
     await user.click(within(dialog).getByRole("radio", { name: "作者观点" }));
     await user.click(within(dialog).getByRole("button", { name: "确认" }));
 

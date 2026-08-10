@@ -93,11 +93,11 @@ describe("CanvasControls", () => {
     const user = userEvent.setup();
     const onChange = renderControlled();
 
-    await user.click(screen.getByRole("button", { name: "聚焦内容：全部" }));
-    let dialog = screen.getByRole("dialog", { name: "选择聚焦内容" });
+    await user.click(screen.getByRole("button", { name: "聚焦立场来源：全部" }));
+    let dialog = screen.getByRole("dialog", { name: "选择聚焦立场来源" });
     await user.click(within(dialog).getByRole("radio", { name: "作者观点" }));
     await user.click(within(dialog).getByRole("button", { name: "确认" }));
-    expect(screen.getByRole("button", { name: "聚焦内容：作者观点" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "聚焦立场来源：作者观点" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "聚焦关系：全部" }));
     dialog = screen.getByRole("dialog", { name: "选择聚焦关系" });

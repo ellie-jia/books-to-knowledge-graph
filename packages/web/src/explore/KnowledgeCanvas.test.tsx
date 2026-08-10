@@ -453,7 +453,7 @@ describe("KnowledgeCanvas — local-bridge", () => {
 describe("KnowledgeCanvas — accessible relation list", () => {
   it("lists every relation as readable text naming both endpoints, the relation type, and the line kind", () => {
     renderCanvas(FULL_GRAPH_PRESET);
-    const list = screen.getByRole("heading", { name: "关系列表" }).closest("section")!;
+    const list = screen.getByRole("heading", { name: "关系列表" }).closest("details")!;
     expect(list).toHaveTextContent("标题-n_a");
     expect(list).toHaveTextContent("标题-n_b");
     expect(list).toHaveTextContent("虚线 · 跨书关系");
@@ -462,7 +462,7 @@ describe("KnowledgeCanvas — accessible relation list", () => {
 
   it("lists support links using the neutral support-line text, not a semantic relation label", () => {
     renderCanvas(COMMON_QUESTION_PRESET);
-    const list = screen.getByRole("heading", { name: "关系列表" }).closest("section")!;
+    const list = screen.getByRole("heading", { name: "关系列表" }).closest("details")!;
     expect(list).toHaveTextContent("中性连线 · 支持综合");
   });
 });
@@ -530,7 +530,7 @@ describe("KnowledgeCanvas — focus controls", () => {
     const user = userEvent.setup();
     renderCanvas(FULL_GRAPH_PRESET);
     expect(screen.getByRole("button", { name: "聚焦书籍：已选 2 本" })).toHaveAttribute("aria-haspopup", "dialog");
-    expect(screen.getByRole("button", { name: "聚焦内容：全部" })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByRole("button", { name: "聚焦立场来源：全部" })).toHaveAttribute("aria-haspopup", "dialog");
     expect(screen.getByRole("button", { name: "聚焦关系：全部" })).toHaveAttribute("aria-haspopup", "dialog");
 
     await user.click(screen.getByRole("button", { name: "聚焦关系：全部" }));

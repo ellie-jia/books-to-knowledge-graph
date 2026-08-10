@@ -913,9 +913,109 @@ main {
    layout math (position, size) always comes from Compiler output, never from CSS. */
 
 .knowledge-canvas-flow {
+  position: relative;
+  width: 100%;
+  /* F-01: scales with viewport instead of a flat 32rem, so a full graph's default fit lands at a
+     readable zoom; clamped so short laptop screens keep a usable floor and huge monitors don't
+     get an absurdly tall box. */
+  height: clamp(28rem, 75vh, 48rem);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--canvas);
+}
+
+.knowledge-canvas-status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+}
+
+.knowledge-canvas-node-count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.knowledge-canvas-reset-focus {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.knowledge-canvas-reset-focus:hover {
+  background: var(--surface-soft);
+}
+
+/* F-08: the book/relation legend floats inside the canvas frame instead of trailing far below it,
+   so the color-to-meaning lookup never requires leaving the graph. Zero new state (Phase 0) — a
+   plain corner overlay, not a collapsible disclosure. */
+.canvas-legend-float {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 10;
+  max-width: 11rem;
+  max-height: calc(100% - 2 * var(--space-2));
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 4px 16px rgb(58 84 64 / 12%);
+}
+
+.canvas-legend-float .canvas-legend-grid {
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+.canvas-legend-float h2 {
+  margin: 0 0 var(--space-1);
+  font-size: 0.7rem;
+}
+
+.canvas-legend-float .canvas-legend-column h3 {
+  margin-bottom: var(--space-1);
+  font-size: 0.6rem;
+}
+
+.canvas-legend-float .canvas-legend-books,
+.canvas-legend-float .canvas-legend-relations {
+  gap: var(--space-1);
+}
+
+.canvas-legend-float .canvas-legend-book,
+.canvas-legend-float .canvas-legend-relation {
+  gap: var(--space-1);
+  font-size: 0.65rem;
+}
+
+.canvas-legend-float .canvas-legend-book-sample {
+  width: 16px;
+  height: 9px;
+}
+
+.canvas-legend-float .canvas-legend-line-sample {
+  width: 22px;
+  height: 7px;
+}
+
+.canvas-legend-float .canvas-legend-label-sample {
+  min-width: 40px;
+  height: 13px;
+  padding: 0 5px;
+  font-size: 0.58rem;
+}
+
+.canvas-legend-float .canvas-legend-disclaimer {
+  margin-top: var(--space-1);
+  font-size: 0.58rem;
 }
 
 /* React Flow keeps edges and nodes in separate sibling layers. Their child z-index values cannot
@@ -1023,6 +1123,56 @@ main {
   line-height: 1.7;
 }
 
+/* F-02: collapsed by default — <details> keeps the full list in the DOM for screen readers and
+   Ctrl+F, it just stops competing for visual weight with the canvas above it. Overriding
+   `display` on <summary> drops the browser's own disclosure triangle, so this replaces it with an
+   explicit chevron rather than leaving the row looking like a plain, unclickable heading. */
+.canvas-relation-list summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-2);
+  margin: 0 calc(var(--space-2) * -1);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  list-style: none;
+}
+
+.canvas-relation-list summary::-webkit-details-marker {
+  display: none;
+}
+
+.canvas-relation-list summary::before {
+  content: "▸";
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.canvas-relation-list[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.canvas-relation-list summary:hover {
+  background: var(--surface-soft);
+}
+
+.canvas-relation-list summary h2 {
+  display: inline;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.canvas-relation-list ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .canvas-relation-list li > p,
 .mobile-knowledge-relations li > p {
   margin: 0;
@@ -1038,6 +1188,7 @@ main {
 }
 
 .canvas-node {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -1048,6 +1199,25 @@ main {
   text-align: left;
   cursor: pointer;
   transition: opacity 0.2s ease;
+}
+
+/* F-07: a passive CSS ellipsis was the only truncation cue. This fade sits over the card's own
+   background color, so it is only visible where it overlaps the tail of clamped text — cards
+   whose content already fits show no band at all. */
+.canvas-node::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 1.1rem;
+  background: linear-gradient(to bottom, transparent, var(--surface));
+  border-radius: 0 0 calc(var(--radius-control) - 2px) calc(var(--radius-control) - 2px);
+  pointer-events: none;
+}
+
+.canvas-node--ai-synthesis::after {
+  background: linear-gradient(to bottom, transparent, var(--synthesis-surface));
 }
 
 .canvas-node--dimmed {
@@ -1208,8 +1378,11 @@ main {
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .canvas-focus-chevron {
