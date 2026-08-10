@@ -13,6 +13,7 @@ sourceInputs:
 skillOutputPath: .agents/skills/negotiation-strategy/
 purpose: synthesis
 depth: study
+curationProfile: deep
 defaultCanvasPresetKey: full-graph
 releasePolicy:
   minNodeCount: 12

@@ -49,8 +49,9 @@ function baseInput(candidateBooks: readonly CandidateBookSummary[]): GenerationR
       skillOutputPath: ".agents/skills/curation-test",
       purpose: "synthesis",
       depth: "study",
+      curationProfile: "standard",
     },
-    chapterTransferManifest: null,
+    chapterTransferManifest: null, curationTransferManifest: null,
     skillConflict: null,
     skillConflictChoice: null,
   };

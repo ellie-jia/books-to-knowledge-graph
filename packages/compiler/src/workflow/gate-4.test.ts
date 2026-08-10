@@ -1635,7 +1635,7 @@ describe("combined added+removed+modified+Skill-conflict E2E", () => {
             executionMode: "local",
             provider: null,
             remoteContentConsent: null,
-            chapterTransferEstimate: null,
+            chapterTransferEstimate: null, curationTransferEstimate: null,
             requestHash: `sha256:${"0".repeat(64)}`,
           },
         }),
@@ -1951,7 +1951,7 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
         executionMode: "local",
         provider: null,
         remoteContentConsent: null,
-        chapterTransferEstimate: null,
+        chapterTransferEstimate: null, curationTransferEstimate: null,
         requestHash: request.requestHash,
       };
       const afterConfirmation = await resolveGenerationConfirmation({
@@ -2037,7 +2037,7 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
           executionMode: "local",
           provider: null,
           remoteContentConsent: null,
-          chapterTransferEstimate: null,
+          chapterTransferEstimate: null, curationTransferEstimate: null,
           requestHash: request.requestHash,
         },
       });

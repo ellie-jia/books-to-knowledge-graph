@@ -66,8 +66,10 @@ function requestInput(chapterTransferManifest: typeof MANIFEST | null = null): G
       skillOutputPath: ".agents/skills/negotiation-strategy",
       purpose: "synthesis",
       depth: "study",
+      curationProfile: "standard",
     },
     chapterTransferManifest,
+    curationTransferManifest: null,
     skillConflict: null,
     skillConflictChoice: null,
   };
@@ -81,7 +83,7 @@ async function setUpRun(workspaceRoot: string, chapterTransferManifest: typeof M
   const requestPath = `${runDirectoryRelativePath(runId)}/generation-request.json`;
   await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
   await createRun(workspaceRoot, {
-    schemaVersion: 3,
+    schemaVersion: 4,
     runId,
     operation: "build",
     revision: 0,
@@ -132,7 +134,7 @@ describe("verifyConfirmation", () => {
     const requestPath = `${runDirectoryRelativePath(runId)}/generation-request.json`;
     await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
     await createRun(workspaceRoot, {
-      schemaVersion: 3,
+      schemaVersion: 4,
       runId,
       operation: "build",
       revision: 0,
@@ -206,7 +208,7 @@ describe("showConfirmation", () => {
     });
     expect(shown.executionMode).toBe("remote");
     if (shown.executionMode === "remote") {
-      expect(shown.chapterTransferEstimate.provider).toBe("anthropic");
+      expect(shown.chapterTransferEstimate?.provider).toBe("anthropic");
     }
   });
 

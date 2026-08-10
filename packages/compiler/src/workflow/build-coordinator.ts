@@ -3,6 +3,8 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   bookManifestSchema,
+  collectionCurationSchema,
+  curationProfileSchema,
   WORKFLOW_RUN_SCHEMA_VERSION,
   type BookKeyAssignment,
   type BookKeyAssignmentEntry,
@@ -26,7 +28,12 @@ import {
   parseAndVerifyGenerationRequest,
   summarizeCandidateBooks,
 } from "./generation-request.js";
+import { computeCurationTransferManifest } from "./curation-transfer.js";
 import { persistCurationHandoff } from "./curation-handoff.js";
+import { bootstrapFreshCuration } from "./bootstrap-curation.js";
+import { buildCurationDescriptor } from "../agent-curation/descriptor.js";
+import { computeBookPackageContentFingerprint } from "../curation/book-package-content.js";
+import { readBookPackageFiles } from "../curation/load-curation.js";
 import { runBuildToUpdateHandoff } from "./handoff.js";
 import { locateCollection } from "./locate-collection.js";
 import { resolveBookPackageForAssignment } from "./parser-worker.js";
@@ -142,6 +149,8 @@ export type PrepareBuildOptions = {
   readonly inputExpressions: readonly string[];
   /** Doubles as the Collection's route slug — must already be a valid kebab-case semantic key. */
   readonly proposedSkillName: string;
+  /** Semantic curation profile persisted with the run before any Agent stage begins. */
+  readonly profile?: "quick" | "standard" | "deep";
   readonly candidateSeedRoot?: string;
   readonly clock?: () => string;
 };
@@ -187,6 +196,9 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
 
   const requestPath = `.work/collections/${runId}/book-key-request.json`;
   await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingBookKeys, proposals: seedProposals });
+  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${runId}/curation-profile.json`), {
+    profile: options.profile ?? "standard",
+  });
 
   const createdAt = nowIso(options.clock);
   const run: WorkflowRun = {
@@ -249,6 +261,8 @@ async function advanceToAwaitingConfirmation(params: {
   const chapterAnalysis = await prepareChapterAnalysis(workspaceRoot, run.runId, analysisBooks);
   const sortedBookKeys = [...new Set(bookKeys)].sort();
   const skillName = run.targetRouteKey.split("--")[0]!;
+  const profileRaw = await readFile(join(resolve(workspaceRoot), `.work/collections/${run.runId}/curation-profile.json`), "utf8");
+  const curationProfile = curationProfileSchema.parse((JSON.parse(profileRaw) as { readonly profile?: unknown }).profile);
 
   const request = buildGenerationRequest({
     candidateBooks: [...candidateBooks],
@@ -259,9 +273,16 @@ async function advanceToAwaitingConfirmation(params: {
       collectionName: skillName,
       skillName,
       skillOutputPath: `${DEFAULT_SKILL_ROOT}/${skillName}`,
+      curationProfile,
       ...DEFAULT_GENERATION_CONFIG,
     },
     chapterTransferManifest: chapterAnalysis.manifest,
+    curationTransferManifest: computeCurationTransferManifest({
+      profile: curationProfile,
+      affectedBookKeys: sortedBookKeys,
+      affectedChapterCount: chapterAnalysis.manifest.totals.chapterCount,
+      requiredStages: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],
+    }),
     skillConflict: params.skillConflict,
     skillConflictChoice: params.skillConflictChoice,
   });
@@ -626,6 +647,44 @@ export async function resolveBuildGenerationConfirmation(options: {
     });
     return { outcome: "blocked", run: blocked.run };
   }
+  const profile = generationRequest.confirmationDefaults.curationProfile;
+  const freshCollection = collectionCurationSchema.parse({
+    id: run.targetCollectionId,
+    name: generationDecision.collectionName,
+    description: generationDecision.collectionName,
+    skill_name: generationDecision.skillName,
+    slug: run.targetRouteKey.split("--")[0]!,
+    contentLocale: "zh-CN",
+    bookKeys: [...affectedBookKeys].sort(),
+    sourceInputs: [...run.inputSnapshot.sourceInputs],
+    skillOutputPath: generationDecision.skillOutputPath,
+    purpose: generationDecision.purpose,
+    depth: generationDecision.depth,
+    curationProfile: profile,
+    defaultCanvasPresetKey: "full-graph",
+    releasePolicy: { minNodeCount: affectedBookKeys.length, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 1 },
+  });
+  const descriptor = buildCurationDescriptor({ workspaceRoot, collection: freshCollection, routeKey: run.targetRouteKey });
+  const inventoryBooks = await Promise.all(affectedBookKeys.map(async (bookKey) => {
+    const loaded = await readBookPackageFiles(join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey));
+    return {
+      schemaVersion: 1 as const,
+      bookKey,
+      bookPackageHash: computeBookPackageContentFingerprint(loaded.rawBytes),
+      anchors: loaded.anchors.anchors
+        .map((anchor) => ({ anchorId: anchor.anchorId, chapterKey: anchor.chapterKey, paragraphOrder: anchor.paragraphOrder, textHash: anchor.textHash, previousHash: anchor.previousHash, nextHash: anchor.nextHash }))
+        .sort((left, right) => left.anchorId < right.anchorId ? -1 : left.anchorId > right.anchorId ? 1 : 0),
+    };
+  }));
+  await bootstrapFreshCuration({
+    workspaceRoot,
+    runId,
+    candidateCurationRoot: join(resolve(workspaceRoot), `.work/collections/${runId}/curation`),
+    routeKey: run.targetRouteKey,
+    collection: freshCollection,
+    descriptor,
+    books: inventoryBooks,
+  });
   const affectedChapters = generationRequest.chapterTransferManifest.books.map((book) => ({
     bookKey: book.bookKey,
     chapterKeys: book.chapters.map((chapter) => chapter.chapterKey).sort(),
@@ -634,6 +693,9 @@ export async function resolveBuildGenerationConfirmation(options: {
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     curationScope: "source_changes",
     authoritySnapshotHash: null,
+    curationProfile: profile,
+    curationDescriptorFingerprint: descriptor.fingerprint,
+    requiredStages: affectedChapters.length > 0 ? ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"] : ["book-maps", "connections", "presentations", "guides", "quality-review"],
     operation: "build",
     routeKey: run.targetRouteKey,
     candidateBookPackages: affectedBookKeys.map((bookKey) => ({

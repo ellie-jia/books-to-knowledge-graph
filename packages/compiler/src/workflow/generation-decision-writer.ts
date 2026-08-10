@@ -148,6 +148,9 @@ async function verifyShownBoundToRun(
   if (hashCanonical(shown.chapterTransferManifest) !== hashCanonical(request.chapterTransferManifest)) {
     throw new GenerationDecisionWriterError("shown.chapterTransferManifest 与已验证的 generation request 不一致");
   }
+  if (hashCanonical(shown.curationTransferManifest) !== hashCanonical(request.curationTransferManifest)) {
+    throw new GenerationDecisionWriterError("shown.curationTransferManifest 与已验证的 generation request 不一致");
+  }
   return request;
 }
 
@@ -172,6 +175,7 @@ export async function writeLocalDecision(options: {
     provider: null,
     remoteContentConsent: null,
     chapterTransferEstimate: null,
+    curationTransferEstimate: null,
     requestHash: options.shown.requestHash,
   });
   assertGenerationDecisionMatchesRequest(request, decision);
@@ -200,6 +204,7 @@ export async function writeRemoteDecision(options: {
     provider: options.shown.provider,
     remoteContentConsent: true,
     chapterTransferEstimate: options.shown.chapterTransferEstimate,
+    curationTransferEstimate: options.shown.curationTransferEstimate,
     requestHash: options.shown.requestHash,
   });
   assertGenerationDecisionMatchesRequest(request, decision);

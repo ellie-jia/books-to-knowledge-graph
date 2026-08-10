@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,9 @@ import {
   type BookKeyAssignmentEntry,
   type RemovalDecisionSet,
 } from "@bkg/schema";
+import { collectionCurationSchema } from "@bkg/schema";
+import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
+import { canonicalJsonFile } from "../canonical-json.js";
 import { stringify as stringifyYaml } from "yaml";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { readRun } from "./run-store.js";
@@ -85,6 +88,7 @@ afterEach(async () => {
 async function freshWorkspace(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "bkg-update-coordinator-"));
   tempRoots.push(dir);
+  await cp(join(REPO_ROOT, ".agents/skills/curate-book-collection"), join(dir, ".agents/skills/curate-book-collection"), { recursive: true });
   return dir;
 }
 
@@ -302,10 +306,7 @@ async function setupPublishedCollection(
       files: manifestFiles,
     }),
   );
-  await writeText(
-    workspaceRoot,
-    `curation/collections/${options.routeKey}/collection.yaml`,
-    stringifyYaml({
+  const collection = collectionCurationSchema.parse({
       id: options.collectionId,
       name: "Test Collection",
       description: "测试用 Collection。",
@@ -317,9 +318,15 @@ async function setupPublishedCollection(
       skillOutputPath: `.agents/skills/${options.skillName}/`,
       purpose: "synthesis",
       depth: "study",
+      curationProfile: "standard",
       defaultCanvasPresetKey: "full-graph",
       releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
-    }),
+  });
+  await writeText(workspaceRoot, `curation/collections/${options.routeKey}/collection.yaml`, stringifyYaml(collection));
+  await writeText(
+    workspaceRoot,
+    `curation/collections/${options.routeKey}/curation.lock.json`,
+    canonicalJsonFile(buildCurationLock(buildCurationDescriptor({ workspaceRoot, collection, routeKey: options.routeKey }), [])),
   );
   return { shaByBookKey };
 }
@@ -663,7 +670,7 @@ describe("state-entry validation: each stage only accepts a run at its Schema-al
           executionMode: "local",
           provider: null,
           remoteContentConsent: null,
-          chapterTransferEstimate: null,
+          chapterTransferEstimate: null, curationTransferEstimate: null,
           requestHash: `sha256:${"0".repeat(64)}`,
         },
       }),
@@ -918,7 +925,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
         executionMode: "local",
         provider: null,
         remoteContentConsent: null,
-        chapterTransferEstimate: null,
+        chapterTransferEstimate: null, curationTransferEstimate: null,
         requestHash: request.requestHash,
       },
     });
@@ -953,7 +960,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
           executionMode: "local",
           provider: null,
           remoteContentConsent: null,
-          chapterTransferEstimate: null,
+          chapterTransferEstimate: null, curationTransferEstimate: null,
           requestHash: `sha256:${"0".repeat(64)}`,
         },
       }),
@@ -1050,7 +1057,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
         executionMode: "local",
         provider: null,
         remoteContentConsent: null,
-        chapterTransferEstimate: null,
+        chapterTransferEstimate: null, curationTransferEstimate: null,
         requestHash: request.requestHash,
       },
     });

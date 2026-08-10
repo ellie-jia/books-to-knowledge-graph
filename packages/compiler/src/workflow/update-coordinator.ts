@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema } from "@bkg/schema";
+import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, type CurationProfile } from "@bkg/schema";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type {
   BookKeyAssignment,
   BookKeyAssignmentEntry,
@@ -13,6 +14,8 @@ import type {
   SkillConflictRequest,
   WorkflowInputSnapshot,
   WorkflowRun,
+  RecurationDecision,
+  AgentStage,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { COMPILED_BOOKS_DIR } from "../paths.js";
@@ -35,6 +38,7 @@ import {
   parseAndVerifyGenerationRequest,
   summarizeCandidateBooks,
 } from "./generation-request.js";
+import { computeCurationTransferManifest } from "./curation-transfer.js";
 import { locateCollection, readAuthoritativeSourceManifest, type LocatedCollection } from "./locate-collection.js";
 import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
@@ -42,6 +46,7 @@ import { materializeChapterChunkRequests, prepareChapterAnalysis, type ChapterAn
 import { ChapterInputOversizeError } from "../chapter-analysis/types.js";
 import { requiredSelfChecks } from "../chapter-analysis/self-check-registry.js";
 import { buildChapterChunkPlan } from "../chapter-analysis/chunk-plan.js";
+import { buildCurationDescriptor, buildCurationLock, parseCurationLock } from "../agent-curation/descriptor.js";
 import { planChapterReuse } from "../chapter-analysis/reuse.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
@@ -87,6 +92,30 @@ function isChapterInputOversize(error: unknown): error is ChapterInputOversizeEr
 async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
   await mkdir(dirname(absolutePath), { recursive: true });
   await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
+}
+
+async function readRunCurationProfile(workspaceRoot: string, runId: string): Promise<CurationProfile> {
+  const raw = JSON.parse(await readFile(join(resolve(workspaceRoot), `.work/collections/${runId}/curation-profile.json`), "utf8")) as { readonly profile?: unknown };
+  return curationProfileSchema.parse(raw.profile);
+}
+
+async function applyConfirmedCurationProfile(
+  workspaceRoot: string,
+  candidateCurationRoot: string,
+  routeKey: string,
+  profile: CurationProfile,
+): Promise<ReturnType<typeof parseCurationLock>> {
+  const root = resolve(workspaceRoot);
+  const collectionPath = join(root, candidateCurationRoot, "collections", routeKey, "collection.yaml");
+  const lockPath = join(root, candidateCurationRoot, "collections", routeKey, "curation.lock.json");
+  const currentCollection = collectionCurationSchema.parse(parseYaml(await readFile(collectionPath, "utf8")));
+  const currentLock = parseCurationLock(await readFile(lockPath, "utf8"));
+  const collection = collectionCurationSchema.parse({ ...currentCollection, curationProfile: profile });
+  const descriptor = buildCurationDescriptor({ workspaceRoot: root, collection, routeKey });
+  const lock = buildCurationLock(descriptor, currentLock.promotionCommitments);
+  await writeFile(collectionPath, stringifyYaml(collection), "utf8");
+  await writeFile(lockPath, `${JSON.stringify(lock)}\n`, "utf8");
+  return lock;
 }
 
 function sha256OfFile(absolutePath: string): Promise<string> {
@@ -481,6 +510,7 @@ export async function computeConditionalOutcome(params: {
       skillOutputPath: target.relativePath,
       purpose: params.located.collection.purpose,
       depth: params.located.collection.depth,
+      curationProfile: await readRunCurationProfile(workspaceRoot, runId),
     },
     chapterTransferManifest: chapterAnalysis?.manifest ?? null,
   });
@@ -519,6 +549,7 @@ async function writeGenerationRequest(params: {
   readonly skillConflictChoice: SkillConflictChoice | null;
   readonly confirmationDefaults: Parameters<typeof buildGenerationRequest>[0]["confirmationDefaults"];
   readonly chapterTransferManifest: ChapterTransferManifest | null;
+  readonly requiredStages?: readonly AgentStage[];
 }): Promise<{ readonly requestPath: string; readonly requestHash: string }> {
   const bookKeys = params.inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null);
   const candidatePackageDirs = await Promise.all(
@@ -531,6 +562,15 @@ async function writeGenerationRequest(params: {
     inputSnapshot: params.inputSnapshot,
     confirmationDefaults: params.confirmationDefaults,
     chapterTransferManifest: params.chapterTransferManifest,
+    curationTransferManifest: computeCurationTransferManifest({
+      profile: params.confirmationDefaults.curationProfile,
+      affectedBookKeys: params.confirmationDefaults.bookKeys,
+      affectedChapterCount: params.chapterTransferManifest?.totals.chapterCount ?? 0,
+      requiredStages: params.requiredStages ?? [
+        ...(params.chapterTransferManifest === null ? [] : ["chapter-digests" as const]),
+        "book-maps", "connections", "presentations", "guides", "quality-review",
+      ],
+    }),
     skillConflict: params.skillConflict,
     skillConflictChoice: params.skillConflictChoice,
   });
@@ -543,8 +583,96 @@ export type UpdateCoordinatorResult =
   | { readonly outcome: "awaiting_removal_confirmation"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_book_keys"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_recuration_confirmation"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_skill_conflict_choice"; readonly run: WorkflowRun }
+  | { readonly outcome: "cancelled"; readonly run: WorkflowRun }
   | { readonly outcome: "blocked"; readonly run: WorkflowRun };
+
+export type ResolveRecurationConfirmationOptions = {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly recurationDecision: RecurationDecision;
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  readonly clock?: () => string;
+};
+
+/**
+ * Recuration acceptance is deliberately a two-step boundary: this function records the user's
+ * decision and creates a fresh generation request, but it does not seed candidate curation. The
+ * trusted authority copy is created only by resolveGenerationConfirmation after that request is
+ * confirmed, so an accepted recuration can never mutate a candidate on its own.
+ */
+export async function resolveRecurationConfirmation(
+  options: ResolveRecurationConfirmationOptions,
+): Promise<UpdateCoordinatorResult> {
+  const { workspaceRoot, runId, recurationDecision } = options;
+  const { run, hash } = await readRun(workspaceRoot, runId);
+  if (run.status !== "awaiting_recuration_confirmation") {
+    throw new UpdateCoordinatorError(`run 必须处于 awaiting_recuration_confirmation 状态，当前是 ${run.status}`);
+  }
+  if (recurationDecision.requestHash !== run.recurationRequestHash) {
+    throw new UpdateCoordinatorError("recurationDecision.requestHash 与 run 绑定的 recurationRequestHash 不一致");
+  }
+  const decisionPath = join(resolve(workspaceRoot), `.work/collections/${runId}/decisions/recuration-decision.json`);
+  await writeJsonFile(decisionPath, recurationDecision);
+  if (recurationDecision.decision === "decline") {
+    const cancelled = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(run),
+      status: "cancelled",
+      nextAction: null,
+      requestPath: null,
+      revision: run.revision + 1,
+      previousHash: hash,
+      updatedAt: nowIso(options.clock),
+      cancelledReason: recurationDecision.reason ?? "用户拒绝 semantic recuration",
+    });
+    return { outcome: "cancelled", run: cancelled.run };
+  }
+
+  const located = await locateCollection(workspaceRoot, run.targetRouteKey);
+  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  if (changeSet.added.length > 0 || changeSet.modified.length > 0 || changeSet.removed.length > 0 || changeSet.renamed.length > 0 || changeSet.rebuildRequired.length > 0) {
+    throw new UpdateCoordinatorError("recuration 确认前来源已变化；必须重新走 source_changes 更新确认");
+  }
+  const bookKeys = [...located.collection.bookKeys].sort();
+  const candidateBooks = await summarizeCandidateBooks(bookKeys.map((bookKey) => join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey)));
+  const request = buildGenerationRequest({
+    candidateBooks: [...candidateBooks],
+    anchorResolverFingerprint: await options.getAnchorResolverFingerprint(workspaceRoot),
+    inputSnapshot: run.inputSnapshot,
+    confirmationDefaults: {
+      bookKeys,
+      collectionName: located.collection.name,
+      skillName: located.collection.skill_name,
+      skillOutputPath: located.collection.skillOutputPath,
+      purpose: located.collection.purpose,
+      depth: located.collection.depth,
+      curationProfile: await readRunCurationProfile(workspaceRoot, runId),
+    },
+    chapterTransferManifest: null,
+    curationTransferManifest: computeCurationTransferManifest({
+      profile: await readRunCurationProfile(workspaceRoot, runId),
+      affectedBookKeys: bookKeys,
+      affectedChapterCount: 0,
+      requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"],
+    }),
+    skillConflict: null,
+    skillConflictChoice: null,
+  });
+  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${runId}/generation-request.json`), request);
+  const advanced = await casAdvanceRun(workspaceRoot, {
+    ...baseFields(run),
+    status: "awaiting_confirmation",
+    nextAction: "confirm_generation",
+    requestPath: `.work/collections/${runId}/generation-request.json`,
+    generationRequestHash: request.requestHash,
+    revision: run.revision + 1,
+    previousHash: hash,
+    updatedAt: nowIso(options.clock),
+    curationScope: "semantic_recuration",
+  });
+  return { outcome: "awaiting_confirmation", run: advanced.run };
+}
 
 // --- Step 1: prepare -----------------------------------------------------------------------------
 
@@ -554,6 +682,9 @@ export type PrepareUpdateOptions = {
   /** Omitted (or empty) to reuse the Collection's last authoritative `sourceInputs` (product-spec §8.1 "更新 Collection"). */
   readonly inputExpressions?: readonly string[];
   readonly rebuildBookKeys?: readonly string[];
+  /** Optional semantic profile transition; authority profile is reused when omitted. */
+  readonly profile?: "quick" | "standard" | "deep";
+  readonly recurate?: boolean;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly clock?: () => string;
 };
@@ -580,6 +711,9 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   const initialInputSnapshot = buildInputSnapshot(snapshot.sourceInputs, eligibleFiles, changeSet);
 
   const runId = generateRunId();
+  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${runId}/curation-profile.json`), {
+    profile: options.profile ?? located.collection.curationProfile,
+  });
   await persistRebuildBookKeys(workspaceRoot, runId, rebuildBookKeys);
   const createdAt = nowIso(options.clock);
   const candidateRoot = `.work/collections/${runId}/compiled`;
@@ -602,6 +736,53 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     skillConflictChoice: null,
     generationDecision: null,
   } as const;
+
+  const targetProfile = options.profile ?? located.collection.curationProfile;
+  const hasSourceChanges = changeSet.added.length > 0 || changeSet.modified.length > 0 || changeSet.removed.length > 0 || changeSet.renamed.length > 0 || changeSet.rebuildRequired.length > 0;
+  if (!hasSourceChanges && (options.recurate === true || targetProfile !== located.collection.curationProfile)) {
+    const authorityLockPath = join(resolve(workspaceRoot), "curation/collections", located.routeKey, "curation.lock.json");
+    let previousDescriptorFingerprint: string | null = null;
+    try {
+      const authorityLock = curationLockSchema.parse(JSON.parse(await readFile(authorityLockPath, "utf8")));
+      previousDescriptorFingerprint = authorityLock.descriptor.fingerprint;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const targetCollection = { ...located.collection, curationProfile: targetProfile };
+    const targetDescriptor = buildCurationDescriptor({ workspaceRoot, collection: targetCollection, routeKey: located.routeKey });
+    const recurationRequest = {
+      schemaVersion: 1,
+      kind: "recuration-required" as const,
+      causes: [
+        ...(targetProfile !== located.collection.curationProfile ? ["profile_changed" as const] : []),
+        ...(options.recurate === true ? ["explicit_recuration" as const] : []),
+      ].sort(),
+      affectedBookKeys: [...located.collection.bookKeys].sort(),
+      affectedChapters: [],
+      affectedViewKeys: [],
+      targetDescriptorFingerprint: targetDescriptor.fingerprint,
+      previousDescriptorFingerprint,
+      profileTransition: { from: located.collection.curationProfile, to: targetProfile },
+    };
+    const recurationRequestHash = hashCanonical(recurationRequest);
+    const requestPath = `.work/collections/${runId}/recuration-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), requestPath), { ...recurationRequest, recurationRequestHash });
+    const created = await createRun(workspaceRoot, {
+      ...identity,
+      curationScope: "semantic_recuration",
+      inputSnapshot: initialInputSnapshot,
+      status: "awaiting_recuration_confirmation",
+      nextAction: "confirm_recuration",
+      requestPath,
+      reason: { kind: "recuration-required", causes: recurationRequest.causes, affectedBookKeys: recurationRequest.affectedBookKeys, affectedChapters: [], affectedViewKeys: [] },
+      targetDescriptorFingerprint: targetDescriptor.fingerprint,
+      previousDescriptorFingerprint,
+      profileTransition: recurationRequest.profileTransition,
+      recurationRequestHash,
+      recurationDecision: null,
+    });
+    return { outcome: "awaiting_recuration_confirmation", run: created.run };
+  }
 
   if (changeSet.removed.length > 0) {
     const pendingRemovals = [...changeSet.removed]
@@ -955,6 +1136,7 @@ export async function resolveUpdateSkillConflictChoice(
       skillOutputPath: effectiveSkillPath.relativePath,
       purpose: located.collection.purpose,
       depth: located.collection.depth,
+      curationProfile: await readRunCurationProfile(workspaceRoot, runId),
     },
     chapterTransferManifest: chapterAnalysis?.manifest ?? null,
   });
@@ -1014,9 +1196,62 @@ export async function resolveGenerationConfirmation(
     generationDecision.skillOutputPath,
     located.collection.id,
     run.skillConflictChoice,
+    { allowImplicitSameOwner: run.curationScope === "semantic_recuration" },
   );
   const addedBookKeys = run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [];
   const affectedBookKeys = computeAffectedBookKeys(changeSet, addedBookKeys);
+
+  if (run.curationScope === "semantic_recuration") {
+    const curationRoot = `.work/collections/${runId}/curation`;
+    await seedCandidateCurationForUpdate(
+      workspaceRoot,
+      located.routeKey,
+      join(resolve(workspaceRoot), curationRoot),
+      located.collection.bookKeys,
+    );
+    const candidateLock = await applyConfirmedCurationProfile(
+      workspaceRoot,
+      curationRoot,
+      located.routeKey,
+      generationRequest.confirmationDefaults.curationProfile,
+    );
+    const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
+    const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
+      curationScope: "semantic_recuration",
+      authoritySnapshotHash: null,
+      curationProfile: candidateLock.descriptor.profile,
+      curationDescriptorFingerprint: candidateLock.descriptor.fingerprint,
+      requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"],
+      operation: "update",
+      routeKey: located.routeKey,
+      candidateBookPackages: located.collection.bookKeys.map((bookKey) => ({ bookKey, candidatePackageDir: `${run.candidateRoot}/books/${bookKey}` })),
+      changedSources: { modified: [], renamed: [], added: [], removed: [], rebuildRequired: [] },
+      affectedBookKeys: [...located.collection.bookKeys].sort(),
+      affectedChapters: [],
+      chapterAnalysisRoot: null,
+      previousAuthorityInventoryHash: hashCanonical(authorityManifest),
+      gateProfile: "normal",
+      candidateCurationRoot: curationRoot,
+      requiredSelfChecks: requiredSelfChecks("source_changes", { includeChapterAnalysis: false }),
+    });
+    const advanced = await casAdvanceRun(workspaceRoot, {
+      ...baseFields(run),
+      status: "awaiting_curation",
+      nextAction: "edit_curation",
+      requestPath,
+      revision: run.revision + 1,
+      previousHash: hash,
+      updatedAt: nowIso(options.clock),
+      generationDecision,
+      affectedBookKeys: [...located.collection.bookKeys].sort(),
+      affectedChapters: [],
+      chapterAnalysisRoot: null,
+      curationRoot,
+      curationRequestHash: request.requestHash,
+      curationBaselineHash,
+    });
+    return { outcome: "awaiting_curation", run: advanced.run };
+  }
 
   if (affectedBookKeys.length === 0) {
     const advanced = await casAdvanceRun(workspaceRoot, {
@@ -1098,11 +1333,20 @@ export async function resolveGenerationConfirmation(
     join(resolve(workspaceRoot), curationRoot),
     located.collection.bookKeys,
   );
+  const candidateLock = await applyConfirmedCurationProfile(
+    workspaceRoot,
+    curationRoot,
+    located.routeKey,
+    generationRequest.confirmationDefaults.curationProfile,
+  );
   await pruneRemovedChapterDigests(join(resolve(workspaceRoot), curationRoot), chapterSelection.removedByBook);
   const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     curationScope: "source_changes",
     authoritySnapshotHash: null,
+    curationProfile: candidateLock.descriptor.profile,
+    curationDescriptorFingerprint: candidateLock.descriptor.fingerprint,
+    requiredStages: chapterAnalysis ? ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"] : ["book-maps", "connections", "presentations", "guides", "quality-review"],
     operation: "update",
     routeKey: located.routeKey,
     candidateBookPackages: affectedBookKeys.map((bookKey) => ({

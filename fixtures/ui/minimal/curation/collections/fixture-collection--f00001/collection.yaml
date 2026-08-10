@@ -12,6 +12,7 @@ sourceInputs:
 skillOutputPath: .agents/skills/fixture-collection/
 purpose: synthesis
 depth: study
+curationProfile: standard
 defaultCanvasPresetKey: full-graph
 releasePolicy:
   minNodeCount: 2

@@ -37,6 +37,7 @@ async function writeCollectionYaml(
     skillOutputPath: `.agents/skills/${routeKey.split("--")[0]}/`,
     purpose: "synthesis",
     depth: "study",
+    curationProfile: "standard",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: "{ minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
     ...overrides,

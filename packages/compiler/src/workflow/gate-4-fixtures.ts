@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  collectionCurationSchema,
   generationRequestSchema,
   parserConfigHash,
   parserDescriptorFingerprint,
@@ -31,6 +32,8 @@ import { prepareBookLock } from "./prepare-anchor-locks.js";
 import { readRun } from "./run-store.js";
 import { resolveGenerationConfirmation, resolveUpdateSkillConflictChoice } from "./update-coordinator.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "./workflow-publication.js";
+import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
+import { canonicalJsonFile } from "../canonical-json.js";
 
 export { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "./workflow-publication.js";
 
@@ -344,6 +347,11 @@ export type BootstrapOptions = {
  */
 export async function bootstrapPublishedCollection(options: BootstrapOptions): Promise<BootstrappedCollection> {
   const { workspaceRoot, collectionId, skillName, bookLabels } = options;
+  await cp(
+    join(REPO_ROOT, ".agents/skills/curate-book-collection"),
+    join(resolve(workspaceRoot), ".agents/skills/curate-book-collection"),
+    { recursive: true },
+  );
   const routeKey = `${skillName}--${collectionId.slice(0, 6)}`;
 
   const books: BookSpec[] = bookLabels.map((label) => ({
@@ -374,7 +382,7 @@ export async function bootstrapPublishedCollection(options: BootstrapOptions): P
     });
   }
 
-  await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "collection.yaml"), {
+  const collection = collectionCurationSchema.parse({
     id: collectionId,
     name: `占位 Collection（${bookLabels.length} 本书）`,
     description: "Gate 4 测试用占位 Collection。",
@@ -386,9 +394,16 @@ export async function bootstrapPublishedCollection(options: BootstrapOptions): P
     skillOutputPath: `.agents/skills/${skillName}/`,
     purpose: "synthesis",
     depth: "study",
+    curationProfile: "standard",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   });
+  await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "collection.yaml"), collection);
+  await writeFile(
+    join(resolve(workspaceRoot), "curation/collections", routeKey, "curation.lock.json"),
+    canonicalJsonFile(buildCurationLock(buildCurationDescriptor({ workspaceRoot, collection, routeKey }), [])),
+    "utf8",
+  );
   await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "connections.yaml"), connectionsYaml(books));
   await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "views/overview.yaml"), {
     type: "overview",
@@ -584,7 +599,7 @@ export async function resolveUpdateRunToReadyToPublish(
     executionMode: "local",
     provider: null,
     remoteContentConsent: null,
-    chapterTransferEstimate: null,
+    chapterTransferEstimate: null, curationTransferEstimate: null,
     requestHash: request.requestHash,
   };
 
@@ -690,7 +705,7 @@ export async function driveUpdateRenameToPublish(
     executionMode: "local",
     provider: null,
     remoteContentConsent: null,
-    chapterTransferEstimate: null,
+    chapterTransferEstimate: null, curationTransferEstimate: null,
     requestHash: request.requestHash,
   };
 

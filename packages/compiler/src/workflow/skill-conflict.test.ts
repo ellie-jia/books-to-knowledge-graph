@@ -192,6 +192,29 @@ describe("assertConfirmedSkillDestinationAuthorized", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("allows only an explicitly scoped recuration to reuse its current Collection destination without a conflict choice", async () => {
+    const root = await freshWorkspace();
+    await expect(
+      assertConfirmedSkillDestinationAuthorized(
+        root,
+        "curation-test",
+        ".agents/skills/curation-test",
+        COLLECTION_ID,
+        null,
+        { allowImplicitSameOwner: true },
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertConfirmedSkillDestinationAuthorized(
+        root,
+        "curation-test",
+        ".agents/skills/curation-test",
+        COLLECTION_ID,
+        null,
+      ),
+    ).rejects.toThrow(/冲突选择/);
+  });
+
   it("rejects a Rename decision whose final approved-root path is an existing legacy directory", async () => {
     const root = await freshWorkspace();
     await mkdir(join(root, ".github/skills/renamed-skill"), { recursive: true });
@@ -222,6 +245,7 @@ async function writeSecondCollection(root: string): Promise<void> {
     "skillOutputPath: .agents/skills/second-collection/",
     "purpose: synthesis",
     "depth: study",
+    "curationProfile: standard",
     "defaultCanvasPresetKey: full-graph",
     "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
     "",
@@ -268,6 +292,7 @@ describe("publishing all routes yields one owner per Skill target with no overla
       "skillOutputPath: .agents/skills/curation-test/",
       "purpose: synthesis",
       "depth: study",
+      "curationProfile: standard",
       "defaultCanvasPresetKey: full-graph",
       "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
       "",

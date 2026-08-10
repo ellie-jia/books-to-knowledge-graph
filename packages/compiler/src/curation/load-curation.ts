@@ -20,6 +20,7 @@ import {
   type BookMap,
   type ChaptersFile,
   type CollectionCuration,
+  type CurationLock,
   type CollectionSynthesis,
   type Connections,
   type ParagraphRecord,
@@ -29,6 +30,7 @@ import {
   type BookPackageContentBytes,
 } from "./book-package-content.js";
 import { computeCurationFingerprint } from "./fingerprint.js";
+import { hashCanonical } from "../fingerprint.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import {
   createFilesystemReader,
@@ -42,6 +44,7 @@ import {
   loadDurableChapterDigestCuration,
   type CrossValidatedChapterDigests,
 } from "./load-chapter-digests.js";
+import { assertCurationLockIdentity, parseCurationLock } from "../agent-curation/descriptor.js";
 
 export type LoadedBook = {
   readonly manifest: BookManifest;
@@ -56,6 +59,8 @@ export type LoadedBook = {
 export type CurationSnapshot = {
   readonly routeKey: string;
   readonly collection: CollectionCuration;
+  /** Loaders populate this for every formal Collection; partial test snapshots may omit it. */
+  readonly curationLock?: CurationLock | null;
   readonly books: readonly LoadedBook[];
   readonly connections: Connections;
   readonly synthesis: CollectionSynthesis;
@@ -481,6 +486,16 @@ export async function loadCuration(
   const collection = collectionCurationSchema.parse(
     parseYaml(await reader.readText(`${collectionDir}/collection.yaml`)),
   );
+  const curationLock = await reader.readText(`${collectionDir}/curation.lock.json`)
+    .then((raw) => parseCurationLock(raw))
+    .catch((error: unknown) => {
+      if (!isMissingPathError(error)) throw error;
+      throw new Error(
+        `${collectionDir}/curation.lock.json 不存在；P1-C Collection 必须有 Compiler 生成的 curation lock`,
+        { cause: error },
+      );
+    });
+  assertCurationLockIdentity(curationLock, collection, routeKey);
 
   const books: LoadedBook[] = [];
   const bookPackageContentFingerprints: Record<string, string> = {};
@@ -514,6 +529,14 @@ export async function loadCuration(
     bookPackageContentFingerprints[bookKey] = loaded.bookPackageContentFingerprint;
   }
 
+  for (const commitment of curationLock.promotionCommitments) {
+    const book = books.find((entry) => entry.manifest.bookKey === commitment.bookKey);
+    if (!book) throw new Error(`curation lock commitment 引用了 Collection 外书籍：${commitment.bookKey}`);
+    if (hashCanonical(book.bookMap) !== commitment.bookMapHash) throw new Error(`${commitment.bookKey} 的 Book Map 与 promotion commitment 不一致`);
+    const digests = book.chapterDigests?.durable.digests ?? [];
+    if (hashCanonical(digests) !== commitment.digestSetHash) throw new Error(`${commitment.bookKey} 的 Digest 集合与 promotion commitment 不一致`);
+  }
+
   assertCollectionBookKeysMatchLoadedBooks(collection, books);
 
   const isolatedSourceRefs = books
@@ -538,6 +561,7 @@ export async function loadCuration(
   const snapshot: CurationSnapshot = {
     routeKey,
     collection,
+    curationLock,
     books,
     connections,
     synthesis,

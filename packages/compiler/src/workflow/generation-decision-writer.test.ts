@@ -50,8 +50,9 @@ function requestInput(): GenerationRequestInput {
       skillOutputPath: ".agents/skills/negotiation-strategy",
       purpose: "synthesis",
       depth: "study",
+      curationProfile: "standard",
     },
-    chapterTransferManifest: null,
+    chapterTransferManifest: null, curationTransferManifest: null,
     skillConflict: null,
     skillConflictChoice: null,
   };
@@ -67,7 +68,7 @@ async function setUpAwaitingConfirmationRun(workspaceRoot: string) {
   await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
 
   await createRun(workspaceRoot, {
-    schemaVersion: 3,
+    schemaVersion: 4,
     runId,
     operation: "build",
     revision: 0,
@@ -102,7 +103,7 @@ describe("writeLocalDecision", () => {
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
 
     const decision = await writeLocalDecision({ workspaceRoot, runId, shown });
@@ -121,7 +122,7 @@ describe("writeLocalDecision", () => {
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
     await writeLocalDecision({ workspaceRoot, runId, shown });
     await expect(writeLocalDecision({ workspaceRoot, runId, shown })).resolves.toBeDefined();
@@ -134,7 +135,7 @@ describe("writeLocalDecision", () => {
       runId: "run_ffffffffffffffffffffffffffffffff",
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
     await expect(writeLocalDecision({ workspaceRoot, runId, shown })).rejects.toThrow(GenerationDecisionWriterError);
   });
@@ -146,7 +147,7 @@ describe("writeLocalDecision", () => {
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
     const tampered: GenerationConfirmationShown = {
       ...shown,
@@ -162,7 +163,7 @@ describe("writeLocalDecision", () => {
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
     const asRemote = { ...shown, executionMode: "remote" as const };
     await expect(writeLocalDecision({ workspaceRoot, runId, shown: asRemote as never })).rejects.toThrow(
@@ -179,7 +180,7 @@ describe("writeLocalDecision", () => {
     const requestPath = `${runDirectoryRelativePath(runId)}/generation-request.json`;
     await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
     await createRun(workspaceRoot, {
-      schemaVersion: 3,
+      schemaVersion: 4,
       runId,
       operation: "build",
       revision: 0,
@@ -210,7 +211,7 @@ describe("writeLocalDecision", () => {
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
     await expect(writeLocalDecision({ workspaceRoot, runId, shown })).rejects.toThrow(/awaiting_confirmation/);
   });
@@ -226,7 +227,7 @@ describe("writeLocalDecision", () => {
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
     await expect(writeLocalDecision({ workspaceRoot, runId, shown })).rejects.toThrow(GenerationDecisionWriterError);
   });
@@ -259,7 +260,7 @@ describe("writeRemoteDecision", () => {
     const requestPath = `${runDirectoryRelativePath(runId)}/generation-request.json`;
     await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
     await createRun(workspaceRoot, {
-      schemaVersion: 3,
+      schemaVersion: 4,
       runId,
       operation: "build",
       revision: 0,
@@ -313,7 +314,7 @@ describe("writeRemoteDecision", () => {
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: null,
+      chapterTransferManifest: null, curationTransferManifest: null,
     });
     await expect(writeRemoteDecision({ workspaceRoot, runId, shown })).rejects.toThrow(GenerationDecisionWriterError);
   });

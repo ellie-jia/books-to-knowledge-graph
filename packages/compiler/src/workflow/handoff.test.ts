@@ -97,7 +97,26 @@ async function writeOwnerCollection(workspaceRoot: string): Promise<{ readonly s
   await writeText(
     workspaceRoot,
     `curation/collections/${OWNER_ROUTE}/collection.yaml`,
-    `id: ${OWNER_ID}\nname: Negotiation Strategy\n`,
+    [
+      `id: ${OWNER_ID}`,
+      "name: Negotiation Strategy",
+      "description: Handoff fixture collection.",
+      "skill_name: negotiation-strategy",
+      "slug: negotiation-strategy",
+      "contentLocale: en-US",
+      "bookKeys: [book-a, book-b]",
+      "sourceInputs: [data/books/a.epub, data/books/b.epub]",
+      "skillOutputPath: .agents/skills/negotiation-strategy/",
+      "purpose: synthesis",
+      "depth: study",
+      "curationProfile: standard",
+      "defaultCanvasPresetKey: full-graph",
+      "releasePolicy:",
+      "  minNodeCount: 0",
+      "  minCrossBookEdgeCount: 0",
+      "  minChapterDigestCoverageRatio: 0",
+      "",
+    ].join("\n"),
   );
   return { shaA, shaB };
 }
@@ -108,7 +127,7 @@ async function createParentRun(
   overrides: { readonly runId: string; readonly shaB: string; readonly shaC: string },
 ): Promise<{ readonly run: WorkflowRun; readonly hash: string }> {
   const run: WorkflowRun = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     runId: overrides.runId,
     operation: "build",
     revision: 0,

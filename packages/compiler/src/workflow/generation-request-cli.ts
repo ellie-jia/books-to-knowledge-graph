@@ -5,6 +5,7 @@ import {
   generationDepthSchema,
   generationPurposeSchema,
   type ChapterTransferEstimate,
+  type CurationTransferEstimate,
 } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
@@ -132,6 +133,7 @@ export async function showConfirmation(options: ShowConfirmationOptions): Promis
     skillOutputPath,
     purpose,
     depth,
+    curationProfile: request.confirmationDefaults.curationProfile,
   };
 
   if (options.executionMode === "local") {
@@ -143,12 +145,13 @@ export async function showConfirmation(options: ShowConfirmationOptions): Promis
       requestHash: request.requestHash,
       effectiveConfig,
       chapterTransferManifest: request.chapterTransferManifest,
+      curationTransferManifest: request.curationTransferManifest,
     });
   }
 
-  if (!request.chapterTransferManifest) {
+  if (!request.chapterTransferManifest && !request.curationTransferManifest) {
     throw new GenerationRequestCliError(
-      "chapterTransferManifest 为 null：本次运行未请求章节分析，无法证明任何远程传输的范围或大小，只能使用 local 模式",
+      "chapterTransferManifest 与 curationTransferManifest 都为 null：无法证明远程传输范围，只能使用 local 模式",
     );
   }
   if (!options.remote) {
@@ -159,7 +162,7 @@ export async function showConfirmation(options: ShowConfirmationOptions): Promis
       `estimateMethod 不能使用保留的 provider-neutral 方法名：${options.remote.estimateMethod}；必须是实际 provider/model 的 tokenizer、API 或 host estimator`,
     );
   }
-  if (options.remote.estimatedOutputTokens > request.chapterTransferManifest.totals.maxOutputTokens) {
+  if (request.chapterTransferManifest && options.remote.estimatedOutputTokens > request.chapterTransferManifest.totals.maxOutputTokens) {
     throw new GenerationRequestCliError(
       `estimatedOutputTokens（${options.remote.estimatedOutputTokens}）超过了 chapterTransferManifest.totals.maxOutputTokens（${request.chapterTransferManifest.totals.maxOutputTokens}）`,
     );
@@ -173,13 +176,27 @@ export async function showConfirmation(options: ShowConfirmationOptions): Promis
     estimatedOutputTokens: options.remote.estimatedOutputTokens,
     estimateMethod: options.remote.estimateMethod,
   };
+  const curationTransferEstimate: CurationTransferEstimate = {
+    provider: options.remote.provider,
+    model: options.remote.model,
+    estimatedInputTokens: options.remote.estimatedInputTokens,
+    estimatedOutputTokens: options.remote.estimatedOutputTokens,
+    method: options.remote.estimateMethod,
+  };
+
+  if (request.curationTransferManifest && (
+    curationTransferEstimate.estimatedInputTokens > request.curationTransferManifest.totals.maxInputTokens
+    || curationTransferEstimate.estimatedOutputTokens > request.curationTransferManifest.totals.maxOutputTokens
+  )) throw new GenerationRequestCliError("remote estimate 超过 curationTransferManifest token ceilings");
 
   return buildRemoteConfirmationShown({
     runId: options.runId,
     requestHash: request.requestHash,
     effectiveConfig,
     chapterTransferManifest: request.chapterTransferManifest,
-    chapterTransferEstimate,
+    curationTransferManifest: request.curationTransferManifest,
+    chapterTransferEstimate: request.chapterTransferManifest ? chapterTransferEstimate : null,
+    curationTransferEstimate: request.curationTransferManifest ? curationTransferEstimate : null,
     provider: options.remote.provider,
   });
 }

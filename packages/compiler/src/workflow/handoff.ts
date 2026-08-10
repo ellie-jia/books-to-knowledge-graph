@@ -279,6 +279,10 @@ export async function createHandoffChild(
   await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${handoff.childRunId}/rebuild-book-keys.json`), {
     rebuildBookKeys: [],
   });
+  const owner = await locateCollection(workspaceRoot, handoff.ownerRouteKey);
+  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${handoff.childRunId}/curation-profile.json`), {
+    profile: owner.collection.curationProfile,
+  });
 
   const createdAt = nowIso(params.clock);
   const childRun: WorkflowRun = {

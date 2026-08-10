@@ -23,6 +23,7 @@ function fakeLoadedCuration(): LoadedCuration {
     skillOutputPath: ".agents/skills/fake-collection/",
     purpose: "synthesis",
     depth: "study",
+    curationProfile: "standard",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };

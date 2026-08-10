@@ -36,6 +36,7 @@ export function computeCurationFingerprint(snapshot: CurationSnapshot): string {
 
   return hashCanonical({
     collection: snapshot.collection,
+    curationLock: snapshot.curationLock ?? null,
     books,
     connections: snapshot.connections,
     synthesis: snapshot.synthesis,

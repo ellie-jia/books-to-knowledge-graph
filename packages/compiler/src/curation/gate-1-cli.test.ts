@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
+import { collectionCurationSchema } from "@bkg/schema";
+import { canonicalJsonFile } from "../canonical-json.js";
+import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
 import { runCommitSemanticAttempt, runGate1 } from "./cli.js";
 import { attemptsRootFor } from "./attempt-store.js";
 import {
@@ -177,7 +180,7 @@ async function writeGateFixtureWorkspace(root: string): Promise<void> {
   await writeBook(root, "harvard", 6);
 
   await mkdir(join(root, `curation/collections/${ROUTE_KEY}`), { recursive: true });
-  await writeYamlFile(join(root, `curation/collections/${ROUTE_KEY}/collection.yaml`), {
+  const collection = collectionCurationSchema.parse({
     id: COLLECTION_ID,
     name: "谈判策略",
     description: "用于 Gate 1 CLI 测试的合成 fixture Collection。",
@@ -189,9 +192,25 @@ async function writeGateFixtureWorkspace(root: string): Promise<void> {
     skillOutputPath: ".agents/skills/negotiation-gate1/",
     purpose: "synthesis",
     depth: "study",
+    curationProfile: "standard",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3, minChapterDigestCoverageRatio: 0 },
   });
+  await writeYamlFile(join(root, `curation/collections/${ROUTE_KEY}/collection.yaml`), collection);
+  await writeFile(
+    join(root, `curation/collections/${ROUTE_KEY}/curation.lock.json`),
+    canonicalJsonFile(
+      buildCurationLock(
+        buildCurationDescriptor({
+          workspaceRoot: root,
+          collection,
+          routeKey: ROUTE_KEY,
+          skillRoot: join(process.cwd(), ".agents/skills/curate-book-collection"),
+        }),
+      ),
+    ),
+    "utf8",
+  );
   await writeYamlFile(join(root, `curation/collections/${ROUTE_KEY}/connections.yaml`), {
     connections: CONNECTIONS.map((spec) => ({
       key: spec.key,

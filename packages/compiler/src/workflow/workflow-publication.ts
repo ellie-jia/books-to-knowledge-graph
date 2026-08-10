@@ -2,6 +2,8 @@ import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path";
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
+  agentCurationProgressSchema,
+  collectionCurationSchema,
   publicationSourceManifestSchema,
   type PublicationSourceManifest,
   type GenerationDecision,
@@ -34,6 +36,8 @@ import { collectPortableAuthorityDocuments } from "../publication/portable-autho
 import { ReleaseBlockedError, finalizeWorkflowRun, type FinalizeWorkflowRunResult } from "./finalize-run.js";
 import { assertGuideAuthoritySnapshotUnchanged, assertReadyCurationCandidateUnchanged } from "./curation-handoff.js";
 import { recomputeAndVerifyChangeSet } from "./update-coordinator.js";
+import { buildCurationDescriptor, buildCurationLock, parseCurationLock } from "../agent-curation/descriptor.js";
+import { parsePromotionFinalizationReceipt } from "../agent-curation/finalize-promotions.js";
 
 /**
  * Production bridge from a ready workflow run to the existing publication candidate builder and
@@ -184,9 +188,9 @@ export async function applyRenameToCandidateCuration(
     });
   }
   const collectionYamlPath = join(candidateCollectionDir, "collection.yaml");
-  const collection = parseYaml(await readFile(collectionYamlPath, "utf8")) as Record<string, unknown>;
-  await writeYamlFile(collectionYamlPath, {
-    ...collection,
+  const currentCollection = parseYaml(await readFile(collectionYamlPath, "utf8")) as Record<string, unknown>;
+  const collection = collectionCurationSchema.parse({
+    ...currentCollection,
     skill_name: newSkillName,
     slug: newSkillName,
     skillOutputPath: newSkillOutputPath,
@@ -198,6 +202,15 @@ export async function applyRenameToCandidateCuration(
         }
       : {}),
   });
+  await writeYamlFile(collectionYamlPath, collection);
+  const lockPath = join(candidateCollectionDir, "curation.lock.json");
+  const currentLock = parseCurationLock(await readFile(lockPath, "utf8"));
+  const descriptor = buildCurationDescriptor({
+    workspaceRoot: resolve(workspaceRoot),
+    collection,
+    routeKey: deriveRenameRouteKey(newSkillName, collection.id),
+  });
+  await writeJson(lockPath, buildCurationLock(descriptor, currentLock.promotionCommitments));
 }
 
 export type FinalizeReadyRunOptions = {
@@ -562,11 +575,37 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
                 ),
               );
 
+        let promotionFinalizations: BuildCandidateCollectionInput["promotionFinalizations"];
+        if (routeKey === effectiveTargetRouteKey) {
+          const lock = parseCurationLock(await readFile(join(candidateRoot, "curation/collections", effectiveTargetRouteKey, "curation.lock.json"), "utf8"));
+          const progressPath = join(runOwnRoot, "agent-curation/progress.json");
+          const usesPromotionFinalization = await pathExists(progressPath) && agentCurationProgressSchema.parse(
+            JSON.parse(await readFile(progressPath, "utf8")),
+          ).requiredStages.includes("book-maps");
+          if (usesPromotionFinalization) {
+            if (lock.promotionCommitments.length === 0) throw new Error("book-maps stage 已完成，但 curation lock 没有 promotion commitments");
+            const entries = await Promise.all(lock.promotionCommitments.map(async (commitment) => {
+              const receipt = parsePromotionFinalizationReceipt(await readFile(
+                join(runOwnRoot, "agent-curation/candidates/promotion-finalizations", `${commitment.bookKey}.json`),
+                "utf8",
+              ));
+              if (receipt.receiptHash !== commitment.finalizationReceiptHash ||
+                  receipt.assessmentSetHash !== commitment.assessmentSetHash ||
+                  receipt.bookMapHash !== commitment.bookMapHash ||
+                  receipt.digestSetHash !== commitment.digestSetHash) {
+                throw new Error(`promotion finalization 与 curation lock 不一致：${commitment.bookKey}`);
+              }
+              return [commitment.bookKey, receipt] as const;
+            }));
+            promotionFinalizations = Object.fromEntries(entries);
+          }
+        }
         collectionInputs.push({
           original,
           skillRelativePath: skillRelativePathByRoute.get(routeKey)!,
           previousIdentity,
           sourceManifest,
+          ...(promotionFinalizations ? { promotionFinalizations } : {}),
         });
       }
       const portableAuthorityDocuments = collectPortableAuthorityDocuments(loadedForPortableScan);

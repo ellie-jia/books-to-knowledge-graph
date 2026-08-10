@@ -8,6 +8,7 @@ import {
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
+import { assertCurationTransferManifestHash } from "./curation-transfer.js";
 
 /**
  * Builds the real, machine-verifiable confirmation summary shown to the Agent before a generation
@@ -64,6 +65,7 @@ export function buildGenerationRequest(input: GenerationRequestInput): Generatio
   if (input.candidateBooks.length === 0) {
     throw new GenerationRequestError("generation request 至少需要一本候选书籍");
   }
+  if (input.curationTransferManifest !== null) assertCurationTransferManifestHash(input.curationTransferManifest);
   return generationRequestSchema.parse({ ...input, requestHash: computeGenerationRequestHash(input) });
 }
 
@@ -91,6 +93,7 @@ export function parseAndVerifyGenerationRequest(
     );
   }
   const request = generationRequestSchema.parse(parsed);
+  if (request.curationTransferManifest !== null) assertCurationTransferManifestHash(request.curationTransferManifest);
   const { requestHash, ...content } = request;
   const recomputed = computeGenerationRequestHash(content);
   if (recomputed !== requestHash) {
@@ -140,10 +143,20 @@ export function assertGenerationDecisionMatchesRequest(
   request: GenerationRequest,
   decision: GenerationDecision,
 ): void {
-  if (decision.executionMode === "remote" && request.chapterTransferManifest === null) {
-    throw new GenerationRequestError("chapterTransferManifest 为 null 时不得选择 remote；请重新确认并使用 local");
+  if (decision.executionMode === "remote" && request.chapterTransferManifest === null && request.curationTransferManifest === null) {
+    throw new GenerationRequestError("没有任何 transfer manifest 时不得选择 remote；请重新确认并使用 local");
   }
-  if (decision.executionMode === "remote" && decision.chapterTransferEstimate === null) {
+  if (decision.executionMode === "remote" && request.curationTransferManifest !== null && decision.curationTransferEstimate === null) {
+    throw new GenerationRequestError("remote 决策必须携带 curationTransferEstimate");
+  }
+  if (decision.curationTransferEstimate !== null) {
+    if (request.curationTransferManifest === null) throw new GenerationRequestError("没有策展传输清单时不得携带 curationTransferEstimate");
+    if (decision.curationTransferEstimate.estimatedInputTokens > request.curationTransferManifest.totals.maxInputTokens
+      || decision.curationTransferEstimate.estimatedOutputTokens > request.curationTransferManifest.totals.maxOutputTokens) {
+      throw new GenerationRequestError("curationTransferEstimate 超过清单 token ceilings");
+    }
+  }
+  if (decision.executionMode === "remote" && request.chapterTransferManifest !== null && decision.chapterTransferEstimate === null) {
     throw new GenerationRequestError("remote 决策必须携带 chapterTransferEstimate");
   }
   if (decision.chapterTransferEstimate !== null) {

@@ -69,11 +69,15 @@ def build_typescript_argv(operation: str, args: argparse.Namespace) -> list[str]
                     f"--candidate-seed 必须是绝对路径，当前是 {candidate_seed}"
                 )
             argv += ["--candidate-seed", str(candidate_seed.resolve())]
+        if getattr(args, "profile", None) is not None:
+            argv += ["--profile", args.profile]
         if operation == "update":
             for book_key in args.rebuild:
                 argv += ["--rebuild", book_key]
             if getattr(args, "recurate_guides", False):
                 argv.append("--recurate-guides")
+            if getattr(args, "recurate", False):
+                argv.append("--recurate")
     argv += ["--workspace", str(workspace_root)]
     if args.json:
         argv.append("--json")

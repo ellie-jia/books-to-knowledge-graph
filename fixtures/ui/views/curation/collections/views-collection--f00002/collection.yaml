@@ -12,6 +12,7 @@ sourceInputs:
 skillOutputPath: .agents/skills/views-collection/
 purpose: synthesis
 depth: study
+curationProfile: quick
 defaultCanvasPresetKey: full-graph
 releasePolicy:
   minNodeCount: 2

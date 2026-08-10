@@ -495,11 +495,8 @@ export async function completeCurationHandoff(
     JSON.parse(await readFile(join(root, `.work/collections/${runId}/curation-complete.json`), "utf8")),
   );
   assertSubmissionMatchesRequest(request, submission);
-  if (run.curationScope !== "view_guides") {
-    assertSubmissionMatchesGenerationDecision(run, submission);
-  } else if (submission.executionMode !== "local" || submission.provider !== null) {
-    throw new CurationHandoffError("guide-only recuration 只能使用 local executionMode 且不得声明 provider");
-  } else {
+  assertSubmissionMatchesGenerationDecision(run, submission);
+  if (run.curationScope === "view_guides") {
     await assertGuideAuthoritySnapshotUnchanged(root, run);
     await assertGuideOnlyCandidateMutation(root, run);
   }

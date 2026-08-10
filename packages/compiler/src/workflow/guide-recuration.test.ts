@@ -11,7 +11,7 @@ import {
   snapshotCurationTree,
 } from "./curation-handoff.js";
 import { finalizeWorkflowRun } from "./finalize-run.js";
-import { prepareGuideRecuration } from "./guide-recuration.js";
+import { prepareGuideRecuration, resolveGuideGenerationConfirmation } from "./guide-recuration.js";
 
 const ROUTE = "negotiation-strategy--a13f2c";
 const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
@@ -28,6 +28,8 @@ async function freshFormalWorkspace(): Promise<string> {
     cp(`curation/collections/${ROUTE}`, join(workspaceRoot, `curation/collections/${ROUTE}`), { recursive: true }),
     cp("curation/books/advantage", join(workspaceRoot, "curation/books/advantage"), { recursive: true }),
     cp("curation/books/harvard", join(workspaceRoot, "curation/books/harvard"), { recursive: true }),
+    cp("compiled/books/advantage", join(workspaceRoot, "compiled/books/advantage"), { recursive: true }),
+    cp("compiled/books/harvard", join(workspaceRoot, "compiled/books/harvard"), { recursive: true }),
   ]);
   const manifestRoot = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}`);
   await mkdir(manifestRoot, { recursive: true });
@@ -71,6 +73,30 @@ async function freshFormalWorkspace(): Promise<string> {
   return workspaceRoot;
 }
 
+async function confirm(runId: string) {
+  const request = JSON.parse(await readFile(join(workspaceRoot, `.work/collections/${runId}/generation-request.json`), "utf8")) as {
+    requestHash: string;
+    confirmationDefaults: { bookKeys: string[]; collectionName: string; skillName: string; skillOutputPath: string; purpose: string; depth: "reference" | "study" };
+  };
+  return (await resolveGuideGenerationConfirmation({
+    workspaceRoot,
+    runId,
+    generationDecision: {
+      bookKeys: request.confirmationDefaults.bookKeys,
+      collectionName: request.confirmationDefaults.collectionName,
+      skillName: request.confirmationDefaults.skillName,
+      skillOutputPath: request.confirmationDefaults.skillOutputPath,
+      purpose: request.confirmationDefaults.purpose,
+      depth: request.confirmationDefaults.depth,
+      executionMode: "local",
+      provider: null,
+      remoteContentConsent: null,
+      chapterTransferEstimate: null, curationTransferEstimate: null,
+      requestHash: request.requestHash,
+    },
+  })).run;
+}
+
 async function changeCandidateSummary(runId: string, suffix: string): Promise<string> {
   const relativePath = `collections/${ROUTE}/views/common-question-stalemate.yaml`;
   const absolutePath = join(workspaceRoot, `.work/collections/${runId}/curation`, relativePath);
@@ -107,12 +133,14 @@ describe("guide-only workflow integration", () => {
     await freshFormalWorkspace();
     const prepared = await prepareGuideRecuration({ workspaceRoot, target: ROUTE, clock: () => "2026-08-06T00:00:00.000Z" });
     expect(prepared.curationScope).toBe("view_guides");
-    expect(prepared.affectedBookKeys).toEqual([]);
+    expect(prepared.status).toBe("awaiting_confirmation");
     const snapshotPath = join(workspaceRoot, `.work/collections/${prepared.runId}/guide-recuration-authority-snapshot.json`);
     const snapshot = JSON.parse(await readFile(snapshotPath, "utf8")) as { snapshotHash: string; viewFiles: unknown[] };
     expect(snapshot.snapshotHash).toBe(prepared.guideRecurationAuthoritySnapshotHash);
     expect(snapshot.viewFiles).toHaveLength(5);
 
+    const confirmed = await confirm(prepared.runId);
+    expect(confirmed.affectedBookKeys).toEqual([]);
     const modified = await changeCandidateSummary(prepared.runId, "（集成测试）");
     const ready = await submit(prepared.runId, [modified]);
     expect(ready.status).toBe("ready_to_publish");
@@ -128,6 +156,8 @@ describe("guide-only workflow integration", () => {
     await freshFormalWorkspace();
     const first = await prepareGuideRecuration({ workspaceRoot, target: ROUTE });
     const second = await prepareGuideRecuration({ workspaceRoot, target: ROUTE });
+    await confirm(first.runId);
+    await confirm(second.runId);
     const firstModified = await changeCandidateSummary(first.runId, "（第一个 run）");
     const secondModified = await changeCandidateSummary(second.runId, "（第二个 run）");
     await submit(first.runId, [firstModified]);

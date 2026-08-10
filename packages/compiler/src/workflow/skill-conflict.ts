@@ -184,6 +184,7 @@ export async function assertConfirmedSkillDestinationAuthorized(
   skillOutputPath: string,
   currentCollectionId: string | null,
   choice: SkillConflictChoice | null,
+  options: { readonly allowImplicitSameOwner?: boolean } = {},
 ): Promise<void> {
   const ownerIndex = await buildSkillOwnerIndex(workspaceRoot);
   if (choice?.kind === "rename") {
@@ -206,6 +207,7 @@ export async function assertConfirmedSkillDestinationAuthorized(
     }
     return;
   }
+  if (assessment.kind === "same_owner" && choice === null && options.allowImplicitSameOwner) return;
   if (choice === null) {
     throw new SkillConflictError(
       `最终 Skill 目标 ${target.relativePath} 新出现 ${assessment.kind} 冲突，必须先完成冲突选择`,

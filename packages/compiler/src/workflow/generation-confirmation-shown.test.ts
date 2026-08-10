@@ -18,6 +18,7 @@ const effectiveConfig = {
   skillOutputPath: ".agents/skills/negotiation-strategy",
   purpose: "synthesis",
   depth: "study" as const,
+  curationProfile: "standard" as const,
 };
 
 const manifest = {

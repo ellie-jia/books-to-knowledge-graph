@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 import { parserConfigHash, parserDescriptorFingerprint } from "@bkg/schema";
+import { hashCanonical } from "../fingerprint.js";
 
 /**
  * 供 curation 相关测试共用的真实、可复现两书 workspace 构造器。不是产品代码——只有
@@ -15,6 +16,26 @@ export const ROUTE_KEY = "curation-test--a00001";
 // lock-book.test.ts 会把它送进真实的 uv 子进程，那里做的是格式校验，不是占位比较。
 export const RESOLVER_FINGERPRINT = "resolver_deadbeef0000";
 export const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
+
+/** Rebinds a copied formal fixture's strict curation lock to its new Collection identity. */
+export async function rewriteFormalCurationLockIdentity(
+  root: string,
+  routeKey: string,
+  collectionId: string,
+): Promise<void> {
+  const lockPath = join(root, `curation/collections/${routeKey}/curation.lock.json`);
+  const lock = JSON.parse(await readFile(lockPath, "utf8")) as {
+    schemaVersion: 1;
+    descriptor: Record<string, unknown> & { fingerprint: string };
+    promotionCommitments: readonly unknown[];
+  };
+  const { fingerprint: _fingerprint, ...descriptorContent } = lock.descriptor;
+  const rebound = { ...descriptorContent, collectionId, routeKey };
+  await writeJson(lockPath, {
+    ...lock,
+    descriptor: { ...rebound, fingerprint: hashCanonical(rebound) },
+  });
+}
 const TEST_PARSER_CONFIG = {
   unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2,
   min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6,
@@ -354,7 +375,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     });
   }
 
-  await writeYaml(join(root, `curation/collections/${routeKey}/collection.yaml`), {
+  const collection = {
     id: COLLECTION_ID,
     name: "Curation Test Collection",
     description: "用于正式策展工作区加载测试的合成 fixture Collection。",
@@ -366,8 +387,33 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     skillOutputPath: ".agents/skills/curation-test/",
     purpose: "synthesis",
     depth: "study",
+    curationProfile: "deep",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
+  } as const;
+  await writeYaml(join(root, `curation/collections/${routeKey}/collection.yaml`), collection);
+  const descriptorBase = {
+    schemaVersion: 1 as const,
+    collectionId: COLLECTION_ID,
+    routeKey,
+    profile: collection.curationProfile,
+    agentSkill: { name: "curate-book-collection" as const, skillVersion: "1.0.0", treeHash: `sha256:${"1".repeat(64)}` },
+    contracts: { curationProfile: "1.0.0", chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "1.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "1.0.0" },
+    promptVersions: { chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "1.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "1.0.0" },
+    dependencyScopes: {
+      curationProfile: ["book-maps", "connections", "presentations", "guides", "quality-review"],
+      chapterDigest: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],
+      bookMap: ["book-maps", "connections", "presentations", "guides", "quality-review"],
+      connections: ["connections", "presentations", "guides", "quality-review"],
+      presentations: ["presentations", "guides", "quality-review"],
+      viewGuide: ["guides", "quality-review"],
+      qualityReview: ["quality-review"],
+    },
+  };
+  await writeJson(join(root, `curation/collections/${routeKey}/curation.lock.json`), {
+    schemaVersion: 1,
+    descriptor: { ...descriptorBase, fingerprint: hashCanonical(descriptorBase) },
+    promotionCommitments: [],
   });
   await writeYaml(join(root, `curation/collections/${routeKey}/connections.yaml`), {
     connections: [

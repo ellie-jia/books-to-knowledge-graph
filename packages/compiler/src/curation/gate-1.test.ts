@@ -184,6 +184,7 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
       skillOutputPath: ".agents/skills/negotiation-strategy/",
       purpose: "synthesis",
       depth: "study",
+      curationProfile: "standard",
       defaultCanvasPresetKey: "full-graph",
       releasePolicy: { minNodeCount: 12, minCrossBookEdgeCount: 3, minChapterDigestCoverageRatio: 0 },
     },

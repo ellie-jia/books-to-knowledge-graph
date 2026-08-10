@@ -2,10 +2,14 @@ import { z } from "zod";
 import {
   chapterTransferEstimateSchema,
   chapterTransferManifestSchema,
+  curationTransferEstimateSchema,
+  curationTransferManifestSchema,
   generationConfirmationDefaultsSchema,
   sha256Schema,
   type ChapterTransferEstimate,
   type ChapterTransferManifest,
+  type CurationTransferEstimate,
+  type CurationTransferManifest,
   type GenerationConfirmationDefaults,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
@@ -47,7 +51,9 @@ export const localGenerationConfirmationShownSchema = z
     executionMode: z.literal("local"),
     provider: z.null(),
     chapterTransferManifest: chapterTransferManifestSchema.nullable(),
+    curationTransferManifest: curationTransferManifestSchema.nullable(),
     chapterTransferEstimate: z.null(),
+    curationTransferEstimate: z.null(),
     transferDisclosure: z.null(),
     requiredConfirmation: z.literal("LOCAL"),
     shownHash: sha256Schema,
@@ -59,8 +65,10 @@ export const remoteGenerationConfirmationShownSchema = z
     ...baseShape,
     executionMode: z.literal("remote"),
     provider: z.string().min(1),
-    chapterTransferManifest: chapterTransferManifestSchema,
-    chapterTransferEstimate: chapterTransferEstimateSchema,
+    chapterTransferManifest: chapterTransferManifestSchema.nullable(),
+    curationTransferManifest: curationTransferManifestSchema.nullable(),
+    chapterTransferEstimate: chapterTransferEstimateSchema.nullable(),
+    curationTransferEstimate: curationTransferEstimateSchema.nullable(),
     transferDisclosure: transferDisclosureSchema,
     requiredConfirmation: z.literal("SEND"),
     shownHash: sha256Schema,
@@ -71,19 +79,37 @@ export const generationConfirmationShownSchema = z
   .discriminatedUnion("executionMode", [localGenerationConfirmationShownSchema, remoteGenerationConfirmationShownSchema])
   .superRefine((value, ctx) => {
     if (value.executionMode !== "remote") return;
-    if (value.chapterTransferEstimate.requestHash !== value.requestHash) {
+    if (value.chapterTransferManifest === null && value.curationTransferManifest === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "remote confirmation 至少需要一个 transfer manifest" });
+    }
+    if ((value.chapterTransferManifest === null) !== (value.chapterTransferEstimate === null)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "chapter transfer manifest/estimate 必须成对出现" });
+    }
+    if ((value.curationTransferManifest === null) !== (value.curationTransferEstimate === null)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "curation transfer manifest/estimate 必须成对出现" });
+    }
+    if (value.chapterTransferEstimate !== null && value.chapterTransferEstimate.requestHash !== value.requestHash) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "chapterTransferEstimate.requestHash must equal the shown object's requestHash",
         path: ["chapterTransferEstimate", "requestHash"],
       });
     }
-    if (value.chapterTransferEstimate.provider !== value.provider) {
+    if (value.chapterTransferEstimate !== null && value.chapterTransferEstimate.provider !== value.provider) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "chapterTransferEstimate.provider must equal the shown object's provider",
         path: ["chapterTransferEstimate", "provider"],
       });
+    }
+    if (value.curationTransferEstimate !== null && value.curationTransferEstimate.provider !== value.provider) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "curationTransferEstimate.provider must equal provider", path: ["curationTransferEstimate", "provider"] });
+    }
+    if (value.curationTransferEstimate !== null && value.curationTransferManifest !== null && (
+      value.curationTransferEstimate.estimatedInputTokens > value.curationTransferManifest.totals.maxInputTokens
+      || value.curationTransferEstimate.estimatedOutputTokens > value.curationTransferManifest.totals.maxOutputTokens
+    )) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "curation transfer estimate exceeds manifest ceilings" });
     }
   });
 
@@ -108,6 +134,7 @@ export function buildLocalConfirmationShown(input: {
   readonly requestHash: string;
   readonly effectiveConfig: GenerationConfirmationDefaults;
   readonly chapterTransferManifest: ChapterTransferManifest | null;
+  readonly curationTransferManifest?: CurationTransferManifest | null;
 }): LocalGenerationConfirmationShown {
   const withoutHash = {
     schemaVersion: 1 as const,
@@ -117,7 +144,9 @@ export function buildLocalConfirmationShown(input: {
     executionMode: "local" as const,
     provider: null,
     chapterTransferManifest: input.chapterTransferManifest,
+    curationTransferManifest: input.curationTransferManifest ?? null,
     chapterTransferEstimate: null,
+    curationTransferEstimate: null,
     transferDisclosure: null,
     requiredConfirmation: "LOCAL" as const,
   };
@@ -129,8 +158,10 @@ export function buildRemoteConfirmationShown(input: {
   readonly runId: string;
   readonly requestHash: string;
   readonly effectiveConfig: GenerationConfirmationDefaults;
-  readonly chapterTransferManifest: ChapterTransferManifest;
-  readonly chapterTransferEstimate: ChapterTransferEstimate;
+  readonly chapterTransferManifest: ChapterTransferManifest | null;
+  readonly curationTransferManifest?: CurationTransferManifest | null;
+  readonly chapterTransferEstimate: ChapterTransferEstimate | null;
+  readonly curationTransferEstimate?: CurationTransferEstimate | null;
   readonly provider: string;
 }): RemoteGenerationConfirmationShown {
   const withoutHash = {
@@ -141,7 +172,9 @@ export function buildRemoteConfirmationShown(input: {
     executionMode: "remote" as const,
     provider: input.provider,
     chapterTransferManifest: input.chapterTransferManifest,
+    curationTransferManifest: input.curationTransferManifest ?? null,
     chapterTransferEstimate: input.chapterTransferEstimate,
+    curationTransferEstimate: input.curationTransferEstimate ?? null,
     transferDisclosure: TRANSFER_DISCLOSURE,
     requiredConfirmation: "SEND" as const,
   };

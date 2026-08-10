@@ -7,6 +7,7 @@ import {
   WORKFLOW_RUN_SCHEMA_VERSION,
   type GuideRecurationAuthoritySnapshot,
   type CurationRequestInput,
+  type GenerationDecision,
   type WorkflowRun,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
@@ -15,7 +16,11 @@ import { COMPILED_COLLECTIONS_DIR } from "../paths.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { persistCurationHandoff, seedCandidateCurationForUpdate } from "./curation-handoff.js";
 import { locateCollection, readAuthoritativeSourceManifest } from "./locate-collection.js";
-import { createRun, generateRunId } from "./run-store.js";
+import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
+import { parseCurationLock } from "../agent-curation/descriptor.js";
+import { assertGenerationDecisionBookKeys, assertGenerationDecisionMatchesRequest, buildGenerationRequest, parseAndVerifyGenerationRequest, summarizeCandidateBooks } from "./generation-request.js";
+import { computeCurationTransferManifest } from "./curation-transfer.js";
+import { assertGuideAuthoritySnapshotUnchanged } from "./curation-handoff.js";
 
 function sha256(bytes: Buffer | string): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -105,35 +110,13 @@ export async function prepareGuideRecuration(options: {
   readonly workspaceRoot: string;
   readonly target: string;
   readonly clock?: () => string;
-}): Promise<Extract<WorkflowRun, { status: "awaiting_curation" }>> {
+}): Promise<Extract<WorkflowRun, { status: "awaiting_confirmation" }>> {
   const located = await locateCollection(options.workspaceRoot, options.target);
   const runId = generateRunId();
   const createdAt = (options.clock ?? (() => new Date().toISOString()))();
   const snapshot = await captureGuideRecurationAuthoritySnapshot(options.workspaceRoot, located.routeKey, runId);
   const authorityManifest = await readAuthoritativeSourceManifest(options.workspaceRoot, located.collection.id);
   const candidateRoot = `.work/collections/${runId}/compiled`;
-  const curationRoot = `.work/collections/${runId}/curation`;
-  const requestInput: CurationRequestInput = {
-    curationScope: "view_guides",
-    authoritySnapshotHash: snapshot.snapshotHash,
-    operation: "update",
-    routeKey: located.routeKey,
-    candidateBookPackages: [],
-    changedSources: { modified: [], renamed: [], added: [], removed: [], rebuildRequired: [] },
-    affectedBookKeys: [],
-    affectedChapters: [],
-    chapterAnalysisRoot: null,
-    previousAuthorityInventoryHash: snapshot.authorityInventoryHash,
-    gateProfile: "normal",
-    candidateCurationRoot: curationRoot,
-    requiredSelfChecks: ["guides_validate", "guides_evidence_closed", "guides_only_changed"],
-  };
-  await seedCandidateCurationForUpdate(
-    options.workspaceRoot,
-    located.routeKey,
-    join(resolve(options.workspaceRoot), curationRoot),
-    located.collection.bookKeys,
-  );
   const snapshotPath = join(
     resolve(options.workspaceRoot),
     `.work/collections/${runId}/guide-recuration-authority-snapshot.json`,
@@ -142,7 +125,34 @@ export async function prepareGuideRecuration(options: {
   const temporarySnapshotPath = `${snapshotPath}.tmp`;
   await writeFile(temporarySnapshotPath, `${JSON.stringify(snapshot)}\n`, "utf8");
   await rename(temporarySnapshotPath, snapshotPath);
-  const persisted = await persistCurationHandoff(options.workspaceRoot, runId, requestInput);
+  const generationRequest = buildGenerationRequest({
+    candidateBooks: [...await summarizeCandidateBooks(located.collection.bookKeys.map((bookKey) => join(resolve(options.workspaceRoot), "compiled/books", bookKey)))],
+    anchorResolverFingerprint: authorityManifest.anchorResolverFingerprint,
+    inputSnapshot: {
+      sourceInputs: authorityManifest.sourceInputs,
+      files: authorityManifest.files.map((file) => ({ relativePath: file.relativePath, sha256: file.sha256, size: file.size, mtimeMs: Date.parse(file.modifiedAt), bookKey: file.bookKey })),
+    },
+    confirmationDefaults: {
+      bookKeys: [...located.collection.bookKeys].sort(),
+      collectionName: located.collection.name,
+      skillName: located.collection.skill_name,
+      skillOutputPath: located.collection.skillOutputPath.replace(/\/+$/, ""),
+      purpose: located.collection.purpose,
+      depth: located.collection.depth,
+      curationProfile: located.collection.curationProfile,
+    },
+    chapterTransferManifest: null,
+    curationTransferManifest: computeCurationTransferManifest({
+      profile: located.collection.curationProfile,
+      affectedBookKeys: located.collection.bookKeys,
+      affectedChapterCount: 0,
+      requiredStages: ["guides", "quality-review"],
+    }),
+    skillConflict: null,
+    skillConflictChoice: null,
+  });
+  const generationRequestPath = `.work/collections/${runId}/generation-request.json`;
+  await writeFile(join(resolve(options.workspaceRoot), generationRequestPath), `${JSON.stringify(generationRequest)}\n`, "utf8");
   const run = await createRun(options.workspaceRoot, {
     schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
     runId,
@@ -171,9 +181,79 @@ export async function prepareGuideRecuration(options: {
     removalDecision: null,
     skillConflictChoice: null,
     generationDecision: null,
+    status: "awaiting_confirmation",
+    nextAction: "confirm_generation",
+    requestPath: generationRequestPath,
+    generationRequestHash: generationRequest.requestHash,
+  });
+  return run.run as Extract<WorkflowRun, { status: "awaiting_confirmation" }>;
+}
+
+export async function resolveGuideGenerationConfirmation(options: {
+  readonly workspaceRoot: string;
+  readonly runId: string;
+  readonly generationDecision: GenerationDecision;
+  readonly clock?: () => string;
+}): Promise<{ readonly outcome: "awaiting_curation"; readonly run: Extract<WorkflowRun, { status: "awaiting_curation" }> }> {
+  const root = resolve(options.workspaceRoot);
+  const { run, hash } = await readRun(root, options.runId);
+  if (run.status !== "awaiting_confirmation" || run.curationScope !== "view_guides") {
+    throw new Error(`run 不是 awaiting_confirmation/view_guides：${run.status}/${run.curationScope}`);
+  }
+  const request = parseAndVerifyGenerationRequest(
+    await readFile(join(root, run.requestPath), "utf8"),
+    run.generationRequestHash,
+    options.generationDecision.requestHash,
+  );
+  assertGenerationDecisionBookKeys(request, options.generationDecision);
+  assertGenerationDecisionMatchesRequest(request, options.generationDecision);
+  await assertGuideAuthoritySnapshotUnchanged(root, run);
+  const located = await locateCollection(root, run.targetRouteKey);
+  const authorityManifest = await readAuthoritativeSourceManifest(root, located.collection.id);
+  const curationRoot = `.work/collections/${run.runId}/curation`;
+  await seedCandidateCurationForUpdate(root, located.routeKey, join(root, curationRoot), located.collection.bookKeys);
+  const authorityLock = parseCurationLock(await readFile(join(root, CURATION_COLLECTIONS_DIR, located.routeKey, "curation.lock.json"), "utf8"));
+  const requestInput: CurationRequestInput = {
+    curationScope: "view_guides",
+    authoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
+    curationProfile: authorityLock.descriptor.profile,
+    curationDescriptorFingerprint: authorityLock.descriptor.fingerprint,
+    requiredStages: ["guides", "quality-review"],
+    operation: "update",
+    routeKey: located.routeKey,
+    candidateBookPackages: [],
+    changedSources: { modified: [], renamed: [], added: [], removed: [], rebuildRequired: [] },
+    affectedBookKeys: [],
+    affectedChapters: [],
+    chapterAnalysisRoot: null,
+    previousAuthorityInventoryHash: authorityManifest ? (await captureGuideRecurationAuthoritySnapshot(root, located.routeKey, run.runId)).authorityInventoryHash : null,
+    gateProfile: "normal",
+    candidateCurationRoot: curationRoot,
+    requiredSelfChecks: ["guides_validate", "guides_evidence_closed", "guides_only_changed"],
+  };
+  const persisted = await persistCurationHandoff(root, run.runId, requestInput);
+  const advanced = await casAdvanceRun(root, {
+    schemaVersion: run.schemaVersion,
+    runId: run.runId,
+    operation: run.operation,
+    createdAt: run.createdAt,
+    targetCollectionId: run.targetCollectionId,
+    targetRouteKey: run.targetRouteKey,
+    candidateRoot: run.candidateRoot,
+    inputSnapshot: run.inputSnapshot,
+    changeSetHash: run.changeSetHash,
+    curationScope: run.curationScope,
+    guideRecurationAuthoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
+    bookKeyAssignment: run.bookKeyAssignment,
+    removalDecision: run.removalDecision,
+    skillConflictChoice: run.skillConflictChoice,
     status: "awaiting_curation",
     nextAction: "edit_curation",
     requestPath: persisted.requestPath,
+    revision: run.revision + 1,
+    previousHash: hash,
+    updatedAt: (options.clock ?? (() => new Date().toISOString()))(),
+    generationDecision: options.generationDecision,
     affectedBookKeys: [],
     affectedChapters: [],
     chapterAnalysisRoot: null,
@@ -181,5 +261,5 @@ export async function prepareGuideRecuration(options: {
     curationRequestHash: persisted.request.requestHash,
     curationBaselineHash: persisted.curationBaselineHash,
   });
-  return run.run as Extract<WorkflowRun, { status: "awaiting_curation" }>;
+  return { outcome: "awaiting_curation", run: advanced.run as Extract<WorkflowRun, { status: "awaiting_curation" }> };
 }

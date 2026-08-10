@@ -81,6 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("inputs", nargs="*", help="目录、文件或 glob；与 --resume 互斥，二者必须恰好提供一个")
     build.add_argument("--skill-name", help="首次 build 必填的 kebab-case Skill 名称")
     build.add_argument("--candidate-seed", help="可选的 semantic YAML seed 绝对路径")
+    build.add_argument("--profile", choices=["quick", "standard", "deep"], default=None, help="策展 profile；build 默认 standard")
     build.add_argument("--resume", metavar="RUN_ID", help="恢复既有 build run；与位置 inputs 互斥")
     build.add_argument("--workspace", required=True, help="工作区绝对路径")
     build.add_argument("--json", action="store_true", help="stdout 输出 canonical workflow response JSON")
@@ -103,6 +104,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="仅更新正式 Collection 视图导读；当前版本只完成参数转发",
     )
+    update.add_argument("--profile", choices=["quick", "standard", "deep"], default=None, help="更新时显式切换策展 profile")
+    update.add_argument("--recurate", action="store_true", help="在来源未变化时请求语义 recuration")
 
     resolve = sub.add_parser("resolve", help="从当前 workspace 的本地来源解析 sourceKey")
     resolve.add_argument("--collection", required=True, help="不可变 Collection UUID")

@@ -148,7 +148,7 @@ const localDecision = (requestHash: string): GenerationDecision => ({
   executionMode: "local",
   provider: null,
   remoteContentConsent: null,
-  chapterTransferEstimate: null,
+  chapterTransferEstimate: null, curationTransferEstimate: null,
   requestHash,
 });
 
