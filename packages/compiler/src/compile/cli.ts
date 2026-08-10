@@ -2,9 +2,14 @@ import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   bookKeyAssignmentSchema,
   collectionCurationSchema,
+  curationProfileSchema,
   generationDecisionSchema,
+  recurationDecisionSchema,
   removalDecisionSetSchema,
   skillConflictChoiceSchema,
+  openCollectionViewSchema,
+  workflowPublicationReceiptSchema,
+  type WorkflowPublicationReceipt,
 } from "@bkg/schema";
 import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, readdir, stat } from "node:fs/promises";
@@ -13,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
 import { renderOpenCollectionsAction } from "../actions/open-collections.js";
+import { buildOpenCollectionAction, renderOpenCollectionAction } from "../actions/open-collection.js";
 import { assertPartitions } from "../assert-partitions.js";
 import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { curationToCompileInput, fixtureToCompileInput, type CompileInput } from "../compile-input.js";
@@ -46,15 +52,17 @@ import { readRun } from "../workflow/run-store.js";
 import {
   prepareUpdate,
   resolveGenerationConfirmation,
+  resolveRecurationConfirmation,
   resolveRemovalConfirmation,
   resolveUpdateBookKeyAssignment,
   resolveUpdateSkillConflictChoice,
 } from "../workflow/update-coordinator.js";
-import { completeCurationHandoff } from "../workflow/curation-handoff.js";
-import { prepareGuideRecuration } from "../workflow/guide-recuration.js";
+import { prepareGuideRecuration, resolveGuideGenerationConfirmation } from "../workflow/guide-recuration.js";
 import { activateHandoffChild } from "../workflow/handoff.js";
 import { locateCollection } from "../workflow/locate-collection.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "../workflow/workflow-publication.js";
+import { assertAgentCurationGatePassed, completeAgentCuration, inspectAgentCuration, prepareAgentStage, validateAgentStage } from "../agent-curation/actions.js";
+import { agentStageSchema } from "@bkg/schema";
 
 const execFileAsync = promisify(execFile);
 
@@ -102,6 +110,13 @@ function assertNoDuplicateValues(command: string, name: string, values: readonly
   }
 }
 
+function hasCompleteAgentPromotionCommitments(loaded: LoadedCuration): boolean {
+  const commitments = loaded.curationLock?.promotionCommitments ?? [];
+  if (commitments.length === 0) return false;
+  const committedBookKeys = [...new Set(commitments.map((entry) => entry.bookKey))].sort();
+  return JSON.stringify(committedBookKeys) === JSON.stringify([...loaded.collection.bookKeys].sort());
+}
+
 function assertAbsoluteWorkspace(command: string, value: string): string {
   if (!isAbsolute(value)) {
     throw new Error(`${command}：--workspace 必须是绝对路径：${value}`);
@@ -120,7 +135,7 @@ function assertAbsoluteWorkspace(command: string, value: string): string {
 // grammar onto the other before spawning this process, never the other way around.
 
 export type WorkflowInvocation =
-  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly skillName: string; readonly candidateSeedRoot: string | null; readonly workspaceRoot: string; readonly json: boolean }
+  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly skillName: string; readonly profile?: "quick" | "standard" | "deep"; readonly candidateSeedRoot: string | null; readonly workspaceRoot: string; readonly json: boolean }
   | { readonly mode: "resume"; readonly operation: "build"; readonly runId: string; readonly workspaceRoot: string; readonly json: boolean }
   | {
       readonly mode: "prepare";
@@ -129,6 +144,8 @@ export type WorkflowInvocation =
       readonly inputs: readonly string[];
       readonly rebuildBookKeys: readonly string[];
       readonly recurateGuides: boolean;
+      readonly recurate?: boolean;
+      readonly profile?: "quick" | "standard" | "deep";
       readonly workspaceRoot: string;
       readonly json: boolean;
     }
@@ -147,10 +164,12 @@ export function parseWorkflowInvocation(
 
   if (operation === "build") {
     const skillName = readFlag(args, "skill-name");
+    const profileRaw = readFlag(args, "profile");
+    const profile = profileRaw === undefined ? undefined : curationProfileSchema.parse(profileRaw);
     const candidateSeed = readFlag(args, "candidate-seed");
-    const hasPrepareFields = inputs.length > 0 || skillName !== undefined || candidateSeed !== undefined;
+    const hasPrepareFields = inputs.length > 0 || skillName !== undefined || candidateSeed !== undefined || profileRaw !== undefined;
     if (hasResume && hasPrepareFields) {
-      throw new Error("build：--resume 不得与 --input/--skill-name/--candidate-seed 同时出现（prepare/resume 互斥）");
+      throw new Error("build：--resume 不得与 --input/--skill-name/--profile/--candidate-seed 同时出现（prepare/resume 互斥）");
     }
     if (!hasResume && inputs.length === 0) {
       throw new Error(
@@ -167,6 +186,7 @@ export function parseWorkflowInvocation(
       operation: "build",
       inputs,
       skillName,
+      ...(profile ? { profile } : {}),
       candidateSeedRoot: candidateSeed ?? null,
       workspaceRoot,
       json,
@@ -174,15 +194,18 @@ export function parseWorkflowInvocation(
   }
 
   const target = readFlag(args, "target");
+  const profileRaw = readFlag(args, "profile");
+  const profile = profileRaw === undefined ? undefined : curationProfileSchema.parse(profileRaw);
   const rebuildBookKeys = readFlags(args, "rebuild");
   assertNoDuplicateValues("update", "rebuild", rebuildBookKeys);
   const recurateGuides = args.includes("--recurate-guides");
-  if (recurateGuides && (inputs.length > 0 || rebuildBookKeys.length > 0)) {
+  const recurate = args.includes("--recurate");
+  if ((recurateGuides || recurate) && (inputs.length > 0 || rebuildBookKeys.length > 0)) {
     throw new Error("update：--recurate-guides 只能与 target 一起使用，不能与 --input/--rebuild 同时出现");
   }
-  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0 || recurateGuides;
+  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0 || recurateGuides || recurate || profileRaw !== undefined;
   if (hasResume && hasPrepareFields) {
-    throw new Error("update：--resume 不得与 --target/--input/--rebuild 同时出现（prepare/resume 互斥）");
+    throw new Error("update：--resume 不得与 --target/--input/--rebuild/--profile/--recurate 同时出现（prepare/resume 互斥）");
   }
   if (hasResume) return { mode: "resume", operation: "update", runId: resume!, workspaceRoot, json };
   if (target === undefined) {
@@ -195,6 +218,8 @@ export function parseWorkflowInvocation(
     inputs,
     rebuildBookKeys,
     recurateGuides,
+    ...(recurate ? { recurate } : {}),
+    ...(profile ? { profile } : {}),
     workspaceRoot,
     json,
   };
@@ -233,13 +258,15 @@ export function renderWorkflowResponse(response: WorkflowCliResponse, json: bool
  * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
  */
 const REPEATED_FLAGS = new Set(["route", "input", "rebuild"]);
-const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json", "recurate-guides"]);
+const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json", "recurate-guides", "recurate"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   staging: ["route", "staging", "allow-fixture", "workspace"],
-  publish: ["route", "allow-fixture", "dry-run", "workspace"],
-  build: ["input", "skill-name", "candidate-seed", "resume", "workspace", "json"],
-  update: ["target", "input", "rebuild", "resume", "workspace", "json", "recurate-guides"],
+  publish: ["route", "allow-fixture", "dry-run", "workspace", "agent-run"],
+  build: ["input", "skill-name", "profile", "candidate-seed", "resume", "workspace", "json"],
+  update: ["target", "input", "rebuild", "profile", "resume", "workspace", "json", "recurate-guides", "recurate"],
   "open-collections": [],
+  "open-collection": ["run-id", "view", "workspace"],
+  "agent-curation": ["run-id", "stage", "completion", "workspace", "json"],
 };
 
 /**
@@ -367,7 +394,7 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
         deps.getAnchorResolverFingerprint,
       );
       const { input } = loadedInput;
-      if (loadedInput.formalCuration) {
+      if (loadedInput.formalCuration && !hasCompleteAgentPromotionCommitments(loadedInput.formalCuration)) {
         await deps.assertGate1Passed(workspaceRoot, loadedInput.formalCuration);
       }
 
@@ -756,6 +783,11 @@ export async function finalizeReadyWorkflowRun(
   deps: RunPublishDeps,
   options: { readonly prepareWebAssets?: () => Promise<void> } = {},
 ): Promise<Awaited<ReturnType<typeof readRun>>["run"]> {
+  let usesAgentCurationGate = false;
+  if (await pathExists(join(resolve(workspaceRoot), `.work/collections/${run.runId}/agent-curation/progress.json`))) {
+    await assertAgentCurationGatePassed(workspaceRoot, run.runId);
+    usesAgentCurationGate = true;
+  }
   const rename = await resolveRenameTarget(workspaceRoot, run);
   const allBookKeys = await computeAuthorizedBookKeys(workspaceRoot, run);
   await verifyReadyCollection(workspaceRoot, run, allBookKeys);
@@ -781,7 +813,10 @@ export async function finalizeReadyWorkflowRun(
     deps: {
       workspaceRoot,
       getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
-      assertGate1PassedForPublish: deps.assertGate1PassedForPublish,
+      assertGate1PassedForPublish: async (root, loaded, projected, mode, reader) => {
+        if (usesAgentCurationGate && loaded.collection.id === run.targetCollectionId) return;
+        return deps.assertGate1PassedForPublish(root, loaded, projected, mode, reader);
+      },
       ...(deps.runGit ? { runGit: deps.runGit } : {}),
       ...(deps.clock ? { clock: deps.clock } : {}),
       ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),
@@ -868,7 +903,14 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
               generationDecision,
               ...(deps.clock ? { clock: deps.clock } : {}),
             })
-          : await resolveGenerationConfirmation({
+          : run.curationScope === "view_guides"
+            ? await resolveGuideGenerationConfirmation({
+                workspaceRoot: invocation.workspaceRoot,
+                runId: run.runId,
+                generationDecision,
+                ...(deps.clock ? { clock: deps.clock } : {}),
+              })
+            : await resolveGenerationConfirmation({
               workspaceRoot: invocation.workspaceRoot,
               runId: run.runId,
               generationDecision,
@@ -876,10 +918,24 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
             });
       return workflowRunResponse(result.run);
     }
+    if (run.status === "awaiting_recuration_confirmation") {
+      const recurationDecision = recurationDecisionSchema.parse(await readDecision("recuration-decision.json"));
+      const result = await resolveRecurationConfirmation({
+        workspaceRoot: invocation.workspaceRoot,
+        runId: run.runId,
+        recurationDecision,
+        getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+        ...(deps.clock ? { clock: deps.clock } : {}),
+      });
+      return workflowRunResponse(result.run);
+    }
     if (run.status === "awaiting_curation") {
-      return workflowRunResponse(
-        await completeCurationHandoff(invocation.workspaceRoot, run.runId, deps.clock ? { clock: deps.clock } : {}),
+      await completeAgentCuration(
+        invocation.workspaceRoot,
+        run.runId,
+        deps.clock ? { clock: deps.clock } : {},
       );
+      return workflowRunResponse((await readRun(invocation.workspaceRoot, run.runId)).run);
     }
     if (run.status === "awaiting_handoff_activation") {
       return workflowRunResponse((await activateHandoffChild({
@@ -899,6 +955,7 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
       workspaceRoot: invocation.workspaceRoot,
       inputExpressions: invocation.inputs,
       proposedSkillName: invocation.skillName,
+      profile: invocation.profile ?? "standard",
       ...(invocation.candidateSeedRoot ? { candidateSeedRoot: invocation.candidateSeedRoot } : {}),
       ...(deps.clock ? { clock: deps.clock } : {}),
     });
@@ -917,6 +974,8 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
     target: invocation.target,
     ...(invocation.inputs.length > 0 ? { inputExpressions: invocation.inputs } : {}),
     rebuildBookKeys: invocation.rebuildBookKeys,
+    ...(invocation.profile ? { profile: invocation.profile } : {}),
+    ...(invocation.recurate ? { recurate: true } : {}),
     getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
     ...(deps.clock ? { clock: deps.clock } : {}),
   });
@@ -929,18 +988,56 @@ async function runPublishCommand(args: readonly string[], deps: CompileCliDeps):
   const routeKeys = readFlags(args, "route");
   const allowFixture = args.includes("--allow-fixture");
   const dryRun = args.includes("--dry-run");
+  const agentRunIds = readFlags(args, "agent-run");
+  assertNoDuplicateValues("publish", "agent-run", agentRunIds);
+  const agentCollectionIds = new Set<string>();
+  const republishReceipts: WorkflowPublicationReceipt[] = [];
+  for (const runId of agentRunIds) {
+    const { run } = await readRun(deps.workspaceRoot, runId);
+    if (run.status !== "published") throw new Error(`--agent-run ${runId} 必须是已经原子发布的 published run`);
+    await assertAgentCurationGatePassed(deps.workspaceRoot, runId);
+    const receipt = workflowPublicationReceiptSchema.parse(JSON.parse(await readFile(
+      join(deps.workspaceRoot, `compiled/collections/${run.targetCollectionId}/workflow-receipt.json`),
+      "utf8",
+    )));
+    if (receipt.runId !== run.runId || receipt.collectionId !== run.targetCollectionId || receipt.requestHash !== run.changeSetHash) {
+      throw new Error(`--agent-run ${runId} 与现有 workflow receipt 不匹配`);
+    }
+    republishReceipts.push(receipt);
+    agentCollectionIds.add(run.targetCollectionId);
+  }
 
   await runPublish(
     { routeKeys, allowFixture, dryRun },
     {
       workspaceRoot: deps.workspaceRoot,
       getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
-      assertGate1PassedForPublish: deps.assertGate1PassedForPublish,
+      assertGate1PassedForPublish: async (root, original, projected, mode, reader) => {
+        if (agentCollectionIds.has(original.collection.id)) return;
+        return deps.assertGate1PassedForPublish(root, original, projected, mode, reader);
+      },
       ...(deps.runGit ? { runGit: deps.runGit } : {}),
       ...(deps.clock ? { clock: deps.clock } : {}),
       ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),
+      ...(republishReceipts.length > 0 ? { republishReceipts } : {}),
     },
   );
+}
+
+async function runAgentCurationCommand(args: readonly string[], deps: CompileCliDeps): Promise<Record<string, unknown>> {
+  const [subcommand, ...rest] = args;
+  if (!subcommand || !["inspect", "prepare-stage", "validate-stage", "complete"].includes(subcommand)) {
+    throw new Error("agent-curation：命令必须是 inspect|prepare-stage|validate-stage|complete");
+  }
+  assertWellFormedArgs("agent-curation", rest);
+  const runId = requireFlag(rest, "run-id");
+  const stageRaw = readFlag(rest, "stage");
+  const stage = stageRaw === undefined ? undefined : agentStageSchema.parse(stageRaw);
+  if (subcommand === "inspect") return inspectAgentCuration(deps.workspaceRoot, runId);
+  if (subcommand === "complete") return completeAgentCuration(deps.workspaceRoot, runId);
+  if (!stage) throw new Error(`${subcommand}：缺少 --stage`);
+  if (subcommand === "prepare-stage") return prepareAgentStage(deps.workspaceRoot, runId, stage);
+  return validateAgentStage(deps.workspaceRoot, runId, stage, readFlag(rest, "completion"));
 }
 
 export async function main(argv: readonly string[], deps: CompileCliDeps): Promise<number> {
@@ -964,8 +1061,22 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         assertWellFormedArgs("open-collections", rest);
         console.log(renderOpenCollectionsAction());
         return 0;
+      case "open-collection": {
+        assertWellFormedArgs("open-collection", rest);
+        const workspace = assertAbsoluteWorkspace("open-collection", requireFlag(rest, "workspace"));
+        if (resolve(workspace) !== resolve(deps.workspaceRoot)) throw new Error("open-collection：argv --workspace 与 CLI workspace 不一致");
+        const view = openCollectionViewSchema.parse(requireFlag(rest, "view"));
+        const action = await buildOpenCollectionAction({ workspaceRoot: workspace, runId: requireFlag(rest, "run-id"), view });
+        console.log(renderOpenCollectionAction(action));
+        return 0;
+      }
+      case "agent-curation": {
+        const result = await runAgentCurationCommand(rest, deps);
+        console.log(canonicalJson(result));
+        return 0;
+      }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, build, update, open-collections`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, build, update, open-collections, open-collection`);
     }
     return 0;
   } catch (error) {

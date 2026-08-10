@@ -1,0 +1,64 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { CURATION_PROFILE_CONTRACTS } from "@bkg/schema";
+import { loadSkillContract } from "./load-skill-contract.js";
+
+const skillRoot = `${process.cwd()}/.agents/skills/curate-book-collection`;
+
+describe("curate-book-collection content contract", () => {
+  const skillText = readFileSync(`${skillRoot}/SKILL.md`, "utf8");
+  const normalizedSkillText = skillText.replace(/\s+/g, " ");
+  const profilesText = readFileSync(`${skillRoot}/references/profiles.md`, "utf8");
+  const stagesText = readFileSync(`${skillRoot}/references/stages.md`, "utf8");
+
+  it("stays concise and describes the structured workflow boundary", () => {
+    expect(skillText.split(/\r?\n/).length).toBeLessThan(500);
+    for (const required of [
+      "status",
+      "nextAction",
+      "runId",
+      "requestPath",
+      "targetRouteKey",
+      "chapter-digests",
+      "book-maps",
+      "quality-review",
+      "open_collection",
+      "published",
+      "stale",
+      "cancelled",
+    ]) expect(skillText).toContain(required);
+  });
+
+  it("does not smuggle domain assumptions or implementation capabilities into the generic Skill", () => {
+    for (const forbidden of ["优势谈判", "哈佛商学院谈判课", "negotiation", "Harvard", "bargaining", "confidence score", "probability"]) {
+      expect(skillText.toLowerCase()).not.toContain(forbidden.toLowerCase());
+    }
+    for (const forbidden of ["Parser outputs", "identity.lock.json", "curation.lock.json", "publication outputs"]) {
+      expect(normalizedSkillText).toContain(forbidden);
+    }
+  });
+
+  it("keeps the documented profile caps identical to the machine source", () => {
+    const profileRows: Record<string, string> = {
+      quick: "| quick | 20 | 8 | 3 | 1 | required |",
+      standard: "| standard | 50 | 24 | 8 | 3 | required |",
+      deep: "| deep | 100 | 60 | 16 | 6 | required |",
+    };
+    for (const [profile, contract] of Object.entries(CURATION_PROFILE_CONTRACTS)) {
+      expect(profilesText).toContain(profileRows[profile]);
+      expect(contract.chapterDigestCoverageRatio).toBe(1);
+      expect(contract.requirePairAssessment).toBe(true);
+    }
+  });
+
+  it("documents the same canonical stage order and lets the loader validate the contract", () => {
+    const order = ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"];
+    let previous = -1;
+    for (const stage of order) {
+      const position = stagesText.indexOf(stage);
+      expect(position).toBeGreaterThan(previous);
+      previous = position;
+    }
+    expect(loadSkillContract(skillRoot).name).toBe("curate-book-collection");
+  });
+});

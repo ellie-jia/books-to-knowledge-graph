@@ -51,6 +51,7 @@ import {
 } from "./merge-receipt.js";
 import { readAgentSelfCheckSubmission, type AgentSelfCheckResult } from "./agent-attestation.js";
 import { DIGEST_CONTRACT_FINGERPRINT } from "./contract.js";
+import { parseBootstrapAnchorInventory, parseChapterSourceRegistry } from "../agent-curation/bootstrap-contract.js";
 import {
   computeChapterChunkPlanHash,
   computeChapterChunkPlannerFingerprint,
@@ -489,8 +490,6 @@ async function validateOneChapter(
 
   const candidateCurationRoot = join(resolve(workspaceRoot), run.curationRoot);
   const reader = createFilesystemReader(candidateCurationRoot);
-  const bookMap: BookMap = bookMapSchema.parse(parseYaml(await reader.readText(`books/${bookKey}/book-map.yaml`)));
-  const anchorsLock: AnchorsLock = anchorsLockSchema.parse(JSON.parse(await reader.readText(`books/${bookKey}/anchors.lock.json`)));
   const packageDir = join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey);
   const bookPackage = await readBookPackageFiles(packageDir);
 
@@ -504,7 +503,83 @@ async function validateOneChapter(
     }
     throw error;
   }
-  validateChapterDigestCuration(digest, { bookMap, anchorsLock, anchors: bookPackage.anchors });
+  let bookMap: BookMap | null = null;
+  let anchorsLock: AnchorsLock | null = null;
+  let bookMapMissing = false;
+  let anchorsLockMissing = false;
+  try {
+    bookMap = bookMapSchema.parse(parseYaml(await reader.readText(`books/${bookKey}/book-map.yaml`)));
+  } catch (error) {
+    if (isMissingPathError(error)) bookMapMissing = true;
+    else throw error;
+  }
+  try {
+    anchorsLock = anchorsLockSchema.parse(JSON.parse(await reader.readText(`books/${bookKey}/anchors.lock.json`)));
+  } catch (error) {
+    if (isMissingPathError(error)) anchorsLockMissing = true;
+    else throw error;
+  }
+  if (bookMapMissing !== anchorsLockMissing) {
+    throw new ChapterFinalizeError(`bootstrap candidate 不得只存在 Book Map 或 anchors lock：${bookKey}`);
+  }
+  if (bookMap && anchorsLock) {
+    validateChapterDigestCuration(digest, { bookMap, anchorsLock, anchors: bookPackage.anchors });
+  } else {
+    const inventory = parseBootstrapAnchorInventory(await readFile(
+      join(resolve(workspaceRoot), `.work/collections/${run.runId}/agent-curation/bootstrap/books/${bookKey}/anchor-inventory.json`),
+      "utf8",
+    ));
+    const registry = parseChapterSourceRegistry(await readFile(
+      join(resolve(workspaceRoot), `.work/collections/${run.runId}/agent-curation/candidates/chapter-sources/${bookKey}.json`),
+      "utf8",
+    ));
+    if (inventory.bookKey !== bookKey || registry.bookKey !== bookKey || registry.bookPackageHash !== inventory.bookPackageHash) {
+      throw new ChapterFinalizeError(`bootstrap inventory/registry 未绑定当前 Book Package：${bookKey}`);
+    }
+    const inventoryById = new Map(inventory.anchors.map((anchor) => [anchor.anchorId, anchor]));
+    const digestItems = [
+      ...digest.concepts,
+      ...digest.methods,
+      ...digest.mechanisms,
+      ...digest.conditions,
+      ...digest.limitations,
+      ...digest.methods.flatMap((method) => method.limitations),
+    ];
+    if (digestItems.some((item) => item.promotedNodeRefs.length > 0)) {
+      throw new ChapterFinalizeError(`bootstrap Digest 在 Book Map stage 前不得包含 promotedNodeRefs：${bookKey}/${chapterKey}`);
+    }
+    const usedSourceRefs = new Set([...digest.summary.sourceRefs, ...digestItems.flatMap((item) => item.sourceRefs)]);
+    for (const sourceRef of usedSourceRefs) {
+      const source = registry.sources[sourceRef];
+      const bindings = registry.bindings[sourceRef];
+      if (!source || !bindings || source.chapterKey !== chapterKey) {
+        throw new ChapterFinalizeError(`bootstrap Digest sourceRef 未解析到当前章节 registry：${bookKey}/${chapterKey}/${sourceRef}`);
+      }
+      for (const binding of bindings) {
+        const anchor = inventoryById.get(binding.anchorId);
+        if (!anchor || anchor.textHash !== binding.textHash) {
+          throw new ChapterFinalizeError(`bootstrap registry binding 与 anchor inventory 不一致：${bookKey}/${sourceRef}`);
+        }
+      }
+    }
+    anchorsLock = anchorsLockSchema.parse(Object.fromEntries(Object.entries(registry.bindings).map(([label, bindings]) => [label, {
+      confirmed: {
+        anchors: bindings.map((binding) => {
+          const anchor = inventoryById.get(binding.anchorId)!;
+          return { anchorId: binding.anchorId, textHash: binding.textHash, previousHash: anchor.previousHash, nextHash: anchor.nextHash };
+        }),
+        sourceSha256: bookPackage.manifest.sourceSha256,
+        parserFingerprint: bookPackage.manifest.parserFingerprint,
+      },
+      migration: {
+        status: "unchanged",
+        anchorOutcomes: bindings.map((binding) => ({ anchorId: binding.anchorId, status: "unchanged", candidateAnchorIds: [binding.anchorId], candidateBasis: "exact_hash", candidatesTruncated: false })),
+        sourceSha256: bookPackage.manifest.sourceSha256,
+        parserFingerprint: bookPackage.manifest.parserFingerprint,
+        anchorResolverFingerprint: bookPackage.manifest.parserFingerprint,
+      },
+    }])));
+  }
 
   assertDigestMatchesMergeReceipt(digest, mergeReceipt, completions, anchorsLock);
 
@@ -614,6 +689,56 @@ function buildLockEntry(chapter: ChapterFinalizeChapterResult) {
   });
 }
 
+async function persistChapterDigestLocks(
+  workspaceRoot: string,
+  run: AwaitingCurationRun,
+  chapters: readonly ChapterFinalizeChapterResult[],
+): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const byBook = new Map<string, ChapterFinalizeChapterResult[]>();
+  for (const chapter of chapters) {
+    const entries = byBook.get(chapter.bookKey) ?? [];
+    entries.push(chapter);
+    byBook.set(chapter.bookKey, entries);
+  }
+
+  const curationRoot = join(root, run.curationRoot);
+  for (const [bookKey, bookChapters] of byBook) {
+    const lockPath = join(curationRoot, "books", bookKey, "chapter-digests.lock.json");
+    let existingLock: ChapterDigestsLock | null = null;
+    try {
+      existingLock = chapterDigestsLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const touchedChapterKeys = new Set(bookChapters.map((chapter) => chapter.chapterKey));
+    const packageDir = join(root, run.candidateRoot, "books", bookKey);
+    const currentPackage = await readBookPackageFiles(packageDir);
+    const currentChapterKeys = new Set(currentPackage.chapters.chapters.map((chapter) => chapter.chapterKey));
+    const untouchedEntries = (existingLock?.entries ?? []).filter(
+      (entry) => !touchedChapterKeys.has(entry.chapterKey) && currentChapterKeys.has(entry.chapterKey),
+    );
+    const newEntries = bookChapters.map(buildLockEntry);
+    const entries = [...untouchedEntries, ...newEntries].sort((a, b) =>
+      a.chapterKey < b.chapterKey ? -1 : a.chapterKey > b.chapterKey ? 1 : 0,
+    );
+    const lock = chapterDigestsLockSchema.parse({ schemaVersion: 2, bookKey, entries });
+    await writeAtomically(lockPath, `${JSON.stringify(lock)}\n`);
+  }
+}
+
+/**
+ * Compiler-owned second phase for staged Agent curation. It validates the private P1-B
+ * completions again against the final (promotion-projected) Digest leaves and writes only the
+ * durable chapter locks. It deliberately does not create `curation-complete.json`; the generic
+ * six-stage runner owns that handoff after every required stage has passed.
+ */
+export async function finalizeChapterDigestLocks(workspaceRoot: string, runId: string): Promise<void> {
+  const run = await loadFinalizableRun(workspaceRoot, runId);
+  const validated = await validateChapterCompletions(workspaceRoot, runId);
+  await persistChapterDigestLocks(workspaceRoot, run, validated.chapters);
+}
+
 async function writeAtomically(absolutePath: string, bytes: string): Promise<void> {
   const tempPath = join(dirname(absolutePath), `.${randomUUID()}.tmp`);
   await writeFile(tempPath, bytes, "utf8");
@@ -645,34 +770,9 @@ export async function finalizeChapterCoverage(
 
   const decisionHash = computeGenerationDecisionHash(run.generationDecision);
   const validated = await validateChapterCompletions(workspaceRoot, runId);
-  const byBook = new Map<string, ChapterFinalizeChapterResult[]>();
-  for (const chapter of validated.chapters) {
-    const entries = byBook.get(chapter.bookKey) ?? [];
-    entries.push(chapter);
-    byBook.set(chapter.bookKey, entries);
-  }
+  await persistChapterDigestLocks(workspaceRoot, run, validated.chapters);
 
   const curationRoot = join(root, run.curationRoot);
-  for (const [bookKey, chapters] of byBook) {
-    const lockPath = join(curationRoot, "books", bookKey, "chapter-digests.lock.json");
-    let existingLock: ChapterDigestsLock | null = null;
-    try {
-      existingLock = chapterDigestsLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-    const touchedChapterKeys = new Set(chapters.map((chapter) => chapter.chapterKey));
-    const packageDir = join(root, run.candidateRoot, "books", bookKey);
-    const currentPackage = await readBookPackageFiles(packageDir);
-    const currentChapterKeys = new Set(currentPackage.chapters.chapters.map((chapter) => chapter.chapterKey));
-    const untouchedEntries = (existingLock?.entries ?? []).filter(
-      (entry) => !touchedChapterKeys.has(entry.chapterKey) && currentChapterKeys.has(entry.chapterKey),
-    );
-    const newEntries = chapters.map(buildLockEntry);
-    const entries = [...untouchedEntries, ...newEntries].sort((a, b) => (a.chapterKey < b.chapterKey ? -1 : a.chapterKey > b.chapterKey ? 1 : 0));
-    const lock = chapterDigestsLockSchema.parse({ schemaVersion: 2, bookKey, entries });
-    await writeAtomically(lockPath, `${JSON.stringify(lock)}\n`);
-  }
 
   // A source-change curation request also asks the existing non-chapter deterministic checks.
   // Validate the complete candidate overlay now that its generated Digest locks exist, rather
@@ -697,7 +797,7 @@ export async function finalizeChapterCoverage(
   const modifiedFiles = [...diff.changed, ...diff.added, ...diff.removed].sort();
   assertCurationCompleteMatchesCandidateDiff(diff, modifiedFiles, scope);
 
-  const allChapters = [...byBook.values()].flat();
+  const allChapters = validated.chapters;
   const deterministicResults: AgentSelfCheckResult[] = request.requiredSelfChecks
     .filter((id): id is SelfCheckId => SELF_CHECK_REGISTRY[id as SelfCheckId]?.kind === "deterministic")
     .map((id) => ({

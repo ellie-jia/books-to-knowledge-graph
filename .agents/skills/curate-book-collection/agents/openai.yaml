@@ -1,0 +1,5 @@
+interface:
+  display_name: Curate Book Collection
+  short_description: Build and open source-backed knowledge from EPUB collections
+  default_prompt: Use $curate-book-collection to build or continue this book collection, publish it safely, and open its knowledge canvas when requested.
+

@@ -8,6 +8,7 @@ import {
   RESOLVER_FINGERPRINT,
   ROUTE_KEY,
   buildAnchors,
+  rewriteFormalCurationLockIdentity,
   writeFormalWorkspace,
   type BuiltAnchor,
   type WorkspaceOptions,
@@ -246,6 +247,11 @@ describe("compile staging", () => {
       )
       .replace(/^name: .+$/m, "name: Curation Test Collection Two");
     await writeFile(collectionPath, secondCollection, "utf8");
+    await rewriteFormalCurationLockIdentity(
+      workspaceRoot,
+      secondRoute,
+      "019c1e7a-4db2-7a68-bc37-12825b7b3c9b",
+    );
     const stagingDir = await freshStaging();
 
     const incomplete = await run(
@@ -785,5 +791,29 @@ describe("compile open-collections", () => {
     const { code, stderr } = await run(["open-collections", "negotiation-strategy--a13f2c"], compileDeps(workspaceRoot));
     expect(code).toBe(1);
     expect(stderr).toContain("无法识别的参数");
+  });
+});
+
+describe("compile open-collection", () => {
+  it("requires the run-bound workspace, view and run id flags", async () => {
+    const workspaceRoot = await freshRoot();
+    const deps = compileDeps(workspaceRoot);
+    const missingView = await run(["open-collection", "--workspace", workspaceRoot, "--run-id", RUN_ID], deps);
+    expect(missingView.code).toBe(1);
+    expect(missingView.stderr).toContain("--view");
+    const unknown = await run(["open-collection", "--workspace", workspaceRoot, "--run-id", RUN_ID, "--view", "full_graph", "--url", "https://evil.example"], deps);
+    expect(unknown.code).toBe(1);
+    expect(unknown.stderr).toContain("未知参数");
+  });
+
+  it("rejects relative workspaces and duplicate binding flags before reading a run", async () => {
+    const workspaceRoot = await freshRoot();
+    const deps = compileDeps(workspaceRoot);
+    const relative = await run(["open-collection", "--workspace", "relative", "--run-id", RUN_ID, "--view", "full_graph"], deps);
+    expect(relative.code).toBe(1);
+    expect(relative.stderr).toContain("必须是绝对路径");
+    const duplicate = await run(["open-collection", "--workspace", workspaceRoot, "--run-id", RUN_ID, "--run-id", RUN_ID, "--view", "full_graph"], deps);
+    expect(duplicate.code).toBe(1);
+    expect(duplicate.stderr).toContain("不得重复");
   });
 });

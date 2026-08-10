@@ -1,0 +1,264 @@
+import { createHash } from "node:crypto";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { afterEach, describe, expect, it } from "vitest";
+import type { AgentStage, AgentStageRequest, WorkflowRun } from "@bkg/schema";
+import { canonicalJsonFile } from "../canonical-json.js";
+import { hashCanonical } from "../fingerprint.js";
+import { hashCurationTreeSnapshot, snapshotCurationTree } from "../workflow/curation-handoff.js";
+import { casAdvanceRun, createRun, readRun } from "../workflow/run-store.js";
+import { assertAgentCurationGatePassed, completeAgentCuration, prepareAgentStage, validateAgentStage } from "./actions.js";
+import { seedAgentCurationTestWorkspace } from "./test-support.js";
+import { requiredQualityChecks } from "./validate-quality.js";
+
+const STAGES: AgentStage[] = ["book-maps", "connections", "presentations", "guides", "quality-review"];
+const SHA = `sha256:${"c".repeat(64)}`;
+const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
+
+let roots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
+  roots = [];
+});
+
+function runIdFor(bookCount: number): string {
+  return `run_${String(bookCount).repeat(32)}`;
+}
+
+function makeRun(
+  bookKeys: readonly string[],
+  runId: string,
+  execution: "local" | "remote" = "local",
+): Extract<WorkflowRun, { status: "awaiting_curation" }> {
+  const sortedBookKeys = [...bookKeys].sort();
+  return {
+    schemaVersion: 4, runId, operation: "build", revision: 0, previousHash: null,
+    createdAt: "2026-08-10T00:00:00Z", updatedAt: "2026-08-10T00:00:00Z",
+    targetCollectionId: COLLECTION_ID, targetRouteKey: `recorded-${bookKeys.length}--a13f2c`,
+    candidateRoot: `.work/collections/${runId}/compiled`, changeSetHash: SHA,
+    curationScope: "source_changes", guideRecurationAuthoritySnapshotHash: null,
+    inputSnapshot: { sourceInputs: ["fixtures/p1c/non-negotiation"], files: [] },
+    status: "awaiting_curation", nextAction: "edit_curation",
+    requestPath: `.work/collections/${runId}/curation-request.json`,
+    bookKeyAssignment: null, removalDecision: null, skillConflictChoice: null,
+    generationDecision: {
+      bookKeys: sortedBookKeys, collectionName: "Recorded Fixture", skillName: `recorded-${bookKeys.length}`,
+      skillOutputPath: `.agents/skills/recorded-${bookKeys.length}`, purpose: "synthesis", depth: "study",
+      executionMode: execution,
+      provider: execution === "remote" ? "test-provider" : null,
+      remoteContentConsent: execution === "remote" ? true : null,
+      chapterTransferEstimate: null,
+      curationTransferEstimate: execution === "remote"
+        ? { provider: "test-provider", model: "test-model", method: "test tokenizer", estimatedInputTokens: 1, estimatedOutputTokens: 1 }
+        : null,
+      requestHash: SHA,
+    },
+    affectedBookKeys: sortedBookKeys,
+    affectedChapters: [],
+    chapterAnalysisRoot: null,
+    curationRoot: `.work/collections/${runId}/curation`,
+    curationRequestHash: SHA, curationBaselineHash: SHA,
+  };
+}
+
+async function snapshotFiles(root: string): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  async function walk(current: string): Promise<void> {
+    for (const entry of await readdir(current, { withFileTypes: true })) {
+      const absolute = join(current, entry.name);
+      if (entry.isDirectory()) await walk(absolute);
+      else if (entry.isFile()) result[relative(root, absolute)] = (await readFile(absolute)).toString("base64");
+    }
+  }
+  await walk(root);
+  return result;
+}
+
+async function writeYaml(path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, stringifyYaml(value), "utf8");
+}
+
+function digestFor(bookKey: string) {
+  return {
+    schemaVersion: 1 as const, bookKey, chapterKey: "ch01",
+    summary: { text: `${bookKey} 的可复用实践摘要。`, sourceRefs: ["source-one"] },
+    concepts: [{ key: "core-practice", term: "核心实践", definition: "一种可跨情境复用且有来源支持的实践。", sourceRefs: ["source-one"], promotedNodeRefs: ["core-practice"] }],
+    methods: [], mechanisms: [], conditions: [], limitations: [],
+  };
+}
+
+async function seedSemanticCuration(root: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>, bookKeys: readonly string[]): Promise<void> {
+  for (const bookKey of bookKeys) {
+    await writeYaml(join(root, run.curationRoot, "books", bookKey, "chapter-digests/ch01.yaml"), digestFor(bookKey));
+    await writeYaml(join(root, run.curationRoot, "books", bookKey, "book-map.yaml"), {
+      book: bookKey, short_title: bookKey, focus_summary: `${bookKey} fixture`,
+      sources: { "source-one": { chapterHint: "第一章", rangeHint: "p001", quoteHint: "可复用" } },
+      themes: [{ key: "practice", title: "实践", sourceRefs: ["source-one"], itemRefs: ["core-practice"] }],
+      items: [{ key: "core-practice", type: "method", title: "核心实践", summary: "跨情境复用的实践。", sourceRefs: ["source-one"], provenance: "author_explicit", titleSource: "curated_label" }],
+      relations: [], retiredKeys: { items: [], relations: [], sources: [] },
+    });
+  }
+  await writeYaml(join(root, run.curationRoot, "collections", run.targetRouteKey, "connections.yaml"), { connections: [] });
+  await writeYaml(join(root, run.curationRoot, "collections", run.targetRouteKey, "views/overview.yaml"), { type: "overview", recommendedConnectionKeys: [] });
+}
+
+async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>, request: AgentStageRequest, bookKeys: readonly string[]): Promise<Array<{ path: string; sha256: string; bytes: number }>> {
+  const privateRoot = `.work/collections/${run.runId}/agent-curation/candidates`;
+  const paths: string[] = [];
+  if (request.stage === "chapter-digests") {
+    const path = `${privateRoot}/chapter-sources/protocol.json`;
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 1, bookKeys }), "utf8");
+    paths.push(path);
+  } else if (request.stage === "book-maps") {
+    for (const bookKey of bookKeys) {
+      const path = `${privateRoot}/promotion-assessments/${bookKey}.json`;
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 1, bookKey, digestSetHash: hashCanonical([digestFor(bookKey)]), assessments: [{
+        schemaVersion: 1, candidateRef: `${bookKey}/ch01/core-practice`, decision: "create_node", eligiblePromotion: { kind: "create_node" },
+        targetNodeRef: null, proposedNodeRef: `${bookKey}/core-practice`, proposedNodeContentHash: SHA,
+        evidenceSourceRefs: [`${bookKey}/source-one`], comparedNodeRefs: [], supportingCandidateRefs: [], convergenceCandidateRefs: [`${bookKey}/ch01/core-practice`],
+        valueSignals: { standalone: true, actionableOrExplanatory: true, reusableAcrossContexts: true, supportedAcrossChapters: false, supportedAcrossBooks: false },
+        reasonCode: "new_reusable_knowledge", rationale: "协议 fixture 使用明确来源与显式节点映射。",
+      }] }), "utf8");
+      paths.push(path);
+    }
+  } else if (request.stage === "connections") {
+    const path = `${privateRoot}/pair-assessments.json`;
+    const assessments = bookKeys.length === 2 ? [{
+      bookKeys: [...bookKeys].sort(),
+      evaluatedNodeRefs: bookKeys.map((bookKey) => `${bookKey}/core-practice`).sort(),
+      evaluatedSourceRefs: bookKeys.map((bookKey) => `${bookKey}/source-one`).sort(),
+      acceptedConnectionKeys: [], noConnectionReason: "合成协议 fixture 不虚构跨书关系。",
+    }] : [];
+    await writeFile(join(root, path), canonicalJsonFile({ assessments }), "utf8");
+    paths.push(path, `${run.curationRoot}/collections/${run.targetRouteKey}/connections.yaml`);
+  } else if (request.stage === "presentations" || request.stage === "guides") {
+    paths.push(`${run.curationRoot}/collections/${run.targetRouteKey}/views/overview.yaml`);
+  } else {
+    const path = `${privateRoot}/quality-review.json`;
+    const checks = requiredQualityChecks(run.curationScope, STAGES);
+    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 1, profile: "standard", curationScope: run.curationScope, requiredStages: STAGES, requiredQualityChecks: checks, checks: checks.map((id) => ({ id, passed: true, actualCount: 0, details: "recorded structural protocol" })), candidateHash: request.inputHash, passed: true }), "utf8");
+    paths.push(path);
+  }
+  return Promise.all(paths.map(async (path) => {
+    const bytes = await readFile(join(root, path));
+    return { path, sha256: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, bytes: bytes.byteLength };
+  }));
+}
+
+async function driveRecordedRun(bookKeys: readonly string[]): Promise<{ root: string; pairCount: number; run: WorkflowRun }> {
+  bookKeys = [...bookKeys].sort();
+  const root = await mkdtemp(join(tmpdir(), "bkg-recorded-agent-"));
+  roots.push(root);
+  const runId = runIdFor(bookKeys.length);
+  const run = makeRun(bookKeys, runId);
+  const bound = await seedAgentCurationTestWorkspace(root, run);
+  await seedSemanticCuration(root, run, bookKeys);
+  const baseline = Object.fromEntries(await snapshotCurationTree(join(root, run.curationRoot)));
+  await writeFile(join(root, `.work/collections/${runId}/curation-baseline.json`), canonicalJsonFile(baseline), "utf8");
+  await createRun(root, { ...run, generationDecision: { ...run.generationDecision!, requestHash: bound.generationRequestHash }, curationRequestHash: bound.requestHash, curationBaselineHash: hashCanonical(baseline) });
+  let pairCount = 0;
+  for (const stage of STAGES) {
+    const stageRequest = await prepareAgentStage(root, runId, stage);
+    const outputFiles = await writeStageOutputs(root, run, stageRequest, bookKeys);
+    const completion = {
+      schemaVersion: 1, runId, requestHash: stageRequest.requestHash, stage, stageIndex: stageRequest.stageIndex,
+      execution: stageRequest.execution, actualInputBytes: stageRequest.inputBytes, actualInputHash: stageRequest.inputHash,
+      confirmedTransferManifestHash: stageRequest.confirmedTransferManifestHash,
+      outputFiles, semanticCounts: {}, warnings: [],
+    };
+    const completionPath = join(root, `.work/collections/${runId}/agent-curation/completions/${stage}.json`);
+    await mkdir(dirname(completionPath), { recursive: true });
+    await writeFile(completionPath, canonicalJsonFile(completion), "utf8");
+    await validateAgentStage(root, runId, stage);
+    if (stage === "connections") pairCount = bookKeys.length === 2 ? 1 : 0;
+  }
+  const completePath = join(root, `.work/collections/${runId}/curation-complete.json`);
+  await writeFile(completePath, canonicalJsonFile({
+    requestHash: bound.requestHash, executionMode: "local", provider: null,
+    candidateCurationHash: hashCurationTreeSnapshot(await snapshotCurationTree(join(root, run.curationRoot))), modifiedFiles: [],
+    selfCheckResults: [{ checkId: "connections_resolve", passed: true, notes: "recorded protocol" }],
+  }), "utf8");
+  await completeAgentCuration(root, runId, { clock: () => "2026-08-10T00:00:01Z" });
+  return { root, pairCount, run: (await readRun(root, runId)).run };
+}
+
+describe("recorded generic curation protocol", () => {
+  it("replays the one-book branch without pair assessments and without model/provider data", async () => {
+    const first = await driveRecordedRun(["urban-balcony-gardening"]);
+    expect(first.pairCount).toBe(0);
+    expect(first.run.status).toBe("ready_to_publish");
+    await expect(assertAgentCurationGatePassed(first.root, first.run.runId)).resolves.toBeUndefined();
+    expect(JSON.stringify(await snapshotFiles(join(first.root, ".work")))).not.toContain("第1次观察记录");
+    expect(Object.keys(await snapshotFiles(join(first.root, ".work"))).some((path) => path.endsWith("identity.lock.json"))).toBe(false);
+    const digest = parseYaml(await readFile(join(first.root, first.run.candidateRoot.replace("/compiled", "/curation"), "books/urban-balcony-gardening/chapter-digests/ch01.yaml"), "utf8")) as { concepts: Array<{ promotedNodeRefs: string[] }> };
+    expect(digest.concepts[0]?.promotedNodeRefs).toEqual(["core-practice"]);
+    const finalization = JSON.parse(await readFile(join(first.root, `.work/collections/${first.run.runId}/agent-curation/candidates/promotion-finalizations/urban-balcony-gardening.json`), "utf8")) as { digestSetHash: string };
+    const lock = JSON.parse(await readFile(join(first.root, `.work/collections/${first.run.runId}/curation/collections/${first.run.targetRouteKey}/curation.lock.json`), "utf8")) as { promotionCommitments: Array<{ digestSetHash: string }> };
+    expect(lock.promotionCommitments[0]?.digestSetHash).toBe(finalization.digestSetHash);
+  });
+
+  it("replays the two-book branch with exactly one pair assessment and byte-identical repeat", async () => {
+    const first = await driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"]);
+    const firstSnapshot = await snapshotFiles(join(first.root, ".work/collections"));
+    expect(first.pairCount).toBe(1);
+    expect(first.run.status).toBe("ready_to_publish");
+    await expect(assertAgentCurationGatePassed(first.root, first.run.runId)).resolves.toBeUndefined();
+    const second = await driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"]);
+    expect(await snapshotFiles(join(second.root, ".work/collections"))).toEqual(firstSnapshot);
+  });
+
+  it("rejects publication authorization when candidate curation drifts after quality review", async () => {
+    const completed = await driveRecordedRun(["urban-balcony-gardening"]);
+    const mapPath = join(completed.root, `.work/collections/${completed.run.runId}/curation/books/urban-balcony-gardening/book-map.yaml`);
+    await writeFile(mapPath, `${await readFile(mapPath, "utf8")}\n# drift\n`, "utf8");
+    await expect(assertAgentCurationGatePassed(completed.root, completed.run.runId)).rejects.toThrow(/candidate 已漂移/);
+  });
+
+  it("rejects an all-route republish when published authority drifted from the quality-bound candidate", async () => {
+    const completed = await driveRecordedRun(["urban-balcony-gardening"]);
+    const current = await readRun(completed.root, completed.run.runId);
+    if (current.run.status !== "ready_to_publish") throw new Error("recorded run must be ready");
+    await cp(
+      join(completed.root, `.work/collections/${completed.run.runId}/curation`),
+      join(completed.root, "curation"),
+      { recursive: true },
+    );
+    const { precommitIntent: _precommitIntent, ...publishedBase } = current.run;
+    await casAdvanceRun(completed.root, {
+      ...publishedBase,
+      status: "published",
+      nextAction: null,
+      requestPath: null,
+      revision: current.run.revision + 1,
+      previousHash: current.hash,
+      updatedAt: "2026-08-10T00:00:02Z",
+    });
+    await expect(assertAgentCurationGatePassed(completed.root, completed.run.runId)).resolves.toBeUndefined();
+    const authorityMap = join(completed.root, "curation/books/urban-balcony-gardening/book-map.yaml");
+    await writeFile(authorityMap, `${await readFile(authorityMap, "utf8")}\n# authority drift\n`, "utf8");
+    await expect(assertAgentCurationGatePassed(completed.root, completed.run.runId)).rejects.toThrow(/authority 已偏离/);
+  });
+
+  it("uses the curation estimate model for remote recuration with no chapter transfer", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-recorded-agent-remote-"));
+    roots.push(root);
+    const runId = `run_${"9".repeat(32)}`;
+    const run = makeRun(["urban-balcony-gardening"], runId, "remote");
+    const bound = await seedAgentCurationTestWorkspace(root, run);
+    await createRun(root, {
+      ...run,
+      generationDecision: { ...run.generationDecision!, requestHash: bound.generationRequestHash },
+      curationRequestHash: bound.requestHash,
+      curationBaselineHash: bound.baselineHash,
+    });
+
+    const request = await prepareAgentStage(root, runId, "book-maps");
+    expect(request.execution).toEqual({ mode: "remote", provider: "test-provider", model: "test-model" });
+  });
+});

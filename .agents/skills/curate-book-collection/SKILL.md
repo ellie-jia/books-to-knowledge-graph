@@ -1,0 +1,40 @@
+---
+name: curate-book-collection
+description: Curate or recurate 1–N EPUB books into source-backed ChapterDigests, auditable selected Book Maps, cross-book relations, Canvas/MethodChain views, evidence guides, Web data, and a Collection Skill through the repository's resumable workflow. Use when a books-to-knowledge-graph run is awaiting action, or when the user asks in natural language to build, update, fold in, change profile, semantically recurate, publish, or open a book Collection from EPUB files or folders.
+---
+
+# Curate Book Collection
+
+This Skill is the single generic orchestrator for building and rec urating EPUB Collections. It
+does not contain a model SDK, Parser implementation, Compiler implementation, or publisher.
+
+## Entry branches
+
+For a folder request, resolve the folder to an absolute path, ask the user to confirm the kebab-case
+Collection Skill name, then invoke the documented high-level `build` or `update` command. Follow only
+the structured JSON fields `status`, `nextAction`, `runId`, `requestPath`, and `targetRouteKey` until
+the workflow pauses or reaches `awaiting_curation`.
+
+For a pending run, inspect the run first. Verify the required confirmation and consent decisions,
+then read only the reference for the current stage. Prepare one stage, edit only its declared
+candidate outputs, validate it, and repeat until the stage plan is complete. Never parse the
+human-readable summary to choose the next action.
+
+## Staged curation
+
+The canonical stages are `chapter-digests`, `book-maps`, `connections`, `presentations`, `guides`,
+and `quality-review`. Use the machine-readable contract and profile references in this directory.
+Do not create a Book Map node, relation, view, guide, or source identity without a confirmed source
+reference. Every Digest semantic unit receives exactly one private promotion assessment.
+
+The Skill may write only allowlisted candidate and private work paths returned by `prepare-stage`.
+It never writes authority, `anchors.lock.json`, `identity.lock.json`, `curation.lock.json`, Parser
+outputs, or publication outputs directly. It stops on stale requests, path escapes, validation
+failure, missing consent, ambiguous identity, blocked or cancelled runs, and required user choices.
+
+After `complete`, return to the high-level resume loop. Do not call the low-level publisher from the
+Skill. When the terminal response is `published`, request the declarative `open_collection` action;
+only then consume its effective route and publication fingerprint. Opening the published page does
+not authorize recuration, transfer source text, or expose private reasoning. The host serves the
+explicit workspace and verifies `/data/index.json` before navigation.
+
