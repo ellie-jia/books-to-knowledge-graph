@@ -38,7 +38,7 @@ npm run build
 
 构建结果先写入 `packages/web/dist/`。这还不是最终可服务的发布目录。
 
-### 2.2 发布谈判策略 Collection
+### 2.2 发布 Collection
 
 正式 publish 会执行 Git preflight。先确认被追踪文件没有尚未提交的修改：
 
@@ -54,6 +54,16 @@ npm run compile -- publish --route negotiation-strategy--a13f2c
 
 发布成功后，终端应显示 `status=published`。Compiler 会原子组装仓库根目录的 `dist/`、
 `local-sources/` 及相关 Skill 输出。
+
+通用 Agent 流程的候选必须通过 terminal run 授权，不应回退到旧 Gate 1。通常直接 resume
+`ready_to_publish` run；只在验收/重建所有 route 时显式传入：
+
+```fish
+npm run compile -- publish \
+  --route negotiation-strategy--a13f2c \
+  --route regenerative-growing--477e79 \
+  --agent-run run_ead1fc5e068ef84eaf3685be136d9751
+```
 
 ### 2.3 启动服务器
 
@@ -126,6 +136,8 @@ npm run compile -- publish --route negotiation-strategy--a13f2c
 | 书间关联目录 | `/collections/negotiation-strategy--a13f2c/connections` |
 | Collection Skill | `/collections/negotiation-strategy--a13f2c/skill` |
 | 来源阅读器 | `/collections/negotiation-strategy--a13f2c/sources` |
+| Gate 7 再生种植知识全景 | `/collections/regenerative-growing--477e79/explore/knowledge-canvas?preset=full-graph` |
+| Gate 7 再生种植来源 | `/collections/regenerative-growing--477e79/sources` |
 
 ### 4.1 Agent 自然语言入口
 
@@ -183,6 +195,50 @@ env UV_CACHE_DIR=/private/tmp/bkg-p0f-uv-cache uv run --directory parser books-t
   --workspace $bkg_workspace \
   --json
 ```
+
+## 6. 用通用 Skill 处理任意 EPUB 文件夹
+
+在 Codex 中可以直接说：
+
+> 把 `/绝对路径/书籍目录` 中的 EPUB 做成 standard 知识图谱，发布后打开页面。
+
+项目 Skill `curate-book-collection` 会发现目录中的 EPUB，并驱动 build/update/recurate 的结构化状态。
+必须由用户确认的名称、Skill 冲突、删除和远程内容传输不会被自动猜测。命令行入口也可直接使用：
+
+```fish
+set bkg_workspace (pwd)
+env UV_CACHE_DIR=/private/tmp/bkg-agent-cache uv run --directory parser books-to-knowledge-graph build \
+  /绝对路径/书籍目录 \
+  --skill-name my-book-collection \
+  --profile standard \
+  --workspace $bkg_workspace \
+  --json
+```
+
+每次只依据 JSON 的 `status`、`nextAction`、`runId` 和 `requestPath` 继续。进入 Agent 策展阶段后，
+使用上一节文档所列的 `agent-curation inspect/prepare-stage/validate-stage/complete`；不要手工编辑
+workflow-run 或任何 `*.lock.json`。发布成功后，用 terminal runId 取得页面动作：
+
+```fish
+npm run compile -- open-collection --workspace (pwd) --run-id <RUN_ID> --view full_graph
+```
+
+返回的 JSON 只包含经过 receipt、build report 和已发布 index 共同验证的站内相对路径；服务启动并且
+`/data/index.json` 可访问后再打开该路径。
+
+本地模式不会调用外部 LLM API；宿主 Agent在当前任务内完成语义策展，decision 中的
+provider/model/remote consent 都必须为 `null`。选择 remote 时，必须先展示 generation request 中
+真实的章节与后续策展传输清单、provider/model 估算，并由用户明确确认。不要把示例里的 consent
+复制到新 run。
+
+若只想验证当前发布产物，运行：
+
+```fish
+npm run test:e2e:published --workspace @bkg/web
+```
+
+该命令会先构建 Web shell、重新发布所有正式 route（对通用 route 自动绑定最新 terminal Agent
+run），再启动根 `dist` 服务器；不会测试开发服务器留下的旧产物。
 
 恢复命令必须与原 operation 一致：
 
@@ -266,9 +322,9 @@ env UV_CACHE_DIR=/private/tmp/bkg-p1a-uv-cache uv run --directory parser books-t
 prepare、完成策展和取得发布写锁后三个时点都会重验 authority snapshot。并发 run 若发现另一项发布
 已经改变 Collection、Skill、compiled 数据或 source manifest，会进入 `stale`，不会覆盖较新的导读。
 
-## 6. 修改代码后的推荐验证流程
+## 7. 修改代码后的推荐验证流程
 
-### 6.1 快速检查
+### 7.1 快速检查
 
 ```fish
 npm run typecheck
@@ -276,7 +332,7 @@ npm run lint
 npm test
 ```
 
-### 6.2 Web 生产构建与安全扫描
+### 7.2 Web 生产构建与安全扫描
 
 ```fish
 npm run build
@@ -285,7 +341,7 @@ npm run check:bundle --workspace @bkg/web
 
 Bundle 检查会确认生产包中没有浏览器端 ELK、完整原文或不应进入构建的本地来源。
 
-### 6.3 浏览器自动化
+### 7.3 浏览器自动化
 
 运行以 Vite 开发服务器为对象的布局与交互测试：
 
@@ -303,7 +359,7 @@ npm run test:e2e:published --workspace @bkg/web
 服务器。它不会复用旧服务器或旧的根 `dist/`；其中 Gate 5 journey 不做网络 mock，会同时核对导读、
 图节点和 Collection Skill。
 
-### 6.4 Parser 测试
+### 7.4 Parser 测试
 
 首次准备 Parser 环境：
 
@@ -317,7 +373,7 @@ uv sync --directory parser
 uv run --directory parser pytest -q
 ```
 
-## 7. 常见问题
+## 8. 常见问题
 
 ### 启动时报 `distRoot 不存在`
 
@@ -358,7 +414,7 @@ publish，并刷新页面。
 如果报告来自 Git preflight，先运行 `git status --short`，确认被追踪修改已经按预期提交，而且发布
 输出目录没有被 Git 错误追踪。
 
-## 8. 最短启动命令
+## 9. 最短启动命令
 
 已经安装依赖且只想快速启动当前正式数据时：
 

@@ -1,15 +1,16 @@
 # Agent Curation 工作流
 
-> 状态：v2（P0-F）
+> 状态：v4（P1-C）
 >
-> 适用范围：从确认书单到记录 Gate 1 可行性结论的全过程。
+> 适用范围：从确认书单到 Gate 7 发布与页面动作的全过程。
 >
 > 权威关系：本文档描述 Agent 必须遵循的**顺序与自检项**；数据是否合法由 TypeScript Schema
 > 与 Compiler 校验决定，语义是否可信由本文档描述的自检决定。两者互不替代。
 
-## 1. 固定顺序
+## 1. 旧版手工 Gate 1 顺序
 
-Curation 必须按以下顺序执行，不得跳步或提前动手：
+以下顺序仅用于维护既有 Gate 1 语义策展；新的任意 EPUB 文件夹应使用第 10 节的通用 Skill，
+不得复制这套状态机：
 
 1. 确认书单、Collection/Skill 名称、未来 Skill 路径、purpose 与 depth。
 2. 用语义 bookKey 逐本分析（`analyze`）显式给出的 EPUB。
@@ -147,3 +148,51 @@ resume/publish 事务完成。章节语义自检由外部 Agent 通过固定的
 
 P1-B 是受控的 formal-book 流程，不提供任意文件夹自动策展。任意文件夹的通用 Agent Skill、
 自动发现与批量语义处理属于 P1-C。
+
+## 10. P1-C 通用 Skill 与六阶段协议
+
+用户可以直接要求“把这个文件夹里的 EPUB 做成 standard 知识图谱，完成后打开页面”。Agent 必须
+使用项目 Skill `.agents/skills/curate-book-collection/`，并只根据 CLI 返回的结构化状态推进。
+`quick`、`standard`、`deep` 都覆盖全部可用章节；差别只在提升到 Book Map、跨书关系和视图的上限，
+不得把上限当作必须填满的配额。
+
+进入 `awaiting_curation` 后，先读取当前动作：
+
+```fish
+npm run compile -- agent-curation inspect --workspace (pwd) --run-id <RUN_ID>
+```
+
+随后严格按返回的 `requiredStages` 执行，不得跳步：`chapter-digests`、`book-maps`、`connections`、
+`presentations`、`guides`、`quality-review`。每个阶段都先 prepare，再由宿主 Agent 只写声明的 candidate
+输出，最后 validate：
+
+```fish
+npm run compile -- agent-curation prepare-stage --workspace (pwd) --run-id <RUN_ID> --stage <STAGE>
+npm run compile -- agent-curation validate-stage --workspace (pwd) --run-id <RUN_ID> --stage <STAGE>
+```
+
+所有阶段完成后：
+
+```fish
+npm run compile -- agent-curation complete --workspace (pwd) --run-id <RUN_ID>
+```
+
+Compiler 自己生成 anchors、Digest、curation 与 identity 的 locks；Agent 不得写这些文件。跨书关系必须
+逐个无序书对给出 assessment，允许明确判定“没有足够证据”，不得为了数量制造关系。只有章节阶段
+可以读取受控正文请求；后续阶段只读取有界的 Digest、来源绑定和策展数据。
+
+生成确认同时绑定两个独立清单：`chapterTransferManifest` 描述可接触原文的逐章请求，
+`curationTransferManifest` 描述 Book Map 之后各语义阶段允许读取的 artifact 类型、已知字节数和硬
+上限。每个 stage request 必须携带后者的 `manifestHash`；实际输入增长到上限之外时必须重新确认，
+不能沿用旧 consent。local 模式同样保留这份可审计清单，但 provider/model/consent 保持 `null`。
+
+`quality-review` 必须把 `candidateHash` 绑定到该阶段 request 的 `inputHash`。审核完成后，Gate 7 在
+发布前再次计算同一候选快照；任何晚到的编辑都会使授权失败，必须重新准备并审核该阶段。
+
+同源重新策展使用 `update <route> --recurate` 或改变 `--profile`。它先进入 recuration confirmation，
+随后仍必须经过 generation confirmation，确认前不得 seed candidate。成功发布后，使用 terminal runId
+取得与 workflow receipt、build report 和 dist index 三方一致的页面动作：
+
+```fish
+npm run compile -- open-collection --workspace (pwd) --run-id <RUN_ID> --view full_graph
+```

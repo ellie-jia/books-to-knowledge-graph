@@ -5524,3 +5524,15 @@ Licensed under the MIT License
 93. 违反段落上限的手写、过期或合同不匹配候选进入终态 `blocked`，`blockedReason.code` 固定为
     `chapter_input_oversize`，不静默从覆盖率中剔除该章节。下一阶段 P1-C：通用 Agent 策展负责把
     本阶段证明过的流程封装为领域无关 Skill。
+94. P1-C 的项目 Skill 名称固定为 `curate-book-collection`；`quick`、`standard`、`deep` 是唯一
+    profile，所有 profile 都覆盖全部可用章节，profile 上限是上限而不是填充配额。
+95. 每个语义单元必须由一个私有 `PromotionAssessment` 恰好记账；`eligiblePromotion`、
+    `proposedNodeRef`、`convergenceCandidateRefs` 与 `valueSignals` 是机器合同字段，私有判断不进入
+    Web、Collection Skill 或发布数据。
+96. 语义合同漂移产生 `recuration-required`，工作流状态为 `awaiting_recuration_confirmation`；
+    `curationTransferManifest` 先绑定确认范围、`upstreamOutputCeilings` 和传输披露，再进入可恢复的 Agent stages。
+97. 通用策展 CLI 内不嵌入模型 SDK；Compiler 只负责严格 Schema、候选根、校验、恢复和发布边界。
+    终态 `published` 后，Compiler 只发出声明式 `open_collection` action，宿主确认运行时路由后才打开页面。
+98. “完成后打开页面”默认打开 Collection 的 `full-graph`，且不把打开动作当作新的策展或发布授权。
+99. P1-C Gate 7 验证领域无关 EPUB 的真实 Agent 策展；P1-D 才处理大规模图谱与更广格式，不把未来能力
+    伪装成当前完成度。

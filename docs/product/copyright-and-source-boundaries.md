@@ -624,3 +624,15 @@ SourceSpan 的限长 `quote` 进入可携带产物。分析过程中的私有中
 `request/completion 不进入发布产物或 Git`：`ChapterChunkRequest`、`ChapterChunkCompletion`
 与章节 merge receipt 只存在于 `.work/collections/<runId>/chapter-analysis/`，发布扫描、
 Collection Skill 输出与 Git 中的策展 YAML 都不包含它们。
+
+## 16. P1-C 通用 Agent 策展边界
+
+`PromotionAssessment` 是私有审计记录，只保存语义单元的选择、来源引用、布尔 value signals、
+最终映射和受限 rationale。它不得携带 raw chapter text、整段 quotation、provider confidence、
+score、probability 或 hidden chain-of-thought；“Boolean value signals”也不是模型评分的替代出口。
+`PromotionAssessment`、中间候选、pair assessment 和 finalization receipt 不进入 Web、Collection Skill
+或任何 portable artifact，发布侧只承诺验证后的 hash 与结构结果。
+
+远程同源 recuration 只发送 `curationTransferManifest` 声明的上游输出边界；opening published page
+does not transfer source text or private reasoning。`open_collection` 只绑定已发布 fingerprint、允许的
+route/view 与显式 workspace，不产生新的内容披露或策展授权。
