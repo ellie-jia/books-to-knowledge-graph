@@ -71,6 +71,7 @@ function collection(sourceInputs: readonly string[], bookKeys: readonly string[]
     skillOutputPath: ".agents/skills/source-manifest-fixture/",
     purpose: "synthesis",
     depth: "study",
+    curationProfile: "standard",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };
@@ -99,6 +100,7 @@ async function inventoryWithSourceInputs(root: string, sourceInputs: readonly st
     "skillOutputPath: .agents/skills/source-manifest-fixture/",
     "purpose: synthesis",
     "depth: study",
+    "curationProfile: standard",
     "defaultCanvasPresetKey: full-graph",
     "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
     "",

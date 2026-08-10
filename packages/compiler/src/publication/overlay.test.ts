@@ -11,6 +11,7 @@ import {
   TEST_PARSER_DESCRIPTOR,
   TEST_PARSER_FINGERPRINT,
   buildAnchors,
+  rewriteFormalCurationLockIdentity,
   writeFormalWorkspace as writeFormalWorkspaceRaw,
   type BuiltAnchor,
   type WorkspaceOptions,
@@ -158,6 +159,7 @@ async function writeCandidateCollection(
   text = text.replace(/^slug: .*/m, `slug: ${skillName}`);
   text = text.replace(/^skillOutputPath: .*/m, `skillOutputPath: .agents/skills/${skillName}/`);
   await writeFile(collectionYamlPath, text, "utf8");
+  await rewriteFormalCurationLockIdentity(candidateRoot, options.routeKey, collectionId);
   await writeCandidateSourceManifest(candidateRoot, collectionId, ["book-a", "book-b"], {
     ...(options.sourceManifestParserVersion ? { parserVersion: options.sourceManifestParserVersion } : {}),
   });

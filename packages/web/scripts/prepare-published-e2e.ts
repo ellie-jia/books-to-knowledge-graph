@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readdir, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,19 +35,53 @@ export async function discoverPublishedRouteKeys(projectRoot: string): Promise<s
   return routes.sort();
 }
 
+export async function discoverAgentCurationRunIds(projectRoot: string, routeKeys: readonly string[]): Promise<string[]> {
+  const runsRoot = join(projectRoot, ".work/collections");
+  let entries;
+  try { entries = await readdir(runsRoot, { withFileTypes: true }); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  const selected = new Map<string, { runId: string; updatedAt: string }>();
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith("run_")) continue;
+    try {
+      const run = JSON.parse(await readFile(join(runsRoot, entry.name, "workflow-run.json"), "utf8")) as { status?: string; targetRouteKey?: string; updatedAt?: string };
+      if (!routeKeys.includes(run.targetRouteKey ?? "") || (run.status !== "published" && run.status !== "ready_to_publish")) continue;
+      if (typeof run.updatedAt !== "string") continue;
+      if (!(await stat(join(runsRoot, entry.name, "agent-curation/progress.json"))).isFile()) continue;
+      const previous = selected.get(run.targetRouteKey!);
+      if (!previous || run.updatedAt > previous.updatedAt || (run.updatedAt === previous.updatedAt && entry.name > previous.runId)) {
+        selected.set(run.targetRouteKey!, { runId: entry.name, updatedAt: run.updatedAt });
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+  return [...selected.values()].map((entry) => entry.runId).sort();
+}
+
 export async function preparePublishedE2E(
   projectRoot: string,
   runner: PublishedE2ECommandRunner = runPublishedE2ECommand,
 ): Promise<readonly string[]> {
   const root = resolve(projectRoot);
   const routeKeys = await discoverPublishedRouteKeys(root);
+  const agentRunIds = await discoverAgentCurationRunIds(root, routeKeys);
   if (routeKeys.length === 0) throw new Error("published E2E requires at least one authority Collection route");
   await runner("npm", ["run", "build"], { cwd: root });
   await runner(
     "npm",
-    ["run", "compile", "--", "publish", ...routeKeys.flatMap((routeKey) => ["--route", routeKey])],
+    ["run", "compile", "--", "publish", ...routeKeys.flatMap((routeKey) => ["--route", routeKey]), ...agentRunIds.flatMap((runId) => ["--agent-run", runId])],
     { cwd: root },
   );
+  for (const runId of agentRunIds) {
+    await runner(
+      "npm",
+      ["run", "compile", "--", "open-collection", "--workspace", root, "--run-id", runId, "--view", "full_graph"],
+      { cwd: root },
+    );
+  }
   return routeKeys;
 }
 

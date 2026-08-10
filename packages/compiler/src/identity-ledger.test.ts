@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { identityLockSchema, type IdentityLock } from "@bkg/schema";
+import { identityLockSchema, type IdentityLock, type IdentityLockV1 } from "@bkg/schema";
 import { canonicalJsonFile } from "./canonical-json.js";
 import { compile } from "./cli.js";
 import { fixtureToCompileInput, type CompileInput, type PublicationProjection } from "./compile-input.js";
@@ -42,11 +42,11 @@ function build(input: CompileInput): DistData {
   return buildDistData(input, { localSourceFingerprints: localSourceFingerprintsFor(input) });
 }
 
-function emptyLedger(): IdentityLock {
+function emptyLedger(): IdentityLockV1 {
   return { schemaVersion: 1, publishedKeys: { items: {}, relations: {}, sources: {}, presentations: {} } };
 }
 
-function ledgerWith(partial: Partial<IdentityLock["publishedKeys"]>): IdentityLock {
+function ledgerWith(partial: Partial<IdentityLockV1["publishedKeys"]>): IdentityLockV1 {
   return { schemaVersion: 1, publishedKeys: { ...emptyLedger().publishedKeys, ...partial } };
 }
 
@@ -225,6 +225,63 @@ describe("publication-aware identity candidates", () => {
       ...projected.views.methodChains.map((chain) => chain.key),
     ];
   }
+
+  it("emits a book-scoped v2 ledger only when a verified promotion finalization is supplied", async () => {
+    const original = await loadInput();
+    const projected = asProjection(original);
+    const book = projected.books[0]!;
+    const transitions = book.bookMap.items.map((item, index) => ({
+      itemKey: item.key,
+      status: "active" as const,
+      promotionOriginHash: `sha256:${String(index + 1).repeat(64).slice(0, 64)}`,
+      nodeContentHash: `sha256:${String(index + 5).repeat(64).slice(0, 64)}`,
+    }));
+    const next = buildPublicationIdentityCandidates(
+      original,
+      projected,
+      build(projected),
+      {},
+      projectedPresentationKeys(projected),
+      { [book.manifest.bookKey]: { bookKey: book.manifest.bookKey, identityTransitions: transitions } },
+    );
+    expect(next.books[book.manifest.bookKey]).toMatchObject({ schemaVersion: 2, scope: "book" });
+    expect(identityLockSchema.parse(next.books[book.manifest.bookKey])).toBeTruthy();
+    expect(next.collection.schemaVersion).toBe(1);
+  });
+
+  it("restores profile-inactive identities only with the exact origin and content hashes", async () => {
+    const original = await loadInput();
+    const projected = asProjection(original);
+    const book = projected.books[0]!;
+    const transitions = book.bookMap.items.map((item, index) => ({
+      itemKey: item.key,
+      status: "active" as const,
+      promotionOriginHash: `sha256:${String(index + 1).repeat(64).slice(0, 64)}`,
+      nodeContentHash: `sha256:${String(index + 5).repeat(64).slice(0, 64)}`,
+    }));
+    const published = buildPublicationIdentityCandidates(original, projected, build(projected), {}, projectedPresentationKeys(projected), {
+      [book.manifest.bookKey]: { bookKey: book.manifest.bookKey, identityTransitions: transitions },
+    });
+    const target = transitions[0]!;
+    const prior = published.books[book.manifest.bookKey]!;
+    if (prior.schemaVersion !== 2) throw new Error("expected v2 ledger");
+    const previousTarget = prior.publishedKeys.items[target.itemKey]!;
+    if (previousTarget.status !== "active") throw new Error("expected active item");
+    const inactive = {
+      ...prior,
+      publishedKeys: {
+        ...prior.publishedKeys,
+        items: { ...prior.publishedKeys.items, [target.itemKey]: { ...previousTarget, status: "profile_inactive" as const } },
+      },
+    };
+    expect(() => buildPublicationIdentityCandidates(original, projected, build(projected), { books: { [book.manifest.bookKey]: inactive } }, projectedPresentationKeys(projected), {
+      [book.manifest.bookKey]: { bookKey: book.manifest.bookKey, identityTransitions: transitions },
+    })).not.toThrow();
+    const changed = transitions.map((entry) => entry.itemKey === target.itemKey ? { ...entry, nodeContentHash: `sha256:${"f".repeat(64)}` } : entry);
+    expect(() => buildPublicationIdentityCandidates(original, projected, build(projected), { books: { [book.manifest.bookKey]: inactive } }, projectedPresentationKeys(projected), {
+      [book.manifest.bookKey]: { bookKey: book.manifest.bookKey, identityTransitions: changed },
+    })).toThrow(/完全相同/);
+  });
 
   it("keeps temporarily isolated active keys through degraded and repaired publications", async () => {
     const original = await loadInput();

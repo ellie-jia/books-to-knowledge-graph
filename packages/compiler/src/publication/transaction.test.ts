@@ -1024,7 +1024,7 @@ describe("journal schemaVersion: v1/v2 dual acceptance", () => {
   it("rejects an unknown schemaVersion", async () => {
     const root = await freshRoot();
     await activeTransactionWithJournal(root, {
-      schemaVersion: 3,
+      schemaVersion: 4,
       transactionId: "txn_versiontest001",
       status: "active",
       targets: [],

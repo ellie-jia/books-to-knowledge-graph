@@ -50,6 +50,6 @@ export default tseslint.config(
   {
     // "dist/**" 按 ESLint glob 语义只匹配仓库根的 dist/，不会匹配
     // packages/*/dist/（tsc -b 的编译输出）；这里显式用 "**/dist/**" 覆盖任意深度。
-    ignores: ["**/dist/**", "local-sources/**", "compiled/**", "**/node_modules/**"],
+    ignores: ["**/dist/**", "local-sources/**", "compiled/**", ".work/**", ".worktrees/**", "**/node_modules/**"],
   },
 );

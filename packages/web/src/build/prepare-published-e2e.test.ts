@@ -45,4 +45,34 @@ describe("preparePublishedE2E", () => {
     };
     await expect(preparePublishedE2E(projectRoot, runner)).rejects.toThrow(/at least one/);
   });
+
+  it("passes the latest completed Agent-curation run as an explicit publish authorization", async () => {
+    const projectRoot = await workspace(["agent-route"]);
+    const runId = `run_${"a".repeat(32)}`;
+    await mkdir(join(projectRoot, `.work/collections/${runId}/agent-curation`), { recursive: true });
+    await writeFile(join(projectRoot, `.work/collections/${runId}/agent-curation/progress.json`), "{}\n", "utf8");
+    await writeFile(join(projectRoot, `.work/collections/${runId}/workflow-run.json`), JSON.stringify({ status: "published", targetRouteKey: "agent-route", revision: 6, updatedAt: "2026-08-10T00:00:00.000Z" }), "utf8");
+    const calls: Array<readonly string[]> = [];
+    await preparePublishedE2E(projectRoot, async (_command, args) => { calls.push(args); });
+    expect(calls[1]).toEqual(["run", "compile", "--", "publish", "--route", "agent-route", "--agent-run", runId]);
+    expect(calls[2]).toEqual(["run", "compile", "--", "open-collection", "--workspace", projectRoot, "--run-id", runId, "--view", "full_graph"]);
+  });
+
+  it("selects the newest terminal run by updatedAt rather than comparing unrelated revision counters", async () => {
+    const projectRoot = await workspace(["agent-route"]);
+    const olderHighRevision = `run_${"a".repeat(32)}`;
+    const newerLowRevision = `run_${"b".repeat(32)}`;
+    for (const [runId, revision, updatedAt] of [
+      [olderHighRevision, 99, "2026-08-10T00:00:00.000Z"],
+      [newerLowRevision, 5, "2026-08-10T01:00:00.000Z"],
+    ] as const) {
+      await mkdir(join(projectRoot, `.work/collections/${runId}/agent-curation`), { recursive: true });
+      await writeFile(join(projectRoot, `.work/collections/${runId}/agent-curation/progress.json`), "{}\n", "utf8");
+      await writeFile(join(projectRoot, `.work/collections/${runId}/workflow-run.json`), JSON.stringify({ status: "published", targetRouteKey: "agent-route", revision, updatedAt }), "utf8");
+    }
+    const calls: Array<readonly string[]> = [];
+    await preparePublishedE2E(projectRoot, async (_command, args) => { calls.push(args); });
+    expect(calls[1]).toContain(newerLowRevision);
+    expect(calls[1]).not.toContain(olderHighRevision);
+  });
 });

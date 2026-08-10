@@ -1,5 +1,5 @@
 import { cp, lstat, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   collectionCurationSchema,
@@ -29,6 +29,7 @@ import {
   buildPublicationCandidate,
   computeCandidateOutputManifestHash,
   computeTransactionTargets,
+  computeWorkflowReceiptTarget,
   type BuildCandidateCollectionInput,
   type BuildCandidateResult,
 } from "./build-candidate.js";
@@ -46,6 +47,7 @@ import {
   type PublicationTransactionHandle,
 } from "./transaction.js";
 import { captureWebAssetInventory } from "./web-assets.js";
+import { buildWorkflowPublicationReceipt, captureTargetContentHashes } from "../workflow/publication-receipt.js";
 
 /** Vite always builds the Web shell to this fixed, gitignored path (never the repo-root dist/). */
 const WEB_DIST_RELATIVE_PATH = "packages/web/dist";
@@ -511,7 +513,19 @@ export async function finishPublish(args: FinishPublishArgs): Promise<void> {
   const { workspaceRoot, collections, collectionInputs, portableAuthorityDocuments, inputSnapshotHash, dryRun, finalInventoryCheck, deps } =
     args;
 
-  const targets = computeTransactionTargets(collections);
+  const nonReceiptTargets = computeTransactionTargets(collections);
+  const receiptRefreshes = deps.republishReceipts ?? [];
+  const collectionById = new Map(collections.map((collection) => [collection.collectionId, collection]));
+  for (const receipt of receiptRefreshes) {
+    const collection = collectionById.get(receipt.collectionId);
+    if (!collection || collection.routeKey !== receipt.routeKey) {
+      throw new OverlayError(`Agent workflow receipt 不属于本次发布 route：${receipt.runId}`);
+    }
+  }
+  const targets = [
+    ...nonReceiptTargets,
+    ...receiptRefreshes.map((receipt) => computeWorkflowReceiptTarget(receipt.collectionId)),
+  ];
   const handle: PublicationTransactionHandle = await beginPublicationTransaction(workspaceRoot, targets);
 
   let commitStarted = false;
@@ -553,6 +567,26 @@ export async function finishPublish(args: FinishPublishArgs): Promise<void> {
       },
     );
     await writeFile(join(handle.candidateRoot, "build-report.json"), canonicalJsonFile(buildReport), "utf8");
+
+    if (receiptRefreshes.length > 0) {
+      const nonReceiptTargetHashes = await captureTargetContentHashes(handle.candidateRoot, nonReceiptTargets);
+      for (const previous of receiptRefreshes) {
+        const refreshed = buildWorkflowPublicationReceipt({
+          runId: previous.runId,
+          requestHash: previous.requestHash,
+          operation: previous.operation,
+          collectionId: previous.collectionId,
+          routeKey: previous.routeKey,
+          publicationFingerprint: buildReport.publicationFingerprint,
+          changeSummary: previous.changeSummary,
+          nonReceiptTargetHashes,
+        });
+        const target = computeWorkflowReceiptTarget(previous.collectionId);
+        const targetPath = join(handle.candidateRoot, ...target.relativePath.split("/"));
+        await mkdir(dirname(targetPath), { recursive: true });
+        await writeFile(targetPath, canonicalJsonFile(refreshed), "utf8");
+      }
+    }
 
     // Step 9 结束：fsync 并 seal candidate。
     await sealPublicationCandidate(workspaceRoot, handle);

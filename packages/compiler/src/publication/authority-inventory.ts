@@ -341,6 +341,7 @@ export async function captureAuthorityInventory(
 
     await captureFile(root, capture, `${collectionDir}/connections.yaml`);
     await captureFile(root, capture, `${collectionDir}/synthesis.yaml`);
+    await captureFile(root, capture, `${collectionDir}/curation.lock.json`);
     await captureFile(root, capture, `${collectionDir}/identity.lock.json`);
 
     const viewNames = await captureDirectory(root, capture, `${collectionDir}/views`);

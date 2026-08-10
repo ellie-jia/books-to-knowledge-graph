@@ -4,6 +4,7 @@ import {
   publicationSourceManifestSchema,
   type BookManifest,
   type PublicationSourceManifest,
+  type WorkflowPublicationReceipt,
 } from "@bkg/schema";
 import { fixtureToCompileInput, type CompileInput } from "../compile-input.js";
 import { createFilesystemReader, type AuthorityReader } from "./authority-inventory.js";
@@ -47,6 +48,8 @@ export type RunPublishDeps = {
   readonly runGit?: RunGit;
   readonly clock?: () => string;
   readonly runtimeVersions?: () => BuildReportVersions;
+  /** Published Agent runs whose receipts must be refreshed atomically with a plain all-route republish. */
+  readonly republishReceipts?: readonly WorkflowPublicationReceipt[];
 };
 
 async function pathExists(path: string): Promise<boolean> {

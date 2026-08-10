@@ -10,11 +10,12 @@
 
   /* 文字层级 */
   --text: #4c504d;
-  --text-muted: #858c87;
+  --text-muted: #626963;
   --text-on-dark: #ffffff;
 
   /* 品牌与关系强调色 */
   --green-strong: #47b85b;
+  --green-text: #277a39;
   --green-mid: #78cd87;
   --green-soft: #a8dcb0;
   --green-line: #ddeedf;
@@ -27,16 +28,22 @@
   /* 书籍色条：book-1..book-6 固定；每本书在 Collection 内的映射由数据层的
      displayIndex/colorToken 决定，不由前端重新分配（规格 §7.3 Book）。 */
   --book-1: #c57a24;
+  --book-1-text: #8a4d12;
   --book-1-soft: #fff3e2;
   --book-2: #3f9d68;
+  --book-2-text: #256b45;
   --book-2-soft: #e9f7ef;
   --book-3: #3f7fb5;
+  --book-3-text: #285f8d;
   --book-3-soft: #eaf3fb;
   --book-4: #c86450;
+  --book-4-text: #944333;
   --book-4-soft: #fcede9;
   --book-5: #278e8a;
+  --book-5-text: #176c68;
   --book-5-soft: #e6f6f5;
   --book-6: #8b7349;
+  --book-6-text: #685431;
   --book-6-soft: #f5f0e7;
 
   /* 边框 */
@@ -137,7 +144,7 @@ svg {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target-min);
-  color: var(--green-strong);
+  color: var(--green-text);
   font-weight: 600;
   text-decoration: none;
 }
@@ -433,17 +440,17 @@ main {
 }
 
 .book-summary-label--book-1,
-.theme-coverage-book--book-1 { --book-accent: var(--book-1); --book-soft: var(--book-1-soft); }
+.theme-coverage-book--book-1 { --book-accent: var(--book-1-text); --book-soft: var(--book-1-soft); }
 .book-summary-label--book-2,
-.theme-coverage-book--book-2 { --book-accent: var(--book-2); --book-soft: var(--book-2-soft); }
+.theme-coverage-book--book-2 { --book-accent: var(--book-2-text); --book-soft: var(--book-2-soft); }
 .book-summary-label--book-3,
-.theme-coverage-book--book-3 { --book-accent: var(--book-3); --book-soft: var(--book-3-soft); }
+.theme-coverage-book--book-3 { --book-accent: var(--book-3-text); --book-soft: var(--book-3-soft); }
 .book-summary-label--book-4,
-.theme-coverage-book--book-4 { --book-accent: var(--book-4); --book-soft: var(--book-4-soft); }
+.theme-coverage-book--book-4 { --book-accent: var(--book-4-text); --book-soft: var(--book-4-soft); }
 .book-summary-label--book-5,
-.theme-coverage-book--book-5 { --book-accent: var(--book-5); --book-soft: var(--book-5-soft); }
+.theme-coverage-book--book-5 { --book-accent: var(--book-5-text); --book-soft: var(--book-5-soft); }
 .book-summary-label--book-6,
-.theme-coverage-book--book-6 { --book-accent: var(--book-6); --book-soft: var(--book-6-soft); }
+.theme-coverage-book--book-6 { --book-accent: var(--book-6-text); --book-soft: var(--book-6-soft); }
 
 /* Overlay (product-spec.md §6.7):桌面右侧 Drawer / 移动全屏 bottom sheet，同一份 JSX。 */
 

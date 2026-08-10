@@ -45,6 +45,7 @@ import { applyPublicationStatus, evaluateRelease } from "./release-gate.js";
 import type { TransactionTarget } from "./transaction.js";
 import { hashCanonical } from "../fingerprint.js";
 import type { WebAssetInventory } from "./web-assets.js";
+import type { BookPromotionFinalization } from "../identity-ledger.js";
 
 export class BuildCandidateError extends Error {
   constructor(message: string) {
@@ -130,6 +131,8 @@ export type BuildCandidateCollectionInput = {
   readonly skillRelativePath: string;
   readonly previousIdentity: Authoritative;
   readonly sourceManifest: PublicationSourceManifest;
+  /** Exact run-bound receipts, already verified against the candidate curation lock. */
+  readonly promotionFinalizations?: Readonly<Record<string, BookPromotionFinalization>>;
 };
 
 type TargetMetadata = {
@@ -447,6 +450,7 @@ export async function buildPublicationCandidate(
       runtime.data,
       collection.previousIdentity,
       runtime.presentationKeys,
+      collection.promotionFinalizations ?? {},
     );
     identityByRoute[collection.original.routeKey] = identityCandidates;
 

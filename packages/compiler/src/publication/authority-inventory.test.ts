@@ -52,6 +52,7 @@ async function scaffoldMinimalWorkspace(root: string): Promise<void> {
       "skillOutputPath: .agents/skills/fixture/",
       "purpose: synthesis",
       "depth: study",
+      "curationProfile: standard",
       "defaultCanvasPresetKey: full-graph",
       "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
       "",

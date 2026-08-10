@@ -354,6 +354,7 @@ describe("shared bookKey removal (P0-F active orphan book contract)", () => {
         "skillOutputPath: .agents/skills/route-b/",
         "purpose: synthesis",
         "depth: study",
+        "curationProfile: standard",
         "defaultCanvasPresetKey: full-graph",
         "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
         "",
