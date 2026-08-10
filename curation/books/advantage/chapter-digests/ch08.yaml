@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch08
 summary:
   text: 自称拥有最终决定权会削弱谈判地位；保留一个需要审核方案的“更高权威”，能让你延后承诺并无对抗地施压。与此同时，应尽早确认对方能否拍板，防止其在你让步后再搬出上级继续压价。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch08
 concepts:
   - key: advantage-ch08-concept
     term: 模糊权威能施压而不激起对个人的对抗。
     definition: 模糊权威能施压而不激起对个人的对抗。；对方的异议往往是购买信号，漠不关心才意味着缺乏意愿。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs:
+      - advantage-ch08-method
 methods:
   - key: advantage-ch08-method
     title: 更高权威法
@@ -23,29 +25,35 @@ methods:
       - 无法封堵时依次使用自尊、推荐承诺、条件成交。
       - 遭遇即时施压时，用“现在只能拒绝”换取审查时间。
     whyItWorks: 决定权不是越集中越强。把承诺拆成“谈判者推荐＋权威批准”，能形成缓冲层，使你既保持合作姿态，又不被迫在现场交出底线。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch08
     limitations:
       - key: advantage-ch08-method-limitation
         text: 炫耀权力，告诉对方自己可当场拍板。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch08
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch08-method
 mechanisms:
   - key: advantage-ch08-mechanism
     title: 作用机制
     explanation: 决定权不是越集中越强。把承诺拆成“谈判者推荐＋权威批准”，能形成缓冲层，使你既保持合作姿态，又不被迫在现场交出底线。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs:
+      - advantage-ch08-method
 conditions:
   - key: advantage-ch08-condition
     text: 把最终批准归于董事会、定价委员会、总部等模糊实体，而非可被要求直接出面的具体经理。它适用于需要审查修改方案、抵抗即时决策压力时。有效原因是对方必须给出一个足以让你向上推荐的方案，却无法直接绕过你。失败模式是因自尊宣称“我说了算”，或指定一个可轻易接触的上司。
       展示方案前问：“如果方案满足全部要求，还有什么原因使你今天不能明确答复？”若对方承认可决定，之后便难以再用考虑、法律部门或委员会拖延。
       若无法消除对方的更高权威：一是迎合自尊，问委员会通常是否听其建议；二是取得其积极推荐的承诺；三是用“取决于”成交法先准备文件，保留委员会在限定时间内因特定事项否决的权利。它把模糊的全面拖延压缩为有期限、有理由的条件批准。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch08-limitation
     text: 在报价后才问对方是否需要审批。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第7节 如何对付无决策权的人”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs: []

@@ -3,14 +3,16 @@ bookKey: harvard
 chapterKey: ch01
 summary:
   text: 谈判的难点通常不是缺少交换空间，而是既有看法、互动方式和身份压力遮住了空间；架构、流程与同理心提供三条重新打开局面的路径。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch01
 concepts:
   - key: harvard-ch01-concept
     term: 三种谈判力量
     definition: 架构改变各方如何理解选择，流程改变互动如何展开，同理心改变各方如何理解彼此。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs:
+      - harvard-ch01-method
 methods:
   - key: harvard-ch01-method
     title: 先诊断再介入
@@ -20,27 +22,33 @@ methods:
       - 选择成本最低且最贴近障碍的一种力量介入。
       - 观察对方行为是否改变，再决定是否叠加另一种力量。
     whyItWorks: 诊断把注意力从谁对谁错转向阻碍协议形成的机制。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch01
     limitations:
       - key: harvard-ch01-method-limitation
         text: 三种力量不是保证成交的技巧；利益确实不相容时仍可能无法达成协议。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch01
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - harvard-ch01-method
 mechanisms:
   - key: harvard-ch01-mechanism
     title: 改变选择环境
     explanation: 架构、流程和同理心不直接替代实质让步，而是改变各方评估、表达和回应选择的环境。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs:
+      - harvard-ch01-method
 conditions:
   - key: harvard-ch01-condition
     text: 双方至少仍愿意继续互动，并存在尚未被现有谈法利用的空间。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs: []
 limitations:
   - key: harvard-ch01-limitation
     text: 不能把心理与流程工具当成操控对方或掩盖真实利益冲突的手段。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “引言 最古老的和平谈判课”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs: []

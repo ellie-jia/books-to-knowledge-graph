@@ -3,14 +3,16 @@ bookKey: harvard
 chapterKey: ch14
 summary:
   text: 同理心不是认同对方，而是准确理解其利益、约束、恐惧和叙事；这种理解能揭示提议为何被拒绝。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch14
 concepts:
   - key: harvard-ch14-concept
     term: 战略性同理心
     definition: 站在对方视角重建其判断逻辑，同时保留自己的立场与选择。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch14
+    promotedNodeRefs:
+      - empathy-cuban-missile-crisis-item
 methods:
   - key: harvard-ch14-method
     title: 重建对方的决策模型
@@ -20,27 +22,33 @@ methods:
       - 用对方视角解释其最佳与最坏结果。
       - 向对方复述并请其纠正。
     whyItWorks: 准确模型能减少错误归因，并发现对方真正可移动的变量。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch14
     limitations:
       - key: harvard-ch14-method-limitation
         text: 理解不等于接受，也不能替对方承诺其未确认的动机。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch14
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - empathy-cuban-missile-crisis-item
 mechanisms:
   - key: harvard-ch14-mechanism
     title: 降低敌意归因
     explanation: 获得情境信息后，人们更少把对方行为归因于固定恶意，更能看到可改变条件。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch14
+    promotedNodeRefs:
+      - empathy-cuban-missile-crisis-item
 conditions:
   - key: harvard-ch14-condition
     text: 需要真实好奇，并允许对方纠正己方理解。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch14
+    promotedNodeRefs: []
 limitations:
   - key: harvard-ch14-limitation
     text: 虚假的“我理解你”会被迅速识别并进一步损害信任。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第十三章 同理心之力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch14
+    promotedNodeRefs: []

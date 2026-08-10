@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch02
 summary:
   text: 开局要求应明显高于真正目标，但仍处于“看似合理的极限要价”（MPP）内。高开不是无边界虚张声势，而是为让步留空间、抬高标的感知价值，并让对方最终因争取到让步而感觉获胜。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch02
 concepts:
   - key: advantage-ch02-concept
     term: 高开带来五项收益：可能直接得手、提供回旋余地、提升感知价值、避免过早僵局、创造对方的胜利感。
     definition: 高开带来五项收益：可能直接得手、提供回旋余地、提升感知价值、避免过早僵局、创造对方的胜利感。；陌生对手不仅意味着信息不足，也意味着较大让步更容易被解释为合作。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs:
+      - high-opening-item
 methods:
   - key: advantage-ch02-method
     title: 看似合理的极限要价（MPP）
@@ -23,29 +25,35 @@ methods:
       - 用夹叉法计算初价，再检查其是否有可解释依据。
       - 高开时明确暗示条件可随新信息调整。
     whyItWorks: 把初始报价视为谈判区间的锚，而不是最终结论。成交结果不仅由“真实价值”决定，也受双方最先划定的区间影响；让步则是让对方获得胜利感的过程资产。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch02
     limitations:
       - key: advantage-ch02-method-limitation
         text: 从自己的最低可接受条件开场，导致无处可退。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch02
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - high-opening-item
 mechanisms:
   - key: advantage-ch02-mechanism
     title: 作用机制
     explanation: 把初始报价视为谈判区间的锚，而不是最终结论。成交结果不仅由“真实价值”决定，也受双方最先划定的区间影响；让步则是让对方获得胜利感的过程资产。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs:
+      - high-opening-item
 conditions:
   - key: advantage-ch02-condition
     text: 适用于价格、薪酬、待遇或合同条件的首次立场。先确定目标，再把开价推至对方仍能理解其理由的极限；若要求显得激进，同时暗示会依据数量、规格等信息调整。越不了解对方，其真实需求和承受区间越可能超出你的估计，初始空间应越大。失效模式是把“极限”误当成荒唐或不可商量，导致对方直接离场。
       对方报价为 A、你的目标为 T 时，以 T 为中点，在另一侧报出等距初价 B，即
       T=(A+B)/2。适合缺乏可靠行情、且双方可能折中时使用。应尽量让对方先表态，并在后续让步中继续把目标圈在双方报价之间。它有效是因为人们常把各让一步视为公平；但折中并非必然，机械、等额地移动还会暴露模式。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch02-limitation
     text: 极端开价同时摆出“接受或放弃”的姿态。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第1节 狮子大开口”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs: []

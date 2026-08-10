@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch33
 summary:
   text: 谈判结果只取决于对方的让步（如同网球只取决于球是否过网），而非对方的态度、怒气或表演。被情绪与场面带偏，就会把实质进展误判为失败，或在失控中真正输掉。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch33
 concepts:
   - key: advantage-ch33-concept
     term: 优秀网球手看球不看对手尖叫；谈判者看让步不看表演。
     definition: 优秀网球手看球不看对手尖叫；谈判者看让步不看表演。；专业外交官可作势退出，但不是因为“不高兴”。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch33
+    promotedNodeRefs:
+      - advantage-ch33-method
 methods:
   - key: advantage-ch33-method
     title: 专注问题纪律
@@ -22,28 +24,34 @@ methods:
       - 表达不满保持可控，用作手法而非情绪泄洪。
       - 高情感账户冲突可换较少投入的人接手。
     whyItWorks: 把谈判仪表盘只留两栏：对方移动了什么、你还要什么。其余声光视为噪音。噪音可以战术性制造，但不可淹没你自己的仪表盘。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch33
     limitations:
       - key: advantage-ch33-method-limitation
         text: 因对方怒气判定“谈砸了”，忽视已取得的让步。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch33
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch33-method
 mechanisms:
   - key: advantage-ch33-mechanism
     title: 作用机制
     explanation: 把谈判仪表盘只留两栏：对方移动了什么、你还要什么。其余声光视为噪音。噪音可以战术性制造，但不可淹没你自己的仪表盘。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch33
+    promotedNodeRefs:
+      - advantage-ch33-method
 conditions:
   - key: advantage-ch33-condition
     text: 适用于对方拍桌离场、羞辱报价、老客户撕破脸等场面。步骤：定义“球”=对方条件移动；记录数字与条款变化，忽略表演；不满可作为手法使用，但须仍在掌控中（沃伦·克里斯托弗）；换情感投入较低的人接手（销售经理冷电话），避免当事人因关系沉没成本而放弃挽回。判断：若去掉对方语气与姿态，实质条件是否已改善？改善即进展。失败模式是因“被侮辱”中断，或因心烦意乱失去控制。
       经纪人不应往对方大本营送极低报价而丧失控制感；但更关键的教训是：即便场面难堪，30万降价仍是重大让步，情绪标签不能覆盖记分板。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch33
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch33-limitation
     text: 心烦失控，用离开惩罚自己而非服务策略。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第32节 专注于问题”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch33
+    promotedNodeRefs: []

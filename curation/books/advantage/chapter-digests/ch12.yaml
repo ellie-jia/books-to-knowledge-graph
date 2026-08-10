@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch12
 summary:
   text: 困境是双方仍想解决问题，却在现有路径上毫无进展。此时不能只继续调整同一个数字，而要主动改变谈判中的某个要素，重新制造动力，像帆船逆风换舵一样迂回前进。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch12
 concepts:
   - key: advantage-ch12-concept
     term: 困境介于单一议题僵局与双方欲退出的死胡同之间。
     definition: 困境介于单一议题僵局与双方欲退出的死胡同之间。；推进不等于必须在价格上移动。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs:
+      - stalemate-rebuild-momentum-item
 methods:
   - key: advantage-ch12-method
     title: 动力重置法
@@ -22,28 +24,34 @@ methods:
       - 优先测试人员、环境、气氛和细节变化。
       - 将价格争议拆成现金流与风险问题。
     whyItWorks: 把困境想成帆船失去航速。船无法迎风直冲，但可通过换舵、调帆和保持速度逐步接近目标。谈判同样需要改变受力方向，而不是在无风处反复转舵。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch12
     limitations:
       - key: advantage-ch12-method-limitation
         text: 双方重复同一论点，只提高音量。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch12
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - stalemate-rebuild-momentum-item
 mechanisms:
   - key: advantage-ch12-mechanism
     title: 作用机制
     explanation: 把困境想成帆船失去航速。船无法迎风直冲，但可通过换舵、调帆和保持速度逐步接近目标。谈判同样需要改变受力方向，而不是在无风处反复转舵。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs:
+      - stalemate-rebuild-momentum-item
 conditions:
   - key: advantage-ch12-condition
     text: 适用于谈判尚未破裂，但双方不断重复立场的阶段。先确认共同意愿仍在，再选择一个可变要素做实验，观察是否恢复推进；若无效，继续更换要素。可调整的维度包括：更换谈判成员、改到午餐或晚餐场景、撤走引起不快的人、用闲谈缓和紧张、改变强硬或温和风格、讨论规格包装与交付，以及约定未来仲裁方式。
       当价格无法移动时，转向延长信贷期限、减少订金、改变付款方式，或通过库存回收、重新上架费、市场变化条款和“逃生条款”分担风险。它有效是因为对方真正阻力可能不是总价，而是现金流、不确定性或承担失败后果；失败模式是只盯标价，未识别隐藏担忧。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch12-limitation
     text: 认为只有降价才能表示推进。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第11节 遇到困境时怎么办”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs: []

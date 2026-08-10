@@ -3,14 +3,16 @@ bookKey: harvard
 chapterKey: ch04
 summary:
   text: 谈判者常按身份、角色和情境中“合适的做法”行动，而非只计算结果；激活恰当规范可以释放原本被利益计算堵住的合作。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch04
 concepts:
   - key: harvard-ch04-concept
     term: 适恰性逻辑
     definition: 决策会回答“像我这样的人在这种情境下该怎么做”，身份与规范因此能压过短期收益计算。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch04
+    promotedNodeRefs:
+      - harvard-ch04-method
 methods:
   - key: harvard-ch04-method
     title: 激活共同身份与规范
@@ -20,27 +22,33 @@ methods:
       - 用具体行为说明该规范在当前情境意味着什么。
       - 给对方一条符合其身份且能体面行动的路径。
     whyItWorks: 规范把选择从个人让步改写为履行角色责任。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch04
     limitations:
       - key: harvard-ch04-method-limitation
         text: 不要虚构共同身份，或用道德标签逼迫对方。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch04
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - harvard-ch04-method
 mechanisms:
   - key: harvard-ch04-mechanism
     title: 身份驱动行为
     explanation: 一旦某种身份被激活，与该身份相符的行为会显得自然，不相符的行为会带来心理与声誉成本。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch04
+    promotedNodeRefs:
+      - harvard-ch04-method
 conditions:
   - key: harvard-ch04-condition
     text: 相关规范必须真实、双方可识别，并与当前议题有正当关联。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch04
+    promotedNodeRefs: []
 limitations:
   - key: harvard-ch04-limitation
     text: 身份与规范可能相互冲突，错误激活会强化对立阵营。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第三章 适恰性逻辑”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch04
+    promotedNodeRefs: []

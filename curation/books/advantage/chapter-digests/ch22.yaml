@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch22
 summary:
   text: 买家对比多家明细报价后，挑出每家最优条款拼成“理想包”，再要求首选卖方按该拼盘成交。信息越全、分项越细，卖方越容易被逐项压到各家最低。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch22
 concepts:
   - key: advantage-ch22-concept
     term: 买方要明细合同；卖方尽量避免易拆分的报价结构。
     definition: 买方要明细合同；卖方尽量避免易拆分的报价结构。；信息与时间是摘樱桃的燃料。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch22
+    promotedNodeRefs:
+      - advantage-ch22-method
 methods:
   - key: advantage-ch22-method
     title: 摘樱桃法（买方进攻）
@@ -22,28 +24,34 @@ methods:
       - 谈前掌握竞品卖点与缺陷，先发制人降低比价动机。
       - 让步前先列清对方真实选项与改换成本。
     whyItWorks: 把每份报价看成可拆零件清单。买方在零件层优化；卖方若只在总包层防守，会被零件层套利。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch22
     limitations:
       - key: advantage-ch22-method-limitation
         text: 卖方主动提供过细、可逐项对齐的标书却无绑定逻辑。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch22
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch22-method
 mechanisms:
   - key: advantage-ch22-mechanism
     title: 作用机制
     explanation: 把每份报价看成可拆零件清单。买方在零件层优化；卖方若只在总包层防守，会被零件层套利。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch22
+    promotedNodeRefs:
+      - advantage-ch22-method
 conditions:
   - key: advantage-ch22-condition
     text: 适用于多供应商比价、设备采购、装修招标、土地付款结构等。步骤：索取分项明细；在各细分上取最低；对最中意的一家说“地板/木工比A贵，对齐我就给你们”。亦可跨方案摘取：全现金得低总价、高首付得低利率，再要求“低总价+低首付+低利率”。判断标准：卖方开始回头压分包或拆售优势条款。
       少给或不给易被拆的明细；谈前摸清竞争对手卖点，替客户“节省比价时间”并指出各家短板；评估对方绕开你、直接签分包的难度——选项越少你权利越大；用个人关系降低被陌生式摘取的概率。作者视之为缺德手法，多用于相对陌生人。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch22
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch22-limitation
     text: 被摘取时立刻找分包再降，无条件满足拼盘。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第21节 摘樱桃法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch22
+    promotedNodeRefs: []

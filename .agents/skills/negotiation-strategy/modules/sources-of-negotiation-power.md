@@ -95,10 +95,19 @@ ICAP分析法要求谈判者系统梳理对方的利益、约束条件、备选�
 
 ## Source References
 
+- `advantage/chapter-ch39`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch39 --context span`
+- `advantage/chapter-ch54`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch54 --context span`
+- `advantage/chapter-ch60`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch60 --context span`
+- `advantage/chapter-ch61`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch61 --context span`
 - `advantage/information-gathering`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-gathering --context span`
 - `advantage/information-power`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-power --context span`
 - `advantage/legitimate-power`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/legitimate-power --context span`
 - `advantage/situational-power`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/situational-power --context span`
+- `harvard/chapter-ch02`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch02 --context span`
+- `harvard/chapter-ch08`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch08 --context span`
+- `harvard/chapter-ch09`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch09 --context span`
+- `harvard/chapter-ch14`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch14 --context span`
+- `harvard/chapter-ch17`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch17 --context span`
 - `harvard/control-the-process`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span`
 - `harvard/empathy-cuban-missile-crisis`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/empathy-cuban-missile-crisis --context span`
 - `harvard/icap-analysis`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/icap-analysis --context span`

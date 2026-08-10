@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch16
 summary:
   text: 在主要条件达成一致后，再提出一个小要求，往往比早期一并提出更容易被接受。因为人一旦作出决定，就会倾向于强化决定；同时成交后的放松与害怕重启谈判，使其最容易再让一点。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch16
 concepts:
   - key: advantage-ch16-concept
     term: 初步同意之后，双方的心理紧张骤降，是追加小要求的窗口。
     definition: 初步同意之后，双方的心理紧张骤降，是追加小要求的窗口。；最大风险也在此时：兴奋与怕丢单会削弱防线。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch16
+    promotedNodeRefs:
+      - nibbling-item
 methods:
   - key: advantage-ch16-method
     title: 蚕食法
@@ -23,29 +25,35 @@ methods:
       - 成交后保持警觉，不因兴奋免费让步。
       - 书面标明所有附加项及价格。
     whyItWorks: 谈判像把巨球推上山：到达首次共识前阻力最大，越过山顶后，决定自我强化会推动球下坡。蚕食利用下坡势能；防守则要在放松时继续保持边界。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch16
     limitations:
       - key: advantage-ch16-method-limitation
         text: 开局一次性提出所有主次要求，让对方集中删减。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch16
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - nibbling-item
 mechanisms:
   - key: advantage-ch16-mechanism
     title: 作用机制
     explanation: 谈判像把巨球推上山：到达首次共识前阻力最大，越过山顶后，决定自我强化会推动球下坡。蚕食利用下坡势能；防守则要在放松时继续保持边界。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch16
+    promotedNodeRefs:
+      - nibbling-item
 conditions:
   - key: advantage-ch16-condition
     text: 适用于已形成初步协议、但尚可补充较小条件时。先完成主交易，待压力解除后，再提出额外服务、更高配置或先前被拒的事项。要求应小而具体，不能大到让对方重估整笔交易。它有效源于决定后的自我强化：成交前大脑抵抗风险，成交后则寻找理由证明决定正确。
       对早期未获同意但确有价值的要求，在其他事项谈妥、临近结束时重新说明一次。重点不是纠缠，而是换到更有利的时机，用与对方需求相关的理由再试。优秀与卓越的差别在于第一次失败后仍进行一次有依据的尝试。
       事先书面列出培训、安装、延期、保修等附加项及收费，不给现场人员单独让步权。对方临时追加时，以轻松语气指出他已得到好条件，请其不要再索取。所有细节应在合同中明确，避免成交后通过延迟付款、扣折扣、减量等方式继续蚕食。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch16
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch16-limitation
     text: 刚听到成交就因兴奋答应免费加油、延长账期等要求。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第15节 蚕食法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch16
+    promotedNodeRefs: []

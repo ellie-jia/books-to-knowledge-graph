@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch38
 summary:
   text: 谈判里约80%的让步常挤在剩余约20%的时间（帕累托式观察）。故须事先敲定细节、隐藏己方期限、探明对方期限；双方期限重合时，选项多的强势方可施压，弱势方应尽早开谈。耐心与“接受时间”是资产，沉没成本不是继续坏交易的理由。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch38
 concepts:
   - key: advantage-ch38-concept
     term: 人们在时间压力下更灵活；有人故意把可早解的问题留到签约关口。
     definition: 人们在时间压力下更灵活；有人故意把可早解的问题留到签约关口。；拖得越久，双方都更可能靠拢——拖船微调远洋轮，而非猛拽。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch38
+    promotedNodeRefs:
+      - advantage-ch38-method
 methods:
   - key: advantage-ch38-method
     title: 时间压力与选项对比表
@@ -22,28 +24,34 @@ methods:
       - 双方同期限时，用选项表判断谁可施压。
       - 用耐心换接受时间，避免情绪化猛推。
     whyItWorks: 把时间当作可投资、可节约、可浪费的货币。期限是杠杆，但杠杆方向取决于选项结构，而非谁更着急的自我感觉。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch38
     limitations:
       - key: advantage-ch38-method-limitation
         text: “这件事以后再说，不会成问题。”
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch38
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch38-method
 mechanisms:
   - key: advantage-ch38-mechanism
     title: 作用机制
     explanation: 把时间当作可投资、可节约、可浪费的货币。期限是杠杆，但杠杆方向取决于选项结构，而非谁更着急的自我感觉。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch38
+    promotedNodeRefs:
+      - advantage-ch38-method
 conditions:
   - key: advantage-ch38-condition
     text: 适用于续约、跨国和谈、限时采购等有截止日期的场景。步骤：列清谈崩后己方与对方各自选项（去处、成本、空置、改造等），并校正“总觉自己更弱”的偏差；选项多者可拖到最后施压，选项少者避免对赌同一时限。永不主动泄露硬期限；若对方知你有返程航班，须让其相信你可改签或久留。失败模式是把“以后再说”的小事拖到签约前爆发，或因投入过久而不敢走开。
       把最初令对方反感的提议长时间留在桌面，待其认识到没有更好选择后逐渐可接受。适用于定价现实、职业路径调整等需消化的落差；有效因抗拒常随替代方案消失而软化，失败在催促过猛引发对抗。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch38
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch38-limitation
     text: 透露下午必须离场等硬期限。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第37节 时间压力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch38
+    promotedNodeRefs: []

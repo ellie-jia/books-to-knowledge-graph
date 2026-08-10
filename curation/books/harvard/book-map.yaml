@@ -131,31 +131,60 @@ sources:
     rangeHint: p001-p114
     quoteHint: "[49]1993—1994年，双方在“不罢赛，不停摆”的承诺下开始谈判新"
 themes:
-  - key: framing-power
-    title: 架构之力
+  - key: negotiation-diagnosis
+    title: 谈判障碍的三力诊断
     sourceRefs:
-      - reframe-not-concede
-      - audience-behind-the-table
-      - strategic-ambiguity
-      - first-mover-framing
+      - chapter-ch01
     itemRefs:
-      - reframe-not-concede-item
-      - audience-behind-the-table-item
-      - strategic-ambiguity-item
-      - first-mover-framing-item
-  - key: process-power
-    title: 流程之力
+      - harvard-ch01-method
+  - key: framing-power
+    title: 架构之力：重塑选择
     sourceRefs:
+      - audience-behind-the-table
+      - chapter-ch02
+      - chapter-ch03
+      - chapter-ch04
+      - chapter-ch05
+      - chapter-ch06
+      - chapter-ch07
+      - first-mover-framing
+      - reframe-not-concede
+      - strategic-ambiguity
+    itemRefs:
+      - audience-behind-the-table-item
+      - first-mover-framing-item
+      - harvard-ch04-method
+      - harvard-ch06-method
+      - reframe-not-concede-item
+      - strategic-ambiguity-item
+  - key: process-power
+    title: 流程之力：改变互动
+    sourceRefs:
+      - chapter-ch08
+      - chapter-ch09
+      - chapter-ch10
+      - chapter-ch11
+      - chapter-ch12
+      - chapter-ch13
       - control-the-process
       - process-before-substance
       - reshape-terms-of-engagement-early
     itemRefs:
       - control-the-process-item
+      - harvard-ch10-method
+      - harvard-ch11-method
+      - harvard-ch12-method
       - process-before-substance-item
       - reshape-terms-of-engagement-early-item
   - key: empathy-power
-    title: 同理心之力
+    title: 同理心之力：理解与重建关系
     sourceRefs:
+      - chapter-ch14
+      - chapter-ch15
+      - chapter-ch16
+      - chapter-ch17
+      - chapter-ch18
+      - chapter-ch19
       - empathy-cuban-missile-crisis
       - give-ground-to-move-forward
       - icap-analysis
@@ -163,101 +192,282 @@ themes:
     itemRefs:
       - empathy-cuban-missile-crisis-item
       - give-ground-to-move-forward-item
+      - harvard-ch15-method
+      - harvard-ch18-method
+      - harvard-ch19-method
       - icap-analysis-item
       - mapping-negotiation-space-item
-items:
-  - key: reframe-not-concede-item
-    type: principle
-    title: 重构架构而非让步实质
-    summary: 谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用"三资金桶" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它
-      决定了各方如何评估选项、愿意接受什么。
+  - key: future-practice
+    title: 整合三种力量走向实践
     sourceRefs:
-      - reframe-not-concede
-    provenance: author_explicit
-    titleSource: curated_label
+      - chapter-ch20
+      - chapter-ch21
+    itemRefs:
+      - harvard-ch20-method
+items:
   - key: audience-behind-the-table-item
     type: condition
     title: 幕后听众问题
-    summary: 谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的 "观感"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。
+    summary: 谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的
+      "观感"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。
     sourceRefs:
       - audience-behind-the-table
-    provenance: author_explicit
-    titleSource: curated_label
-  - key: strategic-ambiguity-item
-    type: method
-    title: 战略性歧义
-    summary: 当双方都不愿在核心原则上让步时，故意使用模糊的语言可以让各方各自解读、都能签字，美印民用核能协议 就是靠刻意含糊的条款绕开了核试验权的分歧。但战略性歧义只有在存在其他机制保障履约、且双方并非根本 互不信任时才适用，否则会适得其反。
-    sourceRefs:
-      - strategic-ambiguity
-    provenance: author_explicit
-    titleSource: author_term
-  - key: first-mover-framing-item
-    type: principle
-    title: 先发制人：尽早控制架构
-    summary: 谁先确立谈判的讨论框架，谁就能持续影响后续的走向，摩洛哥与美国两百多年的友好关系正是源于摩洛哥 主动、及早地设定了双边关系的基调。如果当下的框架对己不利，应该尽早提出新的框架，而不是等到僵局 形成后再补救。
-    sourceRefs:
-      - first-mover-framing
+      - chapter-ch03
     provenance: author_explicit
     titleSource: curated_label
   - key: control-the-process-item
     type: method
     title: 掌控谈判流程本身
-    summary: 谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能 决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从"如何修改
-      邦联条例"改成了"什么是最佳政府体制"。
+    summary: 谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能
+      决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从"如何修改 邦联条例"改成了"什么是最佳政府体制"。
     sourceRefs:
+      - chapter-ch08
       - control-the-process
-    provenance: author_explicit
-    titleSource: curated_label
-  - key: process-before-substance-item
-    type: principle
-    title: 先谈流程，后谈实质
-    summary: 在深入讨论实质条款或做出让步之前，应该先就谈判的流程本身达成理解和一致，太阳微系统公司的创始人 正是因为坚持不在流程被单方面推翻后继续让步，反而促成投资方回到原有条款。忽视流程、急于谈实质 内容，容易让谈判在毫无预警的情况下脱轨。
-    sourceRefs:
-      - process-before-substance
-    provenance: author_explicit
-    titleSource: curated_label
-  - key: reshape-terms-of-engagement-early-item
-    type: method
-    title: 及早重塑交往条款
-    summary: 关系早期的互动成本较低，此时主动重塑未来合作的条款往往比日后再改动划算得多，《老友记》主演大卫· 修蒙牺牲自己作为最高片酬演员的优势、提议六人平分片酬，就是在关系早期用较小代价换来了长期的团结
-      与互信。为避免善意让步被误读为软弱，还应该明确说明这么做的理由。
-    sourceRefs:
-      - reshape-terms-of-engagement-early
     provenance: author_explicit
     titleSource: curated_label
   - key: empathy-cuban-missile-crisis-item
     type: principle
     title: 同理心：理解而非认同
-    summary: 同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场 思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。
+    summary: 同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场
+      思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。
       越能理解对方的动机、利益与约束，能用来打破僵局的选择就越多。
     sourceRefs:
+      - chapter-ch14
       - empathy-cuban-missile-crisis
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: first-mover-framing-item
+    type: principle
+    title: 先发制人：尽早控制架构
+    summary: 谁先确立谈判的讨论框架，谁就能持续影响后续的走向，摩洛哥与美国两百多年的友好关系正是源于摩洛哥
+      主动、及早地设定了双边关系的基调。如果当下的框架对己不利，应该尽早提出新的框架，而不是等到僵局 形成后再补救。
+    sourceRefs:
+      - chapter-ch07
+      - first-mover-framing
     provenance: author_explicit
     titleSource: curated_label
   - key: give-ground-to-move-forward-item
     type: method
     title: 以退为进
-    summary: 当对方的立场根植于其核心信念、难以靠说理改变时，与其正面对抗，不如先接纳并顺应这种观点，再借力 实现自己的目标，沙特国王让新引进的电台和电视台首播《古兰经》朗诵，就是借助而非对抗宗教人士的 顾虑，为技术现代化铺路。
+    summary: 当对方的立场根植于其核心信念、难以靠说理改变时，与其正面对抗，不如先接纳并顺应这种观点，再借力
+      实现自己的目标，沙特国王让新引进的电台和电视台首播《古兰经》朗诵，就是借助而非对抗宗教人士的 顾虑，为技术现代化铺路。
     sourceRefs:
+      - chapter-ch16
       - give-ground-to-move-forward
     provenance: author_explicit
     titleSource: author_term
+  - key: harvard-ch01-method
+    type: method
+    title: 先诊断再介入
+    summary: 诊断把注意力从谁对谁错转向阻碍协议形成的机制。
+    sourceRefs:
+      - chapter-ch01
+    provenance: author_implied
+    titleSource: curated_label
+    details: 架构改变各方如何理解选择，流程改变互动如何展开，同理心改变各方如何理解彼此。
+    steps:
+      - 判断障碍主要来自意义架构、互动流程还是对彼此动机的误读。
+      - 选择成本最低且最贴近障碍的一种力量介入。
+      - 观察对方行为是否改变，再决定是否叠加另一种力量。
+    when_to_use: 当双方反复争论立场却没有进展时。
+    limitations: 三种力量不是保证成交的技巧；利益确实不相容时仍可能无法达成协议。
+  - key: harvard-ch04-method
+    type: method
+    title: 激活共同身份与规范
+    summary: 规范把选择从个人让步改写为履行角色责任。
+    sourceRefs:
+      - chapter-ch04
+    provenance: author_implied
+    titleSource: curated_label
+    details: 决策会回答“像我这样的人在这种情境下该怎么做”，身份与规范因此能压过短期收益计算。
+    steps:
+      - 识别双方认可的身份与规则。
+      - 用具体行为说明该规范在当前情境意味着什么。
+      - 给对方一条符合其身份且能体面行动的路径。
+    when_to_use: 纯粹利益说服无效，但双方共享职业、组织或关系规范时。
+    limitations: 不要虚构共同身份，或用道德标签逼迫对方。
+  - key: harvard-ch06-method
+    type: method
+    title: 检验重构是否触及障碍
+    summary: 边界检验避免把实质问题误诊为沟通问题。
+    sourceRefs:
+      - chapter-ch06
+    provenance: author_implied
+    titleSource: curated_label
+    details: 重新表述只有在它改变合法理解或可辩护性时有效，不能把不可行方案变成可行方案。
+    steps:
+      - 列出重构前后实际权利、成本和风险是否变化。
+      - 询问对方拒绝来自解释还是实质约束。
+      - 若是实质约束，停止修辞迭代并改变流程或方案。
+    when_to_use: 尝试多种表达后仍没有行为变化时。
+    limitations: 过早断言架构无效，会错过低成本解决面子与解释障碍的机会。
+  - key: harvard-ch10-method
+    type: method
+    title: 把会议结束在下一步
+    summary: 明确的程序承诺减少重启成本，并防止各方在空档期回到最悲观解释。
+    sourceRefs:
+      - chapter-ch10
+    provenance: author_implied
+    titleSource: curated_label
+    details: 进展感来自连续、可见且可归因的下一步，而不必每次都有重大实质让步。
+    steps:
+      - 在每次互动结束前确认完成事项。
+      - 指定下一步负责人、时间和交付物。
+      - 将未决问题拆成可准备的信息任务。
+    when_to_use: 谈判尚有空间但容易因间隔、疲劳或组织协调而失速时。
+    limitations: 不能用程序忙碌掩盖核心议题毫无进展。
+  - key: harvard-ch11-method
+    type: method
+    title: 在失速前重置节奏
+    summary: 受控暂停降低情绪与认知负荷，同时维持谈判仍在继续的共同预期。
+    sourceRefs:
+      - chapter-ch11
+    provenance: author_implied
+    titleSource: curated_label
+    details: 暂停与中断不同：暂停说明原因、保留沟通渠道并约定重启条件。
+    steps:
+      - 指出当前阻碍并共同确认暂停目的。
+      - 列明暂停期间需要完成的准备。
+      - 约定明确的重启时间与议程。
+    when_to_use: 情绪、信息不足或内部授权使继续会议只会重复立场时。
+    limitations: 没有重启条件的暂停很容易变成事实退出。
+  - key: harvard-ch12-method
+    type: method
+    title: 识别流程失效
+    summary: 明确边界能阻止程序创新演变为回避决策。
+    sourceRefs:
+      - chapter-ch12
+    provenance: author_implied
+    titleSource: curated_label
+    details: 好的程序让可达成的协议更容易出现，但不会自动创造共同利益或履约资源。
+    steps:
+      - 比较流程改变前后的新信息与新选择。
+      - 检查关键授权、资源和替代方案是否改变。
+      - 必要时转向实质交换、第三方或退出判断。
+    when_to_use: 多次调整参与者、顺序或场域后，实质分歧仍原样存在时。
+    limitations: 一次流程实验失败不足以证明所有流程工具无效。
+  - key: harvard-ch15-method
+    type: method
+    title: 以理解设计方案
+    summary: 方案直接回应对方真实决策标准，而非己方想象的标准。
+    sourceRefs:
+      - chapter-ch15
+    provenance: author_implied
+    titleSource: curated_label
+    details: 被准确理解会降低防御，使对方更愿意披露信息并考虑新提议。
+    steps:
+      - 先总结对方关切并获得确认。
+      - 把每项关切转成设计约束。
+      - 提出同时回应约束与己方利益的选项。
+    when_to_use: 对方拒绝的理由包含身份、内部政治或未被承认的风险时。
+    limitations: 不得把对方披露的脆弱信息用于威胁或羞辱。
+  - key: harvard-ch18-method
+    type: method
+    title: 把人和问题重新分开
+    summary: 共同任务降低防御，并把竞争转向方案质量。
+    sourceRefs:
+      - chapter-ch18
+    provenance: author_implied
+    titleSource: curated_label
+    details: 人可以在利益不同的同时，共同面对一个需要设计的难题，而非把彼此当作问题本身。
+    steps:
+      - 用共同任务描述问题。
+      - 邀请双方共同定义评价标准。
+      - 以小型联合验证替代相互断言。
+    when_to_use: 身份攻击和敌意归因妨碍讨论实质约束时。
+    limitations: 伙伴语言不能取消必要的审慎、记录和退出选择。
+  - key: harvard-ch19-method
+    type: method
+    title: 绘制并验证认知差异
+    summary: 把隐含解释显性化，能避免继续用更多事实回答错误的分歧。
+    sourceRefs:
+      - chapter-ch19
+    provenance: author_implied
+    titleSource: curated_label
+    details: 不是只记录双方立场，而是并列双方对因果、意图、风险和公平的解释。
+    steps:
+      - 分别记录双方对关键事件和动机的解释。
+      - 标出共同事实、不同推断和未知信息。
+      - 选择可验证的推断设计小测试或补充信息。
+    when_to_use: 双方使用相同事实却得出完全不同结论时。
+    limitations: 地图必须由双方纠正，不能成为己方给对方贴标签的工具。
+  - key: harvard-ch20-method
+    type: method
+    title: 运行诊断反馈循环
+    summary: 迭代让工具选择基于反馈，而非固定脚本。
+    sourceRefs:
+      - chapter-ch20
+      - chapter-ch21
+    provenance: author_implied
+    titleSource: curated_label
+    details: 三种力量相互补充：架构处理意义，流程处理互动，同理心处理对方视角。
+    steps:
+      - 建立当前障碍假设。
+      - 选择一个最小可逆介入。
+      - 观察行为与信息变化并更新假设。
+      - 按需组合下一种力量。
+    when_to_use: 复杂谈判包含多重障碍，单一工具只能产生短暂改善时。
+    limitations: 频繁换工具而不观察结果，会制造混乱并削弱可信度。
   - key: icap-analysis-item
     type: method
     title: ICAP分析法
-    summary: ICAP分析法要求谈判者系统梳理对方的利益、约束条件、备选方案和看待问题的角度，并在谈判过程中随时 更新这四项判断。理解对方的备选方案能避免做出让步却换不到对方回报，理解对方的约束条件则能避免
-      误判对方"不愿"和"不能"让步的区别。
+    summary: ICAP分析法要求谈判者系统梳理对方的利益、约束条件、备选方案和看待问题的角度，并在谈判过程中随时
+      更新这四项判断。理解对方的备选方案能避免做出让步却换不到对方回报，理解对方的约束条件则能避免 误判对方"不愿"和"不能"让步的区别。
     sourceRefs:
+      - chapter-ch17
       - icap-analysis
     provenance: author_explicit
     titleSource: author_term
   - key: mapping-negotiation-space-item
     type: method
     title: 勾画谈判空间
-    summary: 谈判空间不应只包含直接对坐的两方，还应纳入所有会影响谈判结果、或受谈判结果影响的相关方，路易斯 安那购地案中，美国之所以能以极低代价买下整片领土，正是因为法国真正忌惮的是与英国结盟的美国，
+    summary: 谈判空间不应只包含直接对坐的两方，还应纳入所有会影响谈判结果、或受谈判结果影响的相关方，路易斯
+      安那购地案中，美国之所以能以极低代价买下整片领土，正是因为法国真正忌惮的是与英国结盟的美国，
       而不是土地本身的价值。只考虑与自己直接对话的一方，是谈判中最容易犯的错误之一。
     sourceRefs:
+      - chapter-ch17
       - mapping-negotiation-space
+    provenance: author_explicit
+    titleSource: author_term
+  - key: process-before-substance-item
+    type: principle
+    title: 先谈流程，后谈实质
+    summary: 在深入讨论实质条款或做出让步之前，应该先就谈判的流程本身达成理解和一致，太阳微系统公司的创始人
+      正是因为坚持不在流程被单方面推翻后继续让步，反而促成投资方回到原有条款。忽视流程、急于谈实质 内容，容易让谈判在毫无预警的情况下脱轨。
+    sourceRefs:
+      - chapter-ch09
+      - process-before-substance
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: reframe-not-concede-item
+    type: principle
+    title: 重构架构而非让步实质
+    summary: 谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用"三资金桶"
+      取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它 决定了各方如何评估选项、愿意接受什么。
+    sourceRefs:
+      - chapter-ch02
+      - reframe-not-concede
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: reshape-terms-of-engagement-early-item
+    type: method
+    title: 及早重塑交往条款
+    summary: 关系早期的互动成本较低，此时主动重塑未来合作的条款往往比日后再改动划算得多，《老友记》主演大卫·
+      修蒙牺牲自己作为最高片酬演员的优势、提议六人平分片酬，就是在关系早期用较小代价换来了长期的团结
+      与互信。为避免善意让步被误读为软弱，还应该明确说明这么做的理由。
+    sourceRefs:
+      - chapter-ch13
+      - reshape-terms-of-engagement-early
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: strategic-ambiguity-item
+    type: method
+    title: 战略性歧义
+    summary: 当双方都不愿在核心原则上让步时，故意使用模糊的语言可以让各方各自解读、都能签字，美印民用核能协议
+      就是靠刻意含糊的条款绕开了核试验权的分歧。但战略性歧义只有在存在其他机制保障履约、且双方并非根本 互不信任时才适用，否则会适得其反。
+    sourceRefs:
+      - chapter-ch05
+      - strategic-ambiguity
     provenance: author_explicit
     titleSource: author_term
 relations:
@@ -265,10 +475,171 @@ relations:
     from: control-the-process-item
     to: audience-behind-the-table-item
     type: followed_by
-    explanation: 掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定， 接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。
+    explanation: 掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定，
+      接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。
     provenance: agent_curated
     evidenceSourceRefs:
       - process-before-substance
+  - key: empathy-power-step-01
+    from: empathy-cuban-missile-crisis-item
+    to: harvard-ch15-method
+    type: followed_by
+    explanation: 原书在“同理心之力：理解与重建关系”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch14
+      - chapter-ch15
+      - empathy-cuban-missile-crisis
+  - key: empathy-power-step-02
+    from: harvard-ch15-method
+    to: give-ground-to-move-forward-item
+    type: followed_by
+    explanation: 原书在“同理心之力：理解与重建关系”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch15
+      - chapter-ch16
+      - give-ground-to-move-forward
+  - key: empathy-power-step-03
+    from: give-ground-to-move-forward-item
+    to: icap-analysis-item
+    type: followed_by
+    explanation: 原书在“同理心之力：理解与重建关系”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch16
+      - chapter-ch17
+      - give-ground-to-move-forward
+      - icap-analysis
+  - key: empathy-power-step-04
+    from: icap-analysis-item
+    to: mapping-negotiation-space-item
+    type: followed_by
+    explanation: 原书在“同理心之力：理解与重建关系”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch17
+      - icap-analysis
+      - mapping-negotiation-space
+  - key: empathy-power-step-05
+    from: mapping-negotiation-space-item
+    to: harvard-ch18-method
+    type: followed_by
+    explanation: 原书在“同理心之力：理解与重建关系”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch17
+      - chapter-ch18
+      - mapping-negotiation-space
+  - key: empathy-power-step-06
+    from: harvard-ch18-method
+    to: harvard-ch19-method
+    type: followed_by
+    explanation: 原书在“同理心之力：理解与重建关系”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch18
+      - chapter-ch19
+  - key: framing-power-step-01
+    from: reframe-not-concede-item
+    to: audience-behind-the-table-item
+    type: followed_by
+    explanation: 原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - audience-behind-the-table
+      - chapter-ch02
+      - chapter-ch03
+      - reframe-not-concede
+  - key: framing-power-step-02
+    from: audience-behind-the-table-item
+    to: harvard-ch04-method
+    type: followed_by
+    explanation: 原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - audience-behind-the-table
+      - chapter-ch03
+      - chapter-ch04
+  - key: framing-power-step-03
+    from: harvard-ch04-method
+    to: strategic-ambiguity-item
+    type: followed_by
+    explanation: 原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch04
+      - chapter-ch05
+      - strategic-ambiguity
+  - key: framing-power-step-04
+    from: strategic-ambiguity-item
+    to: harvard-ch06-method
+    type: followed_by
+    explanation: 原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch05
+      - chapter-ch06
+      - strategic-ambiguity
+  - key: framing-power-step-05
+    from: harvard-ch06-method
+    to: first-mover-framing-item
+    type: followed_by
+    explanation: 原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch06
+      - chapter-ch07
+      - first-mover-framing
+  - key: process-power-step-01
+    from: control-the-process-item
+    to: process-before-substance-item
+    type: followed_by
+    explanation: 原书在“流程之力：改变互动”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch08
+      - chapter-ch09
+      - control-the-process
+      - process-before-substance
+  - key: process-power-step-02
+    from: process-before-substance-item
+    to: harvard-ch10-method
+    type: followed_by
+    explanation: 原书在“流程之力：改变互动”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch09
+      - chapter-ch10
+      - process-before-substance
+  - key: process-power-step-03
+    from: harvard-ch10-method
+    to: harvard-ch11-method
+    type: followed_by
+    explanation: 原书在“流程之力：改变互动”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch10
+      - chapter-ch11
+  - key: process-power-step-04
+    from: harvard-ch11-method
+    to: harvard-ch12-method
+    type: followed_by
+    explanation: 原书在“流程之力：改变互动”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch11
+      - chapter-ch12
+  - key: process-power-step-05
+    from: harvard-ch12-method
+    to: reshape-terms-of-engagement-early-item
+    type: followed_by
+    explanation: 原书在“流程之力：改变互动”部分按此顺序展开相邻知识。
+    provenance: agent_curated
+    evidenceSourceRefs:
+      - chapter-ch12
+      - chapter-ch13
+      - reshape-terms-of-engagement-early
 retiredKeys:
   items: []
   relations: []

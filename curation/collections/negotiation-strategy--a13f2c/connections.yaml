@@ -1,46 +1,134 @@
 connections:
+  - key: contract-drafting-vs-process-control
+    title: 主笔权是流程控制的具体形式
+    from: advantage/advantage-ch29-method
+    to: harvard/control-the-process-item
+    type: knowledge_to_action
+    explanation: 流程控制并非抽象影响力；掌握合同和初始文本的起草权，会把议题顺序、默认措辞和修改成本转化为可执行的流程优势。
+    evidenceSourceRefs:
+      - advantage/chapter-ch29
+      - harvard/chapter-ch08
+      - harvard/control-the-process
+    recommendedPresetKey: full-graph
+  - key: culture-validation-vs-empathy
+    title: 跨文化假设需要同理心验证
+    from: advantage/advantage-ch48-method
+    to: harvard/empathy-cuban-missile-crisis-item
+    type: complementary_combination
+    explanation: 文化倾向只能提供待验证假设；同理心要求从对方处境理解其选择，两者结合可减少用国族标签替代真实诊断的风险。
+    evidenceSourceRefs:
+      - advantage/chapter-ch48
+      - harvard/chapter-ch14
+      - harvard/empathy-cuban-missile-crisis
+    recommendedPresetKey: full-graph
+  - key: focus-problem-vs-separate-people
+    title: 把注意力从对手转回问题
+    from: advantage/advantage-ch33-method
+    to: harvard/harvard-ch18-method
+    type: convergent_conclusion
+    explanation: 两书都要求谈判者不要把对人的情绪代替对问题的分析：一方强调维持问题纪律，另一方通过重构关系把人和争议重新分开。
+    evidenceSourceRefs:
+      - advantage/chapter-ch33
+      - harvard/chapter-ch18
+    recommendedPresetKey: full-graph
   - key: impasse-third-party-vs-empathy
     title: 死胡同未必只能靠第三方
     from: advantage/impasse-third-party-item
     to: harvard/empathy-cuban-missile-crisis-item
     type: diverges
-    explanation: >-
-      《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机
+    explanation: 《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机
       说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的
       情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。
-    evidenceSourceRefs: [advantage/impasse-third-party, harvard/empathy-cuban-missile-crisis]
+    evidenceSourceRefs:
+      - advantage/impasse-third-party
+      - harvard/empathy-cuban-missile-crisis
     recommendedPresetKey: impasse-empathy-bridge
   - key: information-gathering-to-icap
     title: 从情报意识到系统分析框架
     from: advantage/information-gathering-item
     to: harvard/icap-analysis-item
     type: knowledge_to_action
-    explanation: >-
-      《优势谈判》强调谈判前搜集对方信息的重要性，并鼓励谈判者主动提问、承认自己的不确定，但没有给出
+    explanation: 《优势谈判》强调谈判前搜集对方信息的重要性，并鼓励谈判者主动提问、承认自己的不确定，但没有给出
       系统的分析步骤。《哈佛商学院谈判课》的ICAP分析法把这种情报意识转化为可执行的四步框架——利益、
       约束条件、备选方案与看待问题的角度——让搜集信息的动作有了具体的落点。
-    evidenceSourceRefs: [advantage/information-gathering, harvard/icap-analysis]
+    evidenceSourceRefs:
+      - advantage/information-gathering
+      - harvard/icap-analysis
     recommendedPresetKey: information-icap-bridge
-  - key: stalemate-momentum-and-process-control
-    title: 困境破局的具体抓手
-    from: advantage/stalemate-rebuild-momentum-item
-    to: harvard/control-the-process-item
-    type: complementary_combination
-    explanation: >-
-      《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先
-      改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初
-      的提案、重新设定讨论的起点，往往是"改变一个要素"里杠杆最大的一种，能让困境应对从笼统建议变成
-      可执行的优先级。
-    evidenceSourceRefs: [advantage/stalemate-rebuild-momentum, harvard/control-the-process]
-    recommendedPresetKey: stalemate-process-bridge
+  - key: mediation-choice-vs-process-reset
+    title: 第三方介入是一种流程重置
+    from: advantage/advantage-ch35-method
+    to: harvard/harvard-ch12-method
+    type: knowledge_to_action
+    explanation: 当既有互动流程失效时，调解或仲裁的选择标准把流程诊断转化为第三方介入方式，同时提醒谈判者不要在仍可自我修复时过早让渡控制。
+    evidenceSourceRefs:
+      - advantage/chapter-ch35
+      - harvard/chapter-ch12
+    recommendedPresetKey: full-graph
+  - key: opening-anchor-vs-early-framing
+    title: 开局报价与先发架构共同设置参照点
+    from: advantage/high-opening-item
+    to: harvard/first-mover-framing-item
+    type: different_levels
+    explanation: 前者给出报价层面的高开策略，后者解释更广义的先发架构如何让首个方案成为后续讨论的参照点；两者结合能同时看见技巧与认知机制。
+    evidenceSourceRefs:
+      - advantage/chapter-ch02
+      - advantage/high-opening
+      - harvard/chapter-ch07
+      - harvard/first-mover-framing
+    recommendedPresetKey: full-graph
+  - key: power-inventory-vs-three-forces
+    title: 从个人力量清单到谈判三力
+    from: advantage/advantage-ch62-method
+    to: harvard/harvard-ch01-method
+    type: different_levels
+    explanation: 八类个人力量帮助盘点自己能调用的资源，架构、流程和同理心则帮助判断应把力量作用在哪个障碍上；前者回答有什么，后者回答如何介入。
+    evidenceSourceRefs:
+      - advantage/chapter-ch62
+      - harvard/chapter-ch01
+    recommendedPresetKey: full-graph
   - key: set-aside-and-audience-framing
     title: 积累动力与包装观感双管齐下
     from: advantage/deadlock-set-aside-item
     to: harvard/audience-behind-the-table-item
     type: complementary_combination
-    explanation: >-
-      《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众
+    explanation: 《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众
       问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同——
       一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。
-    evidenceSourceRefs: [advantage/deadlock-set-aside, harvard/audience-behind-the-table]
+    evidenceSourceRefs:
+      - advantage/deadlock-set-aside
+      - harvard/audience-behind-the-table
     recommendedPresetKey: set-aside-audience-bridge
+  - key: stalemate-momentum-and-process-control
+    title: 困境破局的具体抓手
+    from: advantage/stalemate-rebuild-momentum-item
+    to: harvard/control-the-process-item
+    type: complementary_combination
+    explanation: 《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先
+      改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初
+      的提案、重新设定讨论的起点，往往是"改变一个要素"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。
+    evidenceSourceRefs:
+      - advantage/stalemate-rebuild-momentum
+      - harvard/control-the-process
+    recommendedPresetKey: stalemate-process-bridge
+  - key: time-pressure-vs-next-step
+    title: 用下一步管理时间压力
+    from: advantage/advantage-ch38-method
+    to: harvard/harvard-ch10-method
+    type: complementary_combination
+    explanation: 识别截止期限带来的压力后，把会议结束在明确的下一步，可以防止时间压力只催生仓促让步，并把剩余时间转化为推进节奏。
+    evidenceSourceRefs:
+      - advantage/chapter-ch38
+      - harvard/chapter-ch10
+    recommendedPresetKey: full-graph
+  - key: wording-signals-vs-strategic-ambiguity
+    title: 区分语言信号与战略性歧义
+    from: advantage/advantage-ch50-method
+    to: harvard/strategic-ambiguity-item
+    type: multiple_perspectives
+    explanation: 措辞可以暴露真实保留，也可以有意维持多方可接受空间；把信号分类与战略性歧义并看，能避免把所有模糊表达都误判为欺骗。
+    evidenceSourceRefs:
+      - advantage/chapter-ch50
+      - harvard/chapter-ch05
+      - harvard/strategic-ambiguity
+    recommendedPresetKey: full-graph

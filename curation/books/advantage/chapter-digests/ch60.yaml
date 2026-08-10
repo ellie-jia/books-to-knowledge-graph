@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch60
 summary:
   text: 八力之七。由特定场合临时赋予、平常无权力之人也能支配你。大机构与政府部门尤甚——自由裁量小，一旦获得摆布你的权力便迫不及待使用。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch60
 concepts:
   - key: advantage-ch60-concept
     term: 与合法力不同：合法力来自稳定头衔；情境力来自转瞬场合与流程节点。
     definition: 与合法力不同：合法力来自稳定头衔；情境力来自转瞬场合与流程节点。；拥有者常乐在其中——平日越人微言轻，越享受支配感。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch60
+    promotedNodeRefs:
+      - situational-power-item
 methods:
   - key: advantage-ch60-method
     title: 面对情境力的应对原则
@@ -21,27 +23,33 @@ methods:
       - 必让时和气办理，留住对方好感。
       - 把精力转到你确有控制权的议题上。
     whyItWorks: 情境力=临时路障，非人格冲突。正确反应是绕行或耐心等放行，非对值守者发火。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch60
     limitations:
       - key: advantage-ch60-method-limitation
         text: 当成人身挑衅而发火。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch60
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - situational-power-item
 mechanisms:
   - key: advantage-ch60-mechanism
     title: 作用机制
     explanation: 情境力=临时路障，非人格冲突。正确反应是绕行或耐心等放行，非对值守者发火。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch60
+    promotedNodeRefs:
+      - situational-power-item
 conditions:
   - key: advantage-ch60-condition
     text: 适用场景：邮局窗口、酒店前台、建筑检查、退货柜台等流程节点；对方平日人微言轻却手握当场生杀权时。判断：是否“无论多优秀都无力回天”的情境。步骤：认清本质、不扰乱情绪；横竖要让则不失体面地让、保持和气留好感；坦然进入你确有控制权的领域。为什么有效：发火两头受损；和气让步至少留关系。失败模式：当成人身挑衅硬碰硬；明知必让仍闹到难堪；忽视流程漏洞被抓把柄。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch60
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch60-limitation
     text: 必让仍硬碰硬。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第59节 情境力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch60
+    promotedNodeRefs: []

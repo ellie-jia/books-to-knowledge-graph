@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch13
 summary:
   text: 当长期无进展已让双方挫败，并都认为没有继续谈的必要，才算真正走入死胡同。此时唯一出路是引入被双方视为中立的第三方，由其调解或仲裁；求助并非谈判能力失败，而是改变问题结构。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch13
 concepts:
   - key: advantage-ch13-concept
     term: 调解员帮助双方找到都可接受的办法，但不能强制。
     definition: 调解员帮助双方找到都可接受的办法，但不能强制。；仲裁员的权力来自双方预先接受裁决。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch13
+    promotedNodeRefs:
+      - impasse-third-party-item
 methods:
   - key: advantage-ch13-method
     title: 第三方介入
@@ -22,28 +24,34 @@ methods:
       - 让双方共同认可第三方。
       - 用独立措辞、双边倾听和初始小让步建立中立。
     whyItWorks: 把死胡同看成双方已被各自立场锁住。第三方不是替谁“赢”，而是增加一个新的观察点和沟通通道，使原本互相归因的压力转化为可重新组合的问题。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch13
     limitations:
       - key: advantage-ch13-method-limitation
         text: 尚属僵局就急于把决定交给第三方。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch13
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - impasse-third-party-item
 mechanisms:
   - key: advantage-ch13-mechanism
     title: 作用机制
     explanation: 把死胡同看成双方已被各自立场锁住。第三方不是替谁“赢”，而是增加一个新的观察点和沟通通道，使原本互相归因的压力转化为可重新组合的问题。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch13
+    promotedNodeRefs:
+      - impasse-third-party-item
 conditions:
   - key: advantage-ch13-condition
     text: 适用于搁置议题、改变人员或条件后仍无动力，且双方已出现退出念头的情况。先共同认可第三方及其角色，再分别陈述立场，由第三方推动方案或作出裁决。调解员只有催化和劝导权；仲裁员则建立在双方事先同意遵守裁决的基础上。选择标准取决于双方是否愿意保留最终决定权。
       第三方必须被双方认为足够中立。若由一方经理介入，他应先声明尚未掌握全貌，分别听取双方意见，避免用“我们”与己方人员结盟，并在开局要求己方作出一点小让步，以可见行动建立公正形象。它有效是因为中立不是职位声明，而是由语言和初始行为推断出来的。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch13
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch13-limitation
     text: 因怕显得无能而拒绝调解。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第12节 遇到死胡同时怎么办”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch13
+    promotedNodeRefs: []

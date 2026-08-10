@@ -3,14 +3,16 @@ bookKey: harvard
 chapterKey: ch12
 summary:
   text: 流程无法解决所有障碍；若程序改变不触及利益、权力或执行能力，继续调流程只会制造形式上的进展。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch12
 concepts:
   - key: harvard-ch12-concept
     term: 流程的边界
     definition: 好的程序让可达成的协议更容易出现，但不会自动创造共同利益或履约资源。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs:
+      - harvard-ch12-method
 methods:
   - key: harvard-ch12-method
     title: 识别流程失效
@@ -20,27 +22,33 @@ methods:
       - 检查关键授权、资源和替代方案是否改变。
       - 必要时转向实质交换、第三方或退出判断。
     whyItWorks: 明确边界能阻止程序创新演变为回避决策。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch12
     limitations:
       - key: harvard-ch12-method-limitation
         text: 一次流程实验失败不足以证明所有流程工具无效。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch12
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - harvard-ch12-method
 mechanisms:
   - key: harvard-ch12-mechanism
     title: 程序与实质分离
     explanation: 程序决定信息和选择如何形成，实质约束决定哪些选择最终可执行。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs:
+      - harvard-ch12-method
 conditions:
   - key: harvard-ch12-condition
     text: 需要有可观察指标判断流程是否带来新信息、承诺或选项。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs: []
 limitations:
   - key: harvard-ch12-limitation
     text: 强势一方可能把程序定义权本身当作权力工具。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第十一章 流程的局限”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs: []

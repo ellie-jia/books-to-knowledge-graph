@@ -3,14 +3,16 @@ bookKey: harvard
 chapterKey: ch08
 summary:
   text: 流程之力来自对互动顺序、参与者、沟通渠道和决策规则的设计；改变谈法常比继续争论同一内容更能推进谈判。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch08
 concepts:
   - key: harvard-ch08-concept
     term: 流程决定可谈性
     definition: 谁在何时以何种方式讨论什么，会改变信息、情绪和承诺的形成。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs:
+      - control-the-process-item
 methods:
   - key: harvard-ch08-method
     title: 重设计互动流程
@@ -20,27 +22,33 @@ methods:
       - 定位让冲突重复出现的流程节点。
       - 改变一次会议结构、沟通渠道或议题顺序并观察结果。
     whyItWorks: 新流程打断旧反应链，让此前无法表达的信息和选择进入谈判。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch08
     limitations:
       - key: harvard-ch08-method-limitation
         text: 流程调整不能成为拖延或绕开授权者的借口。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch08
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - control-the-process-item
 mechanisms:
   - key: harvard-ch08-mechanism
     title: 互动结构塑造行为
     explanation: 公开或私下、同步或异步、整体或分组等结构会改变表达风险与合作机会。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs:
+      - control-the-process-item
 conditions:
   - key: harvard-ch08-condition
     text: 至少有一个可调整的程序变量，并且各方愿意试行。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs: []
 limitations:
   - key: harvard-ch08-limitation
     text: 若流程设计缺乏正当性，参与者会把它视为操控而抵制。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第七章 流程之力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch08
+    promotedNodeRefs: []

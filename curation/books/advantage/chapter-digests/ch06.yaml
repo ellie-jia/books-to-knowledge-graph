@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch06
 summary:
   text: 不要暴露“非买不可”或“急于脱手”。表现得不情愿，会在正式讨价还价前改变对方对你需求强度和可接受区间的估计，使卖方争取更高报价、买方更快获得降价。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch06
 concepts:
   - key: advantage-ch06-concept
     term: “期望价”是卖方希望被直接接受的价格，“离场价”才是不可再低的底线。
     definition: “期望价”是卖方希望被直接接受的价格，“离场价”才是不可再低的底线。；不情愿姿态的价值在于谈判开始前压缩对方区间。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch06
+    promotedNodeRefs:
+      - advantage-ch06-method
 methods:
   - key: advantage-ch06-method
     title: 不情愿的卖家法
@@ -22,28 +24,34 @@ methods:
       - 买方让对方完成投入后，再表达克制和退出意愿。
       - 不泄露紧迫期限、资金压力或过度热情。
     whyItWorks: 价格不仅由标的价值决定，也由双方“谁更需要这笔交易”的推断决定。外露的急迫感相当于免费交出议价权；克制则保留退出可能，迫使对方改善条件来维持交易。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch06
     limitations:
       - key: advantage-ch06-method-limitation
         text: 卖方见到热情买家便表现如释重负。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch06
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch06-method
 mechanisms:
   - key: advantage-ch06-mechanism
     title: 作用机制
     explanation: 价格不仅由标的价值决定，也由双方“谁更需要这笔交易”的推断决定。外露的急迫感相当于免费交出议价权；克制则保留退出可能，迫使对方改善条件来维持交易。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch06
+    promotedNodeRefs:
+      - advantage-ch06-method
 conditions:
   - key: advantage-ch06-condition
     text: 适用于出售资产、产品或稀缺权益。先说明自己重视并不急于出售，再承认它可能很适合对方，最后询问对方最高能出多少。它有效是因为买方原有价格上限会随“卖家不急、标的难得”而上移。失败模式是急切介绍脱手理由、喜形于色，或不情愿得像完全拒绝交易。
       适用于采购或接受销售提案。让卖方完整演示并充分投入，随后表示方案并非自己的方向，待其准备离场时再问最低价。卖方通常不会直接到底线，但常先让出其谈判空间的一半。若对方反过来使用此法，不要立即降价；先请其说明怎样才能成交，再诉诸更高权威并保留帮助空间。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch06
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch06-limitation
     text: 买方在演示中频繁表达喜爱，暴露购买决心。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第5节 不情愿的卖家和不情愿的买家”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch06
+    promotedNodeRefs: []

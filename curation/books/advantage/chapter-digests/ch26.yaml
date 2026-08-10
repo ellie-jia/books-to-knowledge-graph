@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch26
 summary:
   text: 人们更相信“偷看到、私下听说”的信息，而非当面正式陈述。对方故意制造可被你发现的字条、耳语或二手消息，让你在自以为掌握内幕时主动大幅让步，且事后难以喊冤——因为从未有人当着你的面断言该信息。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch26
 concepts:
   - key: advantage-ch26-concept
     term: 暗中获得的信息说服力往往强于公开声明。
     definition: 暗中获得的信息说服力往往强于公开声明。；未当面告知则无法被指责撒谎，风险转嫁给你的解读。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch26
+    promotedNodeRefs:
+      - advantage-ch26-method
 methods:
   - key: advantage-ch26-method
     title: 暗布信息法（识别）
@@ -21,27 +23,33 @@ methods:
       - 警惕恰到好处出现在视野中的字条与文件。
       - 建立自己的价格锚，减少只吃对方喂食。
     whyItWorks: 把“偷来的情报”标为最低可信度而非最高：它绕过了你的验证程序，所以更危险，不是更珍贵。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch26
     limitations:
       - key: advantage-ch26-method-limitation
         text: 因字条/传闻立刻重估底价。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch26
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch26-method
 mechanisms:
   - key: advantage-ch26-mechanism
     title: 作用机制
     explanation: 把“偷来的情报”标为最低可信度而非最高：它绕过了你的验证程序，所以更危险，不是更珍贵。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch26
+    promotedNodeRefs:
+      - advantage-ch26-method
 conditions:
   - key: advantage-ch26-condition
     text: 适用于董事会演示中“偶然”可见的竞品报价字条、邻座转述“我认识白宫的人，总统其实一直知道……”等场景。判断：信息是否未经证实、来源不可追责、却精确击中你的价格信心或既有判断？防御步骤：凡完全依赖对方选择性呈现的信息，先独立核实；发现“刚好让你看见”的材料时提高警惕；不把偷窥所得当作已验证事实而改价。有效因为秘密感赋予虚假权威——作者发现自己甚至宁可信邻座的二手八卦，也不信总统新闻发布会；失败模式是销售员瞥见“竞品76.2万”字条后，把82万一路降到58万。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch26
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch26-limitation
     text: 无法核源仍据此做大幅让步。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第25节 暗布信息法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch26
+    promotedNodeRefs: []

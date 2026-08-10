@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch11
 summary:
   text: 某个议题出现巨大分歧、阻碍谈判，不等于整场谈判已经失败。多数看似无路可走的情况只是僵局；应暂时搁置争议，先解决外围小问题，以共识和投入重新积累推进大问题的动力。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch11
 concepts:
   - key: advantage-ch11-concept
     term: 真正死胡同很少，强硬措辞常只是对单一议题的施压。
     definition: 真正死胡同很少，强硬措辞常只是对单一议题的施压。；小共识并非浪费时间，而是在制造谈判动力。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch11
+    promotedNodeRefs:
+      - deadlock-set-aside-item
 methods:
   - key: advantage-ch11-method
     title: 三层停滞诊断
@@ -22,28 +24,34 @@ methods:
       - 列出可先谈成的多个小议题。
       - 用小共识积累信息、投入和合作惯性。
     whyItWorks: 把谈判看成需要惯性的列车。大障碍前若完全停车，很难直接越过；先在其他轨道上获得一连串小进展，能积累关系、信息和承诺，再回来处理阻力最大的部分。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch11
     limitations:
       - key: advantage-ch11-method-limitation
         text: 听到“否则没什么可谈”便认定谈判结束。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch11
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - deadlock-set-aside-item
 mechanisms:
   - key: advantage-ch11-mechanism
     title: 作用机制
     explanation: 把谈判看成需要惯性的列车。大障碍前若完全停车，很难直接越过；先在其他轨道上获得一连串小进展，能积累关系、信息和承诺，再回来处理阻力最大的部分。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch11
+    promotedNodeRefs:
+      - deadlock-set-aside-item
 conditions:
   - key: advantage-ch11-condition
     text: 僵局是某一议题立场差距很大并影响进展；困境是双方仍在谈，却各说各话、毫无推进；死胡同则是挫败已使双方都觉得没有必要继续。判断时看停滞范围、互动是否仍在、双方是否已产生退出念头，不能因一个强硬条件就直接判定死胡同。
       适用于对方以期限、价格、账期或规格设置前置条件时。先承认该问题的重要性，再提议暂放一边，转而讨论规格、人员、付款、包装等其他问题。小议题达成一致后，双方会形成合作惯性，也因已投入更多而更愿意解决核心分歧。失败模式是把谈判压缩成唯一议题，造成只能一赢一输；或把搁置变成永久逃避，不再回收问题。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch11
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch11-limitation
     text: 坚持必须先解决最大问题才谈细节。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第10节 遇到僵局时怎么办”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch11
+    promotedNodeRefs: []

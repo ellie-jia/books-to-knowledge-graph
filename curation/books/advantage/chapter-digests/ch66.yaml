@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch66
 summary:
   text: 全书最终把谈判成败归结为可持续的双赢：各方感到有所收获、相信过程公平、愿意履行协议，并保留再次合作的意愿。技巧只有服务于这些结果，才构成真正的谈判优势。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch66
 concepts:
   - key: advantage-ch66-concept
     term: 可持续双赢
     definition: 好协议不仅分配利益，还同时满足胜利感、相互关切、公平程序、合作体验和履约信心五项标准。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch66
+    promotedNodeRefs:
+      - advantage-ch65-method
 methods:
   - key: advantage-ch66-method
     title: 用五项标准复盘协议
@@ -21,27 +23,33 @@ methods:
       - 复核程序是否公平、互动是否仍允许未来合作。
       - 明确责任、期限和验证方式，确认各方愿意履约。
     whyItWorks: 主观胜利感与程序公平影响接受度，清晰的履约安排影响结果能否落地；把两者同时纳入复盘，比只看价格输赢更能预测协议寿命。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch66
     limitations:
       - key: advantage-ch66-method-limitation
         text: 应结合具体谈判情境验证，不能只凭章节标题机械行动。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch66
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch65-method
 mechanisms:
   - key: advantage-ch66-mechanism
     title: 核心逻辑
     explanation: 谈判结果的稳定性来自利益、感受、程序和执行四个层面共同成立；任何一层被忽略，都可能在签署后产生反悔、消极履约或关系破裂。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch66
+    promotedNodeRefs:
+      - advantage-ch65-method
 conditions:
   - key: advantage-ch66-condition
     text: 协议涉及持续合作，或一次失败会带来显著执行成本、声誉损失和关系损害。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch66
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch66-limitation
     text: 案例提供的是判断框架，不是对所有对手与情境都成立的保证。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “结论 最后的一些想法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch66
+    promotedNodeRefs: []

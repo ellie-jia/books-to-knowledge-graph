@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch29
 summary:
   text: 口头谈完后必有遗漏，书面化时起草方拥有巨大优势：可加入口头未提事项并做有利澄清，迫使你在签字前被动修改。争的不是“占对方便宜”，而是避免双方对“已同意”的理解在落笔时被单边塑形。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch29
 concepts:
   - key: advantage-ch29-concept
     term: 书面总会补出口头没有的细节，补笔权即优势。
     definition: 书面总会补出口头没有的细节，补笔权即优势。；笔记既提醒写入，也约束你不敢乱加未获同意的条款。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch29
+    promotedNodeRefs:
+      - advantage-ch29-method
 methods:
   - key: advantage-ch29-method
     title: 主笔权原则
@@ -22,28 +24,34 @@ methods:
       - 提交前让团队成员中立审阅。
       - 口头结束后尽快形成议定书。
     whyItWorks: 把合同起草看成第二次谈判：战场从嘴巴移到定义、例外与时间戳。谁控制文本，谁控制默认值。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch29
     limitations:
       - key: advantage-ch29-method-limitation
         text: 习惯性让对方出合同“省事”。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch29
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch29-method
 mechanisms:
   - key: advantage-ch29-mechanism
     title: 作用机制
     explanation: 把合同起草看成第二次谈判：战场从嘴巴移到定义、例外与时间戳。谁控制文本，谁控制默认值。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch29
+    promotedNodeRefs:
+      - advantage-ch29-method
 conditions:
   - key: advantage-ch29-condition
     text: 适用于从一行还价到数百页合同。尽量由己方起草；即便只加价5000的还价，主笔也可塞入托管方式、见还价即接受、24小时时限或支票支付路径等实质偏向。步骤：谈判中详记要点；起草时只写入有笔记支撑的内容；团队成员审阅防主谈热情误判；复杂交易可以意向书先锁商业条件，再交律师完善效力；若对方难签，可加“有待律师许可”；口头一结束尽快签议定书，拖延会滋生遗忘与质疑。
       不主张让律师主谈（易对抗、少创造、首要避险而非盈利），但签字前应经律师把关。法律上含混表述常作不利于提供文本一方解释，故主笔须消除歧义。谈前可私拟目标协议文本，事后对比衡量得失，防兴奋中答非所求。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch29
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch29-limitation
     text: 无笔记仅凭记忆起草或审阅。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第28节 别让对方起草合同”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch29
+    promotedNodeRefs: []

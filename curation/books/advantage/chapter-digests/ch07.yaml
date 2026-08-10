@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch07
 summary:
   text: 面对报价，不必立即给出理由或反报价，只需说“你必须做得更好”，然后保持沉默。模糊而坚定的要求会迫使对方自行探索让步幅度，避免你过早替他设定一个可能偏低的改善目标。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch07
 concepts:
   - key: advantage-ch07-concept
     term: 提案后沉默是一种“无声成交”，先开口者常主动付出。
     definition: 提案后沉默是一种“无声成交”，先开口者常主动付出。；谈判桌上争取的金额直接进入净利，价值高于同额销售收入。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch07
+    promotedNodeRefs:
+      - vise-technique-item
 methods:
   - key: advantage-ch07-method
     title: 钳子策略
@@ -23,29 +25,35 @@ methods:
       - 被反向施压时问清“具体要多好”。
       - 用绝对金额和净利率换算每次让步。
     whyItWorks: 把对方报价视为尚未探底的区间，而不是只能接受或拒绝的点。模糊压力让信息负担回到报价者身上；沉默则防止你在未知底线前替对方谈判。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch07
     limitations:
       - key: advantage-ch07-method-limitation
         text: 说“再便宜1000元我就买”，主动限制收益。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch07
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - vise-technique-item
 mechanisms:
   - key: advantage-ch07-mechanism
     title: 作用机制
     explanation: 把对方报价视为尚未探底的区间，而不是只能接受或拒绝的点。模糊压力让信息负担回到报价者身上；沉默则防止你在未知底线前替对方谈判。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch07
+    promotedNodeRefs:
+      - vise-technique-item
 conditions:
   - key: advantage-ch07-condition
     text: 适用于已收到具体价格或条件、但尚未确认对方底线时。步骤是：平静表示“很抱歉，你得做得更好”；不提供数字；停止说话，等待回应。它有效是因为沉默带来压力，而对方常会在没有获得任何新承诺前自行让步。失败模式是说完后急于解释、主动给出目标数字，或因沉默不适而自己改善报价。
       当别人用钳子策略对付你时，反问“我到底要做多好呢？”迫使对方给出具体要求，把模糊压力锁定为可评估的数字或条件。若对方不明确，就不应凭空让步。
       评估让步时看绝对金额及其净利润影响，而非只看占总订单的百分比。若净利率为5%，让出2000美元净利，相当于需要4万美元销售额才能补回。判断是否继续谈，应比较多花的谈判时间与可能保住的净利。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch07
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch07-limitation
     text: 报价后害怕冷场，未等回应便追加优惠。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第6节 钳子策略”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch07
+    promotedNodeRefs: []

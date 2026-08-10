@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch40
 summary:
   text: 所有压力点中最强的是：达不到条件就走。一旦心理上认定“必须拿下这车/这人/这房/这笔单”，谈判已输。目标不是真的离场，而是让对方相信你会走，从而让步；卖家须先吊足需求再亮退出威胁。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch40
 concepts:
   - key: advantage-ch40-concept
     term: 世上没有必须以任何价格得到的车、房、工作或员工。
     definition: 世上没有必须以任何价格得到的车、房、工作或员工。；研讨会上失败者常有一句：“当时我下定决心要得到它。”
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch40
+    promotedNodeRefs:
+      - advantage-ch40-method
 methods:
   - key: advantage-ch40-method
     title: 退出能力与销售四步
@@ -22,28 +24,34 @@ methods:
       - 关键离场配合好人/坏人，留回旋。
       - 用场域与小指令建立主导感。
     whyItWorks: 把“可退出点”当成谈判生命线。选项是电池；“非它不可”是短路。展示走开，是把电池电量变成可见电压。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch40
     limitations:
       - key: advantage-ch40-method-limitation
         text: 试驾后已决定“今晚必须开走”。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch40
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch40-method
 mechanisms:
   - key: advantage-ch40-mechanism
     title: 作用机制
     explanation: 把“可退出点”当成谈判生命线。选项是电池；“非它不可”是短路。展示走开，是把电池电量变成可见电压。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch40
+    promotedNodeRefs:
+      - advantage-ch40-method
 conditions:
   - key: advantage-ch40-condition
     text: 适用于采购、招聘、求职、房产与销售收尾。四步：搜寻—筛选—激发需求—促成；“放弃交易”只在最后阶段、愿望与承诺已足够时使用。危急关头最好配合好人/坏人法：一人作势离开，留“好人”圆场求灵活。力量来自备选方案数量——买房前另看几套中意的，谈船前另看两条。失败模式是未激发需求就威胁离开，或一人唱黑脸却无后手。
       在己方场域谈、让对方按你的小指令行动、提出高于真实底线的条件并准备合上文件夹离场，都在传递“我不是非做不可”。有效因对方为挽回交易而主动靠近；失败在虚张后被真送出门且无备选。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch40
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch40-limitation
     text: 无替代方案却虚张离开。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第39节 随时准备退出谈判”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch40
+    promotedNodeRefs: []

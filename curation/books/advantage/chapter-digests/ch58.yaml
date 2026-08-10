@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch58
 summary:
   text: 八力之五，最难分析却可培养。领袖力是激发众人热烈拥戴与奉献的品质。韦伯列为继法律、传统后的第三种权威——仅凭个性影响他人；动荡期大众尤其推举个性型领袖。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch58
 concepts:
   - key: advantage-ch58-concept
     term: 克林顿15秒靠人格赢得政见相反者口头支持；握手20分钟让40人都觉专程见自己。
     definition: 克林顿15秒靠人格赢得政见相反者口头支持；握手20分钟让40人都觉专程见自己。；动荡期个性型领袖权力更大。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch58
+    promotedNodeRefs:
+      - advantage-ch58-method
 methods:
   - key: advantage-ch58-method
     title: 魅力可培养清单与反向定义
@@ -22,28 +24,34 @@ methods:
       - 感到因喜欢对方而想让步时，强制自问讨厌测试。
       - 勿把“客户喜欢我”当成已掌控谈判。
     whyItWorks: 魅力=去自我中心化的关注力：探照灯照向对方而非自己，可持续练习增强。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch58
     limitations:
       - key: advantage-ch58-method-limitation
         text: 放弃培养，视为天赋。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch58
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch58-method
 mechanisms:
   - key: advantage-ch58-mechanism
     title: 作用机制
     explanation: 魅力=去自我中心化的关注力：探照灯照向对方而非自己，可持续练习增强。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch58
+    promotedNodeRefs:
+      - advantage-ch58-method
 conditions:
   - key: advantage-ch58-condition
     text: 适用场景：需建立个人影响力、面谈建立联结、危机/动荡期领导时。要素：造势、改善公众形象、修辞、操控艺术、清晰高辨识个性、保持知名度、享受礼仪、旺盛精力。反向定义：最无魅力=完全自我中心；故魅力=关心每一个接触到的人。落地：把每人当作“当天最重要的人”（卡耐基）。为什么有效：领袖力可习得；去自我中心化关注可被练习并增强。失败模式：认为天生不可训；对上谄媚对下傲慢；迷信“被喜欢=掌控”（威利·洛曼陷阱）。
       适用场景：发现自己因喜欢对方而不知不觉让步时。步骤：冷静自问“假如我很讨厌这个人，还会让步吗？”为什么有效：把魅力从判断中剥离，回到条件本身。失败模式：被吸引而不自问，仓促让步。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch58
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch58-limitation
     text: 迷信被喜欢最重要。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第57节 领袖力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch58
+    promotedNodeRefs: []

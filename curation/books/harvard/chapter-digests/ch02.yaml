@@ -3,14 +3,16 @@ bookKey: harvard
 chapterKey: ch02
 summary:
   text: 同一份实质提议可以因表述架构不同而被接受或拒绝；好的架构还要让谈判者能够向幕后听众体面交代。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch02
 concepts:
   - key: harvard-ch02-concept
     term: 架构是意义生发器
     definition: 架构像心理镜头，决定人们把提议看成损失还是收益、敌对行动还是共同解决问题。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs:
+      - reframe-not-concede-item
 methods:
   - key: harvard-ch02-method
     title: 重构提议而非先加价
@@ -20,27 +22,33 @@ methods:
       - 寻找经济价值近似但叙事结构不同的表达。
       - 让新结构同时给各方留下可对内宣称成果的理由。
     whyItWorks: 人们回应的是被理解的提议，而不只是提议的客观数值。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch02
     limitations:
       - key: harvard-ch02-method-limitation
         text: 重构不能虚构价值；若新表达掩盖重大代价，会破坏信任。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch02
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - reframe-not-concede-item
 mechanisms:
   - key: harvard-ch02-mechanism
     title: 幕后听众约束
     explanation: 谈判者不仅要接受结果，还要向雇主、成员或公众解释结果，因此可辩护性本身会影响可接受区间。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs:
+      - reframe-not-concede-item
 conditions:
   - key: harvard-ch02-condition
     text: 存在多种可合法描述、分组或比较同一价值的方式。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs: []
 limitations:
   - key: harvard-ch02-limitation
     text: 当对方的底线来自不可改变的资源约束时，单靠架构不能创造资源。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第一章 架构之力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch02
+    promotedNodeRefs: []

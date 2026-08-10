@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch27
 summary:
   text: 先报价通常吃亏：对方开价可能好于预期；你获得信息；并能用夹叉法把其价格圈进你的目标区间。即便对方先开得很高，也不必立刻亮出底牌，而应先修正其期望，再进入数字战。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch27
 concepts:
   - key: advantage-ch27-concept
     term: 先开口的人常是吃亏的一方（求职案例：本可接受2.8万，沉默后拿到3.4万）。
     definition: 先开口的人常是吃亏的一方（求职案例：本可接受2.8万，沉默后拿到3.4万）。；自负不肯装傻、抢先报低分成，会造成巨额机会损失（甲壳虫电影净票房分成）。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch27
+    promotedNodeRefs:
+      - advantage-ch27-method
 methods:
   - key: advantage-ch27-method
     title: 对方先表态原则
@@ -22,28 +24,34 @@ methods:
       - 越陌生的对手，越坚持对方先表态。
       - 不熟领域避免自负抢报，可扮不情愿并借助更高权威。
     whyItWorks: 把首次表态权当成信息期权：谁先行使，谁把分布信息公开给对方。你的任务是延长期权、压缩对方锚，而不是抢先行权以示“专业”。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch27
     limitations:
       - key: advantage-ch27-method-limitation
         text: 因害怕对方抬价而不敢开口询问，却自己先报目标。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch27
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch27-method
 mechanisms:
   - key: advantage-ch27-mechanism
     title: 作用机制
     explanation: 把首次表态权当成信息期权：谁先行使，谁把分布信息公开给对方。你的任务是延长期权、压缩对方锚，而不是抢先行权以示“专业”。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch27
+    promotedNodeRefs:
+      - advantage-ch27-method
 conditions:
   - key: advantage-ch27-condition
     text: 适用于价格、薪酬、分成等首次立场不明时。步骤：尽量让对方先报；若其开价离谱，用哭穷、更高权威、竞品比较等在不暴露己方目标的前提下压低其期望；再考虑是否夹叉。判断：你越不了解对手，越应坚持对方先报。双方都不肯先报时，仍要先探清对方想做什么，而非争当“勇敢开价者”。
       不立刻报5000对15000，而说：友情/象征价才可能考虑；家里权威会反对你谈这事；别处有更合适价格但想先问你要多少。目的是在亮出立场前移动对方锚点。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch27
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch27-limitation
     text: 对方高开后立刻用目标价对撞，暴露区间。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第26节 让对方先表态”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch27
+    promotedNodeRefs: []

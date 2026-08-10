@@ -67,8 +67,11 @@
 
 ## Source References
 
+- `advantage/chapter-ch11`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch11 --context span`
 - `advantage/deadlock-set-aside`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/deadlock-set-aside --context span`
 - `harvard/audience-behind-the-table`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/audience-behind-the-table --context span`
+- `harvard/chapter-ch03`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch03 --context span`
+- `harvard/chapter-ch08`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch08 --context span`
 - `harvard/control-the-process`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span`
 
 ## Related Modules

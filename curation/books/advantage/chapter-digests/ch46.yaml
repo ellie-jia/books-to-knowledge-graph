@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch46
 summary:
   text: 作者以英裔移民视角给非美国人的半成品观察：许多美国人沟通短平快、爱习语、爱国敏感、节奏把时间当商品、直率到像固执。读作应对提示与刻板印象风险并存——核对当面的个人，勿当作全体美国人的本质定义。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch46
 concepts:
   - key: advantage-ch46-concept
     term: 美国人可自嘲本国，不等于欢迎外客同嘲。
     definition: 美国人可自嘲本国，不等于欢迎外客同嘲。；直言“那是废话”常针对观点，未必人身攻击。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch46
+    promotedNodeRefs:
+      - advantage-ch46-method
 methods:
   - key: advantage-ch46-method
     title: 沟通与社交表层规则
@@ -22,28 +24,34 @@ methods:
       - 按当地习惯处理小费与名片，避免当众纠结硬币。
       - 匹配快节奏，同时用提问确认是否已到可拍板阶段。
     whyItWorks: 把美式互动当成低语境、高速度操作系统：短确认、明冲突、快交易。你的任务是装驱动——听习语意译、护其国家自尊、用速度匹配而非道德审判。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch46
     limitations:
       - key: advantage-ch46-method-limitation
         text: 用长篇风景描写回答“酒店怎样”。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch46
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch46-method
 mechanisms:
   - key: advantage-ch46-mechanism
     title: 作用机制
     explanation: 把美式互动当成低语境、高速度操作系统：短确认、明冲突、快交易。你的任务是装驱动——听习语意译、护其国家自尊、用速度匹配而非道德审判。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch46
+    promotedNodeRefs:
+      - advantage-ch46-method
 conditions:
   - key: advantage-ch46-condition
     text: 适用于初访美国谈生意、开会、应酬。倾向：能一句话说清不铺陈；“觉得怎样”类寒暄常期望“棒”一类短答；习语极多，字面翻译必乱。名片交换常见，扫一眼入口袋即可，不必长时间端详（与某些文化礼仪不同）。小费习惯（书中举例餐酒出租约加15%、行李每件约1美元等）随时代地点会变，宜作旧例参考并入乡问俗。失败模式是把简洁当成冒犯，或扣小费当众丢脸。
       作者归纳：阶级更货币化、头衔标示成就与收入；宗教虔诚度调查数据（如定期赴教堂比例）为书中引用，地区差异大，尤其提醒勿在“圣经地带”等语境轻易冒犯信仰；边疆/移民心态强调个人自由、反感被政府指令——用以理解规划、控枪等争议的情绪结构，非要你站队。时间即金钱：快成交可被夸耀（书举迪士尼收购谈判速度）。表面热情（“一定请你来家里”）常不等于立刻排期；人口高度多元，勿以外貌臆测职位。竞争文化下美国人想赢，妥协多为利益计算而非天性偏好——作者引隆巴尔迪式胜利观作文化符号。解雇可突然、福利因政策而异，作者称“无情”是相对观感。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch46
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch46-limitation
     text: 字面翻译习语并觉得对方疯了。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第45节 怎样与美国人谈判（给非美国人的指南）”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch46
+    promotedNodeRefs: []

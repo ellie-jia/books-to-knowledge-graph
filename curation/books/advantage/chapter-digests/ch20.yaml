@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch20
 summary:
   text: 对方故意制造一个看似关键、实则可放弃的议题，吸走你的注意力与情绪资源，再在“解决问题”的时刻用它换取你真正在意的让步（费用、运费、价格）。诱饵不是谈判目标，而是兑换筹码。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch20
 concepts:
   - key: advantage-ch20-concept
     term: 诱饵是虚假或夸大议题，目的是日后交换实质利益。
     definition: 诱饵是虚假或夸大议题，目的是日后交换实质利益。；兴奋拿单与恐惧丢佣金时最易上钩。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch20
+    promotedNodeRefs:
+      - advantage-ch20-method
 methods:
   - key: advantage-ch20-method
     title: 诱饵法（识别与反制）
@@ -21,27 +23,33 @@ methods:
       - 用更高权威避免当场用真金白银赎回诱饵。
       - 把对方要的加速/特例与费用上升绑定。
     whyItWorks: 把每个“必须解决的难题”标成可疑兑换券：在验证其真实性与唯一性之前，不拿金钱或核心条款去赎回它。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch20
     limitations:
       - key: advantage-ch20-method-limitation
         text: 难题一出现就立刻用大额让步换“解决”。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch20
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch20-method
 mechanisms:
   - key: advantage-ch20-mechanism
     title: 作用机制
     explanation: 把每个“必须解决的难题”标成可疑兑换券：在验证其真实性与唯一性之前，不拿金钱或核心条款去赎回它。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch20
+    promotedNodeRefs:
+      - advantage-ch20-method
 conditions:
   - key: advantage-ch20-condition
     text: 适用于交货期、房型、规格等“紧急难题”突然出现，且对方稍后提出“若你帮我解决X，请你在Y上让步”时。识别步骤：问“这是唯一困扰你的事吗？”；书面固定对方立场；用更高权威与好人/坏人拖延即时答应；把诱饵与真实代价对调（“可加快，但工程费上升”）。判断标准：事后发现对方本可接受原条件（如120天），“90天”只是为免工程费与运费而造。有效因为解决方案带来的如释重负会关闭批判思维；失败模式是一听有解就免2.2万工程费并自付空运。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch20
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch20-limitation
     text: 不验证交货、规格等硬约束是否真实。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第19节 诱饵法”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch20
+    promotedNodeRefs: []

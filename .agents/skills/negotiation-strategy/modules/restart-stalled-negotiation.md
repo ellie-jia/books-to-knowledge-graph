@@ -47,19 +47,15 @@
 
 僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。 遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头 处理大问题。
 
-#### 困境与动力重建
-
-困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的"稳态"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。
-
 #### 死胡同与第三方介入
 
 死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现， 唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力， 引入第三方不代表谈判者能力不足。
 
+#### 困境与动力重建
+
+困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的"稳态"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。
+
 ### 哈佛商学院谈判课
-
-#### 重构架构而非让步实质
-
-谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用"三资金桶" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它 决定了各方如何评估选项、愿意接受什么。
 
 #### 幕后听众问题
 
@@ -72,6 +68,10 @@
 #### 同理心：理解而非认同
 
 同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场 思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。 越能理解对方的动机、利益与约束，能用来打破僵局的选择就越多。
+
+#### 重构架构而非让步实质
+
+谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用"三资金桶" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它 决定了各方如何评估选项、愿意接受什么。
 
 ### AI Synthesis
 
@@ -99,10 +99,17 @@
 
 ## Source References
 
+- `advantage/chapter-ch11`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch11 --context span`
+- `advantage/chapter-ch12`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch12 --context span`
+- `advantage/chapter-ch13`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch13 --context span`
 - `advantage/deadlock-set-aside`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/deadlock-set-aside --context span`
 - `advantage/impasse-third-party`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/impasse-third-party --context span`
 - `advantage/stalemate-rebuild-momentum`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/stalemate-rebuild-momentum --context span`
 - `harvard/audience-behind-the-table`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/audience-behind-the-table --context span`
+- `harvard/chapter-ch02`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch02 --context span`
+- `harvard/chapter-ch03`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch03 --context span`
+- `harvard/chapter-ch08`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch08 --context span`
+- `harvard/chapter-ch14`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch14 --context span`
 - `harvard/control-the-process`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span`
 - `harvard/empathy-cuban-missile-crisis`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/empathy-cuban-missile-crisis --context span`
 - `harvard/reframe-not-concede`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/reframe-not-concede --context span`

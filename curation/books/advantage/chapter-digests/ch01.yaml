@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch01
 summary:
   text: 新版把跨文化差异、肢体语言、潜台词以及调解与仲裁纳入同一谈判框架。沟通工具虽改变了互动方式，谈判的核心目标仍是扩大双方可接受的空间，并让每一方都能感到结果公平、没有被占便宜。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch01
 concepts:
   - key: advantage-ch01-concept
     term: 优势谈判
     definition: 优势不是单方面压倒对方，而是在保护自身利益的同时组织信息、策略和互动过程，使双方都能接受并愿意履行最终协议。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs:
+      - advantage-ch01-method
 methods:
   - key: advantage-ch01-method
     title: 建立谈判前检查框架
@@ -20,27 +22,33 @@ methods:
       - 识别对方的文化背景、沟通方式和可能的非语言信号，但把它们视为待验证假设。
       - 预先决定发生严重分歧时采用直接协商、调解还是仲裁。
     whyItWorks: 把技巧放进目标、信息、过程和争议解决四个维度，可以避免只凭临场反应使用孤立策略。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch01
     limitations:
       - key: advantage-ch01-method-limitation
         text: 应结合具体谈判情境验证，不能只凭章节标题机械行动。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch01
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch01-method
 mechanisms:
   - key: advantage-ch01-mechanism
     title: 核心逻辑
     explanation: 当双方把立场背后的用途与需求说清楚时，原本看似只能分配的资源可能被重新组合，从而创造不依赖单纯折中的方案。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs:
+      - advantage-ch01-method
 conditions:
   - key: advantage-ch01-condition
     text: 双方愿意披露足以识别真实需求的信息，并且仍有设计多种方案的时间和权限。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch01-limitation
     text: 案例提供的是判断框架，不是对所有对手与情境都成立的保证。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “引言 何谓优势谈判？”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch01
+    promotedNodeRefs: []

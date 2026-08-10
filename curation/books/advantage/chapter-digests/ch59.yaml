@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch59
 summary:
   text: 八力之六。确立“特定领域比常人懂得更多”的专家形象，即获超越对方的能力。关键论断：专长力胜过奖赏力与强制力——强制面最窄、奖赏递减，唯知识持续增长。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch59
 concepts:
   - key: advantage-ch59-concept
     term: 专长须持续更新：去年知识撑不起今年。
     definition: 专长须持续更新：去年知识撑不起今年。；律师/医生常用难懂术语维持神秘感。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch59
+    promotedNodeRefs:
+      - advantage-ch59-method
 methods:
   - key: advantage-ch59-method
     title: 影响行为三大因素排序
@@ -22,28 +24,34 @@ methods:
       - 被质疑非本专业时，坦然转介己方顶级专家，不硬撑。
       - 面对术语轰炸，要求用白话解释，勿因神秘感让步。
     whyItWorks: 专业能力=持续增值、难替代的护城河：奖赏可被更高价盖过，强制少用，知识随投入增长。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch59
     limitations:
       - key: advantage-ch59-method-limitation
         text: 停止学习，坐视专长流失。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch59
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch59-method
 mechanisms:
   - key: advantage-ch59-mechanism
     title: 作用机制
     explanation: 专业能力=持续增值、难替代的护城河：奖赏可被更高价盖过，强制少用，知识随投入增长。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch59
+    promotedNodeRefs:
+      - advantage-ch59-method
 conditions:
   - key: advantage-ch59-condition
     text: 适用场景：评估自身与对方影响力结构；规划职业与学习投入；谈中定位专家形象。排序：财富（奖赏）→暴力/强制→知识（专长）；结论专长奖赏强制。初级员工路径：怕解雇（强制）→10万薪酬（奖赏）→技能涨到对手出50万挖角（专长）。为什么有效：世界越复杂越依赖专家；知识护城河难复制且增值。失败模式：停止学习、躺在旧知识上；在非擅长领域硬装内行。
       适用场景：对方用术语、潦草处方式神秘感或“更懂行”姿态压制你时。步骤：坦然说“那不是我的领域，但我们的专家是业内最优秀的，可完全信任”。为什么有效：不硬撑外行，转介真专家，拆解恐吓。失败模式：被术语吓退慌乱让步。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch59
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch59-limitation
     text: 非擅长领域硬装内行。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第58节 专长力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch59
+    promotedNodeRefs: []

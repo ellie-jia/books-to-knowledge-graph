@@ -3,14 +3,16 @@ bookKey: advantage
 chapterKey: ch62
 summary:
   text: 八力并非孤立，特定组合产生势不可当的合力。掌握混合力既是主导谈判的方法，也是诊断“何处被压制”的工具——同一批要素也是对方让你觉得无能为力的手段。
-  sourceRefs: &a1
+  sourceRefs:
     - chapter-ch62
 concepts:
   - key: advantage-ch62-concept
     term: 八力清单双向：主导工具与被威慑来源。
     definition: 八力清单双向：主导工具与被威慑来源。；历史正反例证明组合力量中性、成败在使用者。
-    sourceRefs: *a1
-    promotedNodeRefs: &a2 []
+    sourceRefs:
+      - chapter-ch62
+    promotedNodeRefs:
+      - advantage-ch62-method
 methods:
   - key: advantage-ch62-method
     title: 八力自评量表
@@ -22,28 +24,34 @@ methods:
       - 感到失控时，立刻问：是哪一种力在压我？
       - 合法+奖赏+感召+领袖四项对照补齐短板。
     whyItWorks: 八力=可叠加影响力向量：单向量易抵消，多向量同向则难抗。谈前量长度，谈中拆对方靠哪几个压你。
-    sourceRefs: *a1
+    sourceRefs:
+      - chapter-ch62
     limitations:
       - key: advantage-ch62-method-limitation
         text: 只练单一力量。
-        sourceRefs: *a1
-        promotedNodeRefs: *a2
-    promotedNodeRefs: *a2
+        sourceRefs:
+          - chapter-ch62
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch62-method
 mechanisms:
   - key: advantage-ch62-mechanism
     title: 作用机制
     explanation: 八力=可叠加影响力向量：单向量易抵消，多向量同向则难抗。谈前量长度，谈中拆对方靠哪几个压你。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch62
+    promotedNodeRefs:
+      - advantage-ch62-method
 conditions:
   - key: advantage-ch62-condition
     text: 适用场景：谈前自检实力结构；谈中感到失控时定位被压要素。步骤：按“别人如何看你”对八力各打1–10分（合法/奖赏/强制/感召/领袖/专长/情境/信息）；满分80。判据：60多最理想（有实力又有同理心）；70警惕咄咄逼人；<60逐项补强。为什么有效：识别即对付的开始；同一清单正向主导、反向诊断威慑源。失败模式：按“真实的自己”而非“对方眼中的你”打分；追求满分丧失同理心。
       适用场景：需主导走向（闲聊后对方交棒）或评估顶级影响力时。组合：(1)感召+领袖+专长——信任、讨喜、更懂行，对方说“你是专家你定”；(2)合法+奖赏+感召+领袖——四力顶配，善恶皆然（希特勒恶用；肯尼迪/里根善用）。为什么有效：多向量同向叠加近乎不可抗拒；缺一项即失色（福特缺领袖力，卡特/克林顿感召摇摆）。失败模式：只练单力；被压制只感“无力”却不定位是哪一要素。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
+    sourceRefs:
+      - chapter-ch62
+    promotedNodeRefs: []
 limitations:
   - key: advantage-ch62-limitation
     text: 误判自评视角。
-    sourceRefs: *a1
-    promotedNodeRefs: *a2
-zeroPromotionReason: “第61节 混合力”的新增细节先保留为章节级知识，待跨章节或跨书证据形成稳定复用关系后再提升。
+    sourceRefs:
+      - chapter-ch62
+    promotedNodeRefs: []
