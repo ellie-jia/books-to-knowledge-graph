@@ -13,6 +13,7 @@ const validCollection = {
   skillOutputPath: ".agents/skills/fixture-collection/",
   purpose: "synthesis",
   depth: "study",
+  curationProfile: "standard",
   defaultCanvasPresetKey: "full-graph",
   releasePolicy: { minNodeCount: 2, minCrossBookEdgeCount: 1, minChapterDigestCoverageRatio: 0 },
 };

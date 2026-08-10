@@ -28,6 +28,7 @@ function confirmationDefaults(bookKeys = ["advantage"]) {
     skillOutputPath: ".agents/skills/negotiation-strategy",
     purpose: "synthesis",
     depth: "study" as const,
+    curationProfile: "standard" as const,
   };
 }
 
@@ -40,7 +41,7 @@ function requestInput() {
       files: [{ relativePath: "data/books/advantage.epub", sha256: SHA, size: 10, mtimeMs: 0, bookKey: "advantage" }],
     },
     confirmationDefaults: confirmationDefaults(),
-    chapterTransferManifest: null,
+    chapterTransferManifest: null, curationTransferManifest: null,
     skillConflict: null,
     skillConflictChoice: null,
   };

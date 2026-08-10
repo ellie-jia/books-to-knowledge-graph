@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 import { routeKeySchema } from "./runtime.js";
+import { curationProfileSchema } from "./curation-profile.js";
+import { agentStageSchema, AGENT_STAGE_ORDER } from "./agent-curation.js";
 import { sortedUniqueArray, workflowOperationSchema, workspaceRelativePathSchema } from "./workflow-run.js";
 
 /**
@@ -50,22 +52,31 @@ export const changedSourcesSummarySchema = z
   .strict();
 
 export const gateProfileSchema = z.enum(["normal", "degraded"]);
-export const curationScopeSchema = z.enum(["source_changes", "view_guides"]);
+export const curationScopeSchema = z.enum(["source_changes", "view_guides", "semantic_recuration"]);
 
 const curationScopeFields = {
   curationScope: curationScopeSchema.default("source_changes"),
   authoritySnapshotHash: sha256Schema.nullable().default(null),
+  curationProfile: curationProfileSchema,
+  curationDescriptorFingerprint: sha256Schema,
+  requiredStages: z.array(agentStageSchema).min(1).superRefine((stages, ctx) => {
+    const indices = stages.map((stage) => AGENT_STAGE_ORDER.indexOf(stage));
+    if (new Set(stages).size !== stages.length || indices.some((index, position) => position > 0 && index <= indices[position - 1]!)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "requiredStages 必须按 canonical 顺序且不得重复" });
+    }
+  }),
 };
 
 function refineCurationScope(
   value: {
-    curationScope: "source_changes" | "view_guides";
+    curationScope: "source_changes" | "view_guides" | "semantic_recuration";
     authoritySnapshotHash: string | null;
     candidateBookPackages: readonly CandidateBookPackageRef[];
     changedSources: ChangedSourcesSummary;
     affectedBookKeys: readonly string[];
     affectedChapters: readonly AffectedChapterGroup[];
     chapterAnalysisRoot: string | null;
+    requiredStages: readonly string[];
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -102,6 +113,9 @@ function refineCurationScope(
     if (value.affectedChapters.length > 0 && value.chapterAnalysisRoot === null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "affectedChapters 非空时必须绑定 chapterAnalysisRoot" });
     }
+  }
+  if (value.requiredStages.includes("chapter-digests") !== (value.chapterAnalysisRoot !== null)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "chapterAnalysisRoot 必须且只能随 chapter-digests stage 出现" });
   }
 }
 

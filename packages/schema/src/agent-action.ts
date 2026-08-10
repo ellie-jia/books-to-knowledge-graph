@@ -1,4 +1,6 @@
 import { z } from "zod";
+export { openCollectionActionSchema, openCollectionPath, openCollectionViewSchema } from "./open-collection-action.js";
+export type { OpenCollectionAction, OpenCollectionView } from "./open-collection-action.js";
 
 /**
  * The sole natural-language-invocable UI action (product-spec §6.8, §9 "自然语言唤起机制"). V1

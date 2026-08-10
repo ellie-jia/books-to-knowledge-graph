@@ -53,6 +53,9 @@ function sourceChangesRequest(overrides: Record<string, unknown> = {}) {
   return {
     curationScope: "source_changes" as const,
     authoritySnapshotHash: null,
+    curationProfile: "standard" as const,
+    curationDescriptorFingerprint: `sha256:${"c".repeat(64)}`,
+    requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"] as const,
     operation: "update" as const,
     routeKey: "example--a00001",
     candidateBookPackages: [{ bookKey: "advantage", candidatePackageDir: ".work/collections/run_x/compiled/books/advantage" }],
@@ -72,6 +75,9 @@ function viewGuidesRequest(overrides: Record<string, unknown> = {}) {
   return {
     curationScope: "view_guides" as const,
     authoritySnapshotHash: `sha256:${"a".repeat(64)}`,
+    curationProfile: "standard" as const,
+    curationDescriptorFingerprint: `sha256:${"c".repeat(64)}`,
+    requiredStages: ["guides", "quality-review"] as const,
     operation: "update" as const,
     routeKey: "example--a00001",
     candidateBookPackages: [],
@@ -96,6 +102,7 @@ describe("curationRequestInputSchema — affectedChapters / chapterAnalysisRoot"
     const request = sourceChangesRequest({
       affectedChapters: [{ bookKey: "advantage", chapterKeys: ["ch01", "ch02"] }],
       chapterAnalysisRoot: ".work/collections/run_x/chapter-analysis",
+      requiredStages: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],
     });
     expect(curationRequestInputSchema.safeParse(request).success).toBe(true);
   });

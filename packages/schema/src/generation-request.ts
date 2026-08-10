@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { sha256Schema, semanticKeySchema, sourceGranularitySchema, traceabilityStatusSchema } from "./primitives.js";
 import { chapterTransferManifestSchema } from "./chapter-transfer.js";
+import { curationProfileSchema } from "./curation-profile.js";
+import { curationTransferManifestSchema } from "./curation-transfer.js";
 import {
   executionModeSchema,
   generationDepthSchema,
@@ -39,6 +41,7 @@ export const generationConfirmationDefaultsSchema = z
     skillOutputPath: workspaceRelativePathSchema,
     purpose: generationPurposeSchema,
     depth: generationDepthSchema,
+    curationProfile: curationProfileSchema,
   })
   .strict();
 
@@ -49,6 +52,7 @@ export const generationRequestInputSchema = z
     inputSnapshot: workflowInputSnapshotSchema,
     confirmationDefaults: generationConfirmationDefaultsSchema,
     chapterTransferManifest: chapterTransferManifestSchema.nullable(),
+    curationTransferManifest: curationTransferManifestSchema.nullable(),
     skillConflict: skillConflictRequestSchema.nullable(),
     skillConflictChoice: skillConflictChoiceSchema.nullable(),
   })
@@ -61,6 +65,7 @@ export const generationRequestSchema = z
     inputSnapshot: workflowInputSnapshotSchema,
     confirmationDefaults: generationConfirmationDefaultsSchema,
     chapterTransferManifest: chapterTransferManifestSchema.nullable(),
+    curationTransferManifest: curationTransferManifestSchema.nullable(),
     skillConflict: skillConflictRequestSchema.nullable(),
     skillConflictChoice: skillConflictChoiceSchema.nullable(),
     requestHash: sha256Schema,

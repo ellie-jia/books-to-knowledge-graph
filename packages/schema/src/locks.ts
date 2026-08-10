@@ -160,26 +160,56 @@ export const anchorLockEntrySchema = z
 
 export const anchorsLockSchema = z.record(semanticKeySchema, anchorLockEntrySchema);
 
-const publishedKeyEntrySchema = z
+export const publishedKeyEntryV1Schema = z
   .object({
     status: z.enum(["active", "retired"]),
     firstPublishedManifestHash: sha256Schema,
   })
   .strict();
 
-export const identityLockSchema = z
+const publishedBookItemV2Schema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.enum(["active", "profile_inactive"]),
+    firstPublishedManifestHash: sha256Schema,
+    promotionOriginHash: sha256Schema,
+    nodeContentHash: sha256Schema,
+  }).strict(),
+  z.object({
+    status: z.literal("retired"),
+    firstPublishedManifestHash: sha256Schema,
+    promotionOriginHash: sha256Schema.nullable(),
+    nodeContentHash: sha256Schema.nullable(),
+  }).strict(),
+]);
+
+export const identityLockV1Schema = z
   .object({
-    schemaVersion: z.number().int().positive(),
+    schemaVersion: z.literal(1),
     publishedKeys: z
       .object({
-        items: z.record(semanticKeySchema, publishedKeyEntrySchema),
-        relations: z.record(semanticKeySchema, publishedKeyEntrySchema),
-        sources: z.record(semanticKeySchema, publishedKeyEntrySchema),
-        presentations: z.record(semanticKeySchema, publishedKeyEntrySchema),
+        items: z.record(semanticKeySchema, publishedKeyEntryV1Schema),
+        relations: z.record(semanticKeySchema, publishedKeyEntryV1Schema),
+        sources: z.record(semanticKeySchema, publishedKeyEntryV1Schema),
+        presentations: z.record(semanticKeySchema, publishedKeyEntryV1Schema),
       })
       .strict(),
   })
   .strict();
 
+export const bookIdentityLockV2Schema = z.object({
+  schemaVersion: z.literal(2),
+  scope: z.literal("book"),
+  publishedKeys: z.object({
+    items: z.record(semanticKeySchema, publishedBookItemV2Schema),
+    relations: z.record(semanticKeySchema, publishedKeyEntryV1Schema),
+    sources: z.record(semanticKeySchema, publishedKeyEntryV1Schema),
+    presentations: z.record(semanticKeySchema, publishedKeyEntryV1Schema),
+  }).strict(),
+}).strict();
+
+export const identityLockSchema = z.union([identityLockV1Schema, bookIdentityLockV2Schema]);
+
 export type AnchorsLock = z.infer<typeof anchorsLockSchema>;
 export type IdentityLock = z.infer<typeof identityLockSchema>;
+export type IdentityLockV1 = z.infer<typeof identityLockV1Schema>;
+export type BookIdentityLockV2 = z.infer<typeof bookIdentityLockV2Schema>;

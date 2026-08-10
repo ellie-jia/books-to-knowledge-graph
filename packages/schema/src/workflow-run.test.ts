@@ -25,7 +25,7 @@ const OTHER_SHA = `sha256:${"b".repeat(64)}`;
 const TIMESTAMP = "2026-08-05T00:00:00+08:00";
 
 const baseIdentity = {
-  schemaVersion: 3 as const,
+  schemaVersion: 4 as const,
   runId: RUN_ID,
   operation: "build" as const,
   revision: 0,
@@ -390,8 +390,8 @@ describe("generationDecisionSchema", () => {
     requestHash: SHA,
   };
 
-  const local = { executionMode: "local" as const, provider: null, remoteContentConsent: null, chapterTransferEstimate: null };
-  const remote = { executionMode: "remote" as const, provider: "anthropic", remoteContentConsent: true as const, chapterTransferEstimate: null };
+  const local = { executionMode: "local" as const, provider: null, remoteContentConsent: null, chapterTransferEstimate: null, curationTransferEstimate: null };
+  const remote = { executionMode: "remote" as const, provider: "anthropic", remoteContentConsent: true as const, chapterTransferEstimate: null, curationTransferEstimate: null };
 
   it("requires a real provider string when executionMode is remote", () => {
     expect(
@@ -563,6 +563,23 @@ describe("handoff schemas", () => {
 });
 
 describe("workflowRunSchema discriminated union", () => {
+  it("accepts an explicit semantic recuration confirmation request", () => {
+    const { precommitIntent: _precommitIntent, ...recurationBase } = validReadyToPublish;
+    const result = workflowRunSchema.safeParse({
+      ...recurationBase,
+      status: "awaiting_recuration_confirmation",
+      nextAction: "confirm_recuration",
+      requestPath: ".work/collections/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/recuration-request.json",
+      curationScope: "semantic_recuration",
+      reason: { kind: "recuration-required", causes: ["profile_changed"], affectedBookKeys: ["alpha"], affectedChapters: [], affectedViewKeys: [] },
+      targetDescriptorFingerprint: SHA,
+      previousDescriptorFingerprint: null,
+      profileTransition: { from: "standard", to: "quick" },
+      recurationRequestHash: SHA,
+      recurationDecision: null,
+    });
+    expect(result.success).toBe(true);
+  });
   it("accepts a well-formed run in each documented status", () => {
     expect(workflowRunSchema.safeParse(validAwaitingCuration).success).toBe(true);
     expect(workflowRunSchema.safeParse(validReadyToPublish).success).toBe(true);
@@ -585,7 +602,7 @@ describe("workflowRunSchema discriminated union", () => {
     ).toThrow();
   });
 
-  it("covers all 14 documented statuses exactly once", () => {
+  it("covers all 15 documented statuses exactly once", () => {
     const options = (workflowRunSchema.options as { shape: { status: { value: string } } }[]).map(
       (option) => option.shape.status.value,
     );
@@ -596,6 +613,7 @@ describe("workflowRunSchema discriminated union", () => {
         "awaiting_confirmation",
         "awaiting_curation",
         "awaiting_handoff_activation",
+        "awaiting_recuration_confirmation",
         "awaiting_removal_confirmation",
         "awaiting_skill_conflict_choice",
         "blocked",

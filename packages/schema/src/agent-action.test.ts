@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OPEN_COLLECTIONS_ACTION, openCollectionsActionSchema } from "./agent-action.js";
+import { OPEN_COLLECTIONS_ACTION, openCollectionActionSchema, openCollectionsActionSchema } from "./agent-action.js";
 
 describe("openCollectionsActionSchema", () => {
   it("accepts exactly the canonical action", () => {
@@ -59,5 +59,23 @@ describe("OPEN_COLLECTIONS_ACTION", () => {
 
   it("round-trips through the schema unchanged", () => {
     expect(openCollectionsActionSchema.parse(OPEN_COLLECTIONS_ACTION)).toEqual(OPEN_COLLECTIONS_ACTION);
+  });
+});
+
+describe("openCollectionActionSchema", () => {
+  const valid = {
+    action: "open_collection" as const,
+    runId: `run_${"1".repeat(32)}`,
+    routeKey: "fixture-collection--f00001",
+    publicationFingerprint: "pub_test",
+    view: "full_graph" as const,
+    path: "/collections/fixture-collection--f00001/explore/knowledge-canvas?preset=full-graph",
+  };
+
+  it("requires a published route and canonical path", () => {
+    expect(openCollectionActionSchema.safeParse(valid).success).toBe(true);
+    expect(openCollectionActionSchema.safeParse({ ...valid, view: "unknown" }).success).toBe(false);
+    expect(openCollectionActionSchema.safeParse({ ...valid, path: "https://evil.example/" }).success).toBe(false);
+    expect(openCollectionActionSchema.safeParse({ ...valid, extra: true }).success).toBe(false);
   });
 });

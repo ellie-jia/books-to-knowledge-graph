@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chapterTransferEstimateSchema } from "./chapter-transfer.js";
+import { curationTransferEstimateSchema } from "./curation-transfer.js";
 import { generationDepthSchema, generationPurposeSchema } from "./generation-config.js";
 export { generationDepthSchema, generationPurposeSchema } from "./generation-config.js";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
@@ -10,7 +11,7 @@ import { collectionIdSchema, routeKeySchema } from "./runtime.js";
  * persisted record that `run-store.ts` reads/writes; the CLI's `--json` stdout response (built in
  * a later task) is a small projection of it, not this shape itself. See product-spec.md §8.1.
  */
-export const WORKFLOW_RUN_SCHEMA_VERSION = 3;
+export const WORKFLOW_RUN_SCHEMA_VERSION = 4;
 
 // --- Ordering helpers -------------------------------------------------------------------------
 // Mirrors packages/schema/src/publication.ts's private sortedUniqueArray/compareCodePoints: kept
@@ -106,7 +107,7 @@ export const workspaceRelativePathSchema = z
 export const runIdSchema = z.string().regex(/^run_[0-9a-f]{32}$/, "runId 必须是 run_ + 32 位十六进制");
 
 export const workflowOperationSchema = z.enum(["build", "update"]);
-export const workflowCurationScopeSchema = z.enum(["source_changes", "view_guides"]);
+export const workflowCurationScopeSchema = z.enum(["source_changes", "view_guides", "semantic_recuration"]);
 
 /** Mirrors publication.ts's `pub_...` format without importing it — see the same note above. */
 const publicationFingerprintSchema = z.string().regex(/^pub_[a-zA-Z0-9_-]+$/);
@@ -241,6 +242,7 @@ export const generationDecisionSchema = z
      * refinement once that field exists on the request/decision.
      */
     chapterTransferEstimate: chapterTransferEstimateSchema.nullable(),
+    curationTransferEstimate: curationTransferEstimateSchema.nullable(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -261,6 +263,12 @@ export const generationDecisionSchema = z
     }
     if (value.executionMode === "local" && value.chapterTransferEstimate !== null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "本地模式不得包含 chapterTransferEstimate" });
+    }
+    if (value.executionMode === "local" && value.curationTransferEstimate !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "本地模式不得包含 curationTransferEstimate" });
+    }
+    if (value.curationTransferEstimate !== null && value.provider !== value.curationTransferEstimate.provider) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "curationTransferEstimate.provider 必须等于 decision 的 provider" });
     }
     if (value.chapterTransferEstimate !== null && value.chapterTransferEstimate.requestHash !== value.requestHash) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "chapterTransferEstimate.requestHash 必须等于 decision 的 requestHash" });
@@ -440,6 +448,26 @@ export const awaitingConfirmationStateSchema = waitingState("awaiting_confirmati
   generationRequestHash: sha256Schema,
 });
 
+const recurationCauseSchema = z.enum(["profile_changed", "skill_changed", "schema_changed", "prompt_changed", "explicit_recuration"]);
+const recurationAffectedChapterSchema = z.object({ bookKey: semanticKeySchema, chapterKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1) }).strict();
+const recurationProfileTransitionSchema = z.object({ from: semanticKeySchema.nullable(), to: semanticKeySchema }).strict();
+export const recurationDecisionSchema = z.object({ decision: z.enum(["accept", "decline"]), requestHash: sha256Schema, confirmedAt: isoDateTimeSchema, reason: z.string().min(1).nullable() }).strict();
+
+export const awaitingRecurationConfirmationStateSchema = waitingState("awaiting_recuration_confirmation", "confirm_recuration", {
+  reason: z.object({
+    kind: z.literal("recuration-required"),
+    causes: sortedUniqueArray(recurationCauseSchema, (cause) => cause, 1),
+    affectedBookKeys: sortedUniqueArray(semanticKeySchema, (key) => key),
+    affectedChapters: sortedUniqueArray(recurationAffectedChapterSchema, (group) => group.bookKey),
+    affectedViewKeys: sortedUniqueArray(semanticKeySchema, (key) => key),
+  }).strict(),
+  targetDescriptorFingerprint: sha256Schema,
+  previousDescriptorFingerprint: sha256Schema.nullable(),
+  profileTransition: recurationProfileTransitionSchema,
+  recurationRequestHash: sha256Schema,
+  recurationDecision: recurationDecisionSchema.nullable(),
+});
+
 /**
  * Mirrors `curation-handoff.ts`'s exported `affectedChapterGroupSchema` (not imported directly —
  * that module imports *from* this one, so the reverse import would be circular). Both schemas
@@ -517,6 +545,7 @@ export const workflowRunSchema = z.discriminatedUnion("status", [
   awaitingRemovalConfirmationStateSchema,
   awaitingSkillConflictChoiceStateSchema,
   awaitingConfirmationStateSchema,
+  awaitingRecurationConfirmationStateSchema,
   awaitingCurationStateSchema,
   handoffPendingStateSchema,
   handedOffStateSchema,
@@ -544,6 +573,7 @@ export type SkillConflictRequest = z.infer<typeof skillConflictRequestSchema>;
 export type SkillConflictChoiceKind = z.infer<typeof skillConflictChoiceKindSchema>;
 export type SkillConflictChoice = z.infer<typeof skillConflictChoiceSchema>;
 export type GenerationDecision = z.infer<typeof generationDecisionSchema>;
+export type RecurationDecision = z.infer<typeof recurationDecisionSchema>;
 export type HandoffFromParent = z.infer<typeof handoffFromParentSchema>;
 export type HandoffFromChild = z.infer<typeof handoffFromChildSchema>;
 export type NoChangeResult = z.infer<typeof noChangeResultSchema>;
