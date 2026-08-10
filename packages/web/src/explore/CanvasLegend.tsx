@@ -24,8 +24,10 @@ export function CanvasLegend({ books }: { books: readonly CanvasLegendBook[] }) 
   const { t } = useTranslation();
 
   return (
-    <section aria-labelledby="canvas-legend-heading" className="canvas-legend">
-      <h2 id="canvas-legend-heading">{t("common:canvas.legendHeading")}</h2>
+    <details className="canvas-legend" open>
+      <summary>
+        <h2>{t("common:canvas.legendHeading")}</h2>
+      </summary>
       <div className="canvas-legend-grid">
         <div className="canvas-legend-column">
           <h3>{t("common:canvas.legendBooksHeading")}</h3>
@@ -67,6 +69,6 @@ export function CanvasLegend({ books }: { books: readonly CanvasLegendBook[] }) 
         </div>
       </div>
       <p className="canvas-legend-disclaimer">{t("common:canvas.legendSummaryDisclaimer")}</p>
-    </section>
+    </details>
   );
 }

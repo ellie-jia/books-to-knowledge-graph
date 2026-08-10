@@ -42,26 +42,41 @@ export function AccessibleRelationList({
       <summary>
         <h2>{t("common:canvas.relationsHeading")}</h2>
       </summary>
-      <ul>
-        {entries.map((entry) => (
-          <li key={entry.edge.id}>
-            <p>
-              {t("common:canvas.relationEntry", {
-                from: entry.fromTitle,
-                to: entry.toTitle,
-                relation: relationTypeLabel(entry.edge.type, t),
-                lineKind: entry.edge.crossBook ? t("relations:lineCrossBook") : t("relations:lineInternal"),
-              })}
-            </p>
-            <p className="canvas-relation-explanation">{entry.edge.explanation}</p>
-          </li>
-        ))}
-        {supportEntries.map((entry, index) => (
-          <li key={`support-${index}`}>
-            {t("common:canvas.supportEntry", { from: entry.fromTitle, to: entry.toTitle, lineKind: t("relations:lineSupport") })}
-          </li>
-        ))}
-      </ul>
+      <div className="canvas-relation-table-wrap">
+        <table className="canvas-relation-table">
+          <thead>
+            <tr>
+              <th scope="col">{t("common:canvas.relationColFrom")}</th>
+              <th scope="col">{t("common:canvas.relationColType")}</th>
+              <th scope="col">{t("common:canvas.relationColTo")}</th>
+              <th scope="col">{t("common:canvas.relationColExplanation")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((entry) => (
+              <tr key={entry.edge.id}>
+                <td>{entry.fromTitle}</td>
+                <td>
+                  {relationTypeLabel(entry.edge.type, t)}
+                  <span className="canvas-relation-line-kind">
+                    {entry.edge.crossBook ? t("relations:lineCrossBook") : t("relations:lineInternal")}
+                  </span>
+                </td>
+                <td>{entry.toTitle}</td>
+                <td className="canvas-relation-explanation">{entry.edge.explanation}</td>
+              </tr>
+            ))}
+            {supportEntries.map((entry, index) => (
+              <tr key={`support-${index}`}>
+                <td>{entry.fromTitle}</td>
+                <td>{t("relations:lineSupport")}</td>
+                <td>{entry.toTitle}</td>
+                <td className="canvas-relation-table-empty">—</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </details>
   );
 }

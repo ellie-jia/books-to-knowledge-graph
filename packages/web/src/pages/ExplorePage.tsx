@@ -240,6 +240,43 @@ export function ExplorePage() {
 
   if (data.kind === "redirect") return <Navigate to={data.targetPath} replace />;
 
+  const guideElement = guideModel ? (
+    <ViewGuide
+      model={guideModel}
+      activeStepKey={activeGuideStepKey}
+      onSelectStep={setActiveGuideStepKey}
+      onOpenNode={handleOpenNode}
+    />
+  ) : null;
+
+  const mainContent = isCanvasView && activePreset ? (
+    isDesktop ? (
+      <KnowledgeCanvas
+        preset={activePreset}
+        nodes={data.nodes}
+        edges={data.edges}
+        books={data.books}
+        onOpenNode={handleOpenNode}
+        {...(guideFocus ? { guideFocus } : {})}
+      />
+    ) : (
+      <MobileKnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
+    )
+  ) : methodChainModel && data.kind === "dataset" ? (
+    <MethodChainView
+      model={methodChainModel}
+      books={data.books}
+      onOpenNode={handleOpenNode}
+      {...(guideFocus ? { activeNodeIds: guideFocus.nodeIds } : {})}
+    />
+  ) : null;
+
+  // A guide's whole point is narrating what to look at next in the content beside it — on desktop,
+  // stacking them means clicking a step and the highlight it produces are never on screen together.
+  // The two-column layout only kicks in when there's a guide to read alongside something; otherwise
+  // this is exactly the previous flat structure.
+  const useGuideSplitLayout = isDesktop && guideElement !== null;
+
   return (
     <div data-testid="page-explore">
       <h1 className="visually-hidden">{t("navigation:page.explore")}</h1>
@@ -252,35 +289,17 @@ export function ExplorePage() {
         onSelectMethodChain={handleSelectMethodChain}
       />
 
-      {guideModel ? (
-        <ViewGuide
-          model={guideModel}
-          activeStepKey={activeGuideStepKey}
-          onSelectStep={setActiveGuideStepKey}
-          onOpenNode={handleOpenNode}
-        />
-      ) : null}
-      {isCanvasView && activePreset ? (
-        isDesktop ? (
-          <KnowledgeCanvas
-            preset={activePreset}
-            nodes={data.nodes}
-            edges={data.edges}
-            books={data.books}
-            onOpenNode={handleOpenNode}
-            {...(guideFocus ? { guideFocus } : {})}
-          />
-        ) : (
-          <MobileKnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
-        )
-      ) : methodChainModel && data.kind === "dataset" ? (
-        <MethodChainView
-          model={methodChainModel}
-          books={data.books}
-          onOpenNode={handleOpenNode}
-          {...(guideFocus ? { activeNodeIds: guideFocus.nodeIds } : {})}
-        />
-      ) : null}
+      {useGuideSplitLayout ? (
+        <div className="explore-guide-canvas-grid">
+          <div className="explore-guide-panel">{guideElement}</div>
+          <div className="explore-canvas-panel">{mainContent}</div>
+        </div>
+      ) : (
+        <>
+          {guideElement}
+          {mainContent}
+        </>
+      )}
 
       {openNode ? (
         <NodeDetails

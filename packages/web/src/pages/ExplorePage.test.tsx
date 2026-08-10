@@ -299,6 +299,34 @@ describe("ExplorePage — canvas", () => {
     expect(router.state.location.search).toBe("?preset=full-graph");
   });
 
+  it("places the guide and canvas side by side on desktop when the active preset has a guide", async () => {
+    stubFetch();
+    renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
+    await screen.findByTestId("knowledge-canvas");
+
+    const grid = document.querySelector(".explore-guide-canvas-grid");
+    expect(grid).not.toBeNull();
+    expect(within(grid as HTMLElement).getByTestId("knowledge-canvas")).toBeTruthy();
+    expect(within(grid as HTMLElement).getByText("说明视图。")).toBeTruthy();
+  });
+
+  it("does not split into columns when the active preset has no guide", async () => {
+    stubFetch();
+    renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
+    await screen.findByTestId("knowledge-canvas");
+
+    expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
+  });
+
+  it("keeps the guide stacked above the canvas on narrow viewports instead of splitting into columns", async () => {
+    stubMatchMedia(false);
+    stubFetch();
+    renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
+
+    expect(await screen.findByTestId("mobile-knowledge-canvas")).toBeTruthy();
+    expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
+  });
+
   it("normalizes an unknown ?preset value to defaultCanvasPresetKey via replace", async () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=does-not-exist`);
@@ -386,8 +414,7 @@ describe("ExplorePage — canvas", () => {
     // there is no prior entry for Back to test against, and the assertion below is vacuous.
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-canvas");
-    // findByText, not getByText — see the earlier test in this block for why.
-    fireEvent.click(await screen.findByText("识别谈判僵局"));
+    fireEvent.click(await screen.findByRole("button", { name: /识别谈判僵局/ }));
     await screen.findByTestId("node-details-title");
 
     await user.click(screen.getByRole("button", { name: "关闭" }));

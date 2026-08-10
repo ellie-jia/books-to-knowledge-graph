@@ -22,6 +22,24 @@ function topLevelGroupId(groupId: string, byId: ReadonlyMap<string, CanvasRuntim
   return current?.id ?? groupId;
 }
 
+/**
+ * The desktop canvas visually clusters a track's nodes by theme sub-group (流程之力 / 架构之力 /
+ * ...); the mobile track used to flatten straight to the book, losing that clustering entirely.
+ * This resolves each node's *immediate* parent when that parent is a direct child of the track —
+ * the one level of nesting every current preset kind actually uses — and falls back to the track
+ * itself for anything shallower (no sub-theme) or deeper (unusual structure this deliberately
+ * doesn't guess about, rather than risk mis-grouping it).
+ */
+function mobileSectionGroup(
+  groupId: string,
+  byId: ReadonlyMap<string, CanvasRuntimeGroup>,
+  trackId: string,
+): CanvasRuntimeGroup | undefined {
+  const leaf = byId.get(groupId);
+  if (!leaf || leaf.id === trackId) return undefined;
+  return leaf.parentGroupId === trackId ? leaf : undefined;
+}
+
 export type MobileKnowledgeCanvasProps = {
   readonly preset: CanvasRuntimePreset;
   readonly nodes: readonly KnowledgeNode[];
@@ -76,39 +94,70 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
 
   const groupById = useMemo(() => new Map(model.groups.map((entry) => [entry.group.id, entry.group])), [model]);
 
-  const tracks: ThemeGroup[] = useMemo(() => {
+  const tracks: readonly { readonly key: string; readonly title: string; readonly themes: readonly ThemeGroup[] }[] = useMemo(() => {
     const topGroups = model.groups
       .filter((entry) => entry.group.parentGroupId === null)
       .slice()
       .sort((a, b) => a.group.order - b.group.order);
 
+    function cardsMatching(predicate: (entry: (typeof model.nodes)[number]) => boolean): NodeCardModel[] {
+      return model.nodes
+        .filter(predicate)
+        // Non-matching nodes move after matching ones — reordered, never removed.
+        .slice()
+        .sort((a, b) => {
+          const aMatch = focusResult.emphasizedNodeIds.has(a.node.id) ? 0 : 1;
+          const bMatch = focusResult.emphasizedNodeIds.has(b.node.id) ? 0 : 1;
+          return aMatch - bMatch;
+        })
+        .map(
+          (entry): NodeCardModel => ({
+            id: entry.node.id,
+            type: entry.node.type,
+            title: entry.node.title,
+            summary: entry.node.summary,
+            bookTitle: entry.node.bookKey !== null ? (bookByKey.get(entry.node.bookKey)?.title ?? null) : null,
+            displayIndex: entry.node.bookKey !== null ? (bookByKey.get(entry.node.bookKey)?.displayIndex ?? null) : null,
+            provenance: entry.node.provenance,
+            titleSource: entry.node.titleSource,
+            dimmed: !focusResult.emphasizedNodeIds.has(entry.node.id),
+          }),
+        );
+    }
+
     return topGroups
       .map((track) => {
-        const trackNodes = model.nodes
-          .filter((entry) => topLevelGroupId(entry.groupId, groupById) === track.group.id)
-          // Non-matching nodes move after matching ones — reordered, never removed.
-          .slice()
-          .sort((a, b) => {
-            const aMatch = focusResult.emphasizedNodeIds.has(a.node.id) ? 0 : 1;
-            const bMatch = focusResult.emphasizedNodeIds.has(b.node.id) ? 0 : 1;
-            return aMatch - bMatch;
-          })
-          .map(
-            (entry): NodeCardModel => ({
-              id: entry.node.id,
-              type: entry.node.type,
-              title: entry.node.title,
-              summary: entry.node.summary,
-              bookTitle: entry.node.bookKey !== null ? (bookByKey.get(entry.node.bookKey)?.title ?? null) : null,
-              displayIndex: entry.node.bookKey !== null ? (bookByKey.get(entry.node.bookKey)?.displayIndex ?? null) : null,
-              provenance: entry.node.provenance,
-              titleSource: entry.node.titleSource,
-              dimmed: !focusResult.emphasizedNodeIds.has(entry.node.id),
-            }),
-          );
-        return { key: track.group.id, title: track.group.title, nodes: trackNodes };
+        const trackId = track.group.id;
+        const sectionsById = new Map<string, CanvasRuntimeGroup>();
+        for (const entry of model.nodes) {
+          if (topLevelGroupId(entry.groupId, groupById) !== trackId) continue;
+          const section = mobileSectionGroup(entry.groupId, groupById, trackId);
+          if (section) sectionsById.set(section.id, section);
+        }
+        const sections = [...sectionsById.values()].sort((a, b) => a.order - b.order);
+
+        // F-05 follow-up: preserve the theme sub-clustering the desktop canvas shows (流程之力 /
+        // 架构之力 / ...) as its own heading per section, instead of flattening straight to one
+        // card list per book. Falls back to a single unlabeled section when there's no sub-theme
+        // to show (mirrors the previous flat behavior exactly).
+        const themes: ThemeGroup[] =
+          sections.length > 0
+            ? sections
+                .map((section) => ({
+                  key: section.id,
+                  title: section.title,
+                  nodes: cardsMatching(
+                    (entry) =>
+                      topLevelGroupId(entry.groupId, groupById) === trackId &&
+                      mobileSectionGroup(entry.groupId, groupById, trackId)?.id === section.id,
+                  ),
+                }))
+                .filter((theme) => theme.nodes.length > 0)
+            : [{ key: trackId, title: track.group.title, nodes: cardsMatching((entry) => topLevelGroupId(entry.groupId, groupById) === trackId) }];
+
+        return { key: trackId, title: track.group.title, themes };
       })
-      .filter((track) => track.nodes.length > 0);
+      .filter((track) => track.themes.some((theme) => theme.nodes.length > 0));
   }, [model, groupById, bookByKey, focusResult]);
 
   const canvasBooks = books.map((book) => ({
@@ -143,11 +192,19 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
         ) : null}
       </div>
 
-      {tracks.map((track) => (
-        <div key={track.key} data-testid="mobile-knowledge-track">
-          <ThemeNodeGrid themes={[track]} onOpenNode={onOpenNode} />
-        </div>
-      ))}
+      {tracks.map((track) => {
+        // The fallback single-theme case already carries the track's own title as its one
+        // ThemeNodeGrid heading — a separate track heading above it would just repeat the same
+        // text (the F-06 problem again). Only add one when there are real sub-theme sections to
+        // introduce.
+        const isFlatFallback = track.themes.length === 1 && track.themes[0]!.key === track.key;
+        return (
+          <div key={track.key} data-testid="mobile-knowledge-track">
+            {isFlatFallback ? null : <h2 className="mobile-track-heading">{track.title}</h2>}
+            <ThemeNodeGrid themes={track.themes} onOpenNode={onOpenNode} />
+          </div>
+        );
+      })}
 
       <section
         aria-labelledby="mobile-relations-heading"

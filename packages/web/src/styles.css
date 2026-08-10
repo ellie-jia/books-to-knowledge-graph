@@ -784,6 +784,15 @@ main {
   margin: 0 0 var(--space-2);
 }
 
+/* Mobile theme-grouping follow-up: sits above ThemeNodeGrid's own per-theme <h2> (流程之力 / ...)
+   so the book still reads as the outer level even though both are technically h2 — ThemeNodeGrid
+   is shared with contexts where its own heading is correctly the top level, so it isn't changed. */
+.mobile-track-heading {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
 .theme-node-group {
   margin-bottom: var(--space-5);
 }
@@ -1106,8 +1115,8 @@ main {
 }
 
 /* F-08: the book/relation legend floats inside the canvas frame instead of trailing far below it,
-   so the color-to-meaning lookup never requires leaving the graph. Zero new state (Phase 0) — a
-   plain corner overlay, not a collapsible disclosure. */
+   so the color-to-meaning lookup never requires leaving the graph. Defaults open; a native
+   <details> disclosure (see the summary rules below) lets it collapse out of the way. */
 .canvas-legend-float {
   position: absolute;
   top: var(--space-2);
@@ -1169,6 +1178,40 @@ main {
 .canvas-legend-float .canvas-legend-disclaimer {
   margin-top: var(--space-1);
   font-size: 0.58rem;
+}
+
+/* Defaults open; collapses to just the "图例" label + chevron so it can get out of the way without
+   losing the color/line lookup entirely — click the row again to bring it back. */
+.canvas-legend-float summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+  list-style: none;
+}
+
+.canvas-legend-float summary::-webkit-details-marker {
+  display: none;
+}
+
+.canvas-legend-float summary::before {
+  content: "▸";
+  flex: none;
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.canvas-legend-float .canvas-legend[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.canvas-legend-float summary h2 {
+  margin: 0;
+}
+
+.canvas-legend-float summary:hover {
+  background: var(--surface-soft);
 }
 
 /* React Flow keeps edges and nodes in separate sibling layers. Their child z-index values cannot
@@ -1317,16 +1360,48 @@ main {
   font-size: 1rem;
 }
 
-.canvas-relation-list ul {
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* F-10: a table instead of one paragraph per relation — same content (still driven by the same
+   AccessibleRelationEntry data), but scannable by column instead of read paragraph by paragraph. */
+.canvas-relation-table-wrap {
+  margin-top: var(--space-2);
+  overflow-x: auto;
 }
 
-.canvas-relation-list li > p,
+.canvas-relation-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.canvas-relation-table th,
+.canvas-relation-table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.canvas-relation-table th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.canvas-relation-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.canvas-relation-line-kind {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.canvas-relation-table-empty {
+  color: var(--text-muted);
+}
+
 .mobile-knowledge-relations li > p {
   margin: 0;
 }
@@ -1520,6 +1595,15 @@ main {
   color: var(--text);
   cursor: pointer;
   text-align: left;
+}
+
+/* F-05: at 15rem each, the three filter triggers can only ever fit one per row on a phone-width
+   screen, pushing every card below the fold. Narrowing them to fit two per row buys back a full
+   row of height without hiding or reordering anything. */
+@media (max-width: 47.9375rem) {
+  .canvas-focus-trigger {
+    width: 10rem;
+  }
 }
 
 .canvas-focus-prefix,
@@ -2041,6 +2125,33 @@ main {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Guide × canvas cross-reference (desktop only — ExplorePage falls back to the plain stacked
+   order below this breakpoint or when there's no guide at all). The column split is a single
+   clamp() rather than a second media-query breakpoint, so it scales smoothly across the whole
+   desktop range without needing another JS-side matchMedia query to keep in sync. */
+.explore-guide-canvas-grid {
+  display: grid;
+  grid-template-columns: clamp(280px, 26%, 420px) 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.explore-guide-panel {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow-y: auto;
+}
+
+.explore-canvas-panel {
+  min-width: 0;
+}
+
+.explore-guide-panel .view-guide {
+  margin: 0;
+  max-width: none;
 }
 
 .view-guide {

@@ -471,7 +471,7 @@ describe("KnowledgeCanvas — accessible relation list", () => {
 describe("KnowledgeCanvas — legend", () => {
   it("names every book by number and title, and explains both line styles in text", () => {
     renderCanvas(FULL_GRAPH_PRESET);
-    const legend = screen.getByRole("heading", { name: "图例" }).closest("section")!;
+    const legend = screen.getByRole("heading", { name: "图例" }).closest("details")!;
     expect(legend).toHaveTextContent("书籍-alpha");
     expect(legend).toHaveTextContent("书籍-beta");
     expect(within(legend).getByRole("heading", { name: "书籍" })).toBeTruthy();

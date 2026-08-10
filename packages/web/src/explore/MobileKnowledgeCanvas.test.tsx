@@ -136,6 +136,28 @@ describe("MobileKnowledgeCanvas", () => {
     expect(within(tracks[1]!).getByText("区分立场与利益")).toBeTruthy();
   });
 
+  it("keeps each track's theme sub-group as its own heading instead of flattening straight to the book", () => {
+    renderMobile(FULL_GRAPH_PRESET);
+    const track = screen.getAllByTestId("mobile-knowledge-track")[0]!;
+
+    expect(within(track).getByRole("heading", { name: "优势谈判" })).toBeTruthy();
+    expect(within(track).getByRole("heading", { name: "alpha-theme" })).toBeTruthy();
+  });
+
+  it("falls back to a single unlabeled section (no duplicated heading) when a track has no theme sub-group", () => {
+    const NO_THEME_PRESET: CanvasRuntimePreset = {
+      ...FULL_GRAPH_PRESET,
+      groups: [
+        group({ id: "book-alpha", kind: "book", bookKey: "alpha", nodeIds: ["n_a"], order: 1, title: "优势谈判" }),
+        group({ id: "book-beta", kind: "book", bookKey: "beta", nodeIds: ["n_b"], order: 2, title: "哈佛谈判课" }),
+      ],
+    };
+    renderMobile(NO_THEME_PRESET);
+    const track = screen.getAllByTestId("mobile-knowledge-track")[0]!;
+
+    expect(within(track).getAllByRole("heading", { name: "优势谈判" })).toHaveLength(1);
+  });
+
   it("renders every layoutEdgeIds entry as an explicit relation card", () => {
     renderMobile(FULL_GRAPH_PRESET);
     const relations = screen.getByTestId("mobile-knowledge-relations");

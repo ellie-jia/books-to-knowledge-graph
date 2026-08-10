@@ -22,7 +22,7 @@ import { useMediaQuery } from "../hooks/use-media-query.js";
 import { AccessibleRelationList, type AccessibleRelationEntry } from "./AccessibleRelationList.js";
 import { buildCanvasModel, type CanvasModelPosition } from "./canvas-model.js";
 import { CanvasControls } from "./CanvasControls.js";
-import { crossBookEdgeStrokeWidth } from "./canvas-edge-visuals.js";
+import { crossBookEdgeStrokeWidth, shouldShowCrossBookRelationLabel } from "./canvas-edge-visuals.js";
 import {
   assignCanvasEdgeRoutes,
   buildBundledSupportEdgePath,
@@ -166,7 +166,7 @@ function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<
           opacity,
         }}
       />
-      {crossBook && data?.relationLabel ? (
+      {crossBook && data?.relationLabel && shouldShowCrossBookRelationLabel(zoom) ? (
         <g
           className="canvas-edge-label"
           transform={`translate(${label.x} ${label.y})`}
