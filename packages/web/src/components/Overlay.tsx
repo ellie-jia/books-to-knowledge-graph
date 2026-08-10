@@ -1,8 +1,8 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-export type OverlayPlacement = "side" | "bottom-sheet" | "modal";
+export type OverlayPlacement = "side" | "bottom-sheet" | "modal" | "popover";
 
 export type OverlayProps = {
   open: boolean;
@@ -10,6 +10,8 @@ export type OverlayProps = {
   labelledBy: string;
   onClose(): void;
   restoreFocusTo?: HTMLElement | null;
+  /** Required for `placement="popover"` — the trigger the panel anchors itself under. */
+  anchorTo?: HTMLElement | null;
   children: ReactNode;
 };
 
@@ -30,6 +32,21 @@ function isVisible(element: HTMLElement): boolean {
 /** Only elements a user could actually reach — hidden/disabled descendants never join the trap. */
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(isVisible);
+}
+
+const POPOVER_VIEWPORT_MARGIN_PX = 8;
+
+/** Clamped to the viewport so a trigger near an edge never pushes the panel off-screen. */
+function computePopoverPosition(anchor: HTMLElement, panel: HTMLElement): { top: number; left: number } {
+  const anchorRect = anchor.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  const maxLeft = window.innerWidth - panelRect.width - POPOVER_VIEWPORT_MARGIN_PX;
+  const left = Math.min(Math.max(POPOVER_VIEWPORT_MARGIN_PX, anchorRect.left), Math.max(POPOVER_VIEWPORT_MARGIN_PX, maxLeft));
+  const spaceBelow = window.innerHeight - anchorRect.bottom - POPOVER_VIEWPORT_MARGIN_PX;
+  const top = spaceBelow >= panelRect.height || spaceBelow >= anchorRect.top
+    ? anchorRect.bottom + POPOVER_VIEWPORT_MARGIN_PX
+    : Math.max(POPOVER_VIEWPORT_MARGIN_PX, anchorRect.top - panelRect.height - POPOVER_VIEWPORT_MARGIN_PX);
+  return { top, left };
 }
 
 // Reference-counted so nested/StrictMode-doubled mounts never let one Overlay's cleanup unlock
@@ -57,15 +74,18 @@ function unlockBodyScroll(): void {
 }
 
 /**
- * 桌面右侧 Drawer 与移动底部全屏 sheet 是**同一个组件**的两种呈现，只有 `placement` 不同、
- * JSX 内容只有一份。打开时锁 body 滚动并把焦点移入关闭按钮，Tab/Shift+Tab 留在 dialog 内，
- * Escape 和背景点击关闭，关闭后恢复调用方传入的触发器焦点。Overlay 只发出关闭意图
- * （`onClose`），URL history 的 push/replace 合同由页面自己管理（规格 §6.7）。
+ * 桌面右侧 Drawer、移动底部全屏 sheet、锚定触发按钮的 popover 是**同一个组件**的三种呈现，
+ * 只有 `placement` 不同、JSX 内容只有一份。打开时锁 body 滚动并把焦点移入关闭按钮，
+ * Tab/Shift+Tab 留在 dialog 内，Escape 和背景点击关闭，关闭后恢复调用方传入的触发器焦点——
+ * popover 复用这一整套合同，唯一的区别是背景透明、且面板紧贴 `anchorTo` 定位而不是贴视口
+ * 边缘或居中。Overlay 只发出关闭意图（`onClose`），URL history 的 push/replace 合同由页面
+ * 自己管理（规格 §6.7）。
  */
-export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, children }: OverlayProps) {
+export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, anchorTo, children }: OverlayProps) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const [popoverStyle, setPopoverStyle] = useState<CSSProperties | undefined>(undefined);
 
   // Focus management: move into the dialog on open, restore the trigger on close/unmount.
   useEffect(() => {
@@ -117,6 +137,21 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
+  // Popover position: measured from the real rendered panel size, in a layout effect so the
+  // corrected position lands before the browser ever paints the unpositioned frame — the panel
+  // stays invisible until a position is available, so there is nothing to flash regardless.
+  useLayoutEffect(() => {
+    if (!open || placement !== "popover") {
+      setPopoverStyle(undefined);
+      return;
+    }
+    const anchor = anchorTo;
+    const panel = dialogRef.current;
+    // No anchor to measure against is a caller bug (every real usage passes one) — fall back to
+    // the unpositioned default rather than leaving the panel hidden with no way to recover.
+    setPopoverStyle(anchor && panel ? computePopoverPosition(anchor, panel) : {});
+  }, [open, placement, anchorTo]);
+
   if (!open) return null;
 
   return createPortal(
@@ -129,6 +164,7 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
         aria-labelledby={labelledBy}
         data-placement={placement}
         className={`overlay overlay--${placement}`}
+        style={placement === "popover" ? { ...popoverStyle, visibility: popoverStyle ? "visible" : "hidden" } : undefined}
       >
         <button
           type="button"

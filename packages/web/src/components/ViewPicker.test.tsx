@@ -51,40 +51,43 @@ const ENTRIES: ViewIndex["entries"] = [
   chainEntry("chain-b", "方法链 B", 6),
 ];
 
+const NO_PREVIEWS: ReadonlyMap<string, string> = new Map();
+
 describe("ViewPicker", () => {
-  it("uses one knowledge-overview button and three intent-based selectors in priority order", () => {
+  it("uses one knowledge-overview button and three category disclosures in priority order", () => {
     render(
       <ViewPicker
         entries={ENTRIES}
         activeViewKey="knowledge-canvas"
         activePresetKey="full-graph"
+        previewByPresetKey={NO_PREVIEWS}
         onSelectCanvas={vi.fn()}
         onSelectMethodChain={vi.fn()}
       />,
     );
 
     expect(screen.getByRole("button", { name: "知识全景" })).toHaveAttribute("aria-pressed", "true");
-    const questions = screen.getByRole("combobox", { name: "问题探索" });
-    expect(within(questions).getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "选择一个问题",
+
+    const questionPanel = screen.getByText("问题探索").closest("details")!;
+    expect(within(questionPanel).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "如何重新推进谈判？",
       "谁在影响谈判力量？",
     ]);
-    const topics = screen.getByRole("combobox", { name: "跨书主题" });
-    expect(within(topics).getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "选择一个跨书主题",
+
+    const topicPanel = screen.getByText("跨书主题").closest("details")!;
+    expect(within(topicPanel).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "从重建动力到掌控流程",
       "从情报意识到利益分析",
     ]);
-    const methods = screen.getByRole("combobox", { name: "方法路径" });
-    expect(within(methods).getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "选择一条方法路径",
+
+    const methodPanel = screen.getByText("方法路径").closest("details")!;
+    expect(within(methodPanel).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "方法链 A",
       "方法链 B",
     ]);
   });
 
-  it("routes each selector to the correct canvas or method-chain callback", async () => {
+  it("routes each card to the correct canvas or method-chain callback", async () => {
     const user = userEvent.setup();
     const onSelectCanvas = vi.fn();
     const onSelectMethodChain = vi.fn();
@@ -93,14 +96,15 @@ describe("ViewPicker", () => {
         entries={ENTRIES}
         activeViewKey="knowledge-canvas"
         activePresetKey="full-graph"
+        previewByPresetKey={NO_PREVIEWS}
         onSelectCanvas={onSelectCanvas}
         onSelectMethodChain={onSelectMethodChain}
       />,
     );
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "问题探索" }), "如何重新推进谈判？");
-    await user.selectOptions(screen.getByRole("combobox", { name: "跨书主题" }), "从重建动力到掌控流程");
-    await user.selectOptions(screen.getByRole("combobox", { name: "方法路径" }), "方法链 B");
+    await user.click(screen.getByRole("button", { name: "如何重新推进谈判？" }));
+    await user.click(screen.getByRole("button", { name: "从重建动力到掌控流程" }));
+    await user.click(screen.getByRole("button", { name: "方法链 B" }));
 
     expect(onSelectCanvas).toHaveBeenNthCalledWith(1, "question-a");
     expect(onSelectCanvas).toHaveBeenNthCalledWith(2, "topic-a");
@@ -113,13 +117,15 @@ describe("ViewPicker", () => {
         entries={ENTRIES}
         activeViewKey="knowledge-canvas"
         activePresetKey="question-b"
+        previewByPresetKey={NO_PREVIEWS}
         onSelectCanvas={vi.fn()}
         onSelectMethodChain={vi.fn()}
       />,
     );
 
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "问题探索" }).value).toBe("c:question-b");
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "跨书主题" }).value).toBe("");
+    expect(screen.getByRole("button", { name: "谁在影响谈判力量？" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "如何重新推进谈判？" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "从重建动力到掌控流程" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "知识全景" })).toHaveAttribute("aria-pressed", "false");
 
     rerender(
@@ -127,12 +133,13 @@ describe("ViewPicker", () => {
         entries={ENTRIES}
         activeViewKey="chain-a"
         activePresetKey={null}
+        previewByPresetKey={NO_PREVIEWS}
         onSelectCanvas={vi.fn()}
         onSelectMethodChain={vi.fn()}
       />,
     );
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "方法路径" }).value).toBe("m:chain-a");
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "问题探索" }).value).toBe("");
+    expect(screen.getByRole("button", { name: "方法链 A" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "如何重新推进谈判？" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("always labels the full-graph entry as knowledge overview and selects it by preset key", async () => {
@@ -143,6 +150,7 @@ describe("ViewPicker", () => {
         entries={ENTRIES}
         activeViewKey="knowledge-canvas"
         activePresetKey="topic-a"
+        previewByPresetKey={NO_PREVIEWS}
         onSelectCanvas={onSelectCanvas}
         onSelectMethodChain={vi.fn()}
       />,
@@ -159,13 +167,77 @@ describe("ViewPicker", () => {
         entries={[ENTRIES[0]!, ENTRIES[1]!]}
         activeViewKey="knowledge-canvas"
         activePresetKey="full-graph"
+        previewByPresetKey={NO_PREVIEWS}
         onSelectCanvas={vi.fn()}
         onSelectMethodChain={vi.fn()}
       />,
     );
 
-    expect(screen.getByRole("combobox", { name: "问题探索" })).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "跨书主题" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "方法路径" })).toBeNull();
+    expect(screen.getByText("问题探索")).toBeTruthy();
+    expect(screen.queryByText("跨书主题")).toBeNull();
+    expect(screen.queryByText("方法路径")).toBeNull();
+  });
+
+  it("shows a canvas card's reason as a preview when one is available, and nothing extra when it isn't", () => {
+    render(
+      <ViewPicker
+        entries={ENTRIES}
+        activeViewKey="knowledge-canvas"
+        activePresetKey="full-graph"
+        previewByPresetKey={new Map([["question-a", "先判断停滞程度，再选择对应动作。"]])}
+        onSelectCanvas={vi.fn()}
+        onSelectMethodChain={vi.fn()}
+      />,
+    );
+
+    const previewedCard = screen.getByRole("button", { name: "如何重新推进谈判？" });
+    expect(previewedCard).toHaveTextContent("先判断停滞程度，再选择对应动作。");
+    const unpreviewedCard = screen.getByRole("button", { name: "谁在影响谈判力量？" });
+    expect(unpreviewedCard.textContent).toBe("谁在影响谈判力量？");
+  });
+
+  it("tracks recently selected views as chips, excluding whichever one is currently active", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ViewPicker
+        entries={ENTRIES}
+        activeViewKey="knowledge-canvas"
+        activePresetKey="full-graph"
+        previewByPresetKey={NO_PREVIEWS}
+        onSelectCanvas={vi.fn()}
+        onSelectMethodChain={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("group", { name: "最近浏览" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "如何重新推进谈判？" }));
+    rerender(
+      <ViewPicker
+        entries={ENTRIES}
+        activeViewKey="knowledge-canvas"
+        activePresetKey="question-a"
+        previewByPresetKey={NO_PREVIEWS}
+        onSelectCanvas={vi.fn()}
+        onSelectMethodChain={vi.fn()}
+      />,
+    );
+    // The view just visited is now the active one, so it must not also show up as "recent".
+    expect(screen.queryByRole("group", { name: "最近浏览" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "从重建动力到掌控流程" }));
+    rerender(
+      <ViewPicker
+        entries={ENTRIES}
+        activeViewKey="knowledge-canvas"
+        activePresetKey="topic-a"
+        previewByPresetKey={NO_PREVIEWS}
+        onSelectCanvas={vi.fn()}
+        onSelectMethodChain={vi.fn()}
+      />,
+    );
+
+    const recent = screen.getByRole("group", { name: "最近浏览" });
+    expect(within(recent).getByRole("button", { name: "如何重新推进谈判？" })).toBeTruthy();
   });
 });

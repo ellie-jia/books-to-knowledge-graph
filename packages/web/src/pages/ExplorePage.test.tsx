@@ -314,7 +314,7 @@ describe("ExplorePage — canvas", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-canvas");
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "跨书主题" }), "决策权限");
+    await user.click(screen.getByRole("button", { name: "决策权限" }));
     await vi.waitFor(() => expect(screen.getByTestId("knowledge-canvas")).toHaveAttribute("data-preset", "decision-authority"));
 
     router.navigate(-1);
@@ -411,7 +411,7 @@ describe("ExplorePage — canvas", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findAllByText(/知识全景|决策权限/);
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "方法路径" }), "开局步骤");
+    await user.click(screen.getByRole("button", { name: "开局步骤" }));
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/explore/opening-moves`));
     expect(router.state.location.search).toBe("");

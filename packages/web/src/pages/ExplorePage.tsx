@@ -150,6 +150,13 @@ export function ExplorePage() {
     () => (data.kind === "dataset" && data.chain ? buildMethodChainModel(data.chain, nodeById, edgeById) : null),
     [data, nodeById, edgeById],
   );
+  const previewByPresetKey = useMemo(
+    () =>
+      data.kind === "dataset"
+        ? new Map(data.knowledgePresentation.presets.map((preset) => [preset.key, preset.reason]))
+        : new Map<string, string>(),
+    [data],
+  );
   const effectivePresetKey = isInvalidPreset ? data.collection.defaultCanvasPresetKey : requestedPresetKey;
   const activePreset = isCanvasView
     ? data.knowledgePresentation.presets.find((preset) => preset.key === effectivePresetKey)
@@ -240,6 +247,7 @@ export function ExplorePage() {
         entries={data.viewIndex.entries}
         activeViewKey={viewKey!}
         activePresetKey={isCanvasView ? (effectivePresetKey ?? null) : null}
+        previewByPresetKey={previewByPresetKey}
         onSelectCanvas={handleSelectCanvasPreset}
         onSelectMethodChain={handleSelectMethodChain}
       />

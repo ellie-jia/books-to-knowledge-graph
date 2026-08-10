@@ -44,70 +44,80 @@ function renderControlled(onChange = vi.fn()) {
 }
 
 describe("CanvasControls", () => {
-  it("supports selecting any non-empty book subset and applies it only after confirmation", async () => {
+  it("applies a book selection immediately per checkbox, keeping the dialog open and at least one book selected", async () => {
     const user = userEvent.setup();
     const onChange = renderControlled();
     const trigger = screen.getByRole("button", { name: "聚焦书籍：已选 4 本" });
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "选择聚焦书籍" });
 
+    await user.click(within(dialog).getByRole("checkbox", { name: /书籍 2/ }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
+      bookKey: null,
+      bookKeys: ["book-1", "book-3", "book-4"],
+    }));
+    expect(screen.getByRole("button", { name: "聚焦书籍：已选 3 本" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "选择聚焦书籍" })).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("checkbox", { name: /书籍 1/ }));
+    await user.click(within(dialog).getByRole("checkbox", { name: /书籍 3/ }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ bookKeys: ["book-4"] }));
+
+    // Only "书籍 4" is left selected — unchecking it must be a no-op, never zero books.
+    await user.click(within(dialog).getByRole("checkbox", { name: /书籍 4/ }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ bookKeys: ["book-4"] }));
+    expect(within(dialog).getByRole<HTMLInputElement>("checkbox", { name: /书籍 4/ }).checked).toBe(true);
+  });
+
+  it("applies the select-all and clear-selection bulk actions immediately", async () => {
+    const user = userEvent.setup();
+    const onChange = renderControlled();
+    await user.click(screen.getByRole("button", { name: "聚焦书籍：已选 4 本" }));
+    const dialog = screen.getByRole("dialog", { name: "选择聚焦书籍" });
+
     await user.click(within(dialog).getByRole("button", { name: "取消全选" }));
-    expect(within(dialog).getByRole("checkbox", { name: /书籍 1/ })).toBeChecked();
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ bookKeys: ["book-1"] }));
     expect(
       within(dialog)
         .getAllByRole<HTMLInputElement>("checkbox")
-        .filter((checkbox) => checkbox.checked),
-    ).toHaveLength(1);
-    expect(onChange).not.toHaveBeenCalled();
+        .filter((checkbox) => checkbox.checked)
+        .map((checkbox) => checkbox.closest("label")?.textContent),
+    ).toEqual(["1书籍 1"]);
 
-    await user.click(within(dialog).getByRole("checkbox", { name: /书籍 2/ }));
-    await user.click(within(dialog).getByRole("checkbox", { name: /书籍 3/ }));
-    await user.click(within(dialog).getByRole("button", { name: "确认" }));
-
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
-      bookKey: null,
-      bookKeys: ["book-1", "book-2", "book-3"],
-    }));
-    expect(screen.getByRole("button", { name: "聚焦书籍：已选 3 本" })).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "全选" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ bookKeys: null }));
+    expect(screen.getByRole("button", { name: "聚焦书籍：已选 4 本" })).toBeTruthy();
   });
 
-  it("discards draft changes on cancel and restores focus to the trigger", async () => {
-    const user = userEvent.setup();
-    const onChange = renderControlled();
-    const trigger = screen.getByRole("button", { name: "聚焦关系：全部" });
-    await user.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "选择聚焦关系" });
-    await user.click(within(dialog).getByRole("radio", { name: "跨书关联" }));
-    await user.click(within(dialog).getByRole("button", { name: "取消" }));
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "聚焦关系：全部" })).toHaveFocus();
-
-    await user.click(screen.getByRole("button", { name: "聚焦关系：全部" }));
-    const reopened = screen.getByRole("dialog", { name: "选择聚焦关系" });
-    expect(within(reopened).getByRole("radio", { name: "全部" })).toBeChecked();
-    expect(within(reopened).getByRole("radio", { name: "跨书关联" })).not.toBeChecked();
-  });
-
-  it("applies content and relation drafts independently", async () => {
+  it("applies a viewpoint-source selection immediately and closes its dialog", async () => {
     const user = userEvent.setup();
     const onChange = renderControlled();
 
     await user.click(screen.getByRole("button", { name: "聚焦立场来源：全部" }));
-    let dialog = screen.getByRole("dialog", { name: "选择聚焦立场来源" });
+    const dialog = screen.getByRole("dialog", { name: "选择聚焦立场来源" });
     await user.click(within(dialog).getByRole("radio", { name: "作者观点" }));
-    await user.click(within(dialog).getByRole("button", { name: "确认" }));
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ provenance: "author_explicit" }));
     expect(screen.getByRole("button", { name: "聚焦立场来源：作者观点" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("applies content and relation selections independently, each closing only its own dialog", async () => {
+    const user = userEvent.setup();
+    const onChange = renderControlled();
+
+    await user.click(screen.getByRole("button", { name: "聚焦立场来源：全部" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("radio", { name: "作者观点" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "聚焦关系：全部" }));
-    dialog = screen.getByRole("dialog", { name: "选择聚焦关系" });
-    await user.click(within(dialog).getByRole("radio", { name: "提供佐证" }));
-    await user.click(within(dialog).getByRole("button", { name: "确认" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("radio", { name: "提供佐证" }));
 
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
       provenance: "author_explicit",
       relation: "supports",
     }));
+    expect(screen.getByRole("button", { name: "聚焦立场来源：作者观点" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "聚焦关系：提供佐证" })).toBeTruthy();
   });
 });

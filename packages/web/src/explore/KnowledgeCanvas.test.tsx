@@ -293,15 +293,16 @@ async function chooseBook(name: RegExp | string): Promise<void> {
   for (const checkbox of within(dialog).getAllByRole<HTMLInputElement>("checkbox")) {
     if (checkbox !== target && checkbox.checked) await user.click(checkbox);
   }
-  await user.click(within(dialog).getByRole("button", { name: "确认" }));
+  // Each toggle already applied live; the book dialog only needs an explicit close now.
+  await user.keyboard("{Escape}");
 }
 
 async function chooseRelation(name: string): Promise<void> {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /聚焦关系：/ }));
   const dialog = screen.getByRole("dialog", { name: "选择聚焦关系" });
+  // Selecting a relation radio applies immediately and closes its own dialog.
   await user.click(within(dialog).getByRole("radio", { name }));
-  await user.click(within(dialog).getByRole("button", { name: "确认" }));
 }
 
 describe.each(PRESETS)("KnowledgeCanvas — %s preset", (_label, preset) => {

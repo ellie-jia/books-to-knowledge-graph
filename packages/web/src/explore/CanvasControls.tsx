@@ -22,85 +22,56 @@ export type CanvasControlsProps = {
 
 const PROVENANCE_OPTIONS = Object.keys(PROVENANCE_KEYS) as ReadonlyArray<keyof typeof PROVENANCE_KEYS>;
 
-/** Three independent focus dimensions. Each dialog applies its draft only after confirmation. */
+/**
+ * 三个独立的聚焦维度，每次勾选/单选都直接生效（Phase 3a）：书籍维度是勾选集合，对话框在
+ * 用户关闭前保持打开，方便连续勾选多本；立场来源/关系维度是单选，选中即应用并自动关闭——
+ * 单选之后没有更多可调的了，不需要用户再点一次关闭。取消 draft 状态是因为 focus-model.ts
+ * 里的过滤是纯内存计算（不会触发版式引擎），实时预览没有性能代价。
+ */
 export function CanvasControls({ focus, onChange, books, relationTypes }: CanvasControlsProps) {
   const { t } = useTranslation();
   const [bookDialogOpen, setBookDialogOpen] = useState(false);
-  const [draftBookKeys, setDraftBookKeys] = useState<ReadonlySet<string>>(new Set());
   const [contentDialogOpen, setContentDialogOpen] = useState(false);
-  const [draftProvenance, setDraftProvenance] = useState<CanvasFocus["provenance"]>(null);
   const [relationDialogOpen, setRelationDialogOpen] = useState(false);
-  const [draftRelation, setDraftRelation] = useState<CanvasFocus["relation"]>(null);
   const bookTriggerRef = useRef<HTMLButtonElement>(null);
   const contentTriggerRef = useRef<HTMLButtonElement>(null);
   const relationTriggerRef = useRef<HTMLButtonElement>(null);
   const bookDialogTitleId = useId();
   const bookDialogHintId = useId();
   const contentDialogTitleId = useId();
-  const contentDialogHintId = useId();
   const relationDialogTitleId = useId();
-  const relationDialogHintId = useId();
   const focusedBookKeys = focus.bookKeys ?? (focus.bookKey === null ? null : [focus.bookKey]);
   const focusedBooks = focusedBookKeys === null
     ? books
     : books.filter((book) => focusedBookKeys.includes(book.bookKey));
 
-  function openBookDialog(): void {
-    setDraftBookKeys(new Set(focusedBooks.map((book) => book.bookKey)));
-    setBookDialogOpen(true);
+  function applyBookKeys(nextKeys: readonly string[]): void {
+    const orderedNext = books.map((book) => book.bookKey).filter((key) => nextKeys.includes(key));
+    const safeNext = orderedNext.length > 0 ? orderedNext : books.slice(0, 1).map((book) => book.bookKey);
+    onChange({ ...focus, bookKey: null, bookKeys: safeNext.length === books.length ? null : safeNext });
   }
 
-  function cancelBookDialog(): void {
-    setBookDialogOpen(false);
-  }
-
-  function toggleDraftBook(bookKey: string): void {
-    setDraftBookKeys((previous) => {
-      if (previous.has(bookKey) && previous.size === 1) return previous;
-      const next = new Set(previous);
-      if (next.has(bookKey)) next.delete(bookKey);
-      else next.add(bookKey);
-      return next;
-    });
+  function toggleBook(bookKey: string): void {
+    const current = focusedBookKeys ?? books.map((book) => book.bookKey);
+    if (current.includes(bookKey) && current.length === 1) return;
+    applyBookKeys(current.includes(bookKey) ? current.filter((key) => key !== bookKey) : [...current, bookKey]);
   }
 
   function selectEveryBook(): void {
-    setDraftBookKeys(new Set(books.map((book) => book.bookKey)));
+    onChange({ ...focus, bookKey: null, bookKeys: null });
   }
 
   function clearBookSelection(): void {
-    setDraftBookKeys(new Set(books[0] ? [books[0].bookKey] : []));
+    applyBookKeys(books[0] ? [books[0].bookKey] : []);
   }
 
-  function confirmBookSelection(): void {
-    let selectedInDisplayOrder = books
-      .filter((book) => draftBookKeys.has(book.bookKey))
-      .map((book) => book.bookKey);
-    if (selectedInDisplayOrder.length === 0 && books[0]) {
-      selectedInDisplayOrder = [books[0].bookKey];
-    }
-    const nextBookKeys = selectedInDisplayOrder.length === books.length ? null : selectedInDisplayOrder;
-    onChange({ ...focus, bookKey: null, bookKeys: nextBookKeys });
-    setBookDialogOpen(false);
-  }
-
-  function openContentDialog(): void {
-    setDraftProvenance(focus.provenance);
-    setContentDialogOpen(true);
-  }
-
-  function confirmContentSelection(): void {
-    onChange({ ...focus, provenance: draftProvenance });
+  function selectProvenance(provenance: CanvasFocus["provenance"]): void {
+    onChange({ ...focus, provenance });
     setContentDialogOpen(false);
   }
 
-  function openRelationDialog(): void {
-    setDraftRelation(focus.relation);
-    setRelationDialogOpen(true);
-  }
-
-  function confirmRelationSelection(): void {
-    onChange({ ...focus, relation: draftRelation });
+  function selectRelation(relation: CanvasFocus["relation"]): void {
+    onChange({ ...focus, relation });
     setRelationDialogOpen(false);
   }
 
@@ -125,7 +96,7 @@ export function CanvasControls({ focus, onChange, books, relationTypes }: Canvas
           ref={bookTriggerRef}
           type="button"
           className="canvas-focus-trigger"
-          onClick={openBookDialog}
+          onClick={() => setBookDialogOpen(true)}
           aria-haspopup="dialog"
         >
           <span className="canvas-focus-prefix">{t("common:canvas.focusBookButtonPrefix")}</span>
@@ -139,7 +110,7 @@ export function CanvasControls({ focus, onChange, books, relationTypes }: Canvas
           ref={contentTriggerRef}
           type="button"
           className="canvas-focus-trigger"
-          onClick={openContentDialog}
+          onClick={() => setContentDialogOpen(true)}
           aria-haspopup="dialog"
         >
           <span className="canvas-focus-prefix">{t("common:canvas.focusContentButtonPrefix")}</span>
@@ -153,7 +124,7 @@ export function CanvasControls({ focus, onChange, books, relationTypes }: Canvas
           ref={relationTriggerRef}
           type="button"
           className="canvas-focus-trigger"
-          onClick={openRelationDialog}
+          onClick={() => setRelationDialogOpen(true)}
           aria-haspopup="dialog"
         >
           <span className="canvas-focus-prefix">{t("common:canvas.focusRelationButtonPrefix")}</span>
@@ -164,10 +135,11 @@ export function CanvasControls({ focus, onChange, books, relationTypes }: Canvas
 
       <Overlay
         open={bookDialogOpen}
-        placement="modal"
+        placement="popover"
         labelledBy={bookDialogTitleId}
-        onClose={cancelBookDialog}
+        onClose={() => setBookDialogOpen(false)}
         restoreFocusTo={bookTriggerRef.current}
+        anchorTo={bookTriggerRef.current}
       >
         <div className="book-focus-dialog">
           <div>
@@ -195,49 +167,34 @@ export function CanvasControls({ focus, onChange, books, relationTypes }: Canvas
               >
                 <input
                   type="checkbox"
-                  checked={draftBookKeys.has(book.bookKey)}
-                  onChange={() => toggleDraftBook(book.bookKey)}
+                  checked={focusedBookKeys === null || focusedBookKeys.includes(book.bookKey)}
+                  onChange={() => toggleBook(book.bookKey)}
                 />
                 <span className="book-focus-index">{book.displayIndex}</span>
                 <span>{book.title}</span>
               </label>
             ))}
           </div>
-          <div className="book-focus-dialog-actions">
-            <button type="button" onClick={cancelBookDialog}>
-              {t("common:canvas.cancelBookSelection")}
-            </button>
-            <button type="button" className="book-focus-confirm" onClick={confirmBookSelection}>
-              {t("common:canvas.confirmBookSelection")}
-            </button>
-          </div>
         </div>
       </Overlay>
 
       <Overlay
         open={contentDialogOpen}
-        placement="modal"
+        placement="popover"
         labelledBy={contentDialogTitleId}
         onClose={() => setContentDialogOpen(false)}
         restoreFocusTo={contentTriggerRef.current}
+        anchorTo={contentTriggerRef.current}
       >
         <div className="focus-choice-dialog">
-          <div>
-            <h2 id={contentDialogTitleId}>{t("common:canvas.focusContentDialogTitle")}</h2>
-            <p id={contentDialogHintId}>{t("common:canvas.focusChoiceDialogHint")}</p>
-          </div>
-          <div
-            className="focus-choice-list"
-            role="radiogroup"
-            aria-labelledby={contentDialogTitleId}
-            aria-describedby={contentDialogHintId}
-          >
+          <h2 id={contentDialogTitleId}>{t("common:canvas.focusContentDialogTitle")}</h2>
+          <div className="focus-choice-list" role="radiogroup" aria-labelledby={contentDialogTitleId}>
             <label className="focus-choice-option">
               <input
                 type="radio"
-                name="canvas-focus-content-draft"
-                checked={draftProvenance === null}
-                onChange={() => setDraftProvenance(null)}
+                name="canvas-focus-content"
+                checked={focus.provenance === null}
+                onChange={() => selectProvenance(null)}
               />
               <span>{t("common:canvas.focusAll")}</span>
             </label>
@@ -245,67 +202,52 @@ export function CanvasControls({ focus, onChange, books, relationTypes }: Canvas
               <label key={provenance} className="focus-choice-option">
                 <input
                   type="radio"
-                  name="canvas-focus-content-draft"
-                  checked={draftProvenance === provenance}
-                  onChange={() => setDraftProvenance(provenance)}
+                  name="canvas-focus-content"
+                  checked={focus.provenance === provenance}
+                  onChange={() => selectProvenance(provenance)}
                 />
                 <span>{t(PROVENANCE_KEYS[provenance])}</span>
               </label>
             ))}
-          </div>
-          <div className="book-focus-dialog-actions">
-            <button type="button" onClick={() => setContentDialogOpen(false)}>
-              {t("common:canvas.cancelFocusSelection")}
-            </button>
-            <button type="button" className="book-focus-confirm" onClick={confirmContentSelection}>
-              {t("common:canvas.confirmFocusSelection")}
-            </button>
           </div>
         </div>
       </Overlay>
 
       <Overlay
         open={relationDialogOpen}
-        placement="modal"
+        placement="popover"
         labelledBy={relationDialogTitleId}
         onClose={() => setRelationDialogOpen(false)}
         restoreFocusTo={relationTriggerRef.current}
+        anchorTo={relationTriggerRef.current}
       >
         <div className="focus-choice-dialog">
-          <div>
-            <h2 id={relationDialogTitleId}>{t("common:canvas.focusRelationDialogTitle")}</h2>
-            <p id={relationDialogHintId}>{t("common:canvas.focusChoiceDialogHint")}</p>
-          </div>
-          <div
-            className="focus-choice-list"
-            role="radiogroup"
-            aria-labelledby={relationDialogTitleId}
-            aria-describedby={relationDialogHintId}
-          >
+          <h2 id={relationDialogTitleId}>{t("common:canvas.focusRelationDialogTitle")}</h2>
+          <div className="focus-choice-list" role="radiogroup" aria-labelledby={relationDialogTitleId}>
             <label className="focus-choice-option">
               <input
                 type="radio"
-                name="canvas-focus-relation-draft"
-                checked={draftRelation === null}
-                onChange={() => setDraftRelation(null)}
+                name="canvas-focus-relation"
+                checked={focus.relation === null}
+                onChange={() => selectRelation(null)}
               />
               <span>{t("common:canvas.focusAll")}</span>
             </label>
             <label className="focus-choice-option">
               <input
                 type="radio"
-                name="canvas-focus-relation-draft"
-                checked={draftRelation === "internal"}
-                onChange={() => setDraftRelation("internal")}
+                name="canvas-focus-relation"
+                checked={focus.relation === "internal"}
+                onChange={() => selectRelation("internal")}
               />
               <span>{t("common:canvas.focusInternal")}</span>
             </label>
             <label className="focus-choice-option">
               <input
                 type="radio"
-                name="canvas-focus-relation-draft"
-                checked={draftRelation === "cross-book"}
-                onChange={() => setDraftRelation("cross-book")}
+                name="canvas-focus-relation"
+                checked={focus.relation === "cross-book"}
+                onChange={() => selectRelation("cross-book")}
               />
               <span>{t("common:canvas.focusCrossBook")}</span>
             </label>
@@ -313,21 +255,13 @@ export function CanvasControls({ focus, onChange, books, relationTypes }: Canvas
               <label key={relationType} className="focus-choice-option">
                 <input
                   type="radio"
-                  name="canvas-focus-relation-draft"
-                  checked={draftRelation === relationType}
-                  onChange={() => setDraftRelation(relationType)}
+                  name="canvas-focus-relation"
+                  checked={focus.relation === relationType}
+                  onChange={() => selectRelation(relationType)}
                 />
                 <span>{relationTypeLabel(relationType, t)}</span>
               </label>
             ))}
-          </div>
-          <div className="book-focus-dialog-actions">
-            <button type="button" onClick={() => setRelationDialogOpen(false)}>
-              {t("common:canvas.cancelFocusSelection")}
-            </button>
-            <button type="button" className="book-focus-confirm" onClick={confirmRelationSelection}>
-              {t("common:canvas.confirmFocusSelection")}
-            </button>
           </div>
         </div>
       </Overlay>

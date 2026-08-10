@@ -428,15 +428,18 @@ describe("E2 keyboard journey — nav, view picker, focus controls, branch, phas
     // the preset switch has actually re-rendered), not just the URL — the URL can commit slightly
     // before downstream components like CanvasControls finish re-rendering, and grabbing +
     // focusing a radio mid re-render silently loses the focus this test depends on.
-    const questionSelect = screen.getByRole("combobox", { name: "问题探索" });
-    questionSelect.focus();
-    await user.selectOptions(questionSelect, "共答一问");
+    const questionSummary = screen.getByText("问题探索").closest("summary")!;
+    questionSummary.focus();
+    await user.keyboard("{Enter}");
+    const questionCard = screen.getByRole("button", { name: /共答一问/ });
+    questionCard.focus();
+    await user.keyboard("{Enter}");
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=common-question");
       expect(screen.getByTestId("knowledge-canvas")).toHaveAttribute("data-preset", "common-question");
     });
 
-    // Focus controls: the book dialog is keyboard-reachable; draft changes apply on confirm.
+    // Focus controls: the book dialog is keyboard-reachable and applies each toggle immediately.
     const bookTrigger = screen.getByRole("button", { name: /聚焦书籍：/ });
     bookTrigger.focus();
     await user.keyboard("{Enter}");
@@ -445,13 +448,11 @@ describe("E2 keyboard journey — nav, view picker, focus controls, branch, phas
     const otherBookCheckbox = within(bookDialog).getByRole("checkbox", { name: /样例书 B/ });
     otherBookCheckbox.focus();
     await user.keyboard(" ");
-    const confirmBooks = within(bookDialog).getByRole("button", { name: "确认" });
-    confirmBooks.focus();
-    await user.keyboard("{Enter}");
     await vi.waitFor(() => {
       expect(screen.getByRole("button", { name: /聚焦书籍：样例书 A/ })).toBeTruthy();
       expect(bookCheckbox).toBeChecked();
     });
+    await user.keyboard("{Escape}");
 
     // Canvas node: keyboard-activatable, opens NodeDetails (push), Escape closes it (replace) and
     // restores focus to the trigger.
@@ -466,9 +467,12 @@ describe("E2 keyboard journey — nav, view picker, focus controls, branch, phas
     });
 
     // Switch to the MethodChain view via the method-path select, keyboard-only.
-    const methodPaths = screen.getByRole("combobox", { name: /方法路径/ });
-    methodPaths.focus();
-    await user.selectOptions(methodPaths, "开局步骤");
+    const methodSummary = screen.getByText("方法路径").closest("summary")!;
+    methodSummary.focus();
+    await user.keyboard("{Enter}");
+    const methodCard = screen.getByRole("button", { name: "开局步骤" });
+    methodCard.focus();
+    await user.keyboard("{Enter}");
     await screen.findByRole("heading", { name: "开局步骤" });
 
     // Branch disclosure: a native button with aria-expanded, keyboard-activatable.
