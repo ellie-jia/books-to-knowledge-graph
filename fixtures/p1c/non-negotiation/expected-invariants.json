@@ -1,0 +1,19 @@
+{
+  "books": [
+    { "bookKey": "urban-balcony-gardening", "chapterCount": 4, "minimumParagraphCount": 64 },
+    { "bookKey": "soil-ecosystems", "chapterCount": 4, "minimumParagraphCount": 64 }
+  ],
+  "unorderedPairCount": 1,
+  "supportedCrossBookMechanism": {
+    "leftBookKey": "urban-balcony-gardening",
+    "leftChapterKey": "ch02",
+    "rightBookKey": "soil-ecosystems",
+    "rightChapterKey": "ch01",
+    "evidenceAnchorCountPerSide": 1
+  },
+  "unsupportedSimilarity": {
+    "reason": "shared vocabulary about cycles is insufficient without a source-backed mechanism",
+    "mustNotBeAccepted": true
+  },
+  "forbiddenTerms": ["谈判", "negotiation", "bargaining", "Harvard"]
+}

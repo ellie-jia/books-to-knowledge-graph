@@ -1,0 +1,20 @@
+id: 019fea68-8479-7c08-880e-4c89bb9f7564
+name: 再生种植知识
+description: 再生种植知识
+skill_name: regenerative-growing
+slug: regenerative-growing
+contentLocale: zh-CN
+bookKeys:
+  - soil-ecosystems
+  - urban-balcony-gardening
+sourceInputs:
+  - data/gate-7-input
+skillOutputPath: .agents/skills/regenerative-growing
+purpose: synthesis
+depth: study
+curationProfile: standard
+defaultCanvasPresetKey: full-graph
+releasePolicy:
+  minNodeCount: 2
+  minCrossBookEdgeCount: 0
+  minChapterDigestCoverageRatio: 1

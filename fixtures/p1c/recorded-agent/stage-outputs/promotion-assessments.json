@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "books": [],
+  "note": "Protocol fixture only; semantic promotion decisions are intentionally not a golden output."
+}

@@ -1,0 +1,71 @@
+book: urban-balcony-gardening
+short_title: 阳台种植的循环工作法
+focus_summary: 阳台种植的循环工作法 的可复用实践与作用机制。
+sources:
+  ch01-core:
+    chapterHint: 光照与容器
+    rangeHint: p001-p016
+    quoteHint: 阳台种植先记录一天中的光照变化，再根据根系空间选择容器与排水结构
+  ch02-core:
+    chapterHint: 水分节奏
+    rangeHint: p001-p016
+    quoteHint: 稳定的水分管理不是每天固定浇水，而是观察介质湿度、天气和植株生长阶段后调整
+  ch03-core:
+    chapterHint: 轮作与混植
+    rangeHint: p001-p016
+    quoteHint: 把需要不同养分和高度的植物安排在同一小型系统里，可以降低空间限制带来的冲突
+  ch04-core:
+    chapterHint: 收获后的反馈
+    rangeHint: p001-p016
+    quoteHint: 每次收获后记录叶色、产量、病虫迹象和操作成本，下一轮只改变一个关键变量
+themes:
+  - key: core-practices
+    title: 核心实践
+    sourceRefs:
+      - ch01-core
+      - ch02-core
+      - ch03-core
+      - ch04-core
+    itemRefs:
+      - ch01-practice
+      - ch02-practice
+      - ch03-practice
+      - ch04-practice
+items:
+  - key: ch01-practice
+    type: method
+    title: 按光照与根域匹配容器位置
+    summary: 阳台种植先受光照时长和容器根域约束，品种与位置必须同时匹配这两个边界。 光决定能量输入，容器决定根系可用空间，两者共同限定植物的可行生长区间。
+    sourceRefs:
+      - ch01-core
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: ch02-practice
+    type: method
+    title: 用重量与排水反馈建立浇水节奏
+    summary: 固定日程不如容器重量、排水和叶片状态可靠，浇水应响应根区实际含水。 容器水分快速波动，反馈式浇水能同时降低干旱和缺氧风险。
+    sourceRefs:
+      - ch02-core
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: ch03-practice
+    type: method
+    title: 用轮作与混植分散资源压力
+    summary: 轮作和混植通过错开资源需求与生长节奏，降低单一作物连续占用同一生态位的压力。 时空上的资源互补能减少同类需求和问题在同一位置累积。
+    sourceRefs:
+      - ch03-core
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: ch04-practice
+    type: method
+    title: 把收获记录转化为下一轮调整
+    summary: 收获量、品质和管理投入共同构成反馈，下一轮应基于记录做小步调整。 单变量迭代能保留因果可解释性，使经验逐轮积累。
+    sourceRefs:
+      - ch04-core
+    provenance: author_explicit
+    titleSource: curated_label
+relations: []
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

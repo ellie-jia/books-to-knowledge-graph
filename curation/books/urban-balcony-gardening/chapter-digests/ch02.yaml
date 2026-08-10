@@ -1,0 +1,30 @@
+schemaVersion: 1
+bookKey: urban-balcony-gardening
+chapterKey: ch02
+summary:
+  text: 固定日程不如容器重量、排水和叶片状态可靠，浇水应响应根区实际含水。
+  sourceRefs:
+    - ch02-core
+concepts: []
+methods:
+  - key: ch02-practice
+    title: 用重量与排水反馈建立浇水节奏
+    whenToUse: 固定日程不如容器重量、排水和叶片状态可靠，浇水应响应根区实际含水。
+    how:
+      - 浇透后记录容器重量
+      - 重量明显下降且根区变干时再浇
+      - 检查排水孔避免长期积水
+    whyItWorks: 容器水分快速波动，反馈式浇水能同时降低干旱和缺氧风险。
+    sourceRefs:
+      - ch02-core
+    limitations:
+      - key: ch02-practice-limitation
+        text: 只看表土颜色可能误判根区含水。
+        sourceRefs:
+          - ch02-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch02-practice
+mechanisms: []
+conditions: []
+limitations: []

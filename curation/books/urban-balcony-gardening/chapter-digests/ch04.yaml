@@ -1,0 +1,30 @@
+schemaVersion: 1
+bookKey: urban-balcony-gardening
+chapterKey: ch04
+summary:
+  text: 收获量、品质和管理投入共同构成反馈，下一轮应基于记录做小步调整。
+  sourceRefs:
+    - ch04-core
+concepts: []
+methods:
+  - key: ch04-practice
+    title: 把收获记录转化为下一轮调整
+    whenToUse: 收获量、品质和管理投入共同构成反馈，下一轮应基于记录做小步调整。
+    how:
+      - 同时记录收获与投入
+      - 识别一个最可能的限制因素
+      - 下一轮只调整一个关键变量
+    whyItWorks: 单变量迭代能保留因果可解释性，使经验逐轮积累。
+    sourceRefs:
+      - ch04-core
+    limitations:
+      - key: ch04-practice-limitation
+        text: 同时改变多个条件会让结果无法归因。
+        sourceRefs:
+          - ch04-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch04-practice
+mechanisms: []
+conditions: []
+limitations: []

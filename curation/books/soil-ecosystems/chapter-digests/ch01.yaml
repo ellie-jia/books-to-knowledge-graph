@@ -1,0 +1,29 @@
+schemaVersion: 1
+bookKey: soil-ecosystems
+chapterKey: ch01
+summary:
+  text: 土壤孔隙同时决定水分储存、空气交换与根系移动，表面湿润不能代表内部条件合适。
+  sourceRefs:
+    - ch01-core
+concepts: []
+methods:
+  - key: ch01-practice
+    title: 用孔隙结构判断土壤水气状态
+    whenToUse: 土壤孔隙同时决定水分储存、空气交换与根系移动，表面湿润不能代表内部条件合适。
+    how:
+      - 观察浇水后的渗透速度与积水持续时间
+      - 结合根系状态判断内部通气与含水
+    whyItWorks: 孔隙是水、空气与根共同经过的物理通道，因此单看表面会遗漏根区状态。
+    sourceRefs:
+      - ch01-core
+    limitations:
+      - key: ch01-practice-limitation
+        text: 容器表面湿度不能代替根区孔隙与含水检查。
+        sourceRefs:
+          - ch01-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch01-practice
+mechanisms: []
+conditions: []
+limitations: []

@@ -1,0 +1,29 @@
+schemaVersion: 1
+bookKey: urban-balcony-gardening
+chapterKey: ch01
+summary:
+  text: 阳台种植先受光照时长和容器根域约束，品种与位置必须同时匹配这两个边界。
+  sourceRefs:
+    - ch01-core
+concepts: []
+methods:
+  - key: ch01-practice
+    title: 按光照与根域匹配容器位置
+    whenToUse: 阳台种植先受光照时长和容器根域约束，品种与位置必须同时匹配这两个边界。
+    how:
+      - 记录不同位置一天的直射光时段
+      - 按成熟株根域选择容器并保留排水空间
+    whyItWorks: 光决定能量输入，容器决定根系可用空间，两者共同限定植物的可行生长区间。
+    sourceRefs:
+      - ch01-core
+    limitations:
+      - key: ch01-practice-limitation
+        text: 只按幼苗尺寸选盆会低估成熟期根域需求。
+        sourceRefs:
+          - ch01-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch01-practice
+mechanisms: []
+conditions: []
+limitations: []

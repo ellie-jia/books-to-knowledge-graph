@@ -1,0 +1,71 @@
+book: soil-ecosystems
+short_title: 土壤生态的观察循环
+focus_summary: 土壤生态的观察循环 的可复用实践与作用机制。
+sources:
+  ch01-core:
+    chapterHint: 孔隙与水分
+    rangeHint: p001-p016
+    quoteHint: 土壤的孔隙结构同时影响空气、水分和根系移动，观察表面不能替代对内部状态的判断
+  ch02-core:
+    chapterHint: 分解与养分
+    rangeHint: p001-p016
+    quoteHint: 有机物分解速度取决于湿度、温度和材料结构，养分循环需要持续的输入与反馈
+  ch03-core:
+    chapterHint: 根系与微生物
+    rangeHint: p001-p016
+    quoteHint: 根系周围的微生物群落会随植物、季节和资源条件变化，稳定环境比单次添加更重要
+  ch04-core:
+    chapterHint: 扰动后的恢复
+    rangeHint: p001-p016
+    quoteHint: 土壤受到压实或过度翻动后，应先减少继续扰动，再通过覆盖、根系和时间观察恢复过程
+themes:
+  - key: core-practices
+    title: 核心实践
+    sourceRefs:
+      - ch01-core
+      - ch02-core
+      - ch03-core
+      - ch04-core
+    itemRefs:
+      - ch01-practice
+      - ch02-practice
+      - ch03-practice
+      - ch04-practice
+items:
+  - key: ch01-practice
+    type: method
+    title: 用孔隙结构判断土壤水气状态
+    summary: 土壤孔隙同时决定水分储存、空气交换与根系移动，表面湿润不能代表内部条件合适。 孔隙是水、空气与根共同经过的物理通道，因此单看表面会遗漏根区状态。
+    sourceRefs:
+      - ch01-core
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: ch02-practice
+    type: method
+    title: 用分解过程安排养分补给
+    summary: 有机物先经分解者转化，养分才逐步进入植物可利用的循环，补给应匹配分解节奏。 分解把复杂有机物转化为可进入养分循环的形态，过快补给会超过系统处理能力。
+    sourceRefs:
+      - ch02-core
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: ch03-practice
+    type: method
+    title: 通过根系与微生物协作扩大资源获取
+    summary: 根系分泌物与微生物交换形成互利网络，使植物能接触更广的水分和养分来源。 根际交换把单株根系的资源边界扩展为生物网络。
+    sourceRefs:
+      - ch03-core
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: ch04-practice
+    type: method
+    title: 用低扰动促进土壤恢复
+    summary: 恢复依赖连续覆盖、活根和时间，减少扰动能让孔隙与生物网络逐步重建。 结构与生物网络都需要连续时间形成，反复扰动会重置恢复过程。
+    sourceRefs:
+      - ch04-core
+    provenance: author_explicit
+    titleSource: curated_label
+relations: []
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

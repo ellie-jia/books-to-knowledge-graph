@@ -16,15 +16,24 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-ROUTE = "negotiation-strategy--a13f2c"
 SAMPLES = [
-    ("advantage", "优势谈判.epub"),
-    ("harvard", "哈佛商学院谈判课.epub"),
+    ("advantage", "data/books/优势谈判.epub"),
+    ("harvard", "data/books/哈佛商学院谈判课.epub"),
+    ("soil-ecosystems", "data/gate-7-input/soil-ecosystems.epub"),
+    ("urban-balcony-gardening", "data/gate-7-input/urban-balcony-gardening.epub"),
 ]
+GATE1_COLLECTION_IDS = ["019d02d4-8a10-7a68-bc37-12825b7b3caa"]
 
 pytestmark = pytest.mark.skipif(
-    not all((ROOT / "data" / "books" / filename).is_file() for _, filename in SAMPLES),
-    reason="样书不在版本控制内；把 EPUB 放进 data/books/ 后本地运行",
+    not (
+        all((ROOT / relative_path).is_file() for _, relative_path in SAMPLES)
+        and all(
+            (ROOT / ".work" / "collections" / collection_id / "gate-1-assessment.yaml").is_file()
+            and (ROOT / ".work" / "collections" / collection_id / "gate-1-report.json").is_file()
+            for collection_id in GATE1_COLLECTION_IDS
+        )
+    ),
+    reason="完整重建需要本地样书，以及仍使用 legacy Gate 1 的 Collection 当前 assessment/report",
 )
 
 
@@ -44,9 +53,23 @@ def _subprocess_env() -> dict[str, str]:
     return env
 
 
-def _analyze_and_compile(staging: Path) -> None:
+def _analyze_and_compile(staging: Path, workspace: Path) -> None:
     env = _subprocess_env()
-    for book_key, filename in SAMPLES:
+    shutil.copytree(ROOT / "curation", workspace / "curation")
+    # The isolated workspace must contain the authoritative source inputs too:
+    # the scanner deliberately rejects absolute files outside --workspace, and
+    # the Compiler later verifies the same workspace-relative source inventory.
+    for _, relative_path in SAMPLES:
+        destination = workspace / relative_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative_path, destination)
+    for collection_id in GATE1_COLLECTION_IDS:
+        source = ROOT / ".work" / "collections" / collection_id
+        destination = workspace / ".work" / "collections" / collection_id
+        destination.mkdir(parents=True, exist_ok=True)
+        for filename in ("gate-1-assessment.yaml", "gate-1-report.json"):
+            shutil.copy2(source / filename, destination / filename)
+    for book_key, relative_path in SAMPLES:
         # 中文文件名无法派生稳定语义 key，且 --book-key 只接受单文件输入，因此必须逐本运行。
         subprocess.run(
             [
@@ -56,45 +79,38 @@ def _analyze_and_compile(staging: Path) -> None:
                 "parser",
                 "books-to-knowledge-graph",
                 "analyze",
-                f"../data/books/{filename}",
+                relative_path,
                 "--book-key",
                 book_key,
                 "--out",
-                "../compiled",
+                str(workspace / "compiled"),
+                "--workspace",
+                str(workspace),
             ],
             cwd=ROOT,
             env=env,
             check=True,
         )
+    routes = sorted(
+        path.name
+        for path in (ROOT / "curation" / "collections").iterdir()
+        if path.is_dir() and (path / "collection.yaml").is_file()
+    )
     subprocess.run(
-        [
-            "node",
-            "--import",
-            "tsx",
-            "packages/compiler/src/compile/cli.ts",
-            "staging",
-            "--route",
-            ROUTE,
-            "--staging",
-            str(staging),
-        ],
+        ["node", "--import", "tsx", "packages/compiler/src/compile/cli.ts", "staging"]
+        + [argument for route in routes for argument in ("--route", route)]
+        + ["--workspace", str(workspace), "--staging", str(staging)],
         cwd=ROOT,
         env=env,
         check=True,
     )
 
 
-def _delete_rebuildable_roots() -> None:
-    for name in ("compiled", "dist", "local-sources", "identity-next"):
-        shutil.rmtree(ROOT / name, ignore_errors=True)
-
-
 def test_full_rebuild_is_byte_identical(tmp_path):
     before, after = tmp_path / "before", tmp_path / "after"
 
-    _analyze_and_compile(before)
-    _delete_rebuildable_roots()
-    _analyze_and_compile(after)
+    _analyze_and_compile(before, tmp_path / "before-workspace")
+    _analyze_and_compile(after, tmp_path / "after-workspace")
 
     assert _tree_digest(before) == _tree_digest(after)
 
@@ -103,9 +119,8 @@ def test_rebuild_keeps_identity_candidates_stable(tmp_path):
     """两本书 + Collection 的三份 ledger 候选不得在完整重建后漂移。"""
     before, after = tmp_path / "before", tmp_path / "after"
 
-    _analyze_and_compile(before)
-    _delete_rebuildable_roots()
-    _analyze_and_compile(after)
+    _analyze_and_compile(before, tmp_path / "before-workspace")
+    _analyze_and_compile(after, tmp_path / "after-workspace")
 
     pattern = "identity-next/**/identity.lock.next.json"
     before_candidates = sorted(
@@ -114,6 +129,11 @@ def test_rebuild_keeps_identity_candidates_stable(tmp_path):
     after_candidates = sorted(
         (path.relative_to(after), path.read_bytes()) for path in after.glob(pattern)
     )
-    # 两本书各一份 + Collection 一份。先断言数量，避免错误 glob 让两个空集合相等。
-    assert len(before_candidates) == 3
+    # 每本书和每个正式 Collection 各一份。先断言数量，避免错误 glob 让两个空集合相等。
+    route_count = sum(
+        1
+        for path in (ROOT / "curation" / "collections").iterdir()
+        if path.is_dir() and (path / "collection.yaml").is_file()
+    )
+    assert len(before_candidates) == len(SAMPLES) + route_count
     assert before_candidates == after_candidates

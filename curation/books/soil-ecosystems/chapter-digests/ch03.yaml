@@ -1,0 +1,29 @@
+schemaVersion: 1
+bookKey: soil-ecosystems
+chapterKey: ch03
+summary:
+  text: 根系分泌物与微生物交换形成互利网络，使植物能接触更广的水分和养分来源。
+  sourceRefs:
+    - ch03-core
+concepts: []
+methods:
+  - key: ch03-practice
+    title: 通过根系与微生物协作扩大资源获取
+    whenToUse: 根系分泌物与微生物交换形成互利网络，使植物能接触更广的水分和养分来源。
+    how:
+      - 维持活根与多样植物
+      - 减少破坏根际网络的频繁翻动
+    whyItWorks: 根际交换把单株根系的资源边界扩展为生物网络。
+    sourceRefs:
+      - ch03-core
+    limitations:
+      - key: ch03-practice-limitation
+        text: 持续裸地会削弱根际食物与协作网络。
+        sourceRefs:
+          - ch03-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch03-practice
+mechanisms: []
+conditions: []
+limitations: []

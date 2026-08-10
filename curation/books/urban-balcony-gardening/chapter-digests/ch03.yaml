@@ -1,0 +1,29 @@
+schemaVersion: 1
+bookKey: urban-balcony-gardening
+chapterKey: ch03
+summary:
+  text: 轮作和混植通过错开资源需求与生长节奏，降低单一作物连续占用同一生态位的压力。
+  sourceRefs:
+    - ch03-core
+concepts: []
+methods:
+  - key: ch03-practice
+    title: 用轮作与混植分散资源压力
+    whenToUse: 轮作和混植通过错开资源需求与生长节奏，降低单一作物连续占用同一生态位的压力。
+    how:
+      - 记录每季作物科属与根系深度
+      - 下一季更换科属并搭配不同生长节奏
+    whyItWorks: 时空上的资源互补能减少同类需求和问题在同一位置累积。
+    sourceRefs:
+      - ch03-core
+    limitations:
+      - key: ch03-practice-limitation
+        text: 混植过密会把互补变成光照与水分竞争。
+        sourceRefs:
+          - ch03-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch03-practice
+mechanisms: []
+conditions: []
+limitations: []

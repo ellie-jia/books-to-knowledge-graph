@@ -1,0 +1,29 @@
+schemaVersion: 1
+bookKey: soil-ecosystems
+chapterKey: ch04
+summary:
+  text: 恢复依赖连续覆盖、活根和时间，减少扰动能让孔隙与生物网络逐步重建。
+  sourceRefs:
+    - ch04-core
+concepts: []
+methods:
+  - key: ch04-practice
+    title: 用低扰动促进土壤恢复
+    whenToUse: 恢复依赖连续覆盖、活根和时间，减少扰动能让孔隙与生物网络逐步重建。
+    how:
+      - 保持覆盖和活根
+      - 一次只改变一个管理变量并观察反馈
+    whyItWorks: 结构与生物网络都需要连续时间形成，反复扰动会重置恢复过程。
+    sourceRefs:
+      - ch04-core
+    limitations:
+      - key: ch04-practice-limitation
+        text: 把短期外观改善误当成系统恢复会导致过度干预。
+        sourceRefs:
+          - ch04-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch04-practice
+mechanisms: []
+conditions: []
+limitations: []

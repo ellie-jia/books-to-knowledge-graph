@@ -1,0 +1,29 @@
+schemaVersion: 1
+bookKey: soil-ecosystems
+chapterKey: ch02
+summary:
+  text: 有机物先经分解者转化，养分才逐步进入植物可利用的循环，补给应匹配分解节奏。
+  sourceRefs:
+    - ch02-core
+concepts: []
+methods:
+  - key: ch02-practice
+    title: 用分解过程安排养分补给
+    whenToUse: 有机物先经分解者转化，养分才逐步进入植物可利用的循环，补给应匹配分解节奏。
+    how:
+      - 补充多样有机物
+      - 观察分解速度后调整追加频率
+    whyItWorks: 分解把复杂有机物转化为可进入养分循环的形态，过快补给会超过系统处理能力。
+    sourceRefs:
+      - ch02-core
+    limitations:
+      - key: ch02-practice-limitation
+        text: 未腐熟材料集中投入可能造成短期养分竞争。
+        sourceRefs:
+          - ch02-core
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - ch02-practice
+mechanisms: []
+conditions: []
+limitations: []

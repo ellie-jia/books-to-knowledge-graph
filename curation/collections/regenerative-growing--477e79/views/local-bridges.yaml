@@ -1,0 +1,57 @@
+type: local-bridges
+title: 跨书实践桥梁
+bridges:
+  - key: water-soil-bridge
+    title: 从浇水反馈到根区孔隙
+    reason: 把容器操作反馈与土壤水气机制组合起来。
+    priority: 1
+    requiredForRelease: true
+    coreEdgeKeys:
+      - collection/water-feedback-and-soil-porosity
+    defaultContext:
+      upstreamDepth: 0
+      downstreamDepth: 0
+      nodeKeys:
+        - soil-ecosystems/ch01-practice
+        - urban-balcony-gardening/ch02-practice
+      edgeKeys: []
+    guide:
+      summary: 先用容器反馈判断是否需要浇水，再用孔隙机制解释根区为什么需要同时保水和通气。
+      conclusion: 有效浇水不是执行固定日程，而是根据容器反馈恢复根区孔隙的水气平衡。
+      steps:
+        - key: observe-container
+          title: 读取容器反馈
+          explanation: 重量、排水和叶片状态共同提示根区含水变化。
+          why: 表土颜色不足以代表整个根区。
+          how:
+            - 比较浇透后与当前容器重量
+            - 检查排水和叶片状态
+          nodeKeys:
+            - urban-balcony-gardening/ch02-practice
+          edgeKeys: []
+          sourceRefs:
+            - urban-balcony-gardening/ch02-core
+        - key: interpret-porosity
+          title: 解释根区水气状态
+          explanation: 孔隙结构决定水分保留与空气交换。
+          why: 根系需要水分，也需要孔隙中的氧气。
+          how:
+            - 判断是否积水或过快失水
+            - 调整介质、排水或下次浇水时点
+          nodeKeys:
+            - soil-ecosystems/ch01-practice
+            - urban-balcony-gardening/ch02-practice
+          edgeKeys:
+            - collection/water-feedback-and-soil-porosity
+          sourceRefs:
+            - soil-ecosystems/ch01-core
+            - urban-balcony-gardening/ch02-core
+      conditions:
+        - text: 适用于排水正常且能够观察容器重量和根区状态的种植场景。
+          sourceRefs:
+            - soil-ecosystems/ch01-core
+            - urban-balcony-gardening/ch02-core
+      limitations:
+        - text: 极端高温、强风或根系病害会改变耗水表现，需要结合具体环境判断。
+          sourceRefs:
+            - urban-balcony-gardening/ch02-core
