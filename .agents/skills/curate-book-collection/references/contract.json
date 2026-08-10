@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "skillVersion": "1.0.0",
+  "skillVersion": "1.1.0",
   "profileContractVersion": "1.0.0",
   "promptVersions": {
     "chapterDigest": "1.0.0",
-    "bookMap": "1.0.0",
+    "bookMap": "1.1.0",
     "connections": "1.0.0",
     "presentations": "1.0.0",
     "viewGuide": "1.0.0",

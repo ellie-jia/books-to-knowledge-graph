@@ -5536,3 +5536,7 @@ Licensed under the MIT License
 98. “完成后打开页面”默认打开 Collection 的 `full-graph`，且不把打开动作当作新的策展或发布授权。
 99. P1-C Gate 7 验证领域无关 EPUB 的真实 Agent 策展；P1-D 才处理大规模图谱与更广格式，不把未来能力
     伪装成当前完成度。
+100. Book Map 的“精选”以核心语义覆盖衡量，不是节点数量配额。每个 ChapterDigest 顶层 concept、method、
+    mechanism 必须直接提升为节点，或由且仅由一个已选节点通过 `supportingCandidateRefs` 明确吸收；Compiler
+    将该节点投影回被覆盖的 Digest 单元。condition 与 limitation 可以只保留在逐章内容中。模板化地将未覆盖
+    的核心单元统一标为 `chapter_specific_detail` 不得通过语义重策展质量门。

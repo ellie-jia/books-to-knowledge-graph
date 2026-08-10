@@ -97,7 +97,7 @@ function immutableSemanticUnitHash(unit: { readonly promotedNodeRefs: readonly s
   return hashCanonical(semanticContent);
 }
 
-function buildReceipt(
+export function buildPromotionFinalizationReceipt(
   assessmentFile: PromotionAssessmentFile,
   bookMap: ReturnType<typeof bookMapSchema.parse>,
   digests: readonly ReturnType<typeof chapterDigestCurationSchema.parse>[],
@@ -113,19 +113,33 @@ function buildReceipt(
   }
   const mappings: PromotionFinalizationReceipt["mappings"] = [];
   const identityTransitions: PromotionFinalizationReceipt["identityTransitions"] = [];
+  const selectedByCandidate = new Map(assessmentFile.assessments
+    .filter((assessment) => assessment.decision !== "keep_in_digest")
+    .map((assessment) => [assessment.candidateRef, assessment]));
+  const supportingOwner = new Map<string, PromotionAssessmentFile["assessments"][number]>();
+  for (const owner of selectedByCandidate.values()) {
+    for (const supportedRef of owner.supportingCandidateRefs) {
+      if (supportingOwner.has(supportedRef)) throw new Error(`supporting candidate 被多个节点声明：${supportedRef}`);
+      supportingOwner.set(supportedRef, owner);
+    }
+  }
   for (const assessment of assessmentFile.assessments) {
-    const selectedRef = assessment.targetNodeRef ?? assessment.proposedNodeRef;
+    const owner = supportingOwner.get(assessment.candidateRef);
+    const directSelectedRef = assessment.targetNodeRef ?? assessment.proposedNodeRef;
+    const selectedRef = directSelectedRef ?? owner?.targetNodeRef ?? owner?.proposedNodeRef ?? null;
     const inactiveRef = assessment.reasonCode === "profile_cap_deferred" && assessment.eligiblePromotion?.kind === "reuse_node"
       ? assessment.eligiblePromotion.targetNodeRef
       : null;
     const finalNodeRef = selectedRef ?? inactiveRef;
     const status = selectedRef ? "active" : inactiveRef ? "profile_inactive" : "kept_in_digest";
     mappings.push({ candidateRef: assessment.candidateRef, finalNodeRef, status });
-    if (!finalNodeRef) continue;
+    // Supporting candidates project to the selected node but never create a second identity transition.
+    if (!finalNodeRef || !directSelectedRef) continue;
     const itemKey = itemKeyFromRef(assessmentFile.bookKey, finalNodeRef);
     const item = items.get(itemKey);
     if (status === "active" && !item) throw new Error(`finalization mapping 未解析到 Book Map item：${finalNodeRef}`);
-    const memberRefs = assessment.convergenceCandidateRefs.length > 0 ? assessment.convergenceCandidateRefs : [assessment.candidateRef];
+    const convergenceRefs = assessment.convergenceCandidateRefs.length > 0 ? assessment.convergenceCandidateRefs : [assessment.candidateRef];
+    const memberRefs = [...new Set([...convergenceRefs, ...assessment.supportingCandidateRefs])];
     const immutableMembers = memberRefs.map((ref) => {
       const semanticUnitHash = digestUnitHashes.get(ref);
       if (!semanticUnitHash) throw new Error(`finalization 引用了不存在的 Digest semantic unit：${ref}`);
@@ -152,7 +166,7 @@ function buildReceipt(
   return promotionFinalizationReceiptSchema.parse({ ...content, receiptHash: hashCanonical(content) });
 }
 
-function projectDigests(
+export function projectPromotionDigests(
   bookKey: string,
   digests: readonly ReturnType<typeof chapterDigestCurationSchema.parse>[],
   mappings: readonly PromotionFinalizationReceipt["mappings"][number][],
@@ -267,8 +281,8 @@ export async function finalizePromotions(
       const bookRoot = join(root, candidateCurationRoot, "books", bookKey);
       const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(bookRoot, "book-map.yaml"), "utf8")));
       const originalDigests = await loadDigests(bookRoot);
-      const preliminaryReceipt = buildReceipt(assessmentFile, bookMap, originalDigests);
-      const projectedDigests = projectDigests(bookKey, originalDigests, preliminaryReceipt.mappings);
+      const preliminaryReceipt = buildPromotionFinalizationReceipt(assessmentFile, bookMap, originalDigests);
+      const projectedDigests = projectPromotionDigests(bookKey, originalDigests, preliminaryReceipt.mappings);
       const receiptContent = { ...withoutReceiptHash(preliminaryReceipt), digestSetHash: hashCanonical(projectedDigests) };
       const receipt = promotionFinalizationReceiptSchema.parse({ ...receiptContent, receiptHash: hashCanonical(receiptContent) });
       books.push({ bookKey, projectedDigests, receipt });

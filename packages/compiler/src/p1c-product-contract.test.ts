@@ -10,6 +10,7 @@ describe("P1-C product contract", () => {
       "curate-book-collection", "awaiting_recuration_confirmation", "recuration-required",
       "quick", "standard", "deep", "PromotionAssessment", "eligiblePromotion",
       "proposedNodeRef", "convergenceCandidateRefs", "upstreamOutputCeilings",
+      "supportingCandidateRefs", "核心语义覆盖", "不是节点数量配额",
       "open_collection", "curationTransferManifest", "完成后打开页面",
       "所有 profile 都覆盖全部可用章节", "CLI 内不嵌入模型 SDK", "Gate 7",
     ]) expect(productSpec).toContain(term);

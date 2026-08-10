@@ -5,6 +5,8 @@ export type BookMapValidationInput = {
   readonly profile: CurationProfile;
   readonly bookKeys: readonly string[];
   readonly digestCandidateRefs: readonly string[];
+  /** Top-level concepts, methods, and mechanisms that must remain visible through the Book Map. */
+  readonly coreCandidateRefs: readonly string[];
   readonly assessments: readonly PromotionAssessment[];
 };
 
@@ -12,6 +14,8 @@ export type BookMapValidationResult = {
   readonly selected: readonly PromotionAssessment[];
   readonly deferred: readonly PromotionAssessment[];
   readonly kept: readonly PromotionAssessment[];
+  /** Kept candidate ref -> selected assessment ref that semantically covers it. */
+  readonly coveredBySelectedNode: ReadonlyMap<string, string>;
 };
 
 export function validateBookMapAssessments(input: BookMapValidationInput): BookMapValidationResult {
@@ -38,6 +42,24 @@ export function validateBookMapAssessments(input: BookMapValidationInput): BookM
     if (assessment.decision === "reuse_node" && assessment.targetNodeRef === null) throw new Error("reuse assessment 缺少 targetNodeRef");
   }
   const selected = orderPromotionAssessments(parsed.filter((assessment) => assessment.decision !== "keep_in_digest" && assessment.reasonCode !== "profile_cap_deferred"), input.profile);
+  const activeSelectedRefs = new Set(selected.map((assessment) => assessment.candidateRef));
+  const coveredBySelectedNode = new Map<string, string>();
+  for (const owner of selected) {
+    for (const supportedRef of owner.supportingCandidateRefs) {
+      const supported = byCandidateRef.get(supportedRef);
+      if (!supported) throw new Error(`supportingCandidateRefs 引用了未评估的 candidate：${supportedRef}`);
+      if (supported.decision !== "keep_in_digest") throw new Error(`supportingCandidateRefs 不得吸收已选 candidate：${supportedRef}`);
+      const previousOwner = coveredBySelectedNode.get(supportedRef);
+      if (previousOwner && previousOwner !== owner.candidateRef) throw new Error(`${supportedRef} 被多个节点声明为 supporting candidate`);
+      coveredBySelectedNode.set(supportedRef, owner.candidateRef);
+    }
+  }
+  for (const coreRef of input.coreCandidateRefs) {
+    if (!byCandidateRef.has(coreRef)) throw new Error(`核心语义单元未进入 assessment inventory：${coreRef}`);
+    if (!activeSelectedRefs.has(coreRef) && !coveredBySelectedNode.has(coreRef)) {
+      throw new Error(`核心语义单元必须被选为节点或由一个已选节点明确覆盖：${coreRef}`);
+    }
+  }
   const selectedRefs = new Set(selected.map((assessment) => assessment.proposedNodeRef ?? assessment.targetNodeRef));
   const deferred = parsed.filter((assessment) => assessment.reasonCode === "profile_cap_deferred" || (assessment.decision !== "keep_in_digest" && !selectedRefs.has(assessment.proposedNodeRef ?? assessment.targetNodeRef)));
   const kept = parsed.filter((assessment) => assessment.decision === "keep_in_digest");
@@ -52,5 +74,5 @@ export function validateBookMapAssessments(input: BookMapValidationInput): BookM
   for (const bookKey of input.bookKeys) {
     if ((perBook.get(bookKey) ?? 0) === 0) throw new Error(`${bookKey} 至少需要一个通过证据门槛的精选节点`);
   }
-  return { selected, deferred, kept };
+  return { selected, deferred, kept, coveredBySelectedNode };
 }

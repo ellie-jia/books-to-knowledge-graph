@@ -6,10 +6,17 @@ mapping and value signals. `profile_cap_deferred` is a valid upper-bound outcome
 failure. `convergenceCandidateRefs` must identify the exact many-to-one group; supporting references
 do not consume a promotion slot.
 
-Compiler checks schema, source resolution, one-to-one accounting, deterministic ordering, caps,
+Book Map quality is measured by semantic coverage, never by filling a node quota. Every top-level
+Digest concept, method, and mechanism is a core candidate. A core candidate must either be selected
+as a node or occur in exactly one selected assessment's `supportingCandidateRefs`. The latter means
+that the selected node fully represents that semantic unit; Compiler projects the selected node
+back into the covered Digest unit. Conditions and limitations may remain Digest-only. Never use a
+blanket `chapter_specific_detail` rationale to hide an uncovered core candidate, and never list a
+supporting reference unless the selected node actually communicates that knowledge.
+
+Compiler checks schema, source resolution, one-to-one accounting, core semantic coverage, deterministic ordering, caps,
 duplicate identities, dangling references, pair completeness, guide resolution, safety scans and
 portable quote budgets. The Agent attests only semantic judgments: standalone value,
 actionable/explanatory value, reusability, and cross-chapter/cross-book support. Do not emit raw
 text, confidence scores, probabilities, hidden reasoning, domain-specific reserved keys, or model
 provider internals in portable output.
-

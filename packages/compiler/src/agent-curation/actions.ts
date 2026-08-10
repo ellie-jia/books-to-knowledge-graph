@@ -231,6 +231,14 @@ function digestUnitRefs(bookKey: string, digest: ReturnType<typeof chapterDigest
   ];
 }
 
+function digestCoreUnitRefs(bookKey: string, digest: ReturnType<typeof chapterDigestCurationSchema.parse>): string[] {
+  return [
+    ...digest.concepts.map((unit) => `${bookKey}/${digest.chapterKey}/${unit.key}`),
+    ...digest.methods.map((unit) => `${bookKey}/${digest.chapterKey}/${unit.key}`),
+    ...digest.mechanisms.map((unit) => `${bookKey}/${digest.chapterKey}/${unit.key}`),
+  ];
+}
+
 async function validateStageSemantics(
   workspaceRoot: string,
   run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
@@ -255,8 +263,13 @@ async function validateStageSemantics(
       const digestDir = join(root, run.curationRoot, "books", bookKey, "chapter-digests");
       const digestNames = (await readdir(digestDir)).filter((name) => name.endsWith(".yaml")).sort();
       const refs: string[] = [];
-      for (const name of digestNames) refs.push(...digestUnitRefs(bookKey, chapterDigestCurationSchema.parse(parseYaml(await readFile(join(digestDir, name), "utf8")))));
-      const result = validateBookMapAssessments({ profile, bookKeys: [bookKey], digestCandidateRefs: refs, assessments: file.assessments });
+      const coreRefs: string[] = [];
+      for (const name of digestNames) {
+        const digest = chapterDigestCurationSchema.parse(parseYaml(await readFile(join(digestDir, name), "utf8")));
+        refs.push(...digestUnitRefs(bookKey, digest));
+        coreRefs.push(...digestCoreUnitRefs(bookKey, digest));
+      }
+      const result = validateBookMapAssessments({ profile, bookKeys: [bookKey], digestCandidateRefs: refs, coreCandidateRefs: coreRefs, assessments: file.assessments });
       const itemRefs = new Set((maps.get(bookKey)?.items ?? []).map((item) => `${bookKey}/${item.key}`));
       for (const assessment of result.selected) {
         const finalRef = assessment.targetNodeRef ?? assessment.proposedNodeRef;

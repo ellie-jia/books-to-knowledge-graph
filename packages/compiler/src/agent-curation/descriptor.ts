@@ -31,7 +31,7 @@ export function buildCurationDescriptor(options: DescriptorOptions): CurationDes
     contracts: {
       curationProfile: skill.profileContractVersion,
       chapterDigest: "1.0.0",
-      bookMap: "1.0.0",
+      bookMap: "1.1.0",
       connections: "1.0.0",
       presentations: "1.0.0",
       viewGuide: "1.0.0",

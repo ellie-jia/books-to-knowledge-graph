@@ -10,6 +10,7 @@ describe("curate-book-collection content contract", () => {
   const normalizedSkillText = skillText.replace(/\s+/g, " ");
   const profilesText = readFileSync(`${skillRoot}/references/profiles.md`, "utf8");
   const stagesText = readFileSync(`${skillRoot}/references/stages.md`, "utf8");
+  const qualityText = readFileSync(`${skillRoot}/references/quality-rubric.md`, "utf8");
 
   it("stays concise and describes the structured workflow boundary", () => {
     expect(skillText.split(/\r?\n/).length).toBeLessThan(500);
@@ -60,5 +61,13 @@ describe("curate-book-collection content contract", () => {
       previous = position;
     }
     expect(loadSkillContract(skillRoot).name).toBe("curate-book-collection");
+    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.1.0");
+    expect(loadSkillContract(skillRoot).promptVersions.bookMap).toBe("1.1.0");
+  });
+
+  it("requires semantic coverage instead of a node quota", () => {
+    for (const term of ["concept", "method", "mechanism", "supportingCandidateRefs", "semantic coverage", "never by filling a node quota"]) {
+      expect(qualityText).toContain(term);
+    }
   });
 });
