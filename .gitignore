@@ -27,6 +27,7 @@ __pycache__/
 venv/
 *.tsbuildinfo
 *.egg-info/
+/.pnpm-store/
 
 # Playwright：浏览器二进制由 Playwright 自己的用户缓存管理，不进仓库；报告和 trace 是每次
 # 运行的产物。
@@ -38,3 +39,4 @@ venv/
 
 .claude
 .cursor
+
