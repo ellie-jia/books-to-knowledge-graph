@@ -5640,3 +5640,65 @@ Licensed under the MIT License
 111. P1-C2B 不新增 Web 内问答页面、会话状态或持久化问答记录；交互式 Collection 问答仍属于 P2。
 112. `references/index.json` v2 同时保存限长 portable quote、Web source path 和无本机路径的 resolver args。
      完整原文只存在 `local-sources/`，resolver 在 publication shared lock 下验证 collection UUID、逐书指纹和章节 shard hash 后读取。
+
+### P1-C2C Gate 8c：Collection Skill 行为评测与完整性
+
+113. Gate 8c 验证 template 6 Collection Skill 在正式单书、多书、开放问题、穷举、原文定位和证据不足场景中的行为。
+     每个 producer 和 reviewer 都必须在独立的 fresh Agent task/conversation 中执行，并由宿主以
+     `filesystem allowlist` 限制可读写路径；宿主无法提供该能力时，Gate 8c 必须返回
+     `isolation_unavailable`，不得用提示词约束或复用上下文降级为通过。
+114. 评测 case 只保存 prompt、选定书籍和可机械验证的 evidence selector，不保存 expected prose。
+     producer contract 和 instructions 不得向执行 Agent 泄漏 `expectedOutcome`、intent、证据选择器、允许来源或 rubric。
+     稳定性表示重复独立运行保持 outcome、book coverage 和 cited source-key set，不要求逐字相同回答。
+     Case 的固定契约为：
+
+     ```ts
+     type SkillEvaluationCase = {
+       schemaVersion: 1;
+       caseId: string;
+       target:
+         | { kind: "published_collection"; routeKey: string }
+         | { kind: "single_book_projection"; sourceRouteKey: string; bookKey: string };
+       prompt: string;
+       selectedBookKeys: string[];
+       expectedOutcome: "answered" | "insufficient_evidence";
+       intent: "authored" | "definition" | "method" | "comparison" | "exhaustive" | "open_corpus" | "source_lookup" | "unsupported";
+       evidenceExpectation:
+         | { kind: "module"; moduleKey: string }
+         | { kind: "catalog_entries"; entryKeys: string[] }
+         | { kind: "all_entries_of_kind"; bookKey: string; entryKind: "concept" | "method" | "mechanism" | "condition" | "limitation" }
+         | { kind: "selected_books"; minimumSourcesPerBook: number }
+         | { kind: "none" };
+       requiredAnswerSections: string[];
+       maxDeclaredFilesRead: number;
+       repeatCount: 1 | 2;
+     };
+     ```
+
+     `expectedOutcome`, `intent`, `evidenceExpectation`, `requiredAnswerSections`, `maxDeclaredFilesRead` 和 `repeatCount`
+     是 sealed/private case 字段，只供 validator 和 reviewer 准备阶段使用。Producer request 只映射 `caseId`、`prompt`、
+     `selectedBookKeys` 及执行所需的 attempt、Skill hash、contract hash 和路径；其余 sealed 字段不得出现在 request、
+     submission contract 或 instructions 中。`target` 只在 prepare 阶段解析为绑定 Skill，不向 Agent 透露额外 selector。
+115. Producer 只能读取本次 attempt 的 request、固定 submission contract 和绑定 Skill，只能写固定 submission；
+     reviewer 只能读取自己的 request、固定 review contract 和 review input，只能写固定 review。请求中的
+     `requiredIsolation.readPaths` 与 `writePaths` 必须分别精确列出允许路径，宿主须在接受结果前写入私有、哈希绑定的 isolation receipt。
+     缺少 receipt、request hash 不匹配或 allowlist 不匹配均为 `isolation_unavailable`，不得接受结果。
+     Producer 的 `requestPath`、`submissionContractPath`、`skillRoot`、`submissionPath` 以及 reviewer 的
+     `requestPath`、`reviewContractPath`、`reviewInputPath`、`reviewPath` 都必须是 executionRoot 内的绝对规范化路径；
+     producer 与 reviewer 的 `executionRoot` 自身也必须是 absolute、canonical 且 no symlink；所有 containment 判断都基于
+     canonical executionRoot。canonicalization 后拒绝 symlink、executionRoot 外路径和 allowlist 之外的 unexpected paths。
+     固定 allowlist 为 producer read `[requestPath, submissionContractPath, skillRoot]`、write `[submissionPath]`，
+     reviewer read `[requestPath, reviewContractPath, reviewInputPath]`、write `[reviewPath]`；receipt 的 `phase` 必须与
+     执行阶段一一对应（producer/reviewer），不能跨阶段复用。
+     Acceptance 必须计算 `hash(canonical producer contract bytes) == submissionContractHash`，计算
+     `hash(canonical reviewer contract bytes) == reviewContractHash`；任一 contract hash mismatch 都拒绝结果。
+116. 评测运行产物、回答正文、producer/reviewer trace、receipt 和私有输入只存放在 `.work/skill-evaluations/**`，不进入 Git、发布产物或生产知识真源。
+     Git 只保存 suite、Schema、确定性 validator 和去除具体回答的 acceptance 汇总。
+117. `declaredFilesRead` 是 Agent 声明的证据依赖闭包，不是实际访问日志。Compiler 只机械验证声明路径存在于绑定 Skill manifest、
+     路径安全、完整性和意图预算；Gate 8c 不声称证明 Agent 未读取未声明文件，真实访问审计若存在也属于宿主能力边界。
+118. 确定性 validator 负责 hash/run binding、manifest 与 allowlist、选书及排除书籍的 source closure、catalog/章节完整性、回答 section、
+     source key、引文边界、声明依赖预算和重复稳定性。独立 reviewer 负责 grounded、completeForQuestion、source/synthesis 分离、
+     limitations 可见性和无 unsupported extension 等代码无法可靠判断的语义维度；reviewer 不接收 expected answer 或 producer trace。
+119. Gate 8c 只有在所有 producer/reviewer isolation receipt 匹配、确定性检查通过、所有 reviewer 布尔项为 true，且重复 case 的
+     outcome、book coverage 和 cited source-key set 稳定时通过。任一隔离不可用、机械校验失败、语义 reviewer 失败或私有产物进入 Git，
+     Gate 8c 均失败。
