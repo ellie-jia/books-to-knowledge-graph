@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { countGraphemes } from "./graphemes.js";
-import { bookMapSchema } from "./book-map.js";
+import {
+  bookMapSchema,
+  THEME_SUMMARY_MAX_GRAPHEMES,
+  THEME_SUMMARY_MIN_GRAPHEMES,
+} from "./book-map.js";
 
 const bookMap = {
   book: "fixture-alpha",
@@ -35,6 +39,10 @@ const bookMap = {
   relations: [],
   retiredKeys: { items: [], relations: [], sources: [] },
 };
+
+function summaryAtBoundary(graphemeCount: number): string {
+  return `甲。${"乙".repeat(graphemeCount - 3)}。`;
+}
 
 describe("bookMapSchema", () => {
   it("accepts a minimal book map", () => {
@@ -163,14 +171,18 @@ describe("bookMapSchema", () => {
   it("rejects a theme referencing an unknown item key", () => {
     const bad = {
       ...bookMap,
-      themes: [{ ...bookMap.themes[0]!, itemRefs: ["not-an-item"] }],
+      themes: [{ ...bookMap.themes[0]!, itemRefs: ["suspend-core-dispute", "not-an-item"] }],
     };
     const result = bookMapSchema.safeParse(bad);
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.issues.some((issue) => issue.message.includes("不存在的 item key"))).toBe(
-        true,
-      );
+      expect(
+        result.error.issues.some(
+          (issue) =>
+            issue.path.join(".") === "themes.0.itemRefs.1" &&
+            issue.message.includes("不存在的 item key"),
+        ),
+      ).toBe(true);
     }
   });
 
@@ -220,6 +232,215 @@ describe("bookMapSchema", () => {
           title: "重复分组",
           sourceRefs: ["deadlock-peripheral-issues"],
           itemRefs: ["suspend-core-dispute"],
+        },
+      ],
+    };
+    const result = bookMapSchema.safeParse(bad);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(
+        result.error.issues.some((issue) => issue.message.includes("恰好属于一个分组")),
+      ).toBe(true);
+    }
+  });
+
+  it("accepts a two-sentence theme summary", () => {
+    const summary = "这个主题先把搁置核心争议的动作放进同一组证据里，说明它为什么适合作为僵局中的第一步。随后再用同一批来源强调先处理外围问题能恢复谈判节奏，帮助后续回到真正的主议题。";
+    expect(countGraphemes(summary)).toBeGreaterThanOrEqual(THEME_SUMMARY_MIN_GRAPHEMES);
+    const ok = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary }],
+    };
+    expect(bookMapSchema.safeParse(ok).success).toBe(true);
+  });
+
+  it("accepts a three-sentence theme summary", () => {
+    const summary = "这个主题把僵局处理拆成一个稳定的动作组合。第一步先把无法推进的核心争议暂时搁置。第二步用外围问题重建合作节奏，再回到核心议题。";
+    expect(countGraphemes(summary)).toBeGreaterThanOrEqual(THEME_SUMMARY_MIN_GRAPHEMES);
+    const ok = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary }],
+    };
+    expect(bookMapSchema.safeParse(ok).success).toBe(true);
+  });
+
+  it("accepts a theme summary at the 40-grapheme boundary", () => {
+    const summary = summaryAtBoundary(THEME_SUMMARY_MIN_GRAPHEMES);
+    expect(countGraphemes(summary)).toBe(THEME_SUMMARY_MIN_GRAPHEMES);
+    const ok = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary }],
+    };
+    expect(bookMapSchema.safeParse(ok).success).toBe(true);
+  });
+
+  it("accepts a theme summary at the 320-grapheme boundary", () => {
+    const summary = summaryAtBoundary(THEME_SUMMARY_MAX_GRAPHEMES);
+    expect(countGraphemes(summary)).toBe(THEME_SUMMARY_MAX_GRAPHEMES);
+    const ok = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary }],
+    };
+    expect(bookMapSchema.safeParse(ok).success).toBe(true);
+  });
+
+  it("rejects an empty theme summary", () => {
+    const bad = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary: "" }],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a 39-grapheme theme summary", () => {
+    const summary = summaryAtBoundary(THEME_SUMMARY_MIN_GRAPHEMES - 1);
+    expect(countGraphemes(summary)).toBe(THEME_SUMMARY_MIN_GRAPHEMES - 1);
+    const bad = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary }],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a 321-grapheme theme summary", () => {
+    const summary = summaryAtBoundary(THEME_SUMMARY_MAX_GRAPHEMES + 1);
+    expect(countGraphemes(summary)).toBe(THEME_SUMMARY_MAX_GRAPHEMES + 1);
+    const bad = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary }],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a one-sentence theme summary", () => {
+    const bad = {
+      ...bookMap,
+      themes: [
+        {
+          ...bookMap.themes[0]!,
+          summary: "这个主题只用一句话概括全部动作，因此不满足迁移窗口里的主题摘要句子数要求。",
+        },
+      ],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a four-sentence theme summary", () => {
+    const bad = {
+      ...bookMap,
+      themes: [
+        {
+          ...bookMap.themes[0]!,
+          summary: "第一句说明主题。第二句说明证据。第三句说明动作。第四句已经超出当前允许的句子数。",
+        },
+      ],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects unknown extra fields on a theme", () => {
+    const bad = {
+      ...bookMap,
+      themes: [{ ...bookMap.themes[0]!, summary: "这个主题由同一组来源支撑。它把僵局中的动作收拢成一个可以复用的套路。", unexpected: true }],
+    };
+    expect(bookMapSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects a theme referencing an undeclared source label at the exact sourceRef index", () => {
+    const bad = {
+      ...bookMap,
+      themes: [
+        {
+          ...bookMap.themes[0]!,
+          sourceRefs: ["deadlock-peripheral-issues", "not-declared"],
+        },
+      ],
+    };
+    const result = bookMapSchema.safeParse(bad);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(
+        result.error.issues.some(
+          (issue) =>
+            issue.path.join(".") === "themes.0.sourceRefs.1" &&
+            issue.message.includes("未声明的 source label"),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects a theme source absent from the union of member item sources", () => {
+    const bad = {
+      ...bookMap,
+      sources: {
+        ...bookMap.sources,
+        "deadlock-core-resolution": {
+          chapterHint: "Fixture Alpha 第二章",
+          rangeHint: "p004-p005",
+          quoteHint: "直接回到核心争议。",
+        },
+      },
+      themes: [
+        {
+          ...bookMap.themes[0]!,
+          sourceRefs: ["deadlock-peripheral-issues", "deadlock-core-resolution"],
+        },
+      ],
+    };
+    const result = bookMapSchema.safeParse(bad);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(
+        result.error.issues.some(
+          (issue) =>
+            issue.path.join(".") === "themes.0.sourceRefs.1" &&
+            issue.message.includes("theme sourceRefs 必须来自成员 item 的 sourceRefs 并集"),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("accepts a representative subset of member-item sources on a theme", () => {
+    const ok = {
+      ...bookMap,
+      sources: {
+        ...bookMap.sources,
+        "deadlock-shared-problem": {
+          chapterHint: "Fixture Alpha 第二章",
+          rangeHint: "p006-p006",
+          quoteHint: "恢复讨论前先确认双方讨论的是同一个问题。",
+        },
+      },
+      themes: [
+        {
+          ...bookMap.themes[0]!,
+          sourceRefs: ["deadlock-peripheral-issues"],
+          itemRefs: ["suspend-core-dispute", "confirm-shared-issue"],
+        },
+      ],
+      items: [
+        ...bookMap.items,
+        {
+          key: "confirm-shared-issue",
+          type: "condition" as const,
+          title: "恢复前确认共享问题",
+          summary: "外围问题推进后重新回到核心议题前，先确认双方讨论的是同一个问题。",
+          sourceRefs: ["deadlock-peripheral-issues", "deadlock-shared-problem"],
+          provenance: "author_implied" as const,
+          titleSource: "curated_label" as const,
+        },
+      ],
+    };
+    expect(bookMapSchema.safeParse(ok).success).toBe(true);
+  });
+
+  it("preserves the existing rejection for duplicate theme item refs", () => {
+    const bad = {
+      ...bookMap,
+      themes: [
+        {
+          ...bookMap.themes[0]!,
+          itemRefs: ["suspend-core-dispute", "suspend-core-dispute"],
         },
       ],
     };

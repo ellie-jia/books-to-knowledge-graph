@@ -312,6 +312,23 @@ describe("computeCurationFingerprint", () => {
     expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
   });
 
+  it("changes when only a theme summary changes", () => {
+    const base = makeSnapshot();
+    const bookWithThemeSummary = makeBook({
+      bookMap: {
+        ...base.books[0]!.bookMap,
+        themes: [
+          {
+            ...base.books[0]!.bookMap.themes[0]!,
+            summary: "这个主题把僵局里的关键动作收拢成同一组证据。它强调先恢复推进节奏，再回到核心争议。",
+          },
+        ],
+      },
+    });
+    const changed = makeSnapshot({ books: [bookWithThemeSummary] });
+    expect(computeCurationFingerprint(changed)).not.toBe(computeCurationFingerprint(base));
+  });
+
   it("changes when the anchor lock changes", () => {
     const base = makeSnapshot();
     const bookWithChangedLock = makeBook({

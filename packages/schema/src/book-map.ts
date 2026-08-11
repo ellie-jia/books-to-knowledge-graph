@@ -15,6 +15,8 @@ const QUOTE_HINT_MAX = DEFAULT_PORTABLE_EXCERPT_POLICY.quoteHintMaxGraphemes;
 const SUMMARY_MAX_GRAPHEMES = 280;
 const SUMMARY_MIN_SENTENCES = 1;
 const SUMMARY_MAX_SENTENCES = 2;
+export const THEME_SUMMARY_MIN_GRAPHEMES = 40;
+export const THEME_SUMMARY_MAX_GRAPHEMES = 320;
 
 /** Book Map item 节点级 provenance：`ai_synthesis` 只属于后续阶段的 Collection 综合节点。 */
 export const bookMapNodeProvenanceSchema = z.enum(["author_explicit", "author_implied"]);
@@ -32,6 +34,23 @@ const summarySchema = z
       return sentences >= SUMMARY_MIN_SENTENCES && sentences <= SUMMARY_MAX_SENTENCES;
     },
     { message: `summary 必须是 ${SUMMARY_MIN_SENTENCES}-${SUMMARY_MAX_SENTENCES} 句话` },
+  );
+
+export const themeSummarySchema = z
+  .string()
+  .min(1)
+  .refine((value) => countGraphemes(value) >= THEME_SUMMARY_MIN_GRAPHEMES, {
+    message: `summary 至少 ${THEME_SUMMARY_MIN_GRAPHEMES} 个 grapheme`,
+  })
+  .refine((value) => countGraphemes(value) <= THEME_SUMMARY_MAX_GRAPHEMES, {
+    message: `summary 不超过 ${THEME_SUMMARY_MAX_GRAPHEMES} 个 grapheme`,
+  })
+  .refine(
+    (value) => {
+      const count = countSentences(value);
+      return count >= 2 && count <= 3;
+    },
+    { message: "summary 必须是 2-3 句话" },
   );
 
 export const sourceDeclarationSchema = z
@@ -82,6 +101,7 @@ export const bookMapThemeSchema = z
   .object({
     key: semanticKeySchema,
     title: z.string().min(1),
+    summary: themeSummarySchema.optional(),
     sourceRefs: z.array(semanticKeySchema).min(1),
     itemRefs: z.array(semanticKeySchema).min(1),
   })
@@ -109,53 +129,81 @@ export const bookMapSchema = z
   .superRefine((map, ctx) => {
     const sourceLabels = new Set(Object.keys(map.sources));
     const itemKeys = new Set<string>();
+    const itemsByKey = new Map<string, (typeof map.items)[number]>();
     const relationKeys = new Set<string>();
     const themeKeys = new Set<string>();
 
-    const requireUnique = (key: string, seen: Set<string>, label: string, path: string) => {
+    const requireUnique = (
+      key: string,
+      seen: Set<string>,
+      label: string,
+      path: readonly (string | number)[],
+    ) => {
       if (seen.has(key)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: `${label} key 重复：${key}`,
-          path: [path],
+          path: [...path],
         });
       }
       seen.add(key);
     };
 
-    const requireSourceRefs = (refs: readonly string[], path: string) => {
-      for (const ref of refs) {
+    const requireSourceRefs = (
+      refs: readonly string[],
+      path: readonly (string | number)[],
+      issuePathForRefIndex?: (refIndex: number) => readonly (string | number)[],
+    ) => {
+      for (const [refIndex, ref] of refs.entries()) {
         if (!sourceLabels.has(ref)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: `引用了未声明的 source label：${ref}`,
-            path: [path],
+            path: [...(issuePathForRefIndex?.(refIndex) ?? path)],
           });
         }
       }
     };
 
-    for (const item of map.items) {
-      requireUnique(item.key, itemKeys, "item", "items");
-      requireSourceRefs(item.sourceRefs, "items");
+    for (const [index, item] of map.items.entries()) {
+      requireUnique(item.key, itemKeys, "item", ["items", index, "key"]);
+      if (!itemsByKey.has(item.key)) itemsByKey.set(item.key, item);
+      requireSourceRefs(item.sourceRefs, ["items", index, "sourceRefs"]);
     }
 
     // 分组（themes）是本书稳定的逻辑分区：每个活跃 item 必须恰好属于一个分组，
     // 否则后续的单书地图既可能漏掉节点，也可能把同一节点重复呈现在两个分组下。
     const groupMembershipCount = new Map<string, number>();
-    for (const theme of map.themes) {
-      requireUnique(theme.key, themeKeys, "theme", "themes");
-      requireSourceRefs(theme.sourceRefs, "themes");
-      for (const itemRef of theme.itemRefs) {
+    for (const [index, theme] of map.themes.entries()) {
+      requireUnique(theme.key, themeKeys, "theme", ["themes", index, "key"]);
+      requireSourceRefs(
+        theme.sourceRefs,
+        ["themes", index, "sourceRefs"],
+        (refIndex) => ["themes", index, "sourceRefs", refIndex],
+      );
+      const themeItemSourceRefs = new Set<string>();
+      for (const [itemRefIndex, itemRef] of theme.itemRefs.entries()) {
         if (!itemKeys.has(itemRef)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: `分组引用了不存在的 item key：${itemRef}`,
-            path: ["themes"],
+            path: ["themes", index, "itemRefs", itemRefIndex],
           });
           continue;
         }
         groupMembershipCount.set(itemRef, (groupMembershipCount.get(itemRef) ?? 0) + 1);
+        const item = itemsByKey.get(itemRef);
+        if (!item) continue;
+        for (const ref of item.sourceRefs) themeItemSourceRefs.add(ref);
+      }
+      for (const [refIndex, sourceRef] of theme.sourceRefs.entries()) {
+        if (!themeItemSourceRefs.has(sourceRef)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `theme sourceRefs 必须来自成员 item 的 sourceRefs 并集：${sourceRef}`,
+            path: ["themes", index, "sourceRefs", refIndex],
+          });
+        }
       }
     }
     for (const item of map.items) {
@@ -169,18 +217,18 @@ export const bookMapSchema = z
       }
     }
 
-    for (const relation of map.relations) {
-      requireUnique(relation.key, relationKeys, "relation", "relations");
+    for (const [index, relation] of map.relations.entries()) {
+      requireUnique(relation.key, relationKeys, "relation", ["relations", index, "key"]);
       for (const endpoint of [relation.from, relation.to]) {
         if (!itemKeys.has(endpoint)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: `关系端点不是本书的 item key：${endpoint}`,
-            path: ["relations"],
+            path: ["relations", index],
           });
         }
       }
-      requireSourceRefs(relation.evidenceSourceRefs, "relations");
+      requireSourceRefs(relation.evidenceSourceRefs, ["relations", index, "evidenceSourceRefs"]);
     }
 
     const conflicts: Array<[readonly string[], Set<string>, string]> = [
