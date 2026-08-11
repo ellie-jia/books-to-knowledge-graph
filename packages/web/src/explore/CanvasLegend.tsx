@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { BookBadge } from "../components/BookBadge.js";
 
 export type CanvasLegendBook = {
   readonly bookKey: string;
@@ -33,9 +34,13 @@ export function CanvasLegend({ books }: { books: readonly CanvasLegendBook[] }) 
           <h3>{t("common:canvas.legendBooksHeading")}</h3>
           <ul className="canvas-legend-books">
             {books.map((book) => (
-              <li key={book.bookKey} className={`canvas-legend-book canvas-legend-book--${book.colorToken}`}>
-                <span className="canvas-legend-book-sample" aria-hidden="true" data-testid={`canvas-legend-book-${book.bookKey}`} />
-                <span>{t("knowledge:nodeCard.bookIndexLabel", { index: book.displayIndex })} · {book.title}</span>
+              <li
+                key={book.bookKey}
+                className={`canvas-legend-book canvas-legend-book--${book.colorToken}`}
+                data-testid={`canvas-legend-book-${book.bookKey}`}
+              >
+                <BookBadge displayIndex={book.displayIndex} colorToken={book.colorToken} title={book.title} />
+                <span className="canvas-legend-book-title">{book.title}</span>
               </li>
             ))}
           </ul>

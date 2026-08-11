@@ -1745,104 +1745,67 @@ main {
   outline: none;
 }
 
-/* F-08: the book/relation legend floats inside the canvas frame instead of trailing far below it,
-   so the color-to-meaning lookup never requires leaving the graph. Defaults open; a native
-   <details> disclosure (see the summary rules below) lets it collapse out of the way. */
-.canvas-legend-float {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  z-index: 10;
-  max-width: 11rem;
-  max-height: calc(100% - 2 * var(--space-2));
-  overflow-y: auto;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  box-shadow: 0 4px 16px rgb(58 84 64 / 12%);
+/* 图例排在图注位置，不再浮在画布上：低频信息不该占高价值的画布空间，
+   而且浮层在全景视图下正好盖住右侧两列节点。 */
+.canvas-legend-caption {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
 }
 
-.canvas-legend-float .canvas-legend-grid {
-  grid-template-columns: 1fr;
-  gap: var(--space-2);
+.canvas-legend-caption .canvas-legend {
+  margin: 0;
+  font-size: var(--font-size-micro);
 }
 
-.canvas-legend-float h2 {
-  margin: 0 0 var(--space-1);
-  font-size: 0.7rem;
-}
-
-.canvas-legend-float .canvas-legend-column h3 {
-  margin-bottom: var(--space-1);
-  font-size: 0.6rem;
-}
-
-.canvas-legend-float .canvas-legend-books,
-.canvas-legend-float .canvas-legend-relations {
-  gap: var(--space-1);
-}
-
-.canvas-legend-float .canvas-legend-book,
-.canvas-legend-float .canvas-legend-relation {
-  gap: var(--space-1);
-  font-size: 0.65rem;
-}
-
-.canvas-legend-float .canvas-legend-book-sample {
-  width: 16px;
-  height: 9px;
-}
-
-.canvas-legend-float .canvas-legend-line-sample {
-  width: 22px;
-  height: 7px;
-}
-
-.canvas-legend-float .canvas-legend-label-sample {
-  min-width: 40px;
-  height: 13px;
-  padding: 0 5px;
-  font-size: 0.58rem;
-}
-
-.canvas-legend-float .canvas-legend-disclaimer {
-  margin-top: var(--space-1);
-  font-size: 0.58rem;
-}
-
-/* Defaults open; collapses to just the "图例" label + chevron so it can get out of the way without
-   losing the color/line lookup entirely — click the row again to bring it back. */
-.canvas-legend-float summary {
+.canvas-legend-caption .canvas-legend > summary {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
   cursor: pointer;
   list-style: none;
 }
 
-.canvas-legend-float summary::-webkit-details-marker {
+.canvas-legend-caption .canvas-legend > summary::-webkit-details-marker {
   display: none;
 }
 
-.canvas-legend-float summary::before {
-  content: "▸";
-  flex: none;
-  font-size: 0.6rem;
+.canvas-legend-caption .canvas-legend > summary::before {
+  content: "›";
   color: var(--text-muted);
-  transition: transform 0.15s ease;
+  font-size: var(--font-size-subtitle);
+  line-height: 1;
+  transform: rotate(0deg);
+  transition: transform 150ms ease;
 }
 
-.canvas-legend-float .canvas-legend[open] summary::before {
+.canvas-legend-caption .canvas-legend[open] > summary::before {
   transform: rotate(90deg);
 }
 
-.canvas-legend-float summary h2 {
-  margin: 0;
+.canvas-legend-caption .canvas-legend > summary:hover,
+.canvas-legend-caption .canvas-legend > summary:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
 }
 
-.canvas-legend-float summary:hover {
-  background: var(--surface-soft);
+.canvas-legend-caption .canvas-legend > summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.canvas-legend-caption .canvas-legend > summary h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--font-size-subtitle);
+}
+
+.canvas-legend-caption .canvas-legend-disclaimer {
+  margin: var(--space-3) 0 0;
 }
 
 /* React Flow keeps edges and nodes in separate sibling layers. Their child z-index values cannot

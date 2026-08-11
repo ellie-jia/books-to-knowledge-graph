@@ -772,10 +772,9 @@ function KnowledgeCanvasInner({
           reducedMotion={reducedMotion}
           onReset={resetCanvas}
         />
-        {/* F-08: floats inside the canvas frame instead of trailing far below it. */}
-        <div className="canvas-legend-float">
-          <CanvasLegend books={canvasBooks} />
-        </div>
+      </div>
+      <div className="canvas-legend-caption">
+        <CanvasLegend books={canvasBooks} />
       </div>
       <AccessibleRelationList entries={relationEntries} supportEntries={supportEntries} />
       {selectedRelation ? (

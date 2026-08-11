@@ -362,6 +362,16 @@ describe("KnowledgeCanvas — React Flow is fully controlled", () => {
     );
     expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({ padding: "48px" }));
   });
+
+  it("renders the legend caption after, not inside, the canvas frame", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    const flow = document.querySelector<HTMLElement>(".knowledge-canvas-flow");
+    const caption = document.querySelector<HTMLElement>(".canvas-legend-caption");
+    expect(flow).not.toBeNull();
+    expect(caption).not.toBeNull();
+    expect(flow).not.toContainElement(caption);
+    expect(flow?.nextElementSibling).toBe(caption);
+  });
 });
 
 describe("KnowledgeCanvas — support links", () => {

@@ -77,9 +77,12 @@ for (const viewport of VIEWPORTS) {
       await assertAtLeastTouchTarget(page, ".language-switcher select");
       await assertAtLeastTouchTarget(page, ".collection-workspace-nav > a");
       await assertAtLeastTouchTarget(page, ".view-picker-overview");
-      await assertAtLeastTouchTarget(page, ".view-picker-category select");
+      await assertAtLeastTouchTarget(page, ".view-picker-category summary");
       await assertAtLeastTouchTarget(page, ".canvas-focus-trigger");
       await assertAtLeastTouchTarget(page, canvasNodeSelector);
+      if (isDesktopViewport) {
+        await assertAtLeastTouchTarget(page, ".canvas-legend summary");
+      }
 
       await page.locator(canvasNodeSelector).first().click();
       await expect(page.getByRole("dialog")).toBeVisible();
