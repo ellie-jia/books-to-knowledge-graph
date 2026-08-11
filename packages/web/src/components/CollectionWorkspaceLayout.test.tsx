@@ -222,8 +222,11 @@ describe("CollectionWorkspaceLayout", () => {
 
     await screen.findByTestId("child-connections");
     const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
-    expect(within(breadcrumb).getByText("谈判策略")).toHaveAttribute("aria-current", "page");
-    expect(within(breadcrumb).queryByRole("link")).toBeNull();
+    expect(within(breadcrumb).getByRole("link", { name: "谈判策略" })).toHaveAttribute(
+      "href",
+      `/collections/${MULTI_BOOK_ROUTE}`,
+    );
+    expect(within(breadcrumb).getByText("书间关联")).toHaveAttribute("aria-current", "page");
   });
 
   it("turns the Collection name into a link back to Overview and appends the open book once inside its Book Map", async () => {
@@ -257,7 +260,7 @@ describe("CollectionWorkspaceLayout", () => {
     // current here is what tells the user which of the five sections they're still inside.
     const overviewLink = screen.getByRole("link", { name: "概览" });
     expect(overviewLink).toHaveAttribute("href", `/collections/${MULTI_BOOK_ROUTE}`);
-    expect(overviewLink).toHaveAttribute("aria-current", "page");
+    expect(overviewLink).toHaveAttribute("aria-current", "location");
   });
 
   it("does not render a dead explore link when a multi-book entry has zero presentations", async () => {

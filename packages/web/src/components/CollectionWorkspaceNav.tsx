@@ -37,12 +37,16 @@ export function CollectionWorkspaceNav({
   const homePath = workspaceHomePath({ routeKey, singleBookKey, isMultiBook });
   // 多书 Collection 的 Book Map（`/books/:bookKey`）不是 5 个 tab 之一，只能从概览的书籍卡
   // 进入——但它仍然是概览下的一个具体书籍详情页，不是独立的第六个目的地。CollectionBreadcrumb
-  // 已经把它的第一段链接回概览，这里让"概览"本身也保持 current，两处传达同一个层级关系，
-  // 不再让用户进入任意一本书之后看到五个 tab 全部熄灭。单书 Collection 的主页就是这唯一一本
+  // 已经把它的第一段链接回概览，这里让"概览"保持所属区域的视觉高亮，但用 location 而不是
+  // page 表达层级，避免辅助技术把概览误报为当前页面。单书 Collection 的主页就是这唯一一本
   // 书自己的地图，本来就精确匹配 homePath，不需要额外的前缀匹配。
-  const overviewIsCurrent = isMultiBook
-    ? location.pathname === homePath || location.pathname.startsWith(`${base}/books/`)
-    : location.pathname === homePath;
+  const bookMapBelongsToOverview = isMultiBook && location.pathname.startsWith(`${base}/books/`);
+  const overviewIsCurrent = location.pathname === homePath || bookMapBelongsToOverview;
+  const overviewAriaCurrent = location.pathname === homePath
+    ? "page"
+    : bookMapBelongsToOverview
+      ? "location"
+      : undefined;
   const explorationIsCurrent = location.pathname.startsWith(`${base}/explore/`)
     || location.pathname === `${base}/graph`;
 
@@ -54,7 +58,7 @@ export function CollectionWorkspaceNav({
     >
       <Link
         to={homePath}
-        aria-current={overviewIsCurrent ? "page" : undefined}
+        aria-current={overviewAriaCurrent}
         className={overviewIsCurrent ? "active" : undefined}
       >
         {t(isMultiBook ? "navigation:page.overview" : "navigation:page.book")}

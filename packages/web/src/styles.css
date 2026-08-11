@@ -255,7 +255,7 @@ main {
   min-height: var(--touch-target-min);
 }
 
-.collection-workspace-nav a[aria-current="page"] {
+.collection-workspace-nav a[aria-current] {
   color: var(--text);
   font-weight: 700;
   text-decoration-color: var(--green-strong);

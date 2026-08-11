@@ -24,9 +24,9 @@ const SINGLE_BOOK: CollectionBreadcrumbProps = {
   bookTitle: null,
 };
 
-function renderBreadcrumb(props: CollectionBreadcrumbProps) {
+function renderBreadcrumb(props: CollectionBreadcrumbProps, initialPath = `/collections/${props.routeKey}`) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialPath]}>
       <CollectionBreadcrumb {...props} />
     </MemoryRouter>,
   );
@@ -37,7 +37,7 @@ beforeAll(async () => {
 });
 
 describe("CollectionBreadcrumb", () => {
-  it("shows the Collection name as the current, non-link page on every ordinary workspace page", () => {
+  it("shows the Collection name as the current, non-link page on the workspace home", () => {
     renderBreadcrumb(MULTI_BOOK);
 
     const nav = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
@@ -45,8 +45,27 @@ describe("CollectionBreadcrumb", () => {
     expect(within(nav).queryByRole("link")).toBeNull();
   });
 
+  it.each([
+    ["/connections", "书间关联"],
+    ["/explore/knowledge-canvas", "探索"],
+    ["/skill", "Collection Skill"],
+    ["/sources", "来源"],
+  ])("links the Collection home and marks %s as the current breadcrumb segment", (suffix, label) => {
+    renderBreadcrumb(MULTI_BOOK, `/collections/${MULTI_BOOK.routeKey}${suffix}`);
+
+    const nav = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
+    expect(within(nav).getByRole("link", { name: "谈判策略" })).toHaveAttribute(
+      "href",
+      `/collections/${MULTI_BOOK.routeKey}`,
+    );
+    expect(within(nav).getByText(label)).toHaveAttribute("aria-current", "page");
+  });
+
   it("turns the Collection name into a link back to Overview and appends the open book once inside a multi-book Book Map", () => {
-    renderBreadcrumb({ ...MULTI_BOOK, bookTitle: "优势谈判" });
+    renderBreadcrumb(
+      { ...MULTI_BOOK, bookTitle: "优势谈判" },
+      `/collections/${MULTI_BOOK.routeKey}/books/advantage`,
+    );
 
     const nav = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
     const link = within(nav).getByRole("link", { name: "谈判策略" });
@@ -57,7 +76,10 @@ describe("CollectionBreadcrumb", () => {
   it("keeps the single-book Book Map's breadcrumb to just the Collection name, since that page already is the workspace home", () => {
     // Defensive: even if a caller passed a bookTitle, a single-book Collection's Book Map has no
     // separate Overview to link back to — workspaceHomePath already points at this very page.
-    renderBreadcrumb({ ...SINGLE_BOOK, bookTitle: "优势谈判" });
+    renderBreadcrumb(
+      { ...SINGLE_BOOK, bookTitle: "优势谈判" },
+      `/collections/${SINGLE_BOOK.routeKey}/books/advantage`,
+    );
 
     const nav = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
     expect(within(nav).getByText("谈判策略")).toHaveAttribute("aria-current", "page");
