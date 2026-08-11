@@ -184,7 +184,7 @@ async function writeActiveBook(
       // buildReadyEpub's nav labels are "第1章 占位" / "第2章 占位" / "第3章 占位", and every
       // paragraph's text starts with "这是一段用于测试的占位正文...".
       sources: { "some-source": { chapterHint: "第1章 占位", rangeHint: "p001-p001", quoteHint: "占位正文" } },
-      themes: [{ key: "main-theme", title: "占位主题", sourceRefs: ["some-source"], itemRefs: ["placeholder-item"] }],
+      themes: [{ key: "main-theme", title: "占位主题", summary: "该主题汇集用于验证构建流程、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。", sourceRefs: ["some-source"], itemRefs: ["placeholder-item"] }],
       items: [
         {
           key: "placeholder-item",

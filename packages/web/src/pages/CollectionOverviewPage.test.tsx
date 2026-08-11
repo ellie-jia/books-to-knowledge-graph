@@ -27,7 +27,7 @@ const COLLECTION = {
   bookKeys: ["advantage", "harvard"],
   defaultCanvasPresetKey: "full-graph",
   sourceMaintenanceStatus: null,
-  schemaVersion: 1,
+  schemaVersion: 2,
 };
 
 const NODES = [
@@ -58,11 +58,11 @@ const EDGES = [
 ];
 
 const OVERVIEW = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: ROUTE_KEY,
   themeCoverage: [
-    { bookKey: "advantage", key: "opening", title: "开局策略", nodeCount: 2, nodeIds: ["n_a1", "n_a2"] },
-    { bookKey: "harvard", key: "interests", title: "利益分析", nodeCount: 2, nodeIds: ["n_h1", "n_h2"] },
+    { bookKey: "advantage", key: "opening", title: "开局策略", summary: "这个主题说明开局动作如何影响后续议价空间。它帮助谈判者把首次动作放进可解释的策略框架。", nodeCount: 2, nodeIds: ["n_a1", "n_a2"] },
+    { bookKey: "harvard", key: "interests", title: "利益分析", summary: "这个主题说明表面立场背后的利益如何影响方案设计。它帮助谈判者把争执转化为可验证的需求。", nodeCount: 2, nodeIds: ["n_h1", "n_h2"] },
   ],
   connections: [
     {
@@ -121,7 +121,7 @@ const MINIMAL_CANVAS = {
 
 function makeBook(overrides: Partial<Record<string, unknown>> = {}) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key: "advantage",
     displayIndex: 1,
     title: "优势谈判",
@@ -256,6 +256,7 @@ describe("CollectionOverviewPage", () => {
         bookKey: BOOK_ADVANTAGE.key,
         key: `advantage-${index + 1}`,
         title: `优势主题 ${index + 1}`,
+        summary: `这个主题用于验证优势谈判第 ${index + 1} 组知识的概览展示。它提供满足运行时合同的完整策展摘要。`,
         nodeCount: 1,
         nodeIds: ["n_a1"],
       })),
@@ -263,6 +264,7 @@ describe("CollectionOverviewPage", () => {
         bookKey: BOOK_HARVARD.key,
         key: "harvard-only",
         title: "哈佛主题",
+        summary: "这个主题用于验证哈佛谈判知识能够公平进入概览预览。它提供满足运行时合同的完整策展摘要。",
         nodeCount: 1,
         nodeIds: ["n_h1"],
       },
@@ -286,8 +288,8 @@ describe("CollectionOverviewPage", () => {
       [`/data/collections/${ROUTE_KEY}/views/overview.json`]: {
         ...OVERVIEW,
         themeCoverage: [
-          { bookKey: BOOK_ADVANTAGE.key, key: "shared-a", title: "共同主题", nodeCount: 1, nodeIds: ["n_a1"] },
-          { bookKey: BOOK_HARVARD.key, key: "shared-b", title: "共同主题", nodeCount: 1, nodeIds: ["n_h1"] },
+          { bookKey: BOOK_ADVANTAGE.key, key: "shared-a", title: "共同主题", summary: "这个主题从优势谈判的角度解释共同问题。它提供满足运行时合同的完整策展摘要。", nodeCount: 1, nodeIds: ["n_a1"] },
+          { bookKey: BOOK_HARVARD.key, key: "shared-b", title: "共同主题", summary: "这个主题从哈佛谈判的角度解释共同问题。它提供满足运行时合同的完整策展摘要。", nodeCount: 1, nodeIds: ["n_h1"] },
         ],
       },
     });
@@ -445,7 +447,7 @@ describe("CollectionOverviewPage", () => {
     stubFetch({
       [`/data/collections/${ROUTE_KEY}/views/overview.json`]: {
         ...OVERVIEW,
-        themeCoverage: [{ bookKey: "advantage", key: "bad", title: "坏主题", nodeCount: 1, nodeIds: ["n_does_not_exist"] }],
+        themeCoverage: [{ bookKey: "advantage", key: "bad", title: "坏主题", summary: "这是一个用于测试非法节点引用的主题说明。它不表达真实书籍结论。", nodeCount: 1, nodeIds: ["n_does_not_exist"] }],
       },
     });
     renderPage();

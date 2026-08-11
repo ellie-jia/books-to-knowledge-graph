@@ -54,7 +54,7 @@ const MULTI_BOOK_A = "a11y-book-a";
 const MULTI_BOOK_B = "a11y-book-b";
 
 const DIST_INDEX_MULTI = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   collections: [
     {
       collectionId: "019d3a20-0000-7000-8000-000000000001",
@@ -96,7 +96,7 @@ function collectionMulti(degraded: boolean) {
 
 function bookRuntime(key: string, title: string, displayIndex: number) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex,
     title,
@@ -125,7 +125,7 @@ function bookRuntime(key: string, title: string, displayIndex: number) {
 }
 
 const OVERVIEW_MULTI = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: MULTI_ROUTE_KEY,
   themeCoverage: [],
   connections: [],
@@ -233,7 +233,7 @@ const COLLECTION_SOLO = {
 };
 
 const BOOK_SOLO = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   key: SOLO_BOOK,
   displayIndex: 1,
   title: "单书样例",
@@ -247,7 +247,7 @@ const BOOK_SOLO = {
     { chapterKey: "ch01", title: "第一章：示例章节", order: 1, digestPath: null, digestState: "unavailable" },
     { chapterKey: "ch02", title: "第二章：空章节", order: 2, digestPath: null, digestState: "unavailable" },
   ],
-  themes: [{ key: "theme-a", title: "示例主题", nodeIds: ["n_1"] }],
+  themes: [{ key: "theme-a", title: "示例主题", summary: "示例主题说明。它用于验证单书页面摘要。", nodeIds: ["n_1"] }],
   nodeIds: ["n_1"],
   internalEdgeIds: [],
   canvas: {

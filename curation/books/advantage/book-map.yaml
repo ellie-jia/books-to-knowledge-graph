@@ -321,12 +321,14 @@ sources:
 themes:
   - key: negotiation-foundations
     title: 谈判目标与准备框架
+    summary: 本主题把目标设定、底线、信息需求与替代方案组织成谈判前的准备框架。它帮助谈判者先明确要争取什么、能让到哪里以及还需验证什么，再据此选择策略，避免只靠临场反应。
     sourceRefs:
       - chapter-ch01
     itemRefs:
       - advantage-ch01-method
   - key: opening-and-bargaining
     title: 开局报价与议价策略
+    summary: 本主题覆盖高开局、首次报价反应、议价措辞和让步交换等开局动作。核心逻辑是主动设计报价与让步节奏，同时让每次退让都换回对等价值，避免过早暴露底线或形成单向让步。
     sourceRefs:
       - chapter-ch02
       - chapter-ch03
@@ -352,6 +354,7 @@ themes:
       - vise-technique-item
   - key: impasse-and-concessions
     title: 僵局处理与让步设计
+    summary: 本主题区分僵局、困境与死胡同等不同停滞状态，并汇集搁置议题、重建动力、条件交换和第三方介入等处理方法。使用时应先判断停滞类型，再选择恢复推进的手段，而不是把所有卡住都当成同一种问题。
     sourceRefs:
       - chapter-ch11
       - chapter-ch12
@@ -380,6 +383,7 @@ themes:
       - trade-off-reciprocity-item
   - key: tactical-maneuvers
     title: 战术识别与合同防护
+    summary: 本主题汇集诱饵、红鲱鱼、蚕食等常见进攻战术，以及主笔权、书面确认和全文复核等合同防护方法。它强调既要识别对方如何转移注意或追加条件，也要把口头共识准确固定为可执行协议。
     sourceRefs:
       - chapter-ch20
       - chapter-ch21
@@ -414,6 +418,7 @@ themes:
       - advantage-ch34-method
   - key: conflict-resolution
     title: 调解、仲裁与冲突解决
+    summary: 本主题说明谈判无法自行解决时，如何在调解、仲裁和更正式的冲突处理程序之间选择。关键不是尽快引入第三方，而是根据冲突性质、决定权归属和中立要求选择程序，并降低关系与局势继续升级的风险。
     sourceRefs:
       - chapter-ch35
       - chapter-ch36
@@ -424,6 +429,7 @@ themes:
       - advantage-ch37-method
   - key: pressure-and-information
     title: 时间、压力与情报
+    summary: 本主题把期限、退出能力、情报搜集、措辞变化和非语言信号视为判断谈判态势的输入。它帮助谈判者区分真实约束与人为压力，在证据不足时继续验证，而不是被时间或表面信号迫使仓促让步。
     sourceRefs:
       - chapter-ch38
       - chapter-ch39
@@ -443,6 +449,7 @@ themes:
       - information-gathering-item
   - key: culture-and-communication
     title: 跨文化沟通与非语言信息
+    summary: 本主题讨论不同文化中的关系取向、沟通习惯、措辞和非语言变化如何影响谈判理解。文化倾向只能作为待验证的假设，必须结合当事人的实际行为核对，避免把群体概括变成对个人的刻板判断。
     sourceRefs:
       - chapter-ch45
       - chapter-ch46
@@ -459,6 +466,7 @@ themes:
       - advantage-ch50-method
   - key: negotiator-mindset
     title: 谈判者的性格、态度与信念
+    summary: 本主题把性格特质、自我信念、不确定性耐受和压力管理放在同一谈判者能力框架中。它关注这些内在因素如何影响判断、坚持与影响力，并提醒谈判者先管理自己的反应，再试图改变对方。
     sourceRefs:
       - chapter-ch51
       - chapter-ch52
@@ -469,6 +477,7 @@ themes:
       - advantage-ch53-method
   - key: sources-of-power
     title: 谈判力量的来源与组合
+    summary: 本主题梳理信息、合法性、情境、标准、奖惩、退出能力等多种谈判力量来源。力量不是固定地属于某一方，而要根据当前局势识别、组合和补偿；依赖单一筹码会使策略在条件变化时迅速失效。
     sourceRefs:
       - chapter-ch54
       - chapter-ch55
@@ -498,6 +507,7 @@ themes:
       - situational-power-item
   - key: win-win-outcomes
     title: 双赢结果与整体复盘
+    summary: 本主题把双赢理解为扩大可交换价值、保护双方可接受性并形成可持续协议，而不是简单平均让步。它要求在结束时同时检查结果、关系与执行条件，并通过复盘确认哪些做法真正创造了增量价值。
     sourceRefs:
       - chapter-ch65
       - chapter-ch66

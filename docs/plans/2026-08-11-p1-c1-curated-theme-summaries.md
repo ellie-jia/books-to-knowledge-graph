@@ -12,7 +12,12 @@
 
 ## Status and phase boundary
 
-**Status: READY FOR REVIEW — execute only after this plan is approved.**
+**Status: COMPLETE — implemented inline and verified through the full published regression.**
+
+Execution note: all implementation steps below were completed in the current branch. The formal
+authority routes were republished through the existing workflow, and the final verification passed
+the full TypeScript/Vitest suite, parser suite, static checks, production build, and 13 published
+Playwright tests.
 
 - 本阶段命名为 `P1-C1`：它是 P1-C 通用策展合同的向后不兼容小升级，不占用 product spec 已保留给多格式、搜索和大图的 `P1-D`。
 - P1-A 的 view guide、P1-B 的 ChapterDigest、P1-C 的 promotion assessment、跨书连接和视图结构均保持不变。
@@ -207,7 +212,7 @@ The P1-C recuration must preserve every existing field except `themes[].summary`
 - Create: `packages/compiler/src/p1c1-product-contract.test.ts`
 - Test: `packages/compiler/src/p1c1-product-contract.test.ts`
 
-- [ ] **Step 1: Write the failing documentation contract test**
+- [x] **Step 1: Write the failing documentation contract test**
 
 Lock these tokens and rules:
 
@@ -222,7 +227,7 @@ expect(workflow).toContain("主题摘要");
 expect(workflow).toContain("不得由标题或节点摘要自动拼接");
 ```
 
-- [ ] **Step 2: Run the test and verify it fails**
+- [x] **Step 2: Run the test and verify it fails**
 
 ```fish
 npx vitest run packages/compiler/src/p1c1-product-contract.test.ts
@@ -230,13 +235,13 @@ npx vitest run packages/compiler/src/p1c1-product-contract.test.ts
 
 Expected: FAIL because the current product/Agent docs do not define theme summaries.
 
-- [ ] **Step 3: Update the specification**
+- [x] **Step 3: Update the specification**
 
 Update §6.2, §6.3, §8.3, P1-C and the decisions appendix. Replace the old `主题概要或知识项数量` ambiguity with the required summary contract. Add `summary` to the YAML example and explain source closure, the private per-theme semantic assessment, overview preview selection, first-sentence lead plus `查看完整主题说明` disclosure, runtime versions, Skill rendering and Canvas non-goal.
 
 Update the Agent workflow Book Map self-check with the semantic rules in this plan. Remove the old “3–5 themes” wording where it conflicts with the current P1-C profile/semantic-coverage contract; do not introduce a theme count quota.
 
-- [ ] **Step 4: Run the documentation test**
+- [x] **Step 4: Run the documentation test**
 
 ```fish
 npx vitest run packages/compiler/src/p1c1-product-contract.test.ts
@@ -245,7 +250,7 @@ git diff --check
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```fish
 git add docs/product/product-spec.md docs/agent/curation-workflow.md packages/compiler/src/p1c1-product-contract.test.ts
@@ -262,7 +267,7 @@ git commit -m "docs(product): define evidence-backed theme summaries"
 
 This task deliberately makes `summary` optional for one migration window. The final optional-to-required cutover is Task 5; no release may stop between Tasks 2 and 5.
 
-- [ ] **Step 1: Write failing summary-shape and evidence-closure tests**
+- [x] **Step 1: Write failing summary-shape and evidence-closure tests**
 
 Add tests for:
 
@@ -287,7 +292,7 @@ expect(themeSummarySchema.safeParse(summaryAtBoundary(40)).success).toBe(true);
 expect(themeSummarySchema.safeParse(summaryAtBoundary(320)).success).toBe(true);
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 ```fish
 npx vitest run packages/schema/src/book-map.test.ts packages/compiler/src/curation/fingerprint.test.ts
@@ -295,7 +300,7 @@ npx vitest run packages/schema/src/book-map.test.ts packages/compiler/src/curati
 
 Expected: FAIL because `bookMapThemeSchema` rejects `summary` and has no exact source-closure rule.
 
-- [ ] **Step 3: Add the bounded schema**
+- [x] **Step 3: Add the bounded schema**
 
 Implement a named exported schema so Agent and runtime tests do not copy limits:
 
@@ -320,7 +325,7 @@ export const themeSummarySchema = z
 
 Use `summary: themeSummarySchema.optional()` only for this migration task. In `superRefine`, resolve every theme item, compute the set union of item `sourceRefs`, and require every theme source to occur in that union. Report unrelated refs on the theme path.
 
-- [ ] **Step 4: Run focused and full schema tests**
+- [x] **Step 4: Run focused and full schema tests**
 
 ```fish
 npx vitest run packages/schema/src/book-map.test.ts packages/compiler/src/curation/fingerprint.test.ts packages/compiler/src/curation/load-curation.test.ts
@@ -331,7 +336,7 @@ git diff --check
 
 Expected: PASS; existing maps without summaries remain temporarily loadable.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```fish
 git add packages/schema/src/book-map.ts packages/schema/src/book-map.test.ts packages/compiler/src/curation/fingerprint.test.ts
@@ -362,7 +367,7 @@ git commit -m "feat(schema): stage evidence-backed theme summaries"
 - Modify: `packages/schema/src/curation-quality-review.ts`
 - Modify: `packages/schema/src/curation-quality-review.test.ts`
 
-- [ ] **Step 1: Write failing descriptor and quality-registry tests**
+- [x] **Step 1: Write failing descriptor and quality-registry tests**
 
 Assert:
 
@@ -377,7 +382,7 @@ expect(FRESH_CHECKS).toContain("theme-summary-grounding");
 
 Also assert `GUIDE_CHECKS` does not include this Book Map-only check, and a fresh/semantic-recuration review missing it fails.
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 ```fish
 npx vitest run packages/schema/src/theme-summary-assessment.test.ts packages/schema/src/curation-quality-review.test.ts packages/compiler/src/agent-curation/descriptor.test.ts packages/compiler/src/agent-curation/skill-content-contract.test.ts packages/compiler/src/agent-curation/actions.test.ts packages/compiler/src/agent-curation/stage-request.test.ts packages/compiler/src/agent-curation/validate-theme-summaries.test.ts packages/compiler/src/agent-curation/validate-quality.test.ts
@@ -385,7 +390,7 @@ npx vitest run packages/schema/src/theme-summary-assessment.test.ts packages/sch
 
 Expected: FAIL on missing assessment schema/wiring, old contract versions and missing check id.
 
-- [ ] **Step 3: Upgrade the contract and rubric**
+- [x] **Step 3: Upgrade the contract and rubric**
 
 Set:
 
@@ -403,7 +408,7 @@ Set `contracts.bookMap = "1.2.0"` and `contracts.qualityReview = "1.1.0"` in the
 
 The Book Map prompt change and the Quality Review prompt change remain separate fingerprint inputs for auditability, but either drift starts the existing complete non-Digest semantic-recuration closure: `book-maps, connections, presentations, guides, quality-review`. Do not introduce a `quality-review`-only workflow in P1-C1. The private `theme-summary-assessments.json` is run-bound and must be regenerated by `book-maps` in the same run that consumes it during Quality Review.
 
-- [ ] **Step 4: Add the strict private per-theme assessment**
+- [x] **Step 4: Add the strict private per-theme assessment**
 
 Implement `themeSummaryAssessmentFileSchema` from the fixed contract. Bound all strings with the existing grapheme helpers; require canonical sorted unique entries and exact affected-theme coverage. Add the fixed path to `book-maps.outputs` and `quality-review.inputs`, so stage requests/completions hash the file rather than trusting an aggregate comment.
 
@@ -419,15 +424,15 @@ notes are book-specific, bounded and contain no copied summary/quotation
 
 The Compiler verifies the mechanical facts. The Agent must answer in each entry what unifies the nodes, why this book's evidence supports that statement, and whether a third boundary sentence is needed. The artifact remains under `.work` and is never copied into curation, runtime, Skill or publication output.
 
-- [ ] **Step 5: Bind aggregate quality to the validated artifact**
+- [x] **Step 5: Bind aggregate quality to the validated artifact**
 
 Add `theme-summary-grounding` to the quality registry. A fresh or semantic-recuration review missing it fails. The aggregate row passes only when its `actualCount` equals the validated entry count and every assessment passes. `details` remains a bounded human summary and is never interpreted as the per-theme audit.
 
-- [ ] **Step 6: Update all valid quality fixtures in the same change**
+- [x] **Step 6: Update all valid quality fixtures in the same change**
 
 Add a passing `theme-summary-grounding` row wherever `requiredQualityChecks` comes from `FRESH_CHECKS`. Keep negative fixtures valid up to their intended failure.
 
-- [ ] **Step 7: Verify descriptor invalidation and all Agent tests**
+- [x] **Step 7: Verify descriptor invalidation and all Agent tests**
 
 ```fish
 npx vitest run packages/schema/src/theme-summary-assessment.test.ts packages/schema/src/curation-quality-review.test.ts packages/compiler/src/agent-curation/descriptor.test.ts packages/compiler/src/agent-curation/skill-content-contract.test.ts packages/compiler/src/agent-curation/actions.test.ts packages/compiler/src/agent-curation/stage-request.test.ts packages/compiler/src/agent-curation/validate-theme-summaries.test.ts packages/compiler/src/agent-curation/validate-quality.test.ts packages/compiler/src/agent-curation/generic-flow.e2e.test.ts
@@ -438,7 +443,7 @@ git diff --check
 
 Expected: PASS. Add tests proving that either a `1.1.0 -> 1.2.0` Book Map contract change or a `qualityReview 1.0.0 -> 1.1.0` change yields `recuration-required` with the exact dependency closure `book-maps, connections, presentations, guides, quality-review`, while ChapterDigest remains reusable. The Quality Review drift test must also prove that the new run executes `book-maps` first and binds its newly generated `theme-summary-assessments.json`; it must not read or discover a prior run's private assessment.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```fish
 git add .agents/skills/curate-book-collection packages/schema/src/theme-summary-assessment.ts packages/schema/src/theme-summary-assessment.test.ts packages/schema/src/index.ts packages/schema/src/curation-quality-review.ts packages/schema/src/curation-quality-review.test.ts packages/compiler/src/agent-curation
@@ -457,7 +462,7 @@ git commit -m "feat(agent-curation): require grounded theme summaries"
 - Modify through workflow transaction: the two Collections' `curation.lock.json`, publication receipts and generated Skill artifacts selected by the current P1-C dependency closure
 - Create: `packages/compiler/src/p1c1-formal-theme-summaries.test.ts`
 
-- [ ] **Step 1: Add the dual-mode formal golden test**
+- [x] **Step 1: Add the dual-mode formal golden test**
 
 The test reads exactly `P1C1_CURATION_ROOT/books/.../book-map.yaml` when the environment variable is set; otherwise it reads tracked `curation/books/...`. It must never scan `.work`.
 
@@ -474,7 +479,7 @@ const FORMAL_BOOK_MAP_BASELINE_HASHES = {
 
 Assert the exact 17 `(bookKey, key, summary)` entries from the matrix above, exact theme counts `10/5/1/1`, summary schema validity, member-evidence subset closure and no other Book Map semantic field drift against a pre-run canonical snapshot with all `themes[].summary` removed.
 
-- [ ] **Step 2: Start two explicit semantic-recuration runs**
+- [x] **Step 2: Start two explicit semantic-recuration runs**
 
 Use the `curate-book-collection` Skill and the exact natural-language instruction:
 
@@ -492,7 +497,7 @@ env UV_CACHE_DIR=/private/tmp/bkg-p1c1-uv-cache uv run --directory parser books-
 
 Run negotiation first, then repeat the same command with a fresh response file and route `regenerative-growing--477e79`. Thereafter the Skill branches only on structured `status/nextAction/runId/requestPath`, obtains generation confirmation, and uses `npm run compile -- agent-curation ...` for the required stages. No authority file is edited directly.
 
-- [ ] **Step 3: Validate each candidate before completion**
+- [x] **Step 3: Validate each candidate before completion**
 
 For each run, bind the exact candidate root from `workflow-run.json` and run:
 
@@ -508,11 +513,11 @@ Expected: PASS. The canonical snapshot comparison must fail if any pre-existing 
 
 The `book-maps` stage must also write the exact run-bound `theme-summary-assessments.json` described in Task 3. `validate-stage --stage book-maps` checks its complete `15`-entry or `2`-entry inventory, hashes and evidence refs before the workflow may enter Quality Review. The formal golden test continues to have two modes: authority mode validates durable Book Maps only; candidate mode receives the explicit candidate root and may additionally validate the private assessment path for that same run. It must never discover a run by scanning `.work`.
 
-- [ ] **Step 4: Complete quality review and publish through the existing workflow**
+- [x] **Step 4: Complete quality review and publish through the existing workflow**
 
 The `theme-summary-grounding` row must report `15` for negotiation and `2` for regenerative-growing. Complete the remaining request-bound stages with byte-identical semantic outputs, then `agent-curation complete` and resume to terminal `published`.
 
-- [ ] **Step 5: Validate tracked authority mode**
+- [x] **Step 5: Validate tracked authority mode**
 
 ```fish
 npx vitest run packages/compiler/src/p1c1-formal-theme-summaries.test.ts packages/compiler/src/agent-curation/generic-flow.e2e.test.ts
@@ -521,7 +526,7 @@ git diff --check
 
 Expected: PASS; `git diff` contains the four Book Maps plus workflow-owned commitments/generated Skill changes, and no `.work`, `compiled`, `dist` or `local-sources` files are staged.
 
-- [ ] **Step 6: Commit the formal content story**
+- [x] **Step 6: Commit the formal content story**
 
 ```fish
 git add curation/books curation/collections .agents/skills/negotiation-strategy .agents/skills/regenerative-growing packages/compiler/src/p1c1-formal-theme-summaries.test.ts
@@ -575,18 +580,18 @@ packages/schema/src/book-map.test.ts
 
 - Test: all modified fixture-owning suites, including loader, workflow, publication, Skill, accessibility and Web runtime fixtures
 
-- [ ] **Step 1: Save and review the migration inventory**
+- [x] **Step 1: Save and review the migration inventory**
 
 Classify every match as `BookMap authoring`, `BookRuntime/overview runtime`, or unrelated view grouping. Only Book Map authoring gets the required authoring field in this task; runtime literals move in Task 6.
 
-- [ ] **Step 2: Write the missing-summary rejection test**
+- [x] **Step 2: Write the missing-summary rejection test**
 
 ```ts
 const { summary: _summary, ...legacyTheme } = validTheme;
 expect(bookMapThemeSchema.safeParse(legacyTheme).success).toBe(false);
 ```
 
-- [ ] **Step 3: Run and verify the test currently fails**
+- [x] **Step 3: Run and verify the test currently fails**
 
 ```fish
 npx vitest run packages/schema/src/book-map.test.ts
@@ -594,11 +599,11 @@ npx vitest run packages/schema/src/book-map.test.ts
 
 Expected: FAIL because Task 2 still permits legacy missing-summary themes.
 
-- [ ] **Step 4: Cut over to required and migrate fixtures atomically**
+- [x] **Step 4: Cut over to required and migrate fixtures atomically**
 
 Change to `summary: themeSummarySchema`. Every valid synthetic fixture gets an explicit bounded two-sentence fixture summary such as `该主题汇集用于验证编译流程、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。`; do not derive it at runtime. This example is 58 graphemes under the repository helper, so it is valid against the 40-grapheme minimum. Negative fixtures include a valid summary unless missing summary is the intended error.
 
-- [ ] **Step 5: Run every affected suite**
+- [x] **Step 5: Run every affected suite**
 
 ```fish
 npx vitest run packages/schema/src/book-map.test.ts packages/compiler/src/load-fixture.test.ts packages/compiler/src/validate-book-package.test.ts packages/compiler/src/curation/load-curation.test.ts packages/compiler/src/curation/gate-1.test.ts packages/compiler/src/curation/gate-1-cli.test.ts packages/compiler/src/curation/load-chapter-digests.test.ts packages/compiler/src/curation/lock-book.test.ts packages/compiler/src/curation/source-manifest.test.ts packages/compiler/src/publication/authority-inventory.test.ts packages/compiler/src/publication/build-candidate.test.ts packages/compiler/src/publication/portable-authority-documents.test.ts packages/compiler/src/publication/release-gate.test.ts packages/compiler/src/publication/source-manifest.test.ts packages/compiler/src/skill/build-skill.test.ts packages/compiler/src/workflow/build-coordinator.test.ts packages/compiler/src/workflow/update-coordinator.test.ts packages/compiler/src/agent-curation/finalize-promotions.test.ts packages/compiler/src/agent-curation/generic-flow.e2e.test.ts
@@ -609,7 +614,7 @@ git diff --check
 
 Expected: PASS. Also run `npm test` before committing because a required authoring field has repository-wide reach.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```fish
 git add packages/schema/src/book-map.ts packages/schema/src/book-map.test.ts packages/compiler fixtures
@@ -642,7 +647,7 @@ git commit -m "feat(schema): require curated theme summaries"
 - Modify through all-route publication when reported by the transaction: `curation/collections/negotiation-strategy--a13f2c/**`
 - Modify through all-route publication when reported by the transaction: `curation/collections/regenerative-growing--477e79/**`
 
-- [ ] **Step 1: Write failing runtime projection and legacy rejection tests**
+- [x] **Step 1: Write failing runtime projection and legacy rejection tests**
 
 Assert:
 
@@ -655,7 +660,7 @@ Assert:
 - the Skill golden contains every theme from every book, in stable Book Map order, rather than checking only one representative bullet;
 - publication fingerprint changes for `1.5.0 -> 1.6.0` and `skill-template-3 -> skill-template-4`.
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 ```fish
 npx vitest run packages/schema/src/book-runtime.test.ts packages/schema/src/collection-overview.test.ts packages/compiler/src/emit-book-runtime.test.ts packages/compiler/src/emit-overview.test.ts packages/compiler/src/emit-dist-data.test.ts packages/compiler/src/skill/build-skill.test.ts
@@ -663,7 +668,7 @@ npx vitest run packages/schema/src/book-runtime.test.ts packages/schema/src/coll
 
 Expected: FAIL on missing summary and old versions.
 
-- [ ] **Step 3: Implement the projections and version bumps**
+- [x] **Step 3: Implement the projections and version bumps**
 
 Use direct fields only:
 
@@ -693,11 +698,11 @@ Render Skill bullets with existing Markdown escaping helpers; never interpolate 
 
 Extend `validateOutputs()` after both schemas parse successfully. Build a map of every runtime theme keyed by `(bookKey, theme.key)` and require the overview to have the exact same key set. For every entry, compare `title`, `summary`, `nodeIds` and `nodeCount === nodeIds.length`; reject missing, extra or mismatched entries. This is full-inventory validation, not a sampled assertion.
 
-- [ ] **Step 4: Migrate all v2/v1 runtime literals in the same commit**
+- [x] **Step 4: Migrate all v2/v1 runtime literals in the same commit**
 
 Use `BOOK_RUNTIME_SCHEMA_VERSION` and `COLLECTION_OVERVIEW_SCHEMA_VERSION` in production/test helpers where practical. Do not bulk-replace unrelated `schemaVersion: 1` payloads.
 
-- [ ] **Step 5: Verify runtime and output validation**
+- [x] **Step 5: Verify runtime and output validation**
 
 ```fish
 npx vitest run packages/schema/src/book-runtime.test.ts packages/schema/src/collection-overview.test.ts packages/compiler/src/emit-book-runtime.test.ts packages/compiler/src/emit-overview.test.ts packages/compiler/src/emit-dist-data.test.ts packages/compiler/src/skill/build-skill.test.ts packages/compiler/src/validate-outputs.test.ts packages/compiler/src/p1a-formal-guides.test.ts packages/web/src/data/runtime-data.test.ts packages/web/src/data/exploration-contracts.test.ts
@@ -708,7 +713,7 @@ git diff --check
 
 Expected: PASS.
 
-- [ ] **Step 6: Rebuild and formally republish every authority route with the new renderer**
+- [x] **Step 6: Rebuild and formally republish every authority route with the new renderer**
 
 Task 4 published the authored summaries before `COMPILER_PUBLICATION_VERSION = 1.6.0` and `SKILL_TEMPLATE_VERSION = skill-template-4` existed. Do not treat those old generated Skills as final. Run the repository's all-route orchestration now, after the renderer and both version constants have changed:
 
@@ -721,7 +726,7 @@ git status --short
 
 Expected: the publish succeeds; both `diff` commands produce no output; tracked changes include the two regenerated `.agents/skills` trees and only the workflow-owned Collection commitments actually updated by the transaction. The generated `books/<bookKey>.md` files contain every theme title-summary pair under Skill template 4. Ignored `dist/` output is not staged.
 
-- [ ] **Step 7: Commit the runtime contract and regenerated formal Skills together**
+- [x] **Step 7: Commit the runtime contract and regenerated formal Skills together**
 
 ```fish
 git add packages/schema packages/compiler/src/emit-book-runtime.ts packages/compiler/src/emit-book-runtime.test.ts packages/compiler/src/emit-overview.ts packages/compiler/src/emit-overview.test.ts packages/compiler/src/emit-dist-data.ts packages/compiler/src/emit-dist-data.test.ts packages/compiler/src/skill packages/compiler/src/validate-outputs.ts packages/compiler/src/validate-outputs.test.ts packages/compiler/src/p1a-formal-guides.test.ts packages/web/e2e/runtime-fixtures.ts packages/web/src .agents/skills/negotiation-strategy .agents/skills/regenerative-growing curation/collections/negotiation-strategy--a13f2c curation/collections/regenerative-growing--477e79
@@ -740,13 +745,13 @@ git commit -m "feat(runtime): publish curated theme summaries"
 - Modify: `packages/web/src/explore/MobileKnowledgeCanvas.test.tsx`
 - Modify: `packages/web/src/styles.css`
 
-- [ ] **Step 1: Write failing component/page tests**
+- [x] **Step 1: Write failing component/page tests**
 
 Assert each visible Book Map theme has one heading, its exact summary immediately after the heading, and its node cards after the summary. In chapter mode, themes with no visible nodes remain absent; visible themes retain the unchanged full theme summary.
 
 Also add a `MobileKnowledgeCanvas.test.tsx` regression with a unique runtime theme summary. Assert that the summary is absent from the mobile Canvas while the theme title and node cards remain present. Type tests must require every call site to choose an explicit `variant`; there is no default that could silently turn Canvas into reading mode.
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 ```fish
 npx vitest run packages/web/src/components/ThemeNodeGrid.test.tsx packages/web/src/pages/BookMapPage.test.tsx packages/web/src/explore/MobileKnowledgeCanvas.test.tsx
@@ -754,7 +759,7 @@ npx vitest run packages/web/src/components/ThemeNodeGrid.test.tsx packages/web/s
 
 Expected: FAIL because there is no reading variant and the Book Map component renders only a heading/grid.
 
-- [ ] **Step 3: Add an explicit reading/canvas component contract**
+- [x] **Step 3: Add an explicit reading/canvas component contract**
 
 Do not add a required summary to the shared Canvas model. Keep the base group summary-free and add a discriminated reading model:
 
@@ -791,7 +796,7 @@ type ThemeNodeGridProps =
 
 Use readable width/line-height and muted text; do not clamp or hide the formal summary on the Book Map. The canvas variant must never render it, even though the parent page may have loaded a `BookRuntime` that contains summaries.
 
-- [ ] **Step 4: Verify accessibility and responsive behavior**
+- [x] **Step 4: Verify accessibility and responsive behavior**
 
 ```fish
 npx vitest run packages/web/src/components/ThemeNodeGrid.test.tsx packages/web/src/pages/BookMapPage.test.tsx packages/web/src/explore/MobileKnowledgeCanvas.test.tsx packages/web/src/e1-accessibility.test.tsx packages/web/src/e2-accessibility.test.tsx
@@ -802,7 +807,7 @@ git diff --check
 
 Expected: PASS; heading order remains valid, Book Map summary text is normal DOM content, and neither desktop nor mobile Knowledge Canvas receives a summary presentation path.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```fish
 git add packages/web/src/components/ThemeNodeGrid.tsx packages/web/src/components/ThemeNodeGrid.test.tsx packages/web/src/pages/BookMapPage.tsx packages/web/src/pages/BookMapPage.test.tsx packages/web/src/explore/MobileKnowledgeCanvas.tsx packages/web/src/explore/MobileKnowledgeCanvas.test.tsx packages/web/src/styles.css
@@ -826,7 +831,7 @@ git commit -m "feat(web): explain themes on book maps"
 - Modify: `packages/web/src/e1-accessibility.test.tsx`
 - Modify: `packages/web/src/e2-accessibility.test.tsx`
 
-- [ ] **Step 1: Write failing view-model and UI tests**
+- [x] **Step 1: Write failing view-model and UI tests**
 
 Cover:
 
@@ -842,7 +847,7 @@ Cover:
 - no progress bar/horizontal overflow;
 - Chinese and English translations resolve to real text.
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 ```fish
 npx vitest run packages/web/src/components/ThemeCoverage.test.tsx packages/web/src/pages/CollectionOverviewPage.test.tsx packages/web/src/i18n/runtime.test.ts
@@ -850,15 +855,15 @@ npx vitest run packages/web/src/components/ThemeCoverage.test.tsx packages/web/s
 
 Expected: FAIL because entries currently contain only count/index and every group is rendered.
 
-- [ ] **Step 3: Export one deterministic first-sentence helper**
+- [x] **Step 3: Export one deterministic first-sentence helper**
 
 Extend `packages/schema/src/sentences.ts` rather than creating a Web-only sentence parser. `firstSentence(value)` must use the same Chinese/ASCII boundary contract as `countSentences()`, trim outer whitespace, preserve the terminating punctuation and return the whole string when no boundary exists. Test Chinese and ASCII punctuation, repeated punctuation, surrounding whitespace and a boundary-free value. This helper derives presentation only; no second field is persisted.
 
-- [ ] **Step 4: Implement the view model**
+- [x] **Step 4: Implement the view model**
 
 Extend `ThemeCoverageEntry` with `summary`. Keep grouping by exact title. Export a pure `selectThemePreview(groups, bookKeys, limit = 6)` helper and test it independently; do not derive ordering from object-property enumeration or translated labels.
 
-- [ ] **Step 5: Implement the fixed explanation, disclosure and full-graph link**
+- [x] **Step 5: Implement the fixed explanation, disclosure and full-graph link**
 
 Add translation keys:
 
@@ -875,7 +880,7 @@ The English copy is: `Themes are curated groups of core knowledge built around r
 
 Under each book contribution line, render `firstSentence(entry.summary)` as the compact lead. Use an inline button/disclosure with `aria-expanded` to reveal the full original `entry.summary` in normal DOM. Omit the control only if the derived lead is byte-identical to the full summary. Do not clamp the expanded text or use `title`/hover as the only access path.
 
-- [ ] **Step 6: Verify overview/accessibility suites**
+- [x] **Step 6: Verify overview/accessibility suites**
 
 ```fish
 npx vitest run packages/schema/src/sentences.test.ts packages/web/src/components/ThemeCoverage.test.tsx packages/web/src/pages/CollectionOverviewPage.test.tsx packages/web/src/i18n/runtime.test.ts packages/web/src/e1-accessibility.test.tsx packages/web/src/e2-accessibility.test.tsx
@@ -886,7 +891,7 @@ git diff --check
 
 Expected: PASS in both locales and at narrow viewport fixtures.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```fish
 git add packages/schema/src/sentences.ts packages/schema/src/sentences.test.ts packages/web/src/components/ThemeCoverage.tsx packages/web/src/components/ThemeCoverage.test.tsx packages/web/src/pages/CollectionOverviewPage.tsx packages/web/src/pages/CollectionOverviewPage.test.tsx packages/web/src/i18n packages/web/src/styles.css packages/web/src/e1-accessibility.test.tsx packages/web/src/e2-accessibility.test.tsx
@@ -902,7 +907,7 @@ git commit -m "feat(web): preview curated theme summaries"
 - Modify: `packages/web/src/build/published-e2e-contract.test.ts`
 - Create: `docs/acceptance/2026-08-11-p1-c1-theme-summaries.md`
 
-- [ ] **Step 1: Write the published test and config-selection test**
+- [x] **Step 1: Write the published test and config-selection test**
 
 The published test must use no `page.route()` mocks and verify:
 
@@ -915,7 +920,7 @@ The published test must use no `page.route()` mocks and verify:
 
 Add `theme-summaries-published.spec.ts` to `testMatch` and lock that inclusion in the existing `packages/web/src/build/published-e2e-contract.test.ts`. That path is inside the Web Vitest include pattern; do not create a root-level `packages/web/playwright.published.config.test.ts`, which the current workspace does not collect. The same contract test must scan the new spec and reject `page.route(`, `route.fulfill(` and `runtime-fixtures`.
 
-- [ ] **Step 2: Run config/unit tests first**
+- [x] **Step 2: Run config/unit tests first**
 
 ```fish
 npx vitest run packages/web/src/build/published-e2e-contract.test.ts packages/web/src/pages/CollectionOverviewPage.test.tsx packages/web/src/pages/BookMapPage.test.tsx
@@ -923,7 +928,7 @@ npx vitest run packages/web/src/build/published-e2e-contract.test.ts packages/we
 
 Expected: PASS after Task 8; config test initially fails until the new spec is selected.
 
-- [ ] **Step 3: Rebuild and publish all authority routes before Playwright**
+- [x] **Step 3: Rebuild and publish all authority routes before Playwright**
 
 Use the existing `prepare:e2e:published` orchestration. It must perform build -> all-route publish -> server; never test a stale root `dist/`.
 
@@ -934,11 +939,11 @@ git status --short
 
 Expected: PASS against real published data and generated Skills. Because Task 6 already committed the current runtime/template publication, `git status --short` must show no tracked publication or Skill modifications; otherwise return to Task 6 and amend the runtime story instead of committing generated drift as an E2E side effect.
 
-- [ ] **Step 4: Record Gate P1-C1 observations**
+- [x] **Step 4: Record Gate P1-C1 observations**
 
 Document the two Collection routes, theme counts `15` and `2`, preview cap, same-title/different-summary behavior, single-book rendering, Skill parity, mobile/accessibility result and the publication fingerprint/runtime versions.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```fish
 git add packages/web/e2e/theme-summaries-published.spec.ts packages/web/playwright.published.config.ts packages/web/src/build/published-e2e-contract.test.ts docs/acceptance/2026-08-11-p1-c1-theme-summaries.md
@@ -953,7 +958,7 @@ git commit -m "test(web): verify published theme summaries"
 
 Any review correction belongs to the exact file list and commit of Tasks 1–9; amend that story rather than creating an unscoped cleanup change.
 
-- [ ] **Step 1: Review the complete diff against the fixed contract**
+- [x] **Step 1: Review the complete diff against the fixed contract**
 
 Check:
 
@@ -972,7 +977,7 @@ Check:
 - published test runs current artifacts;
 - only workflow-authorized formal changes were committed.
 
-- [ ] **Step 2: Search for stale contracts and accidental fallbacks**
+- [x] **Step 2: Search for stale contracts and accidental fallbacks**
 
 ```fish
 rg -n 'schemaVersion: 2' packages/web packages/compiler packages/schema --glob '*book*' --glob '*overview*'
@@ -984,7 +989,7 @@ git diff --check
 
 Expected: runtime-v2 matches exist only in explicit rejection tests; no title/node-summary synthesis path exists; all tracked Book Maps are accounted for.
 
-- [ ] **Step 3: Run the complete regression**
+- [x] **Step 3: Run the complete regression**
 
 ```fish
 npm test
@@ -999,7 +1004,7 @@ git diff --check
 
 Expected: all PASS. A one-off filesystem cleanup race must be rerun and diagnosed; do not label a repeatable failure flaky.
 
-- [ ] **Step 4: Commit any review-only corrections as the story they belong to**
+- [x] **Step 4: Commit any review-only corrections as the story they belong to**
 
 Do not create `fix after review`, `misc`, `WIP` or phase-name commits. Amend/squash corrections into the relevant commits above so the final history reads:
 
@@ -1015,7 +1020,7 @@ feat(web): preview curated theme summaries
 test(web): verify published theme summaries
 ```
 
-- [ ] **Step 5: Mark the plan complete only after the published regression is green**
+- [x] **Step 5: Mark the plan complete only after the published regression is green**
 
 Update this plan's status to `COMPLETE`, record stable acceptance facts rather than volatile test counts, and leave the worktree clean.
 

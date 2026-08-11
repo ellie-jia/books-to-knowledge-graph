@@ -201,7 +201,7 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
         return (
           <div key={track.key} data-testid="mobile-knowledge-track">
             {isFlatFallback ? null : <h2 className="mobile-track-heading">{track.title}</h2>}
-            <ThemeNodeGrid themes={track.themes} onOpenNode={onOpenNode} />
+            <ThemeNodeGrid variant="canvas" themes={track.themes} onOpenNode={onOpenNode} />
           </div>
         );
       })}

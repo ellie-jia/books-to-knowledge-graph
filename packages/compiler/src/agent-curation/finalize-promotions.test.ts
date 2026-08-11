@@ -17,7 +17,7 @@ describe("promotion finalization coverage projection", () => {
     const bookMap: BookMap = {
       book: "alpha", short_title: "Alpha", focus_summary: "核心方法。",
       sources: { "source-one": { chapterHint: "第一章", rangeHint: "p001", quoteHint: "证据" } },
-      themes: [{ key: "core", title: "核心", sourceRefs: ["source-one"], itemRefs: ["core-node"] }],
+      themes: [{ key: "core", title: "核心", summary: "这个主题把核心节点组织成一个可复用的测试框架。它用于验证 promotion finalization 会保留主题语义并维护来源边界。", sourceRefs: ["source-one"], itemRefs: ["core-node"] }],
       items: [{ key: "core-node", type: "method", title: "核心方法", summary: "概念与方法组成同一套可复用知识。", sourceRefs: ["source-one"], provenance: "author_explicit", titleSource: "curated_label" }],
       relations: [], retiredKeys: { items: [], relations: [], sources: [] },
     };

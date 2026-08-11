@@ -9,6 +9,7 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain('"gate-5-published-reasoning.spec.ts"');
     expect(config).toContain('"chapter-digests-published.spec.ts"');
     expect(config).toContain('"gate-7-generic-curation.spec.ts"');
+    expect(config).toContain('"theme-summaries-published.spec.ts"');
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
@@ -30,6 +31,13 @@ describe("published Gate 5 contract", () => {
 
   it("keeps the generic Gate 7 journey free of runtime interception and fixture injection", async () => {
     const spec = await readFile("packages/web/e2e/gate-7-generic-curation.spec.ts", "utf8");
+    for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) expect(spec).not.toContain(forbidden);
+  });
+
+  it("keeps the theme-summary journey free of runtime interception and fixture injection", async () => {
+    const config = await readFile("packages/web/playwright.published.config.ts", "utf8");
+    expect(config).toContain('"theme-summaries-published.spec.ts"');
+    const spec = await readFile("packages/web/e2e/theme-summaries-published.spec.ts", "utf8");
     for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) expect(spec).not.toContain(forbidden);
   });
 });

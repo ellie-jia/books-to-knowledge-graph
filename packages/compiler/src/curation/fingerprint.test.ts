@@ -51,7 +51,7 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
       short_title: "Book A",
       focus_summary: "占位。",
       sources: { "core-concept": { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint: "第一段" } },
-      themes: [{ key: "main", title: "主题", sourceRefs: ["core-concept"], itemRefs: ["core-item"] }],
+      themes: [{ key: "main", title: "主题", summary: "这个主题把核心概念组织成一个稳定的测试分组。它用于验证完整 Book Map 的摘要变化会进入策展指纹。", sourceRefs: ["core-concept"], itemRefs: ["core-item"] }],
       items: [
         {
           key: "core-item",

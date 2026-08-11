@@ -74,7 +74,7 @@ const BOOK_A = "e2-a11y-book-a";
 const BOOK_B = "e2-a11y-book-b";
 
 const DIST_INDEX = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   collections: [
     {
       collectionId: "019d3a30-0000-7000-8000-000000000001",
@@ -110,7 +110,7 @@ const COLLECTION = {
 
 function book(key: string, displayIndex: number, title: string, nodeId: string) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex,
     title,
@@ -257,7 +257,7 @@ const CONNECTION = {
 };
 
 const OVERVIEW = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: ROUTE_KEY,
   themeCoverage: [],
   connections: [CONNECTION],

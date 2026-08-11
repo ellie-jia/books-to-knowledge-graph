@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BOOK_RUNTIME_SCHEMA_VERSION, bookRuntimeSchema } from "./book-runtime.js";
 
 const bookRuntime = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   key: "advantage",
   displayIndex: 1,
   title: "优势谈判",
@@ -21,7 +21,7 @@ const bookRuntime = {
       digestState: "unavailable",
     },
   ],
-  themes: [{ key: "opening-moves", title: "开局定价策略", nodeIds: ["kn_aaaaaa"] }],
+  themes: [{ key: "opening-moves", title: "开局定价策略", summary: "这个主题说明开局报价如何影响后续议价空间。它帮助谈判者把首次动作放进可解释的策略框架。", nodeIds: ["kn_aaaaaa"] }],
   nodeIds: ["kn_aaaaaa"],
   internalEdgeIds: [],
   canvas: {
@@ -75,12 +75,12 @@ describe("bookRuntimeSchema", () => {
     expect(bookRuntimeSchema.safeParse(bad).success).toBe(false);
   });
 
-  it("pins BOOK_RUNTIME_SCHEMA_VERSION to 2", () => {
-    expect(BOOK_RUNTIME_SCHEMA_VERSION).toBe(2);
+  it("pins BOOK_RUNTIME_SCHEMA_VERSION to 3", () => {
+    expect(BOOK_RUNTIME_SCHEMA_VERSION).toBe(3);
   });
 
-  it("rejects a legacy schemaVersion 1 document", () => {
-    const legacy = { ...bookRuntime, schemaVersion: 1 };
+  it("rejects a legacy schemaVersion 2 document", () => {
+    const legacy = { ...bookRuntime, schemaVersion: 2 };
     expect(bookRuntimeSchema.safeParse(legacy).success).toBe(false);
   });
 

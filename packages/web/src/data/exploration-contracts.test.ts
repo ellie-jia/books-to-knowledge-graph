@@ -79,7 +79,7 @@ const sources: SourceSpan[] = [
 
 const books: BookRuntime[] = [
   {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key: "alpha",
     displayIndex: 1,
     title: "Alpha",

@@ -41,7 +41,7 @@ function edge(id: string, from: string, to: string, explanation: string): Knowle
 
 function book(key: string, displayIndex: number, title: string): BookRuntime {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex,
     title,

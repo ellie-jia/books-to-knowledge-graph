@@ -38,7 +38,7 @@ export type ConnectionPresentationTarget = z.infer<typeof connectionPresentation
  */
 export const collectionOverviewSchema = z
   .object({
-    schemaVersion: z.number().int().positive(),
+    schemaVersion: z.literal(2),
     routeKey: routeKeySchema,
     themeCoverage: z.array(
       z
@@ -46,6 +46,7 @@ export const collectionOverviewSchema = z
           bookKey: z.string().min(1),
           key: semanticKeySchema,
           title: z.string().min(1),
+          summary: z.string().min(1),
           nodeCount: z.number().int().positive(),
           nodeIds: z.array(z.string().min(1)).min(1),
         })

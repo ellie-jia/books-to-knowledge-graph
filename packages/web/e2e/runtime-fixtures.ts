@@ -42,7 +42,7 @@ export const COLLECTION = {
 };
 
 export const BOOK = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   key: BOOK_KEY,
   displayIndex: 1,
   title: "E2E 示例书",
@@ -57,7 +57,7 @@ export const BOOK = {
     { chapterKey: "ch02", title: "第二章：另一个示例章节", order: 2, digestPath: null, digestState: "unavailable" },
   ],
   themes: [
-    { key: "theme-a", title: "示例主题", nodeIds: ["n_1", "n_2"] },
+    { key: "theme-a", title: "示例主题", summary: "示例主题说明。它只用于验证已发布主题摘要。", nodeIds: ["n_1", "n_2"] },
   ],
   nodeIds: ["n_1", "n_2"],
   internalEdgeIds: ["e_1"],
@@ -151,9 +151,9 @@ export const SOURCES = [
 ];
 
 export const OVERVIEW = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: ROUTE_KEY,
-  themeCoverage: [{ bookKey: BOOK_KEY, key: "theme-a", title: "示例主题", nodeCount: 2, nodeIds: ["n_1", "n_2"] }],
+  themeCoverage: [{ bookKey: BOOK_KEY, key: "theme-a", title: "示例主题", summary: "示例主题说明。它只用于验证已发布主题摘要。", nodeCount: 2, nodeIds: ["n_1", "n_2"] }],
   connections: [],
   recommendedConnectionKeys: [],
 };
@@ -254,7 +254,7 @@ export const E2_COLLECTION = {
 
 function e2Book(key: string, displayIndex: number, title: string, nodeIds: readonly string[]) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex,
     title,
@@ -434,7 +434,7 @@ export const E2_CONNECTIONS = [
 ];
 
 export const E2_OVERVIEW = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: E2_ROUTE_KEY,
   themeCoverage: [],
   connections: E2_CONNECTIONS,

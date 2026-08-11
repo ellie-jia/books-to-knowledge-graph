@@ -8,7 +8,7 @@ import type { NodeCardModel } from "../components/KnowledgeNodeCard.js";
 import { NodeDetails } from "../components/NodeDetails.js";
 import { buildRelations } from "../components/node-details-model.js";
 import { Overlay } from "../components/Overlay.js";
-import { ThemeNodeGrid, type ThemeGroup } from "../components/ThemeNodeGrid.js";
+import { ThemeNodeGrid, type ReadingThemeGroup } from "../components/ThemeNodeGrid.js";
 import { loadBook, loadCollection, loadEdges, loadNodes, loadSources } from "../data/runtime-data.js";
 import { BookKnowledgeCanvas, buildBookCanvasPreset } from "../explore/BookKnowledgeCanvas.js";
 import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
@@ -174,10 +174,11 @@ export function BookMapPage() {
 
   // 主题顺序=themes[] 原序；主题内顺序=theme.nodeIds 原序；过滤只看 SourceSpan.chapterKey，
   // 关系和主题顺序都不参与过滤（规格 §6.3 决定三）。过滤后空主题不进入结果。
-  const themeGroups: ThemeGroup[] = book.themes
+  const themeGroups: ReadingThemeGroup[] = book.themes
     .map((theme) => ({
       key: theme.key,
       title: theme.title,
+      summary: theme.summary,
       nodes: theme.nodeIds
         .map((nodeId) => nodeById.get(nodeId))
         .filter((node): node is KnowledgeNode => node !== undefined)
@@ -320,7 +321,7 @@ export function BookMapPage() {
                 : t("common:bookMap.bookEmpty")}
             </p>
           ) : (
-            <ThemeNodeGrid themes={themeGroups} onOpenNode={handleOpenNode} />
+            <ThemeNodeGrid variant="reading" themes={themeGroups} onOpenNode={handleOpenNode} />
           )}
 
           {activeChapterEntry ? (

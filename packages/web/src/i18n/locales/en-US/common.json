@@ -55,7 +55,11 @@
   },
   "themeCoverage": {
     "knowledgeCount_one": "{{count}} knowledge item",
-    "knowledgeCount_other": "{{count}} knowledge items"
+    "knowledgeCount_other": "{{count}} knowledge items",
+    "themeCoverageDescription": "Themes are curated groups of core knowledge built around recurring questions, methods, or mechanisms in each book.",
+    "viewAllThemes": "View all {{count}} themes in Knowledge Overview",
+    "viewThemeSummary": "View full theme explanation",
+    "hideThemeSummary": "Hide theme explanation"
   },
   "overlay": {
     "close": "Close"

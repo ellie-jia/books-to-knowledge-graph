@@ -86,7 +86,7 @@ const SOURCES = [
 
 function makeBook(key: string, title: string, nodeId: string) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex: key === "advantage" ? 1 : 2,
     title,

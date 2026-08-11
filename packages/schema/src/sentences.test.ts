@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countSentences } from "./sentences.js";
+import { countSentences, firstSentence } from "./sentences.js";
 
 describe("countSentences", () => {
   it("counts one Chinese sentence", () => {
@@ -32,5 +32,16 @@ describe("countSentences", () => {
 
   it("counts a sentence with no trailing punctuation as one sentence", () => {
     expect(countSentences("没有句末标点的句子")).toBe(1);
+  });
+});
+
+describe("firstSentence", () => {
+  it.each([
+    ["  先观察反馈。再调整管理。  ", "先观察反馈。"],
+    ["Check the input. Then change the plan.", "Check the input."],
+    ["真的可以吗？！当然可以。", "真的可以吗？！"],
+    ["没有句末边界", "没有句末边界"],
+  ])("extracts the presentation lead", (value, expected) => {
+    expect(firstSentence(value)).toBe(expected);
   });
 });

@@ -615,7 +615,7 @@ describe("runSource", () => {
         sources: {
           "core-step": { chapterHint: "第二章", rangeHint: "p001-p001", quoteHint: "核心步骤" },
         },
-        themes: [{ key: "main", title: "主题", sourceRefs: ["core-step"], itemRefs: ["core-step-item"] }],
+        themes: [{ key: "main", title: "主题", summary: "该主题汇集用于验证锁定流程、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。", sourceRefs: ["core-step"], itemRefs: ["core-step-item"] }],
         items: [
           {
             key: "core-step-item",

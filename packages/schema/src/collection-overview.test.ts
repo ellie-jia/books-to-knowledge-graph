@@ -14,13 +14,14 @@ const methodChainTarget = {
 };
 
 const overview = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: "negotiation-strategy--a13f2c",
   themeCoverage: [
     {
       bookKey: "advantage",
       key: "opening-moves",
       title: "开局定价策略",
+      summary: "这个主题说明开局报价如何影响后续议价空间。它帮助谈判者把首次动作放进可解释的策略框架。",
       nodeCount: 2,
       nodeIds: ["n_aaaaaa", "n_bbbbbb"],
     },
@@ -78,6 +79,10 @@ describe("connectionPresentationTargetSchema", () => {
 describe("collectionOverviewSchema", () => {
   it("accepts theme coverage and connection summaries", () => {
     expect(collectionOverviewSchema.parse(overview)).toBeTruthy();
+  });
+
+  it("rejects a legacy overview schemaVersion 1 document", () => {
+    expect(collectionOverviewSchema.safeParse({ ...overview, schemaVersion: 1 }).success).toBe(false);
   });
 
   it("carries recommendation keys separately from the canonical connection list", () => {

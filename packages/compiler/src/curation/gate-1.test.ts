@@ -105,6 +105,7 @@ function makeBook(bookKey: string, items: readonly ItemSpec[], relations: readon
         {
           key: "main",
           title: "主题",
+          summary: "这个主题把 Gate 1 的节点组织成一个有来源依据的测试分组。它用于验证主题证据闭包与策展边界。",
           sourceRefs: Object.keys(sources),
           itemRefs: items.map((item) => item.key),
         },

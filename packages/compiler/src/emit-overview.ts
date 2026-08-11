@@ -91,6 +91,7 @@ export function buildOverview(
         bookKey,
         key: theme.key,
         title: theme.title,
+        summary: theme.summary,
         nodeCount: nodeIds.length,
         nodeIds,
       };
@@ -141,7 +142,7 @@ export function buildOverview(
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     routeKey: input.routeKey,
     themeCoverage,
     connections,

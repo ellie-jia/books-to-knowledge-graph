@@ -120,7 +120,7 @@ const MINIMAL_CANVAS = {
 };
 
 const BOOK = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   key: BOOK_KEY,
   displayIndex: 1,
   title: "优势谈判",
@@ -135,8 +135,8 @@ const BOOK = {
     { chapterKey: "ch02", title: "第二章", order: 2, digestPath: null, digestState: "unavailable" },
   ],
   themes: [
-    { key: "opening", title: "开局策略", nodeIds: ["n_2", "n_1"] }, // deliberately not id-sorted
-    { key: "deadlock", title: "僵局处理", nodeIds: ["n_3"] },
+    { key: "opening", title: "开局策略", summary: "开局动作说明。它用于验证单书地图主题摘要。", nodeIds: ["n_2", "n_1"] }, // deliberately not id-sorted
+    { key: "deadlock", title: "僵局处理", summary: "僵局处理说明。它用于验证单书地图主题摘要。", nodeIds: ["n_3"] },
   ],
   nodeIds: ["n_1", "n_2", "n_3"],
   internalEdgeIds: [],

@@ -75,7 +75,7 @@ function groupThemeCoverage(
   for (const theme of overview.themeCoverage) {
     const book = bookByKey.get(theme.bookKey);
     if (!book) continue;
-    const entry: ThemeCoverageEntry = { bookKey: book.key, displayIndex: book.displayIndex, nodeCount: theme.nodeCount };
+    const entry: ThemeCoverageEntry = { bookKey: book.key, displayIndex: book.displayIndex, nodeCount: theme.nodeCount, summary: theme.summary };
     const existing = entriesByTitle.get(theme.title);
     entriesByTitle.set(theme.title, existing ? [...existing, entry] : [entry]);
   }

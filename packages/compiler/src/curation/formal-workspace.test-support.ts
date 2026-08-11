@@ -209,7 +209,7 @@ function bookMapYaml(bookKey: string, sourceLabel: string, itemKey: string, quot
     short_title: bookKey,
     focus_summary: "测试用占位摘要。",
     sources: { [sourceLabel]: { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint } },
-    themes: [{ key: "main-theme", title: "主题", sourceRefs: [sourceLabel], itemRefs: [itemKey] }],
+    themes: [{ key: "main-theme", title: "主题", summary: "这个主题把测试节点组织成一个稳定的阅读分组。它用于验证主题摘要在编译流程中被原样保留。", sourceRefs: [sourceLabel], itemRefs: [itemKey] }],
     items: [
       {
         key: itemKey,

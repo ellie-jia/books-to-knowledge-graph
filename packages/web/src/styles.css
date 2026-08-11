@@ -775,6 +775,24 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+.theme-coverage-description,
+.theme-coverage-summary-lead,
+.theme-coverage-summary-full {
+  max-width: 48rem;
+  line-height: 1.6;
+}
+
+.theme-coverage-summary-lead,
+.theme-coverage-summary-full {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.theme-coverage-summary-toggle,
+.theme-coverage-all-link {
+  margin-top: var(--space-2);
+}
+
 .book-summary-label--book-1,
 .theme-coverage-book--book-1 { --book-accent: var(--book-1-text); --book-soft: var(--book-1-soft); }
 .book-summary-label--book-2,
@@ -1186,6 +1204,13 @@ main {
 
 .theme-node-group {
   margin-bottom: var(--space-5);
+}
+
+.theme-node-summary {
+  max-width: 48rem;
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  line-height: 1.65;
 }
 
 .theme-node-grid {

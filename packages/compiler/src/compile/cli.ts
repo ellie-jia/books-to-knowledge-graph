@@ -252,7 +252,7 @@ export function renderWorkflowResponse(response: WorkflowCliResponse, json: bool
  * （文件末尾的 isEntrypoint 分支）总是把它原样留在传给 main() 的 argv 里，即使各命令自己的
  * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
  */
-const REPEATED_FLAGS = new Set(["route", "input", "rebuild"]);
+const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "agent-run"]);
 const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json", "recurate-guides", "recurate"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   staging: ["route", "staging", "allow-fixture", "workspace"],

@@ -47,7 +47,7 @@ const MINIMAL_CANVAS = {
 
 function makeBook(key: string, title: string, fingerprint: string) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex: 1,
     title,

@@ -179,7 +179,7 @@ export function bookMapYaml(book: BookSpec) {
     short_title: book.title,
     focus_summary: `${book.title} 的占位摘要。`,
     sources: { "some-source": { chapterHint: `第1章 ${book.bookKey}`, rangeHint: "p001-p001", quoteHint: "占位正文" } },
-    themes: [{ key: "main-theme", title: "占位主题", sourceRefs: ["some-source"], itemRefs: [`${book.bookKey}-item`] }],
+    themes: [{ key: "main-theme", title: "占位主题", summary: "该主题汇集用于验证工作流、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。", sourceRefs: ["some-source"], itemRefs: [`${book.bookKey}-item`] }],
     items: [
       {
         key: `${book.bookKey}-item`,

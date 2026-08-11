@@ -21,6 +21,7 @@ const bookMap = {
     {
       key: "deadlock",
       title: "僵局处理",
+      summary: "这个主题把僵局中的搁置与外围推进组织成一个可复用的处理框架。它帮助读者先恢复谈判节奏，再回到真正的核心争议。",
       sourceRefs: ["deadlock-peripheral-issues"],
       itemRefs: ["suspend-core-dispute"],
     },
@@ -47,6 +48,11 @@ function summaryAtBoundary(graphemeCount: number): string {
 describe("bookMapSchema", () => {
   it("accepts a minimal book map", () => {
     expect(bookMapSchema.parse(bookMap)).toBeTruthy();
+  });
+
+  it("rejects a legacy theme without a summary", () => {
+    const { summary: _summary, ...legacyTheme } = bookMap.themes[0]!;
+    expect(bookMapSchema.safeParse({ ...bookMap, themes: [legacyTheme] }).success).toBe(false);
   });
 
   it("requires a curated short title instead of deriving one from parser metadata", () => {
@@ -230,6 +236,7 @@ describe("bookMapSchema", () => {
         {
           key: "duplicate-group",
           title: "重复分组",
+          summary: "这个主题把重复分组作为校验场景，保留稳定的来源与节点关系。它只用于确保分组约束继续拒绝同一节点的多重归属。",
           sourceRefs: ["deadlock-peripheral-issues"],
           itemRefs: ["suspend-core-dispute"],
         },

@@ -21,6 +21,7 @@ sources:
 themes:
   - key: core-practices
     title: 核心实践
+    summary: 本主题把光照、根域、容器重量、排水、轮作混植与收获记录组织成阳台种植的反馈循环。种植者根据实际生长和资源压力持续调整位置、浇水与组合，而不是把一次性的品种或操作建议当成固定答案。
     sourceRefs:
       - ch01-core
       - ch02-core

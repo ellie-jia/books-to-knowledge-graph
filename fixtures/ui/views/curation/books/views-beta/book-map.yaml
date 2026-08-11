@@ -31,6 +31,7 @@ sources:
 themes:
   - key: beta-interests
     title: 立场与利益的区分
+    summary: 该主题汇集用于验证编译流程、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。
     sourceRefs:
       - distinguish-position-evidence
       - identify-interests-evidence
@@ -41,6 +42,7 @@ themes:
       - create-options
   - key: beta-structure
     title: 客观标准与决策结构
+    summary: 该主题汇集用于验证编译流程、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。
     sourceRefs:
       - objective-standards-evidence
       - decision-chain-evidence

@@ -44,6 +44,28 @@ describe("validateOutputs (existing 9-argument contract)", () => {
       validateOutputs(p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex),
     ).not.toThrow();
   });
+
+  it("rejects a theme inventory whose summary drifts from BookRuntime", async () => {
+    const p = await buildFullPipeline();
+    const first = p.overview.themeCoverage[0]!;
+    const tamperedOverview = {
+      ...p.overview,
+      themeCoverage: p.overview.themeCoverage.map((theme) =>
+        theme === first ? { ...theme, summary: "故意漂移的主题说明。它不应通过完整投影校验。" } : theme,
+      ),
+    };
+    expect(() =>
+      validateOutputs(p.data, p.localSources, p.bookRuntimes, tamperedOverview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex),
+    ).toThrow(/theme projection mismatch/);
+  });
+
+  it("rejects a missing theme from the complete overview inventory", async () => {
+    const p = await buildFullPipeline();
+    const tamperedOverview = { ...p.overview, themeCoverage: p.overview.themeCoverage.slice(1) };
+    expect(() =>
+      validateOutputs(p.data, p.localSources, p.bookRuntimes, tamperedOverview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex),
+    ).toThrow(/theme inventory/);
+  });
 });
 
 describe("validateOutputs publicationExtras", () => {

@@ -78,7 +78,27 @@ export function validateOutputs(
   for (const edge of data.edges) knowledgeEdgeSchema.parse(edge);
   for (const span of data.sources) sourceSpanSchema.parse(span);
   portableExcerptRegistrySchema.parse(data.excerptRegistry);
-  collectionOverviewSchema.parse(overview);
+  const parsedOverview = collectionOverviewSchema.parse(overview);
+  const runtimeThemes = new Map(
+    bookRuntimes.flatMap((book) =>
+      book.themes.map((theme) => [`${book.key}/${theme.key}`, { bookKey: book.key, ...theme }] as const),
+    ),
+  );
+  const overviewThemes = new Map(parsedOverview.themeCoverage.map((theme) => [`${theme.bookKey}/${theme.key}`, theme] as const));
+  if (runtimeThemes.size !== overviewThemes.size || [...runtimeThemes.keys()].some((key) => !overviewThemes.has(key))) {
+    throw new Error("CollectionOverview theme inventory must exactly match BookRuntime themes");
+  }
+  for (const [key, runtimeTheme] of runtimeThemes) {
+    const overviewTheme = overviewThemes.get(key)!;
+    if (
+      runtimeTheme.title !== overviewTheme.title
+      || runtimeTheme.summary !== overviewTheme.summary
+      || runtimeTheme.nodeIds.length !== overviewTheme.nodeCount
+      || JSON.stringify(runtimeTheme.nodeIds) !== JSON.stringify(overviewTheme.nodeIds)
+    ) {
+      throw new Error(`CollectionOverview theme projection mismatch: ${key}`);
+    }
+  }
   distIndexSchema.parse(distIndex);
   for (const ledger of Object.values(identityCandidates.books)) identityLockSchema.parse(ledger);
   identityLockSchema.parse(identityCandidates.collection);

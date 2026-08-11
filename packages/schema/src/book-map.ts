@@ -101,7 +101,7 @@ export const bookMapThemeSchema = z
   .object({
     key: semanticKeySchema,
     title: z.string().min(1),
-    summary: themeSummarySchema.optional(),
+    summary: themeSummarySchema,
     sourceRefs: z.array(semanticKeySchema).min(1),
     itemRefs: z.array(semanticKeySchema).min(1),
   })

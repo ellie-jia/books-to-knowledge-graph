@@ -44,7 +44,7 @@ function group(overrides: Partial<CanvasRuntimeGroup> & Pick<CanvasRuntimeGroup,
 
 function book(key: string, displayIndex: number, title: string, colorToken: `book-${number}`): BookRuntime {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex,
     title,

@@ -17,6 +17,7 @@ sources:
 themes:
   - key: beta-theme
     title: 合成 Beta 主题
+    summary: 该主题汇集用于验证编译流程、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。
     sourceRefs: [beta-one, beta-two, beta-three]
     itemRefs: [beta-observe, beta-decide, beta-act]
 items:

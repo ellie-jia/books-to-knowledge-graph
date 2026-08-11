@@ -43,14 +43,14 @@ const COLLECTION = {
   bookKeys: ["advantage", "harvard", "getting-to-yes"],
   defaultCanvasPresetKey: "full-graph",
   sourceMaintenanceStatus: null,
-  schemaVersion: 1,
+  schemaVersion: 2,
 };
 
 const SINGLE_BOOK_COLLECTION = { ...COLLECTION, bookKeys: ["advantage"] };
 
 function makeBook(key: string, displayIndex: number, title: string, nodeId: string) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key,
     displayIndex,
     title,
@@ -136,7 +136,7 @@ const CONNECTIONS = [
 ];
 
 const OVERVIEW = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: ROUTE_KEY,
   themeCoverage: [],
   connections: CONNECTIONS,

@@ -133,12 +133,14 @@ sources:
 themes:
   - key: negotiation-diagnosis
     title: 谈判障碍的三力诊断
+    summary: 本主题用架构、流程与同理心三种力量诊断谈判为何受阻。先确认障碍来自选择如何被定义、互动如何运行，还是各方未能理解彼此，再选择干预，可以避免在错误层面反复争论方案。
     sourceRefs:
       - chapter-ch01
     itemRefs:
       - harvard-ch01-method
   - key: framing-power
     title: 架构之力：重塑选择
+    summary: 本主题关注议题定义、选择集合、共同身份、幕后听众和参与规则如何塑造各方眼中的可接受结果。改变架构不是美化措辞，而是重新组织决策环境，使原本不可谈的选择获得新的比较与说明方式。
     sourceRefs:
       - audience-behind-the-table
       - chapter-ch02
@@ -159,6 +161,7 @@ themes:
       - strategic-ambiguity-item
   - key: process-power
     title: 流程之力：改变互动
+    summary: 本主题说明在实质条件之外，谁参与、先谈什么、如何交换信息以及怎样确认下一步，同样决定谈判能否推进。先修复失效的互动流程再进入实质讨论，可以降低重复对抗，但流程设计不能替代对核心利益的处理。
     sourceRefs:
       - chapter-ch08
       - chapter-ch09
@@ -178,6 +181,7 @@ themes:
       - reshape-terms-of-engagement-early-item
   - key: empathy-power
     title: 同理心之力：理解与重建关系
+    summary: 本主题把同理心理解为准确认识对方为何如此行动，而不是同情、认同或放弃自身立场。通过验证认知差异、分开人与问题并修复关系，各方才能设计更可接受的方案；未经核对的心理猜测不能冒充理解。
     sourceRefs:
       - chapter-ch14
       - chapter-ch15
@@ -199,6 +203,7 @@ themes:
       - mapping-negotiation-space-item
   - key: future-practice
     title: 整合三种力量走向实践
+    summary: 本主题把架构、流程和同理心整合为一个持续诊断与行动循环。实践中先提出对障碍的假设，再用互动结果和反馈检验并调整下一步，而不是把三种力量当成一次性使用的固定技巧。
     sourceRefs:
       - chapter-ch20
       - chapter-ch21

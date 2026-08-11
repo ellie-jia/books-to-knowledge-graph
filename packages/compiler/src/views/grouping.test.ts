@@ -22,7 +22,7 @@ function node(
 }
 
 function theme(key: string, title: string, itemRefs: string[]): BookMapTheme {
-  return { key, title, sourceRefs: ["src"], itemRefs };
+  return { key, title, summary: "这个主题把测试节点组织成一个稳定的阅读分组。它用于验证画布分组不携带主题摘要内容。", sourceRefs: ["src"], itemRefs };
 }
 
 function makeRefIndex(options: {

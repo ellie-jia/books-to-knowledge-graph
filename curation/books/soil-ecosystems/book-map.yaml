@@ -21,6 +21,7 @@ sources:
 themes:
   - key: core-practices
     title: 核心实践
+    summary: 本主题把土壤孔隙、水气状态、有机质分解、根系活动与微生物协作视为相互影响的生态过程。实践重点是先观察这些反馈，再以低扰动方式调整水分与养分管理，使资源循环和土壤恢复能力逐步改善。
     sourceRefs:
       - ch01-core
       - ch02-core

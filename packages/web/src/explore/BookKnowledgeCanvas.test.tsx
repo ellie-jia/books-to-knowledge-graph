@@ -83,7 +83,7 @@ function edge(id: string, from: string, to: string): KnowledgeEdge {
 
 function book(overrides: Partial<BookRuntime> = {}): BookRuntime {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     key: "advantage",
     displayIndex: 1,
     title: "优势谈判",

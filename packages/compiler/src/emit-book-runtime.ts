@@ -52,6 +52,7 @@ export async function buildBookRuntimes(input: CompileInput, data: DistData): Pr
       themes: book.bookMap.themes.map((theme) => ({
         key: theme.key,
         title: theme.title,
+        summary: theme.summary,
         nodeIds: theme.itemRefs.map((itemKey) => deriveNodeId(bookKey, itemKey)),
       })),
       nodeIds,

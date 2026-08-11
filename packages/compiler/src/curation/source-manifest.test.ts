@@ -17,7 +17,7 @@ const RAW_BOOK_MAP = {
     "alpha-source": { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint: "第一个提示" },
   },
   themes: [
-    { key: "main-theme", title: "主题", sourceRefs: ["alpha-source", "zeta-source"], itemRefs: ["item-a", "item-z"] },
+    { key: "main-theme", title: "主题", summary: "该主题汇集用于验证来源清单、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。", sourceRefs: ["alpha-source", "zeta-source"], itemRefs: ["item-a", "item-z"] },
   ],
   items: [
     {
@@ -123,7 +123,7 @@ describe("buildCanonicalSourceManifest", () => {
       short_title: "Book A",
       focus_summary: "占位摘要。",
       sources: { "only-source": { chapterHint: "第一章", rangeHint: "p001-p001", quoteHint: "唯一提示" } },
-      themes: [{ key: "main-theme", title: "主题", sourceRefs: ["only-source"], itemRefs: ["item-a"] }],
+      themes: [{ key: "main-theme", title: "主题", summary: "该主题汇集用于验证来源清单、来源闭包和运行时投影的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。", sourceRefs: ["only-source"], itemRefs: ["item-a"] }],
       items: [
         {
           key: "item-a",

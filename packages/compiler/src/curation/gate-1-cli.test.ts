@@ -131,7 +131,7 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
     short_title: bookKey,
     focus_summary: "占位摘要。",
     sources,
-    themes: [{ key: "main", title: "主题", sourceRefs: Object.keys(sources), itemRefs: keys }],
+    themes: [{ key: "main", title: "主题", summary: "该主题汇集用于验证 Gate 1 流程、来源闭包和评估结果的相关知识点。它只用于测试主题摘要的传递与校验，不表达真实书籍结论。", sourceRefs: Object.keys(sources), itemRefs: keys }],
     items,
     relations: [],
     retiredKeys: { items: [], relations: [], sources: [] },

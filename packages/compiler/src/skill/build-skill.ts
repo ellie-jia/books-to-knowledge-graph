@@ -519,7 +519,7 @@ function bookFiles(
         escapeMarkdownText(runtime.focusSummary),
         markdownHeading(2, STRUCTURE.frameworks),
         runtime.themes.length > 0
-          ? runtime.themes.map((theme) => bullet(theme.title)).join("\n")
+          ? runtime.themes.map((theme) => bullet(`${theme.title} — ${theme.summary}`)).join("\n")
           : context.copy.noThemes,
         markdownHeading(2, STRUCTURE.chapterIndex),
         runtime.outline

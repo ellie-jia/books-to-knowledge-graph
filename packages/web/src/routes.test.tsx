@@ -92,7 +92,7 @@ describe("routes", () => {
     stubReactFlowMeasurements();
     const routeKey = "fixture-collection--f00001";
     const book = (key: string, nodeId: string) => ({
-      schemaVersion: 2,
+      schemaVersion: 3,
       key,
       displayIndex: key === "alpha" ? 1 : 2,
       title: key === "alpha" ? "Alpha" : "Beta",

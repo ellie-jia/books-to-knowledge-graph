@@ -55,7 +55,11 @@
   },
   "themeCoverage": {
     "knowledgeCount_one": "{{count}} 个知识点",
-    "knowledgeCount_other": "{{count}} 个知识点"
+    "knowledgeCount_other": "{{count}} 个知识点",
+    "themeCoverageDescription": "主题是策展者根据书中反复出现的问题、方法或机制，对核心知识点形成的分组。",
+    "viewAllThemes": "在知识全景中查看全部 {{count}} 个主题",
+    "viewThemeSummary": "查看完整主题说明",
+    "hideThemeSummary": "收起主题说明"
   },
   "overlay": {
     "close": "关闭"

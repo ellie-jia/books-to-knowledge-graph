@@ -6,7 +6,7 @@ import { i18nReady } from "../i18n/index.js";
 import { BookShelf } from "./BookShelf.js";
 
 const BOOK = {
-  schemaVersion: 2 as const,
+  schemaVersion: 3 as const,
   key: "book-1",
   displayIndex: 1,
   title: "第一本书",

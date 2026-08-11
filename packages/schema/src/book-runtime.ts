@@ -22,6 +22,7 @@ const runtimeThemeSchema = z
   .object({
     key: semanticKeySchema,
     title: z.string().min(1),
+    summary: z.string().min(1),
     nodeIds: z.array(z.string().min(1)).min(1),
   })
   .strict();
@@ -37,7 +38,7 @@ export const bookCanvasSchema = z
   })
   .strict();
 
-export const BOOK_RUNTIME_SCHEMA_VERSION = 2;
+export const BOOK_RUNTIME_SCHEMA_VERSION = 3;
 
 export const bookRuntimeSchema = z
   .object({
