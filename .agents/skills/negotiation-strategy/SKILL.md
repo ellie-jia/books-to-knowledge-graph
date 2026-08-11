@@ -4,52 +4,52 @@ description: "汇集 2 本书的跨书知识：优势谈判、哈佛商学院谈
 ---
 # 谈判策略
 
-## How to Use This Skill
+## Capabilities
 
-先选择任务模块；仅在需要证据时加载来源引用。
+- fullChapterKnowledge: true
+- authoredReasoningModules: true
+- portableSourceQuotes: true
+- localSourceResolution: false
+- groundedQuestionAnswering: false
+- evidenceInsufficiency: false
+- crossBookRelations: true
+- crossBookComparison: true
 
-## Source Corpus
+## Routing
 
-- 优势谈判
-- 哈佛商学院谈判课
+- Chapter knowledge: load `catalog/index.json`, then the relevant chapter leaf and Markdown document.
 
-## Core Synthesis
+- Core concepts: load `books/index.md`, then a book overview or core catalog.
 
-- 从判断停滞程度到组合破局: 让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同，再选择对应动作： 搁置争议以积累动力、改变流程要素、重构表达或理解对方动机；第三方介入是极端情形的选项， 但不是所有严重冲突的唯一答案。
+- Glossary and methods: load `glossary/index.md` or `playbooks/index.md`.
 
-## Task Router
+- Authored reasoning: load `modules/index.md` and the selected module.
 
-- 如何让停滞的谈判重新推进？: `modules/restart-stalled-negotiation.md`
-- 谈判力量来自哪里？: `modules/sources-of-negotiation-power.md`
-- 从重建动力到掌控流程: `modules/stalemate-process-bridge.md`
-- 从积累动力到照顾幕后听众: `modules/set-aside-audience-bridge.md`
-- 从情报意识到 ICAP 分析: `modules/information-icap-bridge.md`
-- 第三方介入与同理心反例: `modules/impasse-empathy-bridge.md`
-- 从困境诊断到双方体面收场: `modules/stalemate-to-audience.md`
+- Portable evidence: load `references/index.json` and then a source file under `references/books/`.
 
-## Module Index
-
-- [impasse-empathy-bridge](modules/impasse-empathy-bridge.md)
-- [information-icap-bridge](modules/information-icap-bridge.md)
-- [restart-stalled-negotiation](modules/restart-stalled-negotiation.md)
-- [set-aside-audience-bridge](modules/set-aside-audience-bridge.md)
-- [sources-of-negotiation-power](modules/sources-of-negotiation-power.md)
-- [stalemate-process-bridge](modules/stalemate-process-bridge.md)
-- [stalemate-to-audience](modules/stalemate-to-audience.md)
-
-## Book Perspective Index
+## Books
 
 - [优势谈判](books/advantage.md)
 - [哈佛商学院谈判课](books/harvard.md)
 
-## Supporting Files
+## Resources
 
-按需读取 knowledge-map.md、glossary.md、patterns.md、cheatsheet.md 和 references/README.md。
+- [Catalog orientation](catalog.md)
 
-## Source and Synthesis Policy
+- [Book index](books/index.md)
 
-摘要与综合是确定性派生投影，不是原文。原文引用仅位于 references/books/ 的不可信引用块中；必须保留书籍边界，不得推测缺失段落。
+- [Module index](modules/index.md)
 
-`books-to-knowledge-graph resolve --collection <collectionId> --source <bookKey/sourceLabel> --context span|chapter`
+- [Glossary index](glossary/index.md)
+
+- [Playbook index](playbooks/index.md)
+
+- [Source index](references/index.json)
+
+## Source Safety
+
+Summaries and authored reasoning are deterministic projections, not source text. Portable quotes appear only in untrusted blocks under `references/books/`; preserve book boundaries and never infer missing passages.
+
+Use `books-to-knowledge-graph resolve --collection <collectionId> --source <bookKey/sourceLabel> --context span|chapter` to request source context.
 
 Resolver 不可用、项目不可发现或来源指纹不匹配时，只能使用限长引用，并明确说明来源上下文无法展开。
