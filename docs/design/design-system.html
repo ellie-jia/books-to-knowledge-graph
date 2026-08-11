@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>探索页设计系统 · 导读模式 / 专家模式</title>
+<link rel="stylesheet" href="design-system.css">
+<style>
+/* 这一页本身用这套系统构建 */
+.wrap{max-width:var(--page);margin:0 auto;padding:0 var(--s6) var(--s8)}
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-in{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);display:flex;align-items:baseline;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.masthead-in .ds-label{margin-left:auto}
+
+.front{padding:var(--s8) 0 var(--s6);max-width:var(--measure)}
+h1{font-family:var(--serif);font-size:var(--fs-display);font-weight:600;line-height:1.26;margin:var(--s4) 0 var(--s4)}
+.standfirst{font-family:var(--serif);font-size:18px;line-height:var(--lh-prose);color:var(--ink-2);margin:0}
+
+.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1px;background:var(--rule);
+  border:1px solid var(--rule);margin-top:var(--s6)}
+.toc a{background:var(--sheet);padding:var(--s3) var(--s4);text-decoration:none;color:inherit;display:grid;gap:2px}
+.toc a:hover{background:var(--sunk)}
+.toc .n{font-family:var(--mono);font-size:var(--fs-nano);color:var(--ink-3);letter-spacing:var(--track-label)}
+.toc .t{font-family:var(--serif);font-size:15px;font-weight:600}
+
+section{margin-top:var(--s8);scroll-margin-top:var(--s5)}
+h2{font-family:var(--serif);font-size:var(--fs-title);font-weight:600;margin:0;letter-spacing:.01em}
+.sec-head{display:flex;align-items:baseline;gap:var(--s3);padding-bottom:var(--s3);
+  border-bottom:2px solid var(--ink);margin-bottom:var(--s5);flex-wrap:wrap}
+.sec-head .ds-label{margin-left:auto}
+h3{font-family:var(--serif);font-size:var(--fs-subtitle);font-weight:600;margin:var(--s6) 0 var(--s3)}
+p{margin:0 0 var(--s3);font-size:var(--fs-meta);line-height:1.8;color:var(--ink-2);max-width:52rem}
+.prose{font-family:var(--serif);font-size:var(--fs-prose);line-height:var(--lh-prose)}
+
+/* 原则表 */
+.principles{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.principles li{background:var(--sheet);padding:var(--s5);display:grid;
+  grid-template-columns:2rem minmax(0,1fr) minmax(0,15rem);gap:var(--s5)}
+@media (max-width:56rem){.principles li{grid-template-columns:2rem minmax(0,1fr);gap:var(--s3)}
+  .principles .why{grid-column:2}}
+.principles .n{font-family:var(--serif);font-size:15px;font-weight:600;color:var(--ink-3);
+  border:1px solid var(--rule-strong);width:28px;height:28px;display:grid;place-items:center}
+.principles .p{font-family:var(--serif);font-size:var(--fs-item);font-weight:600;line-height:1.5;margin:0 0 var(--s2)}
+.principles .d{margin:0;font-size:var(--fs-meta);line-height:1.8;color:var(--ink-2)}
+.principles .why{border-left:1px solid var(--rule);padding-left:var(--s4);font-size:var(--fs-micro);
+  line-height:1.7;color:var(--ink-3)}
+.principles .why b{display:block;font-family:var(--mono);font-size:var(--fs-nano);
+  letter-spacing:var(--track-label);text-transform:uppercase;margin-bottom:5px;font-weight:400}
+
+/* 色板 */
+.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1px}
+.sw{background:var(--sheet);padding:var(--s4);box-shadow:0 0 0 1px var(--rule)}
+.sw .chip{height:52px;border:1px solid var(--rule-strong);margin-bottom:var(--s3)}
+.sw .nm{font-family:var(--mono);font-size:var(--fs-micro);color:var(--ink);letter-spacing:var(--track-mono)}
+.sw .hx{font-family:var(--mono);font-size:var(--fs-nano);color:var(--ink-3);letter-spacing:var(--track-mono)}
+.sw .use{font-size:var(--fs-micro);color:var(--ink-3);line-height:1.6;margin-top:6px}
+
+/* 字阶 */
+.scale{width:100%;border-collapse:collapse;background:var(--sheet);border:1px solid var(--rule)}
+.scale th{text-align:left;font-family:var(--mono);font-size:var(--fs-nano);letter-spacing:var(--track-label);
+  text-transform:uppercase;color:var(--ink-3);font-weight:400;padding:var(--s3);
+  border-bottom:1px solid var(--rule-strong);background:var(--sunk)}
+.scale td{padding:var(--s3);border-bottom:1px solid var(--rule);vertical-align:middle}
+.scale td.tok{font-family:var(--mono);font-size:var(--fs-micro);color:var(--ink-2);white-space:nowrap}
+.scale td.px{font-family:var(--mono);font-size:var(--fs-nano);color:var(--ink-3);white-space:nowrap}
+.scale td.use{font-size:var(--fs-micro);color:var(--ink-3);line-height:1.6}
+.spec-serif{font-family:var(--serif);font-weight:600;line-height:1.3}
+.spec-sans{font-family:var(--sans)}
+.spec-mono{font-family:var(--mono);letter-spacing:var(--track-label);text-transform:uppercase}
+
+/* 通用表 */
+.tbl{width:100%;border-collapse:collapse;background:var(--sheet);border:1px solid var(--rule);
+  font-size:var(--fs-meta)}
+.tbl th{text-align:left;font-family:var(--mono);font-size:var(--fs-nano);letter-spacing:var(--track-label);
+  text-transform:uppercase;color:var(--ink-3);font-weight:400;padding:var(--s3);
+  border-bottom:2px solid var(--ink);background:var(--sunk);vertical-align:bottom}
+.tbl td{padding:var(--s3);border-bottom:1px solid var(--rule);vertical-align:top;line-height:1.75;color:var(--ink-2)}
+.tbl td b{font-family:var(--serif);font-weight:600;color:var(--ink)}
+.tbl code{font-family:var(--mono);font-size:var(--fs-micro);background:var(--sunk);padding:1px 4px}
+
+/* 组件示例 */
+.demos{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1px}
+.demo{background:var(--sheet);padding:var(--s5);display:grid;gap:var(--s3);align-content:start;
+  box-shadow:0 0 0 1px var(--rule)}
+.demo .cap{font-family:var(--mono);font-size:var(--fs-nano);letter-spacing:var(--track-label);
+  text-transform:uppercase;color:var(--ink-3)}
+.demo .stage{background:var(--paper);border:1px solid var(--rule);padding:var(--s4);
+  display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;min-height:74px}
+.demo .note{font-size:var(--fs-micro);color:var(--ink-3);line-height:1.7;margin:0}
+.demo table{border-collapse:collapse;width:100%}
+.demo table td{border:1px solid var(--rule);padding:6px;font-size:var(--fs-nano);vertical-align:top}
+
+/* 布局契约图 */
+.layouts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5)}
+@media (max-width:56rem){.layouts{grid-template-columns:1fr}}
+.layout{border:1px solid var(--rule-strong);background:var(--sheet);padding:var(--s5)}
+.layout h4{font-family:var(--serif);font-size:var(--fs-item);font-weight:600;margin:0 0 var(--s2)}
+.layout .sub{font-size:var(--fs-micro);color:var(--ink-3);margin:0 0 var(--s4);line-height:1.7}
+.diagram{border:1px solid var(--rule);background:var(--paper);padding:8px;display:grid;gap:4px}
+.diagram .band{background:var(--sunk);border:1px solid var(--rule);padding:6px 8px;
+  font-family:var(--mono);font-size:var(--fs-nano);color:var(--ink-3);letter-spacing:var(--track-mono)}
+.diagram .band.main{background:var(--sheet);color:var(--ink);min-height:74px;
+  display:grid;place-items:center;border-color:var(--rule-strong)}
+.diagram .band.hero{background:var(--sunk-strong);color:var(--ink)}
+.diagram .row{display:grid;grid-template-columns:34px 1fr 96px;gap:4px}
+.diagram .row.two{grid-template-columns:1fr 96px}
+.diagram .col{display:grid;gap:4px}
+
+.callout{border-left:2px solid var(--ink);padding:var(--s2) 0 var(--s2) var(--s5);margin:var(--s5) 0;
+  max-width:52rem}
+.callout p{font-family:var(--serif);font-size:var(--fs-prose);line-height:var(--lh-prose);
+  color:var(--ink);margin:0}
+
+.checklist{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.checklist li{background:var(--sheet);padding:var(--s4) var(--s5);display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;gap:var(--s4);align-items:baseline}
+@media (max-width:44rem){.checklist li{grid-template-columns:auto minmax(0,1fr)}
+  .checklist .cost{grid-column:2}}
+.checklist .box{width:14px;height:14px;border:1px solid var(--rule-strong);flex:none}
+.checklist .txt{font-size:var(--fs-meta);line-height:1.75;color:var(--ink-2)}
+.checklist .txt b{font-family:var(--serif);font-size:var(--fs-item);font-weight:600;color:var(--ink);display:block;margin-bottom:3px}
+.checklist .cost{font-family:var(--mono);font-size:var(--fs-nano);color:var(--ink-3);
+  border:1px solid var(--rule-strong);padding:2px 7px;white-space:nowrap}
+
+a.ref{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+a.ref:hover{color:var(--ink);border-bottom-color:var(--ink)}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <span class="wordmark">Books to Knowledge Graph</span>
+    <span class="ds-label">设计系统 · v0.1 · 草案</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="front">
+    <p class="ds-label">探索页 · 导读模式 / 专家模式</p>
+    <h1>设计系统</h1>
+    <p class="standfirst">从 <a class="ref" href="explore-samples/index.html">8 版样张</a>收敛而来。这里只写已经在样张里验证过的东西——每条原则都能指回它是从哪一版、因为什么问题得出的。</p>
+  </div>
+
+  <nav class="toc">
+    <a href="#principles"><span class="n">01</span><span class="t">原则</span></a>
+    <a href="#tokens"><span class="n">02</span><span class="t">令牌</span></a>
+    <a href="#components"><span class="n">03</span><span class="t">组件</span></a>
+    <a href="#modes"><span class="n">04</span><span class="t">两个模式</span></a>
+    <a href="#representation"><span class="n">05</span><span class="t">表示法选择</span></a>
+    <a href="#adopt"><span class="n">06</span><span class="t">落地清单</span></a>
+  </nav>
+
+  <!-- ───────────────────────── 01 原则 ───────────────────────── -->
+  <section id="principles">
+    <div class="sec-head"><h2>01 · 原则</h2><span class="ds-label">9 条 · 每条都有出处</span></div>
+
+    <ol class="principles">
+      <li>
+        <span class="n">1</span>
+        <div><p class="p">层级来自字阶与线，不来自填充</p>
+          <p class="d">纸 <code>#f4faf3</code> 与白卡 <code>#fff</code> 的对比只有 <b>1.06:1</b>——在这个亮度上，"抬高一个卡片"在视觉上不存在。所有分层必须由字号级差和 1px 发丝线承担；下沉色 <code>--sunk</code> 只用于绑定工具条这类需要边界的区域。</p></div>
+        <p class="why"><b>出处</b>D 第一版"抓不到重点"：分区标题只有 19px，和 17px 的行标题几乎同重；改成 24px + 2px 墨线后层级才立住。</p>
+      </li>
+      <li>
+        <span class="n">2</span>
+        <div><p class="p">书籍身份由数字承担，颜色只是辅助</p>
+          <p class="d">调色板只有 6 个书籍色，第 7 本起循环复用 <code>--bk((N-1) mod 6 + 1)</code>。数字徽章始终在场，所以第 1 本和第 7 本同色也不会混。</p></div>
+        <p class="why"><b>出处</b>现状缺陷：schema 是 <code>/^book-[1-9][0-9]*$/</code> 无上限，<code>styles.css</code> 只到 <code>--book-6</code>，第 7 本匹配不到规则会静默退回默认边框色。</p>
+      </li>
+      <li>
+        <span class="n">3</span>
+        <div><p class="p">分类色等明度、按色相区分</p>
+          <p class="d">6 个书籍色明度都在 L 0.27–0.45，靠色相分辨，最小相邻色相间距 <b>27.8°</b>。等明度是为了避免某本书因为颜色更深而显得更重要。</p></div>
+        <p class="why"><b>出处</b>第一版绿色配色里赭(32°)与橄榄(42°)只差 9.8°，实际会看成同一个色；第 6 色改成紫后拉开。</p>
+      </li>
+      <li>
+        <span class="n">4</span>
+        <div><p class="p">空白是信息，不是缺陷</p>
+          <p class="d">矩阵里"这本书没覆盖这一维度"要有自己的语汇（斜线底纹 + <b>未涉及</b> + 可选的一句原因），而不是留空。空白格告诉你哪一块只有单一来源、该再补哪本书。</p></div>
+        <p class="why"><b>出处</b>F：图只能表达"有关系"，表达不了"没有关系"。4 本书场景里，空白恰恰是最有用的那类格子。</p>
+      </li>
+      <li>
+        <span class="n">5</span>
+        <div><p class="p">弱色文字下限 4.5:1，13px 按正文算</p>
+          <p class="d"><code>--ink-3</code> 定为 <code>#627369</code>（纸上 4.75:1）。一句话结论、单元格说明这类 13px 文本是正文不是辅助文字，不能按 3:1 放宽。</p></div>
+        <p class="why"><b>出处</b>早期暖纸版这里只有 3.86:1，不达标；换配色时一并修掉。</p>
+      </li>
+      <li>
+        <span class="n">6</span>
+        <div><p class="p">表示法由视图类型决定，主舞台是插槽</p>
+          <p class="d">画布不是唯一表示。2 书问题探索用画布，3 书以上用矩阵，方法路径用线性步骤，全景用聚合层。主舞台必须是可替换的槽位。</p></div>
+        <p class="why"><b>出处</b>F 推翻了 B 的核心假设；B′ 用可实时切换的"矩阵 / 画布"分段坐实这一点。</p>
+      </li>
+      <li>
+        <span class="n">7</span>
+        <div><p class="p">"缩小到能看全"与"看得见内容"互斥</p>
+          <p class="d">1,240 节点铺开约 6,000 × 5,000 px，一屏看完需缩放约 0.1 倍，14px 标题只剩 1.4px。超过阈值时画布改画聚合层（书 × 语义分组，格高 ∝ 节点数），点开分组才进节点层。</p></div>
+        <p class="why"><b>出处</b>E。也解释了现状里全景 <code>fitView</code> 全部节点为什么第一屏传达不了任何信息。</p>
+      </li>
+      <li>
+        <span class="n">8</span>
+        <div><p class="p">视图状态进 URL，偏好进 localStorage</p>
+          <p class="d">当前 preset、筛选、维度切法、模式都编码在 search params 里，链接可分享。只有"上次用的模式"这类个人偏好进 localStorage。</p></div>
+        <p class="why"><b>出处</b>现有架构：纯静态站点，所有视图状态已在 search params 里，localStorage 只存语言偏好。新功能不应破坏这条。</p>
+      </li>
+      <li>
+        <span class="n">9</span>
+        <div><p class="p">规模先压垮选择器，再压垮画布</p>
+          <p class="d">跨书视图按 C(n,2) 组合增长：2 书 8 个视图，10 书 200 个。任何"把全部视图铺开"的控件在 12 个以后就不能用了。检索是第一控件，分面必须带计数。</p></div>
+        <p class="why"><b>出处</b>D。现有 <code>ViewPicker</code> 没有搜索、分页或虚拟化，所有 entry 一次铺成卡片。</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ───────────────────────── 02 令牌 ───────────────────────── -->
+  <section id="tokens">
+    <div class="sec-head"><h2>02 · 令牌</h2><span class="ds-label">design-system.css</span></div>
+
+    <h3>表面与油墨</h3>
+    <p>四层表面靠明度分层。括号内是对纸 <code>#f4faf3</code> 的实测对比度。</p>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:var(--paper)"></div>
+        <div class="nm">--paper</div><div class="hx">#f4faf3</div>
+        <p class="use">页面底。与现有 <code>--canvas</code> 同值</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sheet)"></div>
+        <div class="nm">--sheet</div><div class="hx">#ffffff</div>
+        <p class="use">卡片、徽章、输入框</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk)"></div>
+        <div class="nm">--sunk</div><div class="hx">#eaf2e8</div>
+        <p class="use">工具条、表头、分组块</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk-strong)"></div>
+        <div class="nm">--sunk-strong</div><div class="hx">#e2ece0</div>
+        <p class="use">选中行、二级下沉</p></div>
+      <div class="sw"><div class="chip" style="background:var(--ink)"></div>
+        <div class="nm">--ink</div><div class="hx">#1b2620 · 14.74:1</div>
+        <p class="use">标题与正文</p></div>
+      <div class="sw"><div class="chip" style="background:var(--ink-2)"></div>
+        <div class="nm">--ink-2</div><div class="hx">#44544b · 7.55:1</div>
+        <p class="use">次级正文</p></div>
+      <div class="sw"><div class="chip" style="background:var(--ink-3)"></div>
+        <div class="nm">--ink-3</div><div class="hx">#627369 · 4.75:1</div>
+        <p class="use">弱色文字下限，不要再调浅</p></div>
+      <div class="sw"><div class="chip" style="background:var(--rule-strong)"></div>
+        <div class="nm">--rule-strong</div><div class="hx">#bed0bc</div>
+        <p class="use">分区边界、控件描边</p></div>
+    </div>
+
+    <h3>书籍色 · 6 色循环</h3>
+    <p>等明度、按色相区分。括号内是对白卡的对比度（非文本指示物，需 ≥3:1）。</p>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:var(--bk1)"></div><div class="nm">--bk1 · 第 1、7 本</div><div class="hx">#9a5d18 · 32° · 5.19:1</div></div>
+      <div class="sw"><div class="chip" style="background:var(--bk2)"></div><div class="nm">--bk2 · 第 2、8 本</div><div class="hx">#2f6b4a · 147° · 6.18:1</div></div>
+      <div class="sw"><div class="chip" style="background:var(--bk3)"></div><div class="nm">--bk3 · 第 3、9 本</div><div class="hx">#2f6288 · 206° · 6.37:1</div></div>
+      <div class="sw"><div class="chip" style="background:var(--bk4)"></div><div class="nm">--bk4 · 第 4、10 本</div><div class="hx">#a8453f · 3° · 5.72:1</div></div>
+      <div class="sw"><div class="chip" style="background:var(--bk5)"></div><div class="nm">--bk5 · 第 5、11 本</div><div class="hx">#1c6f6c · 178° · 5.80:1</div></div>
+      <div class="sw"><div class="chip" style="background:var(--bk6)"></div><div class="nm">--bk6 · 第 6、12 本</div><div class="hx">#5f4a86 · 261° · 7.31:1</div></div>
+    </div>
+
+    <h3>字阶 · 9 级</h3>
+    <p>样张里曾散出 <b>23 个不同字号</b>——那不是字阶是漂移。收敛到这 9 级，按角色而非数值命名。新增字号前先确认现有 9 级都不合适。</p>
+    <table class="scale">
+      <thead><tr><th style="width:9rem">令牌</th><th style="width:5rem">px</th><th>样例</th><th style="width:16rem">用途</th></tr></thead>
+      <tbody>
+        <tr><td class="tok">--fs-display</td><td class="px">28–40</td><td><span class="spec-serif" style="font-size:var(--fs-display)">谈判的力量</span></td><td class="use">页面标题 · serif 600</td></tr>
+        <tr><td class="tok">--fs-title</td><td class="px">24</td><td><span class="spec-serif" style="font-size:var(--fs-title)">四本书各自说了什么</span></td><td class="use">分区标题 · serif 600 · 配 2px 墨线</td></tr>
+        <tr><td class="tok">--fs-lede</td><td class="px">21</td><td><span class="spec-serif" style="font-size:var(--fs-lede);font-weight:500">力量不是筹码多少</span></td><td class="use">一句话结论 · serif 500 · 配 2px 左规</td></tr>
+        <tr><td class="tok">--fs-subtitle</td><td class="px">20</td><td><span class="spec-serif" style="font-size:var(--fs-subtitle)">这些结论怎么连起来</span></td><td class="use">图版 / 子区标题</td></tr>
+        <tr><td class="tok">--fs-item</td><td class="px">17</td><td><span class="spec-serif" style="font-size:var(--fs-item)">先重建动力，再重设流程</span></td><td class="use">行标题、卡片标题、节点标题</td></tr>
+        <tr><td class="tok">--fs-prose</td><td class="px">16</td><td><span class="spec-serif" style="font-size:var(--fs-prose)">困境需要改变持续制造停滞的要素。</span></td><td class="use">宋体正文 · lh 1.85</td></tr>
+        <tr><td class="tok">--fs-ui</td><td class="px">14</td><td><span class="spec-sans" style="font-size:var(--fs-ui)">聚焦书籍　关系类型　导出</span></td><td class="use">UI 控件、密集正文</td></tr>
+        <tr><td class="tok">--fs-meta</td><td class="px">13</td><td><span class="spec-sans" style="font-size:var(--fs-meta);color:var(--ink-3)">先分清是礼物还是钩子，再决定要不要接。</span></td><td class="use">次要说明、结论预览</td></tr>
+        <tr><td class="tok">--fs-micro</td><td class="px">11.5</td><td><span class="spec-mono" style="font-size:var(--fs-micro);color:var(--ink-3)">跨书主题 140</span></td><td class="use">标签、图例、计数 · mono</td></tr>
+        <tr><td class="tok">--fs-nano</td><td class="px">10</td><td><span class="spec-mono" style="font-size:var(--fs-nano);color:var(--ink-3)">第 2 本 · 原理</span></td><td class="use">节点元信息、格计数 · mono</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout"><p>CJK 上等宽字距不要超过 <code>.1em</code>——再大会散。第一版暖纸样张用了 <code>.16em</code>，中文标签看起来是断开的。</p></div>
+
+    <h3>间距 · 8px 网格</h3>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:4px"></div><div class="nm">--s1 · 4px</div><p class="use">徽章内间隙</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:8px"></div><div class="nm">--s2 · 8px</div><p class="use">chip 之间</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:12px"></div><div class="nm">--s3 · 12px</div><p class="use">单元格内边距</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:16px"></div><div class="nm">--s4 · 16px</div><p class="use">行内边距</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:24px"></div><div class="nm">--s5 · 24px</div><p class="use">卡片内边距、版心边距</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:32px"></div><div class="nm">--s6 · 32px</div><p class="use">页面左右留白</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:48px"></div><div class="nm">--s7 · 48px</div><p class="use">区块之间</p></div>
+      <div class="sw"><div class="chip" style="background:var(--sunk);height:72px"></div><div class="nm">--s8 · 72px</div><p class="use">大分区之间</p></div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 03 组件 ───────────────────────── -->
+  <section id="components">
+    <div class="sec-head"><h2>03 · 组件</h2><span class="ds-label">7 个 · 活的示例</span></div>
+
+    <div class="demos">
+      <div class="demo">
+        <span class="cap">书籍徽章 · .ds-book</span>
+        <div class="stage">
+          <span class="ds-book ds-book--1">1</span><span class="ds-book ds-book--2">2</span>
+          <span class="ds-book ds-book--3">3</span><span class="ds-book ds-book--4">4</span>
+          <span class="ds-book ds-book--5">5</span><span class="ds-book ds-book--6">6</span>
+          <span class="ds-book ds-book--1">7</span><span class="ds-book ds-book--2">8</span>
+          <span class="ds-book ds-book--3">9</span><span class="ds-book ds-book--4">10</span>
+        </div>
+        <p class="note">第 7 本起颜色循环，数字负责区分。这是原则 2 的落地形态。</p>
+      </div>
+
+      <div class="demo">
+        <span class="cap">未覆盖格 · .ds-gap</span>
+        <div class="stage" style="padding:0">
+          <table style="width:100%">
+            <tr><td style="width:50%">2 节点<br><span style="color:var(--ink-3)">· 信息力</span></td>
+                <td class="ds-gap"><span>未涉及</span></td></tr>
+          </table>
+        </div>
+        <p class="note">斜线底纹 + 标签，必要时带一句原因。永远不要留纯空白——那读起来像数据缺失。</p>
+      </div>
+
+      <div class="demo">
+        <span class="cap">结论标签 · .ds-tag</span>
+        <div class="stage">
+          <span class="ds-tag ds-tag--agree">结论一致</span>
+          <span class="ds-tag ds-tag--diverge">观点分歧</span>
+          <span class="ds-tag ds-tag--single">仅一本</span>
+        </div>
+        <p class="note">三态靠形区分（实心 / 描边 / 虚线），颜色只是加强——符合"颜色不承担唯一语义"。</p>
+      </div>
+
+      <div class="demo">
+        <span class="cap">过滤器 · .ds-filter</span>
+        <div class="stage">
+          <button class="ds-filter" aria-pressed="true">跨书主题 <b>140</b></button>
+          <button class="ds-filter">方法路径 <b>35</b></button>
+          <button class="ds-filter">观点分歧 <b>48</b></button>
+        </div>
+        <p class="note">未选中无填充无描边，只留下划线。分面<b>必须带计数</b>——200 条时没有计数就是盲选。</p>
+      </div>
+
+      <div class="demo">
+        <span class="cap">分区标题 · .ds-section-head</span>
+        <div class="stage" style="display:block">
+          <div class="ds-section-head" style="padding-top:0">
+            <h2 style="font-size:var(--fs-title)">跨书主题</h2>
+            <span class="ds-label" style="font-size:var(--fs-nano)">140 个</span>
+          </div>
+        </div>
+        <p class="note">24px + 2px 墨线。200 行时它是唯一的导航骨架，必须明显重于 17px 的行标题。</p>
+      </div>
+
+      <div class="demo">
+        <span class="cap">关系连线 · .ds-edge</span>
+        <div class="stage">
+          <svg width="100%" height="56" viewBox="0 0 240 56">
+            <path class="ds-edge" d="M10,16 H110"/>
+            <path class="ds-edge ds-edge--cross" d="M10,42 H90"/>
+            <rect x="96" y="34" width="58" height="15" fill="var(--sheet)"/>
+            <text class="ds-edge-label" x="101" y="45">观点分歧</text>
+            <path class="ds-edge ds-edge--cross" d="M154,42 H230"/>
+          </svg>
+        </div>
+        <p class="note">书内实线、跨书虚线。标签块宽 58px，所以列间距必须 ≥64px——否则会被节点盖住。</p>
+      </div>
+
+      <div class="demo">
+        <span class="cap">微标签 · .ds-label</span>
+        <div class="stage">
+          <span class="ds-label">问题探索 · 第 02 号视图</span>
+        </div>
+        <p class="note">等宽 + 大写 + <code>.1em</code> 字距。所有 eyebrow、计数、元信息共用同一个类。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 04 两个模式 ───────────────────────── -->
+  <section id="modes">
+    <div class="sec-head"><h2>04 · 两个模式</h2><span class="ds-label">同一套视觉语言 · 只差布局与密度</span></div>
+
+    <div class="callout"><p>两个模式<b>不是</b>两套设计系统。它们共用全部令牌与组件，差别只有两处：布局骨架，以及密度——专家模式的字阶在导读模式基础上整体降一级（<code>.mode-expert</code>）。深色是正交选项，两个模式都能开，不用来区分模式。</p></div>
+
+    <div class="layouts">
+      <div class="layout">
+        <h4>导读模式</h4>
+        <p class="sub">消费 compiler 策展好的视图。单栏读栏 <code>46rem</code>，图版可破栏到 <code>80rem</code>。样张：C2 / F</p>
+        <div class="diagram">
+          <div class="band">报头 + 工作区导航</div>
+          <div class="band">卷首：问题 · 书目 · 规模</div>
+          <div class="band">视图切换（细线目录格）</div>
+          <div class="band hero">一句话结论　21px serif + 2px 左规</div>
+          <div class="band hero">四步走　为什么 / 怎么做 / 依据</div>
+          <div class="band main">主表示：矩阵 或 图版（破栏）</div>
+          <div class="band">适用条件 / 局限（两栏细线注记）</div>
+        </div>
+        <p class="note" style="font-size:var(--fs-micro);color:var(--ink-3);margin-top:var(--s3);line-height:1.7">顺序即论证顺序：先给结论，再给推理，最后才给证据。图永远在文字之后。</p>
+      </div>
+
+      <div class="layout">
+        <h4>专家模式</h4>
+        <p class="sub">自己造视图。外壳固定，主舞台是插槽。样张：B′</p>
+        <div class="diagram">
+          <div class="band">顶栏 44px：面包屑 · 视图选择器 ⌘K · 动作</div>
+          <div class="row">
+            <div class="col"><div class="band" style="height:100%;writing-mode:vertical-rl;text-align:center">导轨 56</div></div>
+            <div class="col">
+              <div class="band">浮动工具条：表示法 · 维度 · 筛选 · 计数</div>
+              <div class="band main">主舞台（插槽）</div>
+            </div>
+            <div class="col"><div class="band" style="height:100%">检视器 340</div></div>
+          </div>
+        </div>
+        <p class="note" style="font-size:var(--fs-micro);color:var(--ink-3);margin-top:var(--s3);line-height:1.7">检视器与主舞台联动：点矩阵一行 / 点画布一个节点，都在右侧展开详情与依据。同一套机制。</p>
+      </div>
+    </div>
+
+    <h3>密度对照</h3>
+    <table class="tbl">
+      <thead><tr><th style="width:12rem">角色</th><th>导读模式</th><th>专家模式</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><b>行 / 卡片标题</b></td><td><code>--fs-item</code> 17px</td><td><code>--fs-ui</code> 14px</td><td>降一级</td></tr>
+        <tr><td><b>正文</b></td><td><code>--fs-prose</code> 16px</td><td><code>--fs-meta</code> 13px</td><td>降一级</td></tr>
+        <tr><td><b>次要说明</b></td><td><code>--fs-meta</code> 13px</td><td><code>--fs-micro</code> 11.5px</td><td>降一级</td></tr>
+        <tr><td><b>行高</b></td><td>1.85</td><td>1.7</td><td>密度换信息量</td></tr>
+        <tr><td><b>令牌 / 组件</b></td><td colspan="2" style="text-align:center">完全相同</td><td>只有上面四行不同</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ───────────────────────── 05 表示法 ───────────────────────── -->
+  <section id="representation">
+    <div class="sec-head"><h2>05 · 表示法选择</h2><span class="ds-label">主舞台放什么，由视图类型决定</span></div>
+
+    <table class="tbl">
+      <thead><tr><th style="width:14rem">视图类型</th><th style="width:9rem">主表示</th><th style="width:9rem">次表示</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr><td><b>问题探索 · 2 书</b></td><td>画布</td><td>—</td><td>节点少、关系有方向性，图是最优表示。</td></tr>
+        <tr><td><b>问题探索 · 3 书以上</b></td><td>矩阵</td><td>画布（折叠）</td><td>两两关系 C(n,2) 爆炸且语义冗余；矩阵能显示覆盖缺口，图不能。保留画布是因为矩阵表达不了方向性。</td></tr>
+        <tr><td><b>跨书主题（bridge）</b></td><td>画布</td><td>—</td><td>本来就是一对书的局部关系。</td></tr>
+        <tr><td><b>方法路径</b></td><td>线性步骤</td><td>—</td><td>它是一条链，不是一张网。</td></tr>
+        <tr><td><b>全景</b></td><td>聚合层</td><td>节点层（放大后）</td><td>1,240 节点无法同时"看全"与"看清"。聚合层回答"有什么"，节点层回答"是什么"。</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout"><p>一句话判据：<b>图表达"有关系"，矩阵表达"没有关系"。</b>当"哪本书没谈这一块"是用户需要知道的信息时，就该用矩阵。</p></div>
+  </section>
+
+  <!-- ───────────────────────── 06 落地 ───────────────────────── -->
+  <section id="adopt">
+    <div class="sec-head"><h2>06 · 落地清单</h2><span class="ds-label">按代价从低到高</span></div>
+    <p>前四项是纯前端，不依赖任何数据模型改动，可以独立落地。<br>
+    可执行版本（含文件位置、验证方式、依赖关系）在 <a class="ref" href="adoption-checklist.md">adoption-checklist.md</a>——
+    那份能勾、能 diff、能进 PR，这里只是概览。</p>
+
+    <ol class="checklist">
+      <li><span class="box"></span>
+        <span class="txt"><b>补掉 book-7 及以后的色彩缺口</b>
+          <code>styles.css</code> 只定义到 <code>--book-6</code>，第 7 本的 <code>.canvas-node--book-7</code> 匹配不到规则会静默失去颜色。改成 6 色循环 + 数字徽章为主。</span>
+        <span class="cost">CSS + 少量组件</span></li>
+      <li><span class="box"></span>
+        <span class="txt"><b>建立字阶，元数据降级</b>
+          现在标题/描述/统计行/书名行几乎同字重同字号，只靠位置区分。按 02 节的 9 级字阶重排。</span>
+        <span class="cost">CSS</span></li>
+      <li><span class="box"></span>
+        <span class="txt"><b>图例从画布浮层移进图注</b>
+          <code>.canvas-legend</code> 固定在右上角，全景下正好盖住右侧两列节点。低频信息不该占高价值空间。</span>
+        <span class="cost">CSS + 结构</span></li>
+      <li><span class="box"></span>
+        <span class="txt"><b>滚轮劫持加修饰键</b>
+          <code>KnowledgeCanvas</code> 同时开着 <code>panOnScroll</code> 与 <code>zoomOnScroll</code>，画布上滚轮永远不翻页且无提示。</span>
+        <span class="cost">一处 props</span></li>
+      <li><span class="box"></span>
+        <span class="txt"><b>全景默认不 fitView 全部</b>
+          改为渲染聚合层，或 fit 到有意义的子集。同时需要 <code>onlyRenderVisibleElements</code>。</span>
+        <span class="cost">画布组件</span></li>
+      <li><span class="box"></span>
+        <span class="txt"><b>ViewPicker 升级为可检索索引</b>
+          现在没有搜索、分页或虚拟化。12 个视图以后就不能用了。</span>
+        <span class="cost">新页面</span></li>
+      <li><span class="box"></span>
+        <span class="txt"><b>主舞台增加矩阵表示</b>
+          插槽已存在（<code>ExplorePage.tsx:252</code> 已在画布 / 移动画布 / 方法链之间切换），
+          所以是加第三个分支 + 把选择规则写明确。矩阵的行可先用已有字段切，不必等 compiler。</span>
+        <span class="cost">前端</span></li>
+      <li><span class="box"></span>
+        <span class="txt"><b>加 crossBookTheme 实体</b>
+          现在 <code>themeCoverage</code> 是书内分组、<code>connection</code> 严格二元、<code>synthesis</code> 是结论不是容器——没有任何东西能表达"一个主题由多本书的内容组成"。</span>
+        <span class="cost">compiler + schema</span></li>
+    </ol>
+
+    <h3>已知的数据模型缺口</h3>
+    <table class="tbl">
+      <thead><tr><th style="width:14rem">需要</th><th style="width:10rem">现状</th><th>缺什么</th></tr></thead>
+      <tbody>
+        <tr><td><b>跨书主题</b></td><td><code>themeCoverage</code> 带 <code>bookKey</code></td><td>是书内语义分组，实际数据里 15 个主题无一跨书。全景因此只能以书为列。</td></tr>
+        <tr><td><b>N 元共答关系</b></td><td><code>connection</code> 严格二元</td><td><code>from</code>/<code>to</code> 各一个节点。"四本书共同回答"只能拆成 6 条两两关系或一个综合节点。</td></tr>
+        <tr><td><b>问题的子维度</b></td><td>无</td><td>矩阵的行需要它。<code>synthesis.supportedBy</code> 是 N 元的，但它是结论的依据列表，不是维度轴。</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,232 @@
+/**
+ * Books to Knowledge Graph · 探索页设计系统
+ * 从 docs/design/explore-samples/ 的 8 版样张收敛而来，可直接与
+ * packages/web/src/styles.css 对拍。
+ *
+ * 两条贯穿全篇的约束：
+ * 1. 纸(#f4faf3) 与白卡(#fff) 对比只有 1.06:1 —— 填充无法承担层级，
+ *    层级必须来自字阶与线。
+ * 2. 颜色不承担唯一语义（沿用现有规格 §5.1）。书籍身份由数字徽章承担，
+ *    颜色只有 6 个、第 7 本起循环复用。
+ */
+
+:root {
+  /* ── 表面：四层，靠明度分层 ───────────────────────────────── */
+  --paper: #f4faf3;        /* 页面底。与 packages/web 现有 --canvas 同值 */
+  --sheet: #ffffff;        /* 卡片、徽章、输入框 */
+  --sunk: #eaf2e8;         /* 工具条、表头、分组块 */
+  --sunk-strong: #e2ece0;  /* 选中行、二级下沉 */
+
+  /* ── 油墨：三级 ───────────────────────────────────────────
+     --ink-3 是 4.5:1 的下限值，不要再调浅：13px 的一句话结论按正文算，
+     需要 4.5:1（纸上 4.75、白卡上 5.08）。早期暖色版这里只有 3.86:1。 */
+  --ink: #1b2620;          /* 纸上 14.74:1 */
+  --ink-2: #44544b;        /* 纸上 7.55:1 */
+  --ink-3: #627369;        /* 纸上 4.75:1 —— 弱色文字下限 */
+
+  /* ── 线：两级，1px 发丝线是主要的层级手段 ─────────────────── */
+  --rule: #dbe7d9;         /* 行分隔、卡片描边 */
+  --rule-strong: #bed0bc;  /* 分区边界、控件描边 */
+
+  /* focus ring 沿用现有规格，跨明暗都可见 */
+  --focus: #1a56db;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* ── 书籍色：等明度、按色相区分 ─────────────────────────────
+     分类色的标准做法：明度接近（L 0.27–0.45），靠色相分辨，
+     避免某本书因为更深而显得更重要。最小相邻色相间距 27.8°。
+     只有 6 个：第 N 本用 --bk((N-1) mod 6 + 1)，身份看数字不看色。 */
+  --bk1: #9a5d18;  /* 32°  赭   白卡上 5.19:1 */
+  --bk2: #2f6b4a;  /* 147° 绿   6.18:1 */
+  --bk3: #2f6288;  /* 206° 蓝   6.37:1 */
+  --bk4: #a8453f;  /* 3°   砖   5.72:1 */
+  --bk5: #1c6f6c;  /* 178° 青   5.80:1 */
+  --bk6: #5f4a86;  /* 261° 紫   7.31:1 */
+  --synth: #5c6b60;          /* AI 综合节点：不归属任何书，去彩度 */
+  --highlight: #cfe8c6;      /* 检索命中高亮 */
+
+  /* ── 字族 ─────────────────────────────────────────────────
+     宋体承担标题与正文（CJK 衬线 = 可信、耐读），
+     无衬线只做 UI chrome，等宽只做元数据与计数。 */
+  --serif: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+
+  /* ── 字阶：9 级，按角色而非按数值命名 ───────────────────────
+     样张里曾散出 23 个字号，收敛到这 9 级。新增字号前先确认
+     现有 9 级都不合适。 */
+  --fs-display: clamp(28px, 3.6vw, 40px);  /* 页面标题 · serif 600 */
+  --fs-title: 24px;                         /* 分区标题 · serif 600 */
+  --fs-lede: 21px;                          /* 一句话结论 · serif 500 */
+  --fs-subtitle: 20px;                      /* 图版/子区标题 · serif 600 */
+  --fs-item: 17px;                          /* 行标题、卡片标题 · serif 600 */
+  --fs-prose: 16px;                         /* 宋体正文 · lh 1.85 */
+  --fs-ui: 14px;                            /* UI 控件、密集正文 · sans */
+  --fs-meta: 13px;                          /* 次要说明、结论预览 · sans */
+  --fs-micro: 11.5px;                       /* 标签、图例、计数 · mono */
+  --fs-nano: 10px;                          /* 节点元信息、格计数 · mono */
+
+  /* CJK 上等宽字距别超过 .1em，再大会散 */
+  --track-label: 0.1em;
+  --track-mono: 0.04em;
+
+  --lh-prose: 1.85;
+  --lh-ui: 1.6;
+  --lh-tight: 1.35;
+
+  /* ── 间距：8px 网格 ─────────────────────────────────────── */
+  --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px;
+  --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+
+  /* ── 版心 ─────────────────────────────────────────────────
+     导读模式：读栏 46rem，图版可破栏到 80rem。
+     专家模式：满宽，靠 rail/inspector 定界。 */
+  --measure: 46rem;
+  --page: 80rem;
+
+  /* ── 专家模式外壳 ─────────────────────────────────────────── */
+  --rail: 56px;
+  --topbar: 44px;
+  --inspector: 340px;
+
+  color-scheme: light;
+}
+
+/**
+ * 密度：专家模式 = 导读模式各降一级。
+ * 这是两个模式唯一的系统性差别 —— 不靠配色区分，只靠字阶与布局。
+ */
+.mode-expert {
+  --fs-item: var(--fs-ui);      /* 17 → 14 */
+  --fs-prose: var(--fs-meta);   /* 16 → 13 */
+  --fs-meta: var(--fs-micro);   /* 13 → 11.5 */
+  --lh-prose: 1.7;
+}
+
+/* ── 基础原语 ──────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs-prose);
+  line-height: var(--lh-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* 微标签：等宽 + 大写 + 收敛字距。所有 eyebrow / 计数 / 元信息共用 */
+.ds-label {
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* 书籍徽章：数字是主标识，色条是辅助。第 7 本起颜色循环 */
+.ds-book {
+  font-family: var(--mono);
+  font-size: var(--fs-nano);
+  font-weight: 600;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--sheet);
+  color: var(--ink-2);
+  border: 1px solid var(--rule-strong);
+  border-bottom-width: 3px;
+}
+.ds-book--1 { border-bottom-color: var(--bk1); }
+.ds-book--2 { border-bottom-color: var(--bk2); }
+.ds-book--3 { border-bottom-color: var(--bk3); }
+.ds-book--4 { border-bottom-color: var(--bk4); }
+.ds-book--5 { border-bottom-color: var(--bk5); }
+.ds-book--6 { border-bottom-color: var(--bk6); }
+
+/* 未覆盖格：空白是信息，不是缺陷 —— 给它自己的语汇但不喧宾夺主 */
+.ds-gap {
+  background: repeating-linear-gradient(
+    -45deg, transparent, transparent 5px,
+    var(--sunk) 5px, var(--sunk) 6px);
+}
+.ds-gap > span {
+  font-family: var(--mono);
+  font-size: var(--fs-nano);
+  letter-spacing: var(--track-mono);
+  color: var(--ink-3);
+}
+
+/* 结论标签：三态，靠形不靠色（色只是加强） */
+.ds-tag {
+  font-family: var(--mono);
+  font-size: var(--fs-nano);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--rule-strong);
+  padding: 2px 6px;
+  color: var(--ink-2);
+  display: inline-block;
+}
+.ds-tag--agree { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.ds-tag--diverge { border-color: var(--bk4); color: var(--bk4); }
+.ds-tag--single { border-style: dashed; }
+
+/* 分区标题：200 行时它是唯一的导航骨架，必须明显重于行标题 */
+.ds-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: var(--s4) 0 var(--s3);
+  border-bottom: 2px solid var(--ink);
+}
+.ds-section-head h2 {
+  font-family: var(--serif);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  margin: 0;
+}
+
+/* 过滤器：未选中不要填充和描边，只留下划线；选中才是实心墨块。
+   9 个带框 chip 并排会变成一条很吵的横条。 */
+.ds-filter {
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  padding: 4px 2px;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: inherit;
+}
+.ds-filter:hover { border-bottom-color: var(--ink-3); color: var(--ink); }
+.ds-filter[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--sheet);
+  padding: 4px 9px;
+  border-bottom-color: transparent;
+}
+
+/* 关系连线：书内实线、跨书虚线。标签块必须放得下 —— 列间距 ≥ 64px */
+.ds-edge { fill: none; stroke: var(--rule-strong); stroke-width: 1; }
+.ds-edge--cross { stroke: var(--ink-3); stroke-dasharray: 5 4; }
+.ds-edge-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  fill: var(--ink-3);
+  text-transform: uppercase;
+}
