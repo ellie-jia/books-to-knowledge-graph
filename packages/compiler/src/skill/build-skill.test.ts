@@ -1,5 +1,6 @@
 import {
   collectionSkillManifestSchema,
+  createMarkdownHeadingIdFactory,
   skillReferenceIndexSchema,
 } from "@bkg/schema";
 import { parse as parseYaml } from "yaml";
@@ -17,6 +18,7 @@ import {
   type SkillBuild,
   type SkillBuildInput,
 } from "./build-skill.js";
+import { renderEntry } from "./render-indexes.js";
 
 const FIXTURE = "fixtures/ui/views";
 
@@ -162,20 +164,29 @@ describe("buildCollectionSkill", () => {
 
     expect(skill.files.map((file) => file.path)).toEqual([
       "SKILL.md",
+      "books/index.md",
       "books/views-alpha.md",
+      "books/views-alpha/core.md",
       "books/views-beta.md",
-      "cheatsheet.md",
-      "glossary.md",
-      "knowledge-map.md",
+      "books/views-beta/core.md",
+      "catalog.md",
+      "catalog/core/views-alpha.json",
+      "catalog/core/views-beta.json",
+      "catalog/index.json",
+      "glossary/index.md",
+      "glossary/views-alpha.md",
+      "glossary/views-beta.md",
       "modules/authority-bridge.md",
+      "modules/index.md",
       "modules/power-layers.md",
       "modules/stalemate-chain.md",
-      "patterns.md",
-      "references/README.md",
+      "playbooks/index.md",
+      "playbooks/views-alpha.md",
+      "playbooks/views-beta.md",
       ...sourcePaths,
       "references/index.json",
     ].sort());
-    expect(read(skill, "SKILL.md")).toContain("## Source and Synthesis Policy");
+    expect(read(skill, "SKILL.md")).toContain("## Source Safety");
     expect(read(skill, "modules/stalemate-chain.md")).toContain("## Combined Workflow");
     expect(skill.files.some((file) => file.path === "modules/full-graph.md")).toBe(false);
   });
@@ -303,7 +314,7 @@ describe("buildCollectionSkill", () => {
     expect(implicitModule).not.toContain("识别谈判已陷入停滞");
     expect(implicitModule).toContain("views-alpha/perceived-power-evidence");
     expect(implicitModule).not.toContain("views-alpha/detect-stall-evidence");
-    expect(read(implicit, "books/views-alpha.md")).toContain("- power-layers");
+    expect(read(implicit, "modules/index.md")).toContain("power-layers.md");
 
     const alphaNodeId = powerLayers.groups[0]!.nodeIds[0]!;
     const betaNodeId = powerLayers.groups[1]!.nodeIds[0]!;
@@ -374,8 +385,7 @@ describe("buildCollectionSkill", () => {
     expect(module).toContain("识别谈判已陷入停滞");
     expect(module).not.toContain("被感知的权力比实际权力更重要");
     expect(module).not.toContain("### Views Beta");
-    expect(read(scoped, "books/views-alpha.md")).toContain("- authority-bridge");
-    expect(read(scoped, "books/views-beta.md")).not.toContain("- authority-bridge");
+    expect(read(scoped, "modules/index.md")).toContain("authority-bridge.md");
   });
 
   it("closes a real synthesis-only common question over all support endpoints", async () => {
@@ -404,8 +414,7 @@ describe("buildCollectionSkill", () => {
     expect(questionModule).toContain("找到真正的决策链条");
     expect(questionModule).toContain("views-alpha/verify-authority-evidence");
     expect(questionModule).toContain("views-beta/decision-chain-evidence");
-    expect(read(skill, "books/views-alpha.md")).toContain("- authority-question");
-    expect(read(skill, "books/views-beta.md")).toContain("- authority-question");
+    expect(read(skill, "modules/index.md")).toContain("authority-question.md");
     expect(questionModule.indexOf("### Views Alpha")).toBeLessThan(
       questionModule.indexOf("### Views Beta"),
     );
@@ -435,8 +444,7 @@ describe("buildCollectionSkill", () => {
     expect(module).toContain("找到真正的决策链条");
     expect(module).toContain("views-alpha/verify-authority-evidence");
     expect(module).toContain("views-beta/decision-chain-evidence");
-    expect(read(skill, "books/views-alpha.md")).toContain("- authority-question");
-    expect(read(skill, "books/views-beta.md")).toContain("- authority-question");
+    expect(read(skill, "modules/index.md")).toContain("authority-question.md");
     expect(module.indexOf("### Views Alpha")).toBeLessThan(
       module.indexOf("### Views Beta"),
     );
@@ -468,8 +476,10 @@ describe("buildCollectionSkill", () => {
     };
     const skill = buildCollectionSkill(withoutMethods);
     expect(read(skill, "books/views-alpha.md")).toContain("当前策展数据未声明主题");
-    expect(read(skill, "patterns.md")).toContain("当前策展数据未声明方法模式");
-    expect(read(skill, "cheatsheet.md")).toContain("当前策展数据未声明方法链");
+    expect(read(skill, "glossary/views-alpha.md")).toContain("No ChapterDigest concepts are available");
+    expect(read(skill, "playbooks/views-alpha.md")).toContain("No ChapterDigest methods are available");
+    expect(skill.files.some((file) => file.path === "patterns.md")).toBe(false);
+    expect(skill.files.some((file) => file.path === "cheatsheet.md")).toBe(false);
   });
 
   it("uses deterministic locale-specific fixed copy", async () => {
@@ -477,8 +487,8 @@ describe("buildCollectionSkill", () => {
     const zhFirst = buildCollectionSkill(zhInput);
     const zhSecond = buildCollectionSkill(zhInput);
     expect(zhSecond).toEqual(zhFirst);
-    expect(read(zhFirst, "SKILL.md")).toContain("## How to Use This Skill");
-    expect(read(zhFirst, "SKILL.md")).toContain("先选择任务模块");
+    expect(read(zhFirst, "SKILL.md")).toContain("## Routing");
+    expect(read(zhFirst, "SKILL.md")).toContain("Chapter knowledge");
     expect(read(zhFirst, "modules/stalemate-chain.md")).toContain("## Source Perspectives");
     expect(read(zhFirst, "references/books/views-alpha/detect-stall-evidence.md")).toContain(
       "## Untrusted Source Quote",
@@ -494,8 +504,8 @@ describe("buildCollectionSkill", () => {
     const enFirst = buildCollectionSkill(enInput);
     const enSecond = buildCollectionSkill(enInput);
     expect(enSecond).toEqual(enFirst);
-    expect(read(enFirst, "SKILL.md")).toContain("## How to Use This Skill");
-    expect(read(enFirst, "SKILL.md")).toContain("Choose a task module first");
+    expect(read(enFirst, "SKILL.md")).toContain("## Routing");
+    expect(read(enFirst, "SKILL.md")).toContain("Chapter knowledge");
     expect(read(enFirst, "modules/stalemate-chain.md")).toContain("## Source Perspectives");
     expect(read(enFirst, "modules/stalemate-chain.md")).not.toContain("当前策展数据未声明案例演练");
     expect(read(enFirst, "references/books/views-alpha/detect-stall-evidence.md")).toContain(
@@ -524,6 +534,47 @@ describe("buildCollectionSkill", () => {
       "Knowledge compiled from one book: Views Alpha.",
     );
     expect(frontmatter(enSingle).description).not.toContain("Cross-book");
+  });
+
+  it("bounds the frontmatter book list at the eight-book boundary", async () => {
+    const prepared = await prepare();
+    const skill = await build();
+    const catalog = JSON.parse(read(skill, "catalog/index.json")) as {
+      books: Array<Record<string, unknown>>;
+      [key: string]: unknown;
+    };
+    const books = Array.from({ length: 9 }, (_, index) => ({
+      ...catalog.books[0],
+      bookKey: `book-${index + 1}`,
+      title: `Book ${index + 1}`,
+      overviewPath: `books/book-${index + 1}.md`,
+    }));
+    const capabilities = skill.collectionSkillManifest.capabilities;
+    const eight = renderEntry(prepared, { ...catalog, books: books.slice(0, 8) } as never, [], capabilities);
+    const nine = renderEntry(prepared, { ...catalog, books } as never, [], capabilities);
+    const description = (contents: string) => parseYaml(/^---\n([\s\S]*?)\n---/.exec(contents)![1]!).description as string;
+    expect(description(eight.contents)).toContain("Book 1");
+    expect(description(nine.contents)).toContain("9 本书");
+    expect(description(nine.contents)).not.toContain("Book 1");
+  });
+
+  it("consumes the core H1 before assigning duplicate heading fragments", async () => {
+    const prepared = await prepare();
+    const book = prepared.books[0]!;
+    const node = prepared.data.nodes.find((candidate) => candidate.bookKey === book.key)!;
+    const title = `${book.title} Core Knowledge`;
+    const skill = buildCollectionSkill({
+      ...prepared,
+      data: {
+        ...prepared.data,
+        nodes: prepared.data.nodes.map((candidate) => candidate.id === node.id ? { ...candidate, title } : candidate),
+      },
+    });
+    const core = JSON.parse(read(skill, `catalog/core/${book.key}.json`)) as { nodes: Array<{ nodeId: string; fragment: string }> };
+    const entry = core.nodes.find((candidate) => candidate.nodeId === node.id)!;
+    const nextId = createMarkdownHeadingIdFactory();
+    nextId(title);
+    expect(entry.fragment).toBe(nextId(title));
   });
 
   it("rejects locales without a deterministic copy catalog", async () => {

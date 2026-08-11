@@ -137,7 +137,7 @@ describe("validateOutputs publicationExtras", () => {
       collectionSkillManifest: {
         ...p.skill.collectionSkillManifest,
         files: p.skill.collectionSkillManifest.files.map((file) =>
-          file.path === "glossary.md" ? { ...file, path: "glossary-renamed.md" } : file,
+          file.path === "catalog.md" ? { ...file, path: "catalog-renamed.md" } : file,
         ).sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0)),
       },
     };

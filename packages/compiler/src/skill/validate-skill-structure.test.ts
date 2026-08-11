@@ -1,0 +1,169 @@
+import {
+  collectionSkillChapterCatalogSchema,
+  type ChapterDigestRuntime,
+  type SkillBrowseFile,
+} from "@bkg/schema";
+import { describe, expect, it } from "vitest";
+import { fixtureToCompileInput } from "../compile-input.js";
+import { buildBookRuntimes } from "../emit-book-runtime.js";
+import { buildDistData } from "../emit-dist-data.js";
+import { buildLocalSources } from "../emit-local-sources.js";
+import { loadFixture } from "../load-fixture.js";
+import { buildCanvas } from "../views/emit-canvas.js";
+import { buildMethodChains } from "../views/emit-method-chain.js";
+import { buildViewIndex } from "../views/emit-view-index.js";
+import { buildCollectionSkill, type SkillBuild, type SkillBuildInput } from "./build-skill.js";
+import { validateSkillStructure, type SkillStructureAuthority } from "./validate-skill-structure.js";
+
+const FIXTURE = "fixtures/ui/views";
+
+async function prepareReadySkill(): Promise<{ readonly skill: SkillBuild; readonly authority: SkillStructureAuthority }> {
+  const fixture = await loadFixture(FIXTURE);
+  const input = fixtureToCompileInput(fixture);
+  const localSources = buildLocalSources(input);
+  const data = buildDistData(input, {
+    localSourceFingerprints: Object.fromEntries(localSources.books.map((book) => [book.bookKey, book.fingerprint])),
+  });
+  const books = await buildBookRuntimes(input, data);
+  const book = books[0]!;
+  const outline = book.outline[0]!;
+  const sourceKey = data.sources.find((source) => source.bookKey === book.key)?.key ?? `${book.key}/${outline.chapterKey}-source`;
+  const digest: ChapterDigestRuntime = {
+    schemaVersion: 1,
+    bookKey: book.key,
+    chapterKey: outline.chapterKey,
+    summary: { text: "本章摘要。", sourceKeys: [sourceKey] },
+    concepts: [{ key: "concept-a", term: "概念 A", definition: "概念定义。", sourceKeys: [sourceKey], promotedNodeIds: [] }],
+    methods: [],
+    mechanisms: [],
+    conditions: [],
+    limitations: [],
+  };
+  const readyBooks = books.map((candidate) => candidate.key === book.key
+    ? {
+        ...candidate,
+        outline: candidate.outline.map((entry) => entry.chapterKey === outline.chapterKey
+          ? { ...entry, digestPath: `books/${book.key}/chapter-digests/${outline.chapterKey}.json`, digestState: "ready" as const }
+          : entry),
+      }
+    : candidate);
+  const canvas = await buildCanvas(input, data);
+  const methodChains = buildMethodChains(input, data);
+  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const buildInput: SkillBuildInput = {
+    input,
+    data,
+    books: readyBooks,
+    canvas,
+    methodChains,
+    viewIndex,
+    chapterDigests: [{ bookKey: book.key, digest }],
+  };
+  const skill = buildCollectionSkill(buildInput);
+  return {
+    skill,
+    authority: {
+      collectionId: input.collection.id,
+      books: readyBooks,
+      chapterDigests: [{ bookKey: book.key, digest }],
+      nodes: data.nodes,
+      portableQuoteTexts: [],
+      portableQuoteOverlap: "[quote overlap]",
+    },
+  };
+}
+
+function manifestFor(skill: SkillBuild, files: SkillBuild["files"]): SkillBuild["collectionSkillManifest"] {
+  const browseFiles: SkillBrowseFile[] = files.map((file) => ({
+    path: file.path,
+    mediaType: file.path.endsWith(".md") ? "text/markdown" : "application/json",
+  }));
+  return { ...skill.collectionSkillManifest, files: browseFiles };
+}
+
+function replaceFile(skill: SkillBuild, path: string, transform: (contents: string) => string): SkillBuild {
+  return {
+    ...skill,
+    files: skill.files.map((file) => file.path === path ? { ...file, contents: transform(file.contents) } : file),
+    collectionSkillManifest: skill.collectionSkillManifest,
+  };
+}
+
+describe("validateSkillStructure completeness", () => {
+  it("rejects duplicate output paths instead of silently collapsing them", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    expect(() => validateSkillStructure(
+      [...skill.files, skill.files[0]!],
+      skill.collectionSkillManifest,
+      authority,
+    )).toThrow(/paths must be unique/);
+  });
+
+  it("rejects catalog capabilities that drift from the manifest", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const changed = replaceFile(skill, "catalog/index.json", (contents) => {
+      const catalog = JSON.parse(contents) as { capabilities: { fullChapterKnowledge: boolean } };
+      return JSON.stringify({
+        ...catalog,
+        capabilities: {
+          ...catalog.capabilities,
+          fullChapterKnowledge: !catalog.capabilities.fullChapterKnowledge,
+        },
+      });
+    });
+    expect(() => validateSkillStructure(changed.files, changed.collectionSkillManifest, authority)).toThrow(/capabilities/);
+  });
+
+  it("rejects duplicate core-node entries that preserve the apparent node set", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const path = "catalog/core/views-alpha.json";
+    const changed = replaceFile(skill, path, (contents) => {
+      const catalog = JSON.parse(contents) as { nodes: unknown[] };
+      return JSON.stringify({ ...catalog, nodes: [...catalog.nodes, catalog.nodes[0]] });
+    });
+    expect(() => validateSkillStructure(changed.files, changed.collectionSkillManifest, authority)).toThrow(/duplicate core node/);
+  });
+
+  it("rejects source references omitted from the reference index", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const changed = replaceFile(skill, "references/index.json", (contents) => {
+      const index = JSON.parse(contents) as { references: Record<string, unknown> };
+      const references = { ...index.references };
+      delete references[Object.keys(references)[0]!];
+      return JSON.stringify({ ...index, references });
+    });
+    expect(() => validateSkillStructure(changed.files, changed.collectionSkillManifest, authority)).toThrow(/source reference does not resolve/);
+  });
+
+  it("rejects an omitted semantic entry even when the manifest is updated to match", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const path = "catalog/books/views-alpha/ch01.json";
+    const files = skill.files.map((file) => file.path === path
+      ? { ...file, contents: JSON.stringify({ ...collectionSkillChapterCatalogSchema.parse(JSON.parse(file.contents)), entries: collectionSkillChapterCatalogSchema.parse(JSON.parse(file.contents)).entries.slice(1) }) }
+      : file);
+    const omittedSkill = { ...skill, files, collectionSkillManifest: manifestFor(skill, files) };
+    expect(() => validateSkillStructure(omittedSkill.files, omittedSkill.collectionSkillManifest, authority)).toThrow(/semantic entry set/);
+  });
+
+  it("rejects duplicate semantic entries through the chapter catalog schema", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const path = "catalog/books/views-alpha/ch01.json";
+    const duplicated = replaceFile(skill, path, (contents) => {
+      const catalog = collectionSkillChapterCatalogSchema.parse(JSON.parse(contents));
+      return JSON.stringify({ ...catalog, entries: [...catalog.entries, catalog.entries[0]] });
+    });
+    expect(() => validateSkillStructure(duplicated.files, duplicated.collectionSkillManifest, authority)).toThrow(/重复|duplicate/);
+  });
+
+  it("rejects a catalog fragment redirected to another valid heading", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const path = "catalog/books/views-alpha/ch01.json";
+    const redirected = replaceFile(skill, path, (contents) => {
+      const catalog = collectionSkillChapterCatalogSchema.parse(JSON.parse(contents));
+      const [first, second] = catalog.entries;
+      if (!first || !second) throw new Error("fixture must contain two chapter entries");
+      return JSON.stringify({ ...catalog, entries: [{ ...first, fragment: second.fragment }, ...catalog.entries.slice(1)] });
+    });
+    expect(() => validateSkillStructure(redirected.files, redirected.collectionSkillManifest, authority)).toThrow(/fragment\/title drift/);
+  });
+});

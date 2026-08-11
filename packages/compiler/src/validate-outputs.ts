@@ -32,6 +32,7 @@ import type { DistData } from "./emit-dist-data.js";
 import type { LocalSources } from "./emit-local-sources.js";
 import type { IdentityCandidates } from "./identity-ledger.js";
 import type { SkillBuild } from "./skill/build-skill.js";
+import { validateSkillStructure } from "./skill/validate-skill-structure.js";
 
 /**
  * Optional publish-only payload: `compile staging` never has these (no Skill scan, no build
@@ -107,12 +108,14 @@ export function validateOutputs(
   if (viewIndex) viewIndexSchema.parse(viewIndex);
   const digestEntries = publicationExtras?.chapterDigests ?? [];
   const digestKeys = new Set<string>();
+  const parsedDigestEntries: Array<{ readonly bookKey: string; readonly digest: import("@bkg/schema").ChapterDigestRuntime }> = [];
   for (const entry of digestEntries) {
     const digest = chapterDigestRuntimeSchema.parse(entry.digest);
     if (digest.bookKey !== entry.bookKey) throw new Error(`chapter Digest bookKey mismatch: ${entry.bookKey}/${digest.chapterKey}`);
     const key = `${digest.bookKey}/${digest.chapterKey}`;
     if (digestKeys.has(key)) throw new Error(`duplicate chapter Digest runtime: ${key}`);
     digestKeys.add(key);
+    parsedDigestEntries.push({ bookKey: entry.bookKey, digest });
   }
   const reports = (publicationExtras?.chapterCoverageReports ?? []).map((report) => chapterCoverageReportSchema.parse(report));
   if (new Set(reports.map((report) => report.bookKey)).size !== reports.length) {
@@ -146,10 +149,21 @@ export function validateOutputs(
     artifactManifestSchema.parse(skill.manifest);
     collectionSkillManifestSchema.parse(skill.collectionSkillManifest);
     skillReferenceIndexSchema.parse(skill.referenceIndex);
+    validateSkillStructure(skill.files, skill.collectionSkillManifest, {
+      collectionId: data.collection.id,
+      books: bookRuntimes,
+      chapterDigests: parsedDigestEntries,
+      nodes: data.nodes,
+      portableQuoteTexts: data.sources.map((source) => source.quote),
+      portableQuoteOverlap: data.collection.contentLocale === "zh-CN"
+        ? "［此处摘要与可携带引用重合，请按 source key 核验］"
+        : "[Summary overlaps a portable quote; verify it by source key]",
+    });
     // moduleKeys must exactly match the module files the renderer actually produced — a stale
     // manifest key (or a missing one) would silently break the Skill's own module index.
     const moduleFileKeys = skill.files
       .filter((file) => file.path.startsWith("modules/") && file.path.endsWith(".md"))
+      .filter((file) => file.path !== "modules/index.md")
       .map((file) => file.path.slice("modules/".length, -".md".length))
       .sort();
     const manifestModuleKeys = [...skill.collectionSkillManifest.moduleKeys].sort();

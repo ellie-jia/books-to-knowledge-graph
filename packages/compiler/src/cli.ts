@@ -107,6 +107,7 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
     methodChains,
     viewIndex,
     {
+      skill,
       chapterDigests: input.books.flatMap((book) =>
         buildChapterDigestOutputs(book).map((entry) => ({ bookKey: book.manifest.bookKey, digest: entry.runtime })),
       ),
