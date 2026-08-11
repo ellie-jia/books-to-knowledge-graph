@@ -1,15 +1,14 @@
 # BEGIN books-to-knowledge-graph local sources
 # 本地专属：含实质原文，不进版本控制。见 copyright-and-source-boundaries.md §7.1
 /data/
+# 私有工作目录（包括 .work/skill-evaluations/ 下的评测 request、回答、review 与 receipt）。
 /.work/
 /compiled/
 /local-sources/
 # END books-to-knowledge-graph local sources
 /build-report.json
 
-# .work/ 不加根锚点：publication/book kernel lock 文件（.work/locks/...）与 Gate 1
-# 产物在测试中会直接以 fixtures/ui/* 作为 workspaceRoot 生成，同名目录不存在任何
-# 应该入库的内容（没有任何 fixture 依赖被跟踪的 .work/ 文件）。
+# fixture 与测试 workspace 中的同名私有工作目录也不进入版本控制。
 .work/
 
 # dist/ 完全可重建；是否入库由项目策略决定，此处默认忽略
