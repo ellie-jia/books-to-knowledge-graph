@@ -59,3 +59,27 @@ describe("book colours", () => {
     expect(tokenValue("--book-7")).toBeNull();
   });
 });
+
+describe("explore page adopts the scale", () => {
+  function rulesForSelectorPrefix(prefix: string): string {
+    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((match) => match[1]!.split(",").some((selector) => selector.trim().startsWith(prefix)))
+      .map((match) => match[0]);
+    expect(rules, `${prefix} 规则不存在`).not.toHaveLength(0);
+    return rules.join("\n");
+  }
+
+  const VIEW_PICKER_REGION = rulesForSelectorPrefix(".view-picker");
+  const VIEW_GUIDE_REGION = rulesForSelectorPrefix(".view-guide");
+  const EXPLORE_REGIONS = `${VIEW_PICKER_REGION}\n${VIEW_GUIDE_REGION}`;
+
+  it("uses no literal font sizes in explore page rules", () => {
+    const literals = EXPLORE_REGIONS.match(/font-size:\s*[\d.]+(px|rem)/g) ?? [];
+    expect(literals, `仍有字面量字号：${literals.join(", ")}`).toHaveLength(0);
+  });
+
+  it("keeps the touch-target floor on explore controls", () => {
+    expect(VIEW_PICKER_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+    expect(VIEW_GUIDE_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+  });
+});
