@@ -45,3 +45,17 @@ describe("design tokens", () => {
     expect(tokenValue("--touch-target-min")).toBe("44px");
   });
 });
+
+describe("book colours", () => {
+  it("keeps six base colours with the retuned values", () => {
+    expect(tokenValue("--book-1")).toBe("#9a5d18");
+    expect(tokenValue("--book-6")).toBe("#5f4a86");
+  });
+
+  it("keeps exactly the six compiler-emitted base tokens", () => {
+    for (let index = 1; index <= 6; index += 1) {
+      expect(tokenValue(`--book-${index}`)).not.toBeNull();
+    }
+    expect(tokenValue("--book-7")).toBeNull();
+  });
+});

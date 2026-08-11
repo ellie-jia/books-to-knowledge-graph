@@ -5,6 +5,7 @@ import { firstSentence } from "../../../schema/src/sentences.js";
 export type ThemeCoverageEntry = {
   readonly bookKey: string;
   readonly displayIndex: number;
+  readonly colorToken: string;
   readonly nodeCount: number;
   readonly summary: string;
 };
@@ -51,7 +52,7 @@ function ThemeCoverageEntryView({ entry }: { readonly entry: ThemeCoverageEntry 
   const hasDisclosure = lead !== entry.summary;
   return (
     <li key={entry.bookKey} className="theme-coverage-entry" data-testid="theme-coverage-entry">
-      <span className={`theme-coverage-book theme-coverage-book--book-${entry.displayIndex}`}>
+      <span className={`theme-coverage-book theme-coverage-book--${entry.colorToken}`}>
         {t("common:collectionOverview.bookLabel", { index: entry.displayIndex })}
       </span>
       <span className="theme-coverage-count">

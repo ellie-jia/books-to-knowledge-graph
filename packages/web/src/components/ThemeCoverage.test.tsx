@@ -7,11 +7,16 @@ import { ThemeCoverage, selectThemeCoveragePreview, type ThemeCoverageGroup } fr
 const entry = (bookKey: string, displayIndex: number, summary: string) => ({
   bookKey,
   displayIndex,
+  colorToken: `book-${((displayIndex - 1) % 6) + 1}`,
   nodeCount: 2,
   summary,
 });
 
-describe("selectThemeCoveragePreview", () => {
+beforeAll(async () => {
+  await i18nReady;
+});
+
+describe("ThemeCoverage", () => {
   it("round-robins collection books before taking another group from the first book", () => {
     const groups: ThemeCoverageGroup[] = [
       { title: "A1", entries: [entry("book-a", 1, "a1。补充说明。")] },
@@ -27,12 +32,6 @@ describe("selectThemeCoveragePreview", () => {
       ...Array.from({ length: 8 }, (_, index) => ({ title: `主题 ${index}`, entries: [entry("soil", 1, `说明${index}。补充说明。`)] })),
     ];
     expect(selectThemeCoveragePreview(groups, ["soil", "urban"], 6)).toHaveLength(6);
-  });
-});
-
-describe("ThemeCoverage", () => {
-  beforeAll(async () => {
-    await i18nReady;
   });
 
   it("keeps each book's summary and exposes the unchanged full text", () => {
@@ -54,5 +53,21 @@ describe("ThemeCoverage", () => {
     fireEvent.click(buttons[0]!);
     expect(buttons[0]).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(soilSummary)).toBeTruthy();
+  });
+
+  it("uses the Book colour token rather than deriving it from displayIndex", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <ThemeCoverage
+          bookKeys={["book-7"]}
+          groups={[{
+            title: "共同主题",
+            entries: [{ bookKey: "book-7", displayIndex: 7, colorToken: "book-1", nodeCount: 2, summary: "共同主题摘要。" }],
+          }]}
+        />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector(".theme-coverage-book--book-1")).not.toBeNull();
+    expect(container.querySelector(".theme-coverage-book--book-7")).toBeNull();
   });
 });

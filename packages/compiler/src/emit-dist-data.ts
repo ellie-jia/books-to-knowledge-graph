@@ -23,7 +23,7 @@ import { assertNoIdCollisions, buildNodeIdIndex, deriveEdgeId, deriveNodeId } fr
 import type { LoadedBook } from "./load-fixture.js";
 import { buildSynthesisNodes } from "./synthesis-nodes.js";
 
-export const COMPILER_PUBLICATION_VERSION = "1.6.0";
+export const COMPILER_PUBLICATION_VERSION = "1.7.0";
 
 export type DistData = {
   readonly collection: Collection;
@@ -264,6 +264,12 @@ export class DependencyIsolationRequiredError extends Error {
   }
 }
 
+const BOOK_COLOUR_COUNT = 6;
+
+export function bookColorToken(displayIndex: number): `book-${number}` {
+  return `book-${((displayIndex - 1) % BOOK_COLOUR_COUNT) + 1}` as const;
+}
+
 export function buildDistData(input: CompileInput, options: BuildOptions = {}): DistData {
   if (input.isolatedSourceRefs.length > 0) {
     throw new DependencyIsolationRequiredError(input.isolatedSourceRefs);
@@ -275,7 +281,8 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
   const quoteBudget = policy.sourceSpanQuoteMaxGraphemes;
 
   const books: Book[] = input.books.map((book, index) => {
-    const colorToken = `book-${index + 1}` as const;
+    const displayIndex = index + 1;
+    const colorToken = bookColorToken(displayIndex);
     const localSourceFingerprint = options.localSourceFingerprints?.[book.manifest.bookKey];
     if (!localSourceFingerprint) {
       throw new Error(
@@ -285,7 +292,7 @@ export function buildDistData(input: CompileInput, options: BuildOptions = {}): 
     }
     return {
       key: book.manifest.bookKey,
-      displayIndex: index + 1,
+      displayIndex,
       title: book.bookMap.short_title,
       author: book.manifest.author,
       language: book.manifest.language,

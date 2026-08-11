@@ -45,7 +45,7 @@ describe("P1-A formal evidence-backed guides", () => {
       ].map((sourceRef) => sourceRef.split("/", 1)[0]));
       expect(sourceBooks).toEqual(new Set(["advantage", "harvard"]));
     }
-    expect(COMPILER_PUBLICATION_VERSION).toBe("1.6.0");
+    expect(COMPILER_PUBLICATION_VERSION).toBe("1.7.0");
     expect(SKILL_TEMPLATE_VERSION).toBe("skill-template-6");
   });
 

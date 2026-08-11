@@ -14,6 +14,8 @@ import {
   type BuildOptions,
   DependencyIsolationRequiredError,
   buildDistData,
+  bookColorToken,
+  COMPILER_PUBLICATION_VERSION,
   computePublicationFingerprint,
 } from "./emit-dist-data.js";
 import { hashCanonical } from "./fingerprint.js";
@@ -325,6 +327,25 @@ describe("buildDistData", () => {
     const data = build(await loadInput());
     expect(data.books.map((book) => book.colorToken)).toEqual(["book-1", "book-2"]);
     expect(data.books.map((book) => book.displayIndex)).toEqual([1, 2]);
+  });
+
+  it("cycles the authoritative colour token after the sixth book", () => {
+    expect(COMPILER_PUBLICATION_VERSION).toBe("1.7.0");
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 12, 13].map(bookColorToken)).toEqual([
+      "book-1", "book-2", "book-3", "book-4", "book-5", "book-6",
+      "book-1", "book-2", "book-6", "book-1",
+    ]);
+
+    const current = computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+      nodeVersion: "20.19.0",
+      icuVersion: "77.1",
+    });
+    const beforeColourCycle = computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+      compilerPublicationVersion: "1.6.0",
+      nodeVersion: "20.19.0",
+      icuVersion: "77.1",
+    });
+    expect(current).not.toBe(beforeColourCycle);
   });
 
   it("uses the verified quote hint and chapter-local display positions", async () => {

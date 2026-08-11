@@ -503,12 +503,16 @@ flowchart TD
 
 | Token | 强调色 | 浅底色 |
 |---|---|---|
-| `book-1` | `#C57A24` | `#FFF3E2` |
-| `book-2` | `#3F9D68` | `#E9F7EF` |
-| `book-3` | `#3F7FB5` | `#EAF3FB` |
-| `book-4` | `#C86450` | `#FCEDE9` |
-| `book-5` | `#278E8A` | `#E6F6F5` |
-| `book-6` | `#8B7349` | `#F5F0E7` |
+| `book-1` | `#9A5D18` | `#F7EFE4` |
+| `book-2` | `#2F6B4A` | `#E7F1EA` |
+| `book-3` | `#2F6288` | `#E7EFF5` |
+| `book-4` | `#A8453F` | `#F8EAE9` |
+| `book-5` | `#1C6F6C` | `#E5F1F0` |
+| `book-6` | `#5F4A86` | `#EEEAF4` |
+
+Compiler 按 `displayIndex` 确定 `colorToken`：第 1–6 本依次使用 `book-1`–`book-6`，
+第 7 本起按六色循环复用。`displayIndex` 不循环，始终是 Collection 内稳定的书籍主标识；
+前端必须消费 Book 数据中的 `colorToken`，不得根据 `displayIndex` 重新计算颜色。
 
 绿色不用于表示“正确”。关系类型和来源边界通过标签、线型和文字说明表达。
 
@@ -4052,7 +4056,7 @@ Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和�
 - `author_term` 经确定性归一化后，必须作为连续子串出现在某一个 resolved source span 的
   原文范围内；
 - `curated_label` 的 AI 命名说明不进入 `title`、UI 数据、Skill 或后续搜索索引；
-- 同一 Collection 中每本书的 `displayIndex` 和 `colorToken` 唯一且稳定；
+- 同一 Collection 中每本书的 `displayIndex` 唯一且稳定；`colorToken` 稳定，但第 7 本起允许按六色循环复用；
 - 不存在悬空边；
 - 节点标题和来源组合没有明显重复；
 - `ai_synthesis` 的 `bookKey` 为空，至少引用两本不同书籍的书内知识节点；
