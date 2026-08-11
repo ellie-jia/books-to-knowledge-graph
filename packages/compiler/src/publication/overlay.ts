@@ -36,6 +36,7 @@ import {
 import { buildPublicationReport } from "./build-report.js";
 import { defaultRunGit, runGitPreflight } from "./git-preflight.js";
 import { buildIsolationPlan, projectCompileInput } from "./isolation.js";
+import { hasCompleteAgentPromotionCommitments } from "../agent-curation/promotion-commitments.js";
 import type { PublicationWriteContext } from "./publication-lock.js";
 import type { RunPublishDeps } from "./publish.js";
 import { buildPublicationSourceManifest } from "./source-manifest.js";
@@ -336,7 +337,9 @@ export async function runPublicationOverlayUnderLock(options: RunPublicationOver
       const plan = buildIsolationPlan(original);
       const projected = projectCompileInput(original, plan);
       const mode: "normal" | "degraded" = loaded.isolatedSourceRefs.length > 0 ? "degraded" : "normal";
-      await deps.assertGate1PassedForPublish(workspaceRoot, loaded, projected, mode, reader);
+      if (!hasCompleteAgentPromotionCommitments(loaded)) {
+        await deps.assertGate1PassedForPublish(workspaceRoot, loaded, projected, mode, reader);
+      }
 
       const skillTarget = await resolveSkillDestination(
         workspaceRoot,

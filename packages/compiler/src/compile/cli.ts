@@ -43,6 +43,7 @@ import { validateOutputs } from "../validate-outputs.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import { assertCurrentGate1Passed, assertCurrentGate1PassedForPublish } from "./gate-1-binding.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
+import { hasCompleteAgentPromotionCommitments } from "../agent-curation/promotion-commitments.js";
 import {
   prepareBuild,
   resolveBookKeyAssignment,
@@ -109,13 +110,6 @@ function assertNoDuplicateValues(command: string, name: string, values: readonly
   if (new Set(values).size !== values.length) {
     throw new Error(`${command}：--${name} 不得传入重复值`);
   }
-}
-
-function hasCompleteAgentPromotionCommitments(loaded: LoadedCuration): boolean {
-  const commitments = loaded.curationLock?.promotionCommitments ?? [];
-  if (commitments.length === 0) return false;
-  const committedBookKeys = [...new Set(commitments.map((entry) => entry.bookKey))].sort();
-  return JSON.stringify(committedBookKeys) === JSON.stringify([...loaded.collection.bookKeys].sort());
 }
 
 function assertAbsoluteWorkspace(command: string, value: string): string {

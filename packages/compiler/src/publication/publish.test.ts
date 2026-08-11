@@ -13,6 +13,8 @@ import {
   type BuiltAnchor,
   type WorkspaceOptions,
 } from "../curation/formal-workspace.test-support.js";
+import { loadCuration } from "../curation/load-curation.js";
+import { hashCanonical } from "../fingerprint.js";
 import { PublishError, runPublish, type RunPublishDeps, type RunPublishOptions } from "./publish.js";
 
 /**
@@ -42,6 +44,30 @@ async function writeMinimalWebDist(workspaceRoot: string): Promise<void> {
 async function writeFormalWorkspace(root: string, options: WorkspaceOptions = {}): Promise<void> {
   await writeFormalWorkspaceRaw(root, { ...options, writeSourceFiles: true });
   await writeMinimalWebDist(root);
+}
+
+async function writeCompletePromotionCommitments(workspaceRoot: string): Promise<void> {
+  const loaded = await loadCuration(workspaceRoot, ROUTE_KEY, {
+    anchorResolverFingerprint: RESOLVER_FINGERPRINT,
+  });
+  const lockPath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/curation.lock.json`);
+  const lock = JSON.parse(await readFile(lockPath, "utf8")) as Record<string, unknown>;
+  await writeFile(
+    lockPath,
+    `${JSON.stringify({
+      ...lock,
+      promotionCommitments: loaded.books
+        .map((book) => ({
+          bookKey: book.manifest.bookKey,
+          assessmentSetHash: `sha256:${"2".repeat(64)}`,
+          finalizationReceiptHash: `sha256:${"3".repeat(64)}`,
+          bookMapHash: hashCanonical(book.bookMap),
+          digestSetHash: hashCanonical(book.chapterDigests?.durable.digests ?? []),
+        }))
+        .sort((left, right) => left.bookKey.localeCompare(right.bookKey)),
+    })}\n`,
+    "utf8",
+  );
 }
 
 /** 与 compile/cli.test.ts 的 withFiller 同一手法：撑起正文规模，避开与本文件测试目标无关的引文预算超支。 */
@@ -169,6 +195,20 @@ describe("runPublish — input validation", () => {
 });
 
 describe("runPublish — Gate 1 mode wiring", () => {
+  it("uses complete Agent promotion commitments instead of the legacy demo Gate 1", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await writeCompletePromotionCommitments(workspaceRoot);
+    const gate1 = vi.fn(async () => {
+      throw new Error("legacy Gate 1 must not run");
+    });
+
+    await runPublish(options(), deps(workspaceRoot, { assertGate1PassedForPublish: gate1 }));
+
+    expect(gate1).not.toHaveBeenCalled();
+    await expect(stat(join(workspaceRoot, "dist/index.html"))).resolves.toBeDefined();
+  });
+
   it("invokes assertGate1PassedForPublish with mode=normal when nothing is isolated", async () => {
     const workspaceRoot = await freshRoot();
     await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);

@@ -38,6 +38,7 @@ import { assertGuideAuthoritySnapshotUnchanged, assertReadyCurationCandidateUnch
 import { recomputeAndVerifyChangeSet } from "./update-coordinator.js";
 import { buildCurationDescriptor, buildCurationLock, parseCurationLock } from "../agent-curation/descriptor.js";
 import { parsePromotionFinalizationReceipt } from "../agent-curation/finalize-promotions.js";
+import { hasCompleteAgentPromotionCommitments } from "../agent-curation/promotion-commitments.js";
 
 /**
  * Production bridge from a ready workflow run to the existing publication candidate builder and
@@ -541,7 +542,7 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
         // Gate 1 artifacts are not part of this workflow's change set, so requiring a legacy
         // assessment/report for every carried-through Collection can block an otherwise valid
         // targeted Agent publication.
-        if (routeKey === effectiveTargetRouteKey) {
+        if (routeKey === effectiveTargetRouteKey && !hasCompleteAgentPromotionCommitments(loaded)) {
           await deps.assertGate1PassedForPublish(workspaceRoot, loaded, projected, mode, reader);
         }
         const previousIdentity = await loadAuthoritativeIdentity(workspaceRoot, original, { reader });
