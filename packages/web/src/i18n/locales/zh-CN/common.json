@@ -105,6 +105,12 @@
   "sourceBrowser": {
     "outlineLabel": "原文目录",
     "viewOutline": "查看原文目录",
+    "bookSwitcherLabel": "书籍",
+    "bookSwitcherPlaceholder": "搜索书籍",
+    "fontSizeLabel": "字号",
+    "fontSizeSmall": "小",
+    "fontSizeMedium": "中",
+    "fontSizeLarge": "大",
     "noReadyBook": "这个 Collection 暂无可用的本地原文。",
     "backToBookMap": "返回单书地图",
     "backToOverview": "返回 Collection 概览",

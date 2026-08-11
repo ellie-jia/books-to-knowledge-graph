@@ -105,6 +105,12 @@
   "sourceBrowser": {
     "outlineLabel": "Source outline",
     "viewOutline": "View source outline",
+    "bookSwitcherLabel": "Books",
+    "bookSwitcherPlaceholder": "Search books",
+    "fontSizeLabel": "Text size",
+    "fontSizeSmall": "S",
+    "fontSizeMedium": "M",
+    "fontSizeLarge": "L",
     "noReadyBook": "No local full text is available for this Collection.",
     "backToBookMap": "Back to book map",
     "backToOverview": "Back to Collection overview",

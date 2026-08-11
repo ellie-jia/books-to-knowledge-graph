@@ -111,7 +111,7 @@ const CHAPTER_01 = {
   chapterKey: "ch01",
   title: "第一章：开局定价策略",
   paragraphs: [
-    { anchorId: "pa_adv01", order: 1, text: "第一段。" },
+    { anchorId: "pa_adv01", order: 1, text: "第一章：开局定价策略" },
     { anchorId: "pa_adv02", order: 2, text: "先报出高于预期的价格。" },
     { anchorId: "pa_adv03", order: 3, text: "为后续让步留出空间。" },
   ],
@@ -192,6 +192,28 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
     await screen.findByText("完整原文仅在本地可用。");
     expect(router.state.location.search).toContain(`book=${BOOK_A}`);
     expect(screen.queryByTestId("chapter-reader")).toBeNull();
+    expect(screen.getByRole("group", { name: "书籍", hidden: true })).toBeTruthy();
+  });
+
+  it("lets the user leave an unavailable explicit book without editing the URL by hand", async () => {
+    const user = userEvent.setup();
+    stubFetch({
+      "/local-sources/index.json": {
+        books: [{ bookKey: BOOK_B, path: `books/${BOOK_B}/index.json` }],
+      },
+      [`/local-sources/books/${BOOK_B}/index.json`]: {
+        ...BOOK_A_LOCAL_INDEX,
+        bookKey: BOOK_B,
+        localSourceFingerprint: BOOK_B_FINGERPRINT,
+      },
+    });
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}`);
+
+    await screen.findByText("完整原文仅在本地可用。");
+    const picker = screen.getByRole("group", { name: "书籍", hidden: true });
+    await user.click(within(picker).getByRole("button", { name: "哈佛谈判术", hidden: true }));
+
+    await vi.waitFor(() => expect(new URLSearchParams(router.state.location.search).get("book")).toBe(BOOK_B));
   });
 
   it("shows the mismatch message, not the unavailable one, and doesn't load a chapter when the fingerprint disagrees", async () => {
@@ -239,6 +261,19 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
 });
 
 describe("SourceBrowserPage — chapter loading and abort", () => {
+  it("removes an exact duplicate chapter-title paragraph and exposes font-size controls", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01`);
+
+    const reader = await screen.findByTestId("chapter-reader");
+    expect(within(reader).getAllByText("第一章：开局定价策略")).toHaveLength(1);
+    expect(within(reader).getByRole("group", { name: "字号" })).toBeTruthy();
+
+    await user.click(within(reader).getByRole("button", { name: "大" }));
+    expect(reader).toHaveClass("chapter-reader--font-large");
+  });
+
   it("only fetches the selected chapter, never prefetching others", async () => {
     const fetchSpy = vi.fn(async (url: string) => fetchRouter(url));
     vi.stubGlobal("fetch", fetchSpy);
@@ -348,6 +383,21 @@ describe("SourceBrowserPage — source highlighting and referencing knowledge", 
 });
 
 describe("SourceBrowserPage — mobile outline", () => {
+  it("keeps the active book and chapter in the mobile context and switches books through the URL", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=ch01`);
+
+    const context = await screen.findByTestId("source-mobile-context");
+    expect(context).toHaveTextContent("优势谈判");
+    expect(context).toHaveTextContent("第一章：开局定价策略");
+
+    const bookSwitcher = screen.getByRole("group", { name: "书籍", hidden: true });
+    await user.click(within(bookSwitcher).getByRole("button", { name: "哈佛谈判术", hidden: true }));
+    await vi.waitFor(() => expect(new URLSearchParams(router.state.location.search).get("book")).toBe(BOOK_B));
+    expect(new URLSearchParams(router.state.location.search).get("source")).toBeNull();
+  });
+
   it("opens the outline overlay on mobile toggle, and selecting a chapter closes it", async () => {
     const user = userEvent.setup();
     stubFetch();

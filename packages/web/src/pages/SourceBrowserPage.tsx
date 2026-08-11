@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
 import { ChapterReader } from "../components/ChapterReader.js";
+import { BookPicker } from "../components/BookPicker.js";
 import { Overlay } from "../components/Overlay.js";
 import { PageStatus } from "../components/PageStatus.js";
 import { SourceOutline } from "../components/SourceOutline.js";
@@ -115,6 +116,7 @@ export function SourceBrowserPage() {
       : requestedChapterKey !== null && !isInvalidChapter
         ? requestedChapterKey
         : (chapters[0]?.chapterKey ?? null);
+  const activeChapter = chapters.find((chapter) => chapter.chapterKey === activeChapterKey) ?? null;
 
   // 规范化 book/chapter：只有当解析结果和 URL 已声明的不一致时才 replace，避免每次渲染都写
   // history；没有任何 ready 书时不写 book，保留“暂无可用本地原文”这一诚实状态。
@@ -208,6 +210,18 @@ export function SourceBrowserPage() {
     setOutlineOpen(false);
   }
 
+  function handleSelectBook(bookKey: string): void {
+    if (activeBook?.key === bookKey) return;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set("book", bookKey);
+      next.delete("chapter");
+      next.delete("source");
+      return next;
+    });
+    setOutlineOpen(false);
+  }
+
   if (bookResolution.status === "resolving") {
     return (
       <div data-testid="page-sources">
@@ -249,6 +263,24 @@ export function SourceBrowserPage() {
     return (
       <div data-testid="page-sources">
         <h1>{t("navigation:page.sources")}</h1>
+        <div className="source-unavailable-book-picker">
+          <BookPicker
+            books={books}
+            activeBookKey={bookResolution.bookKey}
+            label={t("common:sourceBrowser.bookSwitcherLabel")}
+            searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
+            placement="desktop"
+            onSelectBook={handleSelectBook}
+          />
+          <BookPicker
+            books={books}
+            activeBookKey={bookResolution.bookKey}
+            label={t("common:sourceBrowser.bookSwitcherLabel")}
+            searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
+            placement="mobile"
+            onSelectBook={handleSelectBook}
+          />
+        </div>
         <PageStatus
           variant="empty"
           title={t(messageKey)}
@@ -266,9 +298,25 @@ export function SourceBrowserPage() {
     <div data-testid="page-sources">
       <h1>{t("navigation:page.sources")}</h1>
 
-      <button type="button" className="book-outline-toggle" onClick={() => setOutlineOpen(true)}>
-        {t("common:sourceBrowser.viewOutline")}
-      </button>
+      <div className="source-mobile-context" data-testid="source-mobile-context">
+        <BookPicker
+          books={books}
+          activeBookKey={activeBook.key}
+          label={t("common:sourceBrowser.bookSwitcherLabel")}
+          searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
+          placement="mobile"
+          onSelectBook={handleSelectBook}
+        />
+        <button
+          type="button"
+          className="book-outline-toggle"
+          aria-label={t("common:sourceBrowser.viewOutline")}
+          onClick={() => setOutlineOpen(true)}
+        >
+          <span className="source-mobile-context-chapter">{activeChapter?.title ?? ""}</span>
+          <span className="source-mobile-context-action">{t("common:sourceBrowser.viewOutline")}</span>
+        </button>
+      </div>
 
       <Overlay
         placement="side"
@@ -287,6 +335,14 @@ export function SourceBrowserPage() {
 
       <div className="book-map-layout">
         <div className="book-outline-desktop">
+          <BookPicker
+            books={books}
+            activeBookKey={activeBook.key}
+            label={t("common:sourceBrowser.bookSwitcherLabel")}
+            searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
+            placement="desktop"
+            onSelectBook={handleSelectBook}
+          />
           <SourceOutline
             bookTitle={activeBook.title}
             chapters={chapters}
