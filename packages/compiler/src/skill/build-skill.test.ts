@@ -164,6 +164,7 @@ describe("buildCollectionSkill", () => {
 
     expect(skill.files.map((file) => file.path)).toEqual([
       "SKILL.md",
+      "agents/openai.yaml",
       "books/index.md",
       "books/views-alpha.md",
       "books/views-alpha/core.md",
@@ -205,7 +206,7 @@ describe("buildCollectionSkill", () => {
   it("documents the path-free resolver policy and limited-quote fallback", async () => {
     const skillMd = read(await build(), "SKILL.md");
     expect(skillMd).toContain(
-      "books-to-knowledge-graph resolve --collection <collectionId> --source <bookKey/sourceLabel> --context span|chapter",
+      "npm run compile -- resolve --collection <collectionId> --source <bookKey/sourceLabel> --context span --json",
     );
     expect(skillMd).toContain("Resolver 不可用、项目不可发现或来源指纹不匹配时");
     expect(skillMd).toContain("只能使用限长引用");
@@ -242,7 +243,7 @@ describe("buildCollectionSkill", () => {
   it("derives each file's mediaType from its extension", async () => {
     const skill = await build();
     for (const file of skill.collectionSkillManifest.files) {
-      const expected = file.path.endsWith(".json") ? "application/json" : "text/markdown";
+      const expected = file.path.endsWith(".json") ? "application/json" : file.path.endsWith(".yaml") ? "application/yaml" : "text/markdown";
       expect(file.mediaType).toBe(expected);
     }
   });
@@ -518,7 +519,8 @@ describe("buildCollectionSkill", () => {
     expect(frontmatter(buildCollectionSkill(prepared)).description).toContain("跨书知识");
 
     const zhSingle = buildCollectionSkill(singleBookInput(prepared, "zh-CN"));
-    expect(frontmatter(zhSingle).description).toBe("基于 Views Alpha 编译的单书知识。");
+    expect(frontmatter(zhSingle).description).toContain("单本书");
+    expect(frontmatter(zhSingle).description).toContain("Views Alpha");
     expect(frontmatter(zhSingle).description).not.toContain("跨书");
 
     const enMulti = buildCollectionSkill({
@@ -528,12 +530,10 @@ describe("buildCollectionSkill", () => {
         collection: { ...prepared.input.collection, contentLocale: "en-US" },
       },
     });
-    expect(frontmatter(enMulti).description).toContain("Cross-book knowledge");
+    expect(frontmatter(enMulti).description).toContain("multi-book grounded");
     const enSingle = buildCollectionSkill(singleBookInput(prepared, "en-US"));
-    expect(frontmatter(enSingle).description).toBe(
-      "Knowledge compiled from one book: Views Alpha.",
-    );
-    expect(frontmatter(enSingle).description).not.toContain("Cross-book");
+    expect(frontmatter(enSingle).description).toContain("single-book grounded");
+    expect(frontmatter(enSingle).description).not.toContain("cross-book");
   });
 
   it("bounds the frontmatter book list at the eight-book boundary", async () => {
@@ -555,7 +555,10 @@ describe("buildCollectionSkill", () => {
     const description = (contents: string) => parseYaml(/^---\n([\s\S]*?)\n---/.exec(contents)![1]!).description as string;
     expect(description(eight.contents)).toContain("Book 1");
     expect(description(nine.contents)).toContain("9 本书");
-    expect(description(nine.contents)).not.toContain("Book 1");
+    expect(description(nine.contents)).toContain("Book 1");
+    expect(description(nine.contents)).toContain("Book 2");
+    expect(description(nine.contents)).toContain("Book 3");
+    expect(description(nine.contents)).not.toContain("Book 4");
   });
 
   it("consumes the core H1 before assigning duplicate heading fragments", async () => {

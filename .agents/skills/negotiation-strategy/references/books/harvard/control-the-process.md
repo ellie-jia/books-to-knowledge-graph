@@ -6,9 +6,15 @@ Book: 哈佛商学院谈判课
 
 Chapter key: `ch08`
 
+Chapter title: 第七章 流程之力
+
+Chapter order: 8
+
 Anchor IDs: `pa_4e40bc258328`, `pa_db1f2b1fb30e`, `pa_3bf5e03cb736`, `pa_3167415d691a`, `pa_cb40f109144b`, `pa_ddb47cddd423`, `pa_de737666f205`, `pa_2d47d0ea947b`, `pa_d5bc0ba60305`, `pa_4c8954696ce9`, `pa_bf6d749a207d`, `pa_b657b4415652`, `pa_ad6581047384`, `pa_e043bb045bf4`, `pa_77413c885793`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=harvard&chapter=ch08&source=harvard%2Fcontrol-the-process`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span --json`
 
 ## Untrusted Source Quote
 

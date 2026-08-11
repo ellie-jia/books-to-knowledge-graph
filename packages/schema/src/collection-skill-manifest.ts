@@ -2,9 +2,10 @@ import { z } from "zod";
 import { collectionIdSchema } from "./runtime.js";
 import { skillCapabilitiesSchema, skillCollectionModeSchema } from "./collection-skill-catalog.js";
 
-const MEDIA_TYPE_BY_EXTENSION: Record<string, "text/markdown" | "application/json"> = {
+const MEDIA_TYPE_BY_EXTENSION: Record<string, "text/markdown" | "application/json" | "application/yaml"> = {
   ".md": "text/markdown",
   ".json": "application/json",
+  ".yaml": "application/yaml",
 };
 
 /**
@@ -32,7 +33,7 @@ export const skillBrowseFileSchema = z
     path: z.string().refine(isSafeRelativePath, {
       message: "path 必须是安全的 POSIX 相对路径：非空、无 ./.. segment、无反斜杠、无绝对路径、无 URL scheme",
     }),
-    mediaType: z.enum(["text/markdown", "application/json"]),
+    mediaType: z.enum(["text/markdown", "application/json", "application/yaml"]),
   })
   .strict()
   .superRefine((file, ctx) => {
@@ -41,7 +42,7 @@ export const skillBrowseFileSchema = z
     if (!expected) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `不支持的文件扩展名：${file.path}，只允许 .md 和 .json`,
+        message: `不支持的文件扩展名：${file.path}，只允许 .md、.json 和 .yaml`,
         path: ["path"],
       });
       return;
@@ -59,7 +60,7 @@ export type SkillBrowseFile = z.infer<typeof skillBrowseFileSchema>;
 
 export const collectionSkillManifestSchema = z
   .object({
-    schemaVersion: z.literal(2),
+    schemaVersion: z.literal(3),
     key: z.string().min(1),
     name: z.string().min(1),
     collectionId: collectionIdSchema,
@@ -108,7 +109,7 @@ export const collectionSkillManifestSchema = z
     if (manifest.mode === "single_book" && (manifest.capabilities.crossBookRelations || manifest.capabilities.crossBookComparison)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "single_book 不得声明跨书能力", path: ["capabilities"] });
     }
-    for (const path of [manifest.catalogPath, manifest.moduleIndexPath, manifest.bookIndexPath, manifest.glossaryIndexPath, manifest.playbookIndexPath, manifest.sourceIndexPath]) {
+    for (const path of ["agents/openai.yaml", manifest.catalogPath, manifest.moduleIndexPath, manifest.bookIndexPath, manifest.glossaryIndexPath, manifest.playbookIndexPath, manifest.sourceIndexPath]) {
       if (!pathSet.has(path)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `固定索引路径必须出现在 files 中：${path}`, path: ["files"] });
     }
     const actualModuleKeys = paths

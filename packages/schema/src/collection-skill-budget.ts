@@ -10,6 +10,7 @@ export const COLLECTION_SKILL_BYTE_BUDGETS = {
   chapter: 65_536,
   module: 65_536,
   catalogIndex: 262_144,
+  openaiMetadata: 4_096,
 } as const;
 
 export const collectionSkillByteBudgetSchema = z.object({
@@ -22,6 +23,7 @@ export type CollectionSkillByteBudget = z.infer<typeof collectionSkillByteBudget
 
 export function collectionSkillByteBudget(path: string): number | null {
   if (path === "SKILL.md") return COLLECTION_SKILL_BYTE_BUDGETS.entry;
+  if (path === "agents/openai.yaml") return COLLECTION_SKILL_BYTE_BUDGETS.openaiMetadata;
   if (path === "catalog/index.json") return COLLECTION_SKILL_BYTE_BUDGETS.catalogIndex;
   if (path === "catalog.md" || path.endsWith("/index.md")) return COLLECTION_SKILL_BYTE_BUDGETS.index;
   if (/^books\/[^/]+\.md$/.test(path)) return COLLECTION_SKILL_BYTE_BUDGETS.bookOverview;

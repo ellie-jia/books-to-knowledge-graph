@@ -36,6 +36,7 @@ export * from "./view-guide.js";
 export * from "./guide-recuration-authority-snapshot.js";
 export * from "./view-index.js";
 export * from "./skill-reference.js";
+export * from "./source-resolution.js";
 export * from "./gate-1.js";
 export * from "./workflow-run.js";
 export * from "./curation-handoff.js";

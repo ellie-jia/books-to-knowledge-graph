@@ -5,12 +5,39 @@ import { chapterKeySchema } from "./primitives.js";
 import { collectionIdSchema } from "./runtime.js";
 import { anchorIdSchema } from "./source.js";
 
+const sourceKeySchema = z.string().min(1);
+const safePortablePathSchema = z.string().min(1).refine(
+  (path) => path === `references/books/${path.slice("references/books/".length)}` &&
+    path.startsWith("references/books/") &&
+    !path.includes("..") && !path.includes("\\") && !path.startsWith("/") &&
+    path.endsWith(".md") && path.slice("references/books/".length).split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== ".."),
+  "portableQuotePath 必须是安全的 references/books/<sourceKey>.md 路径",
+);
+const resolverSchema = z.object({
+  command: z.literal("npm"),
+  args: z.tuple([
+    z.literal("run"),
+    z.literal("compile"),
+    z.literal("--"),
+    z.literal("resolve"),
+    z.literal("--collection"),
+    collectionIdSchema,
+    z.literal("--source"),
+    sourceKeySchema,
+    z.literal("--context"),
+    z.literal("span"),
+    z.literal("--json"),
+  ]),
+}).strict();
+
 export const skillReferenceEntrySchema = z
   .object({
-    sourceKey: z.string().min(1),
+    sourceKey: sourceKeySchema,
     bookKey: z.string().min(1),
     bookTitle: z.string().min(1),
     chapterKey: chapterKeySchema,
+    chapterTitle: z.string().min(1),
+    chapterOrder: z.number().int().positive(),
     anchorIds: z.array(anchorIdSchema).min(1),
     quote: z
       .string()
@@ -22,12 +49,15 @@ export const skillReferenceEntrySchema = z
         "Skill 引文超过 portable excerpt budget",
       ),
     localSourceFingerprint: z.string().min(1).nullable(),
+    portableQuotePath: safePortablePathSchema,
+    webPath: z.string().regex(/^\/collections\/[a-z][a-z0-9-]*--[a-z0-9]{6}\/sources\?book=[^&]+&chapter=[^&]+&source=[^&]+$/),
+    resolver: resolverSchema,
   })
   .strict();
 
 export const skillReferenceIndexSchema = z
   .object({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(2),
     collectionId: collectionIdSchema,
     references: z.record(z.string().min(1), skillReferenceEntrySchema),
   })

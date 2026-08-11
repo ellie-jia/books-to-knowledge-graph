@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch22`
 
+Chapter title: 第21节 摘樱桃法
+
+Chapter order: 22
+
 Anchor IDs: `pa_699d3d60140e`, `pa_eb25a01ffe21`, `pa_2a4da90f5cef`, `pa_c0a48d1eabe8`, `pa_e35b0028430f`, `pa_4e275ba071d7`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch22 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch22&source=advantage%2Fchapter-ch22`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch22 --context span --json`
 
 ## Untrusted Source Quote
 

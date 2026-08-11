@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch09`
 
+Chapter title: 第8节 持续衰减的服务价值
+
+Chapter order: 9
+
 Anchor IDs: `pa_9c3ddbdfefb6`, `pa_b3a89f441b46`, `pa_50347dc56b34`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch09 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch09&source=advantage%2Fchapter-ch09`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch09 --context span --json`
 
 ## Untrusted Source Quote
 

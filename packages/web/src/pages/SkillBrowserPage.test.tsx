@@ -36,7 +36,7 @@ function notFoundResponse(): FakeResponse {
 const ROUTE_KEY = "negotiation-strategy--a13f2c";
 
 const MANIFEST = {
-  schemaVersion: 2 as const,
+  schemaVersion: 3 as const,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
@@ -45,6 +45,7 @@ const MANIFEST = {
   entryFile: "SKILL.md",
   files: [
     { path: "SKILL.md", mediaType: "text/markdown" as const },
+    { path: "agents/openai.yaml", mediaType: "application/yaml" as const },
     { path: "books/index.md", mediaType: "text/markdown" as const },
     { path: "catalog.md", mediaType: "text/markdown" as const },
     { path: "catalog/index.json", mediaType: "application/json" as const },
@@ -57,7 +58,7 @@ const MANIFEST = {
   ],
   moduleKeys: ["breaking-deadlock"],
   mode: "multi_book" as const,
-  capabilities: { fullChapterKnowledge: false, authoredReasoningModules: true, portableSourceQuotes: true, localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false, crossBookRelations: true, crossBookComparison: true },
+  capabilities: { fullChapterKnowledge: false, authoredReasoningModules: true, portableSourceQuotes: true, localSourceResolution: true, groundedQuestionAnswering: true, evidenceInsufficiency: true, crossBookRelations: true, crossBookComparison: true },
   catalogPath: "catalog/index.json" as const, moduleIndexPath: "modules/index.md" as const, bookIndexPath: "books/index.md" as const,
   glossaryIndexPath: "glossary/index.md" as const, playbookIndexPath: "playbooks/index.md" as const, sourceIndexPath: "references/index.json" as const,
 };

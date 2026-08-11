@@ -11,9 +11,15 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain('"gate-7-generic-curation.spec.ts"');
     expect(config).toContain('"theme-summaries-published.spec.ts"');
     expect(config).toContain('"collection-skill-architecture-published.spec.ts"');
+    expect(config).toContain('"grounded-skill-sources-published.spec.ts"');
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
+  });
+
+  it("keeps the grounded source journey free of runtime interception and fixture injection", async () => {
+    const spec = await readFile("packages/web/e2e/grounded-skill-sources-published.spec.ts", "utf8");
+    for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) expect(spec).not.toContain(forbidden);
   });
 
   it("keeps the formal reasoning journey free of runtime interception and fixture injection", async () => {

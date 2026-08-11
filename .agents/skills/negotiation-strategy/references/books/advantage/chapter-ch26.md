@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch26`
 
+Chapter title: 第25节 暗布信息法
+
+Chapter order: 26
+
 Anchor IDs: `pa_301e9d712fa8`, `pa_776a691921f0`, `pa_a5c487b6c200`, `pa_88c6f492bdb3`, `pa_dba3921f3828`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch26 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch26&source=advantage%2Fchapter-ch26`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch26 --context span --json`
 
 ## Untrusted Source Quote
 

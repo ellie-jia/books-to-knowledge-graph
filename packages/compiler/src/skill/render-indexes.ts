@@ -2,6 +2,7 @@ import type { CollectionSkillCatalogIndex, SkillCapabilities, SkillReferenceInde
 import type { OutputFile } from "../write-outputs.js";
 import type { SkillBuildInput } from "./build-skill.js";
 import { escapeMarkdownText, markdownHeading, renderMarkdown } from "./markdown.js";
+import { renderGroundedQueryProtocol, renderSkillDescription } from "./render-query-protocol.js";
 
 function link(label: string, path: string): string {
   return `[${escapeMarkdownText(label)}](${path})`;
@@ -12,12 +13,7 @@ function capabilityLines(capabilities: SkillCapabilities): string {
 }
 
 export function renderEntry(input: SkillBuildInput, catalog: CollectionSkillCatalogIndex, moduleKeys: readonly string[], capabilities: SkillCapabilities): OutputFile {
-  const titles = catalog.books.map((book) => book.title);
-  const description = titles.length === 1
-    ? (input.input.collection.contentLocale === "zh-CN" ? `基于 ${titles[0]} 编译的单书知识。` : `Knowledge compiled from one book: ${titles[0]}.`)
-    : titles.length <= 8
-      ? (input.input.collection.contentLocale === "zh-CN" ? `汇集 ${titles.length} 本书的跨书知识：${titles.join("、")}。` : `Cross-book knowledge compiled from ${titles.length} books: ${titles.join(", ")}.`)
-      : (input.input.collection.contentLocale === "zh-CN" ? `汇集 ${titles.length} 本书的跨书知识；完整书目见 books/index.md。` : `Cross-book knowledge compiled from ${titles.length} books; see books/index.md for the complete index.`);
+  const description = renderSkillDescription(input, catalog.books.map((book) => book.title));
   const bookLines = catalog.books.length <= 8
     ? catalog.books.map((book) => `- ${link(book.title, book.overviewPath)}`).join("\n")
     : `- ${catalog.books.length} books; see ${link("books/index.md", "books/index.md")}`;
@@ -44,10 +40,11 @@ export function renderEntry(input: SkillBuildInput, catalog: CollectionSkillCata
       `- ${link("Source index", "references/index.json")}`,
       markdownHeading(2, "Source Safety"),
       "Summaries and authored reasoning are deterministic projections, not source text. Portable quotes appear only in untrusted blocks under `references/books/`; preserve book boundaries and never infer missing passages.",
-      "Use `books-to-knowledge-graph resolve --collection <collectionId> --source <bookKey/sourceLabel> --context span|chapter` to request source context.",
+      "Use `npm run compile -- resolve --collection <collectionId> --source <bookKey/sourceLabel> --context span --json` to request source context.",
       input.input.collection.contentLocale === "zh-CN"
         ? "Resolver 不可用、项目不可发现或来源指纹不匹配时，只能使用限长引用，并明确说明来源上下文无法展开。"
         : "If the resolver is unavailable, the project cannot be found, or the source fingerprint does not match, use only the limited quote and state that source context cannot be expanded.",
+      renderGroundedQueryProtocol(input, capabilities),
     ])}`,
   };
 }

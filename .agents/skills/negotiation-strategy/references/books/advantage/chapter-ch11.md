@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch11`
 
+Chapter title: 第10节 遇到僵局时怎么办
+
+Chapter order: 11
+
 Anchor IDs: `pa_8610853fe78d`, `pa_781a7920f0c1`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch11 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch11&source=advantage%2Fchapter-ch11`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch11 --context span --json`
 
 ## Untrusted Source Quote
 

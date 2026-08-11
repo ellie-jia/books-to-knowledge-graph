@@ -582,6 +582,16 @@ anchorId。
 本文件负责解释版权与来源边界，`product-spec.md` 负责产品和运行时总合同。后续修改上述字段时
 必须在同一次变更中同步两份文档，不再保留“冲突时临时选择其一”的过渡规则。
 
+## P1-C2B 问答与原文边界
+
+Collection Skill 的回答必须区分策展摘要、章节知识、AI synthesis 与原书 source view。portable quote 不是完整章节，
+不能因为限长引文看起来连贯就声称它代表全部上下文。回答的每个中心结论都要能回到 `sourceKeys`；没有证据时必须明确写出
+支持范围、不能推出的延伸和建议补充的书籍或来源。
+
+本地 resolver 只在可发现的原项目中读取 `local-sources/`，先取得 publication shared lock，再验证 Collection、BookRuntime、
+逐书 `localSourceFingerprint`、章节 index 与 shard hash。它不写文件、不复制全文到 `dist/` 或 Skill，也不把本机路径写入
+portable reference。来源缺失或指纹不匹配时返回结构化状态，Agent 只能使用限长引用并说明原文上下文无法展开。
+
 ## 14. P1-B 章节 Digest 边界
 
 - `ChapterDigest` 只携带由同章 `SourceSpan` 支持的摘要和语义单元；完整章节正文、私有

@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch23`
 
+Chapter title: 第22节 蓄意犯错法
+
+Chapter order: 23
+
 Anchor IDs: `pa_45f8212fbc0e`, `pa_c2ac0c50b620`, `pa_41fd25dbf8a5`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch23 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch23&source=advantage%2Fchapter-ch23`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch23 --context span --json`
 
 ## Untrusted Source Quote
 

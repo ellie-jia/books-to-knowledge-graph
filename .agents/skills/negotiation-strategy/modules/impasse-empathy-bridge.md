@@ -63,10 +63,10 @@
 
 ## Source References
 
-- `advantage/chapter-ch13`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch13 --context span`
-- `advantage/impasse-third-party`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/impasse-third-party --context span`
-- `harvard/chapter-ch14`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch14 --context span`
-- `harvard/empathy-cuban-missile-crisis`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/empathy-cuban-missile-crisis --context span`
+- `advantage/chapter-ch13`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch13 --context span --json`
+- `advantage/impasse-third-party`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/impasse-third-party --context span --json`
+- `harvard/chapter-ch14`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch14 --context span --json`
+- `harvard/empathy-cuban-missile-crisis`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/empathy-cuban-missile-crisis --context span --json`
 
 ## Related Modules
 

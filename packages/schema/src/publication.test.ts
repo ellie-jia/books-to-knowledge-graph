@@ -95,12 +95,13 @@ describe("publication schemas", () => {
     ).toBe(true);
     expect(
       collectionSkillManifestSchema.safeParse({
-        schemaVersion: 2,
+        schemaVersion: 3,
         key: "publication-fixture", name: "Publication Fixture",
         collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa", sourceBookKeys: ["book-a", "book-b"],
         skillBrowsePath: "dist/skills/publication-fixture--f00003", entryFile: "SKILL.md",
         files: [
           { path: "SKILL.md", mediaType: "text/markdown" },
+          { path: "agents/openai.yaml", mediaType: "application/yaml" },
           { path: "books/index.md", mediaType: "text/markdown" },
           { path: "catalog.md", mediaType: "text/markdown" },
           { path: "catalog/index.json", mediaType: "application/json" },
@@ -115,7 +116,7 @@ describe("publication schemas", () => {
         mode: "multi_book",
         capabilities: {
           fullChapterKnowledge: true, authoredReasoningModules: true, portableSourceQuotes: true,
-          localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false,
+          localSourceResolution: true, groundedQuestionAnswering: true, evidenceInsufficiency: true,
           crossBookRelations: true, crossBookComparison: true,
         },
         catalogPath: "catalog/index.json", moduleIndexPath: "modules/index.md", bookIndexPath: "books/index.md",

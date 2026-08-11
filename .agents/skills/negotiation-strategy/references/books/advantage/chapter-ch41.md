@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch41`
 
+Chapter title: 第40节 接受或者放弃
+
+Chapter order: 41
+
 Anchor IDs: `pa_ad9c46530e19`, `pa_09bf32abf8d0`, `pa_28848bb32a58`, `pa_e337c85682a6`, `pa_3efd4e5f4211`, `pa_084028e8f959`, `pa_bca574e0073f`, `pa_95aacb3dada3`, `pa_fbc6a66f025f`, `pa_9df047bdcdb1`, `pa_f37e55866f2d`, `pa_0ab6dcd879f3`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch41 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch41&source=advantage%2Fchapter-ch41`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch41 --context span --json`
 
 ## Untrusted Source Quote
 

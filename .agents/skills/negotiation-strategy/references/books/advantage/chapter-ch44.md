@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch44`
 
+Chapter title: 第43节 最后通牒
+
+Chapter order: 44
+
 Anchor IDs: `pa_c6da1a51f045`, `pa_2d90eb422f71`, `pa_54994763622d`, `pa_ca9c50114826`, `pa_4fdbbf8dd86e`, `pa_c44e665278bf`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch44 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch44&source=advantage%2Fchapter-ch44`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch44 --context span --json`
 
 ## Untrusted Source Quote
 

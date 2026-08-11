@@ -44,7 +44,7 @@ const SINGLE_BOOK_ENTRY = {
 };
 
 const SKILL_MANIFEST = {
-  schemaVersion: 2 as const,
+  schemaVersion: 3 as const,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
@@ -53,6 +53,7 @@ const SKILL_MANIFEST = {
   entryFile: "SKILL.md",
   files: [
     { path: "SKILL.md", mediaType: "text/markdown" },
+    { path: "agents/openai.yaml", mediaType: "application/yaml" },
     { path: "books/index.md", mediaType: "text/markdown" },
     { path: "catalog.md", mediaType: "text/markdown" },
     { path: "catalog/index.json", mediaType: "application/json" },
@@ -63,7 +64,7 @@ const SKILL_MANIFEST = {
   ],
   moduleKeys: [],
   mode: "multi_book" as const,
-  capabilities: { fullChapterKnowledge: false, authoredReasoningModules: false, portableSourceQuotes: true, localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false, crossBookRelations: true, crossBookComparison: true },
+  capabilities: { fullChapterKnowledge: false, authoredReasoningModules: false, portableSourceQuotes: true, localSourceResolution: true, groundedQuestionAnswering: true, evidenceInsufficiency: true, crossBookRelations: true, crossBookComparison: true },
   catalogPath: "catalog/index.json", moduleIndexPath: "modules/index.md", bookIndexPath: "books/index.md",
   glossaryIndexPath: "glossary/index.md", playbookIndexPath: "playbooks/index.md", sourceIndexPath: "references/index.json",
 };

@@ -15,6 +15,7 @@ function okText(body: string): FakeTextResponse {
 
 const FILES = [
   { path: "SKILL.md", mediaType: "text/markdown" as const },
+  { path: "agents/openai.yaml", mediaType: "application/yaml" as const },
   { path: "books/advantage.md", mediaType: "text/markdown" as const },
   { path: "books/index.md", mediaType: "text/markdown" as const },
   { path: "catalog.md", mediaType: "text/markdown" as const },
@@ -29,7 +30,7 @@ const FILES = [
 ];
 
 const MANIFEST = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
@@ -41,7 +42,7 @@ const MANIFEST = {
   mode: "single_book" as const,
   capabilities: {
     fullChapterKnowledge: true, authoredReasoningModules: true, portableSourceQuotes: true,
-    localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false,
+    localSourceResolution: true, groundedQuestionAnswering: true, evidenceInsufficiency: true,
     crossBookRelations: false, crossBookComparison: false,
   },
   catalogPath: "catalog/index.json" as const,

@@ -176,7 +176,7 @@ export function validateOutputs(
     // CollectionSkillManifest.files 是 Web 浏览器的唯一白名单：多一个、少一个或改名都会让
     // 浏览页与实际产物脱节，必须与真实输出逐路径、逐 mediaType 精确相等。
     const actualFiles = skill.files
-      .map((file) => ({ path: file.path, mediaType: file.path.endsWith(".md") ? "text/markdown" : "application/json" }))
+      .map((file) => ({ path: file.path, mediaType: file.path.endsWith(".md") ? "text/markdown" : file.path.endsWith(".yaml") ? "application/yaml" : "application/json" }))
       .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
     const manifestFiles = [...skill.collectionSkillManifest.files].sort((left, right) =>
       left.path < right.path ? -1 : left.path > right.path ? 1 : 0,

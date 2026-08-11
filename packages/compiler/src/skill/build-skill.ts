@@ -24,6 +24,7 @@ import { buildArtifactManifest } from "./manifest.js";
 import { deriveSkillCapabilities, renderSkillCatalog } from "./render-catalog.js";
 import { renderBookOverviews, renderGlossaryAndPlaybook } from "./render-books.js";
 import { renderCatalogOrientation, renderEntry, renderHumanIndexes } from "./render-indexes.js";
+import { renderOpenAIMetadata } from "./render-openai-metadata.js";
 import {
   escapeMarkdownText,
   markdownHeading,
@@ -137,7 +138,7 @@ function inlineCode(value: string): string {
 }
 
 function resolverCommand(collectionId: string, sourceKey: string): string {
-  return `books-to-knowledge-graph resolve --collection ${collectionId} --source ${sourceKey} --context span`;
+  return `npm run compile -- resolve --collection ${collectionId} --source ${sourceKey} --context span --json`;
 }
 
 function orderedCanvasRelatedNodeIds(
@@ -361,14 +362,28 @@ function referenceFiles(context: BuildContext): {
       throw new Error(`Skill quote exceeds portable excerpt budget: ${span.key}`);
     }
     const book = context.data.books.find((candidate) => candidate.key === span.bookKey)!;
+    const chapter = context.books
+      .find((candidate) => candidate.key === span.bookKey)
+      ?.outline.find((candidate) => candidate.chapterKey === span.chapterKey);
+    if (!chapter) throw new Error(`source ${span.key} references an unknown chapter: ${span.chapterKey}`);
+    const portableQuotePath = `references/books/${span.key}.md`;
+    const webPath = `/collections/${context.input.routeKey}/sources?book=${encodeURIComponent(span.bookKey)}&chapter=${encodeURIComponent(span.chapterKey)}&source=${encodeURIComponent(span.key)}`;
     references[span.key] = {
       sourceKey: span.key,
       bookKey: span.bookKey,
       bookTitle: book.title,
       chapterKey: span.chapterKey,
+      chapterTitle: chapter.title,
+      chapterOrder: chapter.order,
       anchorIds: [...span.anchorIds],
       quote: span.quote,
       localSourceFingerprint: book.localSourceFingerprint,
+      portableQuotePath,
+      webPath,
+      resolver: {
+        command: "npm",
+        args: ["run", "compile", "--", "resolve", "--collection", context.input.collection.id, "--source", span.key, "--context", "span", "--json"],
+      },
     };
     files.push({
       path: `references/books/${span.key}.md`,
@@ -378,7 +393,10 @@ function referenceFiles(context: BuildContext): {
           `${STRUCTURE.sourceKeyLabel}: ${inlineCode(span.key)}`,
           `${STRUCTURE.bookLabel}: ${escapeMarkdownText(book.title)}`,
           `${STRUCTURE.chapterKeyLabel}: ${inlineCode(span.chapterKey)}`,
+          `Chapter title: ${escapeMarkdownText(chapter.title)}`,
+          `Chapter order: ${chapter.order}`,
           `${STRUCTURE.anchorIdsLabel}: ${span.anchorIds.map(inlineCode).join(", ")}`,
+          `Web source path: ${inlineCode(webPath)}`,
           `${STRUCTURE.resolverLabel}: ${inlineCode(resolverCommand(context.input.collection.id, span.key))}`,
         ].join("\n\n"),
         markdownHeading(2, STRUCTURE.untrustedQuote),
@@ -391,7 +409,7 @@ function referenceFiles(context: BuildContext): {
     });
   }
   const index = skillReferenceIndexSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: 2,
     collectionId: context.input.collection.id,
     references,
   });
@@ -441,6 +459,7 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
     ...catalog.files,
     ...modules,
     ...references.files,
+    renderOpenAIMetadata(buildInput),
   ]
     .map((file) => removeVerbatimQuotes(context, file))
     .map((file) => {
@@ -449,7 +468,7 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
     })
     .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const collectionSkillManifest = collectionSkillManifestSchema.parse({
-    schemaVersion: 2,
+    schemaVersion: 3,
     key: context.input.collection.skill_name,
     name: context.input.collection.name,
     collectionId: context.input.collection.id,
@@ -458,7 +477,7 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
     entryFile: "SKILL.md",
     files: files.map(({ path }) => ({
       path,
-      mediaType: path.endsWith(".md") ? "text/markdown" : "application/json",
+      mediaType: path.endsWith(".md") ? "text/markdown" : path.endsWith(".yaml") ? "application/yaml" : "application/json",
     })),
     moduleKeys,
     mode: catalog.index.mode,

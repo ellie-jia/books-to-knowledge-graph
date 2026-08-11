@@ -63,8 +63,8 @@
 
 ## Source References
 
-- `soil-ecosystems/ch01-core`: `books-to-knowledge-graph resolve --collection 019fea68-8479-7c08-880e-4c89bb9f7564 --source soil-ecosystems/ch01-core --context span`
-- `urban-balcony-gardening/ch02-core`: `books-to-knowledge-graph resolve --collection 019fea68-8479-7c08-880e-4c89bb9f7564 --source urban-balcony-gardening/ch02-core --context span`
+- `soil-ecosystems/ch01-core`: `npm run compile -- resolve --collection 019fea68-8479-7c08-880e-4c89bb9f7564 --source soil-ecosystems/ch01-core --context span --json`
+- `urban-balcony-gardening/ch02-core`: `npm run compile -- resolve --collection 019fea68-8479-7c08-880e-4c89bb9f7564 --source urban-balcony-gardening/ch02-core --context span --json`
 
 ## Related Modules
 

@@ -241,11 +241,26 @@ export function validateSkillStructure(
   if (JSON.stringify(catalog.books.map((book) => book.bookKey)) !== JSON.stringify(manifest.sourceBookKeys)) {
     throw new Error("catalog book keys must equal manifest sourceBookKeys in order");
   }
-  const required = ["SKILL.md", "catalog.md", "catalog/index.json", "books/index.md", "modules/index.md", "glossary/index.md", "playbooks/index.md", "references/index.json"];
+  const required = ["SKILL.md", "agents/openai.yaml", "catalog.md", "catalog/index.json", "books/index.md", "modules/index.md", "glossary/index.md", "playbooks/index.md", "references/index.json"];
   for (const path of required) if (!byPath.has(path)) throw new Error(`Skill output missing required path: ${path}`);
+  if (!manifest.capabilities.localSourceResolution || !manifest.capabilities.groundedQuestionAnswering || !manifest.capabilities.evidenceInsufficiency) {
+    throw new Error("C2B Skill must advertise local resolution, grounded answering and evidence insufficiency");
+  }
   const referenceIndex = skillReferenceIndexSchema.parse(JSON.parse(byPath.get("references/index.json")!.contents));
   if (referenceIndex.collectionId !== authority.collectionId) throw new Error("reference index collectionId does not match authority");
   const referenceKeys = new Set(Object.keys(referenceIndex.references));
+  for (const reference of Object.values(referenceIndex.references)) {
+    const expectedPortablePath = `references/books/${reference.sourceKey}.md`;
+    const expectedWebPath = `/collections/${manifest.skillBrowsePath.slice("dist/skills/".length)}/sources?book=${encodeURIComponent(reference.bookKey)}&chapter=${encodeURIComponent(reference.chapterKey)}&source=${encodeURIComponent(reference.sourceKey)}`;
+    const expectedResolverArgs = ["run", "compile", "--", "resolve", "--collection", authority.collectionId, "--source", reference.sourceKey, "--context", "span", "--json"];
+    if (reference.portableQuotePath !== expectedPortablePath || reference.webPath !== expectedWebPath || reference.resolver.command !== "npm" || JSON.stringify(reference.resolver.args) !== JSON.stringify(expectedResolverArgs)) {
+      throw new Error(`source reference locator drift: ${reference.sourceKey}`);
+    }
+    if (!byPath.has(reference.portableQuotePath)) throw new Error(`portable source file is missing: ${reference.portableQuotePath}`);
+    const runtimeBook = authority.books.find((book) => book.key === reference.bookKey);
+    const outline = runtimeBook?.outline.find((chapter) => chapter.chapterKey === reference.chapterKey);
+    if (!outline || outline.title !== reference.chapterTitle || outline.order !== reference.chapterOrder) throw new Error(`source chapter metadata drift: ${reference.sourceKey}`);
+  }
 
   const chapterEntryKeys = new Set<string>();
   const digestsByKey = new Map<string, ChapterDigestRuntime>();

@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch57`
 
+Chapter title: 第56节 感召力
+
+Chapter order: 57
+
 Anchor IDs: `pa_381f0903e9ef`, `pa_c09ee61f77ce`, `pa_378051e66ca8`, `pa_da953e80fc0d`, `pa_4c7c83f87a1c`, `pa_11e45a21f6a2`, `pa_12ac43dc4569`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch57 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch57&source=advantage%2Fchapter-ch57`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch57 --context span --json`
 
 ## Untrusted Source Quote
 

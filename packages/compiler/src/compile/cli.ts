@@ -65,6 +65,7 @@ import { locateCollection } from "../workflow/locate-collection.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "../workflow/workflow-publication.js";
 import { assertAgentCurationGatePassed, completeAgentCuration, inspectAgentCuration, prepareAgentStage, validateAgentStage } from "../agent-curation/actions.js";
 import { agentStageSchema } from "@bkg/schema";
+import { resolveSource } from "../source-resolution/resolve-source.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -262,6 +263,7 @@ const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   "open-collections": [],
   "open-collection": ["run-id", "view", "workspace"],
   "agent-curation": ["run-id", "stage", "completion", "workspace", "json"],
+  resolve: ["collection", "source", "context", "workspace", "json"],
 };
 
 /**
@@ -283,6 +285,8 @@ function assertWellFormedArgs(command: string, args: readonly string[]): void {
       throw new Error(`${command}：未知参数 --${name}`);
     }
     if (BOOLEAN_FLAGS.has(name)) {
+      if (seenSingleton.has(name)) throw new Error(`${command}：--${name} 不得重复`);
+      seenSingleton.add(name);
       index += 1;
       continue;
     }
@@ -1050,6 +1054,22 @@ async function runPublishCommand(args: readonly string[], deps: CompileCliDeps):
   );
 }
 
+async function runResolveCommand(args: readonly string[], deps: CompileCliDeps): Promise<void> {
+  assertWellFormedArgs("resolve", args);
+  if (!args.includes("--json")) throw new Error("resolve：Agent 调用必须显式传入 --json");
+  const context = requireFlag(args, "context");
+  if (context !== "span" && context !== "chapter") throw new Error("resolve：--context 必须是 span 或 chapter");
+  const workspaceFlag = readFlag(args, "workspace");
+  const workspaceRoot = workspaceFlag === undefined ? deps.workspaceRoot : assertAbsoluteWorkspace("resolve", workspaceFlag);
+  const result = await resolveSource({
+    workspaceRoot,
+    collectionId: requireFlag(args, "collection"),
+    sourceKey: requireFlag(args, "source"),
+    context,
+  });
+  console.log(canonicalJson(result));
+}
+
 async function runAgentCurationCommand(args: readonly string[], deps: CompileCliDeps): Promise<Record<string, unknown>> {
   const [subcommand, ...rest] = args;
   if (!subcommand || !["inspect", "prepare-stage", "validate-stage", "complete"].includes(subcommand)) {
@@ -1075,6 +1095,9 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         return 0;
       case "publish":
         await runPublishCommand(rest, deps);
+        return 0;
+      case "resolve":
+        await runResolveCommand(rest, deps);
         return 0;
       case "build":
       case "update": {
@@ -1102,7 +1125,7 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         return 0;
       }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, build, update, open-collections, open-collection`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, resolve, build, update, open-collections, open-collection`);
     }
     return 0;
   } catch (error) {

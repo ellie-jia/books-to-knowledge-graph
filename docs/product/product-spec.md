@@ -5628,4 +5628,15 @@ Licensed under the MIT License
 106. 所有生成 Markdown/JSON 文件使用确定性的 UTF-8 byte budget；超限阻止发布并报告 path、actual bytes 和 limit，
      不截断。章节 fragment 由 Compiler 与 Web 共享的 `createMarkdownHeadingIdFactory()` 从完整 heading stream 生成。
 107. 该阶段不实现自然语言回答协议、LLM 调用或完整原文 resolver；它只保证 durable ChapterDigest 语义单元可发现、
-     可通过稳定路径按需读取，并保留 references 下的限长、不可信 portable quote 边界。
+    可通过稳定路径按需读取，并保留 references 下的限长、不可信 portable quote 边界。
+
+### P1-C2B grounded Collection question answering
+
+108. P1-C2B 为 Collection Skill 固定问题路由：`modules → playbooks/glossary → catalog → chapter → references`；
+     Skill 不嵌入模型 SDK，也不建立第二套问答数据库。
+109. 回答只使用当前书单的可追溯证据。用户可以选择任意非空书籍子集；必须明确排除的书籍，比较问题必须逐书贡献证据或报告没有相关证据，完整列表问题必须读取完整相关索引与所有 ready 章节。
+110. 每个中心结论标注 `source_view` 或 `cross_source_synthesis`、`core`/`chapter`/`ai_synthesis` 与 `sourceKeys`。
+     AI synthesis 只能连接已有 grounded claims，不能引入无来源事实；证据不足时返回 `insufficient_evidence`，不得补写常识。
+111. P1-C2B 不新增 Web 内问答页面、会话状态或持久化问答记录；交互式 Collection 问答仍属于 P2。
+112. `references/index.json` v2 同时保存限长 portable quote、Web source path 和无本机路径的 resolver args。
+     完整原文只存在 `local-sources/`，resolver 在 publication shared lock 下验证 collection UUID、逐书指纹和章节 shard hash 后读取。

@@ -95,24 +95,24 @@ ICAP分析法要求谈判者系统梳理对方的利益、约束条件、备选�
 
 ## Source References
 
-- `advantage/chapter-ch39`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch39 --context span`
-- `advantage/chapter-ch54`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch54 --context span`
-- `advantage/chapter-ch60`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch60 --context span`
-- `advantage/chapter-ch61`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch61 --context span`
-- `advantage/information-gathering`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-gathering --context span`
-- `advantage/information-power`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-power --context span`
-- `advantage/legitimate-power`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/legitimate-power --context span`
-- `advantage/situational-power`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/situational-power --context span`
-- `harvard/chapter-ch02`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch02 --context span`
-- `harvard/chapter-ch08`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch08 --context span`
-- `harvard/chapter-ch09`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch09 --context span`
-- `harvard/chapter-ch14`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch14 --context span`
-- `harvard/chapter-ch17`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch17 --context span`
-- `harvard/control-the-process`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span`
-- `harvard/empathy-cuban-missile-crisis`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/empathy-cuban-missile-crisis --context span`
-- `harvard/icap-analysis`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/icap-analysis --context span`
-- `harvard/process-before-substance`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/process-before-substance --context span`
-- `harvard/reframe-not-concede`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/reframe-not-concede --context span`
+- `advantage/chapter-ch39`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch39 --context span --json`
+- `advantage/chapter-ch54`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch54 --context span --json`
+- `advantage/chapter-ch60`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch60 --context span --json`
+- `advantage/chapter-ch61`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch61 --context span --json`
+- `advantage/information-gathering`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-gathering --context span --json`
+- `advantage/information-power`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-power --context span --json`
+- `advantage/legitimate-power`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/legitimate-power --context span --json`
+- `advantage/situational-power`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/situational-power --context span --json`
+- `harvard/chapter-ch02`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch02 --context span --json`
+- `harvard/chapter-ch08`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch08 --context span --json`
+- `harvard/chapter-ch09`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch09 --context span --json`
+- `harvard/chapter-ch14`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch14 --context span --json`
+- `harvard/chapter-ch17`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch17 --context span --json`
+- `harvard/control-the-process`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span --json`
+- `harvard/empathy-cuban-missile-crisis`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/empathy-cuban-missile-crisis --context span --json`
+- `harvard/icap-analysis`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/icap-analysis --context span --json`
+- `harvard/process-before-substance`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/process-before-substance --context span --json`
+- `harvard/reframe-not-concede`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/reframe-not-concede --context span --json`
 
 ## Related Modules
 

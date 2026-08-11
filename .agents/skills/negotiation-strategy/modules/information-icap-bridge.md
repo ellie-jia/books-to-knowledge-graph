@@ -63,10 +63,10 @@ ICAP分析法要求谈判者系统梳理对方的利益、约束条件、备选�
 
 ## Source References
 
-- `advantage/chapter-ch39`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch39 --context span`
-- `advantage/information-gathering`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-gathering --context span`
-- `harvard/chapter-ch17`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch17 --context span`
-- `harvard/icap-analysis`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/icap-analysis --context span`
+- `advantage/chapter-ch39`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch39 --context span --json`
+- `advantage/information-gathering`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/information-gathering --context span --json`
+- `harvard/chapter-ch17`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch17 --context span --json`
+- `harvard/icap-analysis`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/icap-analysis --context span --json`
 
 ## Related Modules
 

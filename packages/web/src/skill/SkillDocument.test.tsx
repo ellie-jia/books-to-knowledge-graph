@@ -137,3 +137,22 @@ describe("SkillDocument — json", () => {
     expect(screen.queryByRole("heading")).toBeNull();
   });
 });
+
+describe("SkillDocument — yaml", () => {
+  it("renders openai metadata as inert preformatted text", () => {
+    render(
+      <SkillDocument
+        path="agents/openai.yaml"
+        mediaType="application/yaml"
+        content={'interface:\n  default_prompt: "[link](https://example.com) <script>window.__yamlPwned = true</script>"'}
+        files={[...FILES, { path: "agents/openai.yaml", mediaType: "application/yaml" }]}
+        fragment={null}
+        onNavigate={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("skill-yaml-content").textContent).toContain("default_prompt");
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(document.querySelector("script")).toBeNull();
+    expect((window as unknown as { __yamlPwned?: boolean }).__yamlPwned).toBeUndefined();
+  });
+});

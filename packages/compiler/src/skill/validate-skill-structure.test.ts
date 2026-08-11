@@ -76,7 +76,7 @@ async function prepareReadySkill(): Promise<{ readonly skill: SkillBuild; readon
 function manifestFor(skill: SkillBuild, files: SkillBuild["files"]): SkillBuild["collectionSkillManifest"] {
   const browseFiles: SkillBrowseFile[] = files.map((file) => ({
     path: file.path,
-    mediaType: file.path.endsWith(".md") ? "text/markdown" : "application/json",
+    mediaType: file.path.endsWith(".md") ? "text/markdown" : file.path.endsWith(".yaml") ? "application/yaml" : "application/json",
   }));
   return { ...skill.collectionSkillManifest, files: browseFiles };
 }
@@ -133,6 +133,46 @@ describe("validateSkillStructure completeness", () => {
       return JSON.stringify({ ...index, references });
     });
     expect(() => validateSkillStructure(changed.files, changed.collectionSkillManifest, authority)).toThrow(/source reference does not resolve/);
+  });
+
+  it.each([
+    ["portable quote path", (entry: Record<string, unknown>) => ({ ...entry, portableQuotePath: "references/books/views-alpha/other.md" })],
+    ["Web path", (entry: Record<string, unknown>) => ({ ...entry, webPath: "/collections/resolver-test--a13f2c/sources?book=wrong&chapter=ch01&source=wrong" })],
+    ["resolver args", (entry: Record<string, unknown>) => ({
+      ...entry,
+      resolver: { command: "npm", args: ["run", "compile", "--", "resolve", "--collection", "019d02d4-8a10-7a68-bc37-12825b7b3caa", "--source", "wrong/source", "--context", "span", "--json"] },
+    })],
+  ])("rejects a source reference with a drifted %s", async (_label, mutate) => {
+    const { skill, authority } = await prepareReadySkill();
+    const changed = replaceFile(skill, "references/index.json", (contents) => {
+      const index = JSON.parse(contents) as { references: Record<string, Record<string, unknown>> };
+      const sourceKey = Object.keys(index.references)[0]!;
+      return JSON.stringify({ ...index, references: { ...index.references, [sourceKey]: mutate(index.references[sourceKey]!) } });
+    });
+    expect(() => validateSkillStructure(changed.files, changed.collectionSkillManifest, authority)).toThrow(/locator drift|map key/);
+  });
+
+  it("rejects source chapter metadata that drifts from BookRuntime", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const changed = replaceFile(skill, "references/index.json", (contents) => {
+      const index = JSON.parse(contents) as { references: Record<string, Record<string, unknown>> };
+      const sourceKey = Object.keys(index.references)[0]!;
+      return JSON.stringify({
+        ...index,
+        references: {
+          ...index.references,
+          [sourceKey]: { ...index.references[sourceKey], chapterTitle: "Wrong chapter title" },
+        },
+      });
+    });
+    expect(() => validateSkillStructure(changed.files, changed.collectionSkillManifest, authority)).toThrow(/chapter metadata drift/);
+  });
+
+  it("rejects a reference whose portable Markdown file is absent", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const sourcePath = Object.values(skill.referenceIndex.references)[0]!.portableQuotePath;
+    const files = skill.files.filter((file) => file.path !== sourcePath);
+    expect(() => validateSkillStructure(files, manifestFor(skill, files), authority)).toThrow(/portable source file is missing/);
   });
 
   it("rejects an omitted semantic entry even when the manifest is updated to match", async () => {

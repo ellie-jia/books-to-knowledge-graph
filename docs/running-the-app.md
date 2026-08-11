@@ -373,6 +373,20 @@ uv sync --directory parser
 uv run --directory parser pytest -q
 ```
 
+### 7.5 解析可验证的本地来源
+
+Resolver 接受 Collection 的不可变 UUID 和 Skill reference 中的 `sourceKey`，只输出结构化 JSON；不要解析人类可读的 CLI 摘要：
+
+```fish
+npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch01 --context span --json
+npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch01 --context chapter --json
+```
+
+成功结果的 `status` 为 `ready`，包含按章节顺序排列的 `paragraphs`。本地来源根或逐书 index 不存在时，命令仍以退出码 0
+返回 `status: "unavailable"`；运行时与本地指纹不一致时返回 `status: "mismatch"`。未知 Collection/source、损坏 JSON、
+不安全路径和 shard hash 不一致属于错误，退出码为 1。显式传入 `--workspace` 时必须使用绝对路径；该路径只用于本地测试，
+不会写入 Skill reference。
+
 ## 8. 常见问题
 
 ### 启动时报 `distRoot 不存在`

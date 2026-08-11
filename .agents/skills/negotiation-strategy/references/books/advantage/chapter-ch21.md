@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch21`
 
+Chapter title: 第20节 红鲱鱼法
+
+Chapter order: 21
+
 Anchor IDs: `pa_30ce98bfc977`, `pa_00f1f8c95622`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch21 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch21&source=advantage%2Fchapter-ch21`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch21 --context span --json`
 
 ## Untrusted Source Quote
 

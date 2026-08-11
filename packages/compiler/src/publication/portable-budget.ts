@@ -188,10 +188,16 @@ function expectedReferencePreamble(
     "",
     `Chapter key: ${inlineCode(reference.chapterKey)}`,
     "",
+    `Chapter title: ${escapeMarkdownText(reference.chapterTitle)}`,
+    "",
+    `Chapter order: ${reference.chapterOrder}`,
+    "",
     `Anchor IDs: ${reference.anchorIds.map(inlineCode).join(", ")}`,
     "",
+    `Web source path: ${inlineCode(reference.webPath)}`,
+    "",
     `Resolver: ${inlineCode(
-      `books-to-knowledge-graph resolve --collection ${collectionId} --source ${reference.sourceKey} --context span`,
+      `npm run compile -- resolve --collection ${collectionId} --source ${reference.sourceKey} --context span --json`,
     )}`,
     "",
   ];

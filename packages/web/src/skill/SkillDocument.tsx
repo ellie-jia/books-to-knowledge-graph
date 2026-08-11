@@ -128,6 +128,14 @@ function SkillJsonView({ content }: { content: string }) {
   );
 }
 
+function SkillYamlView({ content }: { content: string }) {
+  return (
+    <pre>
+      <code data-testid="skill-yaml-content">{content}</code>
+    </pre>
+  );
+}
+
 /**
  * 只读渲染一份已加载的 Skill 文件正文（规格 §6.9）。Markdown 不启用 raw HTML；内部链接只有
  * 解析到清单内安全路径才可点击，否则显示明确的不可用标记；`<img>` 永不真正发起网络请求。
@@ -140,5 +148,6 @@ export function SkillDocument({ path, mediaType, content, files, fragment, onNav
   }, [path, fragment]);
 
   if (mediaType === "application/json") return <SkillJsonView content={content} />;
+  if (mediaType === "application/yaml") return <SkillYamlView content={content} />;
   return <SkillMarkdownView path={path} content={parseSkillFrontmatter(content).body} files={files} onNavigate={onNavigate} />;
 }

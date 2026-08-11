@@ -42,9 +42,9 @@ export function deriveSkillCapabilities(input: SkillBuildInput, _moduleCount: nu
     fullChapterKnowledge: totalChapterCount > 0 && readyChapterCount === totalChapterCount,
     authoredReasoningModules: _moduleCount > 0,
     portableSourceQuotes: true,
-    localSourceResolution: false,
-    groundedQuestionAnswering: false,
-    evidenceInsufficiency: false,
+    localSourceResolution: true,
+    groundedQuestionAnswering: true,
+    evidenceInsufficiency: true,
     crossBookRelations: mode === "multi_book" && input.data.edges.some((edge) => edge.crossBook),
     crossBookComparison: mode === "multi_book",
   };

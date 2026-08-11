@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch32`
 
+Chapter title: 第31节 白纸黑字令人信服
+
+Chapter order: 32
+
 Anchor IDs: `pa_e2e1b28e75f3`, `pa_7dfd63c741e0`, `pa_819886d3956f`, `pa_0c27b088e710`, `pa_aaa14b936027`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch32 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch32&source=advantage%2Fchapter-ch32`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch32 --context span --json`
 
 ## Untrusted Source Quote
 

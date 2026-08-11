@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collectionSkillManifestSchema } from "./collection-skill-manifest.js";
 
 const manifest = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
@@ -11,6 +11,7 @@ const manifest = {
   entryFile: "SKILL.md",
   files: [
     { path: "SKILL.md", mediaType: "text/markdown" },
+    { path: "agents/openai.yaml", mediaType: "application/yaml" },
     { path: "books/advantage.md", mediaType: "text/markdown" },
     { path: "books/harvard.md", mediaType: "text/markdown" },
     { path: "books/index.md", mediaType: "text/markdown" },

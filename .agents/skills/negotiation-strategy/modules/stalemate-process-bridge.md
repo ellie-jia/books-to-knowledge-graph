@@ -67,12 +67,12 @@
 
 ## Source References
 
-- `advantage/chapter-ch12`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch12 --context span`
-- `advantage/stalemate-rebuild-momentum`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/stalemate-rebuild-momentum --context span`
-- `harvard/audience-behind-the-table`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/audience-behind-the-table --context span`
-- `harvard/chapter-ch03`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch03 --context span`
-- `harvard/chapter-ch08`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch08 --context span`
-- `harvard/control-the-process`: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span`
+- `advantage/chapter-ch12`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch12 --context span --json`
+- `advantage/stalemate-rebuild-momentum`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/stalemate-rebuild-momentum --context span --json`
+- `harvard/audience-behind-the-table`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/audience-behind-the-table --context span --json`
+- `harvard/chapter-ch03`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch03 --context span --json`
+- `harvard/chapter-ch08`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/chapter-ch08 --context span --json`
+- `harvard/control-the-process`: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source harvard/control-the-process --context span --json`
 
 ## Related Modules
 

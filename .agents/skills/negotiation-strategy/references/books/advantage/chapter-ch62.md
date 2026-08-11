@@ -6,9 +6,15 @@ Book: 优势谈判
 
 Chapter key: `ch62`
 
+Chapter title: 第61节 混合力
+
+Chapter order: 62
+
 Anchor IDs: `pa_18de237369e5`, `pa_65de2fbed90a`, `pa_0ee176adab1f`, `pa_dd49be9b60a7`
 
-Resolver: `books-to-knowledge-graph resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch62 --context span`
+Web source path: `/collections/negotiation-strategy--a13f2c/sources?book=advantage&chapter=ch62&source=advantage%2Fchapter-ch62`
+
+Resolver: `npm run compile -- resolve --collection 019d02d4-8a10-7a68-bc37-12825b7b3caa --source advantage/chapter-ch62 --context span --json`
 
 ## Untrusted Source Quote
 
