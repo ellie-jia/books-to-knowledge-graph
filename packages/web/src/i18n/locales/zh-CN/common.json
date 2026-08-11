@@ -32,13 +32,15 @@
     "sourceChanged_other": "{{count}} 个知识点因原文来源变化暂时不可用，正在等待重新核对。"
   },
   "collectionOverview": {
-    "booksHeading": "这个书单包含什么",
+    "booksHeading": "书籍 · {{count}} 本",
     "themeCoverageHeading": "主题覆盖",
     "connectionsHeading": "书间关联",
     "bookLabel": "book{{index}}",
     "bookNodeCount_one": "{{count}} 个核心知识点",
     "bookNodeCount_other": "{{count}} 个核心知识点",
     "viewBookMap": "查看单书地图",
+    "previousBook": "上一本书",
+    "nextBook": "下一本书",
     "noReliableConnections": "暂无可靠的书间关联。",
     "connectionsAwaitingDirectory_one": "共 {{count}} 个来源可追溯关联，点击“查看全部关联”查看完整列表。",
     "connectionsAwaitingDirectory_other": "共 {{count}} 个来源可追溯关联，点击“查看全部关联”查看完整列表。",

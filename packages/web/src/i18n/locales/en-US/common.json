@@ -32,13 +32,15 @@
     "sourceChanged_other": "{{count}} knowledge items are temporarily unavailable because their sources changed and are awaiting review."
   },
   "collectionOverview": {
-    "booksHeading": "What's in this collection",
+    "booksHeading": "Books · {{count}}",
     "themeCoverageHeading": "Theme coverage",
     "connectionsHeading": "Connections between books",
     "bookLabel": "Book {{index}}",
     "bookNodeCount_one": "{{count}} core knowledge item",
     "bookNodeCount_other": "{{count}} core knowledge items",
     "viewBookMap": "View book map",
+    "previousBook": "Previous book",
+    "nextBook": "Next book",
     "noReliableConnections": "No reliable connections between books yet.",
     "connectionsAwaitingDirectory_one": "{{count}} traceable connection in total — see \"View all connections\" for the full list.",
     "connectionsAwaitingDirectory_other": "{{count}} traceable connections in total — see \"View all connections\" for the full list.",

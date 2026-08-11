@@ -284,12 +284,12 @@ describe("ConnectionCatalogPage", () => {
 
     expect(await screen.findByTestId("connection-catalog-empty")).toBeTruthy();
     expect(screen.queryAllByTestId("connection-catalog-card")).toHaveLength(0);
-    // BookSummaryCard's own link text is just "查看单书地图" — the title lives in a sibling
-    // heading, so assert on the three book-map links' count and each book's own title heading.
+    // The whole BookSummaryCard is the navigation link, so its accessible name includes
+    // the book details plus the visually-hidden action label.
     expect(screen.getByText("优势谈判")).toBeTruthy();
     expect(screen.getByText("哈佛商学院谈判课")).toBeTruthy();
     expect(screen.getByText("谈判力")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "查看单书地图" })).toHaveLength(3);
+    expect(screen.getAllByRole("link", { name: /查看单书地图/ })).toHaveLength(3);
     expect(screen.queryByText("优势谈判完整书名")).toBeNull();
     expect(screen.queryByRole("tooltip")).toBeNull();
   });

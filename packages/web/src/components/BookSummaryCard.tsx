@@ -17,29 +17,31 @@ export function BookSummaryCard({
   const fullTitleDescriptionId = `book-full-title-${book.key}`;
 
   return (
-    <li className="book-summary-card-item">
-      <div className={`book-summary-card book-summary-card--${book.colorToken}`}>
+    <li className="book-summary-card-item" data-testid="book-summary-card-item">
+      <Link
+        className={`book-summary-card book-summary-card--${book.colorToken}`}
+        to={`/collections/${routeKey}/books/${encodeURIComponent(book.key)}`}
+        aria-describedby={showFullTitle ? fullTitleDescriptionId : undefined}
+        onBlur={() => setFullTitleVisible(false)}
+        onFocus={() => setFullTitleVisible(true)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setFullTitleVisible(false);
+        }}
+        onMouseEnter={() => setFullTitleVisible(true)}
+        onMouseLeave={() => setFullTitleVisible(false)}
+      >
         <div className="book-summary-title-wrap">
-          <h3
-            aria-describedby={showFullTitle ? fullTitleDescriptionId : undefined}
-            data-testid="book-summary-title"
-            onBlur={() => setFullTitleVisible(false)}
-            onFocus={() => setFullTitleVisible(true)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setFullTitleVisible(false);
-            }}
-            onMouseEnter={() => setFullTitleVisible(true)}
-            onMouseLeave={() => setFullTitleVisible(false)}
-            tabIndex={showFullTitle ? 0 : undefined}
-          >
-            {book.title}
-          </h3>
           <span
             className={`book-summary-label book-summary-label--${book.colorToken}`}
             data-testid={`book-summary-label-${book.key}`}
           >
             {t("common:collectionOverview.bookLabel", { index: book.displayIndex })}
           </span>
+          <h3
+            data-testid="book-summary-title"
+          >
+            {book.title}
+          </h3>
           {showFullTitle ? (
             <span
               className={`book-full-title-tooltip${isFullTitleVisible ? " is-visible" : ""}`}
@@ -54,10 +56,8 @@ export function BookSummaryCard({
         <p data-testid="book-summary-node-count">
           {t("common:collectionOverview.bookNodeCount", { count: book.nodeIds.length })}
         </p>
-        <Link to={`/collections/${routeKey}/books/${encodeURIComponent(book.key)}`}>
-          {t("common:collectionOverview.viewBookMap")}
-        </Link>
-      </div>
+        <span className="visually-hidden">{t("common:collectionOverview.viewBookMap")}</span>
+      </Link>
     </li>
   );
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
@@ -208,6 +208,17 @@ describe("CollectionOverviewPage", () => {
     expect(screen.getByText("通过策略、节奏、信息和让步设计影响谈判过程。")).toBeTruthy();
     const counts = screen.getAllByTestId("book-summary-node-count").map((el) => el.textContent);
     expect(counts).toContain("2 个核心知识点");
+  });
+
+  it("renders the books as an ordered compact shelf with one whole-card map link per book", async () => {
+    stubFetch();
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "书籍 · 2 本" })).toBeTruthy();
+    const shelf = screen.getByTestId("book-summary-shelf");
+    expect(shelf).toHaveAttribute("data-testid", "book-summary-shelf");
+    expect(within(shelf).getAllByTestId("book-summary-card-item")).toHaveLength(2);
+    expect(within(shelf).getAllByRole("link")).toHaveLength(2);
   });
 
   it("renders theme coverage as plain book labels and knowledge counts without progress bars", async () => {

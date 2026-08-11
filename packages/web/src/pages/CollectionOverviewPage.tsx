@@ -1,7 +1,7 @@
 import type { BookRuntime, Collection, CollectionOverview, KnowledgeEdge, KnowledgeNode } from "@bkg/schema";
 import { useTranslation } from "react-i18next";
 import { type LoaderFunctionArgs, redirect, useLoaderData } from "react-router-dom";
-import { BookSummaryCard } from "../components/BookSummaryCard.js";
+import { BookShelf } from "../components/BookShelf.js";
 import { ConnectionSummaryCard } from "../components/ConnectionSummaryCard.js";
 import { PageStatus } from "../components/PageStatus.js";
 import { ThemeCoverage, type ThemeCoverageEntry, type ThemeCoverageGroup } from "../components/ThemeCoverage.js";
@@ -95,6 +95,9 @@ export function CollectionOverviewPage() {
     .filter((connection): connection is NonNullable<typeof connection> => connection !== undefined);
 
   const themeGroups = groupThemeCoverage(overview, books);
+  const orderedBooks = collection.bookKeys
+    .map((bookKey) => bookByKey.get(bookKey))
+    .filter((book): book is BookRuntime => book !== undefined);
 
   return (
     <div data-testid="page-overview">
@@ -110,15 +113,8 @@ export function CollectionOverviewPage() {
         />
       ) : null}
 
-      <h2>{t("common:collectionOverview.booksHeading")}</h2>
-      <ul className="book-summary-list" data-testid="book-summary-list">
-        {collection.bookKeys.map((bookKey) => {
-          const book = bookByKey.get(bookKey);
-          return book ? (
-            <BookSummaryCard key={bookKey} book={book} routeKey={collection.routeKey} showFullTitle />
-          ) : null;
-        })}
-      </ul>
+      <h2>{t("common:collectionOverview.booksHeading", { count: orderedBooks.length })}</h2>
+      <BookShelf books={orderedBooks} routeKey={collection.routeKey} />
 
       {themeGroups.length > 0 ? (
         <>
