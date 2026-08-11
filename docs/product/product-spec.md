@@ -5610,3 +5610,22 @@ Licensed under the MIT License
      不复制原文、不得由标题或节点摘要自动拼接。每个主题都要有私有 `theme-summary-grounding` assessment；
      Web 与 Collection Skill 只渲染同一字段的 lead + disclosure，不因为呈现介质改写；主题 summary
      不生成独立 Canvas，grapheme 计数与切分依赖发布记录的 Node.js/ICU runtime versions。
+
+## P1-C2A Collection Skill information architecture
+
+102. P1-C2A 将 ChapterDigest、Book Map、Collection connections 与 authored views 作为唯一知识真源；
+     Skill 只是确定性投影。`SKILL.md` 只包含能力、路由、来源安全规则和固定入口。
+     SKILL.md 不随书籍数量线性增长。
+103. Template 5 的固定拓扑为 `SKILL.md`、`catalog.md`、`catalog/index.json`、`books/`、`glossary/`、
+     `playbooks/`、`modules/` 与 `references/index.json`；`knowledge-map.md`、`cheatsheet.md`、
+     `patterns.md`、`glossary.md` 和 `references/README.md` 不再发布兼容别名。
+104. `catalog/index.json` 与逐章 catalog leaf 必须覆盖每个 ready ChapterDigest summary、concept、method、
+     nested method limitation、mechanism、condition 与 limitation；Book Map 每个节点同时出现在 core catalog
+     与 `books/<bookKey>/core.md`，不因未匹配 ChapterDigest 标题而丢失。
+105. 单书与多书共用同一目录和 Schema；`mode` 由书数确定，`single_book` 的跨书能力必须为 false。
+     P1-C2A 仅声明 portable source quotes；本地来源解析、grounded question answering 和 evidence insufficiency
+     只有在 P1-C2B 合同完成后才能开启。
+106. 所有生成 Markdown/JSON 文件使用确定性的 UTF-8 byte budget；超限阻止发布并报告 path、actual bytes 和 limit，
+     不截断。章节 fragment 由 Compiler 与 Web 共享的 `createMarkdownHeadingIdFactory()` 从完整 heading stream 生成。
+107. 该阶段不实现自然语言回答协议、LLM 调用或完整原文 resolver；它只保证 durable ChapterDigest 语义单元可发现、
+     可通过稳定路径按需读取，并保留 references 下的限长、不可信 portable quote 边界。
