@@ -54,3 +54,4 @@ export * from "./promotion-assessment.js";
 export * from "./pair-assessment.js";
 export * from "./curation-quality-review.js";
 export * from "./theme-summary-assessment.js";
+export * from "./skill-evaluation.js";
