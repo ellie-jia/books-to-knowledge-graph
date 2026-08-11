@@ -793,6 +793,41 @@ main {
   margin-top: var(--space-2);
 }
 
+@media (max-width: 47.9375rem) {
+  .theme-coverage-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .theme-coverage-entries {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .theme-coverage-entry {
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .theme-coverage-summary-lead,
+  .theme-coverage-summary-full {
+    min-width: 0;
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .theme-coverage-summary-toggle {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .book-summary-label--book-1,
 .theme-coverage-book--book-1 { --book-accent: var(--book-1-text); --book-soft: var(--book-1-soft); }
 .book-summary-label--book-2,

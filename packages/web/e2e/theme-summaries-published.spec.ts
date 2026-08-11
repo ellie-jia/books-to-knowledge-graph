@@ -22,7 +22,7 @@ test("published overviews expose bounded previews and exact formal summaries", a
   await expect(page.getByTestId("page-overview")).toBeVisible();
   await page.locator(".language-switcher select").selectOption("zh-CN");
   await expect(page.locator(".theme-coverage-description")).toHaveText(
-    "主题是策展者根据书中反复出现的问题、方法或机制，对核心知识点形成的分组。",
+    "主题将书中讨论同一问题的知识点归在一起，帮助你快速了解这组书覆盖了哪些问题与方法。",
   );
   await expect(page.locator(".theme-coverage-row")).toHaveCount(6);
   await expect(page.getByText("在知识全景中查看全部 15 个主题")).toHaveAttribute(

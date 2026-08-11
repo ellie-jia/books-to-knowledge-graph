@@ -10,6 +10,7 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain('"chapter-digests-published.spec.ts"');
     expect(config).toContain('"gate-7-generic-curation.spec.ts"');
     expect(config).toContain('"theme-summaries-published.spec.ts"');
+    expect(config).toContain('"collection-skill-architecture-published.spec.ts"');
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');

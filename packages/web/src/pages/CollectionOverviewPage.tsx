@@ -123,7 +123,7 @@ export function CollectionOverviewPage() {
               <h2 id="overview-theme-heading">
               {t("common:collectionOverview.themeCoverageHeading", { count: overview.themeCoverage.length })}
               </h2>
-              <p>{t("common:collectionOverview.themeCoverageDescription")}</p>
+              <p className="theme-coverage-description">{t("common:collectionOverview.themeCoverageDescription")}</p>
             </div>
           </div>
           <ThemeCoverage groups={themeGroups} bookKeys={collection.bookKeys} limit={6} />

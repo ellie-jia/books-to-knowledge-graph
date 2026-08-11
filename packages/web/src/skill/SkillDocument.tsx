@@ -1,4 +1,5 @@
 import type { SkillBrowseFile } from "@bkg/schema/src/collection-skill-manifest.js";
+import { createMarkdownHeadingIdFactory } from "@bkg/schema/src/markdown-heading.js";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,27 +28,12 @@ function nodeToText(node: ReactNode): string {
   return "";
 }
 
-/** GitHub-style heading slug: Unicode letters/numbers survive, everything else collapses to "-". */
-function slugifyHeading(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, "")
-    .replace(/\s+/g, "-");
-}
-
 /**
  * 一份 Markdown 内会出现重复标题文本（例如两个"示例"）——像 GitHub 一样给重复项追加序号，
  * 保证每个标题 id 在同一份文档内唯一，`fragment` 滚动才不会永远命中第一个。
  */
 function useHeadingIdFactory(): (text: string) => string {
-  const seen = new Map<string, number>();
-  return (text: string) => {
-    const base = slugifyHeading(text);
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    return count === 0 ? base : `${base}-${count}`;
-  };
+  return createMarkdownHeadingIdFactory();
 }
 
 function UnavailableLink({ children }: { children?: ReactNode }) {
