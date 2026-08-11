@@ -273,7 +273,7 @@ const WHITESPACE = /\s+/g;
  * `.toLowerCase()` 是 Python `.casefold()` 的近似——两者在本项目实际处理的中文/基础
  * 拉丁字符范围内行为一致，只在极少数西文特殊字符上可能出现差异。
  */
-function normalizeForMatching(text: string): string {
+export function normalizeForMatching(text: string): string {
   const folded = text.normalize("NFKC").toLowerCase();
   const withoutPunctuation = folded.replace(PUNCTUATION, " ");
   return withoutPunctuation.replace(WHITESPACE, " ").trim();

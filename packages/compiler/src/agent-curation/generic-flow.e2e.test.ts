@@ -165,7 +165,15 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
   }));
 }
 
-async function driveRecordedRun(bookKeys: readonly string[]): Promise<{ root: string; pairCount: number; run: WorkflowRun }> {
+async function driveRecordedRun(
+  bookKeys: readonly string[],
+  options: {
+    readonly beforeQualityReview?: (
+      root: string,
+      run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+    ) => Promise<void>;
+  } = {},
+): Promise<{ root: string; pairCount: number; run: WorkflowRun }> {
   bookKeys = [...bookKeys].sort();
   const root = await mkdtemp(join(tmpdir(), "bkg-recorded-agent-"));
   roots.push(root);
@@ -178,6 +186,7 @@ async function driveRecordedRun(bookKeys: readonly string[]): Promise<{ root: st
   await createRun(root, { ...run, generationDecision: { ...run.generationDecision!, requestHash: bound.generationRequestHash }, curationRequestHash: bound.requestHash, curationBaselineHash: hashCanonical(baseline) });
   let pairCount = 0;
   for (const stage of STAGES) {
+    if (stage === "quality-review") await options.beforeQualityReview?.(root, run);
     const stageRequest = await prepareAgentStage(root, runId, stage);
     const outputFiles = await writeStageOutputs(root, run, stageRequest, bookKeys);
     const completion = {
@@ -225,6 +234,33 @@ describe("recorded generic curation protocol", () => {
     await expect(assertAgentCurationGatePassed(first.root, first.run.runId)).resolves.toBeUndefined();
     const second = await driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"]);
     expect(await snapshotFiles(join(second.root, ".work/collections"))).toEqual(firstSnapshot);
+  });
+
+  it("rejects a theme assessment replaced by another run before quality review", async () => {
+    await expect(driveRecordedRun(["urban-balcony-gardening"], {
+      beforeQualityReview: async (root, run) => {
+        const path = join(root, `.work/collections/${run.runId}/agent-curation/candidates/theme-summary-assessments.json`);
+        const assessment = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+        await writeFile(path, canonicalJsonFile({
+          ...assessment,
+          runId: `run_${"f".repeat(32)}`,
+          requestHash: `sha256:${"f".repeat(64)}`,
+        }), "utf8");
+      },
+    })).rejects.toThrow(/未绑定当前 run/);
+  });
+
+  it("rejects a theme assessment with a foreign curation request before quality review", async () => {
+    await expect(driveRecordedRun(["urban-balcony-gardening"], {
+      beforeQualityReview: async (root, run) => {
+        const path = join(root, `.work/collections/${run.runId}/agent-curation/candidates/theme-summary-assessments.json`);
+        const assessment = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+        await writeFile(path, canonicalJsonFile({
+          ...assessment,
+          requestHash: `sha256:${"f".repeat(64)}`,
+        }), "utf8");
+      },
+    })).rejects.toThrow(/未绑定当前 curation request/);
   });
 
   it("rejects publication authorization when candidate curation drifts after quality review", async () => {

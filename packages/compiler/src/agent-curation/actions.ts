@@ -328,6 +328,9 @@ async function validateStageSemantics(
   if (stages.includes("book-maps")) {
     const maps = await readBookMaps(root, run);
     const assessment = themeSummaryAssessmentFileSchema.parse(JSON.parse(await readFile(join(privateRoot, "theme-summary-assessments.json"), "utf8")));
+    if (assessment.runId !== run.runId) throw new Error("theme summary assessment 未绑定当前 run");
+    const curationRequest = await requestForRun(root, run);
+    if (assessment.requestHash !== curationRequest.requestHash) throw new Error("theme summary assessment 未绑定当前 curation request");
     const validated = validateThemeSummaryAssessments({ affectedBookMaps: maps, assessment });
     const grounding = review.checks.find((check) => check.id === "theme-summary-grounding");
     if (!grounding || !grounding.passed || grounding.actualCount !== validated.entries.length) {

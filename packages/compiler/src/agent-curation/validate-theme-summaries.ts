@@ -5,6 +5,9 @@ import {
   type ThemeSummaryAssessmentFile,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
+import { normalizeForMatching } from "../curation/load-curation.js";
+
+const MIN_QUOTE_OVERLAP_GRAPHEMES = 8;
 
 export type ThemeSummaryValidationInput = {
   readonly affectedBookMaps: ReadonlyMap<string, BookMap> | Readonly<Record<string, BookMap>>;
@@ -23,6 +26,34 @@ function mapEntries(input: ThemeSummaryValidationInput): Array<[string, BookMap]
 
 function entryKey(bookKey: string, themeKey: string): string {
   return `${bookKey}\u0000${themeKey}`;
+}
+
+function graphemes(value: string): string[] {
+  return [...new Intl.Segmenter("und", { granularity: "grapheme" }).segment(value)]
+    .map((segment) => segment.segment);
+}
+
+/**
+ * Detect copied portable-quote fragments after the same NFKC, punctuation and whitespace
+ * normalization used by source matching. Short quote hints require a complete match; longer hints
+ * are rejected when notes contain any contiguous eight-grapheme fragment.
+ */
+function containsPortableQuoteOverlap(notes: string, quoteHint: string): boolean {
+  // Whitespace is layout, not evidence content. Remove it after the shared source-matching
+  // normalization so inserted line breaks or spacing cannot disguise copied source text.
+  const normalizedNotes = normalizeForMatching(notes).replace(/\s+/gu, "");
+  const normalizedQuote = normalizeForMatching(quoteHint).replace(/\s+/gu, "");
+  if (normalizedQuote.length === 0) return false;
+  if (normalizedNotes.includes(normalizedQuote)) return true;
+  const quoteGraphemes = graphemes(normalizedQuote);
+  if (quoteGraphemes.length < MIN_QUOTE_OVERLAP_GRAPHEMES) return false;
+  for (let index = 0; index <= quoteGraphemes.length - MIN_QUOTE_OVERLAP_GRAPHEMES; index += 1) {
+    const fragment = quoteGraphemes
+      .slice(index, index + MIN_QUOTE_OVERLAP_GRAPHEMES)
+      .join("");
+    if (normalizedNotes.includes(fragment)) return true;
+  }
+  return false;
 }
 
 /** Validate the mechanical, run-bound facts in the private semantic attestation. */
@@ -62,7 +93,7 @@ export function validateThemeSummaryAssessments(
       throw new Error(`theme summary assessment notes 不得复制完整 summary：${entry.bookKey}/${entry.themeKey}`);
     }
     for (const source of Object.values(target.bookMap.sources)) {
-      if (entry.notes.includes(source.quoteHint)) {
+      if (containsPortableQuoteOverlap(entry.notes, source.quoteHint)) {
         throw new Error(`theme summary assessment notes 不得复制 source quotation：${entry.bookKey}/${entry.themeKey}`);
       }
     }
