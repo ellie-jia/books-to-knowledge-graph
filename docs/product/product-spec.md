@@ -240,7 +240,8 @@ V1 中，每本书必须先通过 `analyze` 入库资格预检，并达到
 
 ### 3.3 首批策展内容
 
-优先从真实书籍内容中确认 3–5 个适合展示的主题或问题，不预先假定下面所有问题都一定成立：
+优先从真实书籍内容中确认适合展示、且能形成证据闭包的主题或问题，不预先假定下面所有问题都
+一定成立：
 
 - 如何打破谈判僵局；
 - 如何应对无决策权的谈判对象；
@@ -257,7 +258,7 @@ Demo 数据采用“完整解析、代表性策展”的方式生成：
 ```text
 两本 EPUB 原书
 → 程序完整解析全部章节、段落和来源锚点
-→ Agent 从真实内容中选择 3–5 个代表性主题或问题
+→ Agent 从真实内容中选择能覆盖当前切片核心语义的代表性主题或问题
 → Agent 回读相关章节，生成轻量 Book Map、书内关系和跨书关系
 → Compiler 校验来源、provenance、titleSource、关系端点和 schema
 → 同一份策展真源编译为 UI JSON 与 Collection Skill
@@ -818,20 +819,22 @@ source.paragraphRange({start: 42, end: 44})
 │                                                                             │
 │ 主题覆盖                                                                    │
 │ 策略技巧                                                                    │
+│ 先打开谈判空间，再用节奏与让步控制交换条件。                                 │
 │ book1  3 个知识点       book2  4 个知识点                                   │
 │ 利益分析                                                                    │
+│ 先识别双方真正关心什么，再决定议题、信息与决策路径。                         │
 │ book1  2 个知识点       book2  4 个知识点                                   │
 │                                                                             │
-│ 书间关联                                                  [查看全部关联 8] │
+│ 书间关联                                            [在知识全景中查看全部] │
 │                                                                             │
 │ ┌─ 打破谈判僵局 ─────────────────────────────────────────────────────────┐ │
 │ │ 《优势谈判》调整谈判节奏，《哈佛商学院谈判课》重构问题与利益。          │ │
-│ │ 关系：互补搭配 · 4 个核心知识点                            [查看详情]   │ │
+│ │ 关系：互补搭配 · 4 个核心知识点                    [查看完整主题说明]   │ │
 │ └─────────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
 │ ┌─ 获取隐藏信息 ─────────────────────────────────────────────────────────┐ │
 │ │ 两本书目标接近，但分别强调行为试探与结构化提问。                        │ │
-│ │ 关系：殊途同归 · 5 个核心知识点                            [查看详情]   │ │
+│ │ 关系：殊途同归 · 5 个核心知识点                    [查看完整主题说明]   │ │
 │ └─────────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -865,17 +868,19 @@ source.paragraphRange({start: 42, end: 44})
 │                            │
 │ 主题覆盖                    │
 │ 策略技巧                    │
+│ 先打开谈判空间，再用节奏…   │
 │ book1  3 个知识点           │
 │ book2  4 个知识点           │
 │ 利益分析                    │
+│ 先识别真正关心什么，再决…   │
 │ book1  2 个知识点           │
 │ book2  4 个知识点           │
 │                            │
-│ 书间关联      [查看全部 8]  │
+│ 书间关联 [在知识全景中查看全部] │
 │ ┌────────────────────────┐ │
 │ │ 打破谈判僵局            │ │
 │ │ 互补搭配 · 4 个知识点   │ │
-│ │ [查看详情]              │ │
+│ │ [查看完整主题说明]      │ │
 │ └────────────────────────┘ │
 └────────────────────────────┘
 ```
@@ -902,8 +907,14 @@ dist/data/collections/<routeKey>/
 - 每本书的短名称 `short_title`、`focus_summary` 和策展知识项来自对应 `book-map.yaml`；
 - `books/<bookKey>.json` 将 `short_title` 发布为页面统一使用的 `title`，并将 Parser 原始标题
   单独发布为 `fullTitle`；Web 只允许 Collection 概览书籍卡的标题提示读取 `fullTitle`；
+- 正式 Book Map 主题必须提供 `themes[].summary`；它是唯一允许发布到 Web、Collection Skill
+  和 overview preview selection 的主题说明真源；
+- `themes[].summary` 是必填的来源可追溯转述：2–3 句话、40–320 grapheme，且所有判断都必须落在
+  当前主题成员 `itemRefs` 与其 `sourceRefs` 构成的 source closure 内；
 - 主题名称来自 Book Map 和 Collection 策展数据，覆盖率由 Compiler 根据主题关联节点数计算；
 - 主题覆盖只用于概览索引，不生成独立 Canvas 预设或 KnowledgeNode；
+- Collection 概览只预览 `themes[].summary` 的首句作为 lead；其余句子保留给“查看完整主题说明”
+  disclosure，不得在 Web 或 Skill 端改写、续写或从标题/节点摘要重新拼接；
 - 推荐连接卡来自 `connections.yaml` 和 `views/overview.yaml`；
 - 连接类型、说明、参与书籍和节点数量由 Compiler 从 `edges.json` 聚合；
 - 每条连接的 `title` 原样投影自 `connections.yaml` 对应条目，不由 Compiler 或 Web 重新生成
@@ -922,9 +933,11 @@ dist/data/collections/<routeKey>/
 ### 交互
 
 - Collection 概览最多展示 3 条推荐连接卡；
-- 点击“查看全部关联”进入当前 Collection 的连接目录页；
+- 点击“在知识全景中查看全部”进入当前 Collection 的 `/graph` alias，并落到 `full-graph`
+  预设，不绕回连接目录页；
 - 连接目录页展示全部连接卡，并支持按关系类型和参与书籍筛选；
-- 点击概览或连接目录中的“查看详情”，进入该连接对应的统一探索页。
+- 点击概览或连接目录中的“查看完整主题说明”，进入该连接对应的统一探索页，并展开完整的说明
+  disclosure。
 - 多书 Collection 没有可靠关联时，显示“暂无关联”状态，并保留页面已有的书籍卡与“查看单书
   地图”入口，不新增额外的单书内容区块。
 
@@ -956,9 +969,13 @@ P0-E1 使用**主题分组卡片**呈现单书知识，不依赖 P0-E2 的 Knowl
 │ 03 <原书章节标题>     │ 本书的核心观点与方法                                 │
 │ 04 <原书章节标题>     │                                                     │
 │ 05 <原书章节标题>     │ 开局定价策略                                         │
+│                       │ 先用高锚定打开议价空间，再用节奏与让步控制交换条件。 │
+│                       │ [查看完整主题说明]                                   │
 │                       │ [狮子大开口] [拒绝首次报价] [钳子策略]               │
 │ [查看完整章节]        │                                                     │
 │                       │ 僵局、困境与死胡同                                   │
+│                       │ 先区分停滞类型，再决定是重排议题、重建动力还是引入他方。│
+│                       │ [查看完整主题说明]                                   │
 │                       │ [暂时搁置争议] [重建动力] [第三方介入]               │
 └───────────────────────┴─────────────────────────────────────────────────────┘
 ```
@@ -976,6 +993,8 @@ P0-E1 使用**主题分组卡片**呈现单书知识，不依赖 P0-E2 的 Knowl
 │ [查看原书目录]                │
 │                              │
 │ 开局定价策略                  │
+│ 先用高锚定打开议价空间，再…   │
+│ [查看完整主题说明]            │
 │ ┌──────────────────────────┐ │
 │ │ 狮子大开口与夹叉法        │ │
 │ │ 概要最多显示两行…         │ │
@@ -1021,12 +1040,21 @@ dist/data/
 - “本书主要关注什么”由 Agent 根据目录、章节摘要和反复出现的主题生成，写入 `book-map.yaml` 的 `focus_summary`；
 - `focus_summary`、主题、策展知识项和书内关系来自 Agent 生成的 `book-map.yaml`，UI 显示为
   “核心知识点”；
+- `themes[].summary` 是正式主题的必填字段：必须使用 2–3 句话完成主题级转述，总长度为
+  40–320 grapheme，不得为空、不得只写数量、不得退化成章节目录解释；
 - P0-E1 的主题分组来自 `themes[].itemRefs`；主题顺序和主题内知识项顺序只用于稳定展示，
   **不表示** `followed_by`、因果关系或方法执行顺序；
+- 每个主题卡默认只显示 `themes[].summary` 的首句 lead；点击“查看完整主题说明”后展开剩余
+  disclosure 句子。首句与 disclosure 都来自同一字段，不允许前端、Skill 或 Compiler 为了版面
+  重新总结；
+- 主题 summary 的每个判断都必须能由该主题成员的证据闭包支持；不得引用原文，不得借用其他主题
+  的节点或 source label 补齐含义，也不得由标题或节点摘要自动拼接；
 - P0-E1 不根据数组位置、章节顺序或语义相似度推导书内关系；已有书内关系可以在节点 Drawer
   的“相关知识”区显示，但不为缺少关系的节点自动连线；
 - P0-E2 的图形化“核心知识结构”来自同一 Book Map 的知识项、显式书内关系和 Compiler
   生成的布局，不等于章节目录；
+- 主题 summary 只服务单书阅读与 Collection 概览预览，不生成独立 Canvas、阶段摘要节点、
+  主题聚合边或新的图关系真源；
 - “参与书间关联”的可点击入口只在对应 Canvas 预设或方法链已经生成并通过校验后显示；
 - 默认页内容由 Compiler 从 `book-map.yaml` 生成到 `dist/data/books/<bookKey>.json`，UI 运行时不重新抽取或总结。
 
@@ -1038,12 +1066,15 @@ P0-E1 按主题渲染响应式卡片区：
 
 ```text
 主题标题
-主题概要或知识项数量
+主题摘要首句
+[查看完整主题说明]
+N 个核心知识点
 
 [知识卡片] [知识卡片] [知识卡片]
 ```
 
 - 每个可用知识项恰好出现在一个主题分组中；
+- 主题标题下方固定显示 `themes[].summary` 的首句 lead，并提供“查看完整主题说明” disclosure；
 - 桌面端主题内使用自适应卡片网格；窄屏使用单列卡片流；
 - 没有书内关系的书仍能完整展示主题和知识项，不创建装饰性连接线；
 - 存在书内关系时，P0-E1 在 Drawer 中列出关系类型、另一端节点和说明；
@@ -3773,8 +3804,8 @@ Agent 主观判断。未达到 `ready` 的书不能在 V1 加入 Collection 或�
 ## 8.3 阶段二：单书 Book Map
 
 Agent 不对整本书执行无差别原子化抽取。首版按照 §3.4 的“完整解析、代表性策展”策略，从
-Parser 已完整解析的两本书中选择 3–5 个有原文支持的主题或问题，生成轻量、可读、可自动
-校验的 Book Map：
+Parser 已完整解析的书中提升有原文支持、能覆盖当前切片核心语义的正式主题，生成轻量、可读、
+可自动校验的 Book Map。主题数量由证据闭包与核心语义覆盖决定，不由 profile 或固定配额驱动：
 
 ```text
 curation/books/advantage/
@@ -3805,8 +3836,14 @@ sources:
 themes:
   - key: deadlock
     title: 僵局处理
+    summary: >
+      先区分谈判停滞是核心争议卡住、外围议题未展开，还是整体动力已经衰减，再决定是否暂时转移战场。
+      本主题只概括已纳入成员节点的做法与适用边界，不替其他主题补写背景。
     sourceRefs:
       - deadlock-overview
+      - deadlock-peripheral-issues
+    itemRefs:
+      - suspend-core-dispute
 
 items:
   - key: suspend-core-dispute
@@ -3836,6 +3873,27 @@ Agent 可以按章节分批读取，使用目录和关键词定位，但最终�
 `anchors.lock.json` 解析到当前 anchorId。`quoteHint` 必须是连续原文摘录。
 Agent 只抽取当前 Demo 切片所需的知识节点，不需要填满每个章节。后续扩大知识覆盖时继续使用
 相同 Book Map schema 和生成流程，不以人工补写运行时 JSON 的方式扩展。
+
+正式主题合同：
+
+- `themes[].summary` 必填，且必须是来源可追溯的主题级转述，不是标题补语、节点数量标签或给 UI
+  的临时描述；
+- `themes[].summary` 固定为 2–3 句话、40–320 grapheme；不得留空、不得复制原文、不得用标题、
+  `itemRefs` 顺序或成员节点 `summary` 自动拼接；
+- 主题 summary 的每个判断都必须由该主题成员 `itemRefs` 的来源闭包支持；如果一句话需要借用
+  未纳入该主题的节点、其他主题的 source label 或跨书关系才能成立，就不得写入该主题 summary；
+- Agent 必须为每个正式主题完成一条私有 `theme-summary-grounding` assessment，记录 summary
+  每句绑定的成员证据与不确定点；该 assessment 只存在于私有候选/审核上下文，不进入发布数据、
+  Web 或 Collection Skill；
+- Web 与 Collection Skill 都只渲染同一份 `themes[].summary`：默认显示首句 lead，剩余句子作为
+  disclosure；不得因为版面差异改写措辞；
+- Collection 概览的 overview preview selection 只能从正式主题中挑选，并且只取已发布
+  `themes[].summary` 的首句；单书页的“查看完整主题说明” disclosure 也只能展开同一字段；
+- 主题 summary 只服务单书阅读、概览预览与 Skill 呈现，不生成独立 Canvas、主题专属预设、
+  主题聚合边或其他图结构真源；“在知识全景中查看全部”查看的是现有编译图，而不是主题 summary
+  自动生成的新视图；
+- grapheme 计数、lead/disclosure 切分和 Skill 渲染使用发布时记录的 runtime versions
+  （至少 Node.js 与 ICU），避免不同运行时把同一 summary 切出不同长度或句界。
 
 ### 书内关联生成
 
@@ -3970,6 +4028,12 @@ Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和�
 - `quoteHint` 经归一化后是完整 resolved span 的连续子串；
 - 所有 resolved anchorId 存在于当前 `anchors.json`，且 anchorId 无碰撞；
 - source label、item key 和 relation key 在各自作用域内唯一；
+- 所有正式主题都有非空 `key`、`title`、`summary`、`sourceRefs` 和 `itemRefs`；
+- `themes[].summary` 使用 2–3 句话且长度为 40–320 grapheme；
+- `themes[].summary` 不得包含原文引用，不得由标题、`itemRefs` 顺序或成员节点 `summary`
+  自动拼接；
+- `themes[].summary` 的每个判断都能由该主题成员证据闭包支持，且存在对应的私有
+  `theme-summary-grounding` assessment；
 - item key 和 relation key 使用 kebab-case 语义 slug，不匹配 `^[A-Z]?\d+$`；
 - 当前书级和 Collection 级 key 与对应 `identity.lock.json` 一致；
 - 已发布后从 YAML 消失的 key 自动记为 retired，即使 Agent 没有更新 `retiredKeys`；
@@ -5134,6 +5198,8 @@ MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、�
 - CLI 内不嵌入模型 SDK；Agent 使用当前宿主的实际 provider/config，并记录生成凭证；
 - 同一文件夹输入支持 `quick | standard | deep` 策展 profile；profile、Schema 与 Prompt
   版本进入 `curationFingerprint`；
+- 正式 Book Map 主题必须携带来源可追溯的 `themes[].summary`；profile 只能影响提升上限与工作量，
+  不能把主题数量、主题摘要长度之外的合同退化成建议项；
 - 原始书籍未变、但策展合同或 profile 变化时进入 `recuration-required`，只重跑语义策展和
   受影响编译输出，不重跑 Parser；
 - 至少使用一组非谈判类 EPUB 做通用性验收，禁止在 Prompt、Schema、Compiler 或 UI
@@ -5428,7 +5494,7 @@ Licensed under the MIT License
     只存在于 accessible name，不增加独立可见标记，也不污染标题、UI 数据、Skill 或后续搜索索引；
 39. 实线和虚线只区分书内关系与跨书关系，不表示可信度、候选状态或 provenance；
 40. Demo 数据采用“完整解析、代表性策展”：Parser 完整解析两本样书，Agent 只抽取
-    3–5 个主题或问题对应的可追溯知识切片；
+    当前切片核心语义覆盖所需的可追溯知识切片，不用固定主题数量配额冒充完成度；
 41. 正式 Demo 的 UI JSON 和 Collection Skill 必须由同一策展真源经 Compiler 生成，不由
     开发者搜索原书后直接手写运行时数据；
 42. synthetic fixture 用于 P0-A 数据合同和 UI 开发，至少包含 2 个节点、1 条边和 1 个来源，
@@ -5540,3 +5606,7 @@ Licensed under the MIT License
     mechanism 必须直接提升为节点，或由且仅由一个已选节点通过 `supportingCandidateRefs` 明确吸收；Compiler
     将该节点投影回被覆盖的 Digest 单元。condition 与 limitation 可以只保留在逐章内容中。模板化地将未覆盖
     的核心单元统一标为 `chapter_specific_detail` 不得通过语义重策展质量门。
+101. 正式 Book Map 主题必须带 `themes[].summary`：2–3 句话、40–320 grapheme、成员证据闭包、
+     不复制原文、不得由标题或节点摘要自动拼接。每个主题都要有私有 `theme-summary-grounding` assessment；
+     Web 与 Collection Skill 只渲染同一字段的 lead + disclosure，不因为呈现介质改写；主题 summary
+     不生成独立 Canvas，grapheme 计数与切分依赖发布记录的 Node.js/ICU runtime versions。

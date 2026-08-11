@@ -17,7 +17,7 @@
 3. 展示真实的 analyze 结果、parser fingerprint、当前配置的模型 provider/mode、预估传输量/
    成本/耗时，并等待用户明确的生成确认后才能继续。
 4. 先读章节目录（`chapters.json`），再读正文。
-5. 为每本书挑选 3-5 个代表性主题。
+5. 为每本书确定正式主题，并补写来源可追溯的主题摘要。
 6. 只检视相关章节片段；不得把全文一次性塞进一个 Prompt。
 7. 写 Book Map 语义数据，`quoteHint` 必须是真实连续原文。
 8. 跑 Zod 校验并生成 canonical source manifest。
@@ -46,6 +46,16 @@
 - `quoteHint` 是真实连续摘录，不超过 100 grapheme；
 - 默认每个 item 只声明一个 source，为可携带摘录预算留出余量；只有当第二段原文确实改变了
   这个 item 的含义或边界时才追加。
+
+写每一条正式主题摘要之前，逐项确认：
+
+- 主题摘要必须写入正式 `themes[].summary`，不是临时注释或 UI 文案；
+- 主题摘要固定为 2–3 句话，总长度 40–320 grapheme；
+- 主题摘要的每个判断都落在该主题成员 item 与 sourceRefs 的证据闭包内；
+- 主题摘要不得引用原文，不得由标题或节点摘要自动拼接；
+- 主题摘要必须是 Agent 的转述，不能把节点 summary 首尾相接后当成主题结论；
+- 必须留下私有 `theme-summary-grounding` 记录，说明每句话由哪些成员证据支撑；
+- 没有足够成员证据支撑时，宁可缩小主题或重排成员，也不要写超出闭包的总结。
 
 ## 3. 跨书关系自检
 
@@ -180,6 +190,9 @@ npm run compile -- agent-curation complete --workspace (pwd) --run-id <RUN_ID>
 Compiler 自己生成 anchors、Digest、curation 与 identity 的 locks；Agent 不得写这些文件。跨书关系必须
 逐个无序书对给出 assessment，允许明确判定“没有足够证据”，不得为了数量制造关系。只有章节阶段
 可以读取受控正文请求；后续阶段只读取有界的 Digest、来源绑定和策展数据。
+
+`book-maps` 阶段的正式主题没有固定数量 quota。是否保留一个主题，取决于它是否形成稳定成员集合、
+是否能写出满足合同的主题摘要，以及是否通过 `theme-summary-grounding` 的私有证据核对。
 
 生成确认同时绑定两个独立清单：`chapterTransferManifest` 描述可接触原文的逐章请求，
 `curationTransferManifest` 描述 Book Map 之后各语义阶段允许读取的 artifact 类型、已知字节数和硬
