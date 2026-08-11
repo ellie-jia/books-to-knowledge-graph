@@ -12,13 +12,16 @@
 
 ## Prerequisite
 
-**Phase 1 Task 1 must be merged first.** This plan consumes `--font-size-*`, `--text-strong`
-and `--line-height-*`, all introduced by
-[`2026-08-11-explore-page-design-system.md`](2026-08-11-explore-page-design-system.md) Task 1.
-It also extends the `design-tokens.test.ts` that task creates.
+**Phase 1 Tasks 1, 4 and 6 must all be merged first.**
 
-Phase 1's other tasks (book colours, BookBadge, legend, wheel, explore type scale) are
-independent of this plan and can land in any order relative to it.
+| Phase 1 task | Why this plan needs it |
+| --- | --- |
+| Task 1 (token layer) | Supplies `--font-size-*`, `--text-strong`, `--line-height-*`, and the `design-tokens.test.ts` this plan extends. |
+| Task 4 (legend) | Rewrites the `.canvas-legend-float` block. Task 7 here converts `.canvas-legend-column h3`, which sits outside that block — running them out of order makes the two edits collide. |
+| Task 6 (explore type scale) | Converts `.view-picker*` and `.view-guide*`. Task 8's global rule fails while those regions still hold literals. |
+
+Phase 1 Tasks 2 (book colours), 3 (BookBadge) and 5 (wheel) are genuinely independent and
+may land in any order relative to this plan.
 
 ## Scope
 
@@ -63,6 +66,15 @@ need one, the answer is almost always the nearest step.
 | `1rem` | 16 | `--font-size-prose` | 16 |
 | `1.05rem` | 16.8 | `--font-size-item` | 17 |
 | `1.25rem` | 20 | `--font-size-subtitle` | 20 |
+| `0.8em` | 12.8 | `--font-size-meta` | 13 |
+| `0.9em` | 14.4 | `--font-size-ui` | 14 |
+
+**About the two `em` rows.** `em` is relative to the parent's computed size, so swapping it
+for an absolute token only preserves the rendered size if the parent is at the 16px root.
+Both `em` sites qualify — verified: `.method-chain-step` (the parent of the two
+`.method-chain-*` rules) declares no `font-size`, and `.skill-unavailable-badge` sits in
+`SkillDocument.tsx` under an equally unstyled parent. If a future `em` rule appears under a
+resized parent, convert it deliberately rather than by this table.
 
 ## Three kinds of font-size that must NOT be migrated
 
@@ -71,7 +83,7 @@ Verified in the codebase. A naive "replace every literal" pass breaks all three.
 | Selector | Why it stays |
 | --- | --- |
 | `.chapter-reader--font-small` / `-medium` / `-large` | **A user-facing setting, not typography.** `ChapterReader.tsx:20` holds `useState<"small" \| "medium" \| "large">` with localized labels. These three literals *are* the reading-size feature. Migrating them collapses the control. |
-| `.book-shelf-arrow` (1.6rem), `.overlay-close` (1.5rem), `.canvas-viewport-controls button` (1.15rem) | Icon glyph sizes, not text. A type scale has no opinion about how big a `›` should be. |
+| `.book-shelf-arrow` (1.6rem), `.overlay-close` (1.5rem), `.canvas-viewport-controls button` (1.15rem) | Icon glyph sizes, not text. A type scale has no opinion about how big a `›` should be. **Only the button itself** — `.canvas-viewport-controls button::after` renders `content: attr(data-tooltip)`, which is localized text from `t("common:canvas.zoomIn")`. It is typography and Task 7 converts it. This is exactly why the allowlist must match selectors exactly rather than by substring. |
 | `.canvas-edge-label text`, `.canvas-legend-label-sample` (0.7rem) | SVG text inside the canvas figure, sized against the canvas coordinate system rather than the page. |
 
 Task 8 encodes exactly this list as an allowlist so the rule is enforced, not remembered.
@@ -127,13 +139,25 @@ Append to `packages/web/src/design-tokens.test.ts`:
 ```ts
 type CssRule = { readonly selector: string; readonly body: string };
 
-/** 把 styles.css 拆成 (选择器, 声明块)，用来按页面区域做断言。 */
+/**
+ * 三个都不能省：
+ *  1. 先去注释——否则注释里的 font-size 会误报
+ *  2. 逗号选择器拆成单个——否则白名单没法做精确匹配
+ *  3. 单位要含 em——现有 CSS 里就有三处 0.8em/0.9em，只匹配 px|rem 会永远发现不了
+ */
+const LITERAL_FONT_SIZE = /font-size:\s*[\d.]+(?:px|rem|em)/g;
+
 function cssRules(): CssRule[] {
+  const withoutComments = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
   const out: CssRule[] = [];
   const pattern = /([^{}]+)\{([^{}]*)\}/g;
   let match: RegExpExecArray | null;
-  while ((match = pattern.exec(CSS)) !== null) {
-    out.push({ selector: match[1]!.trim(), body: match[2]! });
+  while ((match = pattern.exec(withoutComments)) !== null) {
+    const body = match[2]!;
+    for (const selector of match[1]!.split(",")) {
+      const trimmed = selector.trim();
+      if (trimmed !== "" && !trimmed.startsWith("@")) out.push({ selector: trimmed, body });
+    }
   }
   return out;
 }
@@ -142,7 +166,13 @@ function cssRules(): CssRule[] {
 function literalFontSizes(prefixes: readonly string[]): string[] {
   return cssRules()
     .filter((rule) => prefixes.some((prefix) => rule.selector.includes(prefix)))
-    .flatMap((rule) => rule.body.match(/font-size:\s*[\d.]+(?:px|rem)/g) ?? []);
+    .flatMap((rule) => rule.body.match(LITERAL_FONT_SIZE) ?? []);
+}
+
+/** 取某个精确选择器的 font-size 声明值。 */
+function fontSizeOf(selector: string): string | null {
+  const rule = cssRules().find((candidate) => candidate.selector === selector);
+  return rule?.body.match(/font-size:\s*([^;]+);/)?.[1]?.trim() ?? null;
 }
 
 describe("collection list page uses the type scale", () => {
@@ -150,36 +180,59 @@ describe("collection list page uses the type scale", () => {
     const literals = literalFontSizes([".collection-card"]);
     expect(literals, `仍有字面量：${literals.join(", ")}`).toHaveLength(0);
   });
+
+  it("gives the four card elements four distinct levels", () => {
+    // 光断言"没有字面量"是不够的——四个元素全用同一个令牌也能通过。
+    // 原始评审的第一条就是这四种信息分不出层级，所以这里断言具体令牌。
+    expect(fontSizeOf(".collection-card-name")).toBe("var(--font-size-subtitle)");
+    expect(fontSizeOf(".collection-card-description")).toBe("var(--font-size-ui)");
+    expect(fontSizeOf(".collection-card-stats")).toBe("var(--font-size-meta)");
+    expect(fontSizeOf(".collection-card-books")).toBe("var(--font-size-micro)");
+  });
 });
 ```
 
 - [ ] **Step 2: Run it to verify it fails**
 
 Run: `npx vitest run packages/web/src/design-tokens.test.ts`
-Expected: FAIL — `仍有字面量：font-size: 1.25rem, font-size: 0.875rem`
+Expected: both tests FAIL — the first lists the literals, the second reports
+`.collection-card-description` as `null` because it has no rule of its own yet.
 
 - [ ] **Step 3: Convert the region**
 
-In `packages/web/src/styles.css`, find the `.collection-card` rules (`grep -n "collection-card" packages/web/src/styles.css`) and apply:
+Run `rg -n "collection-card" packages/web/src/styles.css` to locate the region. Two facts
+about its current state matter:
+
+- `.collection-card-stats` and `.collection-card-books` **share one rule** (`0.875rem`), so
+  they must be split, not edited in place.
+- `.collection-card-description` **has no rule at all** — it inherits. `CollectionCard.tsx`
+  does render that class (line 41), so the rule has to be created.
+
+Replace the existing `.collection-card-name` rule and the shared
+`.collection-card-stats, .collection-card-books` rule with these four:
 
 ```css
 .collection-card-name {
   font-size: var(--font-size-subtitle);   /* was 1.25rem */
-  color: var(--text-strong);              /* 新增：标题此前与正文同色 */
+  font-weight: 600;
+  color: var(--text-strong);              /* 新增：标题此前与正文同色，字号再大也压不出层级 */
+}
+
+.collection-card-description {
+  font-size: var(--font-size-ui);         /* 新建规则：此前没有，靠继承 */
+  color: var(--text);
+}
+
+.collection-card-stats {
+  font-size: var(--font-size-meta);       /* was 0.875rem，与 books 共用一条规则 */
+  color: var(--text-muted);
 }
 
 .collection-card-books {
-  font-size: var(--font-size-micro);      /* was 0.875rem —— 这是元数据，降两级 */
+  font-size: var(--font-size-micro);      /* 同上；书名行是四级里最弱的一层 */
   color: var(--text-muted);
 }
 ```
-
-Also give the card's description and stat line distinct levels — that is the actual fix for
-"four kinds of information at the same weight". Locate the description and stat elements in
-`packages/web/src/components/CollectionCard.tsx`, and set:
-
-- description → `font-size: var(--font-size-ui); color: var(--text);`
-- stat line (`2 本书 · 8 个知识展示 · …`) → `font-size: var(--font-size-meta); color: var(--text-muted);`
 
 - [ ] **Step 4: Run the tests**
 
@@ -198,7 +251,7 @@ the title is visibly darker than the description.
 
 - [ ] **Step 6: Commit**
 
-```bash
+```fish
 git add packages/web/src/styles.css packages/web/src/design-tokens.test.ts
 git commit -m "refactor(web): put the collection list on the type scale
 
@@ -260,7 +313,7 @@ Apply the rem → token table. The full set in this region:
 | `.node-book-index` | `0.75rem` | `var(--font-size-micro)` |
 | `.ai-mark` | `0.75rem` | `var(--font-size-micro)` |
 | `.node-details-meta` | `0.875rem` | `var(--font-size-ui)` |
-| `.node-details-summary-disclaimer` | `0.75rem` | `var(--font-size-micro)` |
+| `.node-details-title-source`, `.node-details-summary-disclaimer` | `0.75rem` | `var(--font-size-micro)` |  ← 共用一条规则
 | `.relation-explanation` | `0.875rem` | `var(--font-size-ui)` |
 | `.relation-meta` | `0.75rem` | `var(--font-size-micro)` |
 | `.relation-other-book` | `0.75rem` | `var(--font-size-micro)` |
@@ -287,7 +340,7 @@ Expected: PASS
 
 - [ ] **Step 6: Commit**
 
-```bash
+```fish
 git add packages/web/src/styles.css packages/web/src/design-tokens.test.ts
 git commit -m "refactor(web): put shared primitives on the type scale
 
@@ -347,7 +400,7 @@ Expected: section headings clearly dominant; theme coverage rows read as metadat
 
 - [ ] **Step 6: Commit**
 
-```bash
+```fish
 git add packages/web/src/styles.css packages/web/src/design-tokens.test.ts
 git commit -m "refactor(web): put the overview page on the type scale"
 ```
@@ -390,7 +443,7 @@ Expected: PASS
 
 - [ ] **Step 5: Commit**
 
-```bash
+```fish
 git add packages/web/src/styles.css packages/web/src/design-tokens.test.ts
 git commit -m "refactor(web): put the connection catalog on the type scale"
 ```
@@ -447,7 +500,7 @@ Expected: first test FAILS listing eight literals; second test PASSES already.
 | `.source-mobile-context span` | `0.85rem` | `var(--font-size-ui)` |
 | `.source-mobile-context-action` | `0.8rem` | `var(--font-size-meta)` |
 | `.source-mobile-context-chapter` | `0.85rem` | `var(--font-size-ui)` |
-| `.source-quote-disabled-reason` | `0.75rem` | `var(--font-size-micro)` |
+| `.source-quote-meta`, `.source-quote-disabled-reason` | `0.75rem` | `var(--font-size-micro)` |  ← 共用一条规则
 
 Do not touch `.chapter-reader--font-small`, `-medium`, `-large`.
 
@@ -470,7 +523,7 @@ Expected: PASS
 
 - [ ] **Step 7: Commit**
 
-```bash
+```fish
 git add packages/web/src/styles.css packages/web/src/design-tokens.test.ts
 git commit -m "refactor(web): put the source browser on the type scale
 
@@ -509,30 +562,42 @@ Expected: FAIL — twelve literals after comma-separated selectors are counted i
 | Selector | From | To |
 | --- | --- | --- |
 | `.skill-action-primary` | `0.9rem` | `var(--font-size-ui)` |
-| `.skill-capability-card > span:last-child` | `0.75rem` | `var(--font-size-micro)` |
-| `.skill-capability-card strong` | `0.95rem` | `var(--font-size-prose)` |
+| `.skill-capability-index`, `.skill-capability-card > span:last-child` | `0.75rem` | `var(--font-size-micro)` |  ← 共用一条规则
+| `.skill-capability-card strong` | `0.95rem` | `var(--font-size-prose)` |  ← 15.2px 距 16 更近（1.2 vs 0.8），按就近取整规则定为 prose，不再二选一
 | `.skill-delivery-description` | `1.05rem` | `var(--font-size-item)` |
 | `.skill-delivery-eyebrow` | `0.75rem` | `var(--font-size-micro)` |
 | `.skill-delivery-meta dt` | `0.75rem` | `var(--font-size-micro)` |
-| `.skill-section-heading > span` | `0.82rem` | `var(--font-size-meta)` |
+| `.skill-delivery-file-count`, `.skill-section-heading > span` | `0.82rem` | `var(--font-size-meta)` |  ← 共用一条规则
 | `.skill-source-file-count` | `0.75rem` | `var(--font-size-micro)` |
 | `.skill-source-files > summary small` | `0.8rem` | `var(--font-size-meta)` |
+| `.skill-unavailable-badge` | `0.8em` | `var(--font-size-meta)` |  ← em，此前被 px\|rem 的正则漏掉
 
 - [ ] **Step 4: Run the tests**
 
 Run: `npx vitest run packages/web/src/design-tokens.test.ts && npm test`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Verify the Skill page by eye**
 
-```bash
+Run: `npm run dev --workspace @bkg/web`, open a collection's Collection Skill 页.
+Expected: the capability card's `<strong>` label reads as the card's primary line against
+its 11.5px metadata; the delivery description sits one step above body; the unavailable
+badge is legible but clearly secondary. If the `<strong>` at 16px looks too heavy beside
+the card title, that is a signal to revisit the card's own heading size — **not** to
+downgrade this token, which the mapping table fixes at `--font-size-prose`.
+
+- [ ] **Step 6: Commit**
+
+```fish
 git add packages/web/src/styles.css packages/web/src/design-tokens.test.ts
-git commit -m "refactor(web): put the Collection Skill page on the type scale"
+git commit -m "refactor(web): put the Collection Skill page on the type scale
+
+含 .skill-unavailable-badge 的 0.8em——它此前被只匹配 px|rem 的正则漏掉。"
 ```
 
 ---
 
-### Task 7: Book map and remaining canvas chrome
+### Task 7: Book map, method chain, and remaining canvas chrome
 
 **Files:**
 - Modify: `packages/web/src/design-tokens.test.ts`
@@ -547,7 +612,7 @@ describe("book map and canvas chrome use the type scale", () => {
       .filter((rule) =>
         [".book-map-", ".mobile-track-", ".knowledge-canvas-node-count", ".canvas-node-",
          ".canvas-group-title", ".canvas-center-subject", ".canvas-relation-",
-         ".canvas-legend-column"]
+         ".canvas-legend-column", ".method-chain-", ".canvas-viewport-controls button::after"]
           .some((prefix) => rule.selector.includes(prefix)))
       .flatMap((rule) => rule.body.match(LITERAL_FONT_SIZE) ?? []);
     expect(literals, `仍有字面量：${literals.join(", ")}`).toHaveLength(0);
@@ -555,8 +620,13 @@ describe("book map and canvas chrome use the type scale", () => {
 });
 ```
 
-`.canvas-edge-label text` and `.canvas-viewport-controls button` are excluded — SVG text and
-an icon glyph respectively. `.canvas-legend-column h3` **is** included: it sits at
+`.canvas-edge-label text` and `.canvas-viewport-controls button` (the button itself) are
+excluded — SVG text and an icon glyph. But `.canvas-viewport-controls button::after` **is**
+included: it renders `content: attr(data-tooltip)`, i.e. localized label text.
+
+`.method-chain-*` belongs here too. It is the 方法路径 representation on the explore page,
+which phase 1 Task 6 does not cover (that task owns only `.view-picker*` and `.view-guide*`),
+so without this it would fall between the two plans exactly as `.canvas-legend-column h3` did. `.canvas-legend-column h3` **is** included: it sits at
 `styles.css:2308`, outside the `.canvas-legend-float` block that phase 1 Task 4 rewrites,
 so neither plan would otherwise own it.
 
@@ -583,6 +653,9 @@ Expected: FAIL — seventeen literals, including the two `em` MethodChain rules
 | `.canvas-relation-details-endpoints > div > span` | `0.75rem` | `var(--font-size-micro)` |
 | `.canvas-relation-list summary h2` | `1rem` | `var(--font-size-prose)` |
 | `.canvas-legend-column h3` | `0.85rem` | `var(--font-size-ui)` |
+| `.canvas-viewport-controls button::after` | `0.75rem` | `var(--font-size-micro)` |  ← tooltip 文本，不是图标
+| `.method-chain-step-entry` | `0.8em` | `var(--font-size-meta)` |  ← em
+| `.method-chain-transition-note` | `0.9em` | `var(--font-size-ui)` |  ← em
 
 - [ ] **Step 4: Run the tests**
 
@@ -599,7 +672,7 @@ the node's `min-height`, do not relax the assertion.
 
 - [ ] **Step 6: Commit**
 
-```bash
+```fish
 git add packages/web/src/styles.css packages/web/src/design-tokens.test.ts
 git commit -m "refactor(web): put the book map and canvas chrome on the type scale"
 ```
@@ -626,7 +699,7 @@ Append to `packages/web/src/design-tokens.test.ts`:
  *  3. 画布里的 SVG 文本——它按画布坐标系缩放，不按页面
  * 新增例外前请先确认它真的属于这三类之一。
  */
-const LITERAL_FONT_SIZE_ALLOWLIST = [
+const LITERAL_FONT_SIZE_ALLOWLIST: ReadonlySet<string> = new Set([
   ".chapter-reader--font-small",
   ".chapter-reader--font-medium",
   ".chapter-reader--font-large",
@@ -635,15 +708,18 @@ const LITERAL_FONT_SIZE_ALLOWLIST = [
   ".canvas-viewport-controls button",
   ".canvas-edge-label text",
   ".canvas-legend-label-sample",
-] as const;
+]);
 
 describe("type scale is closed", () => {
   it("allows literal font sizes only in the allowlist", () => {
+    // 精确匹配，不用 includes：substring 白名单里的
+    // ".canvas-viewport-controls button" 会连 "…button::after" 一起放行，
+    // 而那个伪元素渲染的是 tooltip 文本，属于排版。
     const offenders = cssRules()
-      .filter((rule) => /font-size:\s*[\d.]+(?:px|rem)/.test(rule.body))
+      .filter((rule) => new RegExp(LITERAL_FONT_SIZE.source).test(rule.body))
       .map((rule) => rule.selector)
-      .filter((selector) => !LITERAL_FONT_SIZE_ALLOWLIST.some((allowed) => selector.includes(allowed)));
-    expect(offenders, `这些选择器仍用字面量字号：\n${offenders.join("\n")}`).toHaveLength(0);
+      .filter((selector) => !LITERAL_FONT_SIZE_ALLOWLIST.has(selector));
+    expect(offenders, `这些选择器仍用字面量字号：\n${[...new Set(offenders)].join("\n")}`).toHaveLength(0);
   });
 });
 ```
@@ -671,7 +747,7 @@ Expected: PASS
 
 - [ ] **Step 5: Commit**
 
-```bash
+```fish
 git add packages/web/src/design-tokens.test.ts
 git commit -m "test(web): close the type scale with an allowlist
 
@@ -684,9 +760,11 @@ git commit -m "test(web): close the type scale with an allowlist
 
 ## Self-review
 
-**Coverage.** All 62 selectors carrying literal `font-size` values are accounted for: tasks
-1–7 convert them by page, and task 8's allowlist names the eight that stay. The count came
-from scanning `styles.css` with an AWK pass over `selector { … font-size: <literal> … }`.
+**Coverage.** **69** individual selectors carry a literal `font-size`. Tasks 1–7 convert 61
+of them; task 8's allowlist names the 8 that stay. Verified with a scanner that strips
+comments, splits comma-separated selectors, and matches `px|rem|em` — the earlier count of
+"62 covered" was produced by a check that shared the plan's own blind spot (it only matched
+`px|rem`, so it could never have found the three `em` rules it was supposed to validate).
 
 **Known gaps, stated rather than hidden:**
 
@@ -694,11 +772,16 @@ from scanning `styles.css` with an AWK pass over `selector { … font-size: <lit
   both slight shrinks. Intentional, but it means task-by-task screenshots will differ; that
   is the point of the "not zero-visual-change" section.
 - `0.95rem` (15.2px) → `--font-size-prose` (16px) is the one conversion that grows text.
-  It affects only `.skill-capability-card strong`. If it looks wrong in task 6's visual
-  check, `--font-size-ui` (14px) is the alternative — pick one and note which.
+  It affects only `.skill-capability-card strong`. The token is **fixed** at `prose` by the
+  nearest-step rule; task 6's visual check confirms it rather than re-deciding it.
+- Several conversion rows cover two selectors that share one CSS rule
+  (`.node-details-title-source` + `-summary-disclaimer`, `.source-quote-meta` +
+  `-disabled-reason`, `.skill-delivery-file-count` + `.skill-section-heading > span`,
+  `.skill-capability-index` + `.skill-capability-card > span:last-child`). Editing the shared
+  rule once satisfies both.
 - Line heights are not touched. Several rules pair a literal `font-size` with a literal
   `line-height`; this plan leaves the latter alone so each task stays reviewable. A follow-up
   should put `--line-height-*` through the same treatment.
-- Task 8 depends on phase 1 Task 6 having converted `.view-picker*` and `.view-guide*`. If
-  phase 1 is still in flight, run task 8 last or temporarily add those prefixes to the
-  allowlist with a `TODO(phase-1)` comment and remove it once phase 1 lands.
+- The prerequisite is now hard: phase 1 Tasks 1, 4 and 6 must be merged before this plan
+  starts. The earlier "temporarily allowlist the explore selectors" escape hatch is removed —
+  a `TODO` in an allowlist is a permanent exception in practice.
