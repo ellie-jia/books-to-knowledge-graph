@@ -36,6 +36,7 @@ function notFoundResponse(): FakeResponse {
 const ROUTE_KEY = "negotiation-strategy--a13f2c";
 
 const MANIFEST = {
+  schemaVersion: 2 as const,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
@@ -44,10 +45,21 @@ const MANIFEST = {
   entryFile: "SKILL.md",
   files: [
     { path: "SKILL.md", mediaType: "text/markdown" as const },
+    { path: "books/index.md", mediaType: "text/markdown" as const },
+    { path: "catalog.md", mediaType: "text/markdown" as const },
+    { path: "catalog/index.json", mediaType: "application/json" as const },
+    { path: "glossary/index.md", mediaType: "text/markdown" as const },
     { path: "modules/breaking-deadlock.md", mediaType: "text/markdown" as const },
+    { path: "modules/index.md", mediaType: "text/markdown" as const },
+    { path: "playbooks/index.md", mediaType: "text/markdown" as const },
     { path: "reference.json", mediaType: "application/json" as const },
+    { path: "references/index.json", mediaType: "application/json" as const },
   ],
   moduleKeys: ["breaking-deadlock"],
+  mode: "multi_book" as const,
+  capabilities: { fullChapterKnowledge: false, authoredReasoningModules: true, portableSourceQuotes: true, localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false, crossBookRelations: true, crossBookComparison: true },
+  catalogPath: "catalog/index.json" as const, moduleIndexPath: "modules/index.md" as const, bookIndexPath: "books/index.md" as const,
+  glossaryIndexPath: "glossary/index.md" as const, playbookIndexPath: "playbooks/index.md" as const, sourceIndexPath: "references/index.json" as const,
 };
 
 const SKILL_MD = "# Negotiation Collection Skill\n\n[打破僵局](modules/breaking-deadlock.md)";

@@ -95,15 +95,31 @@ describe("publication schemas", () => {
     ).toBe(true);
     expect(
       collectionSkillManifestSchema.safeParse({
+        schemaVersion: 2,
         key: "publication-fixture", name: "Publication Fixture",
         collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa", sourceBookKeys: ["book-a", "book-b"],
         skillBrowsePath: "dist/skills/publication-fixture--f00003", entryFile: "SKILL.md",
         files: [
           { path: "SKILL.md", mediaType: "text/markdown" },
+          { path: "books/index.md", mediaType: "text/markdown" },
+          { path: "catalog.md", mediaType: "text/markdown" },
+          { path: "catalog/index.json", mediaType: "application/json" },
+          { path: "glossary/index.md", mediaType: "text/markdown" },
           { path: "modules/first.md", mediaType: "text/markdown" },
+          { path: "modules/index.md", mediaType: "text/markdown" },
           { path: "modules/second.md", mediaType: "text/markdown" },
+          { path: "playbooks/index.md", mediaType: "text/markdown" },
+          { path: "references/index.json", mediaType: "application/json" },
         ],
         moduleKeys: ["first", "second"],
+        mode: "multi_book",
+        capabilities: {
+          fullChapterKnowledge: true, authoredReasoningModules: true, portableSourceQuotes: true,
+          localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false,
+          crossBookRelations: true, crossBookComparison: true,
+        },
+        catalogPath: "catalog/index.json", moduleIndexPath: "modules/index.md", bookIndexPath: "books/index.md",
+        glossaryIndexPath: "glossary/index.md", playbookIndexPath: "playbooks/index.md", sourceIndexPath: "references/index.json",
       }).success,
     ).toBe(true);
   });

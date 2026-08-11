@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { collectionIdSchema } from "./runtime.js";
+import { skillCapabilitiesSchema, skillCollectionModeSchema } from "./collection-skill-catalog.js";
 
 const MEDIA_TYPE_BY_EXTENSION: Record<string, "text/markdown" | "application/json"> = {
   ".md": "text/markdown",
@@ -58,6 +59,7 @@ export type SkillBrowseFile = z.infer<typeof skillBrowseFileSchema>;
 
 export const collectionSkillManifestSchema = z
   .object({
+    schemaVersion: z.literal(2),
     key: z.string().min(1),
     name: z.string().min(1),
     collectionId: collectionIdSchema,
@@ -66,6 +68,14 @@ export const collectionSkillManifestSchema = z
     entryFile: z.literal("SKILL.md"),
     files: z.array(skillBrowseFileSchema).min(1),
     moduleKeys: z.array(z.string().min(1)),
+    mode: skillCollectionModeSchema,
+    capabilities: skillCapabilitiesSchema,
+    catalogPath: z.literal("catalog/index.json"),
+    moduleIndexPath: z.literal("modules/index.md"),
+    bookIndexPath: z.literal("books/index.md"),
+    glossaryIndexPath: z.literal("glossary/index.md"),
+    playbookIndexPath: z.literal("playbooks/index.md"),
+    sourceIndexPath: z.literal("references/index.json"),
   })
   .strict()
   .superRefine((manifest, ctx) => {
@@ -92,6 +102,21 @@ export const collectionSkillManifestSchema = z
     }
 
     const pathSet = new Set(paths);
+    if (manifest.mode !== (manifest.sourceBookKeys.length === 1 ? "single_book" : "multi_book")) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "mode 必须由 sourceBookKeys.length 派生", path: ["mode"] });
+    }
+    if (manifest.mode === "single_book" && (manifest.capabilities.crossBookRelations || manifest.capabilities.crossBookComparison)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "single_book 不得声明跨书能力", path: ["capabilities"] });
+    }
+    for (const path of [manifest.catalogPath, manifest.moduleIndexPath, manifest.bookIndexPath, manifest.glossaryIndexPath, manifest.playbookIndexPath, manifest.sourceIndexPath]) {
+      if (!pathSet.has(path)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `固定索引路径必须出现在 files 中：${path}`, path: ["files"] });
+    }
+    const actualModuleKeys = paths
+      .filter((path) => path.startsWith("modules/") && path.endsWith(".md") && path !== "modules/index.md")
+      .map((path) => path.slice("modules/".length, -".md".length));
+    if (JSON.stringify(actualModuleKeys) !== JSON.stringify(manifest.moduleKeys)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "moduleKeys 必须精确等于 modules/*.md（排除 modules/index.md）", path: ["moduleKeys"] });
+    }
     for (const moduleKey of manifest.moduleKeys) {
       const expectedPath = `modules/${moduleKey}.md`;
       if (!pathSet.has(expectedPath)) {

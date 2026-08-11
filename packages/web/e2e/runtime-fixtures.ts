@@ -442,6 +442,7 @@ export const E2_OVERVIEW = {
 };
 
 export const E2_SKILL_MANIFEST = {
+  schemaVersion: 2 as const,
   key: "e2e-fixture-e2",
   name: "E2E Gate 3b 双书夹具",
   collectionId: "019d3a40-0000-7000-8000-000000000001",
@@ -450,10 +451,29 @@ export const E2_SKILL_MANIFEST = {
   entryFile: "SKILL.md" as const,
   files: [
     { path: "SKILL.md", mediaType: "text/markdown" as const },
+    { path: "books/index.md", mediaType: "text/markdown" as const },
+    { path: "catalog.md", mediaType: "text/markdown" as const },
+    { path: "catalog/index.json", mediaType: "application/json" as const },
+    { path: "glossary/index.md", mediaType: "text/markdown" as const },
     { path: "modules/opening-moves.md", mediaType: "text/markdown" as const },
+    { path: "modules/index.md", mediaType: "text/markdown" as const },
+    { path: "playbooks/index.md", mediaType: "text/markdown" as const },
     { path: "reference.json", mediaType: "application/json" as const },
+    { path: "references/index.json", mediaType: "application/json" as const },
   ],
   moduleKeys: ["opening-moves"],
+  mode: "multi_book" as const,
+  capabilities: {
+    fullChapterKnowledge: false, authoredReasoningModules: true, portableSourceQuotes: true,
+    localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false,
+    crossBookRelations: true, crossBookComparison: true,
+  },
+  catalogPath: "catalog/index.json" as const,
+  moduleIndexPath: "modules/index.md" as const,
+  bookIndexPath: "books/index.md" as const,
+  glossaryIndexPath: "glossary/index.md" as const,
+  playbookIndexPath: "playbooks/index.md" as const,
+  sourceIndexPath: "references/index.json" as const,
 };
 
 export const E2_SKILL_MD = "# E2E Gate 3b 双书夹具\n\n[打破僵局](modules/opening-moves.md)";

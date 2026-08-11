@@ -265,6 +265,7 @@ const OVERVIEW = {
 };
 
 const SKILL_MANIFEST = {
+  schemaVersion: 2 as const,
   key: "e2-a11y",
   name: "E2 无障碍审计样例",
   collectionId: "019d3a30-0000-7000-8000-000000000001",
@@ -273,9 +274,20 @@ const SKILL_MANIFEST = {
   entryFile: "SKILL.md" as const,
   files: [
     { path: "SKILL.md", mediaType: "text/markdown" as const },
+    { path: "books/index.md", mediaType: "text/markdown" as const },
+    { path: "catalog.md", mediaType: "text/markdown" as const },
+    { path: "catalog/index.json", mediaType: "application/json" as const },
+    { path: "glossary/index.md", mediaType: "text/markdown" as const },
+    { path: "modules/index.md", mediaType: "text/markdown" as const },
+    { path: "playbooks/index.md", mediaType: "text/markdown" as const },
     { path: "reference.json", mediaType: "application/json" as const },
+    { path: "references/index.json", mediaType: "application/json" as const },
   ],
   moduleKeys: [],
+  mode: "multi_book" as const,
+  capabilities: { fullChapterKnowledge: false, authoredReasoningModules: false, portableSourceQuotes: true, localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false, crossBookRelations: true, crossBookComparison: true },
+  catalogPath: "catalog/index.json" as const, moduleIndexPath: "modules/index.md" as const, bookIndexPath: "books/index.md" as const,
+  glossaryIndexPath: "glossary/index.md" as const, playbookIndexPath: "playbooks/index.md" as const, sourceIndexPath: "references/index.json" as const,
 };
 
 const SKILL_MD = "# E2 无障碍审计样例\n\n入口文件内容。";

@@ -44,14 +44,28 @@ const SINGLE_BOOK_ENTRY = {
 };
 
 const SKILL_MANIFEST = {
+  schemaVersion: 2 as const,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
   sourceBookKeys: ["advantage", "harvard"],
   skillBrowsePath: `dist/skills/${MULTI_BOOK_ROUTE}`,
   entryFile: "SKILL.md",
-  files: [{ path: "SKILL.md", mediaType: "text/markdown" }],
+  files: [
+    { path: "SKILL.md", mediaType: "text/markdown" },
+    { path: "books/index.md", mediaType: "text/markdown" },
+    { path: "catalog.md", mediaType: "text/markdown" },
+    { path: "catalog/index.json", mediaType: "application/json" },
+    { path: "glossary/index.md", mediaType: "text/markdown" },
+    { path: "modules/index.md", mediaType: "text/markdown" },
+    { path: "playbooks/index.md", mediaType: "text/markdown" },
+    { path: "references/index.json", mediaType: "application/json" },
+  ],
   moduleKeys: [],
+  mode: "multi_book" as const,
+  capabilities: { fullChapterKnowledge: false, authoredReasoningModules: false, portableSourceQuotes: true, localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false, crossBookRelations: true, crossBookComparison: true },
+  catalogPath: "catalog/index.json", moduleIndexPath: "modules/index.md", bookIndexPath: "books/index.md",
+  glossaryIndexPath: "glossary/index.md", playbookIndexPath: "playbooks/index.md", sourceIndexPath: "references/index.json",
 };
 
 function stubFetch(router: (url: string) => FakeResponse) {

@@ -16,12 +16,20 @@ function okText(body: string): FakeTextResponse {
 const FILES = [
   { path: "SKILL.md", mediaType: "text/markdown" as const },
   { path: "books/advantage.md", mediaType: "text/markdown" as const },
+  { path: "books/index.md", mediaType: "text/markdown" as const },
+  { path: "catalog.md", mediaType: "text/markdown" as const },
+  { path: "catalog/index.json", mediaType: "application/json" as const },
+  { path: "glossary/advantage.md", mediaType: "text/markdown" as const },
+  { path: "glossary/index.md", mediaType: "text/markdown" as const },
   { path: "modules/breaking-deadlock.md", mediaType: "text/markdown" as const },
-  { path: "references/README.md", mediaType: "text/markdown" as const },
+  { path: "modules/index.md", mediaType: "text/markdown" as const },
+  { path: "playbooks/advantage.md", mediaType: "text/markdown" as const },
+  { path: "playbooks/index.md", mediaType: "text/markdown" as const },
   { path: "references/index.json", mediaType: "application/json" as const },
 ];
 
 const MANIFEST = {
+  schemaVersion: 2,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
@@ -30,6 +38,18 @@ const MANIFEST = {
   entryFile: "SKILL.md",
   files: FILES,
   moduleKeys: ["breaking-deadlock"],
+  mode: "single_book" as const,
+  capabilities: {
+    fullChapterKnowledge: true, authoredReasoningModules: true, portableSourceQuotes: true,
+    localSourceResolution: false, groundedQuestionAnswering: false, evidenceInsufficiency: false,
+    crossBookRelations: false, crossBookComparison: false,
+  },
+  catalogPath: "catalog/index.json" as const,
+  moduleIndexPath: "modules/index.md" as const,
+  bookIndexPath: "books/index.md" as const,
+  glossaryIndexPath: "glossary/index.md" as const,
+  playbookIndexPath: "playbooks/index.md" as const,
+  sourceIndexPath: "references/index.json" as const,
 };
 
 afterEach(() => {
@@ -101,9 +121,9 @@ describe("resolveSkillLink", () => {
   });
 
   it("resolves a link relative to the current file's directory, not the manifest root", () => {
-    expect(resolveSkillLink("references/README.md", "index.json", FILES)).toEqual({
+    expect(resolveSkillLink("references/index.json", "../catalog/index.json", FILES)).toEqual({
       kind: "internal",
-      path: "references/index.json",
+      path: "catalog/index.json",
       fragment: null,
     });
   });

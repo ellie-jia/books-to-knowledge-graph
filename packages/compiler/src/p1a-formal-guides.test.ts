@@ -46,7 +46,7 @@ describe("P1-A formal evidence-backed guides", () => {
       expect(sourceBooks).toEqual(new Set(["advantage", "harvard"]));
     }
     expect(COMPILER_PUBLICATION_VERSION).toBe("1.6.0");
-    expect(SKILL_TEMPLATE_VERSION).toBe("skill-template-4");
+    expect(SKILL_TEMPLATE_VERSION).toBe("skill-template-5");
   });
 
   it("keeps the MethodChain guide on the complete authored main chain exactly once", async () => {
