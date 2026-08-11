@@ -4,6 +4,10 @@
   "back": "返回",
   "skipToContent": "跳到主要内容",
   "loading": "正在加载",
+  "bookBadge": {
+    "label": "第 {{index}} 本",
+    "labelWithTitle": "第 {{index}} 本 · {{title}}"
+  },
   "routeError": {
     "notFoundTitle": "找不到这个页面",
     "notFoundDescription": "请检查链接是否正确，或返回 Collection 列表重新开始。",

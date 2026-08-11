@@ -4,6 +4,10 @@
   "back": "Back",
   "skipToContent": "Skip to main content",
   "loading": "Loading",
+  "bookBadge": {
+    "label": "Book {{index}}",
+    "labelWithTitle": "Book {{index}} · {{title}}"
+  },
   "routeError": {
     "notFoundTitle": "We couldn't find this page",
     "notFoundDescription": "Check the link, or go back to the Collections list to start over.",

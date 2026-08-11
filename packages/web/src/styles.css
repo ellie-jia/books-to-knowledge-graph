@@ -3240,6 +3240,28 @@ main {
   white-space: nowrap;
 }
 
+/* 数字徽章：书籍身份的主标识。色条只是辅助，色彩身份来自 Book.colorToken。 */
+.book-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-nano);
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 3px;
+}
+.book-badge--book-1 { border-bottom-color: var(--book-1); }
+.book-badge--book-2 { border-bottom-color: var(--book-2); }
+.book-badge--book-3 { border-bottom-color: var(--book-3); }
+.book-badge--book-4 { border-bottom-color: var(--book-4); }
+.book-badge--book-5 { border-bottom-color: var(--book-5); }
+.book-badge--book-6 { border-bottom-color: var(--book-6); }
+
 @media (max-width: 767px) {
   .connection-summary-list--preview .connection-summary-card--compact {
     grid-template-columns: minmax(0, 1fr) auto;
