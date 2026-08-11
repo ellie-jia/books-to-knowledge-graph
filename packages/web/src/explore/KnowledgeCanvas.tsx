@@ -132,6 +132,71 @@ type SupportEdgeData = {
   readonly route: CanvasEdgeRoute;
 };
 
+function CanvasViewportIcon({ kind }: { readonly kind: "zoom-in" | "zoom-out" | "fit" | "reset" }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      {kind === "zoom-in" || kind === "zoom-out" ? (
+        <>
+          <circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M14.5 14.5 20 20M7 10h6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          {kind === "zoom-in" ? <path d="M10 7v6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : null}
+        </>
+      ) : kind === "fit" ? (
+        <path d="M8 4H4v4M16 4h4v4M20 16v4h-4M8 20H4v-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <path d="M5 8V4m0 0h4M5 4l3.2 3.2A7 7 0 1 1 5.4 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+    </svg>
+  );
+}
+
+function CanvasViewportControls({
+  fitNodeIds,
+  fitPadding,
+  reducedMotion,
+  onReset,
+}: {
+  readonly fitNodeIds: readonly string[];
+  readonly fitPadding: number;
+  readonly reducedMotion: boolean;
+  readonly onReset: () => void;
+}) {
+  const { t } = useTranslation();
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const duration = reducedMotion ? 0 : 220;
+  const fitOptions = {
+    nodes: fitNodeIds.map((id) => ({ id })),
+    padding: `${fitPadding}px` as const,
+    duration,
+  };
+
+  return (
+    <div className="canvas-viewport-controls" aria-label={t("common:canvas.viewportControlsLabel")}>
+      <button type="button" onClick={() => void zoomIn({ duration })} aria-label={t("common:canvas.zoomIn")} title={t("common:canvas.zoomIn")} data-tooltip={t("common:canvas.zoomIn")}>
+        <CanvasViewportIcon kind="zoom-in" />
+      </button>
+      <button type="button" onClick={() => void zoomOut({ duration })} aria-label={t("common:canvas.zoomOut")} title={t("common:canvas.zoomOut")} data-tooltip={t("common:canvas.zoomOut")}>
+        <CanvasViewportIcon kind="zoom-out" />
+      </button>
+      <button type="button" onClick={() => void fitView(fitOptions)} aria-label={t("common:canvas.fitCanvas")} title={t("common:canvas.fitCanvas")} data-tooltip={t("common:canvas.fitCanvas")}>
+        <CanvasViewportIcon kind="fit" />
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onReset();
+          void fitView(fitOptions);
+        }}
+        aria-label={t("common:canvas.resetCanvas")}
+        title={t("common:canvas.resetCanvas")}
+        data-tooltip={t("common:canvas.resetCanvas")}
+      >
+        <CanvasViewportIcon kind="reset" />
+      </button>
+    </div>
+  );
+}
+
 function CanvasEdgeLine({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<CanvasEdgeData>>) {
   const zoom = useStore((state) => state.transform[2]);
   if (!data) return null;
@@ -594,6 +659,12 @@ function KnowledgeCanvasInner({
   const visibleNodeCount = model.nodes.filter((entry) => focusResult.emphasizedNodeIds.has(entry.node.id)).length;
   const totalNodeCount = model.nodes.length;
   const hasActiveFocus = focus.bookKeys !== null || focus.provenance !== null || focus.relation !== null;
+  const resetCanvas = useCallback(() => {
+    setFocus(ALL_FOCUS);
+    setSupportExpanded(false);
+    setSelectedEdgeId(null);
+    setEdgeTrigger(null);
+  }, []);
 
   return (
     <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
@@ -695,6 +766,12 @@ function KnowledgeCanvasInner({
             })}
           </ViewportPortal>
         </ReactFlow>
+        <CanvasViewportControls
+          fitNodeIds={model.fitNodeIds}
+          fitPadding={model.fitPadding}
+          reducedMotion={reducedMotion}
+          onReset={resetCanvas}
+        />
         {/* F-08: floats inside the canvas frame instead of trailing far below it. */}
         <div className="canvas-legend-float">
           <CanvasLegend books={canvasBooks} />

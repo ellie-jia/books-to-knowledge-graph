@@ -178,7 +178,12 @@
     "supportAccessibleName": "{{from}} 到综合结论 {{to}}：支持综合，点击查看关系说明",
     "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。",
     "nodeCountStat": "共 {{total}} 个节点，当前显示 {{visible}} 个",
-    "resetFocus": "重置筛选"
+    "resetFocus": "重置筛选",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "fitCanvas": "适应画布",
+    "resetCanvas": "重置画布",
+    "viewportControlsLabel": "画布视图控件"
   },
   "methodChain": {
     "entryLabel": "起点",

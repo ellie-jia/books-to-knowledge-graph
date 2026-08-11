@@ -8,7 +8,11 @@ import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
 import { KnowledgeCanvas } from "./KnowledgeCanvas.js";
 
-const { fitViewMock } = vi.hoisted(() => ({ fitViewMock: vi.fn() }));
+const { fitViewMock, zoomInMock, zoomOutMock } = vi.hoisted(() => ({
+  fitViewMock: vi.fn(),
+  zoomInMock: vi.fn(),
+  zoomOutMock: vi.fn(),
+}));
 
 vi.mock("@xyflow/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@xyflow/react")>();
@@ -20,7 +24,7 @@ vi.mock("@xyflow/react", async (importOriginal) => {
     }, []);
     return React.createElement(actual.ReactFlow, rest);
   };
-  return { ...actual, ReactFlow, useReactFlow: () => ({ fitView: fitViewMock }) };
+  return { ...actual, ReactFlow, useReactFlow: () => ({ fitView: fitViewMock, zoomIn: zoomInMock, zoomOut: zoomOutMock }) };
 });
 
 // React Flow measures the wrapper and every node/handle via ResizeObserver + getBoundingClientRect
@@ -87,6 +91,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   fitViewMock.mockClear();
+  zoomInMock.mockClear();
+  zoomOutMock.mockClear();
   installLayoutMocks();
   stubMatchMedia(true);
 });

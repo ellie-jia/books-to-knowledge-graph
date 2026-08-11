@@ -178,7 +178,12 @@
     "supportAccessibleName": "{{from}} to synthesis {{to}}: supports synthesis. Open relation details",
     "legendSummaryDisclaimer": "Node summaries are AI-generated, not verbatim quotes; every line is compiled from the source text.",
     "nodeCountStat": "Showing {{visible}} of {{total}} nodes",
-    "resetFocus": "Reset filters"
+    "resetFocus": "Reset filters",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitCanvas": "Fit canvas",
+    "resetCanvas": "Reset canvas",
+    "viewportControlsLabel": "Canvas viewport controls"
   },
   "methodChain": {
     "entryLabel": "Starting point",
