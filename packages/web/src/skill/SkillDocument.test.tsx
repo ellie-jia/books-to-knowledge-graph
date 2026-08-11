@@ -33,6 +33,13 @@ describe("SkillDocument — markdown", () => {
     expect(screen.getByRole("table")).toBeTruthy();
   });
 
+  it("removes YAML frontmatter instead of rendering it as document content", () => {
+    renderMarkdown('---\nname: "sample-skill"\ndescription: "说明"\n---\n# 正文标题');
+    expect(screen.getByRole("heading", { name: "正文标题" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /name:/ })).toBeNull();
+    expect(screen.queryByText("说明")).toBeNull();
+  });
+
   it("never renders raw HTML — a literal <script> tag stays inert text, not an executable element", () => {
     renderMarkdown("正文 <script>window.__pwned = true;</script> 结尾");
     expect(document.querySelector("script")).toBeNull();

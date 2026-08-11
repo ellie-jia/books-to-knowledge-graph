@@ -6,6 +6,7 @@ import Markdown, { type Components } from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 import { resolveSkillLink } from "../data/skill-path.js";
+import { parseSkillFrontmatter } from "./skill-frontmatter.js";
 
 export type SkillDocumentProps = {
   readonly path: string;
@@ -153,5 +154,5 @@ export function SkillDocument({ path, mediaType, content, files, fragment, onNav
   }, [path, fragment]);
 
   if (mediaType === "application/json") return <SkillJsonView content={content} />;
-  return <SkillMarkdownView path={path} content={content} files={files} onNavigate={onNavigate} />;
+  return <SkillMarkdownView path={path} content={parseSkillFrontmatter(content).body} files={files} onNavigate={onNavigate} />;
 }

@@ -2710,3 +2710,273 @@ main {
     transform: translateY(0);
   }
 }
+
+.skill-delivery-header {
+  position: relative;
+  overflow: hidden;
+  margin: 1.5rem 0 2rem;
+  padding: clamp(1.5rem, 4vw, 2.75rem);
+  border: 1px solid var(--green-line);
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, var(--surface-soft), var(--surface));
+}
+
+.skill-delivery-header::after {
+  position: absolute;
+  right: -4rem;
+  bottom: -5rem;
+  width: 15rem;
+  height: 15rem;
+  border: 1px solid var(--green-line);
+  border-radius: 50%;
+  content: "";
+}
+
+.skill-delivery-eyebrow {
+  margin: 0 0 0.5rem;
+  color: var(--green-text);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.skill-delivery-heading-row,
+.skill-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.skill-delivery-header h1,
+.skill-capabilities h2 {
+  margin: 0;
+}
+
+.skill-delivery-description {
+  max-width: 48rem;
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.skill-delivery-file-count,
+.skill-section-heading > span {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.skill-delivery-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin: 1.5rem 0 0;
+}
+
+.skill-delivery-meta div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.skill-delivery-meta dt {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.skill-delivery-meta dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.skill-delivery-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.skill-action-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.65rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--green-strong);
+  border-radius: 0.7rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skill-action-primary {
+  color: var(--surface);
+  background: var(--green-strong);
+}
+
+.skill-capabilities {
+  margin: 0 0 2rem;
+}
+
+.skill-capabilities-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.skill-capability-card {
+  display: grid;
+  gap: 0.55rem;
+  min-height: 7.5rem;
+  padding: 1rem;
+  border: 1px solid var(--green-line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.skill-capability-card:hover,
+.skill-capability-card:focus-visible {
+  border-color: var(--green-strong);
+  transform: translateY(-2px);
+}
+
+.skill-capability-index,
+.skill-capability-card > span:last-child {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.skill-capability-card strong {
+  font-size: 0.95rem;
+  line-height: 1.35;
+  text-transform: capitalize;
+}
+
+.skill-source-files {
+  margin: 0 0 2rem;
+  border-top: 1px solid var(--green-line);
+}
+
+.skill-source-files > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.skill-source-files > summary::-webkit-details-marker {
+  display: none;
+}
+
+.skill-source-files > summary strong,
+.skill-source-files > summary small {
+  display: block;
+}
+
+.skill-source-files > summary small {
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.skill-source-file-count {
+  display: grid;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.skill-source-files[open] > summary {
+  border-bottom: 1px solid var(--green-line);
+}
+
+.skill-tree-directory > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.skill-tree-directory > summary::-webkit-details-marker,
+.skill-tree-directory > summary::marker {
+  display: none;
+  content: "";
+}
+
+.skill-tree-directory > summary::before,
+.skill-source-files > summary::before {
+  width: 0.42rem;
+  height: 0.42rem;
+  flex: 0 0 auto;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: "";
+  transform: rotate(-45deg) translateY(-0.08rem);
+  transition: transform 160ms ease;
+}
+
+.skill-tree-directory[open] > summary::before,
+.skill-source-files[open] > summary::before {
+  transform: rotate(45deg) translate(-0.08rem, -0.08rem);
+}
+
+.skill-source-files > summary {
+  justify-content: flex-start;
+}
+
+.skill-source-files > summary > span:first-child {
+  flex: 1;
+}
+
+.skill-source-files > summary > .skill-source-file-count {
+  flex: 0 0 auto;
+}
+
+.skill-source-files .skill-tree-toggle {
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 768px) {
+  .skill-source-files .skill-tree-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .skill-delivery-heading-row,
+  .skill-section-heading {
+    display: block;
+  }
+
+  .skill-delivery-file-count,
+  .skill-section-heading > span {
+    display: inline-block;
+    margin-top: 0.75rem;
+  }
+
+  .skill-capabilities-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -100,6 +100,25 @@ describe("SkillBrowserPage — desktop", () => {
     expect(await screen.findByRole("heading", { name: "Negotiation Collection Skill" })).toBeTruthy();
   });
 
+  it("offers the entry document honestly without presenting a broken folder install command", async () => {
+    stubFetch();
+    renderAt(`/collections/${ROUTE_KEY}/skill`);
+
+    const download = await screen.findByRole("link", { name: "下载 SKILL.md" });
+    expect(download).toHaveAttribute("href", `/skills/${ROUTE_KEY}/SKILL.md`);
+    expect(download).toHaveAttribute("download", "negotiation-strategy.SKILL.md");
+    expect(screen.queryByRole("button", { name: "复制安装命令" })).toBeNull();
+    expect(screen.queryByText(/\.claude\/skills/)).toBeNull();
+  });
+
+  it("keeps source files collapsed until the user asks to inspect them", async () => {
+    stubFetch();
+    renderAt(`/collections/${ROUTE_KEY}/skill`);
+
+    const sourceFiles = await screen.findByText("查看源文件");
+    expect(sourceFiles.closest("details")).not.toHaveAttribute("open");
+  });
+
   it("shows the file tree and the content side by side, without an overlay dialog", async () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/skill`);
