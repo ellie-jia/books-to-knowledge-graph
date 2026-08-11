@@ -33,8 +33,11 @@
   },
   "collectionOverview": {
     "booksHeading": "Books · {{count}}",
-    "themeCoverageHeading": "Theme coverage",
-    "connectionsHeading": "Connections between books",
+    "themeCoverageHeading": "Knowledge themes · {{count}}",
+    "themeCoverageDescription": "Themes group knowledge points that discuss the same question, helping you quickly see which questions and methods this collection covers.",
+    "viewAllThemes": "View all {{count}} themes in Knowledge overview",
+    "connectionsHeading": "Connections between books · {{count}}",
+    "connectionsDescription": "Cross-book connections show how knowledge points from different books complement, support, build on, or diverge from one another.",
     "bookLabel": "Book {{index}}",
     "bookNodeCount_one": "{{count}} core knowledge item",
     "bookNodeCount_other": "{{count}} core knowledge items",
@@ -46,7 +49,7 @@
     "connectionsAwaitingDirectory_other": "{{count}} traceable connections in total — see \"View all connections\" for the full list.",
     "browseSkill": "Browse Skill",
     "showKnowledgeGraph": "Show knowledge graph",
-    "viewAllConnections": "View all connections",
+    "viewAllConnections": "View all {{count}} cross-book connections",
     "viewConnectionDetails": "View details",
     "noExploreView": "No curated exploration view yet"
   },

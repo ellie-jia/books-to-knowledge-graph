@@ -1,6 +1,6 @@
 import type { BookRuntime, Collection, CollectionOverview, KnowledgeEdge, KnowledgeNode } from "@bkg/schema";
 import { useTranslation } from "react-i18next";
-import { type LoaderFunctionArgs, redirect, useLoaderData } from "react-router-dom";
+import { Link, type LoaderFunctionArgs, redirect, useLoaderData } from "react-router-dom";
 import { BookShelf } from "../components/BookShelf.js";
 import { ConnectionSummaryCard } from "../components/ConnectionSummaryCard.js";
 import { PageStatus } from "../components/PageStatus.js";
@@ -100,7 +100,7 @@ export function CollectionOverviewPage() {
     .filter((book): book is BookRuntime => book !== undefined);
 
   return (
-    <div data-testid="page-overview">
+    <div className="collection-overview-page" data-testid="page-overview">
       <h1>{collection.name}</h1>
       <p data-testid="collection-description">{collection.description}</p>
 
@@ -117,31 +117,61 @@ export function CollectionOverviewPage() {
       <BookShelf books={orderedBooks} routeKey={collection.routeKey} />
 
       {themeGroups.length > 0 ? (
-        <>
-          <h2>{t("common:collectionOverview.themeCoverageHeading")}</h2>
-          <ThemeCoverage groups={themeGroups} />
-        </>
+        <section className="overview-preview-section" aria-labelledby="overview-theme-heading">
+          <div className="overview-section-heading">
+            <div>
+              <h2 id="overview-theme-heading">
+              {t("common:collectionOverview.themeCoverageHeading", { count: overview.themeCoverage.length })}
+              </h2>
+              <p>{t("common:collectionOverview.themeCoverageDescription")}</p>
+            </div>
+          </div>
+          <ThemeCoverage groups={themeGroups} bookKeys={collection.bookKeys} limit={6} />
+          <Link
+            className="overview-section-link"
+            to={`/collections/${encodeURIComponent(collection.routeKey)}/explore/knowledge-canvas?preset=full-graph`}
+          >
+            {t("common:collectionOverview.viewAllThemes", { count: overview.themeCoverage.length })}
+            <span aria-hidden="true">→</span>
+          </Link>
+        </section>
       ) : null}
 
-      <h2>{t("common:collectionOverview.connectionsHeading")}</h2>
-      {overview.connections.length === 0 ? (
-        <p data-testid="no-reliable-connections">{t("common:collectionOverview.noReliableConnections")}</p>
-      ) : recommended.length > 0 ? (
-        <ul className="connection-summary-list" data-testid="connection-summary-list">
-          {recommended.map((connection) => (
-            <ConnectionSummaryCard
-              key={connection.connectionKey}
-              connection={connection}
-              books={bookByKey}
-              routeKey={collection.routeKey}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p data-testid="connections-unrecommended-total">
-          {t("common:collectionOverview.connectionsAwaitingDirectory", { count: overview.connections.length })}
-        </p>
-      )}
+      <section className="overview-preview-section" aria-labelledby="overview-connections-heading">
+        <div className="overview-section-heading">
+          <div>
+            <h2 id="overview-connections-heading">
+              {t("common:collectionOverview.connectionsHeading", { count: overview.connections.length })}
+            </h2>
+            <p>{t("common:collectionOverview.connectionsDescription")}</p>
+          </div>
+        </div>
+        {overview.connections.length === 0 ? (
+          <p data-testid="no-reliable-connections">{t("common:collectionOverview.noReliableConnections")}</p>
+        ) : recommended.length > 0 ? (
+          <ul className="connection-summary-list connection-summary-list--preview" data-testid="connection-summary-list">
+            {recommended.map((connection) => (
+              <ConnectionSummaryCard
+                key={connection.connectionKey}
+                connection={connection}
+                books={bookByKey}
+                routeKey={collection.routeKey}
+                compact
+              />
+            ))}
+          </ul>
+        ) : (
+          <p data-testid="connections-unrecommended-total">
+            {t("common:collectionOverview.connectionsAwaitingDirectory", { count: overview.connections.length })}
+          </p>
+        )}
+        {overview.connections.length > 0 ? (
+          <Link className="overview-section-link" to={`/collections/${encodeURIComponent(collection.routeKey)}/connections`}>
+            {t("common:collectionOverview.viewAllConnections", { count: overview.connections.length })}
+            <span aria-hidden="true">→</span>
+          </Link>
+        ) : null}
+      </section>
     </div>
   );
 }

@@ -203,8 +203,8 @@ describe("CollectionOverviewPage", () => {
     renderPage();
 
     expect(await screen.findByText("优势谈判")).toBeTruthy();
-    expect(screen.getByTestId("book-summary-label-advantage")).toHaveTextContent("book1");
-    expect(screen.getByTestId("book-summary-label-harvard")).toHaveTextContent("book2");
+    expect(screen.getByTestId("book-summary-label-advantage")).toHaveTextContent("书籍 1");
+    expect(screen.getByTestId("book-summary-label-harvard")).toHaveTextContent("书籍 2");
     expect(screen.getByText("通过策略、节奏、信息和让步设计影响谈判过程。")).toBeTruthy();
     const counts = screen.getAllByTestId("book-summary-node-count").map((el) => el.textContent);
     expect(counts).toContain("2 个核心知识点");
@@ -227,11 +227,74 @@ describe("CollectionOverviewPage", () => {
 
     const entries = await screen.findAllByTestId("theme-coverage-entry");
     expect(entries).toHaveLength(2);
-    expect(entries[0]).toHaveTextContent("book1");
+    expect(entries[0]).toHaveTextContent("书籍 1");
     expect(entries[0]).toHaveTextContent("2 个知识点");
-    expect(entries[1]).toHaveTextContent("book2");
+    expect(entries[1]).toHaveTextContent("书籍 2");
     expect(entries[1]).toHaveTextContent("2 个知识点");
     expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("explains the theme and connection previews and links to their destination pages", async () => {
+    stubFetch();
+    renderPage();
+
+    expect(await screen.findByText("主题将书中讨论同一问题的知识点归在一起，帮助你快速了解这组书覆盖了哪些问题与方法。")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /在知识全景中查看全部 2 个主题/ })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`,
+    );
+    expect(screen.getByText("书间关联表示不同书中的知识点如何互补、支持、递进或产生分歧。")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /查看全部 4 条书间关联/ })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/connections`,
+    );
+  });
+
+  it("round-robins the six-theme preview across books and reports the unmerged theme total", async () => {
+    const manyThemes = [
+      ...Array.from({ length: 7 }, (_, index) => ({
+        bookKey: BOOK_ADVANTAGE.key,
+        key: `advantage-${index + 1}`,
+        title: `优势主题 ${index + 1}`,
+        nodeCount: 1,
+        nodeIds: ["n_a1"],
+      })),
+      {
+        bookKey: BOOK_HARVARD.key,
+        key: "harvard-only",
+        title: "哈佛主题",
+        nodeCount: 1,
+        nodeIds: ["n_h1"],
+      },
+    ];
+    stubFetch({
+      [`/data/collections/${ROUTE_KEY}/views/overview.json`]: {
+        ...OVERVIEW,
+        themeCoverage: manyThemes,
+      },
+    });
+    renderPage();
+
+    const list = await screen.findByTestId("theme-coverage-list");
+    expect(within(list).getAllByRole("listitem", { hidden: true }).filter((item) => item.classList.contains("theme-coverage-row"))).toHaveLength(6);
+    expect(within(list).getByText("哈佛主题")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /在知识全景中查看全部 8 个主题/ })).toBeTruthy();
+  });
+
+  it("counts same-title themes per book even though the preview groups their rows", async () => {
+    stubFetch({
+      [`/data/collections/${ROUTE_KEY}/views/overview.json`]: {
+        ...OVERVIEW,
+        themeCoverage: [
+          { bookKey: BOOK_ADVANTAGE.key, key: "shared-a", title: "共同主题", nodeCount: 1, nodeIds: ["n_a1"] },
+          { bookKey: BOOK_HARVARD.key, key: "shared-b", title: "共同主题", nodeCount: 1, nodeIds: ["n_h1"] },
+        ],
+      },
+    });
+    renderPage();
+
+    expect(await screen.findAllByText("共同主题")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /在知识全景中查看全部 2 个主题/ })).toBeTruthy();
   });
 
   it("shows at most 3 recommended connections, strictly in recommendedConnectionKeys order", async () => {
@@ -297,21 +360,22 @@ describe("CollectionOverviewPage", () => {
     renderPage();
 
     const shortTitle = await screen.findByRole("heading", { name: "优势谈判" });
-    expect(shortTitle).toHaveAttribute("tabindex", "0");
-    expect(shortTitle).toHaveAttribute("aria-describedby", `book-full-title-${BOOK_ADVANTAGE.key}`);
+    const bookLink = shortTitle.closest("a");
+    expect(bookLink).not.toBeNull();
+    expect(bookLink).toHaveAttribute("aria-describedby", `book-full-title-${BOOK_ADVANTAGE.key}`);
     const tooltip = screen.getByText(BOOK_ADVANTAGE.fullTitle).closest('[role="tooltip"]');
     expect(tooltip).not.toBeNull();
     expect(tooltip).toHaveTextContent(BOOK_ADVANTAGE.fullTitle);
     expect(tooltip).not.toHaveClass("is-visible");
 
-    fireEvent.mouseEnter(shortTitle);
+    fireEvent.mouseEnter(bookLink!);
     expect(tooltip).toHaveClass("is-visible");
-    fireEvent.mouseLeave(shortTitle);
+    fireEvent.mouseLeave(bookLink!);
     expect(tooltip).not.toHaveClass("is-visible");
 
-    fireEvent.focus(shortTitle);
+    fireEvent.focus(bookLink!);
     expect(tooltip).toHaveClass("is-visible");
-    fireEvent.keyDown(shortTitle, { key: "Escape" });
+    fireEvent.keyDown(bookLink!, { key: "Escape" });
     expect(tooltip).not.toHaveClass("is-visible");
   });
 

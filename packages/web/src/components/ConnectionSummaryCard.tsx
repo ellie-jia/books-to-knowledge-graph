@@ -31,10 +31,12 @@ export function ConnectionSummaryCard({
   connection,
   books,
   routeKey,
+  compact = false,
 }: {
   connection: OverviewConnection;
   books: ReadonlyMap<string, BookRuntime>;
   routeKey: string;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const relationLabel = semanticRelationLabel(connection.type, t);
@@ -48,7 +50,7 @@ export function ConnectionSummaryCard({
   });
 
   return (
-    <li className="connection-summary-card" data-testid="connection-summary-card">
+    <li className={`connection-summary-card${compact ? " connection-summary-card--compact" : ""}`} data-testid="connection-summary-card">
       <p className="connection-summary-title" data-testid="connection-summary-title">
         {connection.title}
       </p>
