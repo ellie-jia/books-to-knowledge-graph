@@ -91,6 +91,26 @@ for (const viewport of VIEWPORTS) {
     });
 
     if (isDesktopViewport) {
+      test("wheel scrolls the page while Control-wheel zooms the canvas", async ({ page }) => {
+        await registerE2RuntimeFixtures(page);
+        await page.goto(CANVAS_PATH);
+        const pane = page.locator(".react-flow__pane");
+        await expect(pane).toBeVisible();
+        await pane.hover();
+
+        const pageScrollBefore = await page.evaluate(() => window.scrollY);
+        await page.mouse.wheel(0, 300);
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(pageScrollBefore);
+
+        await pane.hover();
+        const viewport = page.locator(".react-flow__viewport");
+        const transformBefore = await viewport.getAttribute("style");
+        await page.keyboard.down("Control");
+        await page.mouse.wheel(0, -200);
+        await page.keyboard.up("Control");
+        await expect.poll(() => viewport.getAttribute("style")).not.toBe(transformBefore);
+      });
+
       test("relation focus raises the parent edge layer and shows only the selected relation bucket", async ({ page }) => {
         await registerE2RuntimeFixtures(page);
         await page.goto(CANVAS_PATH);

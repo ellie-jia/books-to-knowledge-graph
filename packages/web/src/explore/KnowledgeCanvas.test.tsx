@@ -8,10 +8,11 @@ import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
 import { KnowledgeCanvas } from "./KnowledgeCanvas.js";
 
-const { fitViewMock, zoomInMock, zoomOutMock } = vi.hoisted(() => ({
+const { fitViewMock, zoomInMock, zoomOutMock, reactFlowPropsMock } = vi.hoisted(() => ({
   fitViewMock: vi.fn(),
   zoomInMock: vi.fn(),
   zoomOutMock: vi.fn(),
+  reactFlowPropsMock: vi.fn(),
 }));
 
 vi.mock("@xyflow/react", async (importOriginal) => {
@@ -19,6 +20,7 @@ vi.mock("@xyflow/react", async (importOriginal) => {
   const React = await import("react");
   const ReactFlow = (props: React.ComponentProps<typeof actual.ReactFlow>) => {
     const { onInit, ...rest } = props;
+    reactFlowPropsMock(props);
     React.useEffect(() => {
       onInit?.({ fitView: fitViewMock } as unknown as Parameters<NonNullable<typeof onInit>>[0]);
     }, []);
@@ -93,6 +95,7 @@ beforeEach(() => {
   fitViewMock.mockClear();
   zoomInMock.mockClear();
   zoomOutMock.mockClear();
+  reactFlowPropsMock.mockClear();
   installLayoutMocks();
   stubMatchMedia(true);
 });
@@ -340,6 +343,18 @@ describe.each(PRESETS)("KnowledgeCanvas — %s preset", (_label, preset) => {
 });
 
 describe("KnowledgeCanvas — React Flow is fully controlled", () => {
+  it("lets an ordinary wheel scroll the page and reserves canvas zoom for a modifier", () => {
+    renderCanvas(FULL_GRAPH_PRESET);
+    expect(reactFlowPropsMock).toHaveBeenCalled();
+    const props = reactFlowPropsMock.mock.lastCall?.[0];
+    expect(props).toMatchObject({
+      panOnScroll: false,
+      zoomOnScroll: false,
+      preventScrolling: false,
+      zoomActivationKeyCode: ["Meta", "Control"],
+    });
+  });
+
   it("disables node dragging and connecting while still allowing element selection", () => {
     renderCanvas(FULL_GRAPH_PRESET);
     const pane = document.querySelector(".react-flow")!;

@@ -713,8 +713,10 @@ function KnowledgeCanvasInner({
           nodesFocusable={false}
           elevateNodesOnSelect={false}
           elementsSelectable
-          panOnScroll
-          zoomOnScroll
+          panOnScroll={false}
+          zoomOnScroll={false}
+          preventScrolling={false}
+          zoomActivationKeyCode={["Meta", "Control"]}
           fitView={false}
           minZoom={CANVAS_MIN_ZOOM}
           proOptions={{ hideAttribution: true }}
