@@ -66,7 +66,9 @@
     "bookEmpty": "这本书暂无已策展知识点。",
     "viewFullChapter": "查看完整章节",
     "viewCards": "主题卡片",
+    "viewCardsHint": "按主题浏览全部知识点",
     "viewGraph": "图形结构",
+    "viewGraphHint": "看知识点之间怎么串起来",
     "viewToggleLabel": "知识结构呈现方式",
     "noInternalRelations": "暂无显式书内关系"
   },

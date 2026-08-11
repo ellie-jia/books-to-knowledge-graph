@@ -411,6 +411,22 @@ describe("BookMapPage — view=cards|graph toggle", () => {
     expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/${BOOK_KEY}`);
   });
 
+  it("gives each view-toggle button a visible hint explaining what it shows, without folding that hint into the button's accessible name", async () => {
+    stubFetch({ [`/data/books/${BOOK_KEY}.json`]: GRAPH_READY_BOOK });
+    renderPage();
+
+    await screen.findAllByTestId("theme-node-grid");
+    const cardsButton = screen.getByRole("button", { name: "主题卡片" });
+    const graphButton = screen.getByRole("button", { name: "图形结构" });
+
+    expect(cardsButton).toHaveTextContent("按主题浏览全部知识点");
+    expect(graphButton).toHaveTextContent("看知识点之间怎么串起来");
+    // The hint is a description, not part of the name — "主题卡片" must stay an exact match on
+    // its own, otherwise every getByRole({ name: "主题卡片" }) query above would already be broken.
+    expect(cardsButton).toHaveAccessibleDescription("按主题浏览全部知识点");
+    expect(graphButton).toHaveAccessibleDescription("看知识点之间怎么串起来");
+  });
+
   it("switches to the graph view on desktop via push, keeping Back available", async () => {
     const user = userEvent.setup();
     stubFetch({ [`/data/books/${BOOK_KEY}.json`]: GRAPH_READY_BOOK });

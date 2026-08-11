@@ -269,17 +269,35 @@ export function BookMapPage() {
             />
           ) : null}
 
+          {/* 两个切换项通向完全不同的呈现（按主题分组 vs. 节点间关系图），标题本身不足以让用户
+              预判差别——每个按钮下追加一行可见副标题说明"选它能看到什么"。副标题不进 accessible
+              name（会念成一整句没有停顿的话），改用 aria-describedby 挂成独立的 description，
+              和 ViewPicker 卡片预览是同一个模式。 */}
           <div className="book-map-view-toggle" role="group" aria-label={t("common:bookMap.viewToggleLabel")}>
-            <button type="button" aria-pressed={!showGraph} onClick={() => handleSelectView("cards")}>
-              {t("common:bookMap.viewCards")}
+            <button
+              type="button"
+              aria-pressed={!showGraph}
+              aria-label={t("common:bookMap.viewCards")}
+              aria-describedby="book-map-view-cards-hint"
+              onClick={() => handleSelectView("cards")}
+            >
+              <span aria-hidden="true">{t("common:bookMap.viewCards")}</span>
+              <span id="book-map-view-cards-hint" className="book-map-view-toggle-hint">
+                {t("common:bookMap.viewCardsHint")}
+              </span>
             </button>
             <button
               type="button"
               aria-pressed={showGraph}
+              aria-label={t("common:bookMap.viewGraph")}
+              aria-describedby="book-map-view-graph-hint"
               disabled={activeChapter !== null}
               onClick={() => handleSelectView("graph")}
             >
-              {t("common:bookMap.viewGraph")}
+              <span aria-hidden="true">{t("common:bookMap.viewGraph")}</span>
+              <span id="book-map-view-graph-hint" className="book-map-view-toggle-hint">
+                {t("common:bookMap.viewGraphHint")}
+              </span>
             </button>
           </div>
 

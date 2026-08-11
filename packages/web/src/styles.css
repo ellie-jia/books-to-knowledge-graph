@@ -784,6 +784,10 @@ main {
 }
 
 .book-map-view-toggle button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-height: var(--touch-target-min);
   padding: var(--space-2) var(--space-3);
   background: var(--surface);
@@ -801,6 +805,12 @@ main {
 .book-map-view-toggle button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.book-map-view-toggle-hint {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .book-outline ul,
@@ -867,6 +877,13 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   cursor: pointer;
+}
+
+/* 卡片本身就是一个整块可点的 button（点开节点详情），此前只有 focus 有视觉反馈——鼠标用户
+   无法从静止的卡面预判它能点，hover 用同一套阴影语言告诉用户"这是一个可以打开的表面"。 */
+.knowledge-node:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 16px rgba(56, 96, 62, 0.12);
 }
 
 /* 移动 Canvas 的聚焦降权（规格 §6.4）：只降低视觉权重，节点始终完整渲染、可点击。 */
