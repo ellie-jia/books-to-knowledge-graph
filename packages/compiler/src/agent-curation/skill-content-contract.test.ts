@@ -61,8 +61,9 @@ describe("curate-book-collection content contract", () => {
       previous = position;
     }
     expect(loadSkillContract(skillRoot).name).toBe("curate-book-collection");
-    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.1.0");
-    expect(loadSkillContract(skillRoot).promptVersions.bookMap).toBe("1.1.0");
+    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.2.0");
+    expect(loadSkillContract(skillRoot).promptVersions.bookMap).toBe("1.2.0");
+    expect(loadSkillContract(skillRoot).promptVersions.qualityReview).toBe("1.1.0");
   });
 
   it("requires semantic coverage instead of a node quota", () => {

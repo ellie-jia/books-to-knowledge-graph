@@ -8,6 +8,7 @@ export const qualityCheckIdSchema = z.enum([
   "identity-transitions", "promotion-counts", "unresolved-refs", "duplicate-nodes", "unsupported-relations",
   "pair-completeness", "profile-caps", "guide-completeness", "portable-quote-budget", "raw-text-leakage",
   "forbidden-paths", "prompt-injection-shapes", "domain-hardcoding-scan",
+  "theme-summary-grounding",
 ]);
 
 export const qualityCheckResultSchema = z.object({ id: qualityCheckIdSchema, passed: z.boolean(), actualCount: z.number().int().nonnegative(), details: z.string().max(500) }).strict();
@@ -31,4 +32,3 @@ export const qualityReviewSchema = z
   });
 
 export type QualityReview = z.infer<typeof qualityReviewSchema>;
-

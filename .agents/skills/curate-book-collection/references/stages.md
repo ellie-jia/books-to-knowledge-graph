@@ -10,9 +10,13 @@ are hash-bound, resumable, and limited to the declared candidate roots.
 | connections | final maps and bounded source evidence | connections YAML and pair assessments |
 | presentations | graph and profile | Canvas/MethodChain YAML |
 | guides | authored views, graph, and sources | evidence-backed guide fields |
-| quality-review | complete candidate and reports | quality-review JSON |
+| quality-review | complete candidate, consume the run-bound theme assessment, and report | quality-review JSON |
+
+The `book-maps` stage must write the private
+`.work/collections/<runId>/agent-curation/candidates/theme-summary-assessments.json`
+artifact. It is consumed by `quality-review` in the same run and is never copied into
+curation authority, runtime JSON, or a Collection Skill.
 
 Compiler owns anchor locks, Digest projections, finalization receipts, curation locks, identity
 transitions, structural validation, artifact scanning, and publication. The Agent never writes
 those durable or publication-owned files.
-

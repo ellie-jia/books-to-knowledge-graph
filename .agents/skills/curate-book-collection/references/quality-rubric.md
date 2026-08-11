@@ -20,3 +20,16 @@ portable quote budgets. The Agent attests only semantic judgments: standalone va
 actionable/explanatory value, reusability, and cross-chapter/cross-book support. Do not emit raw
 text, confidence scores, probabilities, hidden reasoning, domain-specific reserved keys, or model
 provider internals in portable output.
+## Theme summary grounding
+
+Every Book Map theme has a portable two-to-three-sentence summary of 40–320 graphemes.
+The summary explains the shared scope and the unifying logic or practical value; a third
+sentence may record a boundary or misuse warning. It is grounded only in the theme's
+member-node evidence: each theme `sourceRefs` entry must belong to the union of those
+members' source refs. Do not quote source text, claim exhaustive book coverage, or build a
+summary by joining a title or node summaries.
+
+For every affected theme, the Book Maps stage records one private semantic assessment with
+scope, unifying logic, boundary review, grounding, and book-specific notes. Quality Review
+must report `theme-summary-grounding` with the exact count of validated assessment entries;
+the aggregate `details` text never replaces those per-theme records.

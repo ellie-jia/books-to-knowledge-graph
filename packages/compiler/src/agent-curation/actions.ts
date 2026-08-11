@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionsSchema, curationCompleteSubmissionSchema, pairAssessmentsSchema, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
+import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionsSchema, curationCompleteSubmissionSchema, pairAssessmentsSchema, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import { readRun } from "../workflow/run-store.js";
@@ -16,6 +16,7 @@ import { assertCurationTransferManifestHash } from "../workflow/curation-transfe
 import { validateBookMapAssessments } from "./validate-book-maps.js";
 import { validatePairAssessments } from "./validate-connections.js";
 import { validateQualityReview } from "./validate-quality.js";
+import { validateThemeSummaryAssessments } from "./validate-theme-summaries.js";
 import { loadViews } from "../views/load-views.js";
 import { finalizePromotions, parsePromotionFinalizationReceipt } from "./finalize-promotions.js";
 import { computeAnchorLockCandidate } from "../curation/lock-book.js";
@@ -146,13 +147,14 @@ function stageRoots(run: AgentStageRootContext, stage: AgentStage): { inputs: st
       inputs: [`${run.curationRoot}/books`, `${privateRoot}/chapter-sources`],
       outputs: [
         `${privateRoot}/promotion-assessments`,
+        `${privateRoot}/theme-summary-assessments.json`,
         ...run.affectedBookKeys.map((bookKey) => `${run.curationRoot}/books/${bookKey}/book-map.yaml`),
       ],
     };
     case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`], outputs: [`${collectionRoot}/connections.yaml`, `${privateRoot}/pair-assessments.json`] };
     case "presentations": return { inputs: [`${run.curationRoot}/books`, `${collectionRoot}/connections.yaml`], outputs: [`${collectionRoot}/views`] };
     case "guides": return { inputs: [`${collectionRoot}/views`, `${run.curationRoot}/books`], outputs: [`${collectionRoot}/views`] };
-    case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, `${privateRoot}/pair-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
+    case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, `${privateRoot}/pair-assessments.json`, `${privateRoot}/theme-summary-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
   }
 }
 
@@ -277,6 +279,12 @@ async function validateStageSemantics(
       }
     }
     if (byBook.size !== run.affectedBookKeys.length) throw new Error("promotion assessment 文件集合与 affectedBookKeys 不一致");
+    const assessmentPath = join(privateRoot, "theme-summary-assessments.json");
+    const themeAssessment = themeSummaryAssessmentFileSchema.parse(JSON.parse(await readFile(assessmentPath, "utf8")));
+    if (themeAssessment.runId !== run.runId) throw new Error("theme summary assessment 未绑定当前 run");
+    const curationRequest = await requestForRun(root, run);
+    if (themeAssessment.requestHash !== curationRequest.requestHash) throw new Error("theme summary assessment 未绑定当前 curation request");
+    validateThemeSummaryAssessments({ affectedBookMaps: maps, assessment: themeAssessment });
     const preparedAnchorLocks: Array<{ bookKey: string; lock: Awaited<ReturnType<typeof computeAnchorLockCandidate>>["lock"] }> = [];
     if (run.chapterAnalysisRoot !== null) {
       for (const bookKey of run.affectedBookKeys) {
@@ -317,6 +325,15 @@ async function validateStageSemantics(
   }
   const review = qualityReviewSchema.parse(JSON.parse(await readFile(join(privateRoot, "quality-review.json"), "utf8")));
   if (expectedCandidateHash === undefined || review.candidateHash !== expectedCandidateHash) throw new Error("quality review 未绑定当前 candidate input hash");
+  if (stages.includes("book-maps")) {
+    const maps = await readBookMaps(root, run);
+    const assessment = themeSummaryAssessmentFileSchema.parse(JSON.parse(await readFile(join(privateRoot, "theme-summary-assessments.json"), "utf8")));
+    const validated = validateThemeSummaryAssessments({ affectedBookMaps: maps, assessment });
+    const grounding = review.checks.find((check) => check.id === "theme-summary-grounding");
+    if (!grounding || !grounding.passed || grounding.actualCount !== validated.entries.length) {
+      throw new Error("theme-summary-grounding 必须与当前 run 验证通过的逐主题 assessment 数量一致");
+    }
+  }
   validateQualityReview(review, profile, run.curationScope, stages);
 }
 

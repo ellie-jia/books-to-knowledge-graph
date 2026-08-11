@@ -97,7 +97,7 @@ async function seedSemanticCuration(root: string, run: Extract<WorkflowRun, { st
     await writeYaml(join(root, run.curationRoot, "books", bookKey, "book-map.yaml"), {
       book: bookKey, short_title: bookKey, focus_summary: `${bookKey} fixture`,
       sources: { "source-one": { chapterHint: "第一章", rangeHint: "p001", quoteHint: "可复用" } },
-      themes: [{ key: "practice", title: "实践", sourceRefs: ["source-one"], itemRefs: ["core-practice"] }],
+      themes: [{ key: "practice", title: "实践", summary: `${bookKey} 的实践主题把核心节点组织成可观察、可复用的行动逻辑。它用于验证主题摘要在 Agent 评估、运行时投影和 Skill 输出之间保持一致。`, sourceRefs: ["source-one"], itemRefs: ["core-practice"] }],
       items: [{ key: "core-practice", type: "method", title: "核心实践", summary: "跨情境复用的实践。", sourceRefs: ["source-one"], provenance: "author_explicit", titleSource: "curated_label" }],
       relations: [], retiredKeys: { items: [], relations: [], sources: [] },
     });
@@ -127,6 +127,20 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
       }] }), "utf8");
       paths.push(path);
     }
+    const assessmentPath = `${privateRoot}/theme-summary-assessments.json`;
+    const entries = bookKeys.flatMap((bookKey) => [{
+      bookKey,
+      themeKey: "practice",
+      summaryHash: hashCanonical(`${bookKey} 的实践主题把核心节点组织成可观察、可复用的行动逻辑。它用于验证主题摘要在 Agent 评估、运行时投影和 Skill 输出之间保持一致。`),
+      sourceRefs: ["source-one"],
+      scopeExplained: true,
+      unifyingLogicExplained: true,
+      boundaryReviewed: true,
+      grounded: true,
+      notes: `${bookKey} 的 practice 主题由 source-one 支撑，评估确认其范围与节点逻辑一致，并检查了边界。`,
+    }]);
+    await writeFile(join(root, assessmentPath), canonicalJsonFile({ schemaVersion: 1, runId: run.runId, requestHash: request.requestHash, entries }), "utf8");
+    paths.push(assessmentPath);
   } else if (request.stage === "connections") {
     const path = `${privateRoot}/pair-assessments.json`;
     const assessments = bookKeys.length === 2 ? [{
@@ -142,7 +156,7 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
   } else {
     const path = `${privateRoot}/quality-review.json`;
     const checks = requiredQualityChecks(run.curationScope, STAGES);
-    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 1, profile: "standard", curationScope: run.curationScope, requiredStages: STAGES, requiredQualityChecks: checks, checks: checks.map((id) => ({ id, passed: true, actualCount: 0, details: "recorded structural protocol" })), candidateHash: request.inputHash, passed: true }), "utf8");
+    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 1, profile: "standard", curationScope: run.curationScope, requiredStages: STAGES, requiredQualityChecks: checks, checks: checks.map((id) => ({ id, passed: true, actualCount: id === "theme-summary-grounding" ? bookKeys.length : 0, details: "recorded structural protocol" })), candidateHash: request.inputHash, passed: true }), "utf8");
     paths.push(path);
   }
   return Promise.all(paths.map(async (path) => {

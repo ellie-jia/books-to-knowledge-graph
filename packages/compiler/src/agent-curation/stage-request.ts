@@ -34,7 +34,7 @@ export function stagePlan(stage: AgentStage): { readonly inputs: readonly string
         outputs: ["chapter-analysis/", "agent-curation/candidates/chapter-sources/", "curation/books/"],
       };
     case "book-maps":
-      return { inputs: ["curation/books/", "agent-curation/candidates/chapter-sources/"], outputs: ["agent-curation/candidates/promotion-assessments/", "curation/books/<bookKey>/book-map.yaml"] };
+      return { inputs: ["curation/books/", "agent-curation/candidates/chapter-sources/"], outputs: ["agent-curation/candidates/promotion-assessments/", "agent-curation/candidates/theme-summary-assessments.json", "curation/books/<bookKey>/book-map.yaml"] };
     case "connections":
       return { inputs: ["curation/books/", "agent-curation/candidates/promotion-finalizations/"], outputs: ["curation/collections/connections.yaml", "agent-curation/candidates/pair-assessments.json"] };
     case "presentations":
@@ -42,7 +42,7 @@ export function stagePlan(stage: AgentStage): { readonly inputs: readonly string
     case "guides":
       return { inputs: ["curation/collections/views/", "curation/books/"], outputs: ["curation/collections/views/"] };
     case "quality-review":
-      return { inputs: ["curation/", "agent-curation/candidates/"], outputs: ["agent-curation/candidates/quality-review.json"] };
+      return { inputs: ["curation/", "agent-curation/candidates/theme-summary-assessments.json", "agent-curation/candidates/"], outputs: ["agent-curation/candidates/quality-review.json"] };
   }
 }
 
