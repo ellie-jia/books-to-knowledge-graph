@@ -1,5 +1,6 @@
 {
   "primaryNavigation": "Primary navigation",
+  "breadcrumb": "Breadcrumb",
   "page": {
     "collectionList": "Collections",
     "overview": "Overview",

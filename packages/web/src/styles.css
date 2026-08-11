@@ -175,6 +175,54 @@ svg {
   color: var(--text);
 }
 
+/* CollectionBreadcrumb: the persistent "where am I" anchor that sits above .app-nav — the
+   workspace tab group deliberately never repeats the Collection name (see
+   CollectionWorkspaceLayout), so this strip is the only place it stays visible on every page
+   inside a workspace. */
+.collection-breadcrumb {
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.collection-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.collection-breadcrumb li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.collection-breadcrumb li:not(:first-child)::before {
+  content: "›";
+  color: var(--text-muted);
+}
+
+.collection-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--text-muted);
+  text-decoration-color: var(--border-strong);
+}
+
+.collection-breadcrumb a:hover {
+  color: var(--text);
+}
+
+.collection-breadcrumb [aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
 main {
   max-width: var(--page-max-width);
   margin: 0 auto;
@@ -184,6 +232,10 @@ main {
 @media (max-width: 47.9375rem) {
   main {
     padding: var(--space-3);
+  }
+
+  .collection-breadcrumb {
+    padding: var(--space-2) var(--space-3) 0;
   }
 }
 

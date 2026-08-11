@@ -22,6 +22,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
 
   return {
     routeKey,
+    name: entry.name,
     singleBookKey: entry.bookCount === 1 ? entry.books[0]!.bookKey : null,
     isMultiBook: entry.bookCount > 1,
     hasExploration: entry.bookCount > 1 && entry.presentationCount > 0,
@@ -34,8 +35,11 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
  * 多书 Collection 固定为概览、关联、探索、Skill、来源；Book Map 入口只在概览卡片中，
  * 不在导航重复。单书 Collection 用 canonical Book Map 取代没有独立页面的概览项，并隐藏
  * 关联/探索 (their graph structure belongs to the Book Map, not a second Collection-level entry
- * point — decision 10). Collection 名称由各页面的 h1 承担，不在导航上方重复；Skill only
- * appears when the publish actually produced one.
+ * point — decision 10). Skill only appears when the publish actually produced one.
+ *
+ * Collection 名称不进这一组 tab（同上，5 个固定入口的合同不变），但用户从概览点开任意子页后
+ * 需要持续知道自己在哪个 Collection 里——AppShell 在这组 tab 上方单独渲染 CollectionBreadcrumb
+ * 来补这个锚点，两者是分开的两条导航，互不影响对方的合同。
  */
 export function CollectionWorkspaceLayout() {
   return (

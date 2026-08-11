@@ -1,10 +1,16 @@
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useMatches, useNavigation } from "react-router-dom";
+import { CollectionBreadcrumb } from "./CollectionBreadcrumb.js";
 import {
   CollectionWorkspaceNav,
   type CollectionWorkspaceLoaderData,
 } from "./CollectionWorkspaceNav.js";
 import { LanguageSwitcher } from "./LanguageSwitcher.js";
+
+/** The one field AppShell needs off BookMapPage's loader data — a structural local type instead
+ * of importing BookMapLoaderData, so the always-eager shell never risks pulling BookMapPage's
+ * heavy Canvas chunk (react-flow) into the initial bundle (see build/bundle-policy.test.ts). */
+type BookMapRouteData = { readonly book: { readonly title: string } };
 
 /**
  * 共享的 header/nav/main 外壳。跳转导航链接是整页第一个可聚焦元素；标题层级从每个
@@ -19,6 +25,8 @@ export function AppShell() {
   const isNavigating = navigation.state !== "idle";
   const workspaceMatch = matches.find((match) => match.id === "collection-workspace");
   const workspace = workspaceMatch?.data as CollectionWorkspaceLoaderData | undefined;
+  const bookMapMatch = matches.find((match) => match.id === "book-map");
+  const bookTitle = (bookMapMatch?.data as BookMapRouteData | undefined)?.book.title ?? null;
 
   return (
     <>
@@ -31,6 +39,7 @@ export function AppShell() {
         </Link>
         <LanguageSwitcher />
       </header>
+      {workspace ? <CollectionBreadcrumb {...workspace} bookTitle={bookTitle} /> : null}
       <nav className="app-nav" aria-label={t("navigation:primaryNavigation")}>
         <Link to="/collections">{t("navigation:page.collectionList")}</Link>
         {workspace ? <CollectionWorkspaceNav {...workspace} /> : null}

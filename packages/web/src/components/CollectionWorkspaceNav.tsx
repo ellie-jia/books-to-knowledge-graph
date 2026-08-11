@@ -3,11 +3,26 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 
 export type CollectionWorkspaceLoaderData = {
   readonly routeKey: string;
+  readonly name: string;
   readonly singleBookKey: string | null;
   readonly isMultiBook: boolean;
   readonly hasExploration: boolean;
   readonly hasSkill: boolean;
 };
+
+/**
+ * 多书 Collection 的工作区主页是概览；单书 Collection 没有独立概览页，主页就是它唯一那本书
+ * 的 Book Map。CollectionBreadcrumb 需要同一个目标（把 Collection 名链接回主页），
+ * 因此提取成共享函数，不在两处各自重算一遍。
+ */
+export function workspaceHomePath({
+  routeKey,
+  singleBookKey,
+  isMultiBook,
+}: Pick<CollectionWorkspaceLoaderData, "routeKey" | "singleBookKey" | "isMultiBook">): string {
+  const base = `/collections/${encodeURIComponent(routeKey)}`;
+  return isMultiBook ? base : `${base}/books/${encodeURIComponent(singleBookKey!)}`;
+}
 
 export function CollectionWorkspaceNav({
   routeKey,
@@ -19,7 +34,15 @@ export function CollectionWorkspaceNav({
   const { t } = useTranslation();
   const location = useLocation();
   const base = `/collections/${encodeURIComponent(routeKey)}`;
-  const homePath = isMultiBook ? base : `${base}/books/${encodeURIComponent(singleBookKey!)}`;
+  const homePath = workspaceHomePath({ routeKey, singleBookKey, isMultiBook });
+  // 多书 Collection 的 Book Map（`/books/:bookKey`）不是 5 个 tab 之一，只能从概览的书籍卡
+  // 进入——但它仍然是概览下的一个具体书籍详情页，不是独立的第六个目的地。CollectionBreadcrumb
+  // 已经把它的第一段链接回概览，这里让"概览"本身也保持 current，两处传达同一个层级关系，
+  // 不再让用户进入任意一本书之后看到五个 tab 全部熄灭。单书 Collection 的主页就是这唯一一本
+  // 书自己的地图，本来就精确匹配 homePath，不需要额外的前缀匹配。
+  const overviewIsCurrent = isMultiBook
+    ? location.pathname === homePath || location.pathname.startsWith(`${base}/books/`)
+    : location.pathname === homePath;
   const explorationIsCurrent = location.pathname.startsWith(`${base}/explore/`)
     || location.pathname === `${base}/graph`;
 
@@ -29,9 +52,13 @@ export function CollectionWorkspaceNav({
       role="group"
       aria-label={t("navigation:workspace.label")}
     >
-      <NavLink to={homePath} end>
+      <Link
+        to={homePath}
+        aria-current={overviewIsCurrent ? "page" : undefined}
+        className={overviewIsCurrent ? "active" : undefined}
+      >
         {t(isMultiBook ? "navigation:page.overview" : "navigation:page.book")}
-      </NavLink>
+      </Link>
       {isMultiBook ? <NavLink to={`${base}/connections`}>{t("navigation:page.connections")}</NavLink> : null}
       {hasExploration ? (
         <Link

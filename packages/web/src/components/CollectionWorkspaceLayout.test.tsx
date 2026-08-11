@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { AppShell } from "./AppShell.js";
@@ -76,7 +76,16 @@ function renderAt(initialPath: string) {
             errorElement: <RouteErrorPage />,
             children: [
               { index: true, element: <div data-testid="child-overview" /> },
-              { path: "books/:bookKey", element: <div data-testid="child-book" /> },
+              {
+                // Mirrors routes.tsx's real "book-map" id — AppShell looks it up by id to read
+                // `book.title` for CollectionBreadcrumb's second segment.
+                id: "book-map",
+                path: "books/:bookKey",
+                loader: ({ params }) => ({
+                  book: { title: params.bookKey === "advantage" ? "优势谈判" : "哈佛商学院谈判课" },
+                }),
+                element: <div data-testid="child-book" />,
+              },
               { path: "connections", element: <div data-testid="child-connections" /> },
               { path: "graph", element: <div data-testid="child-graph" /> },
               { path: "explore/:viewKey", element: <div data-testid="child-explore" /> },
@@ -201,6 +210,54 @@ describe("CollectionWorkspaceLayout", () => {
 
     await screen.findByTestId("child-explore");
     expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("keeps the Collection name visible as a persistent breadcrumb on every ordinary workspace page", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/connections`);
+
+    await screen.findByTestId("child-connections");
+    const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
+    expect(within(breadcrumb).getByText("谈判策略")).toHaveAttribute("aria-current", "page");
+    expect(within(breadcrumb).queryByRole("link")).toBeNull();
+  });
+
+  it("turns the Collection name into a link back to Overview and appends the open book once inside its Book Map", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/books/advantage`);
+
+    await screen.findByTestId("child-book");
+    const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
+    expect(within(breadcrumb).getByRole("link", { name: "谈判策略" })).toHaveAttribute(
+      "href",
+      `/collections/${MULTI_BOOK_ROUTE}`,
+    );
+    expect(within(breadcrumb).getByText("优势谈判")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("keeps Overview current in the tab row itself while viewing any book's map in a multi-book collection", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/books/advantage`);
+
+    await screen.findByTestId("child-book");
+    // Book Map isn't one of the five tabs (it's only reached from a book card on Overview), so
+    // without this every tab used to go dark the moment a book was open — Overview staying
+    // current here is what tells the user which of the five sections they're still inside.
+    const overviewLink = screen.getByRole("link", { name: "概览" });
+    expect(overviewLink).toHaveAttribute("href", `/collections/${MULTI_BOOK_ROUTE}`);
+    expect(overviewLink).toHaveAttribute("aria-current", "page");
   });
 
   it("does not render a dead explore link when a multi-book entry has zero presentations", async () => {
