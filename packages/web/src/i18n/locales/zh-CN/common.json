@@ -114,7 +114,8 @@
     "viewReferencingNodeOrdinal": "第 {{index}} 个"
   },
   "languageSwitcher": {
-    "label": "语言",
+    "label": "界面语言",
+    "notice": "Book content is shown in its original language.",
     "options": {
       "zh-CN": "简体中文",
       "en-US": "English"
@@ -165,7 +166,7 @@
     "edgeAccessibleName": "{{from}} 到 {{to}}：{{relation}}，点击查看关系说明",
     "supportAccessibleName": "{{from}} 到综合结论 {{to}}：支持综合，点击查看关系说明",
     "legendSummaryDisclaimer": "节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。",
-    "nodeCountStat": "显示 {{visible}} / {{total}} 个节点",
+    "nodeCountStat": "共 {{total}} 个节点，当前显示 {{visible}} 个",
     "resetFocus": "重置筛选"
   },
   "methodChain": {

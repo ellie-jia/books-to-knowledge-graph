@@ -140,6 +140,15 @@ svg {
   background: var(--surface);
 }
 
+.app-language-notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
 .app-name {
   display: inline-flex;
   align-items: center;
@@ -2301,4 +2310,31 @@ main {
   align-items: center;
   color: var(--text-muted);
   font-size: 0.85rem;
+}
+.app-language-toast {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 20;
+  max-width: min(28rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--color-border-strong, #b9b09f);
+  border-radius: 0.35rem;
+  background: var(--color-surface-raised, #fffaf0);
+  color: var(--color-text, #25231f);
+  box-shadow: 0 0.7rem 1.8rem rgb(37 35 31 / 16%);
+  animation: app-language-toast-in 180ms ease-out;
+}
+
+@keyframes app-language-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.35rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

@@ -5,6 +5,7 @@ import {
   CollectionWorkspaceNav,
   type CollectionWorkspaceLoaderData,
 } from "./CollectionWorkspaceNav.js";
+import { LanguageNotice } from "./LanguageNotice.js";
 import { LanguageSwitcher } from "./LanguageSwitcher.js";
 
 /** The one field AppShell needs off BookMapPage's loader data — a structural local type instead
@@ -40,6 +41,7 @@ export function AppShell() {
         <LanguageSwitcher />
       </header>
       {workspace ? <CollectionBreadcrumb {...workspace} bookTitle={bookTitle} /> : null}
+      <LanguageNotice />
       <nav className="app-nav" aria-label={t("navigation:primaryNavigation")}>
         <Link to="/collections">{t("navigation:page.collectionList")}</Link>
         {workspace ? <CollectionWorkspaceNav {...workspace} /> : null}
