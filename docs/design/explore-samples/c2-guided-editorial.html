@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 C2 · 导读优先（编研排版）— 探索页样张</title>
+<style>
+:root{
+  /* 沿用方向 A 的纸墨系统 */
+  --paper:#f6f3ec;
+  --sheet:#fffdf8;
+  --sheet-sunk:#f1ede3;
+  --ink:#22261f;
+  --ink-2:#4a4f45;
+  --ink-3:#787c70;
+  --rule:#e0dacb;
+  --rule-strong:#cfc7b3;
+
+  --b1:#a9631d;  --b1-tint:#f6ece0;
+  --b2:#2f6b4a;  --b2-tint:#e8f0ea;
+  --synth:#6a6f63; --synth-tint:#eceade;
+
+  --focus:#1a56db;
+
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Source Han Serif","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px; --s9:104px;
+
+  --measure:46rem;   /* 读栏 */
+  --page:76rem;      /* 图版可破栏到这个宽度 */
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+button{font:inherit;color:inherit}
+
+/* ── 报头（同方向 A） ── */
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet);position:sticky;top:0;z-index:40}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);display:flex;align-items:baseline;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
+.masthead-sep{width:1px;height:14px;background:var(--rule-strong);align-self:center}
+.masthead-crumb{font-size:13px;color:var(--ink-3)}
+.masthead-crumb a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.masthead-crumb a:hover{border-bottom-color:var(--ink-2)}
+.masthead-spacer{flex:1}
+.lang{font-size:12px;color:var(--ink-3);letter-spacing:.06em;background:none;border:0;
+  font-family:var(--sans);cursor:pointer;padding:var(--s1) var(--s2)}
+
+.folio{border-bottom:1px solid var(--rule);background:var(--paper)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6)}
+.folio a{font-size:13.5px;letter-spacing:.04em;color:var(--ink-3);text-decoration:none;
+  padding:var(--s3) 0;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.folio a:hover{color:var(--ink)}
+.folio a[aria-current]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+
+/* ── 版心：单读栏，图版可破栏 ── */
+.sheet{max-width:var(--page);margin:0 auto;padding:0 var(--s6) var(--s9)}
+.col{max-width:var(--measure);margin:0 auto}
+
+.eyebrow{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+  font-family:var(--mono);margin:0 0 var(--s4)}
+.eyebrow b{color:var(--b1);font-weight:600}
+
+/* 卷首 */
+.frontmatter{padding:var(--s8) 0 var(--s6)}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4.2vw,44px);line-height:1.26;
+  letter-spacing:.005em;margin:0 0 var(--s4)}
+.standfirst{font-family:var(--serif);font-size:19px;line-height:1.8;color:var(--ink-2);margin:0}
+.byline{margin-top:var(--s5);font-size:12.5px;color:var(--ink-3);font-family:var(--mono);
+  display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);letter-spacing:.02em}
+.byline span{display:inline-flex;align-items:center;gap:6px}
+.spine{width:3px;height:11px;border-radius:1px;display:inline-block}
+
+/* 视图切换：沿用 A 的目录条目，不用胶囊卡 */
+.views{padding:var(--s6) 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin-top:var(--s5)}
+.views-label{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+  font-family:var(--mono);margin:0 0 var(--s4)}
+.view-list{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule);
+  grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--rule)}
+@media (max-width:34rem){.view-list{grid-template-columns:1fr}}
+.view-item{background:var(--sheet)}
+.view-item button{width:100%;text-align:left;background:none;border:0;cursor:pointer;font-family:var(--sans);
+  padding:var(--s4) var(--s4) var(--s4) var(--s5);display:grid;gap:var(--s1);border-left:3px solid transparent}
+.view-item button:hover{background:var(--sheet-sunk)}
+.view-item button[aria-pressed="true"]{background:var(--sheet-sunk);border-left-color:var(--ink)}
+.view-num{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-3)}
+.view-title{font-family:var(--serif);font-size:16.5px;color:var(--ink);line-height:1.4}
+.view-item button[aria-pressed="true"] .view-title{font-weight:600}
+.view-note{font-size:12.5px;color:var(--ink-3);line-height:1.6}
+
+/* ── 一句话结论：A 的 lede 处理，不是渐变卡 ── */
+.verdict{padding:var(--s8) 0 var(--s7)}
+.verdict-label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s4);padding-left:calc(var(--s5) + 2px)}
+.verdict-text{font-family:var(--serif);font-size:22px;line-height:1.85;margin:0;
+  padding-left:var(--s5);border-left:2px solid var(--ink)}
+
+/* ── 四步走：C 的手风琴，A 的材质（细线纸页，无圆角无投影） ── */
+.ladder-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);
+  padding-bottom:var(--s3);border-bottom:1px solid var(--rule-strong);margin-bottom:var(--s5);flex-wrap:wrap}
+.ladder-head h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0;letter-spacing:.01em}
+.ladder-head .prog{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);letter-spacing:.04em}
+
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:var(--s3)}
+.step{background:var(--sheet);border:1px solid var(--rule);position:relative}
+.step::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:transparent}
+.step.open{border-color:var(--rule-strong)}
+.step.open::before{background:var(--ink)}
+
+.step-head{display:flex;gap:var(--s4);align-items:flex-start;width:100%;background:none;border:0;
+  text-align:left;cursor:pointer;padding:var(--s5) var(--s5) var(--s5) var(--s6)}
+.step-head:hover{background:var(--sheet-sunk)}
+.numeral{font-family:var(--serif);font-size:15px;font-weight:600;color:var(--ink-3);
+  width:28px;height:28px;border:1px solid var(--rule-strong);display:grid;place-items:center;
+  flex:none;margin-top:2px;line-height:1}
+.step.open .numeral{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.step-h{flex:1;min-width:0}
+.step-h h3{font-family:var(--serif);font-size:21px;font-weight:600;line-height:1.45;margin:0 0 var(--s2)}
+.step-h p{margin:0;font-family:var(--serif);font-size:15.5px;color:var(--ink-3);line-height:1.75}
+.chev{color:var(--ink-3);font-size:11px;flex:none;margin-top:10px;font-family:var(--mono)}
+
+.step-body{padding:0 var(--s5) var(--s6) calc(var(--s6) + 28px + var(--s4))}
+@media (max-width:40rem){.step-body{padding-left:var(--s5)}}
+.field{display:grid;grid-template-columns:4.5rem 1fr;gap:var(--s4);align-items:start;padding-top:var(--s5);
+  border-top:1px solid var(--rule);margin-top:var(--s5)}
+.field:first-child{border-top:0;margin-top:0;padding-top:var(--s2)}
+@media (max-width:40rem){.field{grid-template-columns:1fr;gap:var(--s2)}}
+.field dt{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);padding-top:5px}
+.field dd{margin:0;font-family:var(--serif);font-size:17px;line-height:1.9;color:var(--ink-2)}
+.how{margin:0;padding:0;list-style:none;display:grid;gap:var(--s3)}
+.how li{display:flex;gap:var(--s3);font-family:var(--serif);font-size:16.5px;line-height:1.8;color:var(--ink-2)}
+.how li .n{font-family:var(--mono);font-size:11px;color:var(--ink-3);flex:none;padding-top:6px;
+  font-style:normal;letter-spacing:.04em}
+
+/* 依据：不是胶囊 chip，是带书脊的细线标签 */
+.evidence{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3)}
+.ev{display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink-2);
+  border:1px solid var(--rule);border-left-width:3px;background:var(--sheet);padding:6px 11px;font-size:13px}
+.ev:hover{border-color:var(--rule-strong);color:var(--ink)}
+.ev.a{border-left-color:var(--b1)}
+.ev.h{border-left-color:var(--b2)}
+.ev b{font-family:var(--serif);font-weight:600;font-size:14px;color:var(--ink)}
+.ev i{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);letter-spacing:.03em}
+
+/* ── 图版：C 的折叠，A 的图注与图例 ── */
+.plate{margin-top:var(--s8);border-top:1px solid var(--rule-strong)}
+.plate > summary{list-style:none;cursor:pointer;padding:var(--s5) 0;display:flex;align-items:flex-end;
+  justify-content:space-between;gap:var(--s5);flex-wrap:wrap}
+.plate-head{display:grid;gap:var(--s2);min-width:0}
+.plate > summary::-webkit-details-marker{display:none}
+.plate > summary:hover .plate-t{color:var(--ink)}
+.plate-t{font-family:var(--serif);font-size:20px;font-weight:600;color:var(--ink);margin:0}
+.plate-t span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-3);
+  text-transform:uppercase;font-weight:400;margin-bottom:6px}
+.plate-note{font-size:13.5px;color:var(--ink-3);line-height:1.7;margin:0}
+.plate-toggle{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);letter-spacing:.06em;
+  border-bottom:1px solid var(--rule-strong);padding-bottom:2px;white-space:nowrap}
+.plate[open] .plate-toggle .t1{display:none}
+.plate:not([open]) .plate-toggle .t2{display:none}
+
+.filters{display:flex;flex-wrap:wrap;gap:var(--s5);align-items:center;padding-bottom:var(--s4)}
+.filter{background:none;border:0;cursor:pointer;font-family:var(--sans);font-size:13px;color:var(--ink-2);
+  padding:var(--s2) 0;display:inline-flex;gap:var(--s2);align-items:baseline;border-bottom:1px solid var(--rule-strong)}
+.filter:hover{border-bottom-color:var(--ink)}
+.filter b{font-weight:600;color:var(--ink)}
+.filter i{font-style:normal;color:var(--ink-3);font-size:10px}
+.fcount{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.06em;margin-left:auto}
+
+.figure{background:var(--sheet);border:1px solid var(--rule);padding:var(--s7) var(--s6);overflow:auto}
+.figcaption{margin-top:var(--s4);font-size:12.5px;line-height:1.75;color:var(--ink-3);
+  display:flex;gap:var(--s4);align-items:baseline}
+.figcaption b{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-2);
+  text-transform:uppercase;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s5);margin-top:var(--s4);padding-top:var(--s4);
+  border-top:1px solid var(--rule);font-size:12px;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.swatch{width:14px;height:3px;border-radius:1px;display:inline-block}
+.solidline{width:16px;border-top:1px solid var(--rule-strong);display:inline-block}
+.dashline{width:16px;border-top:1px dashed var(--ink-3);display:inline-block}
+
+/* 画布（与其他样张同一份数据与走线） */
+.canvas{position:relative;width:600px;height:740px;margin:0 auto}
+.canvas svg{position:absolute;inset:0;width:600px;height:740px;overflow:visible}
+.node{position:absolute;width:260px;height:96px;background:var(--sheet);border:1px solid var(--rule-strong);
+  border-left:3px solid var(--rule-strong);padding:12px 14px;text-align:left;font-family:var(--sans);
+  cursor:pointer;overflow:hidden}
+.node:hover{border-color:var(--ink-3);box-shadow:0 1px 0 var(--rule-strong)}
+.node.b1{border-left-color:var(--b1)}
+.node.b2{border-left-color:var(--b2)}
+.node.syn{border-left-color:var(--synth);background:var(--synth-tint);border-style:dashed}
+.node-meta{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:5px;display:flex;gap:8px}
+.node-title{font-family:var(--serif);font-size:15px;font-weight:600;line-height:1.35;margin:0 0 4px;color:var(--ink)}
+.node-sum{font-size:11.5px;line-height:1.55;color:var(--ink-3);margin:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.edge{fill:none;stroke:var(--rule-strong);stroke-width:1}
+.edge.cross{stroke:var(--ink-3);stroke-dasharray:5 4}
+.elabel{font-family:var(--mono);font-size:9px;letter-spacing:.06em;fill:var(--ink-3);text-transform:uppercase}
+.elabel-bg{fill:var(--sheet)}
+
+/* ── 适用条件 / 局限：两栏细线注记 ── */
+.notes{margin-top:var(--s8);display:grid;grid-template-columns:1fr 1fr;gap:var(--s7)}
+@media (max-width:44rem){.notes{grid-template-columns:1fr;gap:var(--s5)}}
+.note{border-top:1px solid var(--rule-strong);padding-top:var(--s3)}
+.note-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s3)}
+.note p{font-family:var(--serif);font-size:16px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s3)}
+.note a{font-family:var(--mono);font-size:11px;color:var(--ink-3);text-decoration:none;
+  border-bottom:1px solid var(--rule-strong);letter-spacing:.03em}
+.note a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="wordmark" href="#">Books&nbsp;to&nbsp;Knowledge&nbsp;Graph</a>
+    <span class="masthead-sep"></span>
+    <span class="masthead-crumb"><a href="#">书单</a> · 谈判策略</span>
+    <span class="masthead-spacer"></span>
+    <button class="lang">简体中文 ／ EN</button>
+  </div>
+</header>
+
+<nav class="folio" aria-label="工作区">
+  <div class="folio-inner">
+    <a href="#">概览</a>
+    <a href="#">书间关联</a>
+    <a href="#" aria-current="page">探索</a>
+    <a href="#">Collection Skill</a>
+    <a href="#">来源</a>
+  </div>
+</nav>
+
+<main class="sheet">
+
+  <div class="col">
+    <div class="frontmatter">
+      <p class="eyebrow">问题探索 · 第 <b>02</b> 号视图 · 4 步推理</p>
+      <h1>如何让停滞的谈判重新推进？</h1>
+      <p class="standfirst">两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。跟着下面四步走完，你会知道该在什么时候做什么。</p>
+      <p class="byline">
+        <span><i class="spine" style="background:var(--b1)"></i>优势谈判</span>
+        <span><i class="spine" style="background:var(--b2)"></i>哈佛商学院谈判课</span>
+        <span>8 个知识点 · 3 条跨书关系</span>
+      </p>
+    </div>
+
+    <section class="views" aria-label="切换视图">
+      <p class="views-label">换一个角度看这个书单</p>
+      <ul class="view-list">
+        <li class="view-item"><button type="button" aria-pressed="false">
+          <span class="view-num">全景</span><span class="view-title">完整全景</span>
+          <span class="view-note">87 个节点的书内骨架与跨书关系</span></button></li>
+        <li class="view-item"><button type="button" aria-pressed="true">
+          <span class="view-num">问题 01</span><span class="view-title">如何让停滞的谈判重新推进？</span>
+          <span class="view-note">状态诊断 · 节奏调整 · 流程重构</span></button></li>
+        <li class="view-item"><button type="button" aria-pressed="false">
+          <span class="view-num">问题 02</span><span class="view-title">谈判力量来自哪里？</span>
+          <span class="view-note">位置、信息与情境，架构与同理心</span></button></li>
+        <li class="view-item"><button type="button" aria-pressed="false">
+          <span class="view-num">路径 01</span><span class="view-title">从困境诊断到双方体面收场</span>
+          <span class="view-note">三个连续环节的方法链</span></button></li>
+      </ul>
+    </section>
+
+    <section class="verdict">
+      <p class="verdict-label">一句话结论</p>
+      <p class="verdict-text">重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。</p>
+    </section>
+
+    <section aria-label="推理导读">
+      <div class="ladder-head">
+        <h2>四步走</h2>
+        <span class="prog">第 2 步 / 共 4 步</span>
+      </div>
+
+      <ol class="steps">
+        <li class="step">
+          <button class="step-head" type="button">
+            <span class="numeral">1</span>
+            <span class="step-h">
+              <h3>先判断停滞层级</h3>
+              <p>僵局是议题分歧，困境是反复重申却失去动力，死胡同则接近放弃谈判。</p>
+            </span>
+            <span class="chev">▾</span>
+          </button>
+        </li>
+
+        <li class="step open">
+          <button class="step-head" type="button">
+            <span class="numeral">2</span>
+            <span class="step-h">
+              <h3>先重建动力，再重设流程</h3>
+              <p>困境需要改变持续制造停滞的要素，流程通常是比实质让步更先可调的变量。</p>
+            </span>
+            <span class="chev">▴</span>
+          </button>
+          <div class="step-body">
+            <dl class="field">
+              <dt>为什么</dt>
+              <dd>调整讨论起点、提案起草和参与方式能恢复推进，同时保留实质利益。</dd>
+            </dl>
+            <dl class="field">
+              <dt>怎么做</dt>
+              <dd>
+                <ul class="how">
+                  <li><i class="n">01</i>找出当前流程中反复制造同一立场的环节</li>
+                  <li><i class="n">02</i>优先重设讨论起点、参与者或提案形成方式</li>
+                </ul>
+              </dd>
+            </dl>
+            <dl class="field">
+              <dt>依据</dt>
+              <dd>
+                <div class="evidence">
+                  <a class="ev a" href="#"><b>困境与动力重建</b><i>优势谈判 · 第 13 章 ↗</i></a>
+                  <a class="ev h" href="#"><b>掌控谈判流程本身</b><i>哈佛商学院谈判课 · 第 3 章 ↗</i></a>
+                </div>
+              </dd>
+            </dl>
+          </div>
+        </li>
+
+        <li class="step">
+          <button class="step-head" type="button">
+            <span class="numeral">3</span>
+            <span class="step-h">
+              <h3>扩大选项并降低改变态度的成本</h3>
+              <p>暂存争议可积累小进展，理解动机可产生新选项，照顾幕后听众可降低改变立场的成本。</p>
+            </span>
+            <span class="chev">▾</span>
+          </button>
+        </li>
+
+        <li class="step">
+          <button class="step-head" type="button">
+            <span class="numeral">4</span>
+            <span class="step-h">
+              <h3>只在必要时升级介入</h3>
+              <p>第三方适用于真正的死胡同，但同理心理解可能在升级前揭示新的交换方案。</p>
+            </span>
+            <span class="chev">▾</span>
+          </button>
+        </li>
+      </ol>
+    </section>
+  </div>
+
+  <details class="plate" open>
+    <summary>
+      <span class="plate-head">
+        <h2 class="plate-t"><span>图版</span>这 8 个知识点如何相互支撑</h2>
+        <span class="plate-note">上面每一步的依据，都来自这张图里的节点与连线。</span>
+      </span>
+      <span class="plate-toggle"><span class="t1">展开图版 ▾</span><span class="t2">收起图版 ▴</span></span>
+    </summary>
+
+    <div class="filters">
+      <button class="filter" type="button">聚焦书籍 <b>全部 2 本</b> <i>▾</i></button>
+      <button class="filter" type="button">立场来源 <b>全部</b> <i>▾</i></button>
+      <button class="filter" type="button">关系类型 <b>全部</b> <i>▾</i></button>
+      <span class="fcount">8 / 8 节点</span>
+    </div>
+
+    <div class="figure">
+      <div class="canvas">
+        <svg viewBox="0 0 600 740" aria-hidden="true">
+          <path class="edge" d="M458,120 V140"/>
+          <path class="edge" d="M458,236 V256"/>
+          <path class="edge" d="M154,608 V628"/>
+          <path class="edge" d="M434,608 V618 H297 V628"/>
+          <path class="edge cross" d="M328,188 H296 V560 H284"/>
+          <path class="edge cross" d="M350,120 V130 H10 V676 H67"/>
+          <path class="edge cross" d="M328,304 H308 V444 H284"/>
+          <rect class="elabel-bg" x="267" y="373" width="58" height="15"/>
+          <text class="elabel" x="273" y="384">互补搭配</text>
+          <rect class="elabel-bg" x="279" y="323" width="58" height="15"/>
+          <text class="elabel" x="285" y="334">观点分歧</text>
+          <rect class="elabel-bg" x="151" y="123" width="58" height="15"/>
+          <text class="elabel" x="157" y="134">互补搭配</text>
+        </svg>
+
+        <button class="node syn" style="left:24px;top:24px">
+          <span class="node-meta"><span>AI 综合</span><span>6 个依据</span></span>
+          <p class="node-title">从判断停滞程度到组合破局</p>
+          <p class="node-sum">让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同。</p>
+        </button>
+        <button class="node b1" style="left:328px;top:24px">
+          <span class="node-meta"><span>适用条件</span><span>作者观点</span></span>
+          <p class="node-title">僵局与搁置术</p>
+          <p class="node-sum">双方在某个议题上立场分歧巨大、进展受阻，但常被误判为死胡同。</p>
+        </button>
+        <button class="node b1" style="left:328px;top:140px">
+          <span class="node-meta"><span>适用条件</span><span>作者观点</span></span>
+          <p class="node-title">困境与动力重建</p>
+          <p class="node-sum">介于僵局与死胡同之间，双方反复重申立场却毫无进展。</p>
+        </button>
+        <button class="node b1" style="left:328px;top:256px">
+          <span class="node-meta"><span>适用条件</span><span>作者观点</span></span>
+          <p class="node-title">死胡同与第三方介入</p>
+          <p class="node-sum">长期没有进展、双方萌生放弃念头时，唯一出路是引入中立第三方。</p>
+        </button>
+        <button class="node b2" style="left:24px;top:396px">
+          <span class="node-meta"><span>原理</span><span>作者观点</span></span>
+          <p class="node-title">同理心：理解而非认同</p>
+          <p class="node-sum">不是同情或认同对方，而是理解对方为什么会那样做。</p>
+        </button>
+        <button class="node b2" style="left:24px;top:512px">
+          <span class="node-meta"><span>方法</span><span>作者观点</span></span>
+          <p class="node-title">掌控谈判流程本身</p>
+          <p class="node-sum">谁起草最初的提案、以什么问题作为起点，往往比谁更懂实质更决定结果。</p>
+        </button>
+        <button class="node b2" style="left:304px;top:512px">
+          <span class="node-meta"><span>原理</span><span>作者观点</span></span>
+          <p class="node-title">重构架构而非让步实质</p>
+          <p class="node-sum">改变提议的表述方式，往往比在实质条款上让步代价更小。</p>
+        </button>
+        <button class="node b2" style="left:67px;top:628px">
+          <span class="node-meta"><span>适用条件</span><span>作者观点</span></span>
+          <p class="node-title">幕后听众问题</p>
+          <p class="node-sum">协议的"观感"往往和实质内容同样重要。</p>
+        </button>
+      </div>
+    </div>
+
+    <p class="figcaption">
+      <b>图 1</b>
+      左列为《哈佛商学院谈判课》，右列为《优势谈判》，左上为跨两本书的 AI 综合结论。实线为同一本书内的原文顺序，虚线为系统依据原文整理的跨书关系。节点概要由 AI 生成，不是原文引用。
+    </p>
+
+    <p class="legend">
+      <span><i class="swatch" style="background:var(--b1)"></i>第 1 本 · 优势谈判</span>
+      <span><i class="swatch" style="background:var(--b2)"></i>第 2 本 · 哈佛商学院谈判课</span>
+      <span><i class="swatch" style="background:var(--synth)"></i>AI 综合</span>
+      <span><i class="solidline"></i>书内关系</span>
+      <span><i class="dashline"></i>跨书关系</span>
+    </p>
+  </details>
+
+  <div class="col">
+    <section class="notes">
+      <div class="note">
+        <p class="note-label">什么时候适用</p>
+        <p>双方仍有继续谈判的意愿，并能辨认当前停滞的层级。</p>
+        <a href="#">依据：困境与动力重建 · 优势谈判 第 13 章 ↗</a>
+      </div>
+      <div class="note">
+        <p class="note-label">什么时候不适用</p>
+        <p>若双方已接近放弃且自行调整失败，需要评估第三方介入。</p>
+        <a href="#">依据：死胡同与第三方介入 · 优势谈判 第 14 章 ↗</a>
+      </div>
+    </section>
+  </div>
+
+</main>
+</body>
+</html>

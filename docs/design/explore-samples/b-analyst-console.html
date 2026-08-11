@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 B · 分析控制台 — 探索页样张</title>
+<style>
+:root{
+  /* 深色分析面：三层表面，靠明度而不是描边分层 */
+  --bg:#0f1311;
+  --surface-1:#161b18;
+  --surface-2:#1c2320;
+  --surface-3:#232b27;
+  --line:#2b3430;
+  --line-strong:#3a453f;
+
+  --text:#e6ece8;
+  --text-2:#a3aea8;
+  --text-3:#6f7a75;
+
+  --accent:#5fd07f;
+  --accent-dim:#2e6b41;
+
+  /* 书籍色：深底上提高彩度与明度 */
+  --b1:#e8a04d; --b1-bg:rgba(232,160,77,.10); --b1-line:rgba(232,160,77,.35);
+  --b2:#5fd07f; --b2-bg:rgba(95,208,127,.10); --b2-line:rgba(95,208,127,.35);
+  --syn:#9aa7f0; --syn-bg:rgba(154,167,240,.10); --syn-line:rgba(154,167,240,.35);
+
+  --focus:#7aa2ff;
+
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+
+  --r-sm:5px; --r-md:8px; --r-lg:12px;
+  --rail:56px; --topbar:44px; --inspector:340px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+  font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden;
+}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+button{font:inherit;color:inherit}
+
+.app{display:grid;grid-template-columns:var(--rail) 1fr;height:100vh}
+
+/* ───────────────── 左侧视图导轨 ───────────────── */
+.rail{
+  background:var(--surface-1);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px;
+}
+.rail-logo{
+  width:34px;height:34px;border-radius:var(--r-md);background:var(--accent-dim);
+  display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:700;
+  color:var(--text);margin-bottom:10px;letter-spacing:-.04em;
+}
+.rail-btn{
+  width:38px;height:38px;border-radius:var(--r-md);border:1px solid transparent;background:none;
+  display:grid;place-items:center;gap:1px;cursor:pointer;color:var(--text-3);position:relative;
+}
+.rail-btn:hover{background:var(--surface-2);color:var(--text-2)}
+.rail-btn[aria-current]{background:var(--surface-3);color:var(--text);border-color:var(--line-strong)}
+.rail-btn[aria-current]::before{
+  content:"";position:absolute;left:-10px;top:9px;width:2px;height:20px;border-radius:1px;background:var(--accent)
+}
+.rail-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+.rail-btn i{font-style:normal;font-size:8.5px;letter-spacing:.02em}
+.rail-spacer{flex:1}
+
+/* ───────────────── 主区 ───────────────── */
+.main{display:grid;grid-template-rows:var(--topbar) 1fr;min-width:0}
+
+.topbar{
+  background:var(--surface-1);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:10px;padding:0 12px;min-width:0;
+}
+.crumb{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-3);min-width:0}
+.crumb a{color:var(--text-2);text-decoration:none}
+.crumb a:hover{color:var(--text)}
+.crumb b{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb-sep{color:var(--line-strong)}
+
+.viewsel{
+  display:flex;align-items:center;gap:7px;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:4px 8px 4px 9px;cursor:pointer;max-width:340px;min-width:0;
+}
+.viewsel:hover{border-color:var(--line-strong);background:var(--surface-3)}
+.viewsel .kind{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--syn);
+  text-transform:uppercase;flex:none}
+.viewsel .name{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewsel .kbd{font-family:var(--mono);font-size:10px;color:var(--text-3);
+  border:1px solid var(--line-strong);border-radius:3px;padding:0 4px;flex:none}
+
+.topbar-spacer{flex:1}
+.tbtn{
+  height:26px;padding:0 9px;border-radius:var(--r-sm);border:1px solid var(--line);
+  background:var(--surface-2);cursor:pointer;font-size:12px;color:var(--text-2);
+  display:inline-flex;align-items:center;gap:6px;
+}
+.tbtn:hover{border-color:var(--line-strong);color:var(--text)}
+.tbtn.on{background:var(--surface-3);color:var(--text);border-color:var(--line-strong)}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+/* 工作台：画布 + 右侧检视器 */
+.stage{display:grid;grid-template-columns:1fr var(--inspector);min-height:0}
+.viewport{position:relative;overflow:hidden;background:
+  radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0/22px 22px, var(--bg);}
+
+/* 浮动过滤条 */
+.floatbar{
+  position:absolute;left:14px;top:14px;z-index:20;display:flex;gap:6px;align-items:center;
+  background:rgba(22,27,24,.86);backdrop-filter:blur(12px);
+  border:1px solid var(--line);border-radius:var(--r-md);padding:5px;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);
+}
+.seg{display:flex;background:var(--surface-1);border-radius:var(--r-sm);padding:2px;gap:2px}
+.seg button{
+  border:0;background:none;border-radius:4px;padding:3px 9px;font-size:11.5px;color:var(--text-3);
+  cursor:pointer;display:inline-flex;align-items:center;gap:5px;
+}
+.seg button:hover{color:var(--text-2)}
+.seg button[aria-pressed="true"]{background:var(--surface-3);color:var(--text)}
+.chipdot{width:6px;height:6px;border-radius:2px;display:inline-block}
+.fdiv{width:1px;height:18px;background:var(--line)}
+.fbtn{
+  border:0;background:none;border-radius:var(--r-sm);padding:4px 8px;font-size:11.5px;
+  color:var(--text-2);cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+}
+.fbtn:hover{background:var(--surface-3);color:var(--text)}
+.fbtn b{color:var(--text);font-weight:500}
+.count{font-family:var(--mono);font-size:10.5px;color:var(--text-3);padding:0 6px;letter-spacing:.04em}
+
+/* 缩放簇 */
+.zoom{
+  position:absolute;left:14px;bottom:14px;z-index:20;display:flex;flex-direction:column;
+  background:rgba(22,27,24,.86);backdrop-filter:blur(12px);border:1px solid var(--line);
+  border-radius:var(--r-md);overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.4);
+}
+.zoom button{
+  width:30px;height:28px;border:0;background:none;color:var(--text-2);cursor:pointer;
+  display:grid;place-items:center;font-size:13px;
+}
+.zoom button:hover{background:var(--surface-3);color:var(--text)}
+.zoom button + button{border-top:1px solid var(--line)}
+.zoom .lvl{font-family:var(--mono);font-size:9.5px;color:var(--text-3);height:22px;
+  display:grid;place-items:center;border-top:1px solid var(--line)}
+
+/* 图例：折叠为一个按钮，展开才占空间 */
+.legend{
+  position:absolute;right:14px;bottom:14px;z-index:20;
+  background:rgba(22,27,24,.86);backdrop-filter:blur(12px);border:1px solid var(--line);
+  border-radius:var(--r-md);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:11.5px;overflow:hidden;
+}
+.legend summary{
+  list-style:none;cursor:pointer;padding:6px 10px;color:var(--text-2);display:flex;gap:7px;align-items:center;
+}
+.legend summary::-webkit-details-marker{display:none}
+.legend summary:hover{color:var(--text)}
+.legend-body{padding:2px 12px 11px;display:grid;gap:7px;border-top:1px solid var(--line);
+  margin-top:2px;padding-top:9px;min-width:190px}
+.legend-row{display:flex;align-items:center;gap:8px;color:var(--text-2)}
+.lswatch{width:12px;height:12px;border-radius:3px;border:1px solid;flex:none}
+.lline{width:18px;flex:none;border-top:1.5px solid var(--text-3)}
+.lline.dash{border-top-style:dashed}
+.legend-note{color:var(--text-3);font-size:10.5px;line-height:1.55;margin-top:2px}
+
+/* 画布 */
+.canvas-scroll{position:absolute;inset:0;overflow:auto;padding:64px 24px 24px}
+.canvas{position:relative;width:600px;height:740px;margin:0 auto}
+.canvas svg{position:absolute;inset:0;width:600px;height:740px;overflow:visible}
+.n{
+  position:absolute;width:260px;height:96px;border-radius:var(--r-md);
+  background:var(--surface-2);border:1px solid var(--line-strong);
+  padding:9px 11px;text-align:left;cursor:pointer;overflow:hidden;transition:.12s;
+}
+.n:hover{background:var(--surface-3);transform:translateY(-1px);
+  box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.n::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;border-radius:2px 0 0 2px}
+.n.b1{border-color:var(--b1-line);background:linear-gradient(var(--b1-bg),var(--b1-bg)),var(--surface-2)}
+.n.b1::before{background:var(--b1)}
+.n.b2{border-color:var(--b2-line);background:linear-gradient(var(--b2-bg),var(--b2-bg)),var(--surface-2)}
+.n.b2::before{background:var(--b2)}
+.n.syn{border-color:var(--syn-line);border-style:dashed;
+  background:linear-gradient(var(--syn-bg),var(--syn-bg)),var(--surface-2)}
+.n.syn::before{background:var(--syn)}
+.n.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 8px 24px rgba(0,0,0,.5)}
+.n-meta{font-family:var(--mono);font-size:9px;letter-spacing:.07em;text-transform:uppercase;
+  display:flex;gap:7px;margin-bottom:4px;color:var(--text-3)}
+.n-meta .bk{color:var(--b1)} .n.b2 .n-meta .bk{color:var(--b2)} .n.syn .n-meta .bk{color:var(--syn)}
+.n-title{font-size:13px;font-weight:600;margin:0 0 3px;line-height:1.35;color:var(--text)}
+.n-sum{font-size:11px;line-height:1.5;color:var(--text-3);margin:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+.edge{fill:none;stroke:var(--line-strong);stroke-width:1.2}
+.edge.cross{stroke:var(--text-3);stroke-dasharray:5 4}
+.edge.hot{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 4}
+.elabel{font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;fill:var(--text-3);text-transform:uppercase}
+.elabel-bg{fill:var(--bg);stroke:var(--line);stroke-width:1;rx:3}
+
+/* ───────────────── 右侧检视器 ───────────────── */
+.inspector{
+  background:var(--surface-1);border-left:1px solid var(--line);
+  display:grid;grid-template-rows:auto 1fr;min-height:0;
+}
+.insp-tabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px;gap:2px}
+.insp-tabs button{
+  border:0;background:none;padding:10px 9px 8px;font-size:12px;color:var(--text-3);cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+}
+.insp-tabs button:hover{color:var(--text-2)}
+.insp-tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.insp-body{overflow:auto;padding:14px}
+
+.insp-eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--text-3);margin:0 0 7px}
+.insp-h{font-size:16px;font-weight:600;line-height:1.4;margin:0 0 8px}
+.insp-lede{font-size:12.5px;line-height:1.75;color:var(--text-2);margin:0 0 14px;
+  padding:10px 11px;background:var(--surface-2);border-radius:var(--r-md);
+  border-left:2px solid var(--accent)}
+
+/* 步骤器：点一步，画布高亮对应子集 */
+.stepper{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.stp{border-radius:var(--r-md);border:1px solid transparent}
+.stp:hover{background:var(--surface-2)}
+.stp.open{background:var(--surface-2);border-color:var(--line)}
+.stp-head{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;cursor:pointer;width:100%;
+  background:none;border:0;text-align:left}
+.stp-n{font-family:var(--mono);font-size:10px;color:var(--text-3);border:1px solid var(--line-strong);
+  border-radius:4px;width:18px;height:18px;display:grid;place-items:center;flex:none;margin-top:1px}
+.stp.open .stp-n{background:var(--accent);color:#0f1311;border-color:var(--accent);font-weight:700}
+.stp-t{font-size:12.5px;font-weight:600;line-height:1.45}
+.stp-sub{font-size:11px;color:var(--text-3);margin-top:2px;line-height:1.5}
+.stp-body{padding:0 10px 11px 37px;display:grid;gap:9px}
+.stp-body p{margin:0;font-size:11.5px;line-height:1.75;color:var(--text-2)}
+.kv{font-family:var(--mono);font-size:9px;letter-spacing:.11em;text-transform:uppercase;color:var(--text-3);
+  display:block;margin-bottom:3px}
+.how{margin:0;padding:0;list-style:none;display:grid;gap:5px}
+.how li{font-size:11.5px;line-height:1.6;color:var(--text-2);display:flex;gap:7px}
+.how li::before{content:"›";color:var(--accent);flex:none}
+.srcs{display:flex;flex-wrap:wrap;gap:5px}
+.src{
+  font-size:10.5px;color:var(--text-2);background:var(--surface-3);border:1px solid var(--line);
+  border-radius:4px;padding:2px 7px;text-decoration:none;display:inline-flex;gap:5px;align-items:center;
+}
+.src:hover{border-color:var(--line-strong);color:var(--text)}
+.src i{font-style:normal;width:5px;height:5px;border-radius:1px;background:var(--b1)}
+.src.h i{background:var(--b2)}
+
+.insp-foot{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;display:grid;gap:11px}
+.fnote{display:grid;gap:4px}
+.fnote span{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
+.fnote p{margin:0;font-size:11.5px;line-height:1.7;color:var(--text-2)}
+
+.statusbar{
+  position:absolute;right:14px;top:14px;z-index:20;display:flex;gap:6px;align-items:center;
+  font-family:var(--mono);font-size:10px;color:var(--text-3);
+  background:rgba(22,27,24,.86);backdrop-filter:blur(12px);border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:4px 8px;letter-spacing:.04em;
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <nav class="rail" aria-label="工作区">
+    <div class="rail-logo">BK</div>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><i>概览</i></button>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 7.5 15.5 16.5"/></svg><i>关联</i></button>
+    <button class="rail-btn" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><path d="M6.5 10v6a1 1 0 0 0 1 1h6"/></svg><i>探索</i></button>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><path d="M4 4h9l7 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M13 4v7h7"/></svg><i>Skill</i></button>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><i>来源</i></button>
+    <span class="rail-spacer"></span>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><i>最近</i></button>
+  </nav>
+
+  <div class="main">
+
+    <header class="topbar">
+      <nav class="crumb" aria-label="面包屑">
+        <a href="#">书单</a><span class="crumb-sep">/</span><b>谈判策略</b><span class="crumb-sep">/</span>
+      </nav>
+      <button class="viewsel">
+        <span class="kind">问题探索</span>
+        <span class="name">如何让停滞的谈判重新推进？</span>
+        <span class="kbd">⌘K</span>
+      </button>
+      <span class="topbar-spacer"></span>
+      <button class="tbtn on"><span class="dot"></span>导读</button>
+      <button class="tbtn">关系列表</button>
+      <button class="tbtn">导出</button>
+    </header>
+
+    <div class="stage">
+      <section class="viewport" aria-label="知识画布">
+
+        <div class="floatbar">
+          <div class="seg" role="group" aria-label="聚焦书籍">
+            <button aria-pressed="true"><i class="chipdot" style="background:var(--b1)"></i>优势谈判</button>
+            <button aria-pressed="true"><i class="chipdot" style="background:var(--b2)"></i>哈佛谈判课</button>
+          </div>
+          <span class="fdiv"></span>
+          <button class="fbtn">立场 <b>全部</b> ▾</button>
+          <button class="fbtn">关系 <b>全部</b> ▾</button>
+          <span class="fdiv"></span>
+          <span class="count">8 / 8</span>
+        </div>
+
+        <div class="statusbar"><span>布局 lay_23c9ab</span><span>·</span><span>7 条关系 · 3 跨书</span></div>
+
+        <div class="canvas-scroll">
+          <div class="canvas">
+            <svg viewBox="0 0 600 740" aria-hidden="true">
+              <path class="edge" d="M458,120 V140"/>
+              <path class="edge" d="M458,236 V256"/>
+              <path class="edge" d="M154,608 V628"/>
+              <path class="edge" d="M434,608 V618 H297 V628"/>
+              <path class="edge hot" d="M328,188 H296 V560 H284"/>
+              <path class="edge cross" d="M350,120 V130 H10 V676 H67"/>
+              <path class="edge cross" d="M328,304 H308 V444 H284"/>
+              <rect class="elabel-bg" x="267" y="373" width="58" height="15" rx="3"/>
+              <text class="elabel" x="273" y="384" style="fill:var(--accent)">互补搭配</text>
+              <rect class="elabel-bg" x="279" y="323" width="58" height="15" rx="3"/>
+              <text class="elabel" x="285" y="334">观点分歧</text>
+              <rect class="elabel-bg" x="151" y="123" width="58" height="15" rx="3"/>
+              <text class="elabel" x="157" y="134">互补搭配</text>
+            </svg>
+
+            <button class="n syn" style="left:24px;top:24px">
+              <span class="n-meta"><span class="bk">AI 综合</span><span>6 个依据</span></span>
+              <p class="n-title">从判断停滞程度到组合破局</p>
+              <p class="n-sum">让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同。</p>
+            </button>
+            <button class="n b1" style="left:328px;top:24px">
+              <span class="n-meta"><span class="bk">第 1 本</span><span>适用条件</span></span>
+              <p class="n-title">僵局与搁置术</p>
+              <p class="n-sum">双方在某个议题上立场分歧巨大、进展受阻，但常被误判为死胡同。</p>
+            </button>
+            <button class="n b1 sel" style="left:328px;top:140px">
+              <span class="n-meta"><span class="bk">第 1 本</span><span>适用条件</span></span>
+              <p class="n-title">困境与动力重建</p>
+              <p class="n-sum">介于僵局与死胡同之间，双方反复重申立场却毫无进展。</p>
+            </button>
+            <button class="n b1" style="left:328px;top:256px">
+              <span class="n-meta"><span class="bk">第 1 本</span><span>适用条件</span></span>
+              <p class="n-title">死胡同与第三方介入</p>
+              <p class="n-sum">长期没有进展、双方萌生放弃念头时，唯一出路是引入中立第三方。</p>
+            </button>
+            <button class="n b2" style="left:24px;top:396px">
+              <span class="n-meta"><span class="bk">第 2 本</span><span>原理</span></span>
+              <p class="n-title">同理心：理解而非认同</p>
+              <p class="n-sum">不是同情或认同对方，而是理解对方为什么会那样做。</p>
+            </button>
+            <button class="n b2" style="left:24px;top:512px">
+              <span class="n-meta"><span class="bk">第 2 本</span><span>方法</span></span>
+              <p class="n-title">掌控谈判流程本身</p>
+              <p class="n-sum">谁起草最初的提案、以什么问题作为起点，往往比谁更懂实质更决定结果。</p>
+            </button>
+            <button class="n b2" style="left:304px;top:512px">
+              <span class="n-meta"><span class="bk">第 2 本</span><span>原理</span></span>
+              <p class="n-title">重构架构而非让步实质</p>
+              <p class="n-sum">改变提议的表述方式，往往比在实质条款上让步代价更小。</p>
+            </button>
+            <button class="n b2" style="left:67px;top:628px">
+              <span class="n-meta"><span class="bk">第 2 本</span><span>适用条件</span></span>
+              <p class="n-title">幕后听众问题</p>
+              <p class="n-sum">协议的"观感"往往和实质内容同样重要。</p>
+            </button>
+          </div>
+        </div>
+
+        <div class="zoom">
+          <button aria-label="放大">＋</button>
+          <button aria-label="缩小">－</button>
+          <span class="lvl">100%</span>
+          <button aria-label="适应窗口" style="font-size:11px">⤢</button>
+        </div>
+
+        <details class="legend">
+          <summary>图例</summary>
+          <div class="legend-body">
+            <span class="legend-row"><i class="lswatch" style="border-color:var(--b1-line);background:var(--b1-bg)"></i>第 1 本 · 优势谈判</span>
+            <span class="legend-row"><i class="lswatch" style="border-color:var(--b2-line);background:var(--b2-bg)"></i>第 2 本 · 哈佛商学院谈判课</span>
+            <span class="legend-row"><i class="lswatch" style="border-color:var(--syn-line);background:var(--syn-bg);border-style:dashed"></i>AI 综合结论</span>
+            <span class="legend-row"><i class="lline"></i>书内关系</span>
+            <span class="legend-row"><i class="lline dash"></i>跨书关系</span>
+            <p class="legend-note">节点概要由 AI 生成，不是原文引用；所有连线均为系统依据原文整理。</p>
+          </div>
+        </details>
+      </section>
+
+      <aside class="inspector" aria-label="推理导读">
+        <div class="insp-tabs" role="tablist">
+          <button role="tab" aria-selected="true">推理导读</button>
+          <button role="tab" aria-selected="false">节点详情</button>
+          <button role="tab" aria-selected="false">来源</button>
+        </div>
+        <div class="insp-body">
+          <p class="insp-eyebrow">问题探索 · 4 步</p>
+          <h1 class="insp-h">如何让停滞的谈判重新推进？</h1>
+          <p class="insp-lede">重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。</p>
+
+          <ol class="stepper">
+            <li class="stp">
+              <button class="stp-head"><span class="stp-n">1</span>
+                <span><span class="stp-t">先判断停滞层级</span>
+                <span class="stp-sub">3 个节点 · 优势谈判</span></span></button>
+            </li>
+
+            <li class="stp open">
+              <button class="stp-head"><span class="stp-n">2</span>
+                <span><span class="stp-t">先重建动力，再重设流程</span>
+                <span class="stp-sub">2 个节点 · 1 条跨书关系</span></span></button>
+              <div class="stp-body">
+                <p>困境需要改变持续制造停滞的要素，流程通常是比实质让步更先可调的变量。</p>
+                <p><span class="kv">为什么</span>调整讨论起点、提案起草和参与方式能恢复推进，同时保留实质利益。</p>
+                <div><span class="kv">怎么做</span>
+                  <ul class="how">
+                    <li>找出当前流程中反复制造同一立场的环节</li>
+                    <li>优先重设讨论起点、参与者或提案形成方式</li>
+                  </ul>
+                </div>
+                <div><span class="kv">依据</span>
+                  <div class="srcs">
+                    <a class="src" href="#"><i></i>困境与动力重建 · 第 13 章</a>
+                    <a class="src h" href="#"><i></i>掌控谈判流程本身 · 第 3 章</a>
+                  </div>
+                </div>
+              </div>
+            </li>
+
+            <li class="stp">
+              <button class="stp-head"><span class="stp-n">3</span>
+                <span><span class="stp-t">扩大选项并降低改变态度的成本</span>
+                <span class="stp-sub">3 个节点 · 1 条跨书关系</span></span></button>
+            </li>
+            <li class="stp">
+              <button class="stp-head"><span class="stp-n">4</span>
+                <span><span class="stp-t">只在必要时升级介入</span>
+                <span class="stp-sub">2 个节点 · 1 条观点分歧</span></span></button>
+            </li>
+          </ol>
+
+          <div class="insp-foot">
+            <div class="fnote"><span>适用条件</span><p>双方仍有继续谈判的意愿，并能辨认当前停滞的层级。</p></div>
+            <div class="fnote"><span>局限</span><p>若双方已接近放弃且自行调整失败，需要评估第三方介入。</p></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+</body>
+</html>

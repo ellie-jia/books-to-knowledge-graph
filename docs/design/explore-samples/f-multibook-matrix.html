@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 F · 4 本书共同回答一个问题（矩阵 + 保留画布）— 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288; --bk4:#a8453f; --bk5:#1c6f6c; --bk6:#5f4a86;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:80rem; --measure:46rem;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);display:flex;align-items:baseline;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
+.masthead-crumb{font-size:13px;color:var(--ink-3)}
+.masthead-crumb a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.folio{border-bottom:1px solid var(--rule)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6)}
+.folio a{font-size:13.5px;color:var(--ink-3);text-decoration:none;padding:var(--s3) 0;
+  border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.folio a[aria-current]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+
+.sheet{max-width:var(--page);margin:0 auto;padding:0 var(--s6) var(--s8)}
+.col{max-width:var(--measure)}
+.eyebrow{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+  font-family:var(--mono);margin:0 0 var(--s3)}
+.frontmatter{padding:var(--s7) 0 var(--s5)}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,3.6vw,40px);line-height:1.28;margin:0 0 var(--s3)}
+.standfirst{font-family:var(--serif);font-size:18px;line-height:1.8;color:var(--ink-2);margin:0}
+.byline{margin-top:var(--s5);font-size:12.5px;color:var(--ink-3);font-family:var(--mono);
+  display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);letter-spacing:.02em;align-items:center}
+.bnum{font-family:var(--mono);font-size:10.5px;font-weight:600;width:20px;height:20px;flex:none;
+  display:grid;place-items:center;border:1px solid var(--rule-strong);color:var(--ink-2);
+  background:var(--sheet);border-bottom-width:3px}
+.n2{border-bottom-color:var(--bk2)} .n3{border-bottom-color:var(--bk3)}
+.n4{border-bottom-color:var(--bk4)} .n7{border-bottom-color:var(--bk1)}
+.byline span{display:inline-flex;align-items:center;gap:6px}
+
+.verdict{padding:var(--s7) 0 var(--s6);max-width:var(--measure)}
+.verdict-label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s4);padding-left:calc(var(--s5) + 2px)}
+.verdict-text{font-family:var(--serif);font-size:21px;line-height:1.85;margin:0;
+  padding-left:var(--s5);border-left:2px solid var(--ink)}
+
+/* 折叠的四步走：模板与 C2 一致，这里不是主角 */
+.steps-block{max-width:var(--measure);margin-bottom:var(--s8)}
+.block-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);margin-bottom:var(--s4);flex-wrap:wrap}
+.block-head h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0}
+.block-head .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.steps li{background:var(--sheet);display:flex;gap:var(--s4);align-items:baseline;padding:var(--s4) var(--s5)}
+.steps .num{font-family:var(--serif);font-size:14px;font-weight:600;color:var(--ink-3);
+  width:26px;height:26px;border:1px solid var(--rule-strong);display:grid;place-items:center;flex:none}
+.steps .t{font-family:var(--serif);font-size:17px;font-weight:600;flex:none}
+.steps .s{font-size:13.5px;color:var(--ink-3);line-height:1.7;min-width:0}
+
+/* ── 矩阵：这一版的主角 ── */
+.matrix-block{margin-bottom:var(--s8)}
+.mx{width:100%;border-collapse:collapse;table-layout:fixed}
+.mx col.dim{width:12.5rem}
+.mx col.sum{width:11.5rem}
+.mx thead th{text-align:left;vertical-align:bottom;padding:0 var(--s3) var(--s3);
+  border-bottom:2px solid var(--ink)}
+.mx thead th.dimh,.mx thead th.sumh{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-3);font-weight:400}
+.bookh{display:grid;gap:5px}
+.bookh .bt{font-family:var(--serif);font-size:15.5px;font-weight:600;line-height:1.3}
+.bookh .bc{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+
+.mx tbody td,.mx tbody th{border-bottom:1px solid var(--rule);padding:var(--s4) var(--s3);
+  vertical-align:top;text-align:left}
+.mx tbody th{font-family:var(--serif);font-size:16px;font-weight:600;line-height:1.45;padding-left:0}
+.mx tbody th .dn{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;
+  color:var(--ink-3);font-weight:400;margin-bottom:4px}
+.cell p{margin:0 0 6px;font-size:13.5px;line-height:1.75;color:var(--ink-2)}
+.cell .c{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);letter-spacing:.04em}
+.cell:hover{background:var(--sheet)}
+
+/* 空白格是信息，不是缺陷：给它自己的语汇，但不喧宾夺主 */
+.gap{background:repeating-linear-gradient(-45deg,transparent,transparent 5px,var(--sheet-sunk) 5px,var(--sheet-sunk) 6px)}
+.gap span{font-family:var(--mono);font-size:10px;color:var(--ink-3);letter-spacing:.06em}
+.gap em{display:block;font-style:normal;font-size:12px;color:var(--ink-3);line-height:1.6;margin-top:5px}
+
+/* 行结论 */
+.rowsum{display:grid;gap:5px}
+.tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--rule-strong);padding:2px 6px;justify-self:start;color:var(--ink-2)}
+.tag.agree{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.tag.diverge{border-color:var(--bk4);color:var(--bk4)}
+.tag.single{border-style:dashed}
+.rowsum .cov{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.rowsum .note{font-size:12px;line-height:1.6;color:var(--ink-3)}
+
+.mxcaption{margin-top:var(--s4);font-size:12.5px;line-height:1.75;color:var(--ink-3);
+  display:flex;gap:var(--s4);align-items:baseline;max-width:60rem}
+.mxcaption b{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-2);
+  text-transform:uppercase;flex:none}
+
+/* ── 保留的图版：默认收起 ── */
+.plate{border-top:1px solid var(--rule-strong)}
+.plate > summary{list-style:none;cursor:pointer;padding:var(--s5) 0;display:flex;align-items:flex-end;
+  justify-content:space-between;gap:var(--s5);flex-wrap:wrap}
+.plate > summary::-webkit-details-marker{display:none}
+.plate-head{display:grid;gap:var(--s2);min-width:0}
+.plate-t{font-family:var(--serif);font-size:20px;font-weight:600;margin:0}
+.plate-t span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-3);
+  text-transform:uppercase;font-weight:400;margin-bottom:6px}
+.plate-note{font-size:13.5px;color:var(--ink-3);line-height:1.7;margin:0}
+.plate-toggle{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);letter-spacing:.06em;
+  border-bottom:1px solid var(--rule-strong);padding-bottom:2px;white-space:nowrap}
+.plate[open] .plate-toggle .t1{display:none}
+.plate:not([open]) .plate-toggle .t2{display:none}
+.figure{background:var(--sheet);border:1px solid var(--rule);padding:var(--s6) var(--s5);overflow:auto}
+.canvas{position:relative;width:1136px;height:344px;margin:0 auto}
+.canvas svg{position:absolute;inset:0;width:1136px;height:344px;overflow:visible}
+.node{position:absolute;width:236px;height:88px;background:var(--sheet);border:1px solid var(--rule-strong);
+  border-left:3px solid var(--rule-strong);padding:9px 11px;text-align:left;cursor:pointer;overflow:hidden}
+.node:hover{border-color:var(--ink-3)}
+.node.b2{border-left-color:var(--bk2)} .node.b3{border-left-color:var(--bk3)}
+.node.b4{border-left-color:var(--bk4)} .node.b7{border-left-color:var(--bk1)}
+.node-meta{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:4px;display:flex;gap:7px}
+.node-title{font-family:var(--serif);font-size:13.5px;font-weight:600;line-height:1.35;margin:0 0 3px}
+.node-sum{font-size:10.5px;line-height:1.5;color:var(--ink-3);margin:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.edge{fill:none;stroke:var(--rule-strong);stroke-width:1}
+.edge.cross{stroke:var(--ink-3);stroke-dasharray:5 4}
+.elabel{font-family:var(--mono);font-size:9px;letter-spacing:.06em;fill:var(--ink-3);text-transform:uppercase}
+.elabel-bg{fill:var(--sheet)}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s5);margin-top:var(--s4);padding-top:var(--s4);
+  border-top:1px solid var(--rule);font-size:12px;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.swatch{width:14px;height:3px;display:inline-block}
+.solidline{width:16px;border-top:1px solid var(--rule-strong);display:inline-block}
+.dashline{width:16px;border-top:1px dashed var(--ink-3);display:inline-block}
+.hatch{width:14px;height:12px;display:inline-block;border:1px solid var(--rule);
+  background:repeating-linear-gradient(-45deg,transparent,transparent 3px,var(--sheet-sunk) 3px,var(--sheet-sunk) 4px)}
+
+.notes{margin-top:var(--s8);display:grid;grid-template-columns:1fr 1fr;gap:var(--s7);max-width:60rem}
+@media (max-width:44rem){.notes{grid-template-columns:1fr;gap:var(--s5)}}
+.note{border-top:1px solid var(--rule-strong);padding-top:var(--s3)}
+.note-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s3)}
+.note p{font-family:var(--serif);font-size:15.5px;line-height:1.85;color:var(--ink-2);margin:0}
+
+@media (max-width:64rem){
+  .mx,.mx thead,.mx tbody,.mx tr,.mx td,.mx th{display:block;width:auto}
+  .mx col{display:none}
+  .mx thead{display:none}
+  .mx tbody tr{border-bottom:2px solid var(--ink);margin-bottom:var(--s5);padding-bottom:var(--s4)}
+  .mx tbody th{border-bottom:1px solid var(--rule-strong);padding-left:0}
+  .mx tbody td{border-bottom:1px solid var(--rule);padding-left:0}
+  .mx tbody td::before{content:attr(data-book);display:block;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.08em;color:var(--ink-3);margin-bottom:5px}
+}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="wordmark" href="#">Books&nbsp;to&nbsp;Knowledge&nbsp;Graph</a>
+    <span class="masthead-crumb"><a href="#">书单</a> · 决策与判断 · <a href="#">探索</a></span>
+  </div>
+</header>
+<nav class="folio" aria-label="工作区">
+  <div class="folio-inner">
+    <a href="#">概览</a><a href="#">书间关联</a><a href="#" aria-current="page">探索</a>
+    <a href="#">Collection Skill</a><a href="#">来源</a>
+  </div>
+</nav>
+
+<main class="sheet">
+  <div class="col frontmatter">
+    <p class="eyebrow">问题探索 · 4 本书 · 40 个知识点</p>
+    <h1>谈判中的力量从哪里来？</h1>
+    <p class="standfirst">四本书都直接回答了这个问题，但它们谈的不是同一件事——两本把力量当作可枚举的属性，两本把它当作可操作的杠杆。</p>
+    <p class="byline">
+      <span><i class="bnum n2">2</i>影响力</span>
+      <span><i class="bnum n3">3</i>优势谈判</span>
+      <span><i class="bnum n4">4</i>哈佛商学院谈判课</span>
+      <span><i class="bnum n7">7</i>决断力</span>
+    </p>
+  </div>
+
+  <section class="verdict">
+    <p class="verdict-label">一句话结论</p>
+    <p class="verdict-text">力量不是你有多少筹码，而是你有多少可以走开的路：四本书在「退出能力」上罕见地完全一致，分歧集中在信息该当筹码还是当校准工具。</p>
+  </section>
+
+  <section class="steps-block">
+    <div class="block-head">
+      <h2>四步走</h2><span class="meta">已折叠 · 展开看每步的为什么／怎么做／依据</span>
+    </div>
+    <ol class="steps">
+      <li><span class="num">1</span><span class="t">先算清自己的退出点</span><span class="s">四本书唯一完全一致的地方，也是唯一先做就不会错的一步。</span></li>
+      <li><span class="num">2</span><span class="t">分清力量是属性还是杠杆</span><span class="s">决定你该去积累筹码，还是去改架构与流程。</span></li>
+      <li><span class="num">3</span><span class="t">决定信息的用法</span><span class="s">当筹码就封锁，当校准就摊开——两条路不能同时走。</span></li>
+      <li><span class="num">4</span><span class="t">把结果放进关系的时间轴</span><span class="s">短期赢面和长期信任本金的取舍。</span></li>
+    </ol>
+  </section>
+
+  <section class="matrix-block">
+    <div class="block-head">
+      <h2>四本书各自说了什么</h2>
+      <span class="meta">5 个子维度 × 4 本书 · 覆盖 14 / 20 格</span>
+    </div>
+
+    <table class="mx">
+      <colgroup><col class="dim"><col><col><col><col><col class="sum"></colgroup>
+      <thead>
+        <tr>
+          <th class="dimh" scope="col">子维度</th>
+          <th scope="col"><span class="bookh"><span class="bt">影响力</span><span class="bc">第 2 本 · 12 节点</span></span></th>
+          <th scope="col"><span class="bookh"><span class="bt">优势谈判</span><span class="bc">第 3 本 · 16 节点</span></span></th>
+          <th scope="col"><span class="bookh"><span class="bt">哈佛商学院谈判课</span><span class="bc">第 4 本 · 17 节点</span></span></th>
+          <th scope="col"><span class="bookh"><span class="bt">决断力</span><span class="bc">第 7 本 · 8 节点</span></span></th>
+          <th class="sumh" scope="col">这一行的结论</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><span class="dn">01</span>力量从哪里来</th>
+          <td class="cell" data-book="第 2 本 · 影响力"><p>六个心理原理构成的杠杆：互惠、承诺与一致、社会认同、喜好、权威、稀缺。</p><span class="c">3 节点</span></td>
+          <td class="cell" data-book="第 3 本 · 优势谈判"><p>八种可分辨的力量来源，可自评长度、可叠加成向量。</p><span class="c">5 节点</span></td>
+          <td class="cell" data-book="第 4 本 · 哈佛商学院谈判课"><p>力量不在个人属性里，而在架构、流程、同理三处可操作的杠杆上。</p><span class="c">4 节点</span></td>
+          <td class="gap" data-book="第 7 本 · 决断力"><span>未涉及</span><em>本书处理的是个人决策质量，不讨论对抗性权力。</em></td>
+          <td>
+            <div class="rowsum">
+              <span class="tag diverge">观点分歧</span>
+              <span class="cov">覆盖 3 / 4</span>
+              <span class="note">前两本认为力量是可枚举的属性，第 4 本认为是可操作的杠杆——这决定你去积累筹码还是去改流程。</span>
+            </div>
+          </td>
+        </tr>
+
+        <tr>
+          <th scope="row"><span class="dn">02</span>信息的作用</th>
+          <td class="cell" data-book="第 2 本 · 影响力"><p>稀缺与社会认同都依赖对方掌握多少信息，封锁本身就是施压。</p><span class="c">2 节点</span></td>
+          <td class="cell" data-book="第 3 本 · 优势谈判"><p>信息力被单列为一种力量；隐瞒制造压力，但在信息透明时代威慑力在减弱。</p><span class="c">3 节点</span></td>
+          <td class="cell" data-book="第 4 本 · 哈佛商学院谈判课"><p>ICAP 分析要求把对方的利益、约束、备选与观感摊开，信息是用来重构架构的。</p><span class="c">3 节点</span></td>
+          <td class="cell" data-book="第 7 本 · 决断力"><p>现实检验要求主动去找反面证据，信息的价值在于能否证伪自己的判断。</p><span class="c">2 节点</span></td>
+          <td>
+            <div class="rowsum">
+              <span class="tag diverge">观点分歧</span>
+              <span class="cov">覆盖 4 / 4</span>
+              <span class="note">唯一四本都谈的维度，也是分歧最深的：前两本把信息当筹码，后两本当校准工具。两条路不能同时走。</span>
+            </div>
+          </td>
+        </tr>
+
+        <tr>
+          <th scope="row"><span class="dn">03</span>时间与期限</th>
+          <td class="gap" data-book="第 2 本 · 影响力"><span>未涉及</span></td>
+          <td class="cell" data-book="第 3 本 · 优势谈判"><p>时间是可投资、可节约、可浪费的货币；期限是杠杆，但方向取决于选项结构而非谁更着急。</p><span class="c">3 节点</span></td>
+          <td class="gap" data-book="第 4 本 · 哈佛商学院谈判课"><span>未涉及</span></td>
+          <td class="gap" data-book="第 7 本 · 决断力"><span>未涉及</span></td>
+          <td>
+            <div class="rowsum">
+              <span class="tag single">仅一本</span>
+              <span class="cov">覆盖 1 / 4</span>
+              <span class="note">这个书单在时间压力上只有一个来源，没有交叉验证。要补这一块得再加书。</span>
+            </div>
+          </td>
+        </tr>
+
+        <tr>
+          <th scope="row"><span class="dn">04</span>退出能力</th>
+          <td class="gap" data-book="第 2 本 · 影响力"><span>未涉及</span></td>
+          <td class="cell" data-book="第 3 本 · 优势谈判"><p>可退出点是谈判生命线，「非它不可」等于短路；展示走开就是把电量变成可见电压。</p><span class="c">3 节点</span></td>
+          <td class="cell" data-book="第 4 本 · 哈佛商学院谈判课"><p>谈判空间由双方各自的替代方案界定，勾画谈判空间就是先算清两边的退出点。</p><span class="c">4 节点</span></td>
+          <td class="cell" data-book="第 7 本 · 决断力"><p>拓宽选项与消失选项测试，本质都是在制造替代方案。</p><span class="c">3 节点</span></td>
+          <td>
+            <div class="rowsum">
+              <span class="tag agree">结论一致</span>
+              <span class="cov">覆盖 3 / 4</span>
+              <span class="note">三本书从三个方向得到同一个结论，可信度最高的一行——也是「一句话结论」的来源。</span>
+            </div>
+          </td>
+        </tr>
+
+        <tr>
+          <th scope="row"><span class="dn">05</span>关系与长期影响</th>
+          <td class="cell" data-book="第 2 本 · 影响力"><p>感召力与喜好是增值资产，破例即透支信任本金。</p><span class="c">4 节点</span></td>
+          <td class="cell" data-book="第 3 本 · 优势谈判"><p>双赢四规则；结尾的祝贺仪式交付的是对方的胜利叙事，不是经济最优。</p><span class="c">2 节点</span></td>
+          <td class="cell" data-book="第 4 本 · 哈佛商学院谈判课"><p>及早重塑交往条款；协议的观感决定它在执行期能不能守住。</p><span class="c">3 节点</span></td>
+          <td class="gap" data-book="第 7 本 · 决断力"><span>未涉及</span></td>
+          <td>
+            <div class="rowsum">
+              <span class="tag agree">结论一致</span>
+              <span class="cov">覆盖 3 / 4</span>
+              <span class="note">三本都认为关系是复利资产而非即期支付，差别只在各自给出的具体动作。</span>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p class="mxcaption"><b>图 1</b>
+      每一格是这本书在这个子维度上的说法与节点数；斜线格表示这本书没有覆盖这个维度——空白不是缺失，它告诉你这个书单在哪一块只有单一来源、该再补哪本书。最右列是跨这一行四格得到的结论。</p>
+  </section>
+
+  <details class="plate">
+    <summary>
+      <span class="plate-head">
+        <h2 class="plate-t"><span>图版</span>这些结论之间怎么连起来</h2>
+        <p class="plate-note">矩阵表达不了方向性——谁推进谁、谁反驳谁只有图能说清。这里只画骨架 12 个节点，不是全部 40 个。</p>
+      </span>
+      <span class="plate-toggle"><span class="t1">展开图版 ▾</span><span class="t2">收起图版 ▴</span></span>
+    </summary>
+
+    <div class="figure">
+      <div class="canvas">
+        <svg viewBox="0 0 1136 344" aria-hidden="true">
+          <path class="edge" d="M118,88 V108"/>
+          <path class="edge" d="M118,196 V216"/>
+          <path class="edge" d="M418,88 V108"/>
+          <path class="edge" d="M718,88 V108"/>
+          <path class="edge" d="M1018,88 V108"/>
+          <path class="edge cross" d="M236,44 H300"/>
+          <path class="edge cross" d="M536,152 H600"/>
+          <path class="edge cross" d="M836,152 H900"/>
+          <path class="edge cross" d="M536,260 H600"/>
+          <path class="edge cross" d="M236,260 H252 V322 H884 V270 H900"/>
+          <rect class="elabel-bg" x="239" y="37" width="58" height="15"/><text class="elabel" x="245" y="48">观点分歧</text>
+          <rect class="elabel-bg" x="539" y="145" width="58" height="15"/><text class="elabel" x="545" y="156">观点分歧</text>
+          <rect class="elabel-bg" x="839" y="145" width="58" height="15"/><text class="elabel" x="845" y="156">结论一致</text>
+          <rect class="elabel-bg" x="539" y="253" width="58" height="15"/><text class="elabel" x="545" y="264">结论一致</text>
+          <rect class="elabel-bg" x="539" y="315" width="58" height="15"/><text class="elabel" x="545" y="326">结论一致</text>
+        </svg>
+
+        <button class="node b2" style="left:0px;top:0px"><span class="node-meta"><span>第 2 本</span><span>原理</span></span>
+          <p class="node-title">六原理构成的心理杠杆</p><p class="node-sum">互惠、承诺、社会认同、喜好、权威、稀缺。</p></button>
+        <button class="node b2" style="left:0px;top:108px"><span class="node-meta"><span>第 2 本</span><span>原理</span></span>
+          <p class="node-title">信息封锁即施压</p><p class="node-sum">稀缺与社会认同都依赖对方掌握多少信息。</p></button>
+        <button class="node b2" style="left:0px;top:216px"><span class="node-meta"><span>第 2 本</span><span>原理</span></span>
+          <p class="node-title">信任是复利本金</p><p class="node-sum">感召力是增值资产，破例即透支。</p></button>
+
+        <button class="node b3" style="left:300px;top:0"><span class="node-meta"><span>第 3 本</span><span>原理</span></span>
+          <p class="node-title">八力自评量表</p><p class="node-sum">力量是可枚举、可叠加的属性向量。</p></button>
+        <button class="node b3" style="left:300px;top:108px"><span class="node-meta"><span>第 3 本</span><span>原理</span></span>
+          <p class="node-title">信息力</p><p class="node-sum">隐瞒制造压力，但透明时代威慑力在减弱。</p></button>
+        <button class="node b3" style="left:300px;top:216px"><span class="node-meta"><span>第 3 本</span><span>方法</span></span>
+          <p class="node-title">退出能力与销售四步</p><p class="node-sum">可退出点是生命线，「非它不可」等于短路。</p></button>
+
+        <button class="node b4" style="left:600px;top:0"><span class="node-meta"><span>第 4 本</span><span>原理</span></span>
+          <p class="node-title">力量在架构与流程里</p><p class="node-sum">不是个人属性，而是三处可操作的杠杆。</p></button>
+        <button class="node b4" style="left:600px;top:108px"><span class="node-meta"><span>第 4 本</span><span>方法</span></span>
+          <p class="node-title">ICAP 分析法</p><p class="node-sum">把利益、约束、备选与观感摊开。</p></button>
+        <button class="node b4" style="left:600px;top:216px"><span class="node-meta"><span>第 4 本</span><span>方法</span></span>
+          <p class="node-title">勾画谈判空间</p><p class="node-sum">由双方各自的替代方案界定。</p></button>
+
+        <button class="node b7" style="left:900px;top:0"><span class="node-meta"><span>第 7 本</span><span>方法</span></span>
+          <p class="node-title">拓宽选项</p><p class="node-sum">先增加备选，再谈哪个更好。</p></button>
+        <button class="node b7" style="left:900px;top:108px"><span class="node-meta"><span>第 7 本</span><span>方法</span></span>
+          <p class="node-title">现实检验</p><p class="node-sum">主动去找能证伪自己判断的证据。</p></button>
+        <button class="node b7" style="left:900px;top:216px"><span class="node-meta"><span>第 7 本</span><span>方法</span></span>
+          <p class="node-title">消失选项测试</p><p class="node-sum">如果现有选项都没了，你会怎么做？</p></button>
+      </div>
+    </div>
+
+    <p class="legend">
+      <span><i class="swatch" style="background:var(--bk2)"></i>第 2 本 · 影响力</span>
+      <span><i class="swatch" style="background:var(--bk3)"></i>第 3 本 · 优势谈判</span>
+      <span><i class="swatch" style="background:var(--bk4)"></i>第 4 本 · 哈佛商学院谈判课</span>
+      <span><i class="swatch" style="background:var(--bk1)"></i>第 7 本 · 决断力</span>
+      <span><i class="solidline"></i>书内关系</span>
+      <span><i class="dashline"></i>跨书关系</span>
+      <span><i class="hatch"></i>矩阵中的未覆盖格</span>
+    </p>
+  </details>
+
+  <section class="notes">
+    <div class="note">
+      <p class="note-label">什么时候适用</p>
+      <p>这个问题能拆成有限个子维度（通常 3–6 个），且至少两本书在同一维度上都有内容。</p>
+    </div>
+    <div class="note">
+      <p class="note-label">局限</p>
+      <p>矩阵表达不了方向性：「谁反驳谁」在同一行只能读成两格内容相反，具体是谁在反驳谁要看图版。</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

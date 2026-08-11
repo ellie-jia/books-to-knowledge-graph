@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 E · 规模下的画布（全景 / 筛选后）— 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288; --bk4:#a8453f; --bk5:#1c6f6c; --bk6:#5f4a86;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:82rem;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);display:flex;align-items:baseline;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
+.masthead-crumb{font-size:13px;color:var(--ink-3)}
+.masthead-crumb a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.folio{border-bottom:1px solid var(--rule)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6)}
+.folio a{font-size:13.5px;color:var(--ink-3);text-decoration:none;padding:var(--s3) 0;
+  border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.folio a[aria-current]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+
+.sheet{max-width:var(--page);margin:0 auto;padding:0 var(--s6) var(--s8)}
+.frontmatter{padding:var(--s7) 0 var(--s5)}
+.eyebrow{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+  font-family:var(--mono);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.2vw,36px);line-height:1.28;margin:0 0 var(--s3)}
+.standfirst{font-family:var(--serif);font-size:17.5px;line-height:1.8;color:var(--ink-2);margin:0;max-width:48rem}
+
+/* 状态切换 */
+.states{display:flex;gap:0;border:1px solid var(--rule-strong);background:var(--sheet);
+  margin-top:var(--s5);width:fit-content}
+.states button{border:0;background:none;padding:var(--s3) var(--s5);cursor:pointer;font-size:14px;
+  color:var(--ink-3);display:grid;gap:2px;text-align:left}
+.states button + button{border-left:1px solid var(--rule)}
+.states button b{font-family:var(--serif);font-size:16px;font-weight:600;color:inherit}
+.states button span{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em}
+.states button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+
+.stage{margin-top:var(--s6)}
+.stage-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.stage-head h2{font-family:var(--serif);font-size:22px;font-weight:600;margin:0}
+.stage-meta{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:var(--s5);align-items:center;padding:var(--s4) 0}
+.tool{background:none;border:0;border-bottom:1px solid var(--rule-strong);cursor:pointer;font-size:13px;
+  color:var(--ink-2);padding:var(--s2) 0;display:inline-flex;gap:var(--s2);align-items:baseline}
+.tool:hover{border-bottom-color:var(--ink)}
+.tool b{font-weight:600;color:var(--ink)}
+.tool i{font-style:normal;color:var(--ink-3);font-size:10px}
+.tool.active{background:var(--ink);color:var(--sheet);padding:var(--s2) var(--s3);border-bottom-color:transparent}
+.tool.active b{color:var(--sheet)}
+.toolcount{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-left:auto;letter-spacing:.04em}
+
+.figure{background:var(--sheet);border:1px solid var(--rule);padding:var(--s6) var(--s5);overflow:auto}
+.figcaption{margin-top:var(--s4);font-size:12.5px;line-height:1.75;color:var(--ink-3);
+  display:flex;gap:var(--s4);align-items:baseline}
+.figcaption b{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-2);
+  text-transform:uppercase;flex:none}
+
+/* ── 全景：聚合层 ── */
+.pano{position:relative;width:1236px;margin:0 auto}
+.arcs{display:block;width:1236px;height:150px;overflow:visible}
+.arc{fill:none;stroke:var(--ink-3);opacity:.22}
+.arc.hot{stroke:var(--bk3);opacity:.5}
+.cols{display:grid;grid-template-columns:repeat(10,1fr);gap:12px;align-items:start}
+.col{display:grid;gap:3px;align-content:start}
+.colhead{border-top:3px solid var(--rule-strong);padding-top:6px;display:grid;gap:2px;margin-bottom:3px}
+.colhead .n{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ink-2)}
+.colhead .t{font-family:var(--serif);font-size:12.5px;font-weight:600;line-height:1.3;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.colhead .c{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+.b1 .colhead{border-top-color:var(--bk1)} .b2 .colhead{border-top-color:var(--bk2)}
+.b3 .colhead{border-top-color:var(--bk3)} .b4 .colhead{border-top-color:var(--bk4)}
+.b5 .colhead{border-top-color:var(--bk5)} .b6 .colhead{border-top-color:var(--bk6)}
+.grp{border:1px solid var(--rule);background:var(--sheet-sunk);padding:5px 6px;display:grid;
+  align-content:start;gap:2px;cursor:pointer;overflow:hidden}
+.grp:hover{border-color:var(--ink-3);background:var(--sheet)}
+.grp .gt{font-size:10.5px;line-height:1.3;color:var(--ink-2);overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.grp .gn{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+
+/* ── 筛选后：节点层 ── */
+.canvas{position:relative;width:672px;height:790px;margin:0 auto}
+.canvas svg{position:absolute;inset:0;width:672px;height:790px;overflow:visible}
+.node{position:absolute;width:280px;height:92px;background:var(--sheet);border:1px solid var(--rule-strong);
+  border-left:3px solid var(--rule-strong);padding:10px 12px;text-align:left;font-family:var(--sans);
+  cursor:pointer;overflow:hidden}
+.node:hover{border-color:var(--ink-3)}
+.node.nb1{border-left-color:var(--bk1)}
+.node.nb8{border-left-color:var(--bk2)}
+.node-meta{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:4px;display:flex;gap:8px}
+.node-title{font-family:var(--serif);font-size:14.5px;font-weight:600;line-height:1.35;margin:0 0 3px;color:var(--ink)}
+.node-sum{font-size:11px;line-height:1.5;color:var(--ink-3);margin:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.edge{fill:none;stroke:var(--rule-strong);stroke-width:1}
+.edge.cross{stroke:var(--ink-3);stroke-dasharray:5 4}
+.elabel{font-family:var(--mono);font-size:9px;letter-spacing:.06em;fill:var(--ink-3);text-transform:uppercase}
+.elabel-bg{fill:var(--sheet)}
+
+.legend{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s5);margin-top:var(--s4);padding-top:var(--s4);
+  border-top:1px solid var(--rule);font-size:12px;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.swatch{width:14px;height:3px;display:inline-block}
+.solidline{width:16px;border-top:1px solid var(--rule-strong);display:inline-block}
+.dashline{width:16px;border-top:1px dashed var(--ink-3);display:inline-block}
+.blk{width:12px;height:12px;border:1px solid var(--rule);background:var(--sheet-sunk);display:inline-block}
+
+.note{margin-top:var(--s7);border-top:1px solid var(--rule-strong);padding-top:var(--s4);max-width:48rem}
+.note h3{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s3);font-weight:400}
+.note p{font-family:var(--serif);font-size:16px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s3)}
+.note p:last-child{margin-bottom:0}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="wordmark" href="#">Books&nbsp;to&nbsp;Knowledge&nbsp;Graph</a>
+    <span class="masthead-crumb"><a href="#">书单</a> · 决策与判断</span>
+  </div>
+</header>
+<nav class="folio" aria-label="工作区">
+  <div class="folio-inner">
+    <a href="#">概览</a><a href="#">书间关联</a><a href="#" aria-current="page">探索</a>
+    <a href="#">Collection Skill</a><a href="#">来源</a>
+  </div>
+</nav>
+
+<main class="sheet">
+  <div class="frontmatter">
+    <p class="eyebrow">探索 · 画布</p>
+    <h1>1,240 个节点的画布长什么样</h1>
+    <p class="standfirst">节点多到一定程度，「把所有节点画出来」就不再是一个可用的视图。下面是同一份数据的两个状态——全景看的是语料的形状，筛选后才看得到节点本身。</p>
+
+    <div class="states" role="group" aria-label="切换画布状态">
+      <button type="button" data-state="pano" aria-pressed="true">
+        <b>全景</b><span>1,240 节点 · 聚合层</span>
+      </button>
+      <button type="button" data-state="focus" aria-pressed="false">
+        <b>筛选后</b><span>12 节点 · 节点层</span>
+      </button>
+    </div>
+  </div>
+
+  <section class="stage" id="stage"></section>
+
+  <div class="note">
+    <h3>为什么全景不画节点</h3>
+    <p>1,240 个节点铺开约 6,000 × 5,000 px。要在一屏内看完，缩放大约是 0.1 倍——此时 14px 的标题只有 1.4px 高，既读不了也点不到，而且每个节点仍然在 DOM 里。所以「缩小到能看全」和「看得见内容」在这个规模上是互斥的。</p>
+    <p>全景的职责因此改成回答另一个问题：这个书单由哪些部分组成、哪些部分之间有往来。上方的弧线是书对之间的跨书关系数量，下方每一列是一本书、每一格是一个语义分组，格子高度就是它的节点数。点开任意一格，才进入节点层。</p>
+    <p>这条规则也决定了探索页的主次：全景是入口和地图，不是默认工作区；真正的阅读发生在被筛小的视图里。</p>
+  </div>
+</main>
+
+<script>
+const D = {"books":[{"i":1,"title":"思考，快与慢"},{"i":2,"title":"影响力"},{"i":3,"title":"优势谈判"},{"i":4,"title":"哈佛商学院谈判课"},{"i":5,"title":"反脆弱"},{"i":6,"title":"超预测"},{"i":7,"title":"决断力"},{"i":8,"title":"噪声"},{"i":9,"title":"黑天鹅"},{"i":10,"title":"事实"}],"groups":[{"book":1,"key":"b1g0","title":"两套系统","n":24},{"book":1,"key":"b1g1","title":"启发式与偏差","n":15},{"book":1,"key":"b1g2","title":"锚定与调整","n":11},{"book":1,"key":"b1g3","title":"前景理论","n":29},{"book":1,"key":"b1g4","title":"过度自信","n":23},{"book":1,"key":"b1g5","title":"规划与执行","n":23},{"book":2,"key":"b2g0","title":"互惠","n":21},{"book":2,"key":"b2g1","title":"承诺与一致","n":19},{"book":2,"key":"b2g2","title":"社会认同","n":16},{"book":2,"key":"b2g3","title":"喜好与权威","n":27},{"book":2,"key":"b2g4","title":"稀缺","n":26},{"book":2,"key":"b2g5","title":"识别与反制","n":11},{"book":3,"key":"b3g0","title":"开局与报价","n":26},{"book":3,"key":"b3g1","title":"中场施压","n":16},{"book":3,"key":"b3g2","title":"终局收尾","n":15},{"book":3,"key":"b3g3","title":"僵局与困境","n":28},{"book":3,"key":"b3g4","title":"力量来源","n":26},{"book":3,"key":"b3g5","title":"跨文化","n":14},{"book":4,"key":"b4g0","title":"架构之力","n":11},{"book":4,"key":"b4g1","title":"流程之力","n":15},{"book":4,"key":"b4g2","title":"同理之力","n":27},{"book":4,"key":"b4g3","title":"僵局破解","n":15},{"book":4,"key":"b4g4","title":"幕后听众","n":16},{"book":4,"key":"b4g5","title":"谈判空间","n":21},{"book":5,"key":"b5g0","title":"脆弱与反脆弱","n":14},{"book":5,"key":"b5g1","title":"杠铃策略","n":16},{"book":5,"key":"b5g2","title":"可选性","n":18},{"book":5,"key":"b5g3","title":"医源性损伤","n":28},{"book":5,"key":"b5g4","title":"林迪与时间","n":30},{"book":5,"key":"b5g5","title":"皮肤在场","n":18},{"book":6,"key":"b6g0","title":"预测的可测量","n":25},{"book":6,"key":"b6g1","title":"外部视角","n":12},{"book":6,"key":"b6g2","title":"分解与估算","n":19},{"book":6,"key":"b6g3","title":"信念更新","n":21},{"book":6,"key":"b6g4","title":"团队与校准","n":11},{"book":6,"key":"b6g5","title":"永久测试版","n":21},{"book":7,"key":"b7g0","title":"决策的四宗罪","n":16},{"book":7,"key":"b7g1","title":"拓宽选项","n":27},{"book":7,"key":"b7g2","title":"现实检验","n":21},{"book":7,"key":"b7g3","title":"抽离情绪","n":22},{"book":7,"key":"b7g4","title":"预设错误","n":29},{"book":7,"key":"b7g5","title":"流程化","n":23},{"book":8,"key":"b8g0","title":"噪声与偏差","n":23},{"book":8,"key":"b8g1","title":"噪声审查","n":21},{"book":8,"key":"b8g2","title":"决策卫生","n":20},{"book":8,"key":"b8g3","title":"结构化评估","n":16},{"book":8,"key":"b8g4","title":"共同尺度","n":22},{"book":8,"key":"b8g5","title":"中介评估","n":29},{"book":9,"key":"b9g0","title":"极端斯坦","n":28},{"book":9,"key":"b9g1","title":"叙事谬误","n":26},{"book":9,"key":"b9g2","title":"沉默证据","n":19},{"book":9,"key":"b9g3","title":"认知傲慢","n":25},{"book":9,"key":"b9g4","title":"尾部风险","n":13},{"book":9,"key":"b9g5","title":"应对策略","n":26},{"book":10,"key":"b10g0","title":"十大直觉","n":19},{"book":10,"key":"b10g1","title":"二分与负面","n":16},{"book":10,"key":"b10g2","title":"直线与恐惧","n":29},{"book":10,"key":"b10g3","title":"规模与归因","n":16},{"book":10,"key":"b10g4","title":"单一视角","n":20},{"book":10,"key":"b10g5","title":"实践守则","n":26}],"links":[{"a":1,"b":2,"n":8},{"a":1,"b":3,"n":7},{"a":1,"b":4,"n":14},{"a":1,"b":5,"n":3},{"a":1,"b":6,"n":13},{"a":1,"b":9,"n":5},{"a":1,"b":10,"n":15},{"a":2,"b":3,"n":8},{"a":2,"b":4,"n":14},{"a":2,"b":5,"n":12},{"a":2,"b":6,"n":10},{"a":2,"b":7,"n":5},{"a":2,"b":8,"n":6},{"a":2,"b":9,"n":3},{"a":2,"b":10,"n":3},{"a":3,"b":5,"n":7},{"a":3,"b":6,"n":3},{"a":3,"b":7,"n":14},{"a":3,"b":8,"n":6},{"a":3,"b":9,"n":8},{"a":3,"b":10,"n":8},{"a":4,"b":6,"n":11},{"a":4,"b":7,"n":12},{"a":4,"b":9,"n":6},{"a":5,"b":7,"n":11},{"a":5,"b":8,"n":5},{"a":5,"b":9,"n":8},{"a":5,"b":10,"n":14},{"a":6,"b":7,"n":14},{"a":6,"b":8,"n":3},{"a":6,"b":9,"n":10},{"a":6,"b":10,"n":9},{"a":7,"b":8,"n":8},{"a":7,"b":9,"n":12},{"a":7,"b":10,"n":5},{"a":8,"b":9,"n":7},{"a":8,"b":10,"n":6},{"a":9,"b":10,"n":6}],"total":1240,"focus":{"books":[1,8],"rel":"观点分歧","title":"第 1 本 × 第 8 本 · 观点分歧","nodes":[{"id":"n1","b":1,"t":"锚定效应","k":"原理","s":"任意数字也会拉动后续判断，调整量通常不足。"},{"id":"n2","b":1,"t":"可得性启发","k":"原理","s":"容易想起的事被高估频率，媒体强度替代了真实基率。"},{"id":"n3","b":1,"t":"过度自信与规划谬误","k":"原理","s":"人对自己方案的完成时间与成功率系统性乐观。"},{"id":"n4","b":1,"t":"用外部视角替代内部视角","k":"方法","s":"先查同类项目的历史分布，再谈本项目的特殊性。"},{"id":"n5","b":1,"t":"直觉可信的三条件","k":"适用条件","s":"规律稳定、反馈及时、练习充分，三者同时成立。"},{"id":"n6","b":8,"t":"判断噪声","k":"原理","s":"同一材料不同人给出离散判断，偏差之外还有随机散布。"},{"id":"n7","b":8,"t":"场合噪声","k":"原理","s":"同一个人在不同时间对同一材料也给不出同一判断。"},{"id":"n8","b":8,"t":"噪声审查","k":"方法","s":"让多人独立评同一批案例，先把离散度量出来。"},{"id":"n9","b":8,"t":"决策卫生","k":"方法","s":"不追问错在哪，而是先把制造离散的流程改掉。"},{"id":"n10","b":8,"t":"结构化评估","k":"方法","s":"拆成独立维度分别打分，最后才合成总体判断。"},{"id":"n11","b":8,"t":"中介评估法","k":"方法","s":"延迟整体印象，先完成各维度评分再看总分。"},{"id":"n12","b":8,"t":"共同尺度","k":"适用条件","s":"评分要挂到可比的外部锚点，否则各人尺子不同。"}],"edges":[{"f":"n1","t":"n6","ty":"diverges","x":"《思考，快与慢》把判断误差归到系统性偏差上，《噪声》指出同等量级的误差来自随机散布，两者的干预手段完全不同。"},{"f":"n2","t":"n7","ty":"diverges","x":"可得性解释的是「为什么大家都错向同一边」，场合噪声解释的是「为什么同一个人前后不一致」。"},{"f":"n3","t":"n9","ty":"complementary_combination","x":"过度自信要靠外部视角纠正，决策卫生把这件事从个人修养变成流程约束。"},{"f":"n4","t":"n10","ty":"complementary_combination","x":"外部视角提供基率，结构化评估提供把基率落进打分表的载体。"},{"f":"n5","t":"n12","ty":"diverges","x":"直觉在满足三条件时可信；共同尺度则主张即便可信也要挂到外部锚点上，避免各人尺子不同。"},{"f":"n6","t":"n8","ty":"knowledge_to_action","x":"先承认噪声存在，才会去做噪声审查。"},{"f":"n8","t":"n9","ty":"knowledge_to_action","x":"审查量出离散度之后，决策卫生才有施力点。"},{"f":"n9","t":"n10","ty":"knowledge_to_action","x":"决策卫生的具体做法之一就是结构化评估。"},{"f":"n10","t":"n11","ty":"followed_by","x":"原书在「结构化评估」一章按此顺序展开相邻知识。"},{"f":"n1","t":"n4","ty":"knowledge_to_action","x":"识别锚定之后，外部视角是最直接的反制。"},{"f":"n2","t":"n3","ty":"followed_by","x":"原书在「启发式与偏差」部分按此顺序展开相邻知识。"}]}};
+</script>
+<script>
+const REL_LABEL = { diverges:"观点分歧", complementary_combination:"互补搭配",
+  knowledge_to_action:"知识到行动", followed_by:"书内顺序" };
+const bookClass = (n) => "b" + (((n - 1) % 6) + 1);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+/* ---------- 全景：聚合层 ---------- */
+function renderPano() {
+  const COLW = 108, GAP = 12, PX_PER_NODE = 3.4, MINH = 34;
+  const cx = (i) => (i - 1) * (COLW + GAP) + COLW / 2;   // 第 i 本书的列中心
+  const maxN = Math.max(...D.links.map((l) => l.n));
+  const arcs = D.links.map((l) => {
+    const x1 = cx(l.a), x2 = cx(l.b), dx = Math.abs(x2 - x1);
+    const peak = 146 - Math.min(132, 24 + dx * 0.30);
+    const w = (0.6 + (l.n / maxN) * 2.6).toFixed(2);
+    const hot = l.n >= maxN * 0.8 ? " hot" : "";
+    return `<path class="arc${hot}" stroke-width="${w}" d="M${x1},146 C${x1},${peak} ${x2},${peak} ${x2},146"><title>第 ${l.a} 本 × 第 ${l.b} 本：${l.n} 条跨书关系</title></path>`;
+  }).join("");
+
+  const cols = D.books.map((b) => {
+    const gs = D.groups.filter((g) => g.book === b.i);
+    const total = gs.reduce((s, g) => s + g.n, 0);
+    return `<div class="col ${bookClass(b.i)}">
+      <div class="colhead">
+        <span class="n">${b.i}</span>
+        <span class="t">${esc(b.title)}</span>
+        <span class="c">${total} 节点</span>
+      </div>
+      ${gs.map((g) => `<button class="grp" type="button" style="height:${Math.max(MINH, Math.round(g.n * PX_PER_NODE))}px" title="${esc(g.title)}：${g.n} 个节点，点开进入节点层">
+        <span class="gt">${esc(g.title)}</span><span class="gn">${g.n}</span></button>`).join("")}
+    </div>`;
+  }).join("");
+
+  return `
+    <div class="stage-head">
+      <h2>全景 · 语料的形状</h2>
+      <span class="stage-meta">10 本书 · 60 个分组 · 1,240 节点 · 38 个书对 / 319 条跨书关系</span>
+    </div>
+    <div class="toolbar">
+      <button class="tool" type="button">聚焦书籍 <b>全部 10 本</b> <i>▾</i></button>
+      <button class="tool" type="button">分组粒度 <b>语义分组</b> <i>▾</i></button>
+      <button class="tool" type="button">跨书关系 <b>全部</b> <i>▾</i></button>
+      <span class="toolcount">聚合显示 · 点任意分组进入节点层</span>
+    </div>
+    <div class="figure">
+      <div class="pano">
+        <svg class="arcs" viewBox="0 0 1236 150" aria-hidden="true">${arcs}</svg>
+        <div class="cols">${cols}</div>
+      </div>
+    </div>
+    <p class="figcaption"><b>图 1</b>
+      上方弧线是书对之间的跨书关系，粗细代表条数；下方每一列是一本书，每一格是一个语义分组，格子高度正比于该分组的节点数。整屏没有一个节点被画出来——这一层要回答的是"有什么"，不是"是什么"。</p>
+    <p class="legend">
+      <span><i class="blk"></i>语义分组（高度 ∝ 节点数）</span>
+      <span><i class="swatch" style="background:var(--bk1)"></i>书籍色条（6 色循环，身份看数字）</span>
+      <span><i class="dashline" style="border-top-style:solid;border-top-color:var(--ink-3)"></i>书对跨书关系（粗细 ∝ 条数）</span>
+    </p>`;
+}
+
+/* ---------- 筛选后：节点层 ---------- */
+const POS = { n1:[24,24], n2:[24,132], n3:[24,240], n4:[24,348], n5:[24,456],
+  n6:[360,24], n7:[360,132], n8:[360,240], n9:[360,348], n10:[360,456], n11:[360,564], n12:[360,672] };
+const PATHS = {
+  "n1>n6":  ["M304,70 H360", [332, 70]],
+  "n2>n7":  ["M304,178 H360", [332, 178]],
+  "n3>n9":  ["M304,286 H316 V394 H360", [316, 340]],
+  "n4>n10": ["M304,394 H328 V502 H360", [328, 448]],
+  "n5>n12": ["M304,502 H340 V718 H360", [340, 610]],
+  "n1>n4":  ["M24,70 H8 V394 H24", null],
+  "n2>n3":  ["M164,224 V240", null],
+  "n6>n8":  ["M640,70 H656 V286 H640", null],
+  "n8>n9":  ["M500,332 V348", null],
+  "n9>n10": ["M500,440 V456", null],
+  "n10>n11":["M500,548 V564", null],
+};
+function renderFocus() {
+  const f = D.focus;
+  const nodes = f.nodes.map((n) => {
+    const [x, y] = POS[n.id];
+    return `<button class="node nb${n.b}" style="left:${x}px;top:${y}px">
+      <span class="node-meta"><span>第 ${n.b} 本</span><span>${n.k}</span></span>
+      <p class="node-title">${esc(n.t)}</p><p class="node-sum">${esc(n.s)}</p></button>`;
+  }).join("");
+  const edges = f.edges.map((e) => {
+    const spec = PATHS[e.f + ">" + e.t]; if (!spec) return "";
+    const cross = f.nodes.find((n) => n.id === e.f).b !== f.nodes.find((n) => n.id === e.t).b;
+    let out = `<path class="edge${cross ? " cross" : ""}" d="${spec[0]}"><title>${esc(e.x)}</title></path>`;
+    if (spec[1]) {
+      const [lx, ly] = spec[1];
+      out += `<rect class="elabel-bg" x="${lx - 29}" y="${ly - 8}" width="58" height="15"/>
+              <text class="elabel" x="${lx - 23}" y="${ly + 3}">${REL_LABEL[e.ty]}</text>`;
+    }
+    return out;
+  }).join("");
+  return `
+    <div class="stage-head">
+      <h2>筛选后 · ${esc(f.title)}</h2>
+      <span class="stage-meta">12 / 1,240 节点 · 11 条关系（5 条跨书）</span>
+    </div>
+    <div class="toolbar">
+      <button class="tool active" type="button">聚焦书籍 <b>2 / 10 本</b> <i>▾</i></button>
+      <button class="tool" type="button">分组粒度 <b>节点</b> <i>▾</i></button>
+      <button class="tool active" type="button">跨书关系 <b>观点分歧</b> <i>▾</i></button>
+      <span class="toolcount">显示 12 / 1,240 个节点</span>
+    </div>
+    <div class="figure">
+      <div class="canvas">
+        <svg viewBox="0 0 672 790" aria-hidden="true">${edges}</svg>
+        ${nodes}
+      </div>
+    </div>
+    <p class="figcaption"><b>图 2</b>
+      左列《思考，快与慢》，右列《噪声》。实线为书内顺序与推进关系，虚线为跨书关系。筛到这个规模，节点标题、概要、书籍归属、关系类型才同时可读——这是画布真正能工作的量级。</p>
+    <p class="legend">
+      <span><i class="swatch" style="background:var(--bk1)"></i>第 1 本 · 思考，快与慢</span>
+      <span><i class="swatch" style="background:var(--bk2)"></i>第 8 本 · 噪声</span>
+      <span><i class="solidline"></i>书内关系</span>
+      <span><i class="dashline"></i>跨书关系</span>
+      <span>节点概要由 AI 生成，不是原文引用</span>
+    </p>`;
+}
+
+function render(state) {
+  document.getElementById("stage").innerHTML = state === "pano" ? renderPano() : renderFocus();
+  document.querySelectorAll("[data-state]").forEach((b) =>
+    b.setAttribute("aria-pressed", b.dataset.state === state));
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-state]");
+  if (b) render(b.dataset.state);
+  else if (e.target.closest(".grp")) render("focus");   // 点分组 → 进入节点层
+});
+render("pano");
+</script>
+</body>
+</html>

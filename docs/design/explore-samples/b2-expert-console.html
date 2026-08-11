@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 B′ · 专家模式（绿纸 · 主舞台可替换 · 可重切维度）— 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sunk-2:#e2ece0;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288; --bk4:#a8453f; --bk5:#1c6f6c; --bk6:#5f4a86;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --rail:56px; --topbar:44px; --inspector:340px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+  font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+button{font:inherit;color:inherit}
+
+.app{display:grid;grid-template-columns:var(--rail) 1fr;height:100vh}
+
+/* ── 左侧导轨（结构同 B，换成纸墨语言） ── */
+.rail{background:var(--sheet);border-right:1px solid var(--rule-strong);
+  display:flex;flex-direction:column;align-items:center;padding:9px 0;gap:2px}
+.rail-logo{width:32px;height:32px;background:var(--ink);color:var(--sheet);display:grid;place-items:center;
+  font-family:var(--mono);font-size:11px;font-weight:700;margin-bottom:10px;letter-spacing:-.04em}
+.rail-btn{width:38px;height:38px;border:1px solid transparent;background:none;display:grid;
+  place-items:center;gap:1px;cursor:pointer;color:var(--ink-3);position:relative}
+.rail-btn:hover{background:var(--sunk);color:var(--ink-2)}
+.rail-btn[aria-current]{background:var(--sunk);color:var(--ink);border-color:var(--rule-strong)}
+.rail-btn[aria-current]::before{content:"";position:absolute;left:-9px;top:9px;width:2px;height:20px;background:var(--ink)}
+.rail-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+.rail-btn i{font-style:normal;font-size:8.5px}
+.rail-spacer{flex:1}
+
+.main{display:grid;grid-template-rows:var(--topbar) 1fr;min-width:0}
+
+/* ── 顶栏 ── */
+.topbar{background:var(--sheet);border-bottom:1px solid var(--rule-strong);
+  display:flex;align-items:center;gap:10px;padding:0 12px;min-width:0}
+.crumb{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-3);min-width:0}
+.crumb a{color:var(--ink-2);text-decoration:none}
+.crumb b{color:var(--ink);font-weight:600;white-space:nowrap}
+.crumb-sep{color:var(--rule-strong)}
+.viewsel{display:flex;align-items:center;gap:7px;background:var(--paper);border:1px solid var(--rule-strong);
+  padding:4px 8px;cursor:pointer;max-width:360px;min-width:0}
+.viewsel:hover{background:var(--sunk)}
+.viewsel .kind{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--bk3);
+  text-transform:uppercase;flex:none}
+.viewsel .name{font-family:var(--serif);font-size:13.5px;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.viewsel .kbd{font-family:var(--mono);font-size:10px;color:var(--ink-3);
+  border:1px solid var(--rule-strong);padding:0 4px;flex:none}
+.topbar-spacer{flex:1}
+.tbtn{height:26px;padding:0 9px;border:1px solid var(--rule-strong);background:var(--paper);
+  cursor:pointer;font-size:12px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px}
+.tbtn:hover{background:var(--sunk);color:var(--ink)}
+.tbtn.on{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+
+.stage{display:grid;grid-template-columns:1fr var(--inspector);min-height:0}
+.viewport{position:relative;overflow:auto;padding:56px 20px 24px}
+
+/* ── 浮动工具条 ── */
+.floatbar{position:absolute;left:20px;top:12px;right:20px;z-index:20;display:flex;gap:8px;
+  align-items:center;flex-wrap:wrap;
+  background:rgba(244,250,243,.92);backdrop-filter:blur(10px);
+  border:1px solid var(--rule-strong);padding:5px 8px}
+.seg{display:flex;border:1px solid var(--rule);background:var(--sheet)}
+.seg button{border:0;background:none;padding:3px 10px;font-size:11.5px;color:var(--ink-3);cursor:pointer}
+.seg button + button{border-left:1px solid var(--rule)}
+.seg button:hover{color:var(--ink);background:var(--sunk)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+.fdiv{width:1px;height:18px;background:var(--rule-strong)}
+.fbtn{border:0;background:none;padding:4px 7px;font-size:11.5px;color:var(--ink-2);cursor:pointer;
+  display:inline-flex;align-items:baseline;gap:6px;border-bottom:1px solid transparent}
+.fbtn:hover{border-bottom-color:var(--ink-3);color:var(--ink)}
+.fbtn b{font-weight:600;color:var(--ink)}
+.fbtn i{font-style:normal;font-size:9px;color:var(--ink-3)}
+.fbtn.hot{background:var(--ink);color:var(--sheet);padding:4px 9px}
+.fbtn.hot b,.fbtn.hot i{color:var(--sheet)}
+.count{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);margin-left:auto;letter-spacing:.04em}
+
+/* 维度重切面板 */
+.cutpanel{position:absolute;left:20px;top:46px;z-index:30;background:var(--sheet);
+  border:1px solid var(--ink);box-shadow:0 10px 30px -12px rgba(27,38,32,.3);width:22rem;padding:12px}
+.cutpanel[hidden]{display:none}
+.cutpanel h3{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 9px;font-weight:400}
+.cutpanel p.hint{margin:0 0 10px;font-size:11.5px;line-height:1.65;color:var(--ink-3)}
+.cutlist{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.cutlist button{width:100%;text-align:left;background:var(--sheet);border:0;cursor:pointer;
+  padding:9px 11px;display:grid;gap:2px}
+.cutlist button:hover{background:var(--sunk)}
+.cutlist button[aria-pressed="true"]{background:var(--sunk-2)}
+.cutlist .ct{font-family:var(--serif);font-size:14px;font-weight:600}
+.cutlist .cs{font-size:11px;color:var(--ink-3);line-height:1.55}
+.cutlist .cg{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);margin-top:2px}
+
+/* ── 矩阵（主舞台的一种表示） ── */
+.mx{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--sheet);
+  border:1px solid var(--rule-strong)}
+.mx col.dim{width:9.5rem}
+.mx thead th{text-align:left;vertical-align:bottom;padding:9px 10px;border-bottom:2px solid var(--ink);
+  background:var(--sunk)}
+.mx thead th.dimh{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400}
+.bookh{display:flex;align-items:center;gap:7px}
+.bnum{font-family:var(--mono);font-size:10px;font-weight:600;width:19px;height:19px;flex:none;
+  display:grid;place-items:center;border:1px solid var(--rule-strong);background:var(--sheet);
+  border-bottom-width:3px;color:var(--ink-2)}
+.n2{border-bottom-color:var(--bk2)} .n3{border-bottom-color:var(--bk3)}
+.n4{border-bottom-color:var(--bk4)} .n7{border-bottom-color:var(--bk1)}
+.bookh .bt{font-family:var(--serif);font-size:13.5px;font-weight:600;line-height:1.3}
+
+.mx tbody tr{cursor:pointer}
+.mx tbody tr:hover td,.mx tbody tr:hover th{background:var(--sunk)}
+.mx tbody tr[aria-selected="true"] th{box-shadow:inset 3px 0 0 var(--ink)}
+.mx tbody tr[aria-selected="true"] td,.mx tbody tr[aria-selected="true"] th{background:var(--sunk-2)}
+.mx tbody th,.mx tbody td{border-bottom:1px solid var(--rule);border-right:1px solid var(--rule);
+  padding:9px 10px;vertical-align:top;text-align:left}
+.mx tbody td:last-child{border-right:0}
+.mx tbody th{font-family:var(--serif);font-size:14px;font-weight:600;line-height:1.4}
+.mx tbody th .rn{display:block;font-family:var(--mono);font-size:9px;color:var(--ink-3);
+  font-weight:400;margin-bottom:3px;letter-spacing:.06em}
+.cellc{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);letter-spacing:.04em;margin-bottom:5px}
+.tlist{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.tlist li{font-size:11.5px;line-height:1.5;color:var(--ink-2);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.tlist li::before{content:"·";color:var(--rule-strong);margin-right:5px}
+.tmore{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);margin-top:4px}
+
+.gap{background:repeating-linear-gradient(-45deg,transparent,transparent 5px,var(--sunk) 5px,var(--sunk) 6px)}
+.gap span{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);letter-spacing:.06em}
+
+/* ── 画布（主舞台的另一种表示） ── */
+.canvaswrap{background:var(--sheet);border:1px solid var(--rule-strong);padding:24px;overflow:auto}
+.canvas{position:relative;width:1136px;height:344px;margin:0 auto}
+.canvas svg{position:absolute;inset:0;width:1136px;height:344px;overflow:visible}
+.node{position:absolute;width:236px;height:88px;background:var(--sheet);border:1px solid var(--rule-strong);
+  border-left:3px solid var(--rule-strong);padding:9px 11px;text-align:left;cursor:pointer;overflow:hidden}
+.node:hover{border-color:var(--ink-3)}
+.node.b2{border-left-color:var(--bk2)} .node.b3{border-left-color:var(--bk3)}
+.node.b4{border-left-color:var(--bk4)} .node.b7{border-left-color:var(--bk1)}
+.node-meta{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:4px;display:flex;gap:7px}
+.node-title{font-family:var(--serif);font-size:13.5px;font-weight:600;line-height:1.35;margin:0 0 3px}
+.node-sum{font-size:10.5px;line-height:1.5;color:var(--ink-3);margin:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.edge{fill:none;stroke:var(--rule-strong);stroke-width:1}
+.edge.cross{stroke:var(--ink-3);stroke-dasharray:5 4}
+.elabel{font-family:var(--mono);font-size:9px;letter-spacing:.06em;fill:var(--ink-3);text-transform:uppercase}
+.elabel-bg{fill:var(--sheet)}
+
+.stagenote{font-size:11.5px;line-height:1.7;color:var(--ink-3);margin:12px 0 0;max-width:56rem}
+
+/* ── 右侧检视器 ── */
+.inspector{background:var(--sheet);border-left:1px solid var(--rule-strong);
+  display:grid;grid-template-rows:auto 1fr;min-height:0}
+.insp-tabs{display:flex;border-bottom:1px solid var(--rule-strong);padding:0 6px;gap:2px}
+.insp-tabs button{border:0;background:none;padding:10px 9px 8px;font-size:12px;color:var(--ink-3);
+  cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.insp-tabs button:hover{color:var(--ink-2)}
+.insp-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.insp-body{overflow:auto;padding:14px}
+.insp-eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 7px}
+.insp-h{font-family:var(--serif);font-size:17px;font-weight:600;line-height:1.4;margin:0 0 9px}
+.insp-lede{font-family:var(--serif);font-size:14px;line-height:1.8;color:var(--ink-2);margin:0 0 14px;
+  padding-left:11px;border-left:2px solid var(--ink)}
+.tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--rule-strong);padding:2px 6px;color:var(--ink-2);display:inline-block}
+.tag.agree{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.tag.diverge{border-color:var(--bk4);color:var(--bk4)}
+.tag.single{border-style:dashed}
+.kv{font-family:var(--mono);font-size:9px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-3);
+  display:block;margin:14px 0 5px}
+.insp-body p{margin:0;font-size:12.5px;line-height:1.8;color:var(--ink-2)}
+.srcs{display:grid;gap:5px;margin-top:6px}
+.src{font-size:11.5px;color:var(--ink-2);border:1px solid var(--rule);border-left-width:3px;
+  padding:5px 9px;text-decoration:none;display:block}
+.src:hover{border-color:var(--ink-3);border-left-width:3px}
+.src.s2{border-left-color:var(--bk2)} .src.s3{border-left-color:var(--bk3)}
+.src.s4{border-left-color:var(--bk4)} .src.s7{border-left-color:var(--bk1)}
+.src b{font-family:var(--serif);font-weight:600;font-size:12.5px;display:block}
+.src i{font-style:normal;font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+
+.stepper{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.stp{background:var(--sheet)}
+.stp button{width:100%;text-align:left;background:none;border:0;cursor:pointer;padding:9px 10px;
+  display:flex;gap:9px;align-items:flex-start}
+.stp button:hover{background:var(--sunk)}
+.stp .n{font-family:var(--mono);font-size:10px;color:var(--ink-3);border:1px solid var(--rule-strong);
+  width:18px;height:18px;display:grid;place-items:center;flex:none;margin-top:1px}
+.stp.open .n{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.stp .t{display:block;font-family:var(--serif);font-size:13px;font-weight:600;line-height:1.45}
+.stp .s{display:block;font-size:11px;color:var(--ink-3);margin-top:2px;line-height:1.5}
+.empty-hint{font-size:12px;color:var(--ink-3);line-height:1.75;margin:0}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <nav class="rail" aria-label="工作区">
+    <div class="rail-logo">BK</div>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><i>概览</i></button>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 7.5 15.5 16.5"/></svg><i>关联</i></button>
+    <button class="rail-btn" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><path d="M6.5 10v6a1 1 0 0 0 1 1h6"/></svg><i>探索</i></button>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><path d="M4 4h9l7 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M13 4v7h7"/></svg><i>Skill</i></button>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><i>来源</i></button>
+    <span class="rail-spacer"></span>
+    <button class="rail-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><i>最近</i></button>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <nav class="crumb" aria-label="面包屑">
+        <a href="#">书单</a><span class="crumb-sep">/</span><b>决策与判断</b><span class="crumb-sep">/</span>
+      </nav>
+      <button class="viewsel">
+        <span class="kind">问题探索 · 4 书</span>
+        <span class="name">谈判中的力量从哪里来？</span>
+        <span class="kbd">⌘K</span>
+      </button>
+      <span class="topbar-spacer"></span>
+      <button class="tbtn on">导读</button>
+      <button class="tbtn">对比另一个视图</button>
+      <button class="tbtn">导出</button>
+    </header>
+
+    <div class="stage">
+      <section class="viewport" aria-label="主舞台">
+        <div class="floatbar">
+          <div class="seg" role="group" aria-label="表示法">
+            <button data-rep="matrix" aria-pressed="true">矩阵</button>
+            <button data-rep="canvas" aria-pressed="false">画布</button>
+          </div>
+          <span class="fdiv"></span>
+          <button class="fbtn hot" id="cutbtn">维度 <b id="cutname">Compiler 默认</b> <i>▾</i></button>
+          <button class="fbtn">聚焦书籍 <b>4 / 10 本</b> <i>▾</i></button>
+          <button class="fbtn">关系类型 <b>全部</b> <i>▾</i></button>
+          <span class="count" id="count"></span>
+        </div>
+
+        <div class="cutpanel" id="cutpanel" hidden>
+          <h3>重切维度</h3>
+          <p class="hint">同一批节点换一组行，覆盖缺口会跟着变——这是专家模式独有的动作，导读模式只给 compiler 定好的那一组。</p>
+          <ul class="cutlist" id="cutlist"></ul>
+        </div>
+
+        <div id="stagebody"></div>
+        <p class="stagenote" id="stagenote"></p>
+      </section>
+
+      <aside class="inspector" aria-label="检视器">
+        <div class="insp-tabs" role="tablist">
+          <button role="tab" data-tab="guide" aria-selected="true">推理导读</button>
+          <button role="tab" data-tab="row" aria-selected="false">行详情</button>
+          <button role="tab" data-tab="src" aria-selected="false">来源</button>
+        </div>
+        <div class="insp-body" id="insp"></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script>
+/* 一份节点池，三种切法。切法只是换 group by 的字段，
+   所以「重切维度」不是换一张图，是同一批节点重新对齐。 */
+const NODES = [
+  // 第 2 本 · 影响力
+  {book:2,t:"六原理构成的心理杠杆",s:"互惠、承诺与一致、社会认同、喜好、权威、稀缺。",k:"原理",type:"原理",stage:"准备",dim:"力量从哪里来"},
+  {book:2,t:"承诺与一致",s:"人会为已做出的决定不断补理由，一致性本身就成了压力。",k:"原理",type:"原理",stage:"中场",dim:"力量从哪里来"},
+  {book:2,t:"权威与稀缺",s:"头衔和限量都不改变标的价值，只改变对方对价值的感知。",k:"原理",type:"原理",stage:"开局",dim:"力量从哪里来"},
+  {book:2,t:"信息封锁即施压",s:"稀缺与社会认同都依赖对方掌握多少信息，封锁本身就是施压。",k:"原理",type:"原理",stage:"开局",dim:"信息的作用"},
+  {book:2,t:"社会认同的依赖条件",s:"只有在不确定且他人相似时，从众才真正生效。",k:"适用条件",type:"适用条件",stage:"中场",dim:"信息的作用"},
+  {book:2,t:"信任是复利本金",s:"感召力是增值资产，破例即透支。",k:"原理",type:"原理",stage:"收尾",dim:"关系与长期影响"},
+  {book:2,t:"识别与反制",s:"当面点破正在使用的原理，是最有效的反制。",k:"方法",type:"方法",stage:"中场",dim:"关系与长期影响"},
+
+  // 第 3 本 · 优势谈判
+  {book:3,t:"八力自评量表",s:"力量是可枚举、可叠加的属性向量。",k:"原理",type:"原理",stage:"准备",dim:"力量从哪里来"},
+  {book:3,t:"四种补充力量",s:"争的是感知：谈判是感知之争，不只是事实之争。",k:"原理",type:"原理",stage:"准备",dim:"力量从哪里来"},
+  {book:3,t:"信息力",s:"隐瞒制造压力，但在信息透明时代威慑力在减弱。",k:"原理",type:"原理",stage:"开局",dim:"信息的作用"},
+  {book:3,t:"暗布信息法",s:"把「偷来的情报」标为最低可信度而非最高。",k:"方法",type:"方法",stage:"中场",dim:"信息的作用"},
+  {book:3,t:"时间压力与选项对比表",s:"时间是可投资可浪费的货币；期限是杠杆，方向取决于选项结构。",k:"方法",type:"方法",stage:"中场",dim:"时间与期限"},
+  {book:3,t:"退出能力与销售四步",s:"可退出点是生命线，「非它不可」等于短路。",k:"方法",type:"方法",stage:"中场",dim:"退出能力"},
+  {book:3,t:"双赢四规则",s:"最重要的不是「我能拿什么」，而是「不损害立场下我能给什么」。",k:"原理",type:"原理",stage:"收尾",dim:"关系与长期影响"},
+  {book:3,t:"结束祝贺仪式",s:"祝贺交付的是对方的身份叙事，缺了它协议更易在执行期被拆毁。",k:"方法",type:"方法",stage:"收尾",dim:"关系与长期影响"},
+
+  // 第 4 本 · 哈佛商学院谈判课
+  {book:4,t:"力量在架构与流程里",s:"不是个人属性，而是架构、流程、同理三处可操作的杠杆。",k:"原理",type:"原理",stage:"准备",dim:"力量从哪里来"},
+  {book:4,t:"掌控谈判流程本身",s:"谁起草最初的提案、以什么问题作起点，往往比谁更懂实质更决定结果。",k:"方法",type:"方法",stage:"开局",dim:"力量从哪里来"},
+  {book:4,t:"ICAP 分析法",s:"把对方的利益、约束、备选与观感摊开。",k:"方法",type:"方法",stage:"准备",dim:"信息的作用"},
+  {book:4,t:"绘制并验证认知差异",s:"先把双方认知差异画出来，再逐条验证而不是假设。",k:"方法",type:"方法",stage:"中场",dim:"信息的作用"},
+  {book:4,t:"勾画谈判空间",s:"由双方各自的替代方案界定，先算清两边的退出点。",k:"方法",type:"方法",stage:"准备",dim:"退出能力"},
+  {book:4,t:"幕后听众问题",s:"协议的观感往往和实质内容同样重要。",k:"适用条件",type:"适用条件",stage:"收尾",dim:"关系与长期影响"},
+  {book:4,t:"及早重塑交往条款",s:"框架越早定越省力，僵局形成后再补代价陡增。",k:"方法",type:"方法",stage:"开局",dim:"关系与长期影响"},
+
+  // 第 7 本 · 决断力
+  {book:7,t:"现实检验",s:"主动去找能证伪自己判断的证据。",k:"方法",type:"方法",stage:"中场",dim:"信息的作用"},
+  {book:7,t:"预先验尸",s:"先假设方案已经失败，再倒推失败的原因。",k:"方法",type:"方法",stage:"准备",dim:"信息的作用"},
+  {book:7,t:"拓宽选项",s:"先增加备选，再谈哪个更好。",k:"方法",type:"方法",stage:"准备",dim:"退出能力"},
+  {book:7,t:"消失选项测试",s:"如果现有选项都没了，你会怎么做？",k:"方法",type:"方法",stage:"准备",dim:"退出能力"},
+  {book:7,t:"WRAP 流程",s:"拓宽选项、现实检验、抽离情绪、预设错误。",k:"方法",type:"方法",stage:"准备",dim:"退出能力"},
+];
+
+const CUTS = [
+  { key:"dim", label:"Compiler 默认", axis:"子维度",
+    desc:"策展时给这个问题拆出的 5 个子维度",
+    rows:["力量从哪里来","信息的作用","时间与期限","退出能力","关系与长期影响"] },
+  { key:"type", label:"按知识类型", axis:"知识类型",
+    desc:"原理／方法／适用条件——看这个书单是偏解释还是偏操作",
+    rows:["原理","方法","适用条件"] },
+  { key:"stage", label:"按谈判阶段", axis:"谈判阶段",
+    desc:"准备／开局／中场／收尾——看每本书覆盖谈判的哪一段",
+    rows:["准备","开局","中场","收尾"] },
+];
+
+const CONCLUSIONS = {
+  dim: {
+    "力量从哪里来": { tag:"观点分歧", cls:"diverge",
+      note:"前两本认为力量是可枚举的属性，第 4 本认为是可操作的杠杆——这决定你去积累筹码还是去改流程。",
+      gap:"本书处理的是个人决策质量，不讨论对抗性权力。" },
+    "信息的作用": { tag:"观点分歧", cls:"diverge",
+      note:"唯一四本都谈的维度，也是分歧最深的：前两本把信息当筹码，后两本当校准工具。两条路不能同时走。" },
+    "时间与期限": { tag:"仅一本", cls:"single",
+      note:"这个书单在时间压力上只有一个来源，没有交叉验证。要补这一块得再加书。",
+      gap:"这三本都没有把时间当作独立变量处理。" },
+    "退出能力": { tag:"结论一致", cls:"agree",
+      note:"三本书从三个方向得到同一个结论，可信度最高的一行——也是「一句话结论」的来源。",
+      gap:"本书讲的是影响他人，不讨论自己的替代方案。" },
+    "关系与长期影响": { tag:"结论一致", cls:"agree",
+      note:"三本都认为关系是复利资产而非即期支付，差别只在各自给出的具体动作。",
+      gap:"本书的时间尺度止于单次决策，不延伸到关系维护。" },
+  },
+  type: {
+    "原理": { tag:"观点分歧", cls:"diverge",
+      note:"《影响力》和《优势谈判》的原理数量最多，但它们解释的是同一现象的不同层面：一个讲心理机制，一个讲权力结构。",
+      gap:"《决断力》全书没有一条被归为原理——它是一本纯流程书，这本身就是关于它的重要信息。" },
+    "方法": { tag:"结论一致", cls:"agree",
+      note:"四本书都提供可执行动作，且互不重叠：影响、施压、诊断、拓宽选项各占一段，合起来构成完整工具箱。" },
+    "适用条件": { tag:"仅两本", cls:"single",
+      note:"只有两本书明确写了自己方法的失效边界。这是整个书单最薄的一层，采用任何方法前都要自己补边界判断。",
+      gap:"这两本都没有系统交代方法的失效条件。" },
+  },
+  stage: {
+    "准备": { tag:"结论一致", cls:"agree",
+      note:"四本都认为准备阶段决定上限，《决断力》在这里最重——它几乎把全部工作都放在开口之前。" },
+    "开局": { tag:"观点分歧", cls:"diverge",
+      note:"《影响力》与《优势谈判》主张开局就施加锚定与压力，《哈佛》主张先定框架再谈实质。",
+      gap:"本书不涉及与对手的实际交互环节。" },
+    "中场": { tag:"结论一致", cls:"agree",
+      note:"四本都覆盖，动作各不相同但方向一致：中场是收集信息和调整判断的窗口，不是拼消耗的阶段。" },
+    "收尾": { tag:"结论一致", cls:"agree",
+      note:"三本都强调收尾要交付对方的叙事而不只是条款，否则协议在执行期容易被拆毁。",
+      gap:"本书止于「做出决定」，不处理协议达成之后的事。" },
+  },
+};
+
+/* 画布只画骨架：每本书 3 个节点，用来读矩阵表达不了的方向性 */
+const CANVAS = [
+  {book:2,row:0,t:"六原理构成的心理杠杆",s:"互惠、承诺、社会认同、喜好、权威、稀缺。",k:"原理"},
+  {book:2,row:1,t:"信息封锁即施压",s:"稀缺与社会认同都依赖对方掌握多少信息。",k:"原理"},
+  {book:2,row:2,t:"信任是复利本金",s:"感召力是增值资产，破例即透支。",k:"原理"},
+  {book:3,row:0,t:"八力自评量表",s:"力量是可枚举、可叠加的属性向量。",k:"原理"},
+  {book:3,row:1,t:"信息力",s:"隐瞒制造压力，但透明时代威慑力在减弱。",k:"原理"},
+  {book:3,row:2,t:"退出能力与销售四步",s:"可退出点是生命线，「非它不可」等于短路。",k:"方法"},
+  {book:4,row:0,t:"力量在架构与流程里",s:"不是个人属性，而是三处可操作的杠杆。",k:"原理"},
+  {book:4,row:1,t:"ICAP 分析法",s:"把利益、约束、备选与观感摊开。",k:"方法"},
+  {book:4,row:2,t:"勾画谈判空间",s:"由双方各自的替代方案界定。",k:"方法"},
+  {book:7,row:0,t:"拓宽选项",s:"先增加备选，再谈哪个更好。",k:"方法"},
+  {book:7,row:1,t:"现实检验",s:"主动去找能证伪自己判断的证据。",k:"方法"},
+  {book:7,row:2,t:"消失选项测试",s:"如果现有选项都没了，你会怎么做？",k:"方法"},
+];
+</script>
+<script>
+const BOOKS = { 2:"影响力", 3:"优势谈判", 4:"哈佛商学院谈判课", 7:"决断力" };
+const ORDER = [2,3,4,7];
+const esc = (s) => s.replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const state = { cut: "dim", rep: "matrix", row: null, tab: "guide" };
+
+function rowsOf(cutKey){ return CUTS.find((c)=>c.key===cutKey).rows; }
+function cellNodes(cutKey, row, book){
+  return NODES.filter((n)=>n.book===book && n[cutKey]===row);
+}
+function gapCount(cutKey){
+  let g=0;
+  for (const r of rowsOf(cutKey)) for (const b of ORDER) if (!cellNodes(cutKey,r,b).length) g++;
+  return g;
+}
+
+/* ── 矩阵 ── */
+function renderMatrix(){
+  const cut = state.cut, rows = rowsOf(cut);
+  const head = ORDER.map((b)=>`<th scope="col"><span class="bookh"><span class="bnum n${b}">${b}</span><span class="bt">${esc(BOOKS[b])}</span></span></th>`).join("");
+  const body = rows.map((r,i)=>{
+    const cells = ORDER.map((b)=>{
+      const ns = cellNodes(cut,r,b);
+      if (!ns.length) return `<td class="gap"><span>未涉及</span></td>`;
+      const shown = ns.slice(0,2).map((n)=>`<li title="${esc(n.s)}">${esc(n.t)}</li>`).join("");
+      const more = ns.length>2 ? `<p class="tmore">+${ns.length-2}</p>` : "";
+      return `<td><p class="cellc">${ns.length} 节点</p><ul class="tlist">${shown}</ul>${more}</td>`;
+    }).join("");
+    const sel = state.row===r ? ' aria-selected="true"' : "";
+    return `<tr data-row="${esc(r)}"${sel}><th scope="row"><span class="rn">${String(i+1).padStart(2,"0")}</span>${esc(r)}</th>${cells}</tr>`;
+  }).join("");
+  return `<table class="mx"><colgroup><col class="dim"><col><col><col><col></colgroup>
+    <thead><tr><th class="dimh" scope="col">${esc(CUTS.find(c=>c.key===cut).axis)}</th>${head}</tr></thead>
+    <tbody>${body}</tbody></table>`;
+}
+
+/* ── 画布（同一舞台的另一种表示） ── */
+function renderCanvas(){
+  const pos = { 2:[0,0], 3:[300,0], 4:[600,0], 7:[900,0] };
+  const nodes = CANVAS.map((n)=>{
+    const [x] = pos[n.book];
+    return `<button class="node b${n.book}" style="left:${x}px;top:${n.row*108}px">
+      <span class="node-meta"><span>第 ${n.book} 本</span><span>${esc(n.k)}</span></span>
+      <p class="node-title">${esc(n.t)}</p><p class="node-sum">${esc(n.s)}</p></button>`;
+  }).join("");
+  return `<div class="canvaswrap"><div class="canvas">
+    <svg viewBox="0 0 1136 344" aria-hidden="true">
+      <path class="edge" d="M118,88 V108"/><path class="edge" d="M118,196 V216"/>
+      <path class="edge" d="M418,88 V108"/><path class="edge" d="M718,88 V108"/><path class="edge" d="M1018,88 V108"/>
+      <path class="edge cross" d="M236,44 H300"/><path class="edge cross" d="M536,152 H600"/>
+      <path class="edge cross" d="M836,152 H900"/><path class="edge cross" d="M536,260 H600"/>
+      <rect class="elabel-bg" x="239" y="37" width="58" height="15"/><text class="elabel" x="245" y="48">观点分歧</text>
+      <rect class="elabel-bg" x="539" y="145" width="58" height="15"/><text class="elabel" x="545" y="156">观点分歧</text>
+      <rect class="elabel-bg" x="839" y="145" width="58" height="15"/><text class="elabel" x="845" y="156">结论一致</text>
+      <rect class="elabel-bg" x="539" y="253" width="58" height="15"/><text class="elabel" x="545" y="264">结论一致</text>
+    </svg>${nodes}</div></div>`;
+}
+
+/* ── 检视器 ── */
+function renderInspector(){
+  if (state.tab === "row") {
+    if (!state.row) return `<p class="insp-eyebrow">行详情</p><p class="empty-hint">在左边的矩阵里点任意一行，这里显示那一行的跨书结论与依据。</p>`;
+    const r = state.row, cut = state.cut;
+    const info = (CONCLUSIONS[cut] || {})[r];
+    const covered = ORDER.filter((b)=>cellNodes(cut,r,b).length);
+    const missing = ORDER.filter((b)=>!cellNodes(cut,r,b).length);
+    return `<p class="insp-eyebrow">行详情 · ${esc(CUTS.find(c=>c.key===cut).axis)}</p>
+      <h2 class="insp-h">${esc(r)}</h2>
+      <p><span class="tag ${info ? info.cls : ""}">${info ? esc(info.tag) : "—"}</span></p>
+      <span class="kv">覆盖</span><p>${covered.length} / 4 本 · 共 ${ORDER.reduce((s,b)=>s+cellNodes(cut,r,b).length,0)} 个节点</p>
+      ${info ? `<span class="kv">跨书结论</span><p>${esc(info.note)}</p>` : ""}
+      ${missing.length ? `<span class="kv">未覆盖</span><p>${missing.map((b)=>`第 ${b} 本《${BOOKS[b]}》`).join("、")}——${esc(info && info.gap ? info.gap : "这一维度在这些书里没有对应内容。")}</p>` : ""}
+      <span class="kv">依据</span>
+      <div class="srcs">${covered.flatMap((b)=>cellNodes(cut,r,b).slice(0,2).map((n)=>
+        `<a class="src s${b}" href="#"><b>${esc(n.t)}</b><i>第 ${b} 本 · ${esc(BOOKS[b])} · ${esc(n.k)}</i></a>`)).join("")}</div>`;
+  }
+  if (state.tab === "src") {
+    return `<p class="insp-eyebrow">来源</p><p class="empty-hint">这一视图的 27 个节点分布在 4 本书的 11 个章节里。选中某一行或某个节点后，这里列出可回溯的原文位置。</p>`;
+  }
+  return `<p class="insp-eyebrow">问题探索 · 4 步</p>
+    <h2 class="insp-h">谈判中的力量从哪里来？</h2>
+    <p class="insp-lede">力量不是你有多少筹码，而是你有多少可以走开的路：四本书在「退出能力」上罕见地完全一致，分歧集中在信息该当筹码还是当校准工具。</p>
+    <ol class="stepper">
+      <li class="stp"><button><span class="n">1</span><span><span class="t">先算清自己的退出点</span><span class="s">四本书唯一完全一致的地方</span></span></button></li>
+      <li class="stp open"><button><span class="n">2</span><span><span class="t">分清力量是属性还是杠杆</span><span class="s">决定去积累筹码还是去改流程</span></span></button></li>
+      <li class="stp"><button><span class="n">3</span><span><span class="t">决定信息的用法</span><span class="s">当筹码就封锁，当校准就摊开</span></span></button></li>
+      <li class="stp"><button><span class="n">4</span><span><span class="t">把结果放进关系的时间轴</span><span class="s">短期赢面与长期信任本金的取舍</span></span></button></li>
+    </ol>
+    <span class="kv">这个视图的表示法</span>
+    <p>4 本书共答一问，主舞台默认用矩阵；画布保留，用来读方向性（谁反驳谁）。2 本书时默认反过来。</p>`;
+}
+
+function renderCutList(){
+  document.getElementById("cutlist").innerHTML = CUTS.map((c)=>
+    `<li><button type="button" data-cut="${c.key}" aria-pressed="${c.key===state.cut}">
+      <span class="ct">${esc(c.label)}</span><span class="cs">${esc(c.desc)}</span>
+      <span class="cg">${c.rows.length} 行 · ${gapCount(c.key)} 个未覆盖格</span></button></li>`).join("");
+}
+
+function render(){
+  document.getElementById("stagebody").innerHTML =
+    state.rep === "matrix" ? renderMatrix() : renderCanvas();
+  const cut = CUTS.find((c)=>c.key===state.cut);
+  document.getElementById("cutname").textContent = cut.label;
+  document.getElementById("count").textContent =
+    state.rep === "matrix"
+      ? `${cut.rows.length} × 4 · 覆盖 ${cut.rows.length*4-gapCount(state.cut)} / ${cut.rows.length*4} 格`
+      : `12 / 27 节点 · 骨架`;
+  document.getElementById("stagenote").textContent =
+    state.rep === "matrix"
+      ? "斜线格＝这本书没有覆盖这一行。换一组维度，缺口会跟着变——这正是重切的意义：不同的切法暴露不同的空白。"
+      : "画布只画骨架，用来读矩阵表达不了的方向性：谁推进谁、谁反驳谁。";
+  document.querySelectorAll("[data-rep]").forEach((b)=>b.setAttribute("aria-pressed", b.dataset.rep===state.rep));
+  document.querySelectorAll("[data-tab]").forEach((b)=>b.setAttribute("aria-selected", b.dataset.tab===state.tab));
+  document.getElementById("insp").innerHTML = renderInspector();
+  renderCutList();
+}
+
+document.addEventListener("click",(e)=>{
+  const rep = e.target.closest("[data-rep]");
+  const cut = e.target.closest("[data-cut]");
+  const tab = e.target.closest("[data-tab]");
+  const row = e.target.closest("[data-row]");
+  const cutbtn = e.target.closest("#cutbtn");
+  const panel = document.getElementById("cutpanel");
+  if (rep) { state.rep = rep.dataset.rep; }
+  else if (cut) { state.cut = cut.dataset.cut; state.row = null; panel.hidden = true; }
+  else if (tab) { state.tab = tab.dataset.tab; }
+  else if (row) { state.row = row.dataset.row; state.tab = "row"; }
+  else if (cutbtn) { panel.hidden = !panel.hidden; return; }
+  else { if (!e.target.closest("#cutpanel")) panel.hidden = true; return; }
+  render();
+});
+document.addEventListener("keydown",(e)=>{ if (e.key === "Escape") document.getElementById("cutpanel").hidden = true; });
+
+render();
+</script>
+</body>
+</html>

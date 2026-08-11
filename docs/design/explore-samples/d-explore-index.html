@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向 D · 探索索引（10 本书 / 200 个视图）— 探索页样张</title>
+<style>
+:root{
+  /* A / C2 的纸墨材质，换成绿色系纸张：结构不变，只移色相 */
+  --paper:#f4faf3; --sheet:#ffffff; --sheet-sunk:#e9f1e7; --sunk:#eaf2e8;
+  --ink:#1b2620; --ink-2:#44544b;
+  /* #627369 而不是更浅的灰绿：13px 的一句话结论按正文算，需要 4.5:1
+     （paper 4.59 / sheet 4.92）。原暖色版这里只有 3.86:1，不达标。 */
+  --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+
+  /* 书籍色：等明度、按色相区分（分类色的标准做法），最小相邻色相间距 27.8°。
+     只有 6 个，第 7 本起循环复用——身份由数字徽章承担，颜色是辅助线索。 */
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288; --bk4:#a8453f; --bk5:#1c6f6c; --bk6:#5f4a86;
+  --synth:#5c6b60;
+
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:78rem;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+button{font:inherit;color:inherit}
+
+/* 报头 */
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);display:flex;align-items:baseline;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
+.masthead-sep{width:1px;height:14px;background:var(--rule-strong);align-self:center}
+.masthead-crumb{font-size:13px;color:var(--ink-3)}
+.masthead-crumb a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.masthead-spacer{flex:1}
+.lang{font-size:12px;color:var(--ink-3);letter-spacing:.06em;background:none;border:0;cursor:pointer;padding:var(--s1) var(--s2)}
+.folio{border-bottom:1px solid var(--rule)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6)}
+.folio a{font-size:13.5px;color:var(--ink-3);text-decoration:none;padding:var(--s3) 0;
+  border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.folio a[aria-current]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+
+.sheet{max-width:var(--page);margin:0 auto;padding:0 var(--s6) var(--s8)}
+
+/* 卷首 */
+.frontmatter{padding:var(--s7) 0 var(--s5)}
+.eyebrow{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+  font-family:var(--mono);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,3.6vw,40px);line-height:1.26;margin:0 0 var(--s3)}
+.standfirst{font-family:var(--serif);font-size:18px;line-height:1.8;color:var(--ink-2);margin:0;max-width:46rem}
+
+/* 书籍花名册：数字是主标识，颜色是辅助 */
+.roster{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s4)}
+.bchip{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:none;
+  padding:4px 9px 4px 5px;font-size:12.5px;color:var(--ink-3);cursor:pointer}
+.bchip:hover{border-color:var(--rule-strong);color:var(--ink)}
+.bchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
+.bchip[aria-pressed="true"] .bnum{background:var(--sheet);color:var(--ink);border-color:var(--sheet)}
+.bnum{font-family:var(--mono);font-size:10.5px;font-weight:600;width:20px;height:20px;flex:none;
+  display:grid;place-items:center;border:1px solid var(--rule-strong);color:var(--ink-2);
+  background:var(--sheet);border-bottom-width:3px}
+.bk1{border-bottom-color:var(--bk1)} .bk2{border-bottom-color:var(--bk2)} .bk3{border-bottom-color:var(--bk3)}
+.bk4{border-bottom-color:var(--bk4)} .bk5{border-bottom-color:var(--bk5)} .bk6{border-bottom-color:var(--bk6)}
+
+/* 检索台 */
+.console{position:sticky;top:0;z-index:30;background:var(--sunk);
+  border-bottom:1px solid var(--rule-strong);margin-top:var(--s6);padding:var(--s5) var(--s6) 0;
+  margin-left:calc(var(--s6) * -1);margin-right:calc(var(--s6) * -1)}
+.searchrow{display:flex;align-items:baseline;gap:var(--s4);border-bottom:1px solid var(--ink);padding-bottom:var(--s3)}
+.searchrow label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);flex:none}
+#q{flex:1;min-width:0;border:0;background:none;font-family:var(--serif);font-size:22px;color:var(--ink);padding:0;outline:0}
+#q::placeholder{color:var(--rule-strong)}
+.clearq{background:none;border:0;cursor:pointer;font-family:var(--mono);font-size:11px;color:var(--ink-3);
+  border-bottom:1px solid var(--rule-strong);padding:0 0 1px}
+.clearq:hover{color:var(--ink)}
+.clearq[hidden]{display:none}
+
+.facets{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s6);padding:var(--s4) 0 var(--s3);align-items:center}
+.fgroup{display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap}
+.flabel{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-right:var(--s1)}
+.fchip{border:0;border-bottom:1px solid transparent;background:none;padding:4px 2px;font-size:13px;
+  color:var(--ink-2);cursor:pointer;display:inline-flex;align-items:baseline;gap:6px}
+.fchip:hover{border-bottom-color:var(--ink-3);color:var(--ink)}
+.fchip[aria-pressed="true"]{background:var(--ink);color:var(--sheet);padding:4px 9px;border-bottom-color:transparent}
+.fchip b{font-family:var(--mono);font-size:10.5px;font-weight:400;color:var(--ink-3)}
+.fchip[aria-pressed="true"] b{color:var(--rule-strong)}
+
+.resultbar{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);
+  padding:0 0 var(--s3);font-family:var(--mono);font-size:11.5px;color:var(--ink-3);letter-spacing:.04em;flex-wrap:wrap}
+.resultbar b{color:var(--ink);font-weight:600;font-size:13px}
+.reset{background:none;border:0;cursor:pointer;font-family:var(--mono);font-size:11px;color:var(--ink-3);
+  border-bottom:1px solid var(--rule-strong);padding:0 0 1px}
+.reset:hover{color:var(--ink)}
+
+/* 书对索引：把 C(10,2) 变成可扫读的矩阵 */
+.matrix{border-bottom:1px solid var(--rule);margin-bottom:var(--s5)}
+.matrix > summary{list-style:none;cursor:pointer;padding:var(--s4) 0;display:flex;align-items:baseline;gap:var(--s4);flex-wrap:wrap}
+.matrix > summary::-webkit-details-marker{display:none}
+.matrix-t{font-family:var(--serif);font-size:16px;font-weight:600}
+.matrix-n{font-size:13px;color:var(--ink-3);flex:1;min-width:12rem}
+.matrix-toggle{font-family:var(--mono);font-size:11px;color:var(--ink-2);border-bottom:1px solid var(--rule-strong);padding-bottom:2px}
+.matrix[open] .matrix-toggle .t1{display:none}
+.matrix:not([open]) .matrix-toggle .t2{display:none}
+.matrix-body{padding:0 0 var(--s5);overflow:auto}
+table.mx{border-collapse:collapse;font-family:var(--mono);font-size:11px}
+table.mx th,table.mx td{border:1px solid var(--rule);width:30px;height:26px;text-align:center;padding:0;color:var(--ink-3)}
+table.mx th{background:var(--sheet-sunk);color:var(--ink-2);font-weight:600}
+table.mx td.on{cursor:pointer;color:var(--ink);background:var(--sheet)}
+table.mx td.on:hover{background:var(--ink);color:var(--sheet)}
+table.mx td.off{background:transparent;color:var(--rule-strong)}
+table.mx td.self{background:var(--sheet-sunk)}
+
+/* 结果区 */
+.panorama{display:flex;align-items:baseline;gap:var(--s4);text-decoration:none;color:inherit;
+  border:1px solid var(--rule-strong);background:var(--sheet);padding:var(--s4) var(--s5);margin-top:var(--s5);
+  flex-wrap:wrap}
+.panorama:hover{border-color:var(--ink-3)}
+.pano-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-3);flex:none}
+.pano-main{flex:1;min-width:14rem;display:grid;gap:2px}
+.pano-t{font-family:var(--serif);font-size:18px;font-weight:600}
+.pano-n{font-size:12.5px;color:var(--ink-3)}
+.pano-go{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);letter-spacing:.04em;
+  border-bottom:1px solid var(--rule-strong);padding-bottom:2px;flex:none}
+
+.section{margin-top:var(--s8)}
+.section-head{position:sticky;top:var(--stick,0);background:var(--paper);z-index:10;
+  display:flex;align-items:baseline;gap:var(--s3);padding:var(--s4) 0 var(--s3);
+  border-bottom:2px solid var(--ink)}
+.section-head h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0;letter-spacing:.01em}
+.section-head .cnt{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.06em}
+.section-head .more{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--ink-3);
+  background:none;border:0;cursor:pointer;border-bottom:1px solid var(--rule-strong);padding:0 0 1px}
+.section-head .more:hover{color:var(--ink)}
+
+.rows{list-style:none;margin:0;padding:0}
+.row{border-bottom:1px solid var(--rule)}
+.row a{display:grid;grid-template-columns:2.4rem minmax(0,1fr) auto auto;gap:var(--s4);align-items:baseline;
+  padding:var(--s4) var(--s2);text-decoration:none;color:inherit}
+.row a:hover{background:var(--sheet)}
+.rn{font-family:var(--mono);font-size:10.5px;color:var(--rule-strong);letter-spacing:.04em}
+.rmain{min-width:0;display:flex;align-items:baseline;gap:var(--s3)}
+.rtitle{font-family:var(--serif);font-size:17px;font-weight:600;line-height:1.45;color:var(--ink);
+  flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row mark{background:#cfe8c6;color:inherit;padding:0 1px;border-radius:2px}
+.rreason{font-size:13px;line-height:1.65;color:var(--ink-3);
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbooks{display:flex;gap:4px;flex:none}
+.rnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none;letter-spacing:.04em;min-width:4.2rem;text-align:right}
+@media (max-width:52rem){
+  .row a{grid-template-columns:2rem minmax(0,1fr);row-gap:var(--s2)}
+  .rbooks,.rnodes{grid-column:2}
+  .rnodes{text-align:left}
+  .rmain{display:block}
+  .rtitle{display:block;max-width:none;white-space:normal;margin-bottom:3px}
+  .rreason{display:block}
+}
+
+/* ── 窄屏：报头换行、工作区导航横向滚动、检索台压到两行 ── */
+@media (max-width:44rem){
+  .masthead-inner{flex-wrap:wrap;gap:var(--s2) var(--s4);padding:var(--s3) var(--s4)}
+  .masthead-sep{display:none}
+  .masthead-crumb{order:3;flex-basis:100%}
+  .masthead-spacer{display:none}
+  .lang{margin-left:auto;padding-left:0}
+  .folio-inner{padding:0 var(--s4);overflow-x:auto;scrollbar-width:none;gap:var(--s5)}
+  .folio-inner::-webkit-scrollbar{display:none}
+  .sheet{padding:0 var(--s4) var(--s7)}
+  .console{padding-top:var(--s4)}
+  #q{font-size:17px}
+  .facets{flex-direction:column;align-items:stretch;gap:var(--s2);padding:var(--s3) 0}
+  .fgroup{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .fgroup::-webkit-scrollbar{display:none}
+  .fgroup .fchip{flex:none}
+  .flabel{flex:none}
+  .roster{gap:var(--s1)}
+}
+
+.empty{padding:var(--s8) 0;text-align:center;color:var(--ink-3)}
+.empty p{font-family:var(--serif);font-size:18px;margin:0 0 var(--s3);color:var(--ink-2)}
+.kbd{font-family:var(--mono);font-size:10.5px;border:1px solid var(--rule-strong);padding:1px 5px;color:var(--ink-3)}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="wordmark" href="#">Books&nbsp;to&nbsp;Knowledge&nbsp;Graph</a>
+    <span class="masthead-sep"></span>
+    <span class="masthead-crumb"><a href="#">书单</a> · 决策与判断</span>
+    <span class="masthead-spacer"></span>
+    <button class="lang">简体中文 ／ EN</button>
+  </div>
+</header>
+
+<nav class="folio" aria-label="工作区">
+  <div class="folio-inner">
+    <a href="#">概览</a><a href="#">书间关联</a><a href="#" aria-current="page">探索</a>
+    <a href="#">Collection Skill</a><a href="#">来源</a>
+  </div>
+</nav>
+
+<main class="sheet">
+  <div class="frontmatter">
+    <p class="eyebrow">探索 · 视图索引</p>
+    <h1>199 个视图</h1>
+    <p class="standfirst">这个书单有 10 本书、1,240 个知识点、320 条跨书关系。下面每一个视图都是一份已经写好的推理导读——先找到你要回答的问题，再进去看图。看全部节点请用下面的全景图。</p>
+    <div class="roster" id="roster" role="group" aria-label="按书籍筛选"></div>
+  </div>
+
+  <div class="console">
+    <div class="searchrow">
+      <label for="q">检索</label>
+      <input id="q" type="search" autocomplete="off" placeholder="搜索问题、概念或书名，例如「锚定」「僵局」「噪声」">
+      <button class="clearq" id="clearq" hidden>清除</button>
+    </div>
+
+    <div class="facets">
+      <div class="fgroup" id="kindFacets" role="group" aria-label="按视图类型筛选">
+        <span class="flabel">视图类型</span>
+      </div>
+      <div class="fgroup" id="relFacets" role="group" aria-label="按关系类型筛选">
+        <span class="flabel">关系类型</span>
+      </div>
+    </div>
+
+    <div class="resultbar">
+      <span id="count"></span>
+      <button class="reset" id="reset">重置全部筛选</button>
+    </div>
+  </div>
+
+  <a class="panorama" href="#">
+    <span class="pano-label">全景</span>
+    <span class="pano-main">
+      <span class="pano-t">完整全景图</span>
+      <span class="pano-n">10 本书全部书内骨架与跨书关系 · 1,240 个节点 · 320 条跨书关系</span>
+    </span>
+    <span class="pano-go">打开全景 →</span>
+  </a>
+
+  <details class="matrix">
+    <summary>
+      <span class="matrix-t">书对索引</span>
+      <span class="matrix-n">140 个跨书主题分布在 38 个书对上——点格子直接筛出那一对的全部视图。</span>
+      <span class="matrix-toggle"><span class="t1">展开 ▾</span><span class="t2">收起 ▴</span></span>
+    </summary>
+    <div class="matrix-body" id="matrix"></div>
+  </details>
+
+  <div id="results"></div>
+</main>
+
+<script>
+const DATA = {"collection":{"title":"决策与判断","books":[{"i":1,"title":"思考，快与慢"},{"i":2,"title":"影响力"},{"i":3,"title":"优势谈判"},{"i":4,"title":"哈佛商学院谈判课"},{"i":5,"title":"反脆弱"},{"i":6,"title":"超预测"},{"i":7,"title":"决断力"},{"i":8,"title":"噪声"},{"i":9,"title":"黑天鹅"},{"i":10,"title":"事实"}],"nodes":1240,"crossBook":320},"views":[{"kind":"full-graph","title":"完整全景","reason":"10 本书的全部书内逻辑骨架与跨书关系，共 1,240 个节点。","books":[1,2,3,4,5,6,7,8,9,10],"nodes":1240,"rel":null,"key":"v000"},{"kind":"common-question","title":"在信息不足时该怎么开价？","reason":"先用外部视角定区间，再用锚定拉开空间，最后靠取舍法回收让步。","books":[1,3,4,6],"nodes":9,"rel":"diverges","key":"v001"},{"kind":"common-question","title":"怎么判断一个判断是不是被噪声污染了？","reason":"同一材料让不同人独立评分，先量出离散度，再决定要不要上决策卫生。","books":[1,6,8],"nodes":18,"rel":"diverges","key":"v002"},{"kind":"multi-perspective","title":"如何在僵局中不让步也能推进？","reason":"先分清僵局层级，再改流程要素而不是改价格。","books":[3,4],"nodes":18,"rel":"complementary_combination","key":"v003"},{"kind":"multi-perspective","title":"什么时候该相信直觉？","reason":"任务有稳定规律、反馈及时、你练过足够多次——三条同时成立才行。","books":[1,6,9],"nodes":13,"rel":"complementary_combination","key":"v004"},{"kind":"multi-perspective","title":"怎么避免团队把选项想窄？","reason":"先做消失选项测试，再拓宽备选，最后预先验尸。","books":[1,7,8],"nodes":17,"rel":"diverges","key":"v005"},{"kind":"common-question","title":"对方说「这是最后价格」，怎么办？","reason":"把最后通牒当待检验假设，用时间和验证把赌注踢回去。","books":[2,3,4],"nodes":11,"rel":"complementary_combination","key":"v006"},{"kind":"multi-perspective","title":"如何设计一个抗错的方案？","reason":"两端下注、中间留空，把不可逆的部分压到最小。","books":[5,7,9],"nodes":13,"rel":"complementary_combination","key":"v007"},{"kind":"multi-perspective","title":"怎么让预测变得可复盘？","reason":"先把话说成概率，再定结算时点，最后逼自己更新。","books":[1,6,9],"nodes":16,"rel":"diverges","key":"v008"},{"kind":"common-question","title":"为什么专家也会集体看错？","reason":"叙事谬误加沉默证据，让所有人只看见活下来的样本。","books":[1,9,10],"nodes":8,"rel":"knowledge_to_action","key":"v009"},{"kind":"multi-perspective","title":"如何降低一次重大决策的后悔概率？","reason":"抽离情绪、拓宽选项、预设错误，三步都做完再签字。","books":[1,5,7],"nodes":12,"rel":"complementary_combination","key":"v010"},{"kind":"multi-perspective","title":"怎么识别对方在用互惠绑架你？","reason":"先分清是礼物还是钩子，再决定要不要接。","books":[2,3],"nodes":14,"rel":"diverges","key":"v011"},{"kind":"multi-perspective","title":"规模数字怎么才不会骗人？","reason":"永远问分母，永远和另一个数比。","books":[1,8,10],"nodes":13,"rel":"complementary_combination","key":"v012"},{"kind":"multi-perspective","title":"如何在不撕破脸的情况下拒绝？","reason":"把压力放到规则和上级身上，别放到人身上。","books":[2,3,4],"nodes":10,"rel":"knowledge_to_action","key":"v013"},{"kind":"common-question","title":"怎么建立一个能自我纠错的团队？","reason":"共同尺度、独立打分、事后复盘，缺一不可。","books":[6,7,8],"nodes":15,"rel":"knowledge_to_action","key":"v014"},{"kind":"multi-perspective","title":"面对小概率巨大损失该怎么办？","reason":"先认清自己在极端斯坦，再用杠铃策略切掉尾部。","books":[1,5,9],"nodes":12,"rel":"complementary_combination","key":"v015"},{"kind":"common-question","title":"如何判断该继续还是止损？","reason":"看沉没成本有没有被算进去，看退出选项还剩几个。","books":[1,5,7],"nodes":17,"rel":"complementary_combination","key":"v016"},{"kind":"multi-perspective","title":"怎么让对方觉得自己赢了？","reason":"把最后一步让步留给对方的叙事，而不是留给价格。","books":[2,3,4],"nodes":11,"rel":"complementary_combination","key":"v017"},{"kind":"common-question","title":"为什么同一个方案换个说法就通过了？","reason":"框架效应加对比效应，评估基准被悄悄换掉了。","books":[1,2,4],"nodes":8,"rel":"complementary_combination","key":"v018"},{"kind":"common-question","title":"怎么给一个没先例的事情估数？","reason":"费米分解到可查的量级，再逐层收窄。","books":[1,6,7],"nodes":16,"rel":"knowledge_to_action","key":"v019"},{"kind":"common-question","title":"如何区分运气和能力？","reason":"看反馈周期、看样本量、看反例是否被记录。","books":[5,6,9],"nodes":14,"rel":"convergent_conclusion","key":"v020"},{"kind":"common-question","title":"怎么防止会议把决策拖成共识稀释？","reason":"先谈流程再谈实质，把决策权和讨论权分开。","books":[4,7,8],"nodes":10,"rel":"diverges","key":"v021"},{"kind":"common-question","title":"世界在变好还是变坏？","reason":"先看趋势线再看断点，别让负面型直觉替你回答。","books":[1,9,10],"nodes":10,"rel":"knowledge_to_action","key":"v022"},{"kind":"multi-perspective","title":"怎么知道自己是不是过度自信？","reason":"去查你上次说「很确定」的那些事，兑现了几件。","books":[1,6,9],"nodes":9,"rel":"complementary_combination","key":"v023"},{"kind":"common-question","title":"如何让一个流程越用越强？","reason":"把小失败做便宜、做频繁，让信息回流。","books":[5,6,7],"nodes":17,"rel":"complementary_combination","key":"v024"},{"kind":"local-bridge","title":"从信念更新到直线型直觉","reason":"信念更新提供了判断依据，直线型直觉提供了失败时的退路。","books":[6,10],"nodes":7,"rel":"convergent_conclusion","key":"v025"},{"kind":"local-bridge","title":"从概率刻度到判断噪声","reason":"两本书都指向同一个动作，但超预测从机制入手，噪声从场景入手。","books":[6,8],"nodes":6,"rel":"diverges","key":"v026"},{"kind":"local-bridge","title":"从前景理论到医源性损伤","reason":"《反脆弱》的医源性损伤补上了《思考，快与慢》在前景理论里没说清的适用边界。","books":[1,5],"nodes":7,"rel":"knowledge_to_action","key":"v027"},{"kind":"local-bridge","title":"从系统一与系统二到决策卫生","reason":"《噪声》的决策卫生补上了《思考，快与慢》在系统一与系统二里没说清的适用边界。","books":[1,8],"nodes":11,"rel":"convergent_conclusion","key":"v028"},{"kind":"local-bridge","title":"从永久测试版到游戏谬误","reason":"两本书都指向同一个动作，但超预测从机制入手，黑天鹅从场景入手。","books":[6,9],"nodes":5,"rel":"convergent_conclusion","key":"v029"},{"kind":"local-bridge","title":"从医源性损伤到抽离情绪","reason":"医源性损伤提供了判断依据，抽离情绪提供了失败时的退路。","books":[5,7],"nodes":8,"rel":"diverges","key":"v030"},{"kind":"local-bridge","title":"从凸性效应到恐惧型直觉","reason":"《事实》的恐惧型直觉补上了《反脆弱》在凸性效应里没说清的适用边界。","books":[5,10],"nodes":6,"rel":"complementary_combination","key":"v031"},{"kind":"local-bridge","title":"从更高权威法到事后复盘","reason":"把更高权威法当作诊断，把事后复盘当作处方，顺序不能颠倒。","books":[3,6],"nodes":4,"rel":"complementary_combination","key":"v032"},{"kind":"local-bridge","title":"从权威暗示到共同尺度","reason":"《噪声》的共同尺度补上了《影响力》在权威暗示里没说清的适用边界。","books":[2,8],"nodes":8,"rel":"diverges","key":"v033"},{"kind":"local-bridge","title":"从取舍法到二分法本能","reason":"《优势谈判》的取舍法解释了为什么有效，《事实》的二分法本能给出了可执行的步骤。","books":[3,10],"nodes":8,"rel":"diverges","key":"v034"},{"kind":"local-bridge","title":"从试错优先到事后复盘","reason":"《反脆弱》认为应该试错优先，《超预测》记录的反例说明这条路并非唯一解。","books":[5,6],"nodes":5,"rel":"diverges","key":"v035"},{"kind":"local-bridge","title":"从好人／坏人法到现实检验","reason":"《优势谈判》认为应该好人／坏人法，《决断力》记录的反例说明这条路并非唯一解。","books":[3,7],"nodes":11,"rel":"convergent_conclusion","key":"v036"},{"kind":"local-bridge","title":"从规划谬误到预设错误","reason":"两本书都指向同一个动作，但思考，快与慢从机制入手，决断力从场景入手。","books":[1,7],"nodes":5,"rel":"convergent_conclusion","key":"v037"},{"kind":"local-bridge","title":"从战略性歧义到判断噪声","reason":"把战略性歧义当作诊断，把判断噪声当作处方，顺序不能颠倒。","books":[4,8],"nodes":8,"rel":"convergent_conclusion","key":"v038"},{"kind":"local-bridge","title":"从皮肤在场到尾部风险","reason":"《反脆弱》的皮肤在场解释了为什么有效，《黑天鹅》的尾部风险给出了可执行的步骤。","books":[5,9],"nodes":5,"rel":"complementary_combination","key":"v039"},{"kind":"local-bridge","title":"从锚定效应到喜好原理","reason":"锚定效应负责把问题看清楚，喜好原理负责把代价降下来。","books":[1,2],"nodes":8,"rel":"complementary_combination","key":"v040"},{"kind":"local-bridge","title":"从ICAP 分析到现实检验","reason":"ICAP 分析提供了判断依据，现实检验提供了失败时的退路。","books":[4,7],"nodes":10,"rel":"knowledge_to_action","key":"v041"},{"kind":"local-bridge","title":"从对比效应到规模错觉","reason":"《影响力》的对比效应解释了为什么有效，《事实》的规模错觉给出了可执行的步骤。","books":[2,10],"nodes":8,"rel":"complementary_combination","key":"v042"},{"kind":"local-bridge","title":"从开价锚定到战略性歧义","reason":"开价锚定负责把问题看清楚，战略性歧义负责把代价降下来。","books":[3,4],"nodes":6,"rel":"complementary_combination","key":"v043"},{"kind":"local-bridge","title":"从掌控流程到规模错觉","reason":"掌控流程提供了判断依据，规模错觉提供了失败时的退路。","books":[4,10],"nodes":4,"rel":"knowledge_to_action","key":"v044"},{"kind":"local-bridge","title":"从同理心到试错优先","reason":"两本书都指向同一个动作，但哈佛商学院谈判课从机制入手，反脆弱从场景入手。","books":[4,5],"nodes":4,"rel":"complementary_combination","key":"v045"},{"kind":"local-bridge","title":"从同理心到团队校准","reason":"《超预测》的团队校准补上了《哈佛商学院谈判课》在同理心里没说清的适用边界。","books":[4,6],"nodes":5,"rel":"convergent_conclusion","key":"v046"},{"kind":"local-bridge","title":"从事后复盘到预先验尸","reason":"《超预测》认为应该事后复盘，《决断力》记录的反例说明这条路并非唯一解。","books":[6,7],"nodes":8,"rel":"convergent_conclusion","key":"v047"},{"kind":"local-bridge","title":"从拓宽选项到规模错觉","reason":"拓宽选项提供了判断依据，规模错觉提供了失败时的退路。","books":[7,10],"nodes":7,"rel":"complementary_combination","key":"v048"},{"kind":"local-bridge","title":"从喜好原理到搁置术","reason":"两本书都指向同一个动作，但影响力从机制入手，优势谈判从场景入手。","books":[2,3],"nodes":11,"rel":"convergent_conclusion","key":"v049"},{"kind":"local-bridge","title":"从锚定效应到规模错觉","reason":"《思考，快与慢》认为应该锚定效应，《事实》记录的反例说明这条路并非唯一解。","books":[1,10],"nodes":10,"rel":"knowledge_to_action","key":"v050"},{"kind":"local-bridge","title":"从稀缺原理到杠铃策略","reason":"把稀缺原理当作诊断，把杠铃策略当作处方，顺序不能颠倒。","books":[2,5],"nodes":4,"rel":"diverges","key":"v051"},{"kind":"local-bridge","title":"从框架效应到蚕食法","reason":"两本书都指向同一个动作，但思考，快与慢从机制入手，优势谈判从场景入手。","books":[1,3],"nodes":6,"rel":"convergent_conclusion","key":"v052"},{"kind":"local-bridge","title":"从消失选项测试到极端斯坦","reason":"消失选项测试提供了判断依据，极端斯坦提供了失败时的退路。","books":[7,9],"nodes":6,"rel":"convergent_conclusion","key":"v053"},{"kind":"local-bridge","title":"从战略性歧义到沉默证据","reason":"两本书都指向同一个动作，但哈佛商学院谈判课从机制入手，黑天鹅从场景入手。","books":[4,9],"nodes":6,"rel":"convergent_conclusion","key":"v054"},{"kind":"local-bridge","title":"从沉默证据到恐惧型直觉","reason":"沉默证据提供了判断依据，恐惧型直觉提供了失败时的退路。","books":[9,10],"nodes":11,"rel":"diverges","key":"v055"},{"kind":"local-bridge","title":"从喜好原理到幕后听众","reason":"《影响力》认为应该喜好原理，《哈佛商学院谈判课》记录的反例说明这条路并非唯一解。","books":[2,4],"nodes":9,"rel":"knowledge_to_action","key":"v056"},{"kind":"local-bridge","title":"从框架效应到游戏谬误","reason":"两本书都指向同一个动作，但思考，快与慢从机制入手，黑天鹅从场景入手。","books":[1,9],"nodes":5,"rel":"complementary_combination","key":"v057"},{"kind":"local-bridge","title":"从系统一与系统二到信念更新","reason":"把系统一与系统二当作诊断，把信念更新当作处方，顺序不能颠倒。","books":[1,6],"nodes":8,"rel":"convergent_conclusion","key":"v058"},{"kind":"local-bridge","title":"从共同尺度到直线型直觉","reason":"《噪声》认为应该共同尺度，《事实》记录的反例说明这条路并非唯一解。","books":[8,10],"nodes":9,"rel":"knowledge_to_action","key":"v059"},{"kind":"local-bridge","title":"从承诺与一致到永久测试版","reason":"《影响力》的承诺与一致解释了为什么有效，《超预测》的永久测试版给出了可执行的步骤。","books":[2,6],"nodes":10,"rel":"convergent_conclusion","key":"v060"},{"kind":"local-bridge","title":"从好人／坏人法到试错优先","reason":"《优势谈判》的好人／坏人法解释了为什么有效，《反脆弱》的试错优先给出了可执行的步骤。","books":[3,5],"nodes":5,"rel":"complementary_combination","key":"v061"},{"kind":"local-bridge","title":"从WRAP 流程到事前审查","reason":"《决断力》认为应该WRAP 流程，《噪声》记录的反例说明这条路并非唯一解。","books":[7,8],"nodes":8,"rel":"convergent_conclusion","key":"v062"},{"kind":"local-bridge","title":"从概率刻度到直线型直觉","reason":"把概率刻度当作诊断，把直线型直觉当作处方，顺序不能颠倒。","books":[6,10],"nodes":9,"rel":"diverges","key":"v063"},{"kind":"local-bridge","title":"从信念更新到判断噪声","reason":"信念更新负责把问题看清楚，判断噪声负责把代价降下来。","books":[6,8],"nodes":5,"rel":"knowledge_to_action","key":"v064"},{"kind":"local-bridge","title":"从系统一与系统二到可选性","reason":"系统一与系统二负责把问题看清楚，可选性负责把代价降下来。","books":[1,5],"nodes":8,"rel":"knowledge_to_action","key":"v065"},{"kind":"local-bridge","title":"从框架效应到决策卫生","reason":"把框架效应当作诊断，把决策卫生当作处方，顺序不能颠倒。","books":[1,8],"nodes":5,"rel":"complementary_combination","key":"v066"},{"kind":"local-bridge","title":"从事后复盘到游戏谬误","reason":"把事后复盘当作诊断，把游戏谬误当作处方，顺序不能颠倒。","books":[6,9],"nodes":5,"rel":"complementary_combination","key":"v067"},{"kind":"local-bridge","title":"从凸性效应到WRAP 流程","reason":"凸性效应提供了判断依据，WRAP 流程提供了失败时的退路。","books":[5,7],"nodes":5,"rel":"diverges","key":"v068"},{"kind":"local-bridge","title":"从林迪效应到恐惧型直觉","reason":"《事实》的恐惧型直觉补上了《反脆弱》在林迪效应里没说清的适用边界。","books":[5,10],"nodes":11,"rel":"complementary_combination","key":"v069"},{"kind":"local-bridge","title":"从蚕食法到信念更新","reason":"《优势谈判》的蚕食法解释了为什么有效，《超预测》的信念更新给出了可执行的步骤。","books":[3,6],"nodes":8,"rel":"diverges","key":"v070"},{"kind":"local-bridge","title":"从喜好原理到结构化评估","reason":"《影响力》认为应该喜好原理，《噪声》记录的反例说明这条路并非唯一解。","books":[2,8],"nodes":7,"rel":"diverges","key":"v071"},{"kind":"local-bridge","title":"从好人／坏人法到规模错觉","reason":"《优势谈判》的好人／坏人法解释了为什么有效，《事实》的规模错觉给出了可执行的步骤。","books":[3,10],"nodes":8,"rel":"diverges","key":"v072"},{"kind":"local-bridge","title":"从可选性到事后复盘","reason":"可选性提供了判断依据，事后复盘提供了失败时的退路。","books":[5,6],"nodes":4,"rel":"diverges","key":"v073"},{"kind":"local-bridge","title":"从蚕食法到预设错误","reason":"《决断力》的预设错误补上了《优势谈判》在蚕食法里没说清的适用边界。","books":[3,7],"nodes":11,"rel":"diverges","key":"v074"},{"kind":"local-bridge","title":"从框架效应到拓宽选项","reason":"《思考，快与慢》认为应该框架效应，《决断力》记录的反例说明这条路并非唯一解。","books":[1,7],"nodes":11,"rel":"convergent_conclusion","key":"v075"},{"kind":"local-bridge","title":"从ICAP 分析到事前审查","reason":"《噪声》的事前审查补上了《哈佛商学院谈判课》在ICAP 分析里没说清的适用边界。","books":[4,8],"nodes":6,"rel":"diverges","key":"v076"},{"kind":"local-bridge","title":"从皮肤在场到反向归纳","reason":"皮肤在场提供了判断依据，反向归纳提供了失败时的退路。","books":[5,9],"nodes":7,"rel":"complementary_combination","key":"v077"},{"kind":"local-bridge","title":"从锚定效应到对比效应","reason":"锚定效应提供了判断依据，对比效应提供了失败时的退路。","books":[1,2],"nodes":10,"rel":"diverges","key":"v078"},{"kind":"local-bridge","title":"从重构架构到拓宽选项","reason":"《决断力》的拓宽选项补上了《哈佛商学院谈判课》在重构架构里没说清的适用边界。","books":[4,7],"nodes":8,"rel":"convergent_conclusion","key":"v079"},{"kind":"local-bridge","title":"从社会认同到负面型直觉","reason":"《影响力》的社会认同解释了为什么有效，《事实》的负面型直觉给出了可执行的步骤。","books":[2,10],"nodes":8,"rel":"diverges","key":"v080"},{"kind":"local-bridge","title":"从取舍法到重构架构","reason":"取舍法提供了判断依据，重构架构提供了失败时的退路。","books":[3,4],"nodes":6,"rel":"complementary_combination","key":"v081"},{"kind":"local-bridge","title":"从战略性歧义到二分法本能","reason":"两本书都指向同一个动作，但哈佛商学院谈判课从机制入手，事实从场景入手。","books":[4,10],"nodes":4,"rel":"knowledge_to_action","key":"v082"},{"kind":"local-bridge","title":"从重构架构到皮肤在场","reason":"把重构架构当作诊断，把皮肤在场当作处方，顺序不能颠倒。","books":[4,5],"nodes":11,"rel":"knowledge_to_action","key":"v083"},{"kind":"local-bridge","title":"从幕后听众到费米分解","reason":"幕后听众负责把问题看清楚，费米分解负责把代价降下来。","books":[4,6],"nodes":7,"rel":"knowledge_to_action","key":"v084"},{"kind":"local-bridge","title":"从信念更新到预设错误","reason":"《决断力》的预设错误补上了《超预测》在信念更新里没说清的适用边界。","books":[6,7],"nodes":8,"rel":"diverges","key":"v085"},{"kind":"local-bridge","title":"从抽离情绪到单一视角","reason":"《事实》的单一视角补上了《决断力》在抽离情绪里没说清的适用边界。","books":[7,10],"nodes":5,"rel":"knowledge_to_action","key":"v086"},{"kind":"local-bridge","title":"从权威暗示到取舍法","reason":"《优势谈判》的取舍法补上了《影响力》在权威暗示里没说清的适用边界。","books":[2,3],"nodes":4,"rel":"diverges","key":"v087"},{"kind":"local-bridge","title":"从峰终定律到规模错觉","reason":"两本书都指向同一个动作，但思考，快与慢从机制入手，事实从场景入手。","books":[1,10],"nodes":5,"rel":"convergent_conclusion","key":"v088"},{"kind":"local-bridge","title":"从对比效应到杠铃策略","reason":"《影响力》的对比效应解释了为什么有效，《反脆弱》的杠铃策略给出了可执行的步骤。","books":[2,5],"nodes":9,"rel":"diverges","key":"v089"},{"kind":"local-bridge","title":"从规划谬误到搁置术","reason":"规划谬误负责把问题看清楚，搁置术负责把代价降下来。","books":[1,3],"nodes":6,"rel":"diverges","key":"v090"},{"kind":"local-bridge","title":"从消失选项测试到尾部风险","reason":"《决断力》的消失选项测试解释了为什么有效，《黑天鹅》的尾部风险给出了可执行的步骤。","books":[7,9],"nodes":9,"rel":"diverges","key":"v091"},{"kind":"local-bridge","title":"从谈判空间到尾部风险","reason":"把谈判空间当作诊断，把尾部风险当作处方，顺序不能颠倒。","books":[4,9],"nodes":10,"rel":"knowledge_to_action","key":"v092"},{"kind":"local-bridge","title":"从反向归纳到单一视角","reason":"反向归纳负责把问题看清楚，单一视角负责把代价降下来。","books":[9,10],"nodes":11,"rel":"convergent_conclusion","key":"v093"},{"kind":"local-bridge","title":"从对比效应到战略性歧义","reason":"对比效应负责把问题看清楚，战略性歧义负责把代价降下来。","books":[2,4],"nodes":8,"rel":"diverges","key":"v094"},{"kind":"local-bridge","title":"从框架效应到反向归纳","reason":"《黑天鹅》的反向归纳补上了《思考，快与慢》在框架效应里没说清的适用边界。","books":[1,9],"nodes":11,"rel":"diverges","key":"v095"},{"kind":"local-bridge","title":"从可得性启发到外部视角","reason":"《思考，快与慢》的可得性启发解释了为什么有效，《超预测》的外部视角给出了可执行的步骤。","books":[1,6],"nodes":5,"rel":"knowledge_to_action","key":"v096"},{"kind":"local-bridge","title":"从决策卫生到负面型直觉","reason":"决策卫生提供了判断依据，负面型直觉提供了失败时的退路。","books":[8,10],"nodes":9,"rel":"convergent_conclusion","key":"v097"},{"kind":"local-bridge","title":"从稀缺原理到外部视角","reason":"把稀缺原理当作诊断，把外部视角当作处方，顺序不能颠倒。","books":[2,6],"nodes":8,"rel":"complementary_combination","key":"v098"},{"kind":"local-bridge","title":"从开价锚定到可选性","reason":"把开价锚定当作诊断，把可选性当作处方，顺序不能颠倒。","books":[3,5],"nodes":5,"rel":"complementary_combination","key":"v099"},{"kind":"local-bridge","title":"从抽离情绪到决策卫生","reason":"《决断力》的抽离情绪解释了为什么有效，《噪声》的决策卫生给出了可执行的步骤。","books":[7,8],"nodes":4,"rel":"complementary_combination","key":"v100"},{"kind":"local-bridge","title":"从事后复盘到恐惧型直觉","reason":"《超预测》的事后复盘解释了为什么有效，《事实》的恐惧型直觉给出了可执行的步骤。","books":[6,10],"nodes":10,"rel":"knowledge_to_action","key":"v101"},{"kind":"local-bridge","title":"从概率刻度到决策卫生","reason":"概率刻度负责把问题看清楚，决策卫生负责把代价降下来。","books":[6,8],"nodes":5,"rel":"knowledge_to_action","key":"v102"},{"kind":"local-bridge","title":"从规划谬误到杠铃策略","reason":"《反脆弱》的杠铃策略补上了《思考，快与慢》在规划谬误里没说清的适用边界。","books":[1,5],"nodes":11,"rel":"knowledge_to_action","key":"v103"},{"kind":"local-bridge","title":"从系统一与系统二到事前审查","reason":"把系统一与系统二当作诊断，把事前审查当作处方，顺序不能颠倒。","books":[1,8],"nodes":4,"rel":"convergent_conclusion","key":"v104"},{"kind":"local-bridge","title":"从团队校准到尾部风险","reason":"团队校准提供了判断依据，尾部风险提供了失败时的退路。","books":[6,9],"nodes":11,"rel":"complementary_combination","key":"v105"},{"kind":"local-bridge","title":"从林迪效应到现实检验","reason":"林迪效应提供了判断依据，现实检验提供了失败时的退路。","books":[5,7],"nodes":6,"rel":"diverges","key":"v106"},{"kind":"local-bridge","title":"从可选性到单一视角","reason":"两本书都指向同一个动作，但反脆弱从机制入手，事实从场景入手。","books":[5,10],"nodes":10,"rel":"complementary_combination","key":"v107"},{"kind":"local-bridge","title":"从取舍法到概率刻度","reason":"取舍法提供了判断依据，概率刻度提供了失败时的退路。","books":[3,6],"nodes":7,"rel":"convergent_conclusion","key":"v108"},{"kind":"local-bridge","title":"从稀缺原理到共同尺度","reason":"稀缺原理提供了判断依据，共同尺度提供了失败时的退路。","books":[2,8],"nodes":10,"rel":"knowledge_to_action","key":"v109"},{"kind":"local-bridge","title":"从好人／坏人法到单一视角","reason":"《事实》的单一视角补上了《优势谈判》在好人／坏人法里没说清的适用边界。","books":[3,10],"nodes":11,"rel":"knowledge_to_action","key":"v110"},{"kind":"local-bridge","title":"从皮肤在场到费米分解","reason":"皮肤在场负责把问题看清楚，费米分解负责把代价降下来。","books":[5,6],"nodes":5,"rel":"knowledge_to_action","key":"v111"},{"kind":"local-bridge","title":"从更高权威法到拓宽选项","reason":"更高权威法负责把问题看清楚，拓宽选项负责把代价降下来。","books":[3,7],"nodes":11,"rel":"convergent_conclusion","key":"v112"},{"kind":"local-bridge","title":"从框架效应到预先验尸","reason":"框架效应提供了判断依据，预先验尸提供了失败时的退路。","books":[1,7],"nodes":8,"rel":"diverges","key":"v113"},{"kind":"local-bridge","title":"从重构架构到结构化评估","reason":"重构架构负责把问题看清楚，结构化评估负责把代价降下来。","books":[4,8],"nodes":11,"rel":"diverges","key":"v114"},{"kind":"local-bridge","title":"从试错优先到反向归纳","reason":"《黑天鹅》的反向归纳补上了《反脆弱》在试错优先里没说清的适用边界。","books":[5,9],"nodes":5,"rel":"convergent_conclusion","key":"v115"},{"kind":"local-bridge","title":"从框架效应到承诺与一致","reason":"《思考，快与慢》的框架效应解释了为什么有效，《影响力》的承诺与一致给出了可执行的步骤。","books":[1,2],"nodes":7,"rel":"diverges","key":"v116"},{"kind":"local-bridge","title":"从战略性歧义到抽离情绪","reason":"《哈佛商学院谈判课》认为应该战略性歧义，《决断力》记录的反例说明这条路并非唯一解。","books":[4,7],"nodes":10,"rel":"diverges","key":"v117"},{"kind":"local-bridge","title":"从承诺与一致到负面型直觉","reason":"《事实》的负面型直觉补上了《影响力》在承诺与一致里没说清的适用边界。","books":[2,10],"nodes":8,"rel":"convergent_conclusion","key":"v118"},{"kind":"local-bridge","title":"从更高权威法到ICAP 分析","reason":"更高权威法提供了判断依据，ICAP 分析提供了失败时的退路。","books":[3,4],"nodes":6,"rel":"complementary_combination","key":"v119"},{"kind":"local-bridge","title":"从ICAP 分析到恐惧型直觉","reason":"《哈佛商学院谈判课》的ICAP 分析解释了为什么有效，《事实》的恐惧型直觉给出了可执行的步骤。","books":[4,10],"nodes":10,"rel":"diverges","key":"v120"},{"kind":"local-bridge","title":"从掌控流程到凸性效应","reason":"两本书都指向同一个动作，但哈佛商学院谈判课从机制入手，反脆弱从场景入手。","books":[4,5],"nodes":5,"rel":"knowledge_to_action","key":"v121"},{"kind":"local-bridge","title":"从谈判空间到团队校准","reason":"《哈佛商学院谈判课》的谈判空间解释了为什么有效，《超预测》的团队校准给出了可执行的步骤。","books":[4,6],"nodes":7,"rel":"diverges","key":"v122"},{"kind":"local-bridge","title":"从永久测试版到预先验尸","reason":"《超预测》认为应该永久测试版，《决断力》记录的反例说明这条路并非唯一解。","books":[6,7],"nodes":11,"rel":"convergent_conclusion","key":"v123"},{"kind":"local-bridge","title":"从消失选项测试到直线型直觉","reason":"把消失选项测试当作诊断，把直线型直觉当作处方，顺序不能颠倒。","books":[7,10],"nodes":10,"rel":"convergent_conclusion","key":"v124"},{"kind":"local-bridge","title":"从互惠原理到蚕食法","reason":"两本书都指向同一个动作，但影响力从机制入手，优势谈判从场景入手。","books":[2,3],"nodes":7,"rel":"convergent_conclusion","key":"v125"},{"kind":"local-bridge","title":"从峰终定律到二分法本能","reason":"《思考，快与慢》的峰终定律解释了为什么有效，《事实》的二分法本能给出了可执行的步骤。","books":[1,10],"nodes":10,"rel":"convergent_conclusion","key":"v126"},{"kind":"local-bridge","title":"从对比效应到试错优先","reason":"《反脆弱》的试错优先补上了《影响力》在对比效应里没说清的适用边界。","books":[2,5],"nodes":4,"rel":"convergent_conclusion","key":"v127"},{"kind":"local-bridge","title":"从规划谬误到开价锚定","reason":"《优势谈判》的开价锚定补上了《思考，快与慢》在规划谬误里没说清的适用边界。","books":[1,3],"nodes":5,"rel":"knowledge_to_action","key":"v128"},{"kind":"local-bridge","title":"从现实检验到沉默证据","reason":"把现实检验当作诊断，把沉默证据当作处方，顺序不能颠倒。","books":[7,9],"nodes":7,"rel":"complementary_combination","key":"v129"},{"kind":"local-bridge","title":"从掌控流程到游戏谬误","reason":"《哈佛商学院谈判课》的掌控流程解释了为什么有效，《黑天鹅》的游戏谬误给出了可执行的步骤。","books":[4,9],"nodes":9,"rel":"knowledge_to_action","key":"v130"},{"kind":"local-bridge","title":"从尾部风险到直线型直觉","reason":"《黑天鹅》的尾部风险解释了为什么有效，《事实》的直线型直觉给出了可执行的步骤。","books":[9,10],"nodes":7,"rel":"diverges","key":"v131"},{"kind":"local-bridge","title":"从社会认同到幕后听众","reason":"把社会认同当作诊断，把幕后听众当作处方，顺序不能颠倒。","books":[2,4],"nodes":4,"rel":"knowledge_to_action","key":"v132"},{"kind":"local-bridge","title":"从可得性启发到认知傲慢","reason":"把可得性启发当作诊断，把认知傲慢当作处方，顺序不能颠倒。","books":[1,9],"nodes":8,"rel":"convergent_conclusion","key":"v133"},{"kind":"local-bridge","title":"从峰终定律到团队校准","reason":"两本书都指向同一个动作，但思考，快与慢从机制入手，超预测从场景入手。","books":[1,6],"nodes":5,"rel":"knowledge_to_action","key":"v134"},{"kind":"local-bridge","title":"从中介评估法到单一视角","reason":"把中介评估法当作诊断，把单一视角当作处方，顺序不能颠倒。","books":[8,10],"nodes":9,"rel":"diverges","key":"v135"},{"kind":"local-bridge","title":"从喜好原理到事后复盘","reason":"把喜好原理当作诊断，把事后复盘当作处方，顺序不能颠倒。","books":[2,6],"nodes":7,"rel":"complementary_combination","key":"v136"},{"kind":"local-bridge","title":"从递减让步到可选性","reason":"《优势谈判》的递减让步解释了为什么有效，《反脆弱》的可选性给出了可执行的步骤。","books":[3,5],"nodes":4,"rel":"knowledge_to_action","key":"v137"},{"kind":"local-bridge","title":"从预设错误到场合噪声","reason":"把预设错误当作诊断，把场合噪声当作处方，顺序不能颠倒。","books":[7,8],"nodes":8,"rel":"diverges","key":"v138"},{"kind":"local-bridge","title":"从概率刻度到恐惧型直觉","reason":"把概率刻度当作诊断，把恐惧型直觉当作处方，顺序不能颠倒。","books":[6,10],"nodes":6,"rel":"convergent_conclusion","key":"v139"},{"kind":"local-bridge","title":"从概率刻度到事前审查","reason":"两本书都指向同一个动作，但超预测从机制入手，噪声从场景入手。","books":[6,8],"nodes":5,"rel":"diverges","key":"v140"},{"kind":"local-bridge","title":"从规划谬误到试错优先","reason":"两本书都指向同一个动作，但思考，快与慢从机制入手，反脆弱从场景入手。","books":[1,5],"nodes":8,"rel":"diverges","key":"v141"},{"kind":"local-bridge","title":"从规划谬误到场合噪声","reason":"《思考，快与慢》认为应该规划谬误，《噪声》记录的反例说明这条路并非唯一解。","books":[1,8],"nodes":9,"rel":"knowledge_to_action","key":"v142"},{"kind":"local-bridge","title":"从概率刻度到沉默证据","reason":"两本书都指向同一个动作，但超预测从机制入手，黑天鹅从场景入手。","books":[6,9],"nodes":8,"rel":"knowledge_to_action","key":"v143"},{"kind":"local-bridge","title":"从医源性损伤到预先验尸","reason":"《反脆弱》认为应该医源性损伤，《决断力》记录的反例说明这条路并非唯一解。","books":[5,7],"nodes":6,"rel":"diverges","key":"v144"},{"kind":"local-bridge","title":"从杠铃策略到单一视角","reason":"杠铃策略负责把问题看清楚，单一视角负责把代价降下来。","books":[5,10],"nodes":7,"rel":"convergent_conclusion","key":"v145"},{"kind":"local-bridge","title":"从蚕食法到费米分解","reason":"蚕食法提供了判断依据，费米分解提供了失败时的退路。","books":[3,6],"nodes":10,"rel":"diverges","key":"v146"},{"kind":"local-bridge","title":"从互惠原理到决策卫生","reason":"《影响力》的互惠原理解释了为什么有效，《噪声》的决策卫生给出了可执行的步骤。","books":[2,8],"nodes":10,"rel":"diverges","key":"v147"},{"kind":"local-bridge","title":"从好人／坏人法到二分法本能","reason":"好人／坏人法负责把问题看清楚，二分法本能负责把代价降下来。","books":[3,10],"nodes":4,"rel":"diverges","key":"v148"},{"kind":"local-bridge","title":"从杠铃策略到外部视角","reason":"《反脆弱》的杠铃策略解释了为什么有效，《超预测》的外部视角给出了可执行的步骤。","books":[5,6],"nodes":11,"rel":"complementary_combination","key":"v149"},{"kind":"local-bridge","title":"从蚕食法到拓宽选项","reason":"《决断力》的拓宽选项补上了《优势谈判》在蚕食法里没说清的适用边界。","books":[3,7],"nodes":9,"rel":"knowledge_to_action","key":"v150"},{"kind":"local-bridge","title":"从峰终定律到拓宽选项","reason":"《思考，快与慢》的峰终定律解释了为什么有效，《决断力》的拓宽选项给出了可执行的步骤。","books":[1,7],"nodes":8,"rel":"convergent_conclusion","key":"v151"},{"kind":"local-bridge","title":"从幕后听众到事前审查","reason":"《哈佛商学院谈判课》的幕后听众解释了为什么有效，《噪声》的事前审查给出了可执行的步骤。","books":[4,8],"nodes":9,"rel":"convergent_conclusion","key":"v152"},{"kind":"local-bridge","title":"从医源性损伤到游戏谬误","reason":"两本书都指向同一个动作，但反脆弱从机制入手，黑天鹅从场景入手。","books":[5,9],"nodes":11,"rel":"complementary_combination","key":"v153"},{"kind":"local-bridge","title":"从系统一与系统二到对比效应","reason":"《思考，快与慢》的系统一与系统二解释了为什么有效，《影响力》的对比效应给出了可执行的步骤。","books":[1,2],"nodes":5,"rel":"convergent_conclusion","key":"v154"},{"kind":"local-bridge","title":"从掌控流程到WRAP 流程","reason":"两本书都指向同一个动作，但哈佛商学院谈判课从机制入手，决断力从场景入手。","books":[4,7],"nodes":7,"rel":"knowledge_to_action","key":"v155"},{"kind":"local-bridge","title":"从社会认同到单一视角","reason":"《事实》的单一视角补上了《影响力》在社会认同里没说清的适用边界。","books":[2,10],"nodes":8,"rel":"convergent_conclusion","key":"v156"},{"kind":"local-bridge","title":"从取舍法到幕后听众","reason":"《优势谈判》认为应该取舍法，《哈佛商学院谈判课》记录的反例说明这条路并非唯一解。","books":[3,4],"nodes":4,"rel":"knowledge_to_action","key":"v157"},{"kind":"local-bridge","title":"从重构架构到负面型直觉","reason":"《事实》的负面型直觉补上了《哈佛商学院谈判课》在重构架构里没说清的适用边界。","books":[4,10],"nodes":7,"rel":"diverges","key":"v158"},{"kind":"local-bridge","title":"从ICAP 分析到皮肤在场","reason":"ICAP 分析提供了判断依据，皮肤在场提供了失败时的退路。","books":[4,5],"nodes":4,"rel":"complementary_combination","key":"v159"},{"kind":"local-bridge","title":"从ICAP 分析到事后复盘","reason":"《超预测》的事后复盘补上了《哈佛商学院谈判课》在ICAP 分析里没说清的适用边界。","books":[4,6],"nodes":6,"rel":"knowledge_to_action","key":"v160"},{"kind":"local-bridge","title":"从事后复盘到拓宽选项","reason":"事后复盘提供了判断依据，拓宽选项提供了失败时的退路。","books":[6,7],"nodes":10,"rel":"knowledge_to_action","key":"v161"},{"kind":"local-bridge","title":"从消失选项测试到单一视角","reason":"把消失选项测试当作诊断，把单一视角当作处方，顺序不能颠倒。","books":[7,10],"nodes":9,"rel":"complementary_combination","key":"v162"},{"kind":"local-bridge","title":"从承诺与一致到开价锚定","reason":"承诺与一致提供了判断依据，开价锚定提供了失败时的退路。","books":[2,3],"nodes":7,"rel":"complementary_combination","key":"v163"},{"kind":"local-bridge","title":"从框架效应到直线型直觉","reason":"《思考，快与慢》的框架效应解释了为什么有效，《事实》的直线型直觉给出了可执行的步骤。","books":[1,10],"nodes":9,"rel":"diverges","key":"v164"},{"kind":"method-chain","title":"从喜好原理到游戏谬误","reason":"喜好原理是入口，判断噪声是杠杆，游戏谬误决定结果能不能守住。","books":[2,8,9],"nodes":5,"rel":"knowledge_to_action","key":"v165"},{"kind":"method-chain","title":"从规划谬误到共同尺度","reason":"规划谬误是入口，幕后听众是杠杆，共同尺度决定结果能不能守住。","books":[1,4,5,8],"nodes":6,"rel":"knowledge_to_action","key":"v166"},{"kind":"method-chain","title":"从系统一与系统二到掌控流程","reason":"两个连续环节：系统一与系统二是入口，掌控流程决定能不能落地。","books":[1,4],"nodes":6,"rel":"knowledge_to_action","key":"v167"},{"kind":"method-chain","title":"从战略性歧义到WRAP 流程","reason":"先用战略性歧义定位问题，再用信念更新调整变量，最后用WRAP 流程收尾。","books":[4,6,7],"nodes":3,"rel":"knowledge_to_action","key":"v168"},{"kind":"method-chain","title":"从外部视角到单一视角","reason":"从外部视角出发，经场合噪声，落到单一视角——每一步都有原文依据。","books":[6,8,10],"nodes":4,"rel":"knowledge_to_action","key":"v169"},{"kind":"method-chain","title":"从开价锚定到规模错觉","reason":"4 个连续环节：判断、干预、复盘，跨书串成一条可执行链路。","books":[3,8,9,10],"nodes":6,"rel":"knowledge_to_action","key":"v170"},{"kind":"method-chain","title":"从框架效应到林迪效应","reason":"从框架效应出发，经战略性歧义，落到林迪效应——每一步都有原文依据。","books":[1,4,5],"nodes":7,"rel":"knowledge_to_action","key":"v171"},{"kind":"method-chain","title":"从杠铃策略到预先验尸","reason":"先用杠铃策略定位问题，再用预先验尸把结果守住。","books":[5,7],"nodes":6,"rel":"knowledge_to_action","key":"v172"},{"kind":"method-chain","title":"从框架效应到杠铃策略","reason":"先用框架效应定位问题，再用搁置术调整变量，最后用杠铃策略收尾。","books":[1,3,5],"nodes":6,"rel":"knowledge_to_action","key":"v173"},{"kind":"method-chain","title":"从框架效应到共同尺度","reason":"框架效应是入口，同理心是杠杆，共同尺度决定结果能不能守住。","books":[1,4,6,8],"nodes":6,"rel":"knowledge_to_action","key":"v174"},{"kind":"method-chain","title":"从开价锚定到掌控流程","reason":"先用开价锚定定位问题，再用掌控流程把结果守住。","books":[3,4],"nodes":3,"rel":"knowledge_to_action","key":"v175"},{"kind":"method-chain","title":"从峰终定律到单一视角","reason":"先用峰终定律定位问题，再用医源性损伤调整变量，最后用单一视角收尾。","books":[1,5,10],"nodes":6,"rel":"knowledge_to_action","key":"v176"},{"kind":"method-chain","title":"从重构架构到急迫型直觉","reason":"两个连续环节：重构架构是入口，急迫型直觉决定能不能落地。","books":[4,10],"nodes":5,"rel":"knowledge_to_action","key":"v177"},{"kind":"method-chain","title":"从峰终定律到凸性效应","reason":"从峰终定律出发落到凸性效应，每一步都有原文依据。","books":[1,5],"nodes":5,"rel":"knowledge_to_action","key":"v178"},{"kind":"method-chain","title":"从稀缺原理到结构化评估","reason":"4 个连续环节：判断、干预、复盘，跨书串成一条可执行链路。","books":[2,3,5,8],"nodes":7,"rel":"knowledge_to_action","key":"v179"},{"kind":"method-chain","title":"从对比效应到沉默证据","reason":"从对比效应出发，经同理心，落到沉默证据——每一步都有原文依据。","books":[2,4,5,9],"nodes":5,"rel":"knowledge_to_action","key":"v180"},{"kind":"method-chain","title":"从游戏谬误到负面型直觉","reason":"从游戏谬误出发落到负面型直觉，每一步都有原文依据。","books":[9,10],"nodes":7,"rel":"knowledge_to_action","key":"v181"},{"kind":"method-chain","title":"从消失选项测试到规模错觉","reason":"先用消失选项测试定位问题，再用结构化评估调整变量，最后用规模错觉收尾。","books":[7,8,10],"nodes":4,"rel":"knowledge_to_action","key":"v182"},{"kind":"method-chain","title":"从林迪效应到极端斯坦","reason":"两个连续环节：林迪效应是入口，极端斯坦决定能不能落地。","books":[5,9],"nodes":4,"rel":"knowledge_to_action","key":"v183"},{"kind":"method-chain","title":"从试错优先到WRAP 流程","reason":"先用试错优先定位问题，再用费米分解调整变量，最后用WRAP 流程收尾。","books":[5,6,7],"nodes":4,"rel":"knowledge_to_action","key":"v184"},{"kind":"method-chain","title":"从取舍法到林迪效应","reason":"先用取舍法定位问题，再用谈判空间调整变量，最后用林迪效应收尾。","books":[3,4,5],"nodes":6,"rel":"knowledge_to_action","key":"v185"},{"kind":"method-chain","title":"从权威暗示到单一视角","reason":"权威暗示是入口，凸性效应是杠杆，单一视角决定结果能不能守住。","books":[2,5,10],"nodes":6,"rel":"knowledge_to_action","key":"v186"},{"kind":"method-chain","title":"从蚕食法到重构架构","reason":"先用蚕食法定位问题，再用重构架构把结果守住。","books":[3,4],"nodes":5,"rel":"knowledge_to_action","key":"v187"},{"kind":"method-chain","title":"从承诺与一致到消失选项测试","reason":"4 个连续环节：判断、干预、复盘，跨书串成一条可执行链路。","books":[2,4,6,7],"nodes":7,"rel":"knowledge_to_action","key":"v188"},{"kind":"method-chain","title":"从可得性启发到承诺与一致","reason":"先用可得性启发定位问题，再用承诺与一致把结果守住。","books":[1,2],"nodes":4,"rel":"knowledge_to_action","key":"v189"},{"kind":"method-chain","title":"从权威暗示到概率刻度","reason":"3 个连续环节：判断、干预、复盘，跨书串成一条可执行链路。","books":[2,3,6],"nodes":3,"rel":"knowledge_to_action","key":"v190"},{"kind":"method-chain","title":"从规划谬误到消失选项测试","reason":"先用规划谬误定位问题，再用消失选项测试把结果守住。","books":[1,7],"nodes":5,"rel":"knowledge_to_action","key":"v191"},{"kind":"method-chain","title":"从重构架构到单一视角","reason":"4 个连续环节：判断、干预、复盘，跨书串成一条可执行链路。","books":[4,5,7,10],"nodes":4,"rel":"knowledge_to_action","key":"v192"},{"kind":"method-chain","title":"从可得性启发到现实检验","reason":"可得性启发是入口，喜好原理是杠杆，现实检验决定结果能不能守住。","books":[1,2,7],"nodes":6,"rel":"knowledge_to_action","key":"v193"},{"kind":"method-chain","title":"从对比效应到凸性效应","reason":"先用对比效应定位问题，再用重构架构调整变量，最后用凸性效应收尾。","books":[2,4,5],"nodes":6,"rel":"knowledge_to_action","key":"v194"},{"kind":"method-chain","title":"从消失选项测试到沉默证据","reason":"两个连续环节：消失选项测试是入口，沉默证据决定能不能落地。","books":[7,9],"nodes":4,"rel":"knowledge_to_action","key":"v195"},{"kind":"method-chain","title":"从信念更新到规模错觉","reason":"先用信念更新定位问题，再用共同尺度调整变量，最后用规模错觉收尾。","books":[6,8,10],"nodes":6,"rel":"knowledge_to_action","key":"v196"},{"kind":"method-chain","title":"从事后复盘到单一视角","reason":"事后复盘是入口，沉默证据是杠杆，单一视角决定结果能不能守住。","books":[6,9,10],"nodes":6,"rel":"knowledge_to_action","key":"v197"},{"kind":"method-chain","title":"从社会认同到决策卫生","reason":"社会认同是入口，搁置术是杠杆，决策卫生决定结果能不能守住。","books":[2,3,7,8],"nodes":6,"rel":"knowledge_to_action","key":"v198"},{"kind":"method-chain","title":"从递减让步到叙事谬误","reason":"3 个连续环节：判断、干预、复盘，跨书串成一条可执行链路。","books":[3,5,9],"nodes":6,"rel":"knowledge_to_action","key":"v199"}]};
+</script>
+<script>
+/* ---------- 常量 ---------- */
+const KINDS = [
+  { key: "common-question",  label: "问题探索" },
+  { key: "multi-perspective",label: "多视角对照" },
+  { key: "local-bridge",     label: "跨书主题" },
+  { key: "method-chain",     label: "方法路径" },
+];
+const RELS = [
+  { key: "complementary_combination", label: "互补搭配" },
+  { key: "convergent_conclusion",     label: "结论一致" },
+  { key: "diverges",                  label: "观点分歧" },
+  { key: "knowledge_to_action",       label: "知识到行动" },
+];
+const SECTIONS = [
+  { title: "问题探索",   kinds: ["common-question", "multi-perspective"] },
+  { title: "跨书主题",   kinds: ["local-bridge"] },
+  { title: "方法路径",   kinds: ["method-chain"] },
+];
+const PAGE = 25;               // 每节先出 25 条，其余按需展开
+const bookClass = (n) => "bk" + (((n - 1) % 6) + 1);   // 第 7 本起颜色复用，数字负责区分
+
+/* ---------- 状态 ---------- */
+const VIEWS = DATA.views.filter((v) => v.kind !== "full-graph");  // 全景独立成带，不进索引
+const state = { q: "", books: new Set(), kinds: new Set(), rels: new Set(), shown: {} };
+
+/* ---------- 工具 ---------- */
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function highlight(text, q) {
+  if (!q) return esc(text);
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
+}
+function bookBadges(nums) {
+  return nums.map((n) => `<span class="bnum ${bookClass(n)}" title="第 ${n} 本 · ${DATA.collection.books[n - 1].title}">${n}</span>`).join("");
+}
+const titleOf = (n) => DATA.collection.books[n - 1].title;
+
+/* ---------- 过滤 ---------- */
+function matches(v) {
+  if (state.kinds.size && !state.kinds.has(v.kind)) return false;
+  if (state.rels.size && !(v.rel && state.rels.has(v.rel))) return false;
+  if (state.books.size) { // 需要覆盖全部已选书籍
+    for (const b of state.books) if (!v.books.includes(b)) return false;
+  }
+  const q = state.q.trim().toLowerCase();
+  if (q) {
+    const hay = (v.title + " " + v.reason + " " + v.books.map(titleOf).join(" ")).toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+/* ---------- 渲染 ---------- */
+function renderRoster() {
+  const el = document.getElementById("roster");
+  el.innerHTML = DATA.collection.books.map((b) =>
+    `<button class="bchip" type="button" data-book="${b.i}" aria-pressed="false">
+       <span class="bnum ${bookClass(b.i)}">${b.i}</span>${esc(b.title)}</button>`).join("");
+}
+function renderFacets() {
+  const all = VIEWS;
+  document.getElementById("kindFacets").insertAdjacentHTML("beforeend", KINDS.map((k) => {
+    const n = all.filter((v) => v.kind === k.key).length;
+    return `<button class="fchip" type="button" data-kind="${k.key}" aria-pressed="false">${k.label}<b>${n}</b></button>`;
+  }).join(""));
+  document.getElementById("relFacets").insertAdjacentHTML("beforeend", RELS.map((r) => {
+    const n = all.filter((v) => v.rel === r.key).length;
+    return `<button class="fchip" type="button" data-rel="${r.key}" aria-pressed="false">${r.label}<b>${n}</b></button>`;
+  }).join(""));
+}
+function renderMatrix() {
+  const counts = {};
+  VIEWS.filter((v) => v.kind === "local-bridge").forEach((v) => {
+    const k = v.books[0] + "-" + v.books[1];
+    counts[k] = (counts[k] || 0) + 1;
+  });
+  const n = DATA.collection.books.length;
+  let h = '<table class="mx"><thead><tr><th></th>';
+  for (let c = 1; c <= n; c++) h += `<th title="${esc(titleOf(c))}">${c}</th>`;
+  h += "</tr></thead><tbody>";
+  for (let r = 1; r <= n; r++) {
+    h += `<tr><th title="${esc(titleOf(r))}">${r}</th>`;
+    for (let c = 1; c <= n; c++) {
+      if (r === c) { h += '<td class="self">—</td>'; continue; }
+      const k = Math.min(r, c) + "-" + Math.max(r, c);
+      const v = counts[k];
+      h += v ? `<td class="on" data-pair="${k}" title="第 ${r} 本 × 第 ${c} 本：${v} 个视图">${v}</td>`
+             : '<td class="off"></td>';
+    }
+    h += "</tr>";
+  }
+  return void (document.getElementById("matrix").innerHTML = h + "</tbody></table>");
+}
+function renderResults() {
+  const hits = VIEWS.filter(matches);
+  const q = state.q.trim();
+  document.getElementById("count").innerHTML =
+    hits.length === VIEWS.length
+      ? `<b>${VIEWS.length}</b> 个视图`
+      : `<b>${hits.length}</b> / ${VIEWS.length} 个视图`;
+  document.getElementById("clearq").hidden = !q;
+
+  const box = document.getElementById("results");
+  if (!hits.length) {
+    box.innerHTML = `<div class="empty"><p>没有匹配「${esc(q)}」的视图。</p>
+      <span class="kbd">试试更短的词，或清掉几个筛选条件</span></div>`;
+    return;
+  }
+  box.innerHTML = SECTIONS.map((sec) => {
+    const rows = hits.filter((v) => sec.kinds.includes(v.kind));
+    if (!rows.length) return "";
+    const shown = state.shown[sec.title] || PAGE;
+    const slice = rows.slice(0, shown);
+    const rest = rows.length - slice.length;
+    return `<section class="section">
+      <div class="section-head">
+        <h2>${sec.title}</h2><span class="cnt">${rows.length} 个</span>
+        ${rest > 0 ? `<button class="more" type="button" data-sec="${esc(sec.title)}">展开其余 ${rest} 个</button>` : ""}
+      </div>
+      <ol class="rows">${slice.map((v, i) => `
+        <li class="row"><a href="#">
+          <span class="rn">${String(i + 1).padStart(3, "0")}</span>
+          <span class="rmain">
+            <span class="rtitle">${highlight(v.title, q)}</span>
+            <span class="rreason">${highlight(v.reason, q)}</span>
+          </span>
+          <span class="rbooks">${bookBadges(v.books)}</span>
+          <span class="rnodes">${v.nodes} 节点</span>
+        </a></li>`).join("")}</ol>
+    </section>`;
+  }).join("");
+}
+
+/* ---------- 事件 ---------- */
+function syncPressed() {
+  document.querySelectorAll("[data-book]").forEach((b) =>
+    b.setAttribute("aria-pressed", state.books.has(+b.dataset.book)));
+  document.querySelectorAll("[data-kind]").forEach((b) =>
+    b.setAttribute("aria-pressed", state.kinds.has(b.dataset.kind)));
+  document.querySelectorAll("[data-rel]").forEach((b) =>
+    b.setAttribute("aria-pressed", state.rels.has(b.dataset.rel)));
+}
+function toggle(set, val) { set.has(val) ? set.delete(val) : set.add(val); state.shown = {}; }
+
+document.addEventListener("click", (e) => {
+  const bookBtn = e.target.closest("[data-book]");
+  const kindBtn = e.target.closest("[data-kind]");
+  const relBtn = e.target.closest("[data-rel]");
+  const moreBtn = e.target.closest("[data-sec]");
+  const cell = e.target.closest("td.on");
+  if (bookBtn) toggle(state.books, +bookBtn.dataset.book);
+  else if (kindBtn) toggle(state.kinds, kindBtn.dataset.kind);
+  else if (relBtn) toggle(state.rels, relBtn.dataset.rel);
+  else if (moreBtn) state.shown[moreBtn.dataset.sec] = Infinity;
+  else if (cell) {
+    const [a, b] = cell.dataset.pair.split("-").map(Number);
+    state.books = new Set([a, b]); state.kinds = new Set(["local-bridge"]); state.shown = {};
+    document.querySelector(".console").scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (e.target.id === "clearq") { state.q = ""; document.getElementById("q").value = ""; state.shown = {}; }
+  else if (e.target.id === "reset") {
+    state.q = ""; document.getElementById("q").value = "";
+    state.books.clear(); state.kinds.clear(); state.rels.clear(); state.shown = {};
+  } else return;
+  syncPressed(); renderResults();
+});
+document.getElementById("q").addEventListener("input", (e) => {
+  state.q = e.target.value; state.shown = {}; renderResults();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && document.activeElement.id !== "q") { e.preventDefault(); document.getElementById("q").focus(); }
+});
+
+renderRoster(); renderFacets(); renderMatrix(); renderResults();
+/* 分节标题吸附在检索台下方。observer 必须留引用，否则可能在触发前被回收；
+   同时先同步算一次，保证首屏 --stick 就是对的。 */
+const consoleEl = document.querySelector(".console");
+function syncStick() {
+  document.documentElement.style.setProperty("--stick", consoleEl.offsetHeight + "px");
+}
+syncStick();
+window.addEventListener("resize", syncStick);
+const stickObserver = new ResizeObserver(syncStick);
+stickObserver.observe(consoleEl);
+</script>
+</body>
+</html>

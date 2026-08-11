@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>探索页 · 设计方向样张</title>
+<style>
+:root{
+  --bg:#f4faf3; --tile:#fff; --ink:#22261f; --ink-2:#4e5c53; --ink-3:#7c8880;
+  --line:#dfe8db; --brand:#2f7a4a;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:70rem;margin:0 auto;padding:64px 24px 96px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 12px}
+h1{font-size:38px;line-height:1.3;margin:0 0 12px;letter-spacing:-.01em}
+.lede{font-size:17px;color:var(--ink-2);max-width:46rem;margin:0 0 48px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:44rem){.grid{grid-template-columns:1fr}}
+.card{background:var(--tile);border:1px solid var(--line);border-radius:18px;padding:26px 26px 22px;
+  text-decoration:none;color:inherit;display:grid;gap:12px;align-content:start;
+  box-shadow:0 1px 2px rgba(30,42,34,.04),0 10px 28px -14px rgba(30,42,34,.16);transition:.15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 2px 6px rgba(30,42,34,.06),0 22px 44px -18px rgba(30,42,34,.24)}
+.swatches{display:flex;gap:5px}
+.sw{width:26px;height:26px;border-radius:8px;border:1px solid rgba(0,0,0,.08)}
+.tag{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+h2{font-size:21px;margin:0;letter-spacing:-.005em}
+.card p{margin:0;font-size:14.5px;color:var(--ink-2);line-height:1.75}
+.meta{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.meta div{display:flex;gap:10px;font-size:13px;color:var(--ink-3)}
+.meta b{color:var(--ink-2);font-weight:600;min-width:4.5rem;flex:none}
+.go{font-size:14px;color:var(--brand);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">Books to Knowledge Graph · 探索页样张</p>
+  <h1>五版样张</h1>
+  <p class="lede">A–C2 是同一份内容（谈判策略书单 · 问题探索，8 个节点 / 7 条关系 / 4 步导读）的四种设计语言。差别不在配色，而在“谁是主角”：文章、画布，还是导读。其中 <b>C2</b> 是 C 的信息架构换成 A 的纸墨排版系统 —— 验证“布局”和“视觉语言”可以分开选。<br><b>D</b> 和 <b>E</b> 换了另一个问题：当书单涨到 10 本书、1,240 个节点、200 个视图时，这一页还成不成立 —— D 做索引，E 做画布。</p>
+
+  <a class="card" href="../design-system.html"
+     style="grid-column:1/-1;background:var(--ink,#1b2620);border-color:#1b2620;color:#fff;margin-bottom:8px">
+    <span class="tag" style="color:rgba(255,255,255,.6)">收口 · 从这 8 版收敛而来</span>
+    <h2 style="color:#fff">设计系统 · 导读模式 / 专家模式</h2>
+    <p style="color:rgba(255,255,255,.82)">9 条原则（每条都能指回是从哪一版、因为什么问题得出的）、9 级字阶、7 个组件、两个模式的布局契约、表示法选择规则、按代价排序的落地清单。配套 <code style="font-family:var(--mono);font-size:13px">design-system.css</code> 可直接与 packages/web 对拍。</p>
+    <span class="go" style="color:#9fd8ae">打开设计系统 →</span>
+  </a>
+
+  <div class="grid">
+    <a class="card" href="a-editorial-archive.html">
+      <div class="swatches">
+        <span class="sw" style="background:#f6f3ec"></span>
+        <span class="sw" style="background:#22261f"></span>
+        <span class="sw" style="background:#a9631d"></span>
+        <span class="sw" style="background:#2f6b4a"></span>
+      </div>
+      <span class="tag">方向 A</span>
+      <h2>编研档案</h2>
+      <p>把这一页当作一份排好版的研究简报：宋体标题、单栏读栏、右侧边注放来源与条件，画布降级成带图注的「图 1」。</p>
+      <div class="meta">
+        <div><b>主角</b>推理论证</div>
+        <div><b>气质</b>可信、克制、耐读</div>
+        <div><b>风险</b>画布交互性弱</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="b-analyst-console.html">
+      <div class="swatches">
+        <span class="sw" style="background:#0f1311"></span>
+        <span class="sw" style="background:#232b27"></span>
+        <span class="sw" style="background:#e8a04d"></span>
+        <span class="sw" style="background:#5fd07f"></span>
+      </div>
+      <span class="tag">方向 B</span>
+      <h2>分析控制台</h2>
+      <p>画布满屏，导航收成左侧图标轨，过滤器与图例做成浮层，右侧检视器承载导读步骤——点一步，画布高亮对应子集。</p>
+      <div class="meta">
+        <div><b>主角</b>知识画布</div>
+        <div><b>气质</b>专业、高密度、可操作</div>
+        <div><b>风险</b>首次使用门槛高</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="c-guided-reading.html">
+      <div class="swatches">
+        <span class="sw" style="background:#f2f5ef"></span>
+        <span class="sw" style="background:#2f7a4a"></span>
+        <span class="sw" style="background:#c07a24"></span>
+        <span class="sw" style="background:#6b6f9c"></span>
+      </div>
+      <span class="tag">方向 C</span>
+      <h2>导读优先</h2>
+      <p>推理导读升级成主线：一句话结论 + 四步走卡片（为什么／怎么做／依据），画布折叠成一块「证据面板」，想看再展开。</p>
+      <div class="meta">
+        <div><b>主角</b>推理导读</div>
+        <div><b>气质</b>friendly、易上手、移动端友好</div>
+        <div><b>风险</b>弱化了产品的图谱卖点</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="c2-guided-editorial.html">
+      <div class="swatches">
+        <span class="sw" style="background:#f6f3ec"></span>
+        <span class="sw" style="background:#22261f"></span>
+        <span class="sw" style="background:#a9631d"></span>
+        <span class="sw" style="background:#2f6b4a"></span>
+      </div>
+      <span class="tag">方向 C2 · C 的架构 + A 的排版</span>
+      <h2>导读优先（编研排版）</h2>
+      <p>和 C 的信息架构完全一致（结论 → 四步走 → 折叠图版 → 条件／局限），但换成 A 的宋体、纸墨配色与细线材质：卡片变纸页，胶囊变书脊标签。</p>
+      <div class="meta">
+        <div><b>主角</b>推理导读</div>
+        <div><b>气质</b>耐读、克制、有出处感</div>
+        <div><b>风险</b>比 C 更"重"，少了轻快感</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="d-explore-index.html" style="grid-column:1/-1">
+      <div class="swatches">
+        <span class="sw" style="background:#f1f6ef"></span>
+        <span class="sw" style="background:#1b2620"></span>
+        <span class="sw" style="background:#2f6b4a"></span>
+        <span class="sw" style="background:#9a5d18"></span>
+      </div>
+      <span class="tag">方向 D · 规模验证 · 可交互 · 绿色系</span>
+      <h2>探索索引（10 本书 / 200 个视图）</h2>
+      <p>前四版都只验证了单个视图长什么样。这一版验证的是：视图多到 200 个时，探索页该长什么样。检索、分面、书对矩阵都是真的可以点的——搜「锚定」、点书籍徽章、点矩阵格子都会实时过滤。同时演示了第 7 本书之后颜色循环、靠数字区分身份的做法。配色为绿色系，材质仍是 A / C2 的纸墨系统（宋体、细线、无投影），只移色相。</p>
+      <div class="meta">
+        <div><b>主角</b>视图索引（画布退到二级）</div>
+        <div><b>验证</b>搜索 + 分面 + 书对矩阵在这套排版语言里是否成立</div>
+        <div><b>数据</b>假数据，规模真实：1,240 节点 / 320 跨书关系 / 38 个书对</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="e-canvas-at-scale.html" style="grid-column:1/-1">
+      <div class="swatches">
+        <span class="sw" style="background:#f4faf3"></span>
+        <span class="sw" style="background:#1b2620"></span>
+        <span class="sw" style="background:#2f6288"></span>
+        <span class="sw" style="background:#9a5d18"></span>
+      </div>
+      <span class="tag">方向 E · 规模下的画布 · 可交互 · 绿色系</span>
+      <h2>1,240 个节点的画布长什么样</h2>
+      <p>D 回避了画布，E 正面回答它。同一份数据两个状态：<b>全景</b>不画任何节点，改画语料的形状——上方弧线是书对间的跨书关系数，下方每列一本书、每格一个语义分组、格高正比于节点数；<b>筛选后</b>才进入节点层，12 个节点、11 条关系全部可读。点全景里任意分组即可切到节点层。</p>
+      <div class="meta">
+        <div><b>回答</b>全景与筛选后各自长什么样</div>
+        <div><b>结论</b>「缩小到能看全」和「看得见内容」在这个规模上互斥</div>
+        <div><b>含义</b>全景是入口和地图，不是默认工作区</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="f-multibook-matrix.html" style="grid-column:1/-1">
+      <div class="swatches">
+        <span class="sw" style="background:#f4faf3"></span>
+        <span class="sw" style="background:#1b2620"></span>
+        <span class="sw" style="background:#a8453f"></span>
+        <span class="sw" style="background:#2f6b4a"></span>
+      </div>
+      <span class="tag">方向 F · 4 本书共答一问 · 绿色系</span>
+      <h2>四本书同时回答一个问题时</h2>
+      <p>C2 模板换掉一个块：<b>矩阵取代图版</b>成为主角，画布保留但默认收起。行 = 问题的子维度，列 = 4 本书，斜线格 = 这本书没覆盖。<b>空白格是这一版的重点</b> —— 图只能表达「有关系」，表达不了「没关系」，而空白恰恰告诉你哪一块只有单一来源、该再补哪本书。</p>
+      <div class="meta">
+        <div><b>为什么不用图</b>4 本书两两关系 C(4,2)=6 条，是毛球且语义冗余</div>
+        <div><b>为什么保留画布</b>矩阵表达不了方向性：谁反驳谁只有图能说清</div>
+        <div><b>可复用</b>同一个惯用法也能做全景的「按主题」轴</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="b2-expert-console.html" style="grid-column:1/-1">
+      <div class="swatches">
+        <span class="sw" style="background:#f4faf3"></span>
+        <span class="sw" style="background:#1b2620"></span>
+        <span class="sw" style="background:#2f6288"></span>
+        <span class="sw" style="background:#a8453f"></span>
+      </div>
+      <span class="tag">方向 B′ · 专家模式重做 · 可交互 · 绿色系</span>
+      <h2>专家模式：主舞台可替换 + 自己重切维度</h2>
+      <p>B 的外壳（导轨 + 顶栏 + 浮层 + 检视器）保留，三处改掉：主舞台从写死画布变成<b>按视图类型决定表示法的插槽</b>（矩阵 ⇄ 画布可切）；换成绿纸语言，深色降为正交选项；书籍身份以数字为主。<br>新增专家模式独有动作 <b>重切维度</b> —— 同一批 27 个节点换一组行，覆盖缺口跟着变：Compiler 默认 6 个空格、按知识类型 3 个、按谈判阶段 2 个。点任意一行，右侧检视器给出那一行的跨书结论与依据。</p>
+      <div class="meta">
+        <div><b>为什么要改</b>F 推翻了「任何视图都以图为主」这个前提</div>
+        <div><b>新定位</b>导读模式消费策展好的视图，专家模式自己造视图</div>
+        <div><b>不用改</b>⌘K、检视器联动、浮层控件</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+  </div>
+</div>
+</body>
+</html>
