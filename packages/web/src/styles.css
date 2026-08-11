@@ -79,6 +79,40 @@
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", "Helvetica Neue", Arial,
     sans-serif;
 
+  /* ── 字阶：10 级，按角色而非数值命名 ─────────────────────────
+     此前一个字号令牌都没有，是「缺少排版层级」的直接原因。
+     新增字号前先确认现有 10 级都不合适。 */
+  --font-size-display: clamp(28px, 3.6vw, 40px);
+  --font-size-title: 24px;
+  --font-size-lede: 21px;
+  --font-size-subtitle: 20px;
+  --font-size-item: 17px;
+  --font-size-prose: 16px;
+  --font-size-ui: 14px;
+  --font-size-meta: 13px;
+  --font-size-micro: 11.5px;
+  --font-size-nano: 10px;
+
+  --line-height-prose: 1.85;
+  --line-height-ui: 1.6;
+
+  /* CJK 上等宽字距别超过 .1em，再大会散开 */
+  --tracking-label: 0.1em;
+
+  /* 实测 on --canvas #f4faf3：--text 7.73:1、--text-muted 5.33:1，两级都达标，
+     但最深只到 7.73 —— 标题与正文几乎同色，字号再大也压不出层级。补一级 14.74:1。 */
+  --text-strong: #1b2620;
+
+  /* --surface-soft (#f8fcf7) 与 --canvas 的对比只有 1.02:1，肉眼不可辨，
+     绑不住吸附工具条这类需要边界的区域。补一层 1.08:1 的。 */
+  --surface-sunk: #eaf2e8;
+  --surface-sunk-strong: #e2ece0;
+
+  /* 现有 --space-3 是 16px，中间没有 12px 这一级；补 12px 会让既有引用错位，
+     所以只在末尾加两级。 */
+  --space-7: 64px;
+  --space-8: 96px;
+
   color-scheme: light;
 }
 

@@ -1,0 +1,47 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+/**
+ * styles.css 是唯一的令牌来源。这份契约测试防止两件已经发生过的事：
+ * 字号没有令牌（散出 23 个字面量），以及近似色被起两个名字。
+ */
+const CSS = readFileSync(fileURLToPath(new URL("./styles.css", import.meta.url)), "utf8");
+
+function tokenValue(name: string): string | null {
+  const match = CSS.match(new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m"));
+  return match ? match[1]!.trim() : null;
+}
+
+describe("design tokens", () => {
+  it("defines the full ten-step type scale", () => {
+    const scale = [
+      "--font-size-display",
+      "--font-size-title",
+      "--font-size-lede",
+      "--font-size-subtitle",
+      "--font-size-item",
+      "--font-size-prose",
+      "--font-size-ui",
+      "--font-size-meta",
+      "--font-size-micro",
+      "--font-size-nano",
+    ];
+    for (const token of scale) {
+      expect(tokenValue(token), `${token} 未定义`).not.toBeNull();
+    }
+  });
+
+  it("defines an ink level darker than --text for headings", () => {
+    expect(tokenValue("--text-strong")).toBe("#1b2620");
+  });
+
+  it("defines a sunk surface distinguishable from --canvas", () => {
+    expect(tokenValue("--surface-sunk")).toBe("#eaf2e8");
+  });
+
+  it("keeps the touch target contract", () => {
+    expect(tokenValue("--touch-target-min")).toBe("44px");
+  });
+});
