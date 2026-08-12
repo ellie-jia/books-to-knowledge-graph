@@ -12,11 +12,11 @@ export function ExploreModeSwitch({ routeKey }: { readonly routeKey: string }) {
   return (
     <nav className="explore-mode-switch" aria-label={t("common:exploreIndex.modeLabel")}>
       <NavLink to={panoramaPath} aria-current={!isIndex ? "page" : undefined}>
-        <span className="explore-mode-switch-mark" aria-hidden="true">✦</span>
+        <span className="explore-mode-switch-mark" aria-hidden="true">{t("common:exploreIndex.panoramaMark")}</span>
         {t("common:explore.knowledgeOverviewLabel")}
       </NavLink>
       <NavLink to={indexPath} end aria-current={isIndex ? "page" : undefined}>
-        <span className="explore-mode-switch-mark" aria-hidden="true">⌕</span>
+        <span className="explore-mode-switch-mark" aria-hidden="true">{t("common:exploreIndex.topicViewsMark")}</span>
         {t("common:exploreIndex.topicViewsLabel")}
       </NavLink>
     </nav>

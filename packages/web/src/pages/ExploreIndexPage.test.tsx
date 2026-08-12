@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter, type LoaderFunctionArgs } from "react-router-dom";
 import type { Collection, ViewIndex } from "@bkg/schema";
-import { routes } from "../routes.js";
 import { ExploreIndexPage, loader } from "./ExploreIndexPage.js";
 import { RouteErrorPage } from "./RouteErrorPage.js";
 import { i18nReady } from "../i18n/index.js";

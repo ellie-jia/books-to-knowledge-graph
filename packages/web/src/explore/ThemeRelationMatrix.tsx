@@ -24,9 +24,9 @@ export function ThemeRelationMatrix({
           <p className="panorama-kicker">{matrix.rowBook.title} × {matrix.columnBook.title}</p>
           <h2 id="panorama-matrix-heading">{t("common:panorama.matrixHeading")}</h2>
         </div>
-        <span className="panorama-matrix-note">{matrix.cells.filter((cell) => cell.edgeIds.length > 0).length} 个有关系单元</span>
+        <span className="panorama-matrix-note">{t("common:panorama.relationCellCount", { count: matrix.cells.filter((cell) => cell.edgeIds.length > 0).length })}</span>
       </div>
-      <div className="panorama-matrix-scroll" role="region" aria-label="主题关系矩阵" tabIndex={0}>
+      <div className="panorama-matrix-scroll" role="region" aria-label={t("common:panorama.matrixAriaLabel")} tabIndex={0}>
         <table className="panorama-matrix">
           <thead>
             <tr>

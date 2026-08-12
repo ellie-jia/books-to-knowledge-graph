@@ -97,7 +97,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<E
 export function ExplorePage() {
   const { t } = useTranslation();
   const data = useLoaderData() as ExplorePageLoaderData;
-  const { routeKey, viewKey } = useParams<{ routeKey: string; viewKey: string }>();
+  const { routeKey } = useParams<{ routeKey: string; viewKey: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);

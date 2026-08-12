@@ -1,5 +1,5 @@
 import type { Collection, ViewIndex } from "@bkg/schema";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, type LoaderFunctionArgs, Link, useLoaderData, useSearchParams } from "react-router-dom";
 import { ExploreModeSwitch } from "../components/ExploreModeSwitch.js";
@@ -120,7 +120,7 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
         <section className="explore-index-controls" aria-label={t("common:exploreIndex.filtersLabel")}>
           <label className="explore-index-search">
             <span className="visually-hidden">{t("common:exploreIndex.searchLabel")}</span>
-            <span className="explore-index-search-icon" aria-hidden="true">⌕</span>
+            <span className="explore-index-search-icon" aria-hidden="true">{t("common:exploreIndex.searchMark")}</span>
             <input
               ref={searchRef}
               value={query}
@@ -171,7 +171,6 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
               if (categoryItems.length === 0) return null;
               const isExpanded = expanded.has(category);
               const visible = isExpanded ? categoryItems : categoryItems.slice(0, 5);
-              const remaining = categoryItems.length - visible.length;
               return (
                 <section className={`explore-index-category explore-index-category--${category}`} key={category}>
                   <div className="explore-index-category-heading">

@@ -55,7 +55,7 @@ export function KnowledgePanorama({
       </div>
       {model.matrix === null ? (
         <section className="panorama-comparison-prompt" data-testid="panorama-comparison-prompt">
-          <span aria-hidden="true">＋</span>
+          <span aria-hidden="true">{t("common:panorama.comparisonPromptMark")}</span>
           <h2>{t("common:panorama.comparisonPromptTitle")}</h2>
           <p>{t("common:panorama.comparisonPromptDescription")}</p>
         </section>

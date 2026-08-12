@@ -225,6 +225,8 @@
   },
   "exploreIndex": {
     "modeLabel": "Explore mode",
+    "panoramaMark": "✦",
+    "topicViewsMark": "⌕",
     "topicViewsLabel": "Topic views",
     "eyebrow": "Enter through a question",
     "heading": "Topic view index",
@@ -233,6 +235,7 @@
     "coveredLabel": "covered knowledge points",
     "filtersLabel": "Topic view filters",
     "searchLabel": "Search topic views",
+    "searchMark": "⌕",
     "searchPlaceholder": "Search questions, conclusions, reasons, or books…",
     "clearSearch": "Clear search",
     "kindFilterLabel": "View type",
@@ -260,10 +263,15 @@
     "nodeCount": "{{count}} knowledge points",
     "comparisonPromptTitle": "Choose another book to compare",
     "comparisonPromptDescription": "You are viewing one book's themes. Choose a second book to reveal the theme relation matrix.",
+    "comparisonPromptMark": "＋",
+    "matrixAriaLabel": "Theme relation matrix",
     "matrixHeading": "Cross-book theme relations",
     "matrixCornerLabel": "Theme / theme",
     "emptyCell": "No relation",
-    "relationDetailsHeading": "Relation details"
+    "relationDetailsHeading": "Relation details",
+    "relationCellCount": "{{count}} related cells",
+    "unknownTheme": "Untitled theme",
+    "unknownNode": "Untitled knowledge point"
   },
   "connectionCatalog": {
     "heading": "Cross-book connection catalogue",

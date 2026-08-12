@@ -225,6 +225,8 @@
   },
   "exploreIndex": {
     "modeLabel": "探索模式",
+    "panoramaMark": "✦",
+    "topicViewsMark": "⌕",
     "topicViewsLabel": "专题视图",
     "eyebrow": "从问题进入知识",
     "heading": "专题视图索引",
@@ -233,6 +235,7 @@
     "coveredLabel": "个已覆盖知识点",
     "filtersLabel": "专题视图筛选",
     "searchLabel": "搜索专题视图",
+    "searchMark": "⌕",
     "searchPlaceholder": "搜索问题、结论、理由或书名…",
     "clearSearch": "清除搜索",
     "kindFilterLabel": "视图类型",
@@ -260,10 +263,15 @@
     "nodeCount": "{{count}} 个知识点",
     "comparisonPromptTitle": "再选一本书，开始比较",
     "comparisonPromptDescription": "当前只显示一本书的主题。选择第二本书后，这里会出现主题关系矩阵。",
+    "comparisonPromptMark": "＋",
+    "matrixAriaLabel": "主题关系矩阵",
     "matrixHeading": "书间主题关系",
     "matrixCornerLabel": "主题 / 主题",
     "emptyCell": "暂无关系",
-    "relationDetailsHeading": "关系说明"
+    "relationDetailsHeading": "关系说明",
+    "relationCellCount": "{{count}} 个有关系单元",
+    "unknownTheme": "未命名主题",
+    "unknownNode": "未命名知识点"
   },
   "connectionCatalog": {
     "heading": "书间关联目录",
