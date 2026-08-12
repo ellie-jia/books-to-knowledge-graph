@@ -51,6 +51,14 @@ function fontSizeOf(selector: string): string | null {
   return rule?.body.match(/font-size:\s*([^;]+);/)?.[1]?.trim() ?? null;
 }
 
+function rulesForExactSelectors(selectors: readonly string[]): string {
+  return selectors.flatMap((selector) => {
+    const rules = cssRules().filter((candidate) => candidate.selector === selector);
+    expect(rules.length, `${selector} 规则不存在`).toBeGreaterThan(0);
+    return rules.map((rule) => rule.body);
+  }).join("\n");
+}
+
 describe("design tokens", () => {
   it("defines the full ten-step type scale", () => {
     const scale = [
@@ -175,5 +183,53 @@ describe("type scale is closed", () => {
 
   it("accepts a direct type-scale token", () => {
     expect(invalidFontSizes(".sample { font-size: var(--font-size-ui); }")).toEqual([]);
+  });
+});
+
+describe("shared application shell", () => {
+  it("uses the approved shared page width", () => {
+    expect(tokenValue("--page-max-width")).toBe("80rem");
+  });
+
+  it("keeps shell typography on the closed type scale", () => {
+    expect(fontSizeOf(".app-wordmark")).toBe("var(--font-size-ui)");
+    expect(fontSizeOf(".collection-workspace-nav a")).toBe("var(--font-size-ui)");
+    expect(fontSizeOf(".collection-breadcrumb ol")).toBe("var(--font-size-meta)");
+  });
+
+  it("keeps all visible shell controls at the touch-target floor", () => {
+    const selectors = [
+      ".app-wordmark",
+      ".collection-workspace-nav a",
+      ".language-switcher button",
+      ".collection-breadcrumb a",
+    ] as const;
+    for (const selector of selectors) {
+      const rule = rulesForExactSelectors([selector]);
+      expect(rule, `${selector} must be at least 44 CSS px wide`)
+        .toMatch(/min-width:\s*var\(--touch-target-min\)/);
+      expect(rule, `${selector} must be at least 44 CSS px high`)
+        .toMatch(/min-height:\s*var\(--touch-target-min\)/);
+    }
+  });
+
+  it("has no later legacy workspace or breadcrumb overrides", () => {
+    expect(rulesForExactSelectors([".collection-workspace-nav"]))
+      .not.toMatch(/flex-wrap:\s*wrap/);
+    expect(CSS).not.toMatch(
+      /\.collection-workspace-nav a\[aria-current\]\s*\{/,
+    );
+    expect(rulesForExactSelectors([".collection-breadcrumb"]))
+      .not.toMatch(/padding:\s*var\(--space-2\)/);
+  });
+
+  it("keeps keyboard focus rings inside shell overflow clips", () => {
+    for (const selector of [
+      ".collection-workspace-nav a:focus-visible",
+      ".collection-breadcrumb a:focus-visible",
+    ]) {
+      expect(rulesForExactSelectors([selector]))
+        .toMatch(/outline-offset:\s*calc\(0px - var\(--focus-ring-width\)\)/);
+    }
   });
 });

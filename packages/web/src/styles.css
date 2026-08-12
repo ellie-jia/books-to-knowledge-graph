@@ -68,7 +68,7 @@
 
   /* 阅读与页面宽度 */
   --content-max-width: 42rem;
-  --page-max-width: 75rem;
+  --page-max-width: 80rem;
 
   /* 断点合同（product-spec.md §5.3）：< 48rem 移动结构，>= 48rem 桌面结构 */
   --breakpoint-desktop: 48rem;
@@ -79,6 +79,7 @@
   --font-sans:
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", "Helvetica Neue", Arial,
     sans-serif;
+  --font-serif: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
 
   /* ── 字阶：10 级，按角色而非数值命名 ─────────────────────────
      此前一个字号令牌都没有，是「缺少排版层级」的直接原因。
@@ -164,17 +165,6 @@ svg {
 
 /* AppShell */
 
-.app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
 .app-language-notice {
   margin: 0;
   padding: var(--space-2) var(--space-4);
@@ -184,87 +174,149 @@ svg {
   font-size: var(--font-size-ui);
 }
 
-.app-name {
-  display: inline-flex;
+.appbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.appbar-inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  max-width: var(--page-max-width);
+  min-height: 64px;
+  margin: 0 auto;
+  padding-inline: var(--space-4);
+}
+
+.app-wordmark {
+  display: flex;
   align-items: center;
+  min-width: var(--touch-target-min);
   min-height: var(--touch-target-min);
-  color: var(--green-text);
+  color: var(--text-strong);
+  font-family: var(--font-serif);
+  font-size: var(--font-size-ui);
   font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.app-wordmark-short,
+.locale-label-short { display: none; }
+
+.collection-workspace-nav {
+  display: flex;
+  min-width: 0;
+  margin-inline-start: var(--space-4);
+  padding-inline-start: var(--space-4);
+  overflow-x: auto;
+  border-inline-start: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.collection-workspace-nav::-webkit-scrollbar { display: none; }
+
+.collection-workspace-nav a {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding-inline: var(--space-3);
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: var(--font-size-ui);
   text-decoration: none;
 }
 
-.language-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.collection-workspace-nav a[aria-current="page"] {
+  border-bottom-color: var(--text-strong);
+  color: var(--text-strong);
+  font-weight: 600;
 }
 
-.language-switcher select {
-  min-height: var(--touch-target-min);
-}
-
-.app-nav {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.app-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target-min);
+.collection-workspace-nav a[aria-current="location"] {
+  border-bottom-color: var(--border-strong);
   color: var(--text);
+  font-weight: 600;
 }
 
-/* CollectionBreadcrumb: the persistent "where am I" anchor that sits above .app-nav — the
-   workspace tab group deliberately never repeats the Collection name (see
-   CollectionWorkspaceLayout), so this strip is the only place it stays visible on every page
-   inside a workspace. */
-.collection-breadcrumb {
-  padding: var(--space-2) var(--space-4) 0;
+.collection-workspace-nav a:focus-visible,
+.collection-breadcrumb a:focus-visible {
+  /* Both ancestors clip overflow; keep the shared outline visible inside the target. */
+  outline-offset: calc(0px - var(--focus-ring-width));
 }
 
+.language-switcher {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  min-height: 64px;
+  margin-inline-start: var(--space-4);
+  white-space: nowrap;
+}
+
+.language-switcher-option { display: flex; align-items: center; }
+
+.language-switcher button {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  cursor: pointer;
+}
+
+.language-switcher button[aria-pressed="true"] {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.language-switcher-divider { color: var(--border-strong); }
+
+.collection-trail { border-bottom: 1px solid var(--border); }
+.collection-trail-inner {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding-inline: var(--space-4);
+}
+.collection-breadcrumb { padding: 0; }
 .collection-breadcrumb ol {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  min-width: 0;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
-  font-size: var(--font-size-ui);
   color: var(--text-muted);
+  font-size: var(--font-size-meta);
 }
-
-.collection-breadcrumb li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.collection-breadcrumb li:not(:first-child)::before {
-  content: "›";
-  color: var(--text-muted);
-}
-
+.collection-breadcrumb li { display: flex; align-items: center; min-width: 0; }
+.collection-breadcrumb li + li::before { content: "›"; margin-inline: var(--space-2); color: var(--border-strong); }
 .collection-breadcrumb a {
   display: inline-flex;
   align-items: center;
+  min-width: var(--touch-target-min);
   min-height: var(--touch-target-min);
-  color: var(--text-muted);
-  text-decoration-color: var(--border-strong);
-}
-
-.collection-breadcrumb a:hover {
   color: var(--text);
+  text-decoration: none;
 }
-
 .collection-breadcrumb [aria-current="page"] {
-  color: var(--text);
+  display: block;
+  overflow: hidden;
+  color: var(--text-strong);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 main {
@@ -277,35 +329,20 @@ main {
   main {
     padding: var(--space-3);
   }
+}
 
-  .collection-breadcrumb {
-    padding: var(--space-2) var(--space-3) 0;
-  }
+@media (max-width: 51.9375rem) {
+  .appbar-inner { min-height: 56px; padding-inline: var(--space-3); }
+  .app-wordmark-full, .locale-label-full { display: none; }
+  .app-wordmark-short, .locale-label-short { display: inline; }
+  .collection-workspace-nav { margin-inline-start: var(--space-2); padding-inline-start: var(--space-2); }
+  .collection-workspace-nav a { padding-inline: var(--space-2); }
+  .language-switcher { min-height: 56px; margin-inline-start: var(--space-2); }
+  .collection-trail-inner { padding-inline: var(--space-3); }
 }
 
 /* Collection workspace and exploration controls. Every visible control keeps the shared
    44px target contract; the label, rather than the native radio alone, is the hit area. */
-
-.collection-workspace-nav {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-
-.collection-workspace-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target-min);
-}
-
-.collection-workspace-nav a[aria-current] {
-  color: var(--text);
-  font-weight: 700;
-  text-decoration-color: var(--green-strong);
-  text-decoration-thickness: 0.15em;
-  text-underline-offset: 0.3em;
-}
 
 .view-picker {
   display: flex;
