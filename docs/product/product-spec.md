@@ -428,15 +428,18 @@ Canvas 统一使用 `/explore/knowledge-canvas?preset=<presetKey>`。`viewKey` �
 `/explore/knowledge-canvas?preset=full-graph`。replace 必须使用路由框架的 replace-state
 语义，不能用普通 302 redirect 冒充。
 
-Collection 顶部工作区导航不重复显示 Collection 名称，由每个页面自身的 `h1` 承担标题语义。
-多书 Collection 的导航只保留 Collection 级入口：概览、书间关联、探索、Collection Skill
-和来源，不展开重复的单书链接；单书地图从概览的书籍卡进入。单书 Collection 没有独立概览
-页面，导航以“单书知识地图”作为 canonical 当前项，并保留 Skill 和来源；单书路由继续支持
-深链访问。
+全局品牌链接、Collection 工作区入口和语言选择器位于同一条 sticky application bar。
+品牌链接是返回 `/collections` 的全局入口，不再额外显示一个重复的 `Collections` 文本 tab。
+Collection 工作区入口仍只包含概览、书间关联、探索、Collection Skill 和来源；不可用入口继续按
+运行时合同隐藏。
 
-Collection 工作区入口与全局 `Collections` 入口位于同一条顶部主导航，不再在页面内容区重复
-第二排导航。“探索”在 `/graph` 和全部 `/explore/*` 深链上保持当前项高亮；探索页保留一个
-视觉隐藏的 `h1` 供文档结构和辅助技术使用，不在内容区重复显示“探索”大标题。
+面包屑只表达工作区入口之下的层级，不重复 application bar 已经表达的信息：Collection 概览、
+书间关联、canonical `full-graph` 知识全景、Collection Skill 和来源不显示面包屑；多书
+Collection 的单书地图显示“概览 › <策展短书名>”；除 `full-graph` 外的 Canvas 预设和
+MethodChain 显示“探索 › <视图标题>”。`defaultCanvasPresetKey` 只控制未指定 preset 时加载
+哪个视图，不决定 shell 层级。
+嵌套页面让所属工作区入口使用 `aria-current="location"`，精确顶层页面使用
+`aria-current="page"`。
 
 ### 4.4 页面跳转结构
 
@@ -581,22 +584,30 @@ CanvasNode 第一行左侧显示单行标题，右侧显示 provenance 标签；
 所有连线均为系统依据原文整理的结构化关系
 ```
 
-### 5.2 Desktop Shell
+### 5.2 Shared application shell
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ Books to Knowledge Graph                                  [简体中文 ▾]    │
-│ Collections  概览  书间关联  探索  Collection Skill  来源                 │
-├──────────────────────────────────────────────────────┬──────────────────────┤
-│                                                      │ 节点/来源详情         │
-│                     当前页面                         │ 默认关闭              │
-│                                                      │ 点击节点后覆盖打开     │
-└──────────────────────────────────────────────────────┴──────────────────────┘
+│ BOOKS TO KNOWLEDGE GRAPH │ 概览 书间关联 探索 Collection Skill 来源 │ 中文 / EN │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 探索 › 从困境诊断到双方体面收场                                  （按需） │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                            当前页面内容                                     │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
+
+- application bar sticky 在视口顶部，内部行、面包屑内部行和页面内容容器共享
+  `max-width: 80rem`，宽度响应式为 `width: 100%`；
+- Collection 列表只显示品牌入口和语言选择器；Collection 子路由才显示工作区入口；
+- 面包屑不是第二条全局导航，只在单书地图和专题阅读页等嵌套页面出现；
+- 品牌入口、工作区入口和语言选择器在视觉上保持一行；空间不足时只允许中间的工作区入口列
+  在自身区域内横向滚动，文档本身不得产生横向溢出；
+- 品牌入口窄屏显示 `BKG`，语言入口窄屏显示 `中 / EN`，可访问名称仍保留完整含义。
+- 所有可见的壳层导航、语言选择器和面包屑控件的触控目标最小为 `44×44 CSS px`。
 
 ### 5.3 Mobile 原则
 
-- 顶部主导航按可用宽度换行，保持 `Collections` 与 Collection 工作区入口在同一导航语义中；
+- 工作区入口在移动端横向滚动，不换行成第二条 header；
 - 右侧详情改为底部全屏 sheet；
 - 图谱优先退化为书籍轨道和连接卡，不强行缩小完整画布；KnowledgeCanvas 的移动阅读顺序、
   画布初始化限制见 §6.4「移动呈现」，MethodChainView 见 §6.6.2「移动呈现」；
@@ -612,6 +623,11 @@ CanvasNode 第一行左侧显示单行标题，右侧显示 provenance 标签；
 | `< 48rem` | 移动结构 |
 | `>= 48rem` | 桌面结构 |
 
+Shared application shell 使用独立的 density breakpoint：视口小于 `52rem`（CSS 写作
+`max-width: 51.9375rem`）时，品牌和语言标签收缩、工作区入口间距缩小。它只改变壳层密度，
+不改变页面内容结构；页面内容继续使用既有 `48rem` 移动端/桌面端断点。因此
+`48rem–51.9375rem` 区间是“桌面内容 + 紧凑壳层”的有意组合，不是未定义状态。
+
 - 断点判定使用 CSS 视口宽度（`min-width: 48rem` media query），不按 User-Agent 或设备型号分支；
 - 所有页面必须在 320 CSS px 视口宽度下完整可用，不出现横向滚动；
 - 所有页面必须在浏览器原生 200% 文本缩放下保持可读、可操作，标题、正文与操作控件不重叠、不裁切；
@@ -625,7 +641,7 @@ CanvasNode 第一行左侧显示单行标题，右侧显示 provenance 标签；
 - `zh-CN`：简体中文；
 - `en-US`：英文。
 
-语言选择器位于全局顶部导航。语言优先级为：
+语言选择器位于全局顶部导航，是一个二按钮单选组，不使用原生 `select`。语言优先级为：
 
 ```text
 localStorage["bkg.locale"]（用户上次选择）
