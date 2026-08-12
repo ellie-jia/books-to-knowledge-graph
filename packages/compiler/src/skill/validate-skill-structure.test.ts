@@ -49,7 +49,7 @@ async function prepareReadySkill(): Promise<{ readonly skill: SkillBuild; readon
     : candidate);
   const canvas = await buildCanvas(input, data);
   const methodChains = buildMethodChains(input, data);
-  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const viewIndex = buildViewIndex(data, canvas, methodChains);
   const buildInput: SkillBuildInput = {
     input,
     data,

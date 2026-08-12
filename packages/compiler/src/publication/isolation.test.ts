@@ -112,7 +112,7 @@ describe("publication source-drift isolation", () => {
     const data = build(projected);
     const canvas = await buildCanvas(projected, data);
     const methodChains = buildMethodChains(projected, data);
-    const viewIndex = buildViewIndex(projected, canvas, methodChains);
+    const viewIndex = buildViewIndex(data, canvas, methodChains);
     const overview = buildOverview(projected, data, viewIndex);
     const summary = overview.connections.find(
       (connection) => connection.connectionKey === projected.connections.connections[0]!.key,
@@ -193,7 +193,7 @@ describe("publication source-drift isolation", () => {
     const bookRuntimes = await buildBookRuntimes(projected, data);
     const canvas = await buildCanvas(projected, data);
     const methods = buildMethodChains(projected, data);
-    const viewIndex = buildViewIndex(projected, canvas, methods);
+    const viewIndex = buildViewIndex(data, canvas, methods);
     const keys = presentationKeys(canvas, methods);
     const overview = buildOverview(projected, data, viewIndex);
     const distIndex = buildDistIndex([

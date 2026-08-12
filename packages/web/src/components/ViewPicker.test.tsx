@@ -25,6 +25,12 @@ function canvasEntry(
     priority,
     requiredForRelease: true,
     quickAccess: priority < 5,
+    conclusion: presetKey === "full-graph" ? null : "结论。",
+    reason: "查看这一视图。",
+    bookKeys: ["book-a"],
+    nodeIds: ["node-a"],
+    nodeCount: 1,
+    relationTypes: [],
   };
 }
 
@@ -38,6 +44,12 @@ function chainEntry(viewKey: string, title: string, priority: number): ViewIndex
     priority,
     requiredForRelease: false,
     quickAccess: false,
+    conclusion: "方法结论。",
+    reason: "执行这一方法。",
+    bookKeys: ["book-a"],
+    nodeIds: ["node-a"],
+    nodeCount: 1,
+    relationTypes: [],
   };
 }
 

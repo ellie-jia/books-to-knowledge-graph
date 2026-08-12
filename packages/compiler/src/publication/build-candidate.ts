@@ -87,7 +87,7 @@ export async function buildCollectionRuntime(
   const bookRuntimes = await buildBookRuntimes(input, initialData);
   const canvas = await buildCanvas(input, initialData);
   const methodChains = buildMethodChains(input, initialData);
-  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const viewIndex = buildViewIndex(initialData, canvas, methodChains);
   const keys = presentationKeys(canvas, methodChains);
   const overview = buildOverview(input, initialData, viewIndex);
   const chapterDigests = input.books.flatMap((book) =>

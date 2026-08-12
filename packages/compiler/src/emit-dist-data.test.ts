@@ -240,6 +240,21 @@ describe("buildDistData", () => {
     // Parser fingerprint is intentionally independent from all publication inputs.
     expect("parser_fixture0").toBe("parser_fixture0");
   });
+
+  it("changes when the compiler publication contract version changes", () => {
+    const v17 = computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+      compilerPublicationVersion: "1.7.0",
+      nodeVersion: "20.19.0",
+      icuVersion: "77.1",
+    });
+    const v18 = computePublicationFingerprint(DEFAULT_PORTABLE_EXCERPT_POLICY, {
+      compilerPublicationVersion: COMPILER_PUBLICATION_VERSION,
+      nodeVersion: "20.19.0",
+      icuVersion: "77.1",
+    });
+    expect(COMPILER_PUBLICATION_VERSION).toBe("1.8.0");
+    expect(v18).not.toBe(v17);
+  });
   it("satisfies its own runtime schema", async () => {
     const data = build(await loadInput());
     expect(() => collectionSchema.parse(data.collection)).not.toThrow();
@@ -330,7 +345,7 @@ describe("buildDistData", () => {
   });
 
   it("cycles the authoritative colour token after the sixth book", () => {
-    expect(COMPILER_PUBLICATION_VERSION).toBe("1.7.0");
+    expect(COMPILER_PUBLICATION_VERSION).toBe("1.8.0");
     expect([1, 2, 3, 4, 5, 6, 7, 8, 12, 13].map(bookColorToken)).toEqual([
       "book-1", "book-2", "book-3", "book-4", "book-5", "book-6",
       "book-1", "book-2", "book-6", "book-1",

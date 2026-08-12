@@ -34,7 +34,7 @@ async function prepare(): Promise<SkillBuildInput> {
   const books = await buildBookRuntimes(input, data);
   const canvas = await buildCanvas(input, data);
   const methodChains = buildMethodChains(input, data);
-  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const viewIndex = buildViewIndex(data, canvas, methodChains);
   return { input, data, books, canvas, methodChains, viewIndex };
 }
 
@@ -140,7 +140,7 @@ async function withCommonQuestion(
     ...prepared,
     input,
     canvas,
-    viewIndex: buildViewIndex(input, canvas, prepared.methodChains),
+    viewIndex: buildViewIndex(prepared.data, canvas, prepared.methodChains),
   };
 }
 

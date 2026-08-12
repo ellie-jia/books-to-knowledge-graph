@@ -237,11 +237,43 @@ const METHOD_CHAIN = {
 };
 
 const VIEW_INDEX = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: ROUTE_KEY,
+  books: BOOKS.map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex })),
+  totalNodeCount: NODES.length,
   entries: [
-    ...PRESETS.map((p) => ({ viewKey: "knowledge-canvas" as const, presetKey: p.key, type: "canvas" as const, kind: p.kind, title: p.title, priority: p.priority, requiredForRelease: true, quickAccess: true })),
-    { viewKey: "opening-moves", presetKey: null, type: "method-chain" as const, kind: null, title: "开局步骤", priority: 5, requiredForRelease: true, quickAccess: false },
+    ...PRESETS.map((p) => ({
+      viewKey: "knowledge-canvas" as const,
+      presetKey: p.key,
+      type: "canvas" as const,
+      kind: p.kind,
+      title: p.title,
+      priority: p.priority,
+      requiredForRelease: true,
+      quickAccess: true,
+      conclusion: p.guide?.conclusion ?? null,
+      reason: p.reason,
+      bookKeys: [BOOK_A, BOOK_B],
+      nodeIds: Object.keys(p.positions).sort(),
+      nodeCount: Object.keys(p.positions).length,
+      relationTypes: ["supports"],
+    })),
+    {
+      viewKey: "opening-moves",
+      presetKey: null,
+      type: "method-chain" as const,
+      kind: null,
+      title: "开局步骤",
+      priority: 5,
+      requiredForRelease: true,
+      quickAccess: false,
+      conclusion: METHOD_CHAIN.guide.conclusion,
+      reason: METHOD_CHAIN.goal,
+      bookKeys: [BOOK_A, BOOK_B],
+      nodeIds: ["n_a1", "n_b1", "n_syn"],
+      nodeCount: 3,
+      relationTypes: ["supports"],
+    },
   ],
 };
 

@@ -170,10 +170,30 @@ describe("routes", () => {
       ],
     };
     const viewIndex = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       routeKey,
+      books: [
+        { bookKey: "alpha", title: "Alpha", displayIndex: 1 },
+        { bookKey: "beta", title: "Beta", displayIndex: 2 },
+      ],
+      totalNodeCount: 2,
       entries: [
-        { viewKey: "knowledge-canvas", presetKey: "full-graph", type: "canvas" as const, kind: "full-graph" as const, title: "完整全景", priority: 0, requiredForRelease: true, quickAccess: true },
+        {
+          viewKey: "knowledge-canvas",
+          presetKey: "full-graph",
+          type: "canvas" as const,
+          kind: "full-graph" as const,
+          title: "完整全景",
+          priority: 0,
+          requiredForRelease: true,
+          quickAccess: true,
+          conclusion: null,
+          reason: "r",
+          bookKeys: ["alpha", "beta"],
+          nodeIds: ["n_1", "n_2"],
+          nodeCount: 2,
+          relationTypes: [],
+        },
       ],
     };
     const fetchRouter: Record<string, unknown> = {

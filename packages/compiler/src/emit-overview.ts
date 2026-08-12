@@ -6,47 +6,6 @@ import { deriveEdgeId, deriveNodeId } from "./ids.js";
 type ConnectionTarget = CollectionOverview["connections"][number]["target"];
 
 /**
- * 只在调用方还没有真实编译好的 `ViewIndex` 时使用（例如只关心主题覆盖、不关心推荐目标的
- * 单元测试）。真实入口（cli.ts、build-candidate.ts）总是显式传入 `buildViewIndex()` 的结果。
- * `full-graph` 是 Compiler 合成的系统预设，不在 `input.views.presets` 中声明，因此单独补上。
- */
-function defaultViewIndex(input: CompileInput): ViewIndex {
-  const entries: ViewIndex["entries"] = [
-    {
-      viewKey: "knowledge-canvas",
-      presetKey: "full-graph",
-      type: "canvas",
-      kind: "full-graph",
-      title: "Full graph",
-      priority: 0,
-      requiredForRelease: true,
-      quickAccess: true,
-    },
-    ...input.views.presets.map((preset) => ({
-      viewKey: "knowledge-canvas" as const,
-      presetKey: preset.key,
-      type: "canvas" as const,
-      kind: preset.authoring === "canvas-preset" ? preset.kind : ("local-bridge" as const),
-      title: preset.title,
-      priority: preset.priority,
-      requiredForRelease: preset.requiredForRelease,
-      quickAccess: false,
-    })),
-    ...input.views.methodChains.map((chain) => ({
-      viewKey: chain.key,
-      presetKey: null,
-      type: "method-chain" as const,
-      kind: null,
-      title: chain.title,
-      priority: 0,
-      requiredForRelease: chain.requiredForRelease,
-      quickAccess: false,
-    })),
-  ];
-  return { schemaVersion: 1, routeKey: input.routeKey, entries };
-}
-
-/**
  * 按 ViewIndex entry 的 `type` 构造探索目标，绝不靠 key 字符串形态猜测。
  * 见规格 §6.2「关键设计决定 1」：Canvas 目标固定 viewKey=knowledge-canvas，
  * MethodChain 目标的 viewKey 就是链路自身的 key。
@@ -79,7 +38,7 @@ function resolveConnectionTarget(
 export function buildOverview(
   input: CompileInput,
   data: DistData,
-  viewIndex: ViewIndex = defaultViewIndex(input),
+  viewIndex: ViewIndex,
 ): CollectionOverview {
   const nodeById = new Map(data.nodes.map((node) => [node.id, node]));
 

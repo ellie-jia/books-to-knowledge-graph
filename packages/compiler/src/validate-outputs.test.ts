@@ -26,7 +26,7 @@ async function buildFullPipeline() {
   const bookRuntimes = await buildBookRuntimes(input, data);
   const canvas = await buildCanvas(input, data);
   const methodChains = buildMethodChains(input, data);
-  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const viewIndex = buildViewIndex(data, canvas, methodChains);
   const keys = presentationKeys(canvas, methodChains);
   const overview = buildOverview(input, data, viewIndex);
   const skill = buildCollectionSkill({ input, data, books: bookRuntimes, canvas, methodChains, viewIndex });

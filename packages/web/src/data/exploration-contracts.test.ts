@@ -178,8 +178,10 @@ const knowledgePresentation: KnowledgePresentation = {
 };
 
 const viewIndex: ViewIndex = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: ROUTE_KEY,
+  books: [{ bookKey: "alpha", title: "Alpha", displayIndex: 1 }],
+  totalNodeCount: 2,
   entries: [
     {
       viewKey: "knowledge-canvas",
@@ -190,6 +192,12 @@ const viewIndex: ViewIndex = {
       priority: 0,
       requiredForRelease: true,
       quickAccess: true,
+      conclusion: null,
+      reason: "查看完整全景。",
+      bookKeys: ["alpha"],
+      nodeIds: ["n_one", "n_two"],
+      nodeCount: 2,
+      relationTypes: ["supports"],
     },
   ],
 };
