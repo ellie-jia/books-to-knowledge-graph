@@ -220,6 +220,28 @@
     "methodPathsLabel": "方法路径",
     "recentViewsLabel": "最近浏览"
   },
+  "exploreIndex": {
+    "modeLabel": "探索模式",
+    "topicViewsLabel": "专题视图",
+    "eyebrow": "从问题进入知识",
+    "heading": "专题视图索引",
+    "description": "按问题、跨书主题与方法路径浏览这组书已经整理好的知识入口。",
+    "viewCountLabel": "个专题视图",
+    "coveredLabel": "个已覆盖知识点",
+    "filtersLabel": "专题视图筛选",
+    "searchLabel": "搜索专题视图",
+    "searchPlaceholder": "搜索问题、结论、理由或书名…",
+    "clearSearch": "清除搜索",
+    "kindFilterLabel": "视图类型",
+    "bookFilterLabel": "涉及书籍",
+    "resetFilters": "重置筛选",
+    "resultCount": "找到 {{count}} 个专题视图",
+    "nodesShort": "点",
+    "emptyTitle": "没有找到匹配的专题视图",
+    "emptyDescription": "换一个关键词，或清除筛选条件重新浏览。",
+    "expandMore": "展开其余 {{count}} 个",
+    "collapse": "收起"
+  },
   "connectionCatalog": {
     "heading": "书间关联目录",
     "nodesLine": "{{nodeA}} × {{nodeB}}",

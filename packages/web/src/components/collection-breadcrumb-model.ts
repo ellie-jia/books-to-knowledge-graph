@@ -35,7 +35,7 @@ export function buildCollectionBreadcrumbItems(input: BreadcrumbInput): readonly
 
   if (input.exploreDetailTitle !== null) {
     return [
-      { label: input.exploreLabel, to: `${base}/graph` },
+      { label: input.exploreLabel, to: `${base}/explore` },
       { label: input.exploreDetailTitle, to: null },
     ];
   }
@@ -81,7 +81,7 @@ export function resolveExploreShellState(
   const effectivePresetKey = requestedPresetExists
     ? requestedPresetKey
     : data.collection.defaultCanvasPresetKey;
-  if (isKnowledgePanoramaPreset(effectivePresetKey)) return TOP_LEVEL_EXPLORE_STATE;
+  if (isKnowledgePanoramaPreset(effectivePresetKey)) return { isNested: true, detailTitle: null };
 
   const detailTitle = data.knowledgePresentation.presets.find(
     (preset) => preset.key === effectivePresetKey,

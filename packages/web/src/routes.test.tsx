@@ -291,6 +291,7 @@ describe("routes", () => {
         "collections/:routeKey/books/:bookKey",
         "collections/:routeKey/graph",
         "collections/:routeKey/connections",
+        "collections/:routeKey/explore",
         "collections/:routeKey/explore/:viewKey",
         "collections/:routeKey/skill",
         "collections/:routeKey/sources",

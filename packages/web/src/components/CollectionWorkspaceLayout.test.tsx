@@ -122,6 +122,7 @@ function renderAt(initialPath: string) {
               },
               { path: "connections", element: <div data-testid="child-connections" /> },
               { path: "graph", element: <div data-testid="child-graph" /> },
+              { id: "explore-index", path: "explore", element: <div data-testid="child-explore-index" /> },
               {
                 id: "explore",
                 path: "explore/:viewKey",
@@ -245,7 +246,7 @@ describe("CollectionWorkspaceLayout", () => {
     renderAt(`/collections/${MULTI_BOOK_ROUTE}/graph/`);
 
     await screen.findByTestId("child-graph");
-    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
   });
 
   it("keeps Explore current across canonical explore deep links", async () => {
@@ -257,7 +258,20 @@ describe("CollectionWorkspaceLayout", () => {
     renderAt(`/collections/${MULTI_BOOK_ROUTE}/explore/knowledge-canvas?preset=full-graph`);
 
     await screen.findByTestId("child-explore");
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
+  });
+
+  it("marks the bare Explore index as the workspace page", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/explore`);
+
+    await screen.findByTestId("child-explore-index");
     expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("href", `/collections/${MULTI_BOOK_ROUTE}/explore`);
   });
 
   it("does not render a breadcrumb on an ordinary top-level workspace page", async () => {

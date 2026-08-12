@@ -51,7 +51,7 @@ describe("buildCollectionBreadcrumbItems", () => {
       exploreLabel: "探索",
       bookFallbackLabel: "单书知识地图",
     })).toEqual([
-      { label: "探索", to: `/collections/${workspace.routeKey}/graph` },
+      { label: "探索", to: `/collections/${workspace.routeKey}/explore` },
       { label: "如何让停滞的谈判重新推进？", to: null },
     ]);
   });
@@ -94,7 +94,7 @@ describe("resolveExploreShellState", () => {
 
   it("treats canonical full-graph as the Explore top level even when the collection default differs", () => {
     expect(resolveExploreShellState(data, "knowledge-canvas", "?preset=full-graph"))
-      .toEqual({ isNested: false, detailTitle: null });
+      .toEqual({ isNested: true, detailTitle: null });
   });
 
   it.each(["", "?preset=decision-authority", "?preset=missing"])(

@@ -220,6 +220,28 @@
     "methodPathsLabel": "Method paths",
     "recentViewsLabel": "Recently viewed"
   },
+  "exploreIndex": {
+    "modeLabel": "Explore mode",
+    "topicViewsLabel": "Topic views",
+    "eyebrow": "Enter through a question",
+    "heading": "Topic view index",
+    "description": "Browse the curated knowledge entrances across questions, cross-book themes, and method paths.",
+    "viewCountLabel": "topic views",
+    "coveredLabel": "covered knowledge points",
+    "filtersLabel": "Topic view filters",
+    "searchLabel": "Search topic views",
+    "searchPlaceholder": "Search questions, conclusions, reasons, or books…",
+    "clearSearch": "Clear search",
+    "kindFilterLabel": "View type",
+    "bookFilterLabel": "Books involved",
+    "resetFilters": "Reset filters",
+    "resultCount": "{{count}} topic views found",
+    "nodesShort": "nodes",
+    "emptyTitle": "No topic views match",
+    "emptyDescription": "Try another phrase, or clear the filters to browse everything.",
+    "expandMore": "Show {{count}} more",
+    "collapse": "Show less"
+  },
   "connectionCatalog": {
     "heading": "Cross-book connection catalogue",
     "nodesLine": "{{nodeA}} × {{nodeB}}",

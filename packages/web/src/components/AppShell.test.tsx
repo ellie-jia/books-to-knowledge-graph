@@ -141,7 +141,7 @@ describe("AppShell", () => {
 
     expect(await screen.findByText("content")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
-    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
   });
 
   it.each(["", "?preset=missing"])(

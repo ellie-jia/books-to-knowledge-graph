@@ -89,6 +89,16 @@ export const routes: RouteObject[] = [
             },
           },
           {
+            id: "explore-index",
+            path: "explore",
+            errorElement: <RouteErrorPage />,
+            HydrateFallback: RouteHydrateFallback,
+            lazy: async () => {
+              const { ExploreIndexPage, loader } = await import("./pages/ExploreIndexPage.js");
+              return { Component: ExploreIndexPage, loader };
+            },
+          },
+          {
             id: "explore",
             path: "explore/:viewKey",
             errorElement: <RouteErrorPage />,

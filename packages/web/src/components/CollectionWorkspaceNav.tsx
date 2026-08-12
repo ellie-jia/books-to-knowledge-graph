@@ -47,7 +47,8 @@ export function CollectionWorkspaceNav({
     : bookMapBelongsToOverview
       ? "location"
       : undefined;
-  const explorationIsCurrent = pathname.startsWith(`${base}/explore/`)
+  const explorationIsCurrent = pathname === `${base}/explore`
+    || pathname.startsWith(`${base}/explore/`)
     || pathname === `${base}/graph`;
 
   return (
@@ -65,8 +66,8 @@ export function CollectionWorkspaceNav({
       {isMultiBook ? <NavLink to={`${base}/connections`}>{t("navigation:page.connections")}</NavLink> : null}
       {hasExploration ? (
         <Link
-          to={`${base}/graph`}
-          aria-current={explorationIsCurrent ? (exploreIsNested ? "location" : "page") : undefined}
+          to={`${base}/explore`}
+          aria-current={explorationIsCurrent ? (exploreIsNested || pathname !== `${base}/explore` ? "location" : "page") : undefined}
           className={explorationIsCurrent ? "active" : undefined}
         >
           {t("navigation:page.explore")}

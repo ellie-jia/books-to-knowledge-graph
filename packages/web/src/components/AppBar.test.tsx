@@ -55,7 +55,7 @@ describe("AppBar", () => {
   });
 
   it.each([
-    [false, "page"],
+    [false, "location"],
     [true, "location"],
   ] as const)("passes Explore nested state through without parsing the URL (%s)", (exploreIsNested, current) => {
     render(
