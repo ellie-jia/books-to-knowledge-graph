@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方向 J · 概览（书架 + 为什么放在一起）— 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288; --bk4:#a8453f; --bk5:#1c6f6c; --bk6:#5f4a86;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:80rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+
+.appbar{position:sticky;top:0;z-index:10;border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.appbar-inner{max-width:var(--page);min-height:64px;margin:0 auto;padding:0 var(--s6);
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch}
+.wordmark{display:flex;align-items:center;color:var(--ink);text-decoration:none;
+  font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap}
+.wordmark-short{display:none}
+.workspace-nav{min-width:0;margin-inline-start:var(--s5);padding-inline-start:var(--s5);
+  border-inline-start:1px solid var(--rule);display:flex;gap:var(--s5);overflow-x:auto;
+  scrollbar-width:none}
+.workspace-nav::-webkit-scrollbar{display:none}
+.workspace-nav a{display:flex;align-items:center;min-height:64px;flex:none;color:var(--ink-3);
+  font-size:14px;text-decoration:none;border-bottom:2px solid transparent}
+.workspace-nav a:hover{color:var(--ink)}
+.workspace-nav a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.workspace-nav a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.locale-switch{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);
+  min-height:64px;margin-inline-start:var(--s5);white-space:nowrap;font-size:13px;color:var(--ink-3)}
+.locale-switch a{color:var(--ink-3);text-decoration:none}
+.locale-switch a:hover{color:var(--ink)}
+.locale-switch [aria-current="page"]{color:var(--ink);font-weight:600}
+.locale-divider{color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);min-width:0}
+.trail li{display:flex;align-items:center;gap:var(--s2);min-width:0;font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong);flex:none}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--ink);font-weight:600}
+@media (max-width:52rem){
+  .appbar-inner{min-height:56px;padding:0 var(--s4)}
+  .wordmark{min-height:56px}
+  .wordmark-full{display:none}
+  .wordmark-short{display:inline}
+  .workspace-nav{margin-inline-start:var(--s3);padding-inline-start:var(--s3);gap:var(--s4)}
+  .workspace-nav a,.locale-switch{min-height:56px;font-size:13px}
+  .locale-switch{margin-inline-start:var(--s3);gap:var(--s1)}
+  .trail-inner{padding:0 var(--s4);flex-wrap:nowrap}
+  .trail nav{min-width:0;overflow:hidden}
+}
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:40px;line-height:1.22;font-weight:600;margin:0 0 var(--s4);max-width:var(--measure)}
+.standfirst{font-family:var(--serif);font-size:19px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.tally{font-family:var(--mono);font-size:12px;color:var(--ink-3);letter-spacing:.04em;margin:0 0 var(--s8)}
+.tally b{color:var(--ink);font-weight:600}
+
+.sec{margin-bottom:var(--s8)}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);margin-bottom:var(--s3)}
+.sechead h2{font-family:var(--serif);font-size:26px;font-weight:600;margin:0}
+.sechead .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+.seclede{font-size:14.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s5);max-width:var(--measure)}
+
+/* ── 书架：一本书一块，带主题一览。点进单书地图之前就该知道这本书讲什么。 ── */
+.shelf{display:grid;gap:var(--s5)}
+.bookcard{background:var(--sheet);border:1px solid var(--rule);border-top:3px solid var(--bkc);
+  border-radius:2px;padding:var(--s5)}
+.bookhead{display:flex;align-items:baseline;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s2)}
+.bookhead .idx{font-family:var(--mono);font-size:12px;color:#fff;background:var(--bkc);
+  width:22px;height:22px;border-radius:2px;display:grid;place-items:center;flex:none}
+.bookhead h3{font-family:var(--serif);font-size:22px;font-weight:600;margin:0}
+.bookhead .by{font-size:13px;color:var(--ink-3)}
+.bookhead .nums{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-inline-start:auto}
+.focus{font-size:14.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.themelabel{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s2)}
+.themechips{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0 0 var(--s4)}
+.chip{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--tap);cursor:pointer;
+  background:transparent;border:1px solid var(--rule);border-radius:2px;padding:0 var(--s3);
+  font-size:13px;line-height:1.4;text-align:start}
+.chip:hover{border-color:var(--ink);background:var(--sheet-sunk)}
+.chip[aria-expanded="true"]{border-color:var(--ink);background:var(--sunk)}
+.chip .cn{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+/* 有跨书连接的主题打点——这本书的哪一块和别的书接上了。 */
+.chip.linked::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--bk2);flex:none}
+.chip.solo::before{content:"";width:5px;height:5px;border-radius:50%;border:1px solid var(--rule-strong);flex:none}
+.themesum{font-size:13.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);
+  padding-inline-start:var(--s4);border-inline-start:2px solid var(--rule-strong);max-width:var(--measure)}
+.gotomap{display:inline-flex;align-items:center;min-height:var(--tap);font-size:13.5px;
+  color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.gotomap:hover{color:var(--ink);border-bottom-color:var(--ink)}
+
+/* ── 连接：书单存在的理由。用策展写的 title，不用节点对。 ── */
+.conns{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.conn{border-bottom:1px solid var(--rule);padding:var(--s4) 0}
+.conn .ch{display:flex;align-items:baseline;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s2)}
+.conn .ct{font-family:var(--serif);font-size:18px;font-weight:600;line-height:1.45}
+.conn .cw{font-size:13.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s2);max-width:var(--measure)}
+.conn .cn{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin:0 0 var(--s2)}
+.conn a{display:inline-flex;align-items:center;min-height:var(--tap);font-size:13px;color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.conn a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+.conn-nolink{display:inline-flex;align-items:center;min-height:var(--tap);font-size:13px;color:var(--ink-3)}
+.tag{font-family:var(--mono);font-size:10px;letter-spacing:.05em;padding:2px 6px;border-radius:2px;white-space:nowrap;flex:none}
+.tag.diverges,.tag.contradicts{background:#fbe9e7;color:#8c2f26}
+.tag.convergent_conclusion{background:#e4f1e6;color:#1f5c34}
+.tag.complementary_combination{background:#e8eef6;color:#284b70}
+.tag.knowledge_to_action{background:#f2ecdc;color:#6b5320}
+.tag.different_levels,.tag.multiple_perspectives{background:#ece9f2;color:#4a3b6b}
+.rec{font-family:var(--mono);font-size:10px;color:var(--bk2);border:1px solid var(--bk2);
+  border-radius:2px;padding:1px 5px;flex:none}
+.morebtn{display:inline-flex;align-items:center;min-height:var(--tap);margin-top:var(--s3);
+  cursor:pointer;background:transparent;border:1px solid var(--rule-strong);border-radius:2px;
+  padding:0 var(--s4);font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.morebtn:hover{color:var(--ink);border-color:var(--ink)}
+
+.gaps{margin-top:var(--s5);padding:var(--s4);background:var(--sunk);border-radius:2px;
+  font-size:13.5px;line-height:1.9;color:var(--ink-2);max-width:var(--measure)}
+.gaps b{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;display:block;margin-bottom:var(--s2)}
+
+</style>
+</head>
+<body>
+
+<header class="appbar"><div class="appbar-inner">
+  <a class="wordmark" href="index.html" aria-label="返回全部书单">
+    <span class="wordmark-full">Books to Knowledge Graph</span><span class="wordmark-short">BKG</span>
+  </a>
+  <nav class="workspace-nav" aria-label="书单功能">
+    <a href="j-collection-overview-codex.html" aria-current="page">概览</a>
+    <a href="g-knowledge-panorama-codex.html">探索</a>
+    <a href="#">Collection Skill</a><a href="#">来源</a>
+  </nav>
+  <nav class="locale-switch" aria-label="界面语言">
+    <span lang="zh-CN" aria-current="page">简体中文</span><span class="locale-divider" aria-hidden="true">/</span><a href="#" lang="en" hreflang="en">EN</a>
+  </nav>
+</div></header>
+
+<main class="sheet">
+  <p class="eyebrow">概览</p>
+  <h1 id="cname"></h1>
+  <p class="standfirst" id="cdesc"></p>
+  <p class="tally" id="ctally"></p>
+
+  <section class="sec">
+    <div class="sechead"><h2>书架</h2><span class="meta" id="shelfmeta"></span></div>
+    <p class="seclede">每本书下面是它自己的主题脉络。<b>实心点</b>表示这个主题和别的书接上了，<b>空心点</b>表示这一块目前只有这一本书讲。点主题看它讲什么，点「打开单书地图」进这本书的完整脉络。</p>
+    <div class="shelf" id="shelf"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sechead"><h2>这些书为什么放在一起</h2><span class="meta" id="connmeta"></span></div>
+    <p class="seclede" id="connlede"></p>
+    <ul class="conns" id="conns"></ul>
+    <button class="morebtn" type="button" id="morebtn"></button>
+    <div class="gaps" id="gaps"></div>
+  </section>
+
+</main>
+
+<script>
+const D = {"collection": {"name": "谈判策略", "description": "比较两本谈判经典在策略节奏、利益分析、信息获取与决策结构上的互补方法。", "skillName": "negotiation-strategy"}, "books": [{"key": "advantage", "title": "优势谈判", "author": "罗杰·道森", "displayIndex": 1, "colorToken": "book-1", "focusSummary": "侧重谈判开局定价、僵局与困境的分级诊断、让步与施压战术，以及支撑谈判者个人力量的多种来源。", "chapters": 66, "nodes": 65, "themes": [{"key": "negotiation-foundations", "title": "谈判目标与准备框架", "n": 1, "summary": "本主题把目标设定、底线、信息需求与替代方案组织成谈判前的准备框架。它帮助谈判者先明确要争取什么、能让到哪里以及还需验证什么，再据此选择策略，避免只靠临场反应。", "linked": false}, {"key": "opening-and-bargaining", "title": "开局报价与议价策略", "n": 9, "summary": "本主题覆盖高开局、首次报价反应、议价措辞和让步交换等开局动作。核心逻辑是主动设计报价与让步节奏，同时让每次退让都换回对等价值，避免过早暴露底线或形成单向让步。", "linked": true}, {"key": "impasse-and-concessions", "title": "僵局处理与让步设计", "n": 9, "summary": "本主题区分僵局、困境与死胡同等不同停滞状态，并汇集搁置议题、重建动力、条件交换和第三方介入等处理方法。使用时应先判断停滞类型，再选择恢复推进的手段，而不是把所有卡住都当成同一种问题。", "linked": true}, {"key": "tactical-maneuvers", "title": "战术识别与合同防护", "n": 15, "summary": "本主题汇集诱饵、红鲱鱼、蚕食等常见进攻战术，以及主笔权、书面确认和全文复核等合同防护方法。它强调既要识别对方如何转移注意或追加条件，也要把口头共识准确固定为可执行协议。", "linked": true}, {"key": "conflict-resolution", "title": "调解、仲裁与冲突解决", "n": 3, "summary": "本主题说明谈判无法自行解决时，如何在调解、仲裁和更正式的冲突处理程序之间选择。关键不是尽快引入第三方，而是根据冲突性质、决定权归属和中立要求选择程序，并降低关系与局势继续升级的风险。", "linked": true}, {"key": "pressure-and-information", "title": "时间、压力与情报", "n": 7, "summary": "本主题把期限、退出能力、情报搜集、措辞变化和非语言信号视为判断谈判态势的输入。它帮助谈判者区分真实约束与人为压力，在证据不足时继续验证，而不是被时间或表面信号迫使仓促让步。", "linked": true}, {"key": "culture-and-communication", "title": "跨文化沟通与非语言信息", "n": 6, "summary": "本主题讨论不同文化中的关系取向、沟通习惯、措辞和非语言变化如何影响谈判理解。文化倾向只能作为待验证的假设，必须结合当事人的实际行为核对，避免把群体概括变成对个人的刻板判断。", "linked": true}, {"key": "negotiator-mindset", "title": "谈判者的性格、态度与信念", "n": 3, "summary": "本主题把性格特质、自我信念、不确定性耐受和压力管理放在同一谈判者能力框架中。它关注这些内在因素如何影响判断、坚持与影响力，并提醒谈判者先管理自己的反应，再试图改变对方。", "linked": false}, {"key": "sources-of-power", "title": "谈判力量的来源与组合", "n": 11, "summary": "本主题梳理信息、合法性、情境、标准、奖惩、退出能力等多种谈判力量来源。力量不是固定地属于某一方，而要根据当前局势识别、组合和补偿；依赖单一筹码会使策略在条件变化时迅速失效。", "linked": true}, {"key": "win-win-outcomes", "title": "双赢结果与整体复盘", "n": 1, "summary": "本主题把双赢理解为扩大可交换价值、保护双方可接受性并形成可持续协议，而不是简单平均让步。它要求在结束时同时检查结果、关系与执行条件，并通过复盘确认哪些做法真正创造了增量价值。", "linked": false}]}, {"key": "harvard", "title": "哈佛商学院谈判课", "author": "(美)迪帕克·马哈拉", "displayIndex": 2, "colorToken": "book-2", "focusSummary": "以架构、流程与同理心三种不花钱不耗神的杠杆，讲解如何化解看似无法谈判的僵局与激烈冲突。", "chapters": 21, "nodes": 21, "themes": [{"key": "negotiation-diagnosis", "title": "谈判障碍的三力诊断", "n": 1, "summary": "本主题用架构、流程与同理心三种力量诊断谈判为何受阻。先确认障碍来自选择如何被定义、互动如何运行，还是各方未能理解彼此，再选择干预，可以避免在错误层面反复争论方案。", "linked": true}, {"key": "framing-power", "title": "架构之力：重塑选择", "n": 6, "summary": "本主题关注议题定义、选择集合、共同身份、幕后听众和参与规则如何塑造各方眼中的可接受结果。改变架构不是美化措辞，而是重新组织决策环境，使原本不可谈的选择获得新的比较与说明方式。", "linked": true}, {"key": "process-power", "title": "流程之力：改变互动", "n": 6, "summary": "本主题说明在实质条件之外，谁参与、先谈什么、如何交换信息以及怎样确认下一步，同样决定谈判能否推进。先修复失效的互动流程再进入实质讨论，可以降低重复对抗，但流程设计不能替代对核心利益的处理。", "linked": true}, {"key": "empathy-power", "title": "同理心之力：理解与重建关系", "n": 7, "summary": "本主题把同理心理解为准确认识对方为何如此行动，而不是同情、认同或放弃自身立场。通过验证认知差异、分开人与问题并修复关系，各方才能设计更可接受的方案；未经核对的心理猜测不能冒充理解。", "linked": true}, {"key": "future-practice", "title": "整合三种力量走向实践", "n": 1, "summary": "本主题把架构、流程和同理心整合为一个持续诊断与行动循环。实践中先提出对障碍的假设，再用互动结果和反馈检验并调整下一步，而不是把三种力量当成一次性使用的固定技巧。", "linked": false}]}], "connections": [{"key": "impasse-third-party-vs-empathy", "title": "死胡同未必只能靠第三方", "type": "diverges", "why": "《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机 说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的 情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["死胡同与第三方介入", "同理心：理解而非认同"], "recommended": true, "target": {"presetKey": "impasse-empathy-bridge", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "information-gathering-to-icap", "title": "从情报意识到系统分析框架", "type": "knowledge_to_action", "why": "《优势谈判》强调谈判前搜集对方信息的重要性，并鼓励谈判者主动提问、承认自己的不确定，但没有给出 系统的分析步骤。《哈佛商学院谈判课》的ICAP分析法把这种情报意识转化为可执行的四步框架——利益、 约束条件、备选方案与看待问题的角度——让搜集信息的动作有了具体的落点。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["谈判前的情报搜集", "ICAP分析法"], "recommended": true, "target": {"presetKey": "information-icap-bridge", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "stalemate-momentum-and-process-control", "title": "困境破局的具体抓手", "type": "complementary_combination", "why": "《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先 改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初 的提案、重新设定讨论的起点，往往是\"改变一个要素\"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["困境与动力重建", "掌控谈判流程本身"], "recommended": true, "target": {"presetKey": "stalemate-process-bridge", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "set-aside-and-audience-framing", "title": "积累动力与包装观感双管齐下", "type": "complementary_combination", "why": "《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众 问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同—— 一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["僵局与搁置术", "幕后听众问题"], "recommended": true, "target": {"presetKey": "set-aside-audience-bridge", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "focus-problem-vs-separate-people", "title": "把注意力从对手转回问题", "type": "convergent_conclusion", "why": "两书都要求谈判者不要把对人的情绪代替对问题的分析：一方强调维持问题纪律，另一方通过重构关系把人和争议重新分开。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["专注问题纪律", "把人和问题重新分开"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "contract-drafting-vs-process-control", "title": "主笔权是流程控制的具体形式", "type": "knowledge_to_action", "why": "流程控制并非抽象影响力；掌握合同和初始文本的起草权，会把议题顺序、默认措辞和修改成本转化为可执行的流程优势。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["主笔权原则", "掌控谈判流程本身"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "power-inventory-vs-three-forces", "title": "从个人力量清单到谈判三力", "type": "different_levels", "why": "八类个人力量帮助盘点自己能调用的资源，架构、流程和同理心则帮助判断应把力量作用在哪个障碍上；前者回答有什么，后者回答如何介入。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["八力自评量表", "先诊断再介入"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "wording-signals-vs-strategic-ambiguity", "title": "区分语言信号与战略性歧义", "type": "multiple_perspectives", "why": "措辞可以暴露真实保留，也可以有意维持多方可接受空间；把信号分类与战略性歧义并看，能避免把所有模糊表达都误判为欺骗。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["措辞信号分类速查", "战略性歧义"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "opening-anchor-vs-early-framing", "title": "开局报价与先发架构共同设置参照点", "type": "different_levels", "why": "前者给出报价层面的高开策略，后者解释更广义的先发架构如何让首个方案成为后续讨论的参照点；两者结合能同时看见技巧与认知机制。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["狮子大开口与夹叉法", "先发制人：尽早控制架构"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "time-pressure-vs-next-step", "title": "用下一步管理时间压力", "type": "complementary_combination", "why": "识别截止期限带来的压力后，把会议结束在明确的下一步，可以防止时间压力只催生仓促让步，并把剩余时间转化为推进节奏。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["时间压力与选项对比表", "把会议结束在下一步"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "mediation-choice-vs-process-reset", "title": "第三方介入是一种流程重置", "type": "knowledge_to_action", "why": "当既有互动流程失效时，调解或仲裁的选择标准把流程诊断转化为第三方介入方式，同时提醒谈判者不要在仍可自我修复时过早让渡控制。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["调解 vs 仲裁（选择标准）", "识别流程失效"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}, {"key": "culture-validation-vs-empathy", "title": "跨文化假设需要同理心验证", "type": "complementary_combination", "why": "文化倾向只能提供待验证假设；同理心要求从对方处境理解其选择，两者结合可减少用国族标签替代真实诊断的风险。", "books": ["优势谈判", "哈佛商学院谈判课"], "bookKeys": ["advantage", "harvard"], "nodes": ["分国族倾向速查（须当面验证）", "同理心：理解而非认同"], "recommended": false, "target": {"presetKey": "full-graph", "type": "canvas", "viewKey": "knowledge-canvas"}}], "views": [{"value": "c:full-graph", "category": "panorama", "title": "知识全景", "reason": "查看当前 Collection 中全部书内逻辑骨架与跨书关系。", "conclusion": null, "requiredForRelease": true, "nodeCount": 87, "books": ["advantage", "harvard"]}, {"value": "c:restart-stalled-negotiation", "category": "question", "title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "requiredForRelease": true, "nodeCount": 8, "books": ["advantage", "harvard"]}, {"value": "c:sources-of-negotiation-power", "category": "question", "title": "谈判力量来自哪里？", "reason": "两本书从个人所处位置、信息与情境，以及架构、流程和同理心三组并列视角解释谈判力量。", "conclusion": "力量不是单一资源，而是塑造位置、流程和对方信息模型的综合能力。", "requiredForRelease": false, "nodeCount": 9, "books": ["advantage", "harvard"]}, {"value": "c:stalemate-process-bridge", "category": "crossbook", "title": "从重建动力到掌控流程", "reason": "将“改变一个要素”的建议落实为优先重设谈判流程。", "conclusion": "选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:set-aside-audience-bridge", "category": "crossbook", "title": "从积累动力到照顾幕后听众", "reason": "把谈判节奏调整与协议观感重构组合起来。", "conclusion": "先积累实质动力，再让双方都能向各自听众解释结果，可以同时降低节奏和观感上的阻力。", "requiredForRelease": false, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:information-icap-bridge", "category": "crossbook", "title": "从情报意识到 ICAP 分析", "reason": "把主动搜集信息的原则落实为利益、约束、备选方案和角度四项分析。", "conclusion": "情报意识只有进入 ICAP 的持续更新，才会成为可执行的判断框架。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "c:impasse-empathy-bridge", "category": "crossbook", "title": "第三方介入与同理心反例", "reason": "对照死胡同必须引入第三方的断言与没有第三方也能化解极端危机的案例。", "conclusion": "第三方介入是一种升级路线；准确理解对方有时能在升级前发现新的选择。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "m:stalemate-to-audience", "category": "method", "title": "从困境诊断到双方体面收场", "reason": "让停滞的谈判恢复推进，并让双方都能向各自的幕后听众交差。", "conclusion": "先确认动力问题，再掌控流程变量，最后让结果能被双方的幕后听众接受。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}], "categoryLabel": {"panorama": "知识全景", "question": "问题探索", "crossbook": "跨书主题", "method": "方法路径"}, "totals": {"books": 2, "themes": 15, "nodes": 87, "connections": 12, "linkedThemes": 11, "curatedNodes": 14}};
+const TYPE_LABEL = {diverges:"分歧",contradicts:"矛盾",convergent_conclusion:"殊途同归",
+  complementary_combination:"互补",knowledge_to_action:"知识转行动",different_levels:"不同层面",
+  multiple_perspectives:"多视角",different_methods_same_goal:"殊途同归",supports:"支持",
+  different_contexts:"不同情境",partial_overlap:"部分重叠",condition_limits:"条件限制",
+  common_question:"共答一问",shared_domain:"同域"};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bkVar = (b) => "var(--bk" + b.colorToken.split("-")[1] + ")";
+/* 这一版只做了单书地图（方向 I，优势谈判）和全景（方向 G）两张下游样张。 */
+const BOOK_MAP_SAMPLE = { advantage: "i-book-map-codex.html" };
+
+let openTheme = null, showAllConnections = false;
+
+/* 每条连接自带 target，指向真正展开它的那个视图。Codex 样张目前实现了
+   全景（G）和一个问题视图（H）；其余 target 保留准确名称，但不制造假链接。 */
+const TARGET_SAMPLE = { "full-graph": "g-knowledge-panorama-codex.html",
+                        "restart-stalled-negotiation": "h-question-solving-codex.html" };
+
+function connectionTarget(connection) {
+  const preset = connection.target && connection.target.presetKey;
+  const view = D.views.find((candidate) => candidate.value === `c:${preset}`);
+  const label = preset === "full-graph"
+    ? "在全景里看这条关系"
+    : `打开「${view ? view.title : preset}」`;
+  const href = TARGET_SAMPLE[preset];
+  return href
+    ? `<a href="${esc(href)}">${esc(label)} →</a>`
+    : `<span class="conn-nolink">${esc(label)}（样张未做）</span>`;
+}
+
+function renderHead() {
+  document.getElementById("cname").textContent = D.collection.name;
+  document.getElementById("cdesc").textContent = D.collection.description;
+  const sum = D.totals;
+  document.getElementById("ctally").innerHTML =
+    `<b>${sum.books}</b> 本书 · <b>${sum.themes}</b> 个主题 · <b>${sum.nodes}</b> 个知识点 · <b>${sum.connections}</b> 条跨书连接`;
+  document.getElementById("shelfmeta").textContent =
+    `${sum.books} 本 · ${sum.themes} 个主题 · ${sum.nodes} 个知识点`;
+}
+
+function renderShelf() {
+  document.getElementById("shelf").innerHTML = D.books.map((b) => {
+    const open = b.themes.find((t) => `${b.key}/${t.key}` === openTheme);
+    const target = BOOK_MAP_SAMPLE[b.key];
+    return `<article class="bookcard" style="--bkc:${bkVar(b)}">
+      <div class="bookhead">
+        <i class="idx">${b.displayIndex}</i>
+        <h3>${esc(b.title)}</h3>
+        <span class="by">${esc(b.author)}</span>
+        <span class="nums">${b.themes.length} 个主题 · ${b.chapters} 章 · ${b.nodes} 个知识点</span>
+      </div>
+      <p class="focus">${esc(b.focusSummary)}</p>
+      <p class="themelabel">主题脉络（${b.themes.length}）</p>
+      <div class="themechips">${b.themes.map((t) => {
+        const id = `${b.key}/${t.key}`;
+        return `<button class="chip ${t.linked ? "linked" : "solo"}" type="button"
+          data-theme="${esc(id)}" aria-expanded="${openTheme === id}">
+          ${esc(t.title)}<span class="cn">${t.n}</span></button>`;
+      }).join("")}</div>
+      ${open ? `<p class="themesum">${esc(open.summary)}</p>` : ""}
+      ${target
+        ? `<a class="gotomap" href="${esc(target)}">打开《${esc(b.title)}》单书地图 →</a>`
+        : `<span class="gotomap" style="border:0;color:var(--ink-3)">（这本书的单书地图样张还没做）</span>`}
+    </article>`;
+  }).join("");
+}
+
+function renderConnections() {
+  const sum = D.totals;
+  const recommended = D.connections.filter((c) => c.recommended);
+  const shown = showAllConnections ? D.connections : recommended;
+  document.getElementById("connmeta").textContent =
+    `${sum.connections} 条 · ${recommended.length} 条推荐先看`;
+  document.getElementById("connlede").innerHTML =
+    `两本书的连接只有 <b>${sum.connections}</b> 条——每一条都是策展人明确写下来的对照，带两端来源。` +
+    `这些连接是这个书单唯一无法从单本书获得的东西。`;
+
+  document.getElementById("conns").innerHTML = shown.map((c) => `
+    <li class="conn">
+      <div class="ch">
+        <span class="tag ${esc(c.type)}">${esc(TYPE_LABEL[c.type] || c.type)}</span>
+        ${c.recommended ? `<span class="rec">推荐</span>` : ""}
+        <span class="ct">${esc(c.title)}</span>
+      </div>
+      <p class="cn">${c.nodes.map(esc).join(" ↔ ")}</p>
+      <p class="cw">${esc(c.why)}</p>
+      ${connectionTarget(c)}
+    </li>`).join("");
+
+  document.getElementById("morebtn").textContent = showAllConnections
+    ? "只看推荐的 4 条 ▴"
+    : `展开全部 ${sum.connections} 条 ▾`;
+
+  document.getElementById("gaps").innerHTML =
+    `<b>覆盖与缺口</b>` +
+    `${sum.themes} 个主题里有 <b>${sum.linkedThemes}</b> 个和另一本书接上了，其余只有单一来源。` +
+    `${sum.nodes} 个知识点里有 <b>${sum.curatedNodes}</b> 个被作者视图用到，其余还只是原始条目。`;
+}
+
+function renderAll() { renderShelf(); renderConnections(); }
+
+document.addEventListener("click", (event) => {
+  const chip = event.target.closest("[data-theme]");
+  if (chip) { openTheme = openTheme === chip.dataset.theme ? null : chip.dataset.theme; renderShelf(); return; }
+  if (event.target.closest("#morebtn")) { showAllConnections = !showAllConnections; renderConnections(); }
+});
+
+renderHead();
+renderAll();
+</script>
+</body>
+</html>

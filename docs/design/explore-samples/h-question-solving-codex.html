@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方向 H · 问题求解（论证顺序 + 图版吸附）— 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:80rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+summary::-webkit-details-marker{display:none}
+
+.appbar{position:sticky;top:0;z-index:10;border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.appbar-inner{max-width:var(--page);min-height:64px;margin:0 auto;padding:0 var(--s6);
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch}
+.wordmark{display:flex;align-items:center;color:var(--ink);text-decoration:none;
+  font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap}
+.wordmark-short{display:none}
+.workspace-nav{min-width:0;margin-inline-start:var(--s5);padding-inline-start:var(--s5);
+  border-inline-start:1px solid var(--rule);display:flex;gap:var(--s5);overflow-x:auto;
+  scrollbar-width:none}
+.workspace-nav::-webkit-scrollbar{display:none}
+.workspace-nav a{display:flex;align-items:center;min-height:64px;flex:none;color:var(--ink-3);
+  font-size:14px;text-decoration:none;border-bottom:2px solid transparent}
+.workspace-nav a:hover{color:var(--ink)}
+.workspace-nav a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.workspace-nav a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.locale-switch{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);
+  min-height:64px;margin-inline-start:var(--s5);white-space:nowrap;font-size:13px;color:var(--ink-3)}
+.locale-switch a{color:var(--ink-3);text-decoration:none}
+.locale-switch a:hover{color:var(--ink)}
+.locale-switch [aria-current="page"]{color:var(--ink);font-weight:600}
+.locale-divider{color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);min-width:0}
+.trail li{display:flex;align-items:center;gap:var(--s2);min-width:0;font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong);flex:none}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--ink);font-weight:600}
+@media (max-width:52rem){
+  .appbar-inner{min-height:56px;padding:0 var(--s4)}
+  .wordmark{min-height:56px}
+  .wordmark-full{display:none}
+  .wordmark-short{display:inline}
+  .workspace-nav{margin-inline-start:var(--s3);padding-inline-start:var(--s3);gap:var(--s4)}
+  .workspace-nav a,.locale-switch{min-height:56px;font-size:13px}
+  .locale-switch{margin-inline-start:var(--s3);gap:var(--s1)}
+  .trail-inner{padding:0 var(--s4);flex-wrap:nowrap}
+  .trail nav{min-width:0;overflow:hidden}
+}
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8);
+  display:grid;justify-items:center;gap:var(--s6)}
+.sheet > *{width:100%;max-width:var(--measure)}
+
+/* ── 0 当前位置：专题目录是唯一的同级切换入口。 ── */
+.crumbs{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3);flex-wrap:wrap}
+.crumbs a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.crumbs a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+.crumbs .sep{color:var(--rule-strong)}
+.crumbs .here{color:var(--ink);font-weight:600}
+
+/* ── 1 页头 ── */
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:36px;line-height:1.3;font-weight:600;margin:0 0 var(--s4)}
+.standfirst{font-family:var(--serif);font-size:18px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4)}
+.byline{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);margin:0;font-size:13px;color:var(--ink-2)}
+.byline span{display:inline-flex;align-items:center;gap:var(--s2)}
+.byline i{font-family:var(--mono);font-size:11px;font-style:normal;color:#fff;background:var(--bkc);
+  width:18px;height:18px;border-radius:2px;display:grid;place-items:center}
+
+/* ── 2 一句话结论 ── */
+.verdict-label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s3);padding-inline-start:calc(var(--s5) + 2px)}
+.verdict-text{font-family:var(--serif);font-size:21px;line-height:1.85;margin:0;
+  padding-inline-start:var(--s5);border-inline-start:2px solid var(--ink)}
+.verdict-sub{font-size:14px;line-height:1.8;color:var(--ink-3);margin:var(--s3) 0 0;padding-inline-start:var(--s5)}
+
+/* ── 3 四步走 ── */
+.block-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);margin-bottom:var(--s4);flex-wrap:wrap}
+.block-head h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0}
+.block-head .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.steps > li{background:var(--sheet)}
+.stepbtn{display:flex;gap:var(--s4);align-items:baseline;width:100%;text-align:start;
+  min-height:var(--tap);padding:var(--s3) var(--s4);background:transparent;border:0;cursor:pointer}
+.stepbtn:hover{background:var(--sheet-sunk)}
+.stepbtn[aria-pressed="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink)}
+.stepbtn .num{font-family:var(--serif);font-size:14px;font-weight:600;color:var(--ink-3);
+  width:26px;height:26px;border:1px solid var(--rule-strong);display:grid;place-items:center;flex:none}
+.stepbtn .t{font-family:var(--serif);font-size:17px;font-weight:600;flex:none}
+.stepbtn .s{font-size:13.5px;color:var(--ink-3);line-height:1.7;min-width:0}
+.stepmore{padding:0 var(--s4) var(--s4) calc(var(--s4) + 26px + var(--s4))}
+.stepmore > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink-3)}
+.stepmore > summary:hover{color:var(--ink)}
+.stepmore[open] > summary{color:var(--ink)}
+.md{display:grid;gap:var(--s3);padding-bottom:var(--s2)}
+.md dt{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.md dd{margin:2px 0 0;font-size:13.5px;line-height:1.8;color:var(--ink-2)}
+.md ul{margin:2px 0 0;padding-inline-start:1.1rem}
+.md li{font-size:13.5px;line-height:1.8;color:var(--ink-2)}
+.md .src{font-size:12.5px;color:var(--ink-3)}
+
+/* ── 4 图版：桌面吸附在视口底部，保证点步骤时高亮节点同屏 ── */
+/* 四步走和图版必须在同一个「块级」容器里，sticky 才被限制在这一段之内。
+   放在 .sheet 那层 grid 上时，包含块变成整个网格，图版会一直被拉到视口底部，
+   在页顶就盖住结论和步骤。 */
+.readpair{width:100%;max-width:var(--page)}
+.steps-block{max-width:var(--measure);margin:0 auto var(--s6)}
+/* 图版比正文宽，但不占满整页——画面比例约 2.3:1，再宽只会两侧留白。 */
+.figure{max-width:60rem;margin:0 auto;background:var(--sheet);
+  border:1px solid var(--rule-strong);border-radius:2px;padding:var(--s4)}
+.fighead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;margin-bottom:var(--s3)}
+.fighead h2{font-family:var(--serif);font-size:17px;font-weight:600;margin:0}
+.fighead h2 span{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin-inline-end:var(--s3);font-weight:400}
+.fighead .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+/* 收起只在停靠态出现——图版回到自己的位置时它没挡任何东西，不需要收。 */
+.figtoggle{display:none}
+.figure.docked .figtoggle{display:inline-flex;align-items:center;min-height:var(--tap);
+  padding:0 var(--s3);margin-inline-start:auto;background:transparent;border:1px solid var(--rule-strong);
+  border-radius:2px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3);cursor:pointer}
+.figure.docked .figtoggle:hover{color:var(--ink);border-color:var(--ink)}
+.figure.docked.collapsed{padding-block:var(--s2)}
+.figure.docked.collapsed #svghost,.figure.docked.collapsed .legend{display:none}
+.figure.docked.collapsed .fighead{margin-bottom:0}
+.figure svg{display:block;width:100%;height:auto}
+/* 停靠态：图版脱离文档流固定在视口底部，占位元素补上它原来的高度。
+   不能用 position:sticky + bottom —— sticky 元素仍在流中，会被从原位往上拉，
+   直到撞上包含块顶端，结果正好盖住它前面的四步走（实测 top 508 压在步骤上）。 */
+.figure.docked{position:fixed;bottom:var(--s4);z-index:4;
+  box-shadow:0 -10px 28px -20px rgba(27,38,32,.55)}
+@media (min-width:64rem){
+  /* 图版连页眉和图例一起不超过半屏，否则停靠时上半屏放不下步骤。 */
+  .figure svg{max-height:34vh}
+}
+.gbox{fill:var(--sunk);stroke:var(--rule-strong)}
+.glabel{font-family:var(--mono);font-size:10px;letter-spacing:.08em;fill:var(--ink-3);text-transform:uppercase}
+.nbox{fill:var(--sheet);stroke:var(--rule-strong)}
+.nbar{stroke:none}
+.ntitle{font-family:var(--serif);font-size:13px;font-weight:600;fill:var(--ink)}
+.ntype{font-family:var(--mono);font-size:9px;letter-spacing:.06em;fill:var(--ink-3)}
+.nsum{font-size:10.5px;fill:var(--ink-3)}
+.ed{fill:none;stroke:var(--rule-strong);stroke-width:1.4}
+.ed.cross{stroke:var(--ink-3);stroke-dasharray:6 4}
+.ed.hot{stroke:var(--ink);stroke-width:2}
+.sup{fill:none;stroke:var(--rule-strong);stroke-width:1;stroke-dasharray:2 4}
+.gnode{transition:opacity .12s}
+.dimmed{opacity:.22}
+.lit .nbox{stroke:var(--ink);stroke-width:2}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);margin-top:var(--s3);padding-top:var(--s3);
+  border-top:1px solid var(--rule);font-size:12px;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:22px;height:0;border-top:2px solid var(--rule-strong);display:inline-block}
+.legend i.cross{border-top-style:dashed;border-color:var(--ink-3)}
+.legend i.sup{border-top:1px dotted var(--rule-strong)}
+.legend b{width:10px;height:10px;border-radius:2px;background:var(--bkc);display:inline-block}
+.gnode rect.nbox{cursor:pointer}
+.gnode:hover rect.nbox{stroke:var(--ink)}
+/* 点图版里的节点 → 它还出现在哪些视图。14 个被策展用到的节点里有 9 个是多视图共用的，
+   所以这是一条真有料的横跳路径。 */
+.nodecard{margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--rule);
+  display:grid;gap:var(--s2)}
+.nodecard .nch{font-family:var(--serif);font-size:15px;font-weight:600}
+.nodecard .ncs{font-size:13px;line-height:1.8;color:var(--ink-2)}
+.nodecard .nclist{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.nodecard .nclist button{min-height:var(--tap);padding:0 var(--s3);cursor:pointer;
+  background:transparent;border:1px solid var(--rule-strong);border-radius:2px;font-size:12.5px}
+.nodecard .nclist button:hover{border-color:var(--ink)}
+.nodecard .none{font-size:12.5px;color:var(--ink-3)}
+
+/* ── 5 条件与局限 ── */
+.caveats{display:grid;grid-template-columns:1fr 1fr;gap:var(--s6);padding-top:var(--s5);border-top:1px solid var(--rule)}
+@media (max-width:44rem){.caveats{grid-template-columns:1fr}}
+.caveats h3{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2)}
+.caveats p{font-size:13.5px;line-height:1.85;color:var(--ink-2);margin:0}
+
+.note{border-top:1px solid var(--rule-strong);padding-top:var(--s5);margin-top:var(--s6)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<header class="appbar"><div class="appbar-inner">
+  <a class="wordmark" href="index.html" aria-label="返回全部书单">
+    <span class="wordmark-full">Books to Knowledge Graph</span><span class="wordmark-short">BKG</span>
+  </a>
+  <nav class="workspace-nav" aria-label="书单功能">
+    <a href="j-collection-overview-codex.html">概览</a>
+    <a href="g-knowledge-panorama-codex.html" aria-current="location">探索</a>
+    <a href="#">Collection Skill</a><a href="#">来源</a>
+  </nav>
+  <nav class="locale-switch" aria-label="界面语言">
+    <span lang="zh-CN" aria-current="page">简体中文</span><span class="locale-divider" aria-hidden="true">/</span><a href="#" lang="en" hreflang="en">EN</a>
+  </nav>
+</div></header>
+
+<div class="trail"><div class="trail-inner">
+  <nav class="crumbs" id="crumbs" aria-label="位置"></nav>
+</div></div>
+
+<main class="sheet">
+  <div>
+    <p class="eyebrow" id="eyebrow"></p>
+    <h1 id="vtitle"></h1>
+    <p class="standfirst" id="vreason"></p>
+    <p class="byline" id="byline"></p>
+  </div>
+
+  <section>
+    <p class="verdict-label">一句话结论</p>
+    <p class="verdict-text" id="conclusion"></p>
+    <p class="verdict-sub" id="summary"></p>
+  </section>
+
+  <div class="readpair">
+    <section class="steps-block">
+      <div class="block-head"><h2>四步走</h2>
+        <span class="meta" id="stephint">点任一步，图版高亮它引用的节点</span></div>
+      <ol class="steps" id="steps"></ol>
+    </section>
+
+    <div id="figslot">
+      <section class="figure" id="figure">
+        <div class="fighead">
+          <h2><span>图版</span>这些步骤落在哪些知识点上</h2>
+          <span class="meta" id="figmeta"></span>
+          <button class="figtoggle" type="button" id="figtoggle" aria-expanded="true"
+            aria-controls="svghost">收起图版 ▾</button>
+        </div>
+        <div id="svghost"></div>
+        <div class="legend" id="legend"></div>
+        <div id="nodecard"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="caveats">
+    <div><h3>什么时候适用</h3><p id="conds"></p></div>
+    <div><h3>局限</h3><p id="lims"></p></div>
+  </section>
+
+  <div class="note">
+    <h3>这一版改了什么</h3>
+    <p><b>按论证顺序排布。</b>结论 → 四步走 → 图版 → 条件与局限。现在的实现是反的：图先出现，四步走整块藏在「如何理解这张图」折叠后面，读者要点开才知道这张图在说什么。推理是这一页的主体，藏在折叠里等于把它当脚注。</p>
+    <p><b>折叠降了一级，不是取消。</b>每步的标题和一句说明常显，「为什么／怎么做／依据」仍然折叠——和样张 F 一致。全部展开会让四步走高得把图版推到屏外。</p>
+    <p><b>图版桌面吸附在视口底部。</b>双栏布局原本保证「点步骤 → 看到高亮节点」同屏（<code>ExplorePage.tsx</code> 的注释写了这一点）。改成单栏阅读顺序后，由吸附保住同一件事：读四步走时图版始终占着下半屏，点任意一步立刻看到高亮。窄屏不吸附，视口太矮。</p>
+    <p><b>虚线表示“支撑综合结论”，不是知识关系。</b>这里有 6 个知识点共同作为综合结论的依据；这些支持线不进 <code>edges.json</code>，也不参与关系聚焦，避免读者把“提供依据”误解成知识点之间的新关系。</p>
+  </div>
+</main>
+
+<script>
+const D = {"books": [{"key": "advantage", "title": "优势谈判", "author": "罗杰·道森", "displayIndex": 1, "colorToken": "book-1"}, {"key": "harvard", "title": "哈佛商学院谈判课", "author": "(美)迪帕克·马哈拉", "displayIndex": 2, "colorToken": "book-2"}], "view": {"title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "kind": "common-question"}, "views": [{"value": "c:full-graph", "category": "panorama", "title": "知识全景", "reason": "查看当前 Collection 中全部书内逻辑骨架与跨书关系。", "conclusion": null, "requiredForRelease": true, "nodeCount": 87, "books": ["advantage", "harvard"]}, {"value": "c:restart-stalled-negotiation", "category": "question", "title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "requiredForRelease": true, "nodeCount": 8, "books": ["advantage", "harvard"]}, {"value": "c:sources-of-negotiation-power", "category": "question", "title": "谈判力量来自哪里？", "reason": "两本书从个人所处位置、信息与情境，以及架构、流程和同理心三组并列视角解释谈判力量。", "conclusion": "力量不是单一资源，而是塑造位置、流程和对方信息模型的综合能力。", "requiredForRelease": false, "nodeCount": 9, "books": ["advantage", "harvard"]}, {"value": "c:stalemate-process-bridge", "category": "crossbook", "title": "从重建动力到掌控流程", "reason": "将“改变一个要素”的建议落实为优先重设谈判流程。", "conclusion": "选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:set-aside-audience-bridge", "category": "crossbook", "title": "从积累动力到照顾幕后听众", "reason": "把谈判节奏调整与协议观感重构组合起来。", "conclusion": "先积累实质动力，再让双方都能向各自听众解释结果，可以同时降低节奏和观感上的阻力。", "requiredForRelease": false, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:information-icap-bridge", "category": "crossbook", "title": "从情报意识到 ICAP 分析", "reason": "把主动搜集信息的原则落实为利益、约束、备选方案和角度四项分析。", "conclusion": "情报意识只有进入 ICAP 的持续更新，才会成为可执行的判断框架。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "c:impasse-empathy-bridge", "category": "crossbook", "title": "第三方介入与同理心反例", "reason": "对照死胡同必须引入第三方的断言与没有第三方也能化解极端危机的案例。", "conclusion": "第三方介入是一种升级路线；准确理解对方有时能在升级前发现新的选择。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "m:stalemate-to-audience", "category": "method", "title": "从困境诊断到双方体面收场", "reason": "让停滞的谈判恢复推进，并让双方都能向各自的幕后听众交差。", "conclusion": "先确认动力问题，再掌控流程变量，最后让结果能被双方的幕后听众接受。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}], "categoryLabel": {"panorama": "知识全景", "question": "问题探索", "crossbook": "跨书主题", "method": "方法路径"}, "current": "c:restart-stalled-negotiation", "nodeViews": {"n_1e434b": ["c:set-aside-audience-bridge"], "n_35ec49": ["c:impasse-empathy-bridge"], "n_1758dd": ["c:stalemate-process-bridge", "m:stalemate-to-audience"], "n_bc0afa": ["c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"], "n_821f1c": ["c:sources-of-negotiation-power", "c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"], "n_fe0ae8": ["c:sources-of-negotiation-power", "c:impasse-empathy-bridge"], "n_896fea": ["c:sources-of-negotiation-power"], "n_aeca99": []}, "guide": {"conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "summary": "先判断停滞属于僵局、困境还是死胡同，再选择改变节奏、流程、选项或介入层级。", "steps": [{"key": "classify-stall", "title": "先判断停滞层级", "explanation": "僵局是议题分歧，困境是反复重申却失去动力，死胡同则接近放弃谈判。", "why": "错误分级会过早升级介入，或在需要升级时继续无效重复。", "how": ["确认分歧是否只集中在某个议题", "确认双方是否仍愿意继续且能否通过改变要素恢复动力"], "nodeIds": ["n_1e434b", "n_1758dd", "n_35ec49"], "sources": ["《优势谈判》第10节 遇到僵局时怎么办", "《优势谈判》第11节 遇到困境时怎么办", "《优势谈判》第12节 遇到死胡同时怎么办"]}, {"key": "restore-momentum-through-process", "title": "先重建动力，再重设流程", "explanation": "困境需要改变持续制造停滞的要素，流程通常是比实质让步更先可调的变量。", "why": "调整讨论起点、提案起草和参与方式能恢复推进，同时保留实质利益。", "how": ["找出当前流程中反复制造同一立场的环节", "优先重设讨论起点、参与者或提案形成方式"], "nodeIds": ["n_1758dd", "n_821f1c"], "sources": ["《优势谈判》第11节 遇到困境时怎么办", "《哈佛商学院谈判课》第七章 流程之力"]}, {"key": "widen-options-and-preserve-face", "title": "扩大选项并降低改变态度的成本", "explanation": "暂存争议可积累小进展，理解动机可产生新选项，照顾幕后听众可降低改变立场的成本。", "why": "许多停滞并非缺少可交换利益，而是缺少安全改变立场的路径。", "how": ["先搁置最僵持议题并处理外围事项", "把对方动机和幕后听众要求纳入方案与表述"], "nodeIds": ["n_1e434b", "n_fe0ae8", "n_bc0afa"], "sources": ["《优势谈判》第10节 遇到僵局时怎么办", "《哈佛商学院谈判课》第十三章 同理心之力", "《哈佛商学院谈判课》第二章 利用架构之力"]}, {"key": "escalate-only-when-needed", "title": "只在必要时升级介入", "explanation": "第三方适用于真正的死胡同，但同理心理解可能在升级前揭示新的交换方案。", "why": "把第三方当作所有停滞的起点会增加成本，也会错过双方自行解决的空间。", "how": ["先检验是否仍能通过理解利益和约束形成新选项", "确认双方接近放弃且自行尝试失败后再选择调解或仲裁"], "nodeIds": ["n_35ec49", "n_fe0ae8"], "sources": ["《优势谈判》第12节 遇到死胡同时怎么办", "《哈佛商学院谈判课》第十三章 同理心之力"]}], "conditions": ["双方仍有继续谈判的意愿，并能辨认当前停滞的层级。"], "limitations": ["若双方已接近放弃且自行调整失败，需要评估第三方介入。"]}, "figure": {"viewW": 950, "viewH": 412, "groups": [{"title": "优势谈判", "bookKey": "advantage", "kind": "semantic", "nodeIds": ["n_1e434b", "n_35ec49", "n_1758dd"]}, {"title": "哈佛商学院谈判课", "bookKey": "harvard", "kind": "semantic", "nodeIds": ["n_bc0afa", "n_821f1c", "n_fe0ae8", "n_896fea"]}, {"title": "综合结论", "bookKey": null, "kind": "convergence", "nodeIds": ["n_aeca99"]}], "nodes": [{"id": "n_1e434b", "title": "僵局与搁置术", "summary": "僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。 遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头 处理大问题。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 32, "w": 250, "h": 72}, {"id": "n_35ec49", "title": "死胡同与第三方介入", "summary": "死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现， 唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力， 引入第三方不代表谈判者能力不足。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 124, "w": 250, "h": 72}, {"id": "n_1758dd", "title": "困境与动力重建", "summary": "困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的\"稳态\"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 216, "w": 250, "h": 72}, {"id": "n_bc0afa", "title": "幕后听众问题", "summary": "谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的 \"观感\"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。", "type": "condition", "bookKey": "harvard", "x": 350, "y": 32, "w": 250, "h": 72}, {"id": "n_821f1c", "title": "掌控谈判流程本身", "summary": "谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能 决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从\"如何修改 邦联条例\"改成了\"什么是最佳政府体制\"。", "type": "method", "bookKey": "harvard", "x": 350, "y": 124, "w": 250, "h": 72}, {"id": "n_fe0ae8", "title": "同理心：理解而非认同", "summary": "同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场 思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。 越能理解对方的动机、利益与约束，能用来打破僵局的选择就越多。", "type": "principle", "bookKey": "harvard", "x": 350, "y": 216, "w": 250, "h": 72}, {"id": "n_896fea", "title": "重构架构而非让步实质", "summary": "谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用\"三资金桶\" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它 决定了各方如何评估选项、愿意接受什么。", "type": "principle", "bookKey": "harvard", "x": 350, "y": 308, "w": 250, "h": 72}, {"id": "n_aeca99", "title": "从判断停滞程度到组合破局", "summary": "让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同，再选择对应动作： 搁置争议以积累动力、改变流程要素、重构表达或理解对方动机；第三方介入是极端情形的选项， 但不是所有严重冲突的唯一答案。", "type": "principle", "bookKey": null, "x": 680, "y": 154.0, "w": 250, "h": 104}], "edges": [{"id": "e_0cbd54", "type": "followed_by", "cross": false, "d": "M270,68.0 H290 V252.0 H270", "from": "n_1e434b", "to": "n_1758dd", "why": "原书在“僵局处理与让步设计”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_0e54d2", "type": "complementary_combination", "cross": true, "d": "M270,252.0 C310.0,252.0 310.0,160.0 350,160.0", "from": "n_1758dd", "to": "n_821f1c", "why": "《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先 改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初 的提案、重新设定讨论的起点，往往是\"改变一个要素\"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。", "hot": true}, {"id": "e_4d41a7", "type": "followed_by", "cross": false, "d": "M600,344.0 H620 V68.0 H600", "from": "n_896fea", "to": "n_bc0afa", "why": "原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_631002", "type": "followed_by", "cross": false, "d": "M270,252.0 H290 V160.0 H270", "from": "n_1758dd", "to": "n_35ec49", "why": "原书在“僵局处理与让步设计”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_96510b", "type": "followed_by", "cross": false, "d": "M600,160.0 H620 V68.0 H600", "from": "n_821f1c", "to": "n_bc0afa", "why": "掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定， 接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。", "hot": false}, {"id": "e_afd372", "type": "complementary_combination", "cross": true, "d": "M270,68.0 C310.0,68.0 310.0,68.0 350,68.0", "from": "n_1e434b", "to": "n_bc0afa", "why": "《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众 问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同—— 一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。", "hot": true}, {"id": "e_eaa4e6", "type": "diverges", "cross": true, "d": "M270,160.0 C310.0,160.0 310.0,252.0 350,252.0", "from": "n_35ec49", "to": "n_fe0ae8", "why": "《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机 说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的 情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。", "hot": true}], "support": [{"from": "n_1e434b", "d": "M270,68.0 C475.0,68.0 475.0,168.85714285714286 680,168.85714285714286"}, {"from": "n_1758dd", "d": "M270,252.0 C475.0,252.0 475.0,183.71428571428572 680,183.71428571428572"}, {"from": "n_35ec49", "d": "M270,160.0 C475.0,160.0 475.0,198.57142857142856 680,198.57142857142856"}, {"from": "n_821f1c", "d": "M600,160.0 C640.0,160.0 640.0,213.42857142857144 680,213.42857142857144"}, {"from": "n_896fea", "d": "M600,344.0 C640.0,344.0 640.0,228.28571428571428 680,228.28571428571428"}, {"from": "n_fe0ae8", "d": "M600,252.0 C640.0,252.0 640.0,243.14285714285714 680,243.14285714285714"}]}};
+const NODE_TYPE = {question:"问题",claim:"主张",principle:"原理",method:"方法",step:"步骤",
+  condition:"条件",case:"案例",limitation:"限制",objection:"反驳",open_question:"开放问题"};
+const KIND_LABEL = {"common-question":"问题探索","multi-perspective":"跨书主题",
+  "local-bridge":"书间桥梁","full-graph":"知识全景"};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bookOf = (k) => D.books.find((b) => b.key === k);
+const bkVar = (k) => k ? "var(--bk" + bookOf(k).colorToken.split("-")[1] + ")" : "var(--ink-3)";
+const F = D.figure;
+const nodeById = Object.fromEntries(F.nodes.map((n) => [n.id, n]));
+
+let activeStep = null, activeNode = null;
+
+const viewByValue = new Map(D.views.map((v) => [v.value, v]));
+const PANORAMA_SAMPLE = "g-knowledge-panorama-codex.html";
+
+function renderWayfind() {
+  const current = viewByValue.get(D.current);
+  document.getElementById("crumbs").innerHTML =
+    `<a href="${PANORAMA_SAMPLE}#views">探索</a><span class="sep">›</span>` +
+    `<span class="here" aria-current="page">${esc(current.title)}</span>`;
+}
+
+/** 节点卡：这个知识点是什么，以及它还出现在哪些视图里。 */
+function renderNodeCard() {
+  const host = document.getElementById("nodecard");
+  if (!activeNode) { host.innerHTML = ""; return; }
+  const n = nodeById[activeNode];
+  const others = D.nodeViews[activeNode] || [];
+  host.innerHTML = `<div class="nodecard">
+    <span class="nch">${esc(n.title)}</span>
+    <span class="ncs">${esc(n.summary)}</span>
+    ${others.length
+      ? `<div class="nclist">${others.map((value) => {
+          const v = viewByValue.get(value);
+          return `<button type="button" data-goto="${esc(value)}">还出现在：${esc(v.title)}</button>`;
+        }).join("")}</div>`
+      : `<span class="none">这个知识点只出现在当前视图里。</span>`}
+  </div>`;
+}
+
+function renderHead() {
+  const totalNodes = F.nodes.length;
+  document.getElementById("eyebrow").textContent =
+    `${KIND_LABEL[D.view.kind] || D.view.kind} · ${D.books.length} 本书 · ${totalNodes} 个知识点`;
+  document.getElementById("vtitle").textContent = D.view.title;
+  document.getElementById("vreason").textContent = D.view.reason;
+  document.getElementById("byline").innerHTML = D.books.map((b) =>
+    `<span style="--bkc:${bkVar(b.key)}"><i>${b.displayIndex}</i>${esc(b.title)}</span>`).join("");
+  document.getElementById("conclusion").textContent = D.guide.conclusion;
+  document.getElementById("summary").textContent = D.guide.summary;
+  document.getElementById("conds").textContent = D.guide.conditions.join("　");
+  document.getElementById("lims").textContent = D.guide.limitations.join("　");
+  renderFigMeta();
+}
+
+/** 收起后标题行是图版仅剩的可见部分，所以让它带上当前高亮了什么。 */
+function renderFigMeta() {
+  const base = `${F.nodes.length} 个节点 · ${F.edges.length} 条关系 · ${F.support.length} 个结论依据`;
+  document.getElementById("figmeta").textContent = activeStep === null
+    ? base
+    : `第 ${activeStep + 1} 步 · 高亮 ${D.guide.steps[activeStep].nodeIds.length} 个节点`;
+}
+
+function renderSteps() {
+  document.getElementById("steps").innerHTML = D.guide.steps.map((s, i) => `
+    <li>
+      <button class="stepbtn" type="button" data-step="${i}" aria-pressed="${activeStep === i}">
+        <span class="num">${i + 1}</span>
+        <span class="t">${esc(s.title)}</span>
+        <span class="s">${esc(s.explanation)}</span>
+      </button>
+      <details class="stepmore">
+        <summary>为什么／怎么做／依据</summary>
+        <dl class="md">
+          <div><dt>为什么有效</dt><dd>${esc(s.why)}</dd></div>
+          <div><dt>怎么做</dt><dd><ul>${s.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ul></dd></div>
+          <div><dt>依据</dt><dd class="src">${s.sources.map(esc).join("　·　")}</dd></div>
+        </dl>
+      </details>
+    </li>`).join("");
+}
+
+function groupBounds(group) {
+  const bs = group.nodeIds.map((id) => nodeById[id]);
+  const pad = 14;
+  const l = Math.min(...bs.map((b) => b.x)) - pad, r = Math.max(...bs.map((b) => b.x + b.w)) + pad;
+  const t = Math.min(...bs.map((b) => b.y)) - pad - 14, b2 = Math.max(...bs.map((b) => b.y + b.h)) + pad;
+  return { l, t, w: r - l, h: b2 - t };
+}
+
+/** SVG 里没有自动换行，按字宽粗略切行——中文按等宽近似即可。 */
+function wrap(text, perLine, maxLines) {
+  const out = [];
+  for (let i = 0; i < text.length && out.length < maxLines; i += perLine) out.push(text.slice(i, i + perLine));
+  if (out.length === maxLines && text.length > maxLines * perLine) {
+    out[maxLines - 1] = out[maxLines - 1].slice(0, perLine - 1) + "…";
+  }
+  return out;
+}
+
+function renderFigure() {
+  const lit = activeStep === null ? null : new Set(D.guide.steps[activeStep].nodeIds);
+  const groups = F.groups.map((g) => {
+    const b = groupBounds(g);
+    return `<g><rect class="gbox" x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="3"></rect>
+      <text class="glabel" x="${b.l + 10}" y="${b.t + 15}">${esc(g.kind === "convergence" ? `${g.title} · ${F.support.length} 个依据` : g.title)}</text></g>`;
+  }).join("");
+
+  const support = F.support.map((s) => `<path class="sup" d="${s.d}"></path>`).join("");
+  const edges = F.edges.map((e) =>
+    `<path class="ed${e.cross ? " cross" : ""}${e.hot ? " hot" : ""}" d="${e.d}"></path>`).join("");
+
+  const nodes = F.nodes.map((n) => {
+    const dim = lit && !lit.has(n.id);
+    const titleLines = wrap(n.title, 13, 1);
+    const sumLines = wrap(n.summary, n.w > 300 ? 40 : 19, n.w > 300 ? 2 : 2);
+    return `<g class="gnode${dim ? " dimmed" : ""}${lit && lit.has(n.id) ? " lit" : ""}" data-node="${esc(n.id)}">
+      <rect class="nbox" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="2"></rect>
+      <rect class="nbar" x="${n.x}" y="${n.y}" width="3" height="${n.h}" fill="${bkVar(n.bookKey)}"></rect>
+      <text class="ntype" x="${n.x + 12}" y="${n.y + 17}">${NODE_TYPE[n.type] || n.type}</text>
+      ${titleLines.map((l, i) => `<text class="ntitle" x="${n.x + 12}" y="${n.y + 36 + i * 16}">${esc(l)}</text>`).join("")}
+      ${sumLines.map((l, i) => `<text class="nsum" x="${n.x + 12}" y="${n.y + 54 + i * 13}">${esc(l)}</text>`).join("")}
+    </g>`;
+  }).join("");
+
+  document.getElementById("svghost").innerHTML =
+    `<svg viewBox="0 0 ${F.viewW} ${F.viewH}" role="img" aria-label="当前视图的知识节点与关系">
+      ${groups}${support}${edges}${nodes}</svg>`;
+
+  document.getElementById("legend").innerHTML =
+    D.books.map((b) => `<span style="--bkc:${bkVar(b.key)}"><b></b>${esc(b.title)}</span>`).join("") +
+    `<span><i></i>书内关系</span><span><i class="cross"></i>跨书关系</span><span><i class="sup"></i>支撑综合结论（非知识关系）</span>`;
+}
+
+document.addEventListener("click", (event) => {
+  const goto = event.target.closest("[data-goto]");
+  if (goto) {
+    const value = goto.dataset.goto;
+    if (value === D.current) return;
+    const v = viewByValue.get(value);
+    // 这一版只做了全景（方向 G）和当前这个问题视图（方向 H）两张样张。
+    if (v.category === "panorama") { window.location.href = `${PANORAMA_SAMPLE}#panorama`; return; }
+    const slot = goto.querySelector(".vc");
+    if (slot) slot.textContent = "（这个视图的样张还没做——这一版只有全景和当前这一页）";
+    return;
+  }
+
+  const nodeEl = event.target.closest("[data-node]");
+  if (nodeEl) {
+    activeNode = activeNode === nodeEl.dataset.node ? null : nodeEl.dataset.node;
+    renderNodeCard();
+    syncDock();
+    return;
+  }
+
+  const btn = event.target.closest("[data-step]");
+  if (!btn) return;
+  const i = Number(btn.dataset.step);
+  activeStep = activeStep === i ? null : i;
+  // 点步骤就是为了看它落在哪些节点上——收起状态下要自动展开，
+  // 否则"点步骤 → 看到高亮"这条保证就断了。
+  if (activeStep !== null && collapsed) setCollapsed(false);
+  renderSteps();
+  renderFigure();
+  document.getElementById("stephint").textContent = activeStep === null
+    ? "点任一步，图版高亮它引用的节点"
+    : `第 ${activeStep + 1} 步引用了 ${D.guide.steps[activeStep].nodeIds.length} 个节点`;
+});
+
+/* ── 吸底停靠 ──
+   读四步走时把图版固定在视口下半屏，保证「点步骤 → 看到高亮节点」同屏；
+   读到图版自己的位置时解除停靠，回到正常文档流。 */
+const DOCK_MIN_WIDTH = 1024, GAP = 16;
+const figure = document.getElementById("figure");
+const figslot = document.getElementById("figslot");
+const figtoggle = document.getElementById("figtoggle");
+const stepsBlock = document.querySelector(".steps-block");
+const readpair = document.querySelector(".readpair");
+let collapsed = false;
+
+/** 收起态只作用于停靠中的图版；占位高度始终按展开高度保留，所以不会有滚动跳动。 */
+function setCollapsed(next) {
+  collapsed = next;
+  figure.classList.toggle("collapsed", collapsed);
+  figtoggle.textContent = collapsed ? "展开图版 ▴" : "收起图版 ▾";
+  figtoggle.setAttribute("aria-expanded", String(!collapsed));
+}
+
+figtoggle.addEventListener("click", () => setCollapsed(!collapsed));
+
+function syncDock() {
+  const wide = window.innerWidth >= DOCK_MIN_WIDTH;
+  if (!wide) {
+    figure.classList.remove("docked");
+    figure.style.cssText = "";
+    figslot.style.height = "";
+    return;
+  }
+  // 先量未停靠时的高度，避免用停靠后的固定宽度反复量出不同结果。
+  const wasDocked = figure.classList.contains("docked");
+  if (wasDocked) { figure.classList.remove("docked"); figure.style.cssText = ""; figslot.style.height = ""; }
+  const height = figure.getBoundingClientRect().height;
+  const slot = readpair.getBoundingClientRect();
+  const steps = stepsBlock.getBoundingClientRect();
+  const dockTop = window.innerHeight - height - GAP;
+
+  // 只有当四步走已经滚到停靠位之上（上半屏还放得下正文），且图版的自然位置
+  // 仍在视口下沿之下时才停靠。页顶不停靠——那时读者在读标题和结论，
+  // 停靠只会把它们盖住。
+  const shouldDock = steps.top < dockTop && steps.bottom + GAP > dockTop && slot.top < window.innerHeight;
+  if (!shouldDock) return;
+  figslot.style.height = height + "px";
+  figure.classList.add("docked");
+  figure.style.left = slot.left + "px";
+  figure.style.width = slot.width + "px";
+}
+
+addEventListener("scroll", syncDock, { passive: true });
+addEventListener("resize", syncDock);
+
+renderWayfind();
+renderHead();
+renderSteps();
+renderFigure();
+requestAnimationFrame(syncDock);
+</script>
+</body>
+</html>
