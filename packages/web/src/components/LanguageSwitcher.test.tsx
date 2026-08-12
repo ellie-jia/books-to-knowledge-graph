@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18next, { i18nReady } from "../i18n/index.js";
@@ -19,24 +19,21 @@ afterEach(() => {
 });
 
 describe("LanguageSwitcher", () => {
-  it("renders a select with an accessible label naming both locale options", () => {
+  it("renders an accessible single-choice button group with full labels and compact labels", () => {
     render(<LanguageSwitcher />);
-    const select = screen.getByRole("combobox", { name: /语言|language/i });
-    expect(select).toBeTruthy();
-    expect(screen.getByRole("option", { name: "简体中文" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "English" })).toBeTruthy();
-  });
-
-  it("reflects the current i18next language as the selected value", () => {
-    render(<LanguageSwitcher />);
-    expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("zh-CN");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    const group = screen.getByRole("group", { name: /界面语言|Interface language/i });
+    expect(within(group).getByRole("button", { name: "简体中文" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "false");
+    expect(within(group).getByText("中")).toBeTruthy();
+    expect(within(group).getByText("EN")).toBeTruthy();
   });
 
   it("switches the UI language, persists the choice, and syncs <html lang> on a successful change", async () => {
     const user = userEvent.setup();
     render(<LanguageSwitcher />);
 
-    await user.selectOptions(screen.getByRole("combobox"), "en-US");
+    await user.click(screen.getByRole("button", { name: "English" }));
 
     expect(i18next.language).toBe("en-US");
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en-US");
@@ -48,7 +45,7 @@ describe("LanguageSwitcher", () => {
     vi.spyOn(i18next, "changeLanguage").mockRejectedValueOnce(new Error("boom"));
     render(<LanguageSwitcher />);
 
-    await user.selectOptions(screen.getByRole("combobox"), "en-US");
+    await user.click(screen.getByRole("button", { name: "English" }));
 
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
   });
