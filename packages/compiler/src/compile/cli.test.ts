@@ -135,6 +135,40 @@ describe("deriveRewrittenBookKeys", () => {
   });
 });
 
+describe("skill-eval argv grammar", () => {
+  it("rejects unknown args, relative workspaces, and missing --json", async () => {
+    const deps = compileDeps(ABS_WORKSPACE);
+    const unknown = await run(["skill-eval", "inspect", "--workspace", ABS_WORKSPACE, "--run", RUN_ID, "--wat", "x", "--json"], deps);
+    expect(unknown.code).toBe(1);
+    expect(unknown.stderr).toContain("未知参数 --wat");
+
+    const relative = await run(["skill-eval", "inspect", "--workspace", ".", "--run", RUN_ID, "--json"], deps);
+    expect(relative.code).toBe(1);
+    expect(relative.stderr).toContain("必须是绝对路径");
+
+    const missingJson = await run(["skill-eval", "inspect", "--workspace", ABS_WORKSPACE, "--run", RUN_ID], deps);
+    expect(missingJson.code).toBe(1);
+    expect(missingJson.stderr).toContain("必须显式传入 --json");
+  });
+
+  it("accepts the required run/case/attempt/phase flags for attest-isolation", async () => {
+    const deps = compileDeps(ABS_WORKSPACE);
+    const result = await run(["skill-eval", "attest-isolation", "--workspace", ABS_WORKSPACE, "--run", RUN_ID, "--case", "case-a", "--attempt", "1", "--phase", "producer", "--json"], deps);
+    expect(result.code).toBe(1);
+    expect(result.stderr).not.toContain("不允许 --run");
+    expect(result.stderr).toContain("缺失");
+  });
+
+  it("keeps inspect/validate/complete strict while allowing their --run", async () => {
+    const deps = compileDeps(ABS_WORKSPACE);
+    for (const command of ["inspect", "validate", "complete"] as const) {
+      const result = await run(["skill-eval", command, "--workspace", ABS_WORKSPACE, "--run", RUN_ID, "--json", "--extra"], deps);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("未知参数 --extra");
+    }
+  });
+});
+
 describe("compile staging", () => {
   it("compiles the formal route into a staging directory", async () => {
     const workspaceRoot = await freshRoot();

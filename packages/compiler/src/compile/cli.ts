@@ -66,6 +66,14 @@ import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun 
 import { assertAgentCurationGatePassed, completeAgentCuration, inspectAgentCuration, prepareAgentStage, validateAgentStage } from "../agent-curation/actions.js";
 import { agentStageSchema } from "@bkg/schema";
 import { resolveSource } from "../source-resolution/resolve-source.js";
+import { completeSkillEvaluation } from "../skill-evaluation/complete.js";
+import {
+  attestSkillEvaluationIsolation,
+  inspectSkillEvaluation,
+  materializeSkillEvaluationReviews,
+} from "../skill-evaluation/review.js";
+import { prepareFormalSkillEvaluation } from "../skill-evaluation/prepare.js";
+import { validateSkillEvaluation } from "../skill-evaluation/validate.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -264,6 +272,7 @@ const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   "open-collection": ["run-id", "view", "workspace"],
   "agent-curation": ["run-id", "stage", "completion", "workspace", "json"],
   resolve: ["collection", "source", "context", "workspace", "json"],
+  "skill-eval": ["workspace", "suite", "run", "case", "attempt", "phase", "json"],
 };
 
 /**
@@ -1086,6 +1095,60 @@ async function runAgentCurationCommand(args: readonly string[], deps: CompileCli
   return validateAgentStage(deps.workspaceRoot, runId, stage, readFlag(rest, "completion"));
 }
 
+function assertSkillEvalWorkspace(args: readonly string[], deps: CompileCliDeps, command: string): string {
+  const workspace = assertAbsoluteWorkspace(command, requireFlag(args, "workspace"));
+  if (resolve(workspace) !== resolve(deps.workspaceRoot)) {
+    throw new Error(`${command}：argv --workspace 与 CLI workspace 不一致`);
+  }
+  return workspace;
+}
+
+function assertSkillEvalNoFlags(args: readonly string[], names: readonly string[], command: string): void {
+  for (const name of ["suite", "run", "case", "attempt", "phase"] as const) {
+    if (!names.includes(name) && readFlag(args, name) !== undefined) throw new Error(`${command}：不允许 --${name}`);
+  }
+}
+
+async function runSkillEvaluationCommand(args: readonly string[], deps: CompileCliDeps): Promise<Record<string, unknown>> {
+  const [subcommand, ...rest] = args;
+  if (!subcommand || !["prepare", "inspect", "attest-isolation", "validate", "complete"].includes(subcommand)) {
+    throw new Error("skill-eval：命令必须是 prepare|inspect|attest-isolation|validate|complete");
+  }
+  assertWellFormedArgs("skill-eval", rest);
+  if (!rest.includes("--json")) throw new Error(`skill-eval ${subcommand}：必须显式传入 --json`);
+  const workspace = assertSkillEvalWorkspace(rest, deps, `skill-eval ${subcommand}`);
+  const command = `skill-eval ${subcommand}`;
+  if (subcommand === "prepare") {
+    if (readFlag(rest, "suite") !== "formal") throw new Error(`${command}：--suite 必须是 formal`);
+    assertSkillEvalNoFlags(rest, ["suite"], command);
+    const prepared = await prepareFormalSkillEvaluation(workspace);
+    const inspection = await inspectSkillEvaluation(workspace, prepared.evaluationRunId);
+    return { evaluationRunId: prepared.evaluationRunId, suiteHash: prepared.suiteHash, phase: inspection.phase, requests: inspection.requests };
+  }
+  const runId = requireFlag(rest, "run");
+  if (subcommand === "inspect") {
+    assertSkillEvalNoFlags(rest, ["run"], command);
+    return inspectSkillEvaluation(workspace, runId);
+  }
+  if (subcommand === "attest-isolation") {
+    assertSkillEvalNoFlags(rest, ["run", "case", "attempt", "phase"], command);
+    const caseId = requireFlag(rest, "case");
+    const phase = readFlag(rest, "phase");
+    if (phase !== "producer" && phase !== "reviewer") throw new Error(`${command}：--phase 必须是 producer 或 reviewer`);
+    const attemptRaw = requireFlag(rest, "attempt");
+    if (!/^[12]$/u.test(attemptRaw)) throw new Error(`${command}：--attempt 必须是 1 或 2`);
+    return attestSkillEvaluationIsolation(workspace, { evaluationRunId: runId, caseId, attempt: Number(attemptRaw) as 1 | 2, phase });
+  }
+  assertSkillEvalNoFlags(rest, ["run"], command);
+  if (subcommand === "validate") {
+    const validation = await validateSkillEvaluation(workspace, runId);
+    const reviews = validation.status === "pass" ? await materializeSkillEvaluationReviews(workspace, runId, validation) : null;
+    const inspection = reviews?.status === "pass" ? await inspectSkillEvaluation(workspace, runId) : null;
+    return { validation, ...(reviews ? { reviewPreparation: { status: reviews.status, requests: inspection?.requests ?? [] } } : {}) };
+  }
+  return completeSkillEvaluation(workspace, runId);
+}
+
 export async function main(argv: readonly string[], deps: CompileCliDeps): Promise<number> {
   const [command, ...rest] = argv;
   try {
@@ -1124,8 +1187,13 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         console.log(canonicalJson(result));
         return 0;
       }
+      case "skill-eval": {
+        const result = await runSkillEvaluationCommand(rest, deps);
+        console.log(canonicalJson(result));
+        return 0;
+      }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, resolve, build, update, open-collections, open-collection`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, resolve, build, update, open-collections, open-collection, skill-eval`);
     }
     return 0;
   } catch (error) {
