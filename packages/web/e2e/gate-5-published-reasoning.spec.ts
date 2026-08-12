@@ -3,14 +3,19 @@ import { expect, test } from "@playwright/test";
 const ROUTE = "negotiation-strategy--a13f2c";
 const SUMMARY = "先判断停滞属于僵局、困境还是死胡同，再选择改变节奏、流程、选项或介入层级。";
 
+async function chooseChineseInterface(page: import("@playwright/test").Page): Promise<void> {
+  const switcher = page.getByRole("group", { name: /界面语言|Interface language/i });
+  await switcher.getByRole("button", { name: "简体中文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+}
+
 test("published reasoning guide explains a formal view and matches the published Skill", async ({ page }) => {
   const response = await page.goto(
     `/collections/${ROUTE}/explore/knowledge-canvas?preset=restart-stalled-negotiation`,
   );
   expect(response?.status()).toBe(200);
   await expect(page.getByTestId("page-explore")).toBeVisible();
-  await page.locator(".language-switcher select").selectOption("zh-CN");
-  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  await chooseChineseInterface(page);
   await expect(page.locator(".view-guide-summary")).toHaveText(SUMMARY);
 
   await page.getByRole("button", { name: "如何理解这张图" }).click();

@@ -16,6 +16,17 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
+    for (const publishedSpec of [
+      "published-shell.spec.ts",
+      "gate-5-published-reasoning.spec.ts",
+      "chapter-digests-published.spec.ts",
+      "gate-7-generic-curation.spec.ts",
+      "theme-summaries-published.spec.ts",
+      "collection-skill-architecture-published.spec.ts",
+      "grounded-skill-sources-published.spec.ts",
+    ]) {
+      expect(developmentConfig).toContain(`"${publishedSpec}"`);
+    }
   });
 
   it("keeps the formal skill evaluation journey free of runtime interception", async () => {
