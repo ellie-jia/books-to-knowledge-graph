@@ -442,7 +442,7 @@ export const E2_OVERVIEW = {
 };
 
 export const E2_SKILL_MANIFEST = {
-  schemaVersion: 2 as const,
+  schemaVersion: 3 as const,
   key: "e2e-fixture-e2",
   name: "E2E Gate 3b 双书夹具",
   collectionId: "019d3a40-0000-7000-8000-000000000001",
@@ -451,12 +451,13 @@ export const E2_SKILL_MANIFEST = {
   entryFile: "SKILL.md" as const,
   files: [
     { path: "SKILL.md", mediaType: "text/markdown" as const },
+    { path: "agents/openai.yaml", mediaType: "application/yaml" as const },
     { path: "books/index.md", mediaType: "text/markdown" as const },
     { path: "catalog.md", mediaType: "text/markdown" as const },
     { path: "catalog/index.json", mediaType: "application/json" as const },
     { path: "glossary/index.md", mediaType: "text/markdown" as const },
-    { path: "modules/opening-moves.md", mediaType: "text/markdown" as const },
     { path: "modules/index.md", mediaType: "text/markdown" as const },
+    { path: "modules/opening-moves.md", mediaType: "text/markdown" as const },
     { path: "playbooks/index.md", mediaType: "text/markdown" as const },
     { path: "reference.json", mediaType: "application/json" as const },
     { path: "references/index.json", mediaType: "application/json" as const },

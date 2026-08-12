@@ -27,7 +27,7 @@ async function chooseRelationFocus(page: Page, name: RegExp): Promise<void> {
   await page.getByRole("button", { name: /聚焦关系：|Focus relations:/ }).click();
   const dialog = page.getByRole("dialog", { name: /选择聚焦关系|Choose relations to focus/ });
   await dialog.getByRole("radio", { name }).click();
-  await dialog.getByRole("button", { name: /确认|Confirm/ }).click();
+  await expect(dialog).toBeHidden();
 }
 
 async function assertFitNodesInsideCanvas(page: Page): Promise<void> {
@@ -207,8 +207,8 @@ for (const viewport of VIEWPORTS) {
 
       // Below desktop width the file tree lives behind a toggle (opens an Overlay); at/above
       // desktop width the same tree renders inline instead — same either/or as gate-3a's outline.
-      const treeToggle = page.locator(".skill-tree-toggle");
-      if (await treeToggle.isVisible()) {
+      if (!isDesktopViewport) {
+        await page.locator(".skill-source-files > summary").click();
         await assertAtLeastTouchTarget(page, ".skill-tree-toggle");
       } else {
         await assertAtLeastTouchTarget(page, ".skill-tree-desktop .skill-file-tree button");
