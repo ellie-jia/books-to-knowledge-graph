@@ -121,7 +121,7 @@ function readyRouter(path: string): FakeResponse {
 function renderNodeDetails(overrides: Partial<React.ComponentProps<typeof NodeDetails>> = {}) {
   const onClose = vi.fn();
   const onOpenNode = vi.fn();
-  render(
+  const view = render(
     <MemoryRouter>
       <NodeDetails
         node={NODE}
@@ -136,7 +136,7 @@ function renderNodeDetails(overrides: Partial<React.ComponentProps<typeof NodeDe
       />
     </MemoryRouter>,
   );
-  return { onClose, onOpenNode };
+  return { onClose, onOpenNode, ...view };
 }
 
 beforeAll(async () => {

@@ -3,7 +3,8 @@ import { E2_ROUTE_KEY, registerE2RuntimeFixtures } from "./runtime-fixtures.js";
 
 const TOUCH_TARGET_MIN = 44;
 const GEOMETRY_EPSILON = 0.01;
-const CANVAS_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
+const PANORAMA_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
+const AUTHORED_CANVAS_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=common-question`;
 const METHOD_CHAIN_PATH = `/collections/${E2_ROUTE_KEY}/explore/opening-moves`;
 const CONNECTIONS_PATH = `/collections/${E2_ROUTE_KEY}/connections`;
 const SKILL_PATH = `/collections/${E2_ROUTE_KEY}/skill`;
@@ -60,31 +61,25 @@ const VIEWPORTS = [
 ];
 
 for (const viewport of VIEWPORTS) {
-  // ExplorePage switches KnowledgeCanvas (React Flow, `.canvas-node`) for MobileKnowledgeCanvas
-  // (plain card list, `.knowledge-node` — already covered by gate-3a) at the same 48rem/768px
-  // breakpoint `useMediaQuery` and the CSS both use.
   const isDesktopViewport = viewport.width >= 768;
-  const canvasNodeSelector = isDesktopViewport ? ".canvas-node" : ".knowledge-node";
 
   test.describe(`Gate 3b layout smoke — ${viewport.name}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("multi-book Canvas: no horizontal overflow, and navigation/view/focus/node touch targets meet 44x44", async ({ page }) => {
+    test("knowledge panorama: no page overflow, and discovery controls meet 44x44", async ({ page }) => {
       await registerE2RuntimeFixtures(page);
-      await page.goto(CANVAS_PATH);
-      await expect(page.getByTestId(isDesktopViewport ? "knowledge-canvas" : "mobile-knowledge-canvas")).toBeVisible();
+      await page.goto(PANORAMA_PATH);
+      await expect(page.getByTestId("knowledge-panorama")).toBeVisible();
       await assertNoHorizontalOverflow(page);
       await assertAtLeastTouchTarget(page, ".language-switcher button");
       await assertAtLeastTouchTarget(page, ".collection-workspace-nav > a");
-      await assertAtLeastTouchTarget(page, ".view-picker-overview");
-      await assertAtLeastTouchTarget(page, ".view-picker-category summary");
-      await assertAtLeastTouchTarget(page, ".canvas-focus-trigger");
-      await assertAtLeastTouchTarget(page, canvasNodeSelector);
-      if (isDesktopViewport) {
-        await assertAtLeastTouchTarget(page, ".canvas-legend summary");
-      }
+      await assertAtLeastTouchTarget(page, ".panorama-book-card");
+      await assertAtLeastTouchTarget(page, ".panorama-theme-tile");
+      await assertAtLeastTouchTarget(page, ".panorama-matrix-cell:not(.is-empty)");
 
-      await page.locator(canvasNodeSelector).first().click();
+      await page.locator(".panorama-theme-tile").first().click();
+      await expect(page.getByTestId("panorama-theme-details")).toBeVisible();
+      await page.getByRole("button", { name: /识别谈判僵局|Identify the negotiation deadlock/ }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await assertNoHorizontalOverflow(page);
       await assertAtLeastTouchTarget(page, ".overlay-close");
@@ -93,7 +88,7 @@ for (const viewport of VIEWPORTS) {
     if (isDesktopViewport) {
       test("wheel scrolls the page while Control-wheel zooms the canvas", async ({ page }) => {
         await registerE2RuntimeFixtures(page);
-        await page.goto(CANVAS_PATH);
+        await page.goto(AUTHORED_CANVAS_PATH);
         const pane = page.locator(".react-flow__pane");
         await expect(pane).toBeVisible();
         await pane.hover();
@@ -113,7 +108,7 @@ for (const viewport of VIEWPORTS) {
 
       test("relation focus raises the parent edge layer and shows only the selected relation bucket", async ({ page }) => {
         await registerE2RuntimeFixtures(page);
-        await page.goto(CANVAS_PATH);
+        await page.goto(AUTHORED_CANVAS_PATH);
         await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
         await assertFitNodesInsideCanvas(page);
 
@@ -222,7 +217,7 @@ test.describe("Gate 3b reduced motion", () => {
 
   test("NodeDetails overlay animation collapses to effectively instant under prefers-reduced-motion", async ({ page }) => {
     await registerE2RuntimeFixtures(page);
-    await page.goto(CANVAS_PATH);
+    await page.goto(AUTHORED_CANVAS_PATH);
     await page.locator(".canvas-node").first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -240,7 +235,7 @@ test.describe("Gate 3b forced colors", () => {
 
   test("a focused Canvas node keeps a visible outline under forced-colors", async ({ page }) => {
     await registerE2RuntimeFixtures(page);
-    await page.goto(CANVAS_PATH);
+    await page.goto(AUTHORED_CANVAS_PATH);
     await page.locator(".canvas-node").first().focus();
 
     const outline = await page.locator(".canvas-node").first().evaluate((el) => {

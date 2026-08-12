@@ -252,7 +252,27 @@ export const E2_COLLECTION = {
   schemaVersion: 1,
 };
 
-function e2Book(key: string, displayIndex: number, title: string, nodeIds: readonly string[]) {
+const E2_THEME_A = {
+  key: "theme-a",
+  title: "主题 A",
+  summary: "主题 A 汇集示例书 A 中用于验证全景矩阵的两个知识点。",
+  nodeIds: ["n_a1", "n_a2"],
+} as const;
+
+const E2_THEME_B = {
+  key: "theme-b",
+  title: "主题 B",
+  summary: "主题 B 汇集示例书 B 中用于验证跨书关系的两个知识点。",
+  nodeIds: ["n_b1", "n_b2"],
+} as const;
+
+function e2Book(
+  key: string,
+  displayIndex: number,
+  title: string,
+  nodeIds: readonly string[],
+  themes: readonly { readonly key: string; readonly title: string; readonly summary: string; readonly nodeIds: readonly string[] }[],
+) {
   return {
     schemaVersion: 3,
     key,
@@ -265,12 +285,7 @@ function e2Book(key: string, displayIndex: number, title: string, nodeIds: reado
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: E2_FINGERPRINT,
     outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" as const }],
-    themes: [{
-      key: key === E2_BOOK_A ? "theme-a" : "theme-b",
-      title: key === E2_BOOK_A ? "主题 A" : "主题 B",
-      summary: key === E2_BOOK_A ? "主题 A 摘要。" : "主题 B 摘要。",
-      nodeIds: [...nodeIds],
-    }],
+    themes: themes.map((theme) => ({ ...theme, nodeIds: [...theme.nodeIds] })),
     nodeIds,
     internalEdgeIds: key === E2_BOOK_A ? ["e_4"] : [],
     canvas: {
@@ -286,8 +301,8 @@ function e2Book(key: string, displayIndex: number, title: string, nodeIds: reado
 }
 
 export const E2_BOOKS = [
-  e2Book(E2_BOOK_A, 1, "E2E 示例书 A", ["n_a1", "n_a2"]),
-  e2Book(E2_BOOK_B, 2, "E2E 示例书 B", ["n_b1", "n_b2"]),
+  e2Book(E2_BOOK_A, 1, "E2E 示例书 A", ["n_a1", "n_a2"], [E2_THEME_A]),
+  e2Book(E2_BOOK_B, 2, "E2E 示例书 B", ["n_b1", "n_b2"], [E2_THEME_B]),
 ];
 
 export const E2_NODES = [
@@ -474,8 +489,8 @@ export const E2_OVERVIEW = {
   schemaVersion: 2,
   routeKey: E2_ROUTE_KEY,
   themeCoverage: [
-    { bookKey: E2_BOOK_A, key: "theme-a", title: "主题 A", summary: "主题 A 摘要。", nodeCount: 2, nodeIds: ["n_a1", "n_a2"] },
-    { bookKey: E2_BOOK_B, key: "theme-b", title: "主题 B", summary: "主题 B 摘要。", nodeCount: 2, nodeIds: ["n_b1", "n_b2"] },
+    { bookKey: E2_BOOK_A, ...E2_THEME_A, nodeCount: 2 },
+    { bookKey: E2_BOOK_B, ...E2_THEME_B, nodeCount: 2 },
   ],
   connections: E2_CONNECTIONS,
   recommendedConnectionKeys: ["c1", "c2", "c3"],

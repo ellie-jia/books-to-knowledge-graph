@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { E2_ROUTE_KEY, registerE2RuntimeFixtures } from "./runtime-fixtures.js";
 
-const CANVAS_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
+const PANORAMA_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
 const METHOD_CHAIN_PATH = `/collections/${E2_ROUTE_KEY}/explore/opening-moves`;
 
 const VIEWPORTS = [
@@ -25,7 +25,7 @@ for (const viewport of VIEWPORTS) {
 
     test("keeps the shell accessible, contained, and responsive", async ({ page }) => {
       await registerE2RuntimeFixtures(page);
-      await page.goto(CANVAS_PATH);
+      await page.goto(PANORAMA_PATH);
       await expect(page.locator(".appbar")).toBeVisible();
       await expect(page.locator(".collection-breadcrumb")).toHaveCount(0);
       await expect(page.locator(".collection-workspace-nav")).toBeVisible();
@@ -73,7 +73,7 @@ for (const viewport of VIEWPORTS) {
       }
 
       if (viewport.width === 768) {
-        await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
+        await expect(page.getByTestId("knowledge-panorama")).toBeVisible();
         await expect(page.locator("main")).toHaveCSS("padding-inline-start", "24px");
       }
 

@@ -174,7 +174,7 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
 
   return (
     <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas">
-      {/* F-06: the ViewPicker overview button right above already shows this exact label on full-graph. */}
+      {/* F-06: the panorama surface already shows this exact label on full-graph. */}
       <p className={preset.kind === "full-graph" ? "mobile-knowledge-canvas-title visually-hidden" : "mobile-knowledge-canvas-title"}>
         {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
       </p>

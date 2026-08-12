@@ -114,9 +114,10 @@ describe("explore page adopts the scale", () => {
     return rules.join("\n");
   }
 
-  const VIEW_PICKER_REGION = rulesForSelectorPrefix(".view-picker");
   const VIEW_GUIDE_REGION = rulesForSelectorPrefix(".view-guide");
-  const EXPLORE_REGIONS = `${VIEW_PICKER_REGION}\n${VIEW_GUIDE_REGION}`;
+  const EXPLORE_INDEX_REGION = rulesForSelectorPrefix(".explore-index");
+  const PANORAMA_REGION = rulesForSelectorPrefix(".panorama");
+  const EXPLORE_REGIONS = `${EXPLORE_INDEX_REGION}\n${PANORAMA_REGION}\n${VIEW_GUIDE_REGION}`;
 
   it("uses no literal font sizes in explore page rules", () => {
     const literals = EXPLORE_REGIONS.match(/font-size:\s*[\d.]+(px|rem)/g) ?? [];
@@ -124,8 +125,21 @@ describe("explore page adopts the scale", () => {
   });
 
   it("keeps the touch-target floor on explore controls", () => {
-    expect(VIEW_PICKER_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+    expect(EXPLORE_INDEX_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+    expect(PANORAMA_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
     expect(VIEW_GUIDE_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+  });
+
+  it("keeps the discovery surfaces on scroll, focus, and forced-color contracts", () => {
+    expect(CSS).toMatch(/\.panorama-book-rail-scroll\s*\{[^}]*overflow-x:\s*auto/);
+    expect(CSS).toMatch(/\.panorama-book-rail-scroll\s*\{[^}]*scroll-snap-type:\s*x proximity/);
+    expect(CSS).toMatch(/\.panorama-matrix-scroll\s*\{[^}]*overflow-x:\s*auto/);
+    expect(CSS).toMatch(/\.panorama-matrix tbody th\s*\{[^}]*position:\s*sticky/);
+    expect(CSS).toMatch(/\.explore-index-controls\s*\{[^}]*position:\s*sticky/);
+    expect(CSS).toMatch(/\.panorama-book-card[^{]*\{|\.panorama-theme-tile[^{]*\{|\.panorama-matrix-cell[^{]*\{/);
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+    expect(CSS).toMatch(/@media \(forced-colors: active\)/);
+    expect(CSS).not.toMatch(/\.view-picker/);
   });
 });
 

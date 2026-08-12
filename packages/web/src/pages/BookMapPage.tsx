@@ -273,7 +273,7 @@ export function BookMapPage() {
           {/* 两个切换项通向完全不同的呈现（按主题分组 vs. 节点间关系图），标题本身不足以让用户
               预判差别——每个按钮下追加一行可见副标题说明"选它能看到什么"。副标题不进 accessible
               name（会念成一整句没有停顿的话），改用 aria-describedby 挂成独立的 description，
-              和 ViewPicker 卡片预览是同一个模式。 */}
+              和 Explore 索引卡片预览是同一个模式。 */}
           <div className="book-map-view-toggle" role="group" aria-label={t("common:bookMap.viewToggleLabel")}>
             <button
               type="button"

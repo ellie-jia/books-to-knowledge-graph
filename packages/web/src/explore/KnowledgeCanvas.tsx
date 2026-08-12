@@ -668,7 +668,7 @@ function KnowledgeCanvasInner({
 
   return (
     <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
-      {/* F-06: for full-graph, the ViewPicker overview button right above already shows this exact
+      {/* F-06: for full-graph, the panorama surface already shows this exact
           label — keep the heading for outline/screen-reader structure but drop the visible repeat. */}
       <h2 className={preset.kind === "full-graph" ? "knowledge-canvas-title visually-hidden" : "knowledge-canvas-title"}>
         {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
