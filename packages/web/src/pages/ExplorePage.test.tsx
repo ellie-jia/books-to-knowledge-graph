@@ -190,7 +190,7 @@ const VIEW_INDEX = {
       kind: "local-bridge" as const,
       title: "决策权限",
       priority: 1,
-      requiredForRelease: false,
+      requiredForRelease: true,
       quickAccess: true,
       conclusion: "按步骤理解。",
       reason: "r",

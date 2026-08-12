@@ -193,11 +193,27 @@ const viewIndex: ViewIndex = {
       requiredForRelease: true,
       quickAccess: true,
       conclusion: null,
-      reason: "查看完整全景。",
+      reason: "占位。",
       bookKeys: ["alpha"],
       nodeIds: ["n_one", "n_two"],
       nodeCount: 2,
-      relationTypes: ["supports"],
+      relationTypes: ["followed_by"],
+    },
+    {
+      viewKey: "fixture-chain",
+      presetKey: null,
+      type: "method-chain",
+      kind: null,
+      title: "占位链路",
+      priority: 1,
+      requiredForRelease: true,
+      quickAccess: false,
+      conclusion: "按主链推进。",
+      reason: "占位目标。",
+      bookKeys: ["alpha"],
+      nodeIds: ["n_one", "n_two"],
+      nodeCount: 2,
+      relationTypes: ["followed_by"],
     },
   ],
 };
@@ -340,6 +356,29 @@ describe("validateExplorationDataset", () => {
     };
     expect(() => validateExplorationDataset(dataset({ viewIndex: badIndex }))).toThrow(/phantom-preset/);
   });
+
+  it("rejects tampered Canvas discovery metadata and inventory", () => {
+    const first = viewIndex.entries[0]!;
+    const tamperedEntries = [
+      { ...first, nodeIds: [], nodeCount: 0 },
+      { ...first, nodeCount: 1 },
+      { ...first, bookKeys: [] },
+      { ...first, relationTypes: [] },
+      { ...first, viewKey: "tampered-view" },
+      { ...first, presetKey: "tampered-preset" },
+      { ...first, title: "篡改标题" },
+      { ...first, reason: "篡改理由" },
+      { ...first, priority: 1 },
+      { ...first, requiredForRelease: false },
+      { ...first, quickAccess: false },
+    ];
+    for (const entry of tamperedEntries) {
+      expect(() => validateExplorationDataset(dataset({ viewIndex: { ...viewIndex, entries: [entry, ...viewIndex.entries.slice(1)] } }))).toThrow(/views\/index\.json/);
+    }
+    expect(() => validateExplorationDataset(dataset({ viewIndex: { ...viewIndex, totalNodeCount: 3 } }))).toThrow(/views\/index\.json/);
+    expect(() => validateExplorationDataset(dataset({ viewIndex: { ...viewIndex, entries: [...viewIndex.entries, first] } }))).toThrow(/views\/index\.json/);
+    expect(() => validateExplorationDataset(dataset({ viewIndex: { ...viewIndex, entries: viewIndex.entries.slice(1) } }))).toThrow(/views\/index\.json/);
+  });
 });
 
 const chain: MethodChainRuntime = {
@@ -367,13 +406,22 @@ const chain: MethodChainRuntime = {
 };
 
 describe("validateMethodChainContract", () => {
+  const methodChainContext = (expectedViewKey = chain.key) => ({
+    expectedViewKey,
+    nodes,
+    edges,
+    sources,
+    knowledgePresentation,
+    viewIndex,
+  });
+
   it("accepts a method chain whose references all resolve", () => {
-    expect(() => validateMethodChainContract(chain, { nodes, edges })).not.toThrow();
+    expect(() => validateMethodChainContract(chain, methodChainContext())).not.toThrow();
   });
 
   it("rejects an entryNodeIds entry absent from nodes.json", () => {
     expect(() =>
-      validateMethodChainContract({ ...chain, entryNodeIds: ["n_phantom"] }, { nodes, edges }),
+      validateMethodChainContract({ ...chain, entryNodeIds: ["n_phantom"] }, methodChainContext()),
     ).toThrow(/n_phantom/);
   });
 
@@ -381,7 +429,7 @@ describe("validateMethodChainContract", () => {
     expect(() =>
       validateMethodChainContract(
         { ...chain, steps: [...chain.steps, { nodeId: "n_phantom", role: "action" }] },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/n_phantom/);
   });
@@ -390,7 +438,7 @@ describe("validateMethodChainContract", () => {
     expect(() =>
       validateMethodChainContract(
         { ...chain, transitions: [{ fromNodeId: "n_one", toNodeId: "n_two", edgeId: "e_phantom" }] },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/e_phantom/);
   });
@@ -399,7 +447,7 @@ describe("validateMethodChainContract", () => {
     expect(() =>
       validateMethodChainContract(
         { ...chain, transitions: [{ fromNodeId: "n_two", toNodeId: "n_one", edgeId: "e_one" }] },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/端点/);
   });
@@ -411,7 +459,7 @@ describe("validateMethodChainContract", () => {
           ...chain,
           branches: [{ when: "占位", fromNodeId: "n_phantom", nodeIds: ["n_one", "n_two"], edgeIds: ["e_one"] }],
         },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/n_phantom/);
   });
@@ -423,7 +471,7 @@ describe("validateMethodChainContract", () => {
           ...chain,
           branches: [{ when: "占位", fromNodeId: "n_one", nodeIds: ["n_one", "n_two"], edgeIds: ["e_phantom"] }],
         },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/e_phantom/);
   });
@@ -435,7 +483,7 @@ describe("validateMethodChainContract", () => {
           ...chain,
           branches: [{ when: "占位", fromNodeId: "n_one", nodeIds: ["n_one", "n_two"], edgeIds: [] }],
         },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/边数量/);
   });
@@ -447,7 +495,7 @@ describe("validateMethodChainContract", () => {
           ...chain,
           branches: [{ when: "占位", fromNodeId: "n_one", nodeIds: ["n_two", "n_one"], edgeIds: ["e_one"] }],
         },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/端点/);
   });
@@ -456,7 +504,7 @@ describe("validateMethodChainContract", () => {
     expect(() =>
       validateMethodChainContract(
         { ...chain, phases: [{ key: "phase-one", title: "阶段一", nodeIds: ["n_phantom"] }] },
-        { nodes, edges },
+        methodChainContext(),
       ),
     ).toThrow(/n_phantom/);
   });
@@ -464,12 +512,48 @@ describe("validateMethodChainContract", () => {
   it("includes the method chain's file name in every failure message", () => {
     const error = (() => {
       try {
-        validateMethodChainContract({ ...chain, entryNodeIds: ["n_phantom"] }, { nodes, edges });
+        validateMethodChainContract({ ...chain, entryNodeIds: ["n_phantom"] }, methodChainContext());
         return null;
       } catch (caught) {
         return caught as Error;
       }
     })();
     expect(error?.message).toContain("views/fixture-chain.json");
+  });
+
+  it("binds the loaded JSON to the requested view path and unique index entry", () => {
+    const secondEntry = { ...viewIndex.entries[1]!, viewKey: "second-chain" };
+    const index = { ...viewIndex, entries: [...viewIndex.entries, secondEntry] };
+    expect(() => validateMethodChainContract(
+      { ...chain, key: "second-chain" },
+      { ...methodChainContext("first-chain"), viewIndex: index },
+    )).toThrow(/views\/first-chain\.json/);
+
+    expect(() => validateMethodChainContract(
+      chain,
+      {
+        ...methodChainContext(),
+        viewIndex: {
+          ...viewIndex,
+          entries: viewIndex.entries.map((entry) => entry.type === "method-chain" ? { ...entry, priority: 99 } : entry),
+        },
+      },
+    )).toThrow(/views\/fixture-chain\.json/);
+
+    expect(() => validateMethodChainContract(
+      chain,
+      { ...methodChainContext(), viewIndex: { ...viewIndex, entries: [viewIndex.entries[0]!] } },
+    )).toThrow(/views\/index\.json/);
+
+    expect(() => validateMethodChainContract(
+      chain,
+      {
+        ...methodChainContext(),
+        viewIndex: {
+          ...viewIndex,
+          entries: [...viewIndex.entries, { ...viewIndex.entries[1]!, viewKey: chain.key }],
+        },
+      },
+    )).toThrow(/views\/index\.json/);
   });
 });

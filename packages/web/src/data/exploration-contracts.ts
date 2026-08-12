@@ -55,6 +55,71 @@ function validateViewGuideContract(
   }
 }
 
+function sortedUnique<T extends string>(values: readonly T[]): T[] {
+  return [...new Set(values)].sort((left, right) => left.localeCompare(right));
+}
+
+function nodeMetadata(
+  nodeIds: readonly string[],
+  nodes: ReadonlyMap<string, KnowledgeNode>,
+  file: string,
+): { readonly bookKeys: string[]; readonly nodeIds: string[] } {
+  const resolved = nodeIds.map((nodeId) => {
+    const node = nodes.get(nodeId);
+    if (!node) fail(file, `ViewIndex 引用了不存在的节点：${nodeId}`);
+    return node;
+  });
+  return {
+    bookKeys: sortedUnique(
+      resolved.flatMap((node) => node.bookKey === null ? [] : [node.bookKey]),
+    ),
+    nodeIds: sortedUnique(nodeIds),
+  };
+}
+
+function relationTypes(
+  edgeIds: readonly string[],
+  edges: ReadonlyMap<string, KnowledgeEdge>,
+  file: string,
+): KnowledgeEdge["type"][] {
+  return sortedUnique(edgeIds.map((edgeId) => {
+    const edge = edges.get(edgeId);
+    if (!edge) fail(file, `ViewIndex 引用了不存在的边：${edgeId}`);
+    return edge.type;
+  }));
+}
+
+function canonicalCanvasEntry(
+  preset: KnowledgePresentation["presets"][number],
+  nodes: ReadonlyMap<string, KnowledgeNode>,
+  edges: ReadonlyMap<string, KnowledgeEdge>,
+): ViewIndex["entries"][number] {
+  const nodeIds = sortedUnique(Object.keys(preset.positions));
+  const metadata = nodeMetadata(nodeIds, nodes, `knowledge-canvas.json（preset=${preset.key}）`);
+  return {
+    viewKey: "knowledge-canvas",
+    presetKey: preset.key,
+    type: "canvas",
+    kind: preset.kind,
+    title: preset.title,
+    priority: preset.priority,
+    requiredForRelease: preset.requiredForRelease,
+    quickAccess: preset.quickAccess,
+    conclusion: preset.guide?.conclusion ?? null,
+    reason: preset.reason,
+    bookKeys: metadata.bookKeys,
+    nodeIds: metadata.nodeIds,
+    nodeCount: metadata.nodeIds.length,
+    relationTypes: relationTypes(preset.layoutEdgeIds, edges, `knowledge-canvas.json（preset=${preset.key}）`),
+  };
+}
+
+function assertJsonEqual(file: string, label: string, actual: unknown, expected: unknown): void {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    fail(file, `${label} 与运行时规范重建结果不一致`);
+  }
+}
+
 export function validateExplorationDataset(dataset: ExplorationDataset): void {
   const { collection, books, nodes, edges, sources, knowledgePresentation, viewIndex } = dataset;
   const nodeIds = new Set(nodes.map((node) => node.id));
@@ -73,8 +138,12 @@ export function validateExplorationDataset(dataset: ExplorationDataset): void {
   }
 
   const bookByKey = new Map(books.map((book) => [book.key, book]));
+  if (bookByKey.size !== books.length) fail("books/*.json", "BookRuntime 的 bookKey 不得重复");
   for (const bookKey of collection.bookKeys) {
     if (!bookByKey.has(bookKey)) fail("collection.json", `bookKeys 引用了不存在的书籍：${bookKey}`);
+  }
+  if (bookByKey.size !== collection.bookKeys.length || [...bookByKey.keys()].some((key) => !bookKeySet.has(key))) {
+    fail("collection.json", "bookKeys 必须与已加载的 BookRuntime 集合完全一致");
   }
 
   for (const book of books) {
@@ -142,11 +211,31 @@ export function validateExplorationDataset(dataset: ExplorationDataset): void {
     }
   }
 
+  const expectedBooks = books
+    .map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex }))
+    .sort((left, right) => left.displayIndex - right.displayIndex || left.bookKey.localeCompare(right.bookKey));
+  assertJsonEqual("views/index.json", "books", viewIndex.books, expectedBooks);
+  if (viewIndex.totalNodeCount !== nodes.length) {
+    fail("views/index.json", `totalNodeCount 必须等于 nodes.json.length：${viewIndex.totalNodeCount} ≠ ${nodes.length}`);
+  }
+
   const presetKeys = new Set(knowledgePresentation.presets.map((preset) => preset.key));
   for (const entry of viewIndex.entries) {
     if (entry.type === "canvas" && (entry.presetKey === null || !presetKeys.has(entry.presetKey))) {
       fail("views/index.json", `entry 引用了不存在的 Canvas preset：${entry.presetKey}`);
     }
+  }
+  const actualCanvasEntries = viewIndex.entries.filter((entry) => entry.type === "canvas");
+  const expectedCanvasEntries = knowledgePresentation.presets.map((preset) =>
+    canonicalCanvasEntry(preset, new Map(nodes.map((node) => [node.id, node])), new Map(edges.map((edge) => [edge.id, edge]))),
+  );
+  if (actualCanvasEntries.length !== expectedCanvasEntries.length) {
+    fail("views/index.json", "Canvas entry inventory 与 knowledge-canvas.json 不一致");
+  }
+  for (const expected of expectedCanvasEntries) {
+    const actual = actualCanvasEntries.find((entry) => entry.presetKey === expected.presetKey);
+    if (!actual) fail("views/index.json", `缺少 Canvas entry：${expected.presetKey}`);
+    assertJsonEqual("views/index.json", `Canvas entry ${expected.presetKey}`, actual, expected);
   }
 }
 
@@ -156,12 +245,27 @@ export function validateExplorationDataset(dataset: ExplorationDataset): void {
  */
 export function validateMethodChainContract(
   chain: MethodChainRuntime,
-  dataset: Pick<ExplorationDataset, "nodes" | "edges"> & Partial<Pick<ExplorationDataset, "sources">>,
+  dataset: Pick<ExplorationDataset, "nodes" | "edges" | "sources" | "knowledgePresentation" | "viewIndex"> & {
+    readonly expectedViewKey: string;
+  },
 ): void {
   const nodeIds = new Set(dataset.nodes.map((node) => node.id));
   const edgeById = new Map(dataset.edges.map((edge) => [edge.id, edge]));
-  const file = `views/${chain.key}.json`;
-  const sourceKeys = new Set((dataset.sources ?? []).map((source) => source.key));
+  const file = `views/${dataset.expectedViewKey}.json`;
+  const sourceKeys = new Set(dataset.sources.map((source) => source.key));
+
+  if (chain.key !== dataset.expectedViewKey) {
+    fail(file, `chain.key 与请求路径不一致：${chain.key} ≠ ${dataset.expectedViewKey}`);
+  }
+  if (dataset.viewIndex.routeKey !== dataset.knowledgePresentation.routeKey) {
+    fail("views/index.json", "routeKey 与 knowledge-canvas.json 不一致");
+  }
+  const matchingEntries = dataset.viewIndex.entries.filter(
+    (entry) => entry.type === "method-chain" && entry.viewKey === dataset.expectedViewKey,
+  );
+  if (matchingEntries.length !== 1) {
+    fail("views/index.json", `MethodChain entry 数量必须为 1：${dataset.expectedViewKey}`);
+  }
 
   for (const nodeId of chain.entryNodeIds) {
     if (!nodeIds.has(nodeId)) fail(file, `entryNodeIds 引用了不存在的节点：${nodeId}`);
@@ -203,5 +307,39 @@ export function validateMethodChainContract(
       if (!nodeIds.has(nodeId)) fail(file, `phases 引用了不存在的节点：${nodeId}`);
     }
   }
-  validateViewGuideContract(chain.guide, file, nodeIds, edgeById, sourceKeys.size === 0 ? new Set(chain.guide.steps.flatMap((step) => step.sourceKeys)) : sourceKeys);
+  validateViewGuideContract(chain.guide, file, nodeIds, edgeById, sourceKeys);
+
+  const methodNodeIds = sortedUnique([
+    ...chain.steps.map((step) => step.nodeId),
+    ...chain.branches.flatMap((branch) => branch.nodeIds),
+  ]);
+  const methodEdgeIds = sortedUnique([
+    ...chain.transitions.map((transition) => transition.edgeId),
+    ...chain.branches.flatMap((branch) => branch.edgeIds),
+  ]);
+  const metadata = nodeMetadata(methodNodeIds, new Map(dataset.nodes.map((node) => [node.id, node])), file);
+  const canvasPriorities = dataset.knowledgePresentation.presets.map((preset) => preset.priority);
+  const methodKeys = dataset.viewIndex.entries
+    .filter((entry) => entry.type === "method-chain")
+    .map((entry) => entry.viewKey)
+    .sort((left, right) => left.localeCompare(right));
+  const methodIndex = methodKeys.indexOf(dataset.expectedViewKey);
+  if (methodIndex < 0) fail("views/index.json", `缺少 MethodChain 排序位置：${dataset.expectedViewKey}`);
+  const expectedEntry: ViewIndex["entries"][number] = {
+    viewKey: dataset.expectedViewKey,
+    presetKey: null,
+    type: "method-chain",
+    kind: null,
+    title: chain.title,
+    priority: Math.max(...canvasPriorities) + 1 + methodIndex,
+    requiredForRelease: chain.requiredForRelease,
+    quickAccess: false,
+    conclusion: chain.guide.conclusion,
+    reason: chain.goal,
+    bookKeys: metadata.bookKeys,
+    nodeIds: metadata.nodeIds,
+    nodeCount: metadata.nodeIds.length,
+    relationTypes: relationTypes(methodEdgeIds, edgeById, file),
+  };
+  assertJsonEqual(file, `MethodChain entry ${dataset.expectedViewKey}`, matchingEntries[0], expectedEntry);
 }

@@ -10,6 +10,7 @@ import { loadFixture } from "./load-fixture.js";
 import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
 import { buildCollectionSkill, type SkillBuild } from "./skill/build-skill.js";
 import { validateOutputs } from "./validate-outputs.js";
+import type { ViewIndex } from "@bkg/schema";
 import { buildCanvas } from "./views/emit-canvas.js";
 import { buildMethodChains } from "./views/emit-method-chain.js";
 import { buildViewIndex, presentationKeys } from "./views/emit-view-index.js";
@@ -65,6 +66,59 @@ describe("validateOutputs (existing 9-argument contract)", () => {
     expect(() =>
       validateOutputs(p.data, p.localSources, p.bookRuntimes, tamperedOverview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex),
     ).toThrow(/theme inventory/);
+  });
+
+  it("rejects every tampered ViewIndex discovery field and inventory change", async () => {
+    const p = await buildFullPipeline();
+    const first = p.viewIndex.entries[0]!;
+    const tamperedEntries: Array<[string, ViewIndex["entries"]]> = [
+      ["nodeIds", [{ ...first, nodeIds: [], nodeCount: 0 }]],
+      ["nodeCount", [{ ...first, nodeCount: first.nodeCount + 1 }]],
+      ["bookKeys", [{ ...first, bookKeys: [] }]],
+      ["relationTypes", [{ ...first, relationTypes: [] }]],
+      ["viewKey", [{ ...first, viewKey: "tampered-view" }]],
+      ["presetKey", [{ ...first, presetKey: "tampered-preset" }]],
+      ["title", [{ ...first, title: "篡改标题" }]],
+      ["reason", [{ ...first, reason: "篡改理由" }]],
+      ["priority", [{ ...first, priority: first.priority + 1 }]],
+      ["requiredForRelease", [{ ...first, requiredForRelease: !first.requiredForRelease }]],
+      ["quickAccess", [{ ...first, quickAccess: !first.quickAccess }]],
+      ["kind", [{ ...first, kind: "full-graph" }]],
+      ["conclusion", [{ ...first, conclusion: "篡改结论" }]],
+      ["type", [{ ...first, type: "method-chain", presetKey: null, kind: null, conclusion: "篡改结论" }]],
+    ];
+    for (const [field, entries] of tamperedEntries) {
+      expect(() => validateOutputs(
+        p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates,
+        p.canvas, p.methodChains, { ...p.viewIndex, entries },
+      ), field).toThrow();
+    }
+    expect(() => validateOutputs(
+      p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates,
+      p.canvas, p.methodChains, { ...p.viewIndex, totalNodeCount: p.viewIndex.totalNodeCount + 1 },
+    )).toThrow();
+    expect(() => validateOutputs(
+      p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates,
+      p.canvas, p.methodChains, { ...p.viewIndex, entries: [...p.viewIndex.entries, first] },
+    )).toThrow();
+    expect(() => validateOutputs(
+      p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates,
+      p.canvas, p.methodChains, { ...p.viewIndex, entries: p.viewIndex.entries.slice(1) },
+    )).toThrow();
+  });
+
+  it("rejects a tampered MethodChain node inventory and metadata", async () => {
+    const p = await buildFullPipeline();
+    const methodEntry = p.viewIndex.entries.find((entry) => entry.type === "method-chain")!;
+    expect(() => validateOutputs(
+      p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates,
+      p.canvas, p.methodChains, {
+        ...p.viewIndex,
+        entries: p.viewIndex.entries.map((entry) => entry === methodEntry
+          ? { ...entry, nodeIds: [], nodeCount: 0 }
+          : entry),
+      },
+    )).toThrow();
   });
 });
 

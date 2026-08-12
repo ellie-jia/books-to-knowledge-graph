@@ -81,7 +81,14 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<E
   if (!entry) return { kind: "redirect", targetPath: graphAliasTarget(routeKey) };
 
   const chain = await loadMethodChain(routeKey, viewKey, signal);
-  validateMethodChainContract(chain, { nodes, edges, sources });
+  validateMethodChainContract(chain, {
+    expectedViewKey: viewKey,
+    nodes,
+    edges,
+    sources,
+    knowledgePresentation,
+    viewIndex,
+  });
 
   return { kind: "dataset", ...base, chain };
 }
