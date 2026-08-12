@@ -14,6 +14,43 @@ function tokenValue(name: string): string | null {
   return match ? match[1]!.trim() : null;
 }
 
+type CssRule = { readonly selector: string; readonly body: string };
+
+/**
+ * 三个都不能省：
+ *  1. 先去注释——否则注释里的 font-size 会误报
+ *  2. 逗号选择器拆成单个——否则白名单没法做精确匹配
+ *  3. 提取完整声明值——否则 clamp/calc/var fallback 能把字面量藏在函数里
+ */
+const FONT_SIZE_DECLARATION = /(?:^|;)\s*font-size\s*:\s*([^;]+)/g;
+const TYPE_SCALE_FONT_SIZE = /^var\(--font-size-[a-z-]+\)$/;
+const READER_SETTING_FONT_SIZE = "var(--chapter-reader-font-size, var(--font-size-prose))";
+
+function cssRules(source = CSS): CssRule[] {
+  const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: CssRule[] = [];
+  const pattern = /([^{}]+)\{([^{}]*)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(withoutComments)) !== null) {
+    const body = match[2]!;
+    for (const selector of match[1]!.split(",")) {
+      const trimmed = selector.trim();
+      if (trimmed !== "" && !trimmed.startsWith("@")) out.push({ selector: trimmed, body });
+    }
+  }
+  return out;
+}
+
+function fontSizeDeclarations(body: string): string[] {
+  return [...body.matchAll(FONT_SIZE_DECLARATION)].map((match) => match[1]!.trim());
+}
+
+/** 取某个精确选择器的 font-size 声明值。 */
+function fontSizeOf(selector: string): string | null {
+  const rule = cssRules().find((candidate) => candidate.selector === selector);
+  return rule?.body.match(/font-size:\s*([^;]+);/)?.[1]?.trim() ?? null;
+}
+
 describe("design tokens", () => {
   it("defines the full ten-step type scale", () => {
     const scale = [
@@ -81,5 +118,62 @@ describe("explore page adopts the scale", () => {
   it("keeps the touch-target floor on explore controls", () => {
     expect(VIEW_PICKER_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
     expect(VIEW_GUIDE_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+  });
+});
+
+describe("collection list page uses the type scale", () => {
+  it("gives the four card elements four distinct levels", () => {
+    expect(fontSizeOf(".collection-card-name")).toBe("var(--font-size-subtitle)");
+    expect(fontSizeOf(".collection-card-description")).toBe("var(--font-size-ui)");
+    expect(fontSizeOf(".collection-card-stats")).toBe("var(--font-size-meta)");
+    expect(fontSizeOf(".collection-card-books")).toBe("var(--font-size-micro)");
+  });
+});
+
+describe("source browser keeps the reader size control", () => {
+  it("keeps three distinct reader sizes as a user setting", () => {
+    const sizes = [".chapter-reader--font-small", ".chapter-reader--font-medium", ".chapter-reader--font-large"]
+      .map((selector) => cssRules().find((rule) => rule.selector.includes(selector))?.body ?? "")
+      .map((body) => body.match(/font-size:\s*([\d.]+rem)/)?.[1] ?? null);
+    expect(new Set(sizes).size).toBe(3);
+    expect(sizes).not.toContain(null);
+  });
+});
+
+const LITERAL_FONT_SIZE_ALLOWLIST: ReadonlySet<string> = new Set([
+  ".chapter-reader--font-small",
+  ".chapter-reader--font-medium",
+  ".chapter-reader--font-large",
+  ".book-shelf-arrow",
+  ".overlay-close",
+  ".canvas-viewport-controls button",
+  ".canvas-edge-label text",
+  ".canvas-legend-label-sample",
+]);
+
+describe("type scale is closed", () => {
+  function invalidFontSizes(source = CSS): string[] {
+    return cssRules(source).flatMap((rule) => {
+      if (LITERAL_FONT_SIZE_ALLOWLIST.has(rule.selector)) return [];
+      return fontSizeDeclarations(rule.body)
+        .filter((value) => !TYPE_SCALE_FONT_SIZE.test(value) && value !== READER_SETTING_FONT_SIZE)
+        .map((value) => `${rule.selector}: ${value}`);
+    });
+  }
+
+  it("allows only type-scale tokens and exact functional exceptions", () => {
+    const offenders = invalidFontSizes();
+    expect(offenders, `这些字号未使用字阶令牌：${offenders.join(", ")}`).toHaveLength(0);
+  });
+
+  it.each(["clamp(1rem, 2vw, 2rem)", "calc(1rem + 1vw)", "var(--font-size-ui, 1rem)"])(
+    "rejects a non-token functional value: %s",
+    (value) => {
+      expect(invalidFontSizes(`.sample { font-size: ${value}; }`)).toEqual([`.sample: ${value}`]);
+    },
+  );
+
+  it("accepts a direct type-scale token", () => {
+    expect(invalidFontSizes(".sample { font-size: var(--font-size-ui); }")).toEqual([]);
   });
 });
