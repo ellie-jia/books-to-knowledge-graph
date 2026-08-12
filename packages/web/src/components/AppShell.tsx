@@ -1,12 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { Link, Outlet, useMatches, useNavigation } from "react-router-dom";
+import { Outlet, useLocation, useMatches, useNavigation } from "react-router-dom";
+import { AppBar } from "./AppBar.js";
 import { CollectionBreadcrumb } from "./CollectionBreadcrumb.js";
-import {
-  CollectionWorkspaceNav,
-  type CollectionWorkspaceLoaderData,
-} from "./CollectionWorkspaceNav.js";
+import type { CollectionWorkspaceLoaderData } from "./CollectionWorkspaceNav.js";
 import { LanguageNotice } from "./LanguageNotice.js";
-import { LanguageSwitcher } from "./LanguageSwitcher.js";
+import {
+  buildCollectionBreadcrumbItems,
+  resolveExploreShellState,
+  type ExploreMatchData,
+} from "./collection-breadcrumb-model.js";
 
 /** The one field AppShell needs off BookMapPage's loader data — a structural local type instead
  * of importing BookMapLoaderData, so the always-eager shell never risks pulling BookMapPage's
@@ -14,7 +16,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher.js";
 type BookMapRouteData = { readonly book: { readonly title: string } };
 
 /**
- * 共享的 header/nav/main 外壳。跳转导航链接是整页第一个可聚焦元素；标题层级从每个
+ * 共享的 application bar/breadcrumb/main 外壳。跳转导航链接是整页第一个可聚焦元素；标题层级从每个
  * 页面自己唯一的 h1 开始——AppShell 本身不渲染任何 heading，避免和页面 h1 冲突
  * （规格 §5.2/§6.1）。Loading 状态来自 Router 的 pending navigation，用
  * aria-live="polite" 播报，不需要每个页面各自实现。
@@ -23,29 +25,40 @@ export function AppShell() {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const matches = useMatches();
+  const location = useLocation();
   const isNavigating = navigation.state !== "idle";
   const workspaceMatch = matches.find((match) => match.id === "collection-workspace");
   const workspace = workspaceMatch?.data as CollectionWorkspaceLoaderData | undefined;
   const bookMapMatch = matches.find((match) => match.id === "book-map");
   const bookTitle = (bookMapMatch?.data as BookMapRouteData | undefined)?.book.title ?? null;
+  const exploreMatch = matches.find((match) => match.id === "explore");
+  const exploreShellState = resolveExploreShellState(
+    exploreMatch?.data as ExploreMatchData | undefined,
+    exploreMatch?.params.viewKey,
+    location.search,
+  );
+  const breadcrumbItems = workspace
+    ? buildCollectionBreadcrumbItems({
+        routeKey: workspace.routeKey,
+        singleBookKey: workspace.singleBookKey,
+        isMultiBook: workspace.isMultiBook,
+        pathname: location.pathname,
+        bookTitle,
+        exploreDetailTitle: exploreShellState.detailTitle,
+        overviewLabel: t("navigation:page.overview"),
+        exploreLabel: t("navigation:page.explore"),
+        bookFallbackLabel: t("navigation:page.book"),
+      })
+    : [];
 
   return (
     <>
       <a className="skip-link visually-hidden" href="#main-content">
         {t("common:skipToContent")}
       </a>
-      <header className="app-header">
-        <Link to="/collections" className="app-name">
-          {t("common:appName")}
-        </Link>
-        <LanguageSwitcher />
-      </header>
-      {workspace ? <CollectionBreadcrumb {...workspace} bookTitle={bookTitle} /> : null}
+      <AppBar {...(workspace ? { workspace } : {})} exploreIsNested={exploreShellState.isNested} />
       <LanguageNotice />
-      <nav className="app-nav" aria-label={t("navigation:primaryNavigation")}>
-        <Link to="/collections">{t("navigation:page.collectionList")}</Link>
-        {workspace ? <CollectionWorkspaceNav {...workspace} /> : null}
-      </nav>
+      <CollectionBreadcrumb items={breadcrumbItems} />
       <div aria-live="polite" className="visually-hidden">
         {isNavigating ? t("common:loading") : ""}
       </div>

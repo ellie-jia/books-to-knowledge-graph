@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
@@ -20,10 +20,57 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderAppShell() {
+const workspace = {
+  routeKey: "negotiation-strategy--a13f2c",
+  name: "谈判策略",
+  singleBookKey: null,
+  isMultiBook: true,
+  hasExploration: true,
+  hasSkill: true,
+};
+
+const exploreData = {
+  kind: "dataset" as const,
+  collection: { defaultCanvasPresetKey: "decision-authority" },
+  knowledgePresentation: {
+    presets: [
+      { key: "full-graph", title: "知识全景" },
+      { key: "decision-authority", title: "决策权专题" },
+    ],
+  },
+  viewIndex: {
+    entries: [
+      { type: "canvas", presetKey: "full-graph" },
+      { type: "canvas", presetKey: "decision-authority" },
+    ],
+  },
+  chain: null,
+};
+
+function renderAppShell(initialPath = "/") {
   const router = createMemoryRouter(
-    [{ path: "/", element: <AppShell />, children: [{ index: true, element: <div>content</div> }] }],
-    { initialEntries: ["/"] },
+    [{
+      path: "/",
+      element: <AppShell />,
+      children: [
+        { index: true, element: <div>content</div> },
+        {
+          id: "collection-workspace",
+          path: "collections/:routeKey",
+          loader: () => workspace,
+          children: [
+            { index: true, element: <div>content</div> },
+            {
+              id: "explore",
+              path: "explore/:viewKey",
+              loader: () => exploreData,
+              element: <div>content</div>,
+            },
+          ],
+        },
+      ],
+    }],
+    { initialEntries: [initialPath] },
   );
   render(<RouterProvider router={router} />);
 }
@@ -35,7 +82,7 @@ describe("AppShell", () => {
     renderAppShell();
 
     expect(screen.queryByRole("status")).toBeNull();
-    await user.selectOptions(screen.getByRole("combobox"), "en-US");
+    await user.click(screen.getByRole("button", { name: "English" }));
 
     expect(screen.getByRole("status")).toHaveTextContent("Book content is shown in its original language.");
     await vi.waitFor(() => expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 2000));
@@ -50,11 +97,44 @@ describe("AppShell", () => {
     const user = userEvent.setup();
     renderAppShell();
 
-    expect(screen.getByRole("combobox", { name: "界面语言" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "界面语言" })).toBeTruthy();
 
-    await user.selectOptions(screen.getByRole("combobox"), "en-US");
+    await user.click(screen.getByRole("button", { name: "English" }));
 
     expect(i18next.language).toBe("en-US");
-    expect(screen.getByRole("combobox", { name: "Interface language" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Interface language" })).toBeTruthy();
   });
+
+  it("renders the unified application bar without the old app nav", () => {
+    renderAppShell();
+
+    expect(document.querySelectorAll(".appbar")).toHaveLength(1);
+    expect(document.querySelector(".app-nav")).toBeNull();
+    expect(screen.getByRole("link", { name: /全部 Collections|all Collections/i })).toHaveAttribute(
+      "href",
+      "/collections",
+    );
+  });
+
+  it("omits the breadcrumb on canonical full-graph", async () => {
+    renderAppShell(`/collections/${workspace.routeKey}/explore/knowledge-canvas?preset=full-graph`);
+
+    expect(await screen.findByText("content")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it.each(["", "?preset=missing"])(
+    "uses the default guided preset for the first shell render (%s)",
+    async (search) => {
+      renderAppShell(`/collections/${workspace.routeKey}/explore/knowledge-canvas${search}`);
+
+      expect(await screen.findByText("content")).toBeTruthy();
+      const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
+      expect(breadcrumb).toHaveTextContent("探索");
+      expect(breadcrumb).toHaveTextContent("决策权专题");
+      expect(within(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i }))
+        .getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
+    },
+  );
 });

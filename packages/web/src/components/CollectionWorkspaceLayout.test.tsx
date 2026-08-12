@@ -43,6 +43,25 @@ const SINGLE_BOOK_ENTRY = {
   hasSkill: false,
 };
 
+const EXPLORE_DATA = {
+  kind: "dataset" as const,
+  collection: { defaultCanvasPresetKey: "decision-authority" },
+  knowledgePresentation: {
+    presets: [
+      { key: "full-graph", title: "知识全景" },
+      { key: "decision-authority", title: "决策权专题" },
+    ],
+  },
+  viewIndex: {
+    entries: [
+      { type: "canvas", presetKey: "full-graph" },
+      { type: "canvas", presetKey: "decision-authority" },
+      { type: "method-chain", presetKey: null },
+    ],
+  },
+  chain: null,
+};
+
 const SKILL_MANIFEST = {
   schemaVersion: 3 as const,
   key: "negotiation-strategy",
@@ -93,7 +112,7 @@ function renderAt(initialPath: string) {
               { index: true, element: <div data-testid="child-overview" /> },
               {
                 // Mirrors routes.tsx's real "book-map" id — AppShell looks it up by id to read
-                // `book.title` for CollectionBreadcrumb's second segment.
+                // `book.title` for the nested breadcrumb's second segment.
                 id: "book-map",
                 path: "books/:bookKey",
                 loader: ({ params }) => ({
@@ -103,7 +122,14 @@ function renderAt(initialPath: string) {
               },
               { path: "connections", element: <div data-testid="child-connections" /> },
               { path: "graph", element: <div data-testid="child-graph" /> },
-              { path: "explore/:viewKey", element: <div data-testid="child-explore" /> },
+              {
+                id: "explore",
+                path: "explore/:viewKey",
+                loader: ({ params }) => params.viewKey === "opening-moves"
+                  ? { ...EXPLORE_DATA, chain: { title: "从困境诊断到双方体面收场" } }
+                  : EXPLORE_DATA,
+                element: <div data-testid="child-explore" />,
+              },
               { path: "skill", element: <div data-testid="child-skill" /> },
               { path: "sources", element: <div data-testid="child-sources" /> },
             ],
@@ -135,20 +161,15 @@ describe("CollectionWorkspaceLayout", () => {
     renderAt(`/collections/${MULTI_BOOK_ROUTE}`);
 
     expect(await screen.findByTestId("child-overview")).toBeTruthy();
-    const workspaceNav = screen.getByRole("group", { name: /Collection 导航|Collection navigation/i });
-    const primaryNav = screen.getByRole("navigation", { name: /主导航|Primary navigation/i });
+    const workspaceNav = screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i });
     const labels = [...workspaceNav.querySelectorAll("a")].map((a) => a.textContent);
     // 单书地图只从概览书籍卡进入；工作区导航保留 Collection 级入口。
     expect(labels).toEqual(["概览", "书间关联", "探索", "Collection Skill", "来源"]);
-    expect(primaryNav).toContainElement(workspaceNav);
-    expect([...primaryNav.querySelectorAll("a")].map((a) => a.textContent)).toEqual([
-      "Collections",
-      "概览",
-      "书间关联",
-      "探索",
-      "Collection Skill",
-      "来源",
-    ]);
+    expect(screen.getByRole("link", { name: /全部 Collections|all Collections/i })).toHaveAttribute(
+      "href",
+      "/collections",
+    );
+    expect(screen.queryByRole("link", { name: "Collections" })).toBeNull();
     expect(workspaceNav).not.toHaveTextContent("谈判策略");
     expect(workspaceNav).not.toHaveTextContent("优势谈判");
     expect(workspaceNav).not.toHaveTextContent("哈佛商学院谈判课");
@@ -192,7 +213,7 @@ describe("CollectionWorkspaceLayout", () => {
     });
     renderAt(`/collections/${MULTI_BOOK_ROUTE}`);
 
-    expect(await screen.findByRole("link", { name: "返回 Collections" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "返回全部 Collections" })).toBeTruthy();
     expect(screen.queryByTestId("child-overview")).toBeNull();
   });
 
@@ -200,7 +221,7 @@ describe("CollectionWorkspaceLayout", () => {
     stubFetch(() => okResponse({ schemaVersion: 1, collections: [] }));
     renderAt("/collections/does-not-exist--000000");
 
-    expect(await screen.findByRole("link", { name: "返回 Collections" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "返回全部 Collections" })).toBeTruthy();
   });
 
   it("marks the active nav item with aria-current=page", async () => {
@@ -215,19 +236,31 @@ describe("CollectionWorkspaceLayout", () => {
     expect(screen.getByRole("link", { name: "书间关联" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("normalizes trailing slashes when marking workspace navigation current", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/graph/`);
+
+    await screen.findByTestId("child-graph");
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("keeps Explore current across canonical explore deep links", async () => {
     stubFetch((url) => {
       if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
       if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
       return notFoundResponse();
     });
-    renderAt(`/collections/${MULTI_BOOK_ROUTE}/explore/knowledge-canvas`);
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/explore/knowledge-canvas?preset=full-graph`);
 
     await screen.findByTestId("child-explore");
     expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("keeps the Collection name visible as a persistent breadcrumb on every ordinary workspace page", async () => {
+  it("does not render a breadcrumb on an ordinary top-level workspace page", async () => {
     stubFetch((url) => {
       if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
       if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
@@ -236,15 +269,10 @@ describe("CollectionWorkspaceLayout", () => {
     renderAt(`/collections/${MULTI_BOOK_ROUTE}/connections`);
 
     await screen.findByTestId("child-connections");
-    const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
-    expect(within(breadcrumb).getByRole("link", { name: "谈判策略" })).toHaveAttribute(
-      "href",
-      `/collections/${MULTI_BOOK_ROUTE}`,
-    );
-    expect(within(breadcrumb).getByText("书间关联")).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
   });
 
-  it("turns the Collection name into a link back to Overview and appends the open book once inside its Book Map", async () => {
+  it("renders the Overview breadcrumb link and appends the open book inside its Book Map", async () => {
     stubFetch((url) => {
       if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
       if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
@@ -254,7 +282,7 @@ describe("CollectionWorkspaceLayout", () => {
 
     await screen.findByTestId("child-book");
     const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
-    expect(within(breadcrumb).getByRole("link", { name: "谈判策略" })).toHaveAttribute(
+    expect(within(breadcrumb).getByRole("link", { name: "概览" })).toHaveAttribute(
       "href",
       `/collections/${MULTI_BOOK_ROUTE}`,
     );
@@ -273,9 +301,41 @@ describe("CollectionWorkspaceLayout", () => {
     // Book Map isn't one of the five tabs (it's only reached from a book card on Overview), so
     // without this every tab used to go dark the moment a book was open — Overview staying
     // current here is what tells the user which of the five sections they're still inside.
-    const overviewLink = screen.getByRole("link", { name: "概览" });
+    const overviewLink = within(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i }))
+      .getByRole("link", { name: "概览" });
     expect(overviewLink).toHaveAttribute("href", `/collections/${MULTI_BOOK_ROUTE}`);
     expect(overviewLink).toHaveAttribute("aria-current", "location");
+  });
+
+  it("marks a guided Canvas preset as nested and renders its breadcrumb", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/explore/knowledge-canvas?preset=decision-authority`);
+
+    await screen.findByTestId("child-explore");
+    const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
+    expect(breadcrumb).toHaveTextContent("探索");
+    expect(breadcrumb).toHaveTextContent("决策权专题");
+    expect(within(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i }))
+      .getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
+  });
+
+  it("marks a MethodChain as nested and renders its authored title", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    renderAt(`/collections/${MULTI_BOOK_ROUTE}/explore/opening-moves`);
+
+    await screen.findByTestId("child-explore");
+    const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
+    expect(breadcrumb).toHaveTextContent("从困境诊断到双方体面收场");
+    expect(within(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i }))
+      .getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
   });
 
   it("does not render a dead explore link when a multi-book entry has zero presentations", async () => {
