@@ -262,6 +262,60 @@ h2{font-size:21px;margin:0;letter-spacing:-.005em}
       </div>
       <span class="go">打开样张 →</span>
     </a>
+
+    <a class="card" href="j-collection-overview.html" style="grid-column:1/-1">
+      <div class="swatches">
+        <span class="sw" style="background:#f4faf3"></span>
+        <span class="sw" style="background:#1b2620"></span>
+        <span class="sw" style="background:#9a5d18"></span>
+        <span class="sw" style="background:#2f6b4a"></span>
+      </div>
+      <span class="tag">方向 J · 概览 · 真实数据 · 可交互</span>
+      <h2>概览：书架 + 这些书为什么放在一起</h2>
+      <p>概览回答三个问题：书单是什么、这些书为什么放在一起、我从哪儿开始。<b>第三个不做成单独的「导航」区块</b>——那是把信息架构问题推给用户；每一节自带出口。书架上直接放主题脉络 chips（实心点＝这个主题和别的书接上了，空心＝只有这一本讲），点进单书地图之前就知道这本书讲什么。连接用策展写的 <code>title</code>（「死胡同未必只能靠第三方」）而不是节点对，并按各自的 <code>target</code> 跳到真正展开它的视图。</p>
+      <div class="meta">
+        <div><b>排序</b>推荐 4 条在前，其余按 分歧 → 一致 → 其他：12 条里只有 1 条 diverges、1 条 convergent</div>
+        <div><b>缺口也写出来</b>15 个主题里 11 个有跨书连接；87 个知识点里 14 个被作者视图用到</div>
+        <div><b>合并了书间关联</b>12 条规模下筛选没有意义，超 ~30 条（约第 4 本书）时再拆回独立页</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="k-method-chain.html" style="grid-column:1/-1">
+      <div class="swatches">
+        <span class="sw" style="background:#f4faf3"></span>
+        <span class="sw" style="background:#1b2620"></span>
+        <span class="sw" style="background:#4a3b6b"></span>
+        <span class="sw" style="background:#1f5c34"></span>
+      </div>
+      <span class="tag">方向 K · 方法路径 · 真实数据 · 可交互</span>
+      <h2>方法路径：转移理由是一等公民</h2>
+      <p>真实链路「从困境诊断到双方体面收场」——3 步、2 条转移、2 本书。方法链的 <code>transitions</code> 每条都带 <code>explanation</code>，「<b>为什么第 1 步之后是第 2 步</b>」是策展写出来的，这是它区别于「三个知识点列表」的<b>唯一</b>地方。所以两步之间不是箭头，是一块带说明的转移卡，标注关系类型和是否跨书。</p>
+      <div class="meta">
+        <div><b>角色是推进</b>judgment → method → action，顶部先给整条路径的形状</div>
+        <div><b>跨书发生在第 1→2 之间</b>《优势谈判》说要「改变一个要素」却没说改哪个，《哈佛》的制宪会议案例给了答案——这一跳就是这条路径的价值</div>
+        <div><b>留了槽位</b>branches（带 when 条件）和 phases schema 支持、当前数据为空，版面能容纳但不硬造</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
+
+    <a class="card" href="l-cross-book-bridge.html" style="grid-column:1/-1">
+      <div class="swatches">
+        <span class="sw" style="background:#f4faf3"></span>
+        <span class="sw" style="background:#1b2620"></span>
+        <span class="sw" style="background:#9a5d18"></span>
+        <span class="sw" style="background:#2f6b4a"></span>
+      </div>
+      <span class="tag">方向 L · 跨书主题 · 复用 K 的版式 · 真实数据</span>
+      <h2>跨书主题不需要单独设计：它就是一条 2 步的链</h2>
+      <p>四条桥梁视图结构完全一致，而且和方法链<b>同构</b>：2 步导读（先 X → 把 X 落实为 Y）、1 条核心跨书边、第 2 步同时引用两端——<b>那一步就是转移本身</b>。而 K 的版式里转移卡本来就是中心，所以桥梁天然合身。这一版和 K <b>共用同一个模板和同一个生成器</b>，差异全部由数据表达。</p>
+      <div class="meta">
+        <div><b>无 role</b>桥梁没有 judgment/method/action，形状行整条不渲染，不为「没有」编默认值</div>
+        <div><b>上下文节点</b>预设里有、但没有任何导读步骤引用的节点单列「顺带牵扯到」——4 条桥梁里 2 条有</div>
+        <div><b>验证方式</b><code>gen_chain.py &lt;out&gt; &lt;tpl&gt; [viewKey|presetKey]</code>，方法链和 4 条桥梁都能吃</div>
+      </div>
+      <span class="go">打开样张 →</span>
+    </a>
   </div>
 </div>
 </body>
