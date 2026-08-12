@@ -12,6 +12,12 @@ const REGENERATIVE_SUMMARIES = [
   "本主题把光照、根域、容器重量、排水、轮作混植与收获记录组织成阳台种植的反馈循环。种植者根据实际生长和资源压力持续调整位置、浇水与组合，而不是把一次性的品种或操作建议当成固定答案。",
 ];
 
+async function chooseChineseInterface(page: import("@playwright/test").Page): Promise<void> {
+  const switcher = page.getByRole("group", { name: /界面语言|Interface language/i });
+  await switcher.getByRole("button", { name: "简体中文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+}
+
 async function expandAllVisibleSummaries(page: import("@playwright/test").Page): Promise<void> {
   const buttons = page.getByRole("button", { name: "查看完整主题说明" });
   while (await buttons.count() > 0) await buttons.first().click();
@@ -20,7 +26,7 @@ async function expandAllVisibleSummaries(page: import("@playwright/test").Page):
 test("published overviews expose bounded previews and exact formal summaries", async ({ page }) => {
   await page.goto(`/collections/${NEGOTIATION_ROUTE}`);
   await expect(page.getByTestId("page-overview")).toBeVisible();
-  await page.locator(".language-switcher select").selectOption("zh-CN");
+  await chooseChineseInterface(page);
   await expect(page.locator(".theme-coverage-description")).toHaveText(
     "主题将书中讨论同一问题的知识点归在一起，帮助你快速了解这组书覆盖了哪些问题与方法。",
   );
@@ -39,7 +45,7 @@ test("published overviews expose bounded previews and exact formal summaries", a
 test("published regenerative overview keeps same-title book explanations distinct", async ({ page }) => {
   await page.goto(`/collections/${REGENERATIVE_ROUTE}`);
   await expect(page.getByTestId("page-overview")).toBeVisible();
-  await page.locator(".language-switcher select").selectOption("zh-CN");
+  await chooseChineseInterface(page);
   await expect(page.locator(".theme-coverage-row")).toHaveCount(1);
   await expect(page.locator(".theme-coverage-entry")).toHaveCount(2);
   await expandAllVisibleSummaries(page);
@@ -61,7 +67,7 @@ test("published theme summaries remain accessible and fit a 390px viewport", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/collections/${REGENERATIVE_ROUTE}`);
   await expect(page.getByTestId("page-overview")).toBeVisible();
-  await page.locator(".language-switcher select").selectOption("zh-CN");
+  await chooseChineseInterface(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await page.getByRole("button", { name: "查看完整主题说明" }).first().focus();

@@ -74,7 +74,7 @@ for (const viewport of VIEWPORTS) {
       await page.goto(CANVAS_PATH);
       await expect(page.getByTestId(isDesktopViewport ? "knowledge-canvas" : "mobile-knowledge-canvas")).toBeVisible();
       await assertNoHorizontalOverflow(page);
-      await assertAtLeastTouchTarget(page, ".language-switcher select");
+      await assertAtLeastTouchTarget(page, ".language-switcher button");
       await assertAtLeastTouchTarget(page, ".collection-workspace-nav > a");
       await assertAtLeastTouchTarget(page, ".view-picker-overview");
       await assertAtLeastTouchTarget(page, ".view-picker-category summary");

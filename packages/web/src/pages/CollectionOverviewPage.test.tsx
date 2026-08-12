@@ -453,8 +453,12 @@ describe("CollectionOverviewPage", () => {
     renderPage();
 
     expect(await screen.findByText("数据加载失败")).toBeTruthy();
-    // AppShell chrome must survive the error, same contract as Task 5.
-    expect(screen.getByRole("navigation")).toBeTruthy();
+    // AppShell chrome must survive the error, without workspace navigation when
+    // the workspace loader has failed.
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /全部 Collections|all Collections/i }))
+      .toHaveAttribute("href", "/collections");
+    expect(screen.queryByRole("navigation")).toBeNull();
   });
 
   it("has no axe violations", async () => {

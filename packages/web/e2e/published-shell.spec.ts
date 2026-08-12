@@ -36,10 +36,24 @@ test("a deep collection route boots the real shell, loads more than one JS chunk
   const response = await page.goto(`/collections/${ROUTE_KEY}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByTestId("page-overview")).toBeVisible();
+  await expect(page.locator(".appbar")).toBeVisible();
+  await expect(page.locator(".appbar .app-wordmark")).toHaveAttribute("href", "/collections");
+  await expect(page.locator(".appbar .collection-workspace-nav")).toBeVisible();
+  await expect(page.locator(".app-nav")).toHaveCount(0);
+  await expect(page.locator(".collection-breadcrumb")).toHaveCount(0);
 
   // 正式 collection runtime 可读：至少能看到一张真实书籍摘要卡。不断言具体书名/措辞——那些
   // 属于 Task 15 人工 Journey 记录，这里只证明数据管线通了。
   await expect(page.locator(".book-summary-card").first()).toBeVisible();
+
+  const bookResponse = await page.goto(`/collections/${ROUTE_KEY}/books/${encodeURIComponent(BOOK_KEYS[0]!)}`);
+  expect(bookResponse?.status()).toBe(200);
+  await expect(page.getByTestId("page-book")).toBeVisible();
+  const bookTitle = (await page.getByTestId("page-book").locator("h1").textContent())?.trim();
+  expect(bookTitle).toBeTruthy();
+  await expect(page.locator(".collection-breadcrumb li")).toHaveCount(2);
+  await expect(page.locator(".collection-breadcrumb a").first()).toHaveText(/概览|Overview/);
+  await expect(page.locator(".collection-breadcrumb")).toContainText(bookTitle!);
 
   assertNoStaticPrefixMiss(statuses);
 

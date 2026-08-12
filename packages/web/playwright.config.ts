@@ -5,13 +5,21 @@ import { defineConfig, devices } from "@playwright/test";
  * prefers-reduced-motion/forced-colors 媒体特性。语义、axe 和交互仍然是 vitest 的职责
  * （见 e1-accessibility.test.tsx），这里不重复。
  *
- * `published-shell.spec.ts` 排除在外：它只用 page.route() 打桩之外的真实仓库根 dist/ 跑，
- * 需要 Task 15 发布过一次才有数据；跑在这份用 `npm run dev` 起服务器的默认配置下只会对着
- * 不存在的 /data、/skills、/local-sources 404，见 playwright.published.config.ts。
+ * 所有 `*-published.spec.ts` 和 published-shell 都排除在外：它们需要发布后的真实仓库根
+ * dist/ 数据；跑在这份用 `npm run dev` 起服务器的默认配置下只会对着不存在的 /data、/skills、
+ * /local-sources 404，见 playwright.published.config.ts。
  */
 export default defineConfig({
   testDir: "./e2e",
-  testIgnore: ["published-shell.spec.ts", "gate-5-published-reasoning.spec.ts", "chapter-digests-published.spec.ts", "gate-7-generic-curation.spec.ts"],
+  testIgnore: [
+    "published-shell.spec.ts",
+    "gate-5-published-reasoning.spec.ts",
+    "chapter-digests-published.spec.ts",
+    "gate-7-generic-curation.spec.ts",
+    "theme-summaries-published.spec.ts",
+    "collection-skill-architecture-published.spec.ts",
+    "grounded-skill-sources-published.spec.ts",
+  ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

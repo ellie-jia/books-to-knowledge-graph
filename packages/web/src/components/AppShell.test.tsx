@@ -1,6 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import i18next, { i18nReady } from "../i18n/index.js";
 import { LOCALE_STORAGE_KEY } from "../i18n/locale-preference.js";
@@ -114,6 +115,25 @@ describe("AppShell", () => {
       "href",
       "/collections",
     );
+  });
+
+  it("has no axe violations for the complete nested shell", async () => {
+    renderAppShell(`/collections/${workspace.routeKey}/explore/knowledge-canvas?preset=decision-authority`);
+
+    expect(await screen.findByText("content")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /跳到主要内容|Skip to main content/i })).toHaveAttribute(
+      "href",
+      "#main-content",
+    );
+    expect(document.querySelector(".appbar")).not.toBeNull();
+    expect(screen.getByRole("group", { name: /界面语言|Interface language/i })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeTruthy();
+    expect(document.querySelector('[aria-live="polite"]')).not.toBeNull();
+    expect(document.querySelectorAll("main")).toHaveLength(1);
+
+    const result = expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void };
+    result.toHaveNoViolations();
   });
 
   it("omits the breadcrumb on canonical full-graph", async () => {

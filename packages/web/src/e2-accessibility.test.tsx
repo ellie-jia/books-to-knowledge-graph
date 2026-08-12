@@ -418,11 +418,26 @@ describe("E2 accessibility — both locales", () => {
     stubMatchMedia(true);
   });
 
-  it.each(["zh-CN", "en-US"] as const)("Collection overview has no axe violations in %s", async (locale) => {
+  it.each(["zh-CN", "en-US"] as const)("Collection overview shell has no axe violations in %s", async (locale) => {
     await i18next.changeLanguage(locale);
     stubFetch();
     renderApp(`/collections/${ROUTE_KEY}`);
     await screen.findByRole("heading", { level: 1, name: "E2 无障碍审计样例" });
+    expect(screen.getAllByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toHaveLength(1);
+    expect(screen.queryAllByRole("navigation", { name: /当前位置|Breadcrumb/i })).toHaveLength(0);
+    expect(document.querySelectorAll(".collection-workspace-nav")).toHaveLength(1);
+    await expectNoAxeViolations();
+  });
+
+  it.each(["zh-CN", "en-US"] as const)("guided Explore shell has no axe violations in %s", async (locale) => {
+    await i18next.changeLanguage(locale);
+    stubReactFlowMeasurements();
+    stubFetch();
+    renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=common-question`);
+    await screen.findByTestId("knowledge-canvas");
+    expect(screen.getAllByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toHaveLength(1);
+    expect(screen.queryAllByRole("navigation", { name: /当前位置|Breadcrumb/i })).toHaveLength(1);
+    expect(document.querySelectorAll(".collection-workspace-nav")).toHaveLength(1);
     await expectNoAxeViolations();
   });
 });

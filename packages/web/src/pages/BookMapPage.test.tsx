@@ -332,7 +332,10 @@ describe("BookMapPage", () => {
     renderPage(`/collections/${ROUTE_KEY}/books/orphan-book`);
 
     expect(await screen.findByText("找不到这个页面")).toBeTruthy();
-    expect(screen.getByRole("navigation")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /全部 Collections|all Collections/i }))
+      .toHaveAttribute("href", "/collections");
+    expect(screen.queryByRole("navigation")).toBeNull();
   });
 
   it("fails closed when book.nodeIds references a node missing from nodes.json", async () => {
