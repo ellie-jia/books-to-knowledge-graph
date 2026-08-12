@@ -166,9 +166,11 @@ Bounds:
 - submission file max 262,144 UTF-8 bytes before JSON parse;
 - answer max 12,000 graphemes;
 - claims max 64, each text max 800 graphemes and sourceKeys max 16;
-- declaredFilesRead max 64, unique safe paths, all present in the bound Skill manifest;
+- declaredFilesRead max 96, unique safe paths, all present in the bound Skill manifest; the higher bound is required by the formal exhaustive case's 66 chapter catalog leaves plus orientation indexes;
 - bookCoverage exactly covers every Collection book once, in Collection order;
 - sourceActions max 64, unique `(sourceKey, action)`.
+
+The deterministic minimum dependency closure contains the orientation files and the files that resolve the sealed selector: the selected module, selected catalog leaves, exhaustive catalog leaves, or selected book indexes. A source key does not by itself prove that every matching catalog or portable quote leaf was read. Add a portable quote leaf only when the submission records a successful `portable_quote` action; `web_path` and `local_resolver` add no Skill-root file. This keeps declared dependencies faithful to actual evidence use while the separate source/catalog closure checks still validate every cited key and expected selector.
 
 ### Deterministic validation
 

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { assertSkillEvaluationReviewInputByteCap, MAX_SKILL_EVALUATION_REVIEW_INPUT_UTF8_BYTES } from "@bkg/schema";
 import type {
   SkillEvaluationIsolationReceipt,
   SkillEvaluationRequest,
@@ -19,6 +20,7 @@ import {
   computeMaterializedSkillEvaluationSkillManifestHash,
   computeSkillEvaluationSkillManifestHash,
   createProducerExecutionRoot,
+  createProducerExecutionRoots,
   createReviewerExecutionRoot,
   hashSkillEvaluationBytes,
   initializeSkillEvaluationRun,
@@ -50,6 +52,8 @@ const CONTRACT = "# Submission contract\n\nWrite canonical JSON only.\n";
 const REVIEW_CONTRACT = "# Review contract\n\nJudge supplied bytes only.\n";
 const SKILL_FILES = [{ relativePath: "SKILL.md", contents: "# Negotiation strategy\n" }] as const;
 const SKILL_MANIFEST_HASH = computeSkillEvaluationSkillManifestHash(SKILL_FILES);
+const OTHER_SKILL_FILES = [{ relativePath: "SKILL.md", contents: "# Regenerative growing\n" }] as const;
+const OTHER_SKILL_MANIFEST_HASH = computeSkillEvaluationSkillManifestHash(OTHER_SKILL_FILES);
 const hashJson = (value: unknown) => hashSkillEvaluationBytes(canonicalJsonFile(value));
 
 function producerRequest(root: string): SkillEvaluationRequest {
@@ -64,6 +68,19 @@ function producerRequest(root: string): SkillEvaluationRequest {
     submissionContractPath, submissionContractHash: hashSkillEvaluationBytes(CONTRACT), submissionPath,
     requiredIsolation: { readPaths: [requestPath, submissionContractPath, skillRoot], writePaths: [submissionPath] },
     instructions: "Use the Skill at skillRoot to answer prompt for selectedBookKeys.\nRead the submission format and bounds at submissionContractPath.\nDo not read outside executionRoot or inspect another attempt.\nWrite the exact response and structured declaration to submissionPath.",
+  };
+}
+
+function producerRequestFor(root: string, caseId: string, skillManifestHash: string): SkillEvaluationRequest {
+  const executionRoot = join(root, `.work/skill-evaluations/${RUN}/producer/${caseId}/attempt-1`);
+  const requestPath = join(executionRoot, "request.json");
+  const skillRoot = join(executionRoot, "skill");
+  const submissionContractPath = join(executionRoot, "producer-contract.md");
+  const submissionPath = join(executionRoot, "submission.json");
+  return {
+    ...producerRequest(root), caseId, executionRoot, requestPath, skillRoot, skillManifestHash,
+    submissionContractPath, submissionPath,
+    requiredIsolation: { readPaths: [requestPath, submissionContractPath, skillRoot], writePaths: [submissionPath] },
   };
 }
 
@@ -257,6 +274,39 @@ describe("private skill evaluation run store", () => {
     await expect(createReviewerExecutionRoot(root, { request, reviewContract: REVIEW_CONTRACT, reviewInput: { ...input, answerMarkdown: "different" } })).rejects.toThrow(SkillEvaluationRunStoreError);
   });
 
+  it("supports distinct immutable Skill manifests per producer case in a multi-target run", async () => {
+    const root = await freshWorkspace();
+    await initializeSkillEvaluationRun(root, { evaluationRunId: RUN, suiteHash: SHA, skillManifestHash: null });
+    const first = producerRequestFor(root, CASE, SKILL_MANIFEST_HASH);
+    const second = producerRequestFor(root, "growing-case", OTHER_SKILL_MANIFEST_HASH);
+    await createProducerExecutionRoot(root, { request: first, producerContract: CONTRACT, skillFiles: SKILL_FILES });
+    await createProducerExecutionRoot(root, { request: second, producerContract: CONTRACT, skillFiles: OTHER_SKILL_FILES });
+    const hashes = (await readSkillEvaluationRun(root, RUN)).artifactHashes;
+    expect(hashes[`producer:${CASE}:1:skill`]).toBe(SKILL_MANIFEST_HASH);
+    expect(hashes["producer:growing-case:1:skill"]).toBe(OTHER_SKILL_MANIFEST_HASH);
+    await expect(createProducerExecutionRoot(root, {
+      request: { ...second, skillManifestHash: SKILL_MANIFEST_HASH }, producerContract: CONTRACT, skillFiles: SKILL_FILES,
+    })).rejects.toThrow(/immutable|不可变|different/i);
+  });
+
+  it("settles a failed producer batch before releasing the lock, then removes new roots and bindings", async () => {
+    const root = await freshWorkspace();
+    await initializeSkillEvaluationRun(root, { evaluationRunId: RUN, suiteHash: SHA, skillManifestHash: null });
+    const good = producerRequestFor(root, "good-case", SKILL_MANIFEST_HASH);
+    const brokenFiles = [
+      { relativePath: "SKILL.md", contents: "# First\n" },
+      { relativePath: "SKILL.md/nested.md", contents: "# Impossible\n" },
+    ];
+    const broken = producerRequestFor(root, "broken-case", computeSkillEvaluationSkillManifestHash(brokenFiles));
+    await expect(createProducerExecutionRoots(root, [
+      { request: good, producerContract: CONTRACT, skillFiles: SKILL_FILES },
+      { request: broken, producerContract: CONTRACT, skillFiles: brokenFiles },
+    ])).rejects.toThrow();
+    await expect(stat(good.executionRoot)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(stat(broken.executionRoot)).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await readSkillEvaluationRun(root, RUN)).artifactHashes).toEqual({});
+  });
+
   it("cleans a newly created execution root when materialization fails after immutable preflight", async () => {
     const root = await freshWorkspace();
     const brokenSkillFiles = [
@@ -298,6 +348,7 @@ describe("private skill evaluation run store", () => {
     expect(Object.keys((await readSkillEvaluationRun(root, RUN)).artifactHashes).sort()).toEqual([
       `producer:${CASE}:1:contract`,
       `producer:${CASE}:1:request`,
+      `producer:${CASE}:1:skill`,
       `reviewer:${CASE}:1:contract`,
       `reviewer:${CASE}:1:input`,
       `reviewer:${CASE}:1:request`,
@@ -342,6 +393,35 @@ describe("private skill evaluation run store", () => {
     for (const path of [...producer.requiredIsolation.readPaths.filter((path) => path !== producer.skillRoot), ...reviewer.requiredIsolation.readPaths]) {
       expect((await stat(path)).mode & 0o222).toBe(0);
     }
+  });
+
+  it("rejects an oversized reviewer input before creating the reviewer root or binding its hash", async () => {
+    const root = await freshWorkspace();
+    await initialize(root);
+    const input = reviewInput();
+    const oversized = {
+      ...input,
+      catalogEntries: Array.from({ length: 4_000 }, (_, index) => ({
+        entryKey: `advantage/ch01/concept/concept-${index}`,
+        kind: "concept" as const,
+        semanticKey: `concept-${index}`,
+        title: `Concept ${index}`,
+        locatorText: "A bounded catalog entry.",
+        promotedNodeIds: [],
+        sourceKeys: ["advantage/anchor"],
+        documentPath: "books/advantage/chapters/ch01.md",
+        fragment: `concept-${index}`,
+      })),
+    };
+    const request = reviewerRequest(root, oversized);
+    await expect(createReviewerExecutionRoot(root, { request, reviewContract: REVIEW_CONTRACT, reviewInput: oversized })).rejects.toThrow(/262144|UTF-8 bytes/);
+    await expect(stat(request.executionRoot)).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await readSkillEvaluationRun(root, RUN)).artifactHashes).not.toHaveProperty(`reviewer:${CASE}:1:input`);
+  });
+
+  it("enforces the exact reviewer-input byte boundary", () => {
+    expect(() => assertSkillEvaluationReviewInputByteCap(new Uint8Array(MAX_SKILL_EVALUATION_REVIEW_INPUT_UTF8_BYTES).fill(97))).not.toThrow();
+    expect(() => assertSkillEvaluationReviewInputByteCap(new Uint8Array(MAX_SKILL_EVALUATION_REVIEW_INPUT_UTF8_BYTES + 1).fill(97))).toThrow(/262144|UTF-8 bytes/);
   });
 
   it("accepts only host receipts bound to the current request hash and phase allowlist", async () => {

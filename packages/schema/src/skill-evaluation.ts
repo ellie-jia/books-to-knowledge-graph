@@ -12,7 +12,10 @@ export const MAX_SKILL_EVALUATION_ANSWER_GRAPHEMES = 12_000 as const;
 export const MAX_SKILL_EVALUATION_CLAIMS = 64 as const;
 export const MAX_SKILL_EVALUATION_CLAIM_GRAPHEMES = 800 as const;
 export const MAX_SKILL_EVALUATION_CLAIM_SOURCE_KEYS = 16 as const;
-export const MAX_SKILL_EVALUATION_DECLARED_FILES_READ = 64 as const;
+// The formal exhaustive case traverses 66 chapter catalog leaves plus the
+// orientation indexes. Keep the cap bounded, but large enough for that real
+// dependency closure rather than the earlier synthetic 64-file assumption.
+export const MAX_SKILL_EVALUATION_DECLARED_FILES_READ = 96 as const;
 export const MAX_SKILL_EVALUATION_SOURCE_ACTIONS = 64 as const;
 export const MAX_SKILL_EVALUATION_REVIEW_INPUT_UTF8_BYTES = 262_144 as const;
 export const MAX_SKILL_EVALUATION_REVIEW_UTF8_BYTES = 32_768 as const;

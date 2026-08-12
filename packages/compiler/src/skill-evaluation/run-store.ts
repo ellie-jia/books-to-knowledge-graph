@@ -51,7 +51,8 @@ type StoredRun = {
   readonly schemaVersion: 1;
   readonly evaluationRunId: string;
   readonly suiteHash: string;
-  readonly skillManifestHash: string;
+  /** Legacy single-artifact binding. New multi-target runs use per-attempt skill bindings. */
+  readonly skillManifestHash: string | null;
   readonly artifactHashes: Readonly<Record<string, string>>;
 };
 
@@ -114,7 +115,7 @@ function receiptPath(workspaceRoot: string, runId: string, caseId: string, attem
   return workspacePath(workspaceRoot, skillEvaluationRunDirectory(runId), "receipts", phase, caseId, `attempt-${attempt}.json`);
 }
 
-function artifactKey(phase: Phase, kind: "request" | "contract" | "input", caseId: string, attempt: number): string {
+function artifactKey(phase: Phase, kind: "request" | "contract" | "input" | "skill", caseId: string, attempt: number): string {
   ensureCaseAttempt(caseId, attempt);
   return `${phase}:${caseId}:${attempt}:${kind}`;
 }
@@ -361,14 +362,14 @@ function parseStoredRun(bytes: string): StoredRun {
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record).sort();
   if (keys.join(",") !== "artifactHashes,evaluationRunId,schemaVersion,skillManifestHash,suiteHash") fail("evaluation run metadata 含未知字段");
-  if (record.schemaVersion !== 1 || typeof record.evaluationRunId !== "string" || typeof record.suiteHash !== "string" || typeof record.skillManifestHash !== "string" || typeof record.artifactHashes !== "object" || record.artifactHashes === null || Array.isArray(record.artifactHashes)) {
+  if (record.schemaVersion !== 1 || typeof record.evaluationRunId !== "string" || typeof record.suiteHash !== "string" || (record.skillManifestHash !== null && typeof record.skillManifestHash !== "string") || typeof record.artifactHashes !== "object" || record.artifactHashes === null || Array.isArray(record.artifactHashes)) {
     fail("evaluation run metadata 格式无效");
   }
   ensureRunId(record.evaluationRunId);
   ensureHash(record.suiteHash, "suiteHash");
-  ensureHash(record.skillManifestHash, "skillManifestHash");
+  if (record.skillManifestHash !== null) ensureHash(record.skillManifestHash, "skillManifestHash");
   for (const [key, hash] of Object.entries(record.artifactHashes as Record<string, unknown>)) {
-    if (!/^(producer|reviewer):[a-z][a-z0-9-]*:[12]:(request|contract|input)$/.test(key) || typeof hash !== "string") {
+    if (!/^(producer|reviewer):[a-z][a-z0-9-]*:[12]:(request|contract|input|skill)$/.test(key) || typeof hash !== "string") {
       fail("evaluation run metadata artifactHashes 无效");
     }
     ensureHash(hash, `artifact hash ${key}`);
@@ -392,12 +393,12 @@ export async function readSkillEvaluationRun(workspaceRoot: string, evaluationRu
 
 export async function initializeSkillEvaluationRun(
   workspaceRoot: string,
-  input: { readonly evaluationRunId: string; readonly suiteHash: string; readonly skillManifestHash: string },
+  input: { readonly evaluationRunId: string; readonly suiteHash: string; readonly skillManifestHash?: string | null },
 ): Promise<SkillEvaluationRunMetadata> {
   ensureRunId(input.evaluationRunId);
   ensureHash(input.suiteHash, "suiteHash");
-  ensureHash(input.skillManifestHash, "skillManifestHash");
-  const metadata: StoredRun = { schemaVersion: 1, evaluationRunId: input.evaluationRunId, suiteHash: input.suiteHash, skillManifestHash: input.skillManifestHash, artifactHashes: {} };
+  if (input.skillManifestHash !== undefined && input.skillManifestHash !== null) ensureHash(input.skillManifestHash, "skillManifestHash");
+  const metadata: StoredRun = { schemaVersion: 1, evaluationRunId: input.evaluationRunId, suiteHash: input.suiteHash, skillManifestHash: input.skillManifestHash ?? null, artifactHashes: {} };
   const path = workspacePath(workspaceRoot, skillEvaluationRunDirectory(input.evaluationRunId), METADATA_FILE);
   await atomicWriteNew(workspaceRoot, path, canonicalJsonFile(metadata), 0o600, "evaluation run metadata");
   return metadata;
@@ -422,6 +423,18 @@ async function bindImmutableHashesLocked(
     changed = true;
   }
   if (!changed) return;
+  const next: StoredRun = { ...current, artifactHashes };
+  const path = workspacePath(workspaceRoot, skillEvaluationRunDirectory(runId), METADATA_FILE);
+  await atomicWriteReplace(workspaceRoot, path, canonicalJsonFile(next), 0o600, "evaluation run metadata");
+}
+
+/** The caller holds the run lock; restore a failed batch to its exact pre-binding metadata. */
+async function restoreArtifactHashesLocked(
+  workspaceRoot: string,
+  runId: string,
+  artifactHashes: Readonly<Record<string, string>>,
+): Promise<void> {
+  const current = await readSkillEvaluationRun(workspaceRoot, runId);
   const next: StoredRun = { ...current, artifactHashes };
   const path = workspacePath(workspaceRoot, skillEvaluationRunDirectory(runId), METADATA_FILE);
   await atomicWriteReplace(workspaceRoot, path, canonicalJsonFile(next), 0o600, "evaluation run metadata");
@@ -535,7 +548,10 @@ async function assertProducerIntegrity(workspaceRoot: string, runId: string, cas
   const request = schemaParse("producer request", () => skillEvaluationRequestSchema.parse(JSON.parse(requestBytes)));
   assertProducerLayout(workspaceRoot, request);
   const metadata = await readSkillEvaluationRun(workspaceRoot, runId);
-  if (request.skillManifestHash !== metadata.skillManifestHash) fail("producer request Skill hash 与 run binding 不一致");
+  if (metadata.skillManifestHash !== null && request.skillManifestHash !== metadata.skillManifestHash) fail("producer request Skill hash 与 legacy run binding 不一致");
+  const caseSkillHash = metadata.artifactHashes[artifactKey("producer", "skill", caseId, attempt)];
+  if (caseSkillHash !== undefined && caseSkillHash !== request.skillManifestHash) fail("producer request Skill hash 与 case binding 不一致");
+  if (caseSkillHash === undefined && metadata.skillManifestHash === null) fail("producer request 缺少 case Skill binding");
   if (metadata.artifactHashes[artifactKey("producer", "request", caseId, attempt)] !== hashSkillEvaluationBytes(requestBytes)) fail("producer request hash binding 不一致");
   const contractBytes = await assertReadOnlyFile(workspaceRoot, request.submissionContractPath, "producer contract");
   if (hashSkillEvaluationBytes(contractBytes) !== request.submissionContractHash || metadata.artifactHashes[artifactKey("producer", "contract", caseId, attempt)] !== request.submissionContractHash) fail("producer contract hash binding 不一致");
@@ -590,10 +606,16 @@ async function cleanupNewExecutionRoot(workspaceRoot: string, root: string): Pro
   await fsyncDirectory(dirname(root));
 }
 
-export async function createProducerExecutionRoot(
+export type CreateProducerExecutionRootInput = {
+  readonly request: SkillEvaluationRequest;
+  readonly producerContract: string;
+  readonly skillFiles: readonly ProducerSkillFile[];
+};
+
+async function prepareProducerExecutionRootInput(
   workspaceRoot: string,
-  input: { readonly request: SkillEvaluationRequest; readonly producerContract: string; readonly skillFiles: readonly ProducerSkillFile[] },
-): Promise<SkillEvaluationRequest> {
+  input: CreateProducerExecutionRootInput,
+): Promise<{ readonly request: SkillEvaluationRequest; readonly producerContract: string; readonly skillFiles: readonly ProducerSkillFile[] }> {
   const request = schemaParse("producer request", () => skillEvaluationRequestSchema.parse(input.request));
   assertProducerLayout(workspaceRoot, request);
   assertPublicBoundaryValue(request, "producer request");
@@ -602,7 +624,7 @@ export async function createProducerExecutionRoot(
     fail("producer Skill manifest hash 与 materialized Skill files 不一致");
   }
   const metadata = await readSkillEvaluationRun(workspaceRoot, request.evaluationRunId);
-  if (request.skillManifestHash !== metadata.skillManifestHash) fail("producer request Skill hash 与 run binding 不一致");
+  if (metadata.skillManifestHash !== null && request.skillManifestHash !== metadata.skillManifestHash) fail("producer request Skill hash 与 legacy run binding 不一致");
   if (hashSkillEvaluationBytes(input.producerContract) !== request.submissionContractHash) fail("producer contract hash 与 request 不一致");
   const seen = new Set<string>();
   for (const file of input.skillFiles) {
@@ -610,45 +632,149 @@ export async function createProducerExecutionRoot(
     if (seen.has(file.relativePath)) fail(`Skill 文件重复：${file.relativePath}`);
     seen.add(file.relativePath);
   }
-  return withEvaluationRunLock(workspaceRoot, request.evaluationRunId, async () => {
-    const metadata = await readSkillEvaluationRun(workspaceRoot, request.evaluationRunId);
-    if (request.skillManifestHash !== metadata.skillManifestHash) fail("producer request Skill hash 与 run binding 不一致");
-    const root = request.executionRoot;
-    if (await executionRootExists(root)) {
-      await assertProducerIntegrity(workspaceRoot, request.evaluationRunId, request.caseId, request.attempt);
-      const persistedRequest = await readPrivateFile(request.requestPath, "producer request");
-      const persistedContract = await readPrivateFile(request.submissionContractPath, "producer contract");
-      if (persistedRequest !== canonicalJsonFile(request) || persistedContract !== input.producerContract) {
-        fail("producer execution root 已存在且 immutable 输入不同");
-      }
-      return request;
-    }
-    await bindImmutableHashesLocked(workspaceRoot, request.evaluationRunId, [
+  return { request, producerContract: input.producerContract, skillFiles: input.skillFiles };
+}
+
+async function createProducerExecutionRootLocked(
+  workspaceRoot: string,
+  input: Awaited<ReturnType<typeof prepareProducerExecutionRootInput>>,
+): Promise<SkillEvaluationRequest> {
+  const { request } = input;
+  const metadata = await readSkillEvaluationRun(workspaceRoot, request.evaluationRunId);
+  if (metadata.skillManifestHash !== null && request.skillManifestHash !== metadata.skillManifestHash) fail("producer request Skill hash 与 legacy run binding 不一致");
+  const root = request.executionRoot;
+  if (await executionRootExists(root)) {
+    await assertExistingProducerExecutionRoot(workspaceRoot, input);
+    return request;
+  }
+  await bindImmutableHashesLocked(workspaceRoot, request.evaluationRunId, [
       { key: artifactKey("producer", "request", request.caseId, request.attempt), hash: hashSkillEvaluationBytes(canonicalJsonFile(request)) },
       { key: artifactKey("producer", "contract", request.caseId, request.attempt), hash: request.submissionContractHash },
-    ]);
-    let created = false;
-    try {
-      // From this point this call owns the root even if mkdir/chmod/assertion itself throws.
-      created = true;
-      await ensureDirectory(workspaceRoot, root, "producer execution root");
-      await atomicWriteNew(workspaceRoot, request.requestPath, canonicalJsonFile(request), 0o400, "producer request");
-      await atomicWriteNew(workspaceRoot, request.submissionContractPath, input.producerContract, 0o400, "producer contract");
-      await ensureDirectory(workspaceRoot, request.skillRoot, "Skill root");
-      for (const file of input.skillFiles) {
-        const target = workspacePath(workspaceRoot, relative(resolve(workspaceRoot), request.skillRoot), file.relativePath);
-        if (!target.startsWith(`${request.skillRoot}${sep}`)) fail(`Skill 文件逃出 root：${file.relativePath}`);
-        await atomicWriteNew(workspaceRoot, target, file.contents, 0o400, "Skill file");
-      }
-      await assertOnlyExecutionEntries(root, ["request.json", "producer-contract.md", "skill"]);
-      if (await computeMaterializedSkillEvaluationSkillManifestHash(workspaceRoot, request.skillRoot) !== request.skillManifestHash) {
-        fail("materialized Skill manifest hash 与 request 不一致");
-      }
-      return request;
-    } catch (error) {
-      if (created) await cleanupNewExecutionRoot(workspaceRoot, root);
-      throw error;
+      { key: artifactKey("producer", "skill", request.caseId, request.attempt), hash: request.skillManifestHash },
+  ]);
+  return materializeProducerExecutionRoot(workspaceRoot, input);
+}
+
+async function assertExistingProducerExecutionRoot(
+  workspaceRoot: string,
+  input: Awaited<ReturnType<typeof prepareProducerExecutionRootInput>>,
+): Promise<void> {
+  const { request, producerContract } = input;
+  await assertProducerIntegrity(workspaceRoot, request.evaluationRunId, request.caseId, request.attempt);
+  const persistedRequest = await readPrivateFile(request.requestPath, "producer request");
+  const persistedContract = await readPrivateFile(request.submissionContractPath, "producer contract");
+  if (persistedRequest !== canonicalJsonFile(request) || persistedContract !== producerContract) {
+    fail("producer execution root 已存在且 immutable 输入不同");
+  }
+}
+
+async function materializeProducerExecutionRoot(
+  workspaceRoot: string,
+  input: Awaited<ReturnType<typeof prepareProducerExecutionRootInput>>,
+): Promise<SkillEvaluationRequest> {
+  const { request, producerContract, skillFiles } = input;
+  const root = request.executionRoot;
+  let created = false;
+  try {
+    // From this point this call owns the root even if mkdir/chmod/assertion itself throws.
+    created = true;
+    await ensureDirectory(workspaceRoot, root, "producer execution root");
+    await atomicWriteNew(workspaceRoot, request.requestPath, canonicalJsonFile(request), 0o400, "producer request");
+    await atomicWriteNew(workspaceRoot, request.submissionContractPath, producerContract, 0o400, "producer contract");
+    await ensureDirectory(workspaceRoot, request.skillRoot, "Skill root");
+    for (const file of skillFiles) {
+      const target = workspacePath(workspaceRoot, relative(resolve(workspaceRoot), request.skillRoot), file.relativePath);
+      if (!target.startsWith(`${request.skillRoot}${sep}`)) fail(`Skill 文件逃出 root：${file.relativePath}`);
+      await atomicWriteNew(workspaceRoot, target, file.contents, 0o400, "Skill file");
     }
+    await assertOnlyExecutionEntries(root, ["request.json", "producer-contract.md", "skill"]);
+    if (await computeMaterializedSkillEvaluationSkillManifestHash(workspaceRoot, request.skillRoot) !== request.skillManifestHash) {
+      fail("materialized Skill manifest hash 与 request 不一致");
+    }
+    return request;
+  } catch (error) {
+    if (created) await cleanupNewExecutionRoot(workspaceRoot, root);
+    throw error;
+  }
+}
+
+async function mapWithConcurrencySettled<T, R>(
+  values: readonly T[],
+  limit: number,
+  mapper: (value: T) => Promise<R>,
+): Promise<{ readonly results: readonly (R | undefined)[]; readonly errors: readonly unknown[] }> {
+  const results = new Array<R>(values.length);
+  const errors: unknown[] = [];
+  let next = 0;
+  let aborted = false;
+  async function worker(): Promise<void> {
+    while (true) {
+      if (aborted) return;
+      const index = next;
+      next += 1;
+      if (index >= values.length) return;
+      try {
+        results[index] = await mapper(values[index]!);
+      } catch (error) {
+        errors.push(error);
+        aborted = true;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, values.length) }, () => worker()));
+  return { results, errors };
+}
+
+export async function createProducerExecutionRoot(
+  workspaceRoot: string,
+  input: CreateProducerExecutionRootInput,
+): Promise<SkillEvaluationRequest> {
+  const prepared = prepareProducerExecutionRootInput(workspaceRoot, input);
+  const parsed = await prepared;
+  return withEvaluationRunLock(workspaceRoot, parsed.request.evaluationRunId, () => createProducerExecutionRootLocked(workspaceRoot, parsed));
+}
+
+/** Materialize one run's isolated producer roots while paying the cross-process lock setup once. */
+export async function createProducerExecutionRoots(
+  workspaceRoot: string,
+  inputs: readonly CreateProducerExecutionRootInput[],
+): Promise<readonly SkillEvaluationRequest[]> {
+  if (inputs.length === 0) return [];
+  const prepared = await Promise.all(inputs.map((input) => prepareProducerExecutionRootInput(workspaceRoot, input)));
+  const runId = prepared[0]!.request.evaluationRunId;
+  if (prepared.some((input) => input.request.evaluationRunId !== runId)) fail("batch producer roots must belong to one evaluation run");
+  return withEvaluationRunLock(workspaceRoot, runId, async () => {
+    const executionRoots = new Set<string>();
+    for (const input of prepared) {
+      if (executionRoots.has(input.request.executionRoot)) fail(`batch producer roots contain a duplicate execution root: ${input.request.executionRoot}`);
+      executionRoots.add(input.request.executionRoot);
+    }
+    const metadata = await readSkillEvaluationRun(workspaceRoot, runId);
+    for (const input of prepared) {
+      if (metadata.skillManifestHash !== null && input.request.skillManifestHash !== metadata.skillManifestHash) fail("producer request Skill hash 与 legacy run binding 不一致");
+    }
+    const existing = await Promise.all(prepared.map(async (input) => {
+      if (!await executionRootExists(input.request.executionRoot)) return false;
+      await assertExistingProducerExecutionRoot(workspaceRoot, input);
+      return true;
+    }));
+    const originalArtifactHashes = metadata.artifactHashes;
+    const newBindings = prepared.flatMap((input, index) => existing[index] ? [] : [
+      { key: artifactKey("producer", "request", input.request.caseId, input.request.attempt), hash: hashSkillEvaluationBytes(canonicalJsonFile(input.request)) },
+      { key: artifactKey("producer", "contract", input.request.caseId, input.request.attempt), hash: input.request.submissionContractHash },
+      { key: artifactKey("producer", "skill", input.request.caseId, input.request.attempt), hash: input.request.skillManifestHash },
+    ]);
+    await bindImmutableHashesLocked(workspaceRoot, runId, newBindings);
+    const newInputs = prepared.filter((_, index) => !existing[index]);
+    const materialized = await mapWithConcurrencySettled(newInputs, 4, (input) => materializeProducerExecutionRoot(workspaceRoot, input));
+    if (materialized.errors.length > 0) {
+      const cleanup = await Promise.allSettled(newInputs.map((input) => cleanupNewExecutionRoot(workspaceRoot, input.request.executionRoot)));
+      await restoreArtifactHashesLocked(workspaceRoot, runId, originalArtifactHashes);
+      const cleanupFailure = cleanup.find((result) => result.status === "rejected");
+      if (cleanupFailure?.status === "rejected") throw new AggregateError([materialized.errors[0], cleanupFailure.reason], "producer batch materialization and cleanup failed");
+      throw materialized.errors[0];
+    }
+    return prepared.map((input) => input.request);
   });
 }
 
@@ -658,11 +784,13 @@ export async function createReviewerExecutionRoot(
 ): Promise<SkillEvaluationReviewRequest> {
   const request = schemaParse("reviewer request", () => skillEvaluationReviewRequestSchema.parse(input.request));
   const reviewInput = schemaParse("review input", () => skillEvaluationReviewInputSchema.parse(input.reviewInput));
+  const reviewInputBytes = canonicalJsonFile(reviewInput);
+  assertSkillEvaluationReviewInputByteCap(reviewInputBytes);
   assertReviewerLayout(workspaceRoot, request);
   assertPublicBoundaryValue(request, "reviewer request");
   assertPublicBoundaryValue(reviewInput, "review input");
   assertPublicBoundaryBytes(input.reviewContract, "review contract");
-  if (hashSkillEvaluationBytes(input.reviewContract) !== request.reviewContractHash || hashSkillEvaluationBytes(canonicalJsonFile(reviewInput)) !== request.reviewInputHash) fail("reviewer immutable input hash 与 request 不一致");
+  if (hashSkillEvaluationBytes(input.reviewContract) !== request.reviewContractHash || hashSkillEvaluationBytes(reviewInputBytes) !== request.reviewInputHash) fail("reviewer immutable input hash 与 request 不一致");
   return withEvaluationRunLock(workspaceRoot, request.evaluationRunId, async () => {
     await readSkillEvaluationRun(workspaceRoot, request.evaluationRunId);
     if (await executionRootExists(request.executionRoot)) {
@@ -670,7 +798,7 @@ export async function createReviewerExecutionRoot(
       const persistedRequest = await readPrivateFile(request.requestPath, "reviewer request");
       const persistedContract = await readPrivateFile(request.reviewContractPath, "review contract");
       const persistedInput = await readPrivateFile(request.reviewInputPath, "review input");
-      if (persistedRequest !== canonicalJsonFile(request) || persistedContract !== input.reviewContract || persistedInput !== canonicalJsonFile(reviewInput)) {
+      if (persistedRequest !== canonicalJsonFile(request) || persistedContract !== input.reviewContract || persistedInput !== reviewInputBytes) {
         fail("reviewer execution root 已存在且 immutable 输入不同");
       }
       return request;
@@ -687,7 +815,7 @@ export async function createReviewerExecutionRoot(
       await ensureDirectory(workspaceRoot, request.executionRoot, "reviewer execution root");
       await atomicWriteNew(workspaceRoot, request.requestPath, canonicalJsonFile(request), 0o400, "reviewer request");
       await atomicWriteNew(workspaceRoot, request.reviewContractPath, input.reviewContract, 0o400, "review contract");
-      await atomicWriteNew(workspaceRoot, request.reviewInputPath, canonicalJsonFile(reviewInput), 0o400, "review input");
+      await atomicWriteNew(workspaceRoot, request.reviewInputPath, reviewInputBytes, 0o400, "review input");
       await assertOnlyExecutionEntries(request.executionRoot, ["request.json", "review-contract.md", "review-input.json"]);
       return request;
     } catch (error) {
