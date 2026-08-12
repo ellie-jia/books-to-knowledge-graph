@@ -1,5 +1,8 @@
 # Explore Index and Guided View Implementation Plan (Phase 3+4) — SUPERSEDED
 
+> **SUPERSEDED:** Do not execute this file. Its remaining ViewIndex and Explore-index work is
+> replaced by `2026-08-12-explore-index-and-knowledge-panorama.md`; guided reading is Plan 3.
+
 > **This plan is superseded and must not be executed.** A review found eight defects; one
 > makes stage B unexecutable — re-ordering the guide contradicts `product-spec.md:1564-1565`
 > and breaks `gate-5-published-reasoning.spec.ts:16`, which clicks the very disclosure the

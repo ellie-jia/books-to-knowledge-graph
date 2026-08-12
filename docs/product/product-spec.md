@@ -413,14 +413,21 @@ routeKey: negotiation-playbook--a13f2c
 | `/collections` | Collection 列表 |
 | `/collections/:collectionSlug--:shortId` | Collection 概览；单书 Collection 重定向到单书知识地图 |
 | `/collections/:collectionSlug--:shortId/books/:bookKey` | 单书知识地图 |
-| `/collections/:collectionSlug--:shortId/graph` | KnowledgeCanvas `full-graph`（UI“知识全景”）预设的便捷别名 |
+| `/collections/:collectionSlug--:shortId/explore` | 专题视图索引 |
+| `/collections/:collectionSlug--:shortId/graph` | `full-graph` 知识全景的便捷别名 |
 | `/collections/:collectionSlug--:shortId/connections` | 连接目录 |
 | `/collections/:collectionSlug--:shortId/explore/:viewKey` | 统一探索页 |
 | `/collections/:collectionSlug--:shortId/skill` | Collection Skill 内容浏览 |
 | `/collections/:collectionSlug--:shortId/sources` | 来源浏览 |
 
-Canvas 统一使用 `/explore/knowledge-canvas?preset=<presetKey>`。`viewKey` 只决定使用
-`canvas` 或 `method-chain` 渲染模式。
+`/explore` 是可搜索的专题视图索引；`/graph` 仍是 canonical `full-graph` 的 alias。
+full-graph 使用书籍—主题矩阵和关系矩阵呈现知识全景；authored Canvas 预设继续使用节点
+图，MethodChain 继续使用独立阅读器。Canvas 统一使用
+`/explore/knowledge-canvas?preset=<presetKey>`，`viewKey` 只决定使用 `canvas` 或
+`method-chain` 渲染模式。
+
+专题索引的筛选在同一筛选维度内取并集，不同筛选维度之间取交集；搜索、书籍和类型筛选使用重复
+query key 保留在 URL 中。知识全景支持 1–N 本书的选择，但最多同时选择两本书进行比较。
 
 单书 Collection 不建立第二套 Collection 探索入口：工作区隐藏“连接”和“探索”；直接访问其
 `/graph` 或 `/explore/*` 深链时使用 history replace 规范化到
@@ -1178,13 +1185,14 @@ E1 没有独立的“本章摘要”运行时数据来源，前端不得拼接�
 第一版不要求为每个节点额外生成独立长文。方法、条件或案例需要补充说明时，可以在
 `book-map.yaml` 中增加可选的 `details`、`steps`、`when_to_use` 或 `limitations`。
 
-## 6.4 统一知识画布
+## 6.4 统一知识画布与知识全景
 
 ### 目的
 
-Knowledge Canvas 是第一版唯一的通用图渲染器。知识全景、共答聚焦、分层、多视角和局部桥梁
-使用同一批 KnowledgeNode 与 KnowledgeEdge，只切换编译好的画布预设。方法链路因包含有序
-transition、条件分支和适用边界，继续使用专用渲染器。
+Knowledge Canvas 负责 authored Canvas 预设的节点图渲染。知识全景 `full-graph` 改由书籍—主题
+矩阵和 KnowledgeEdge 关系矩阵呈现；共答聚焦、分层、多视角和局部桥梁仍使用 KnowledgeCanvas，
+方法链路因包含有序 transition、条件分支和适用边界，继续使用专用渲染器。所有 renderer 仍
+消费同一套 KnowledgeNode、KnowledgeEdge 和 ViewIndex 数据，不创建第二套图谱真源。
 
 底层完整图始终是：
 
@@ -5497,8 +5505,8 @@ Licensed under the MIT License
 29. 每个 KnowledgeNode 必须包含短标题和 1–2 句概要，点击后从节点、关系和来源数据组合详情；
 30. 所有 Canvas 预设共享稳定的书籍颜色和编号映射，画布节点只显示颜色，不重复书名或编号；
     图例、聚焦对话框和详情统一使用策展短名称与编号；
-31. 多书 Collection 的知识全景、共答聚焦、分层、多视角和局部桥梁均为同一 KnowledgeCanvas
-    底图的预设，不复制底层 KnowledgeNode；
+31. 多书 Collection 的 `full-graph` 知识全景使用书籍—主题矩阵与 KnowledgeEdge 关系矩阵；共答
+    聚焦、分层、多视角和局部桥梁仍为 KnowledgeCanvas 预设，不复制底层 KnowledgeNode；
 32. 主题覆盖位于 Collection 概览；方法链保留独立 MethodChainView；
 33. Compiler 在 Node.js 中使用固定 ELK 版本为每个 Canvas 预设生成全量确定性坐标，客户端
     只执行位置过渡和 `fitView`；
