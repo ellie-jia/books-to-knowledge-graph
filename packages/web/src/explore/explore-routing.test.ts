@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Collection } from "@bkg/schema/src/runtime.js";
-import { exploreHref, graphAliasTarget, singleBookRedirectTarget } from "./explore-routing.js";
+import {
+  exploreHref,
+  graphAliasTarget,
+  isKnowledgePanoramaPreset,
+  singleBookRedirectTarget,
+} from "./explore-routing.js";
 
 function collection(overrides: Partial<Collection> = {}): Collection {
   return {
@@ -13,7 +18,7 @@ function collection(overrides: Partial<Collection> = {}): Collection {
     skillName: "negotiation-strategy",
     skillBrowsePath: "dist/skills/negotiation-strategy--a13f2c",
     bookKeys: ["advantage", "harvard"],
-    defaultCanvasPresetKey: "full-graph",
+    defaultCanvasPresetKey: "decision-authority",
     sourceMaintenanceStatus: null,
     schemaVersion: 1,
     ...overrides,
@@ -52,6 +57,19 @@ describe("graphAliasTarget", () => {
       "/collections/a%20b--a13f2c/explore/knowledge-canvas?preset=full-graph",
     );
   });
+});
+
+describe("isKnowledgePanoramaPreset", () => {
+  it("recognizes the canonical full-graph preset", () => {
+    expect(isKnowledgePanoramaPreset("full-graph")).toBe(true);
+  });
+
+  it.each([null, "decision-authority", "full-graph-copy"]) (
+    "rejects %s as a non-canonical panorama preset",
+    (presetKey) => {
+      expect(isKnowledgePanoramaPreset(presetKey)).toBe(false);
+    },
+  );
 });
 
 describe("exploreHref", () => {

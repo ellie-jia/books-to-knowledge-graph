@@ -13,12 +13,18 @@ export function singleBookRedirectTarget(collection: Collection): string | null 
   return `${base}/books/${encodeURIComponent(collection.bookKeys[0]!)}?view=graph`;
 }
 
+export const KNOWLEDGE_PANORAMA_PRESET_KEY = "full-graph";
+
+export function isKnowledgePanoramaPreset(presetKey: string | null): boolean {
+  return presetKey === KNOWLEDGE_PANORAMA_PRESET_KEY;
+}
+
 /**
  * `/graph` 与任意无效 `/explore/:viewKey` 深链的共同规范化目标（规格 §6.4）：固定指向
  * full-graph 预设，即使 `collection.defaultCanvasPresetKey` 指向其他合法预设也不借用它。
  */
 export function graphAliasTarget(routeKey: string): string {
-  return `/collections/${encodeURIComponent(routeKey)}/explore/knowledge-canvas?preset=full-graph`;
+  return `/collections/${encodeURIComponent(routeKey)}/explore/knowledge-canvas?preset=${KNOWLEDGE_PANORAMA_PRESET_KEY}`;
 }
 
 /**
