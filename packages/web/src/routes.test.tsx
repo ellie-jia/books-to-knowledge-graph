@@ -233,15 +233,24 @@ describe("routes", () => {
       vi.fn(async () => notFoundResponse()),
     );
     renderAt("/collections/does-not-exist--000000");
-    expect(await screen.findByRole("link", { name: "返回 Collections" })).toBeTruthy();
-    // AppShell chrome (its own nav landmark) must still be present — the error only replaced Outlet content.
-    expect(screen.getByRole("navigation")).toBeTruthy();
+    expect(await screen.findByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /全部 Collections|all Collections/i })).toHaveAttribute(
+      "href",
+      "/collections",
+    );
+    expect(screen.queryByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
   });
 
   it("renders RouteErrorPage for a completely unmatched path, still inside AppShell", () => {
     renderAt("/this-path-does-not-exist");
-    expect(screen.getByRole("link", { name: "返回 Collections" })).toBeTruthy();
-    expect(screen.getByRole("navigation")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /全部 Collections|all Collections/i })).toHaveAttribute(
+      "href",
+      "/collections",
+    );
+    expect(screen.queryByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
   });
 
   it("exposes every spec route", () => {
@@ -273,6 +282,13 @@ describe("routes", () => {
     const topLevel = routes[0]!.children ?? [];
     const workspace = topLevel.find((route) => route.path === "collections/:routeKey");
     expect(workspace?.children?.some((route) => route.index === true)).toBe(true);
+  });
+
+  it("gives the lazy Explore route a stable shell match id", () => {
+    const root = routes[0]!;
+    const workspace = root.children!.find((route) => route.id === "collection-workspace")!;
+    const explore = workspace.children!.find((route) => route.path === "explore/:viewKey");
+    expect(explore?.id).toBe("explore");
   });
 });
 

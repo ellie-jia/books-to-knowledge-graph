@@ -58,7 +58,7 @@ export const routes: RouteObject[] = [
             },
           },
           {
-            // AppShell reads this match by id to pull `book.title` into CollectionBreadcrumb's
+            // AppShell reads this match by id to pull `book.title` into the nested breadcrumb's
             // second segment — it stays a plain id lookup (not a prop drilled down from here)
             // because AppShell sits above the Outlet and has no other route to this data.
             id: "book-map",
@@ -89,6 +89,7 @@ export const routes: RouteObject[] = [
             },
           },
           {
+            id: "explore",
             path: "explore/:viewKey",
             errorElement: <RouteErrorPage />,
             HydrateFallback: RouteHydrateFallback,
