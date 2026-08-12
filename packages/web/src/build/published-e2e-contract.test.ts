@@ -6,6 +6,7 @@ describe("published Gate 5 contract", () => {
     const config = await readFile("packages/web/playwright.published.config.ts", "utf8");
     const developmentConfig = await readFile("packages/web/playwright.config.ts", "utf8");
     expect(config).toContain('"published-shell.spec.ts"');
+    expect(config).toContain('"explore-surfaces-published.spec.ts"');
     expect(config).toContain('"gate-5-published-reasoning.spec.ts"');
     expect(config).toContain('"chapter-digests-published.spec.ts"');
     expect(config).toContain('"gate-7-generic-curation.spec.ts"');
@@ -15,8 +16,10 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
+    expect(developmentConfig).toContain('"explore-surfaces-published.spec.ts"');
     for (const publishedSpec of [
       "published-shell.spec.ts",
+      "explore-surfaces-published.spec.ts",
       "gate-5-published-reasoning.spec.ts",
       "chapter-digests-published.spec.ts",
       "gate-7-generic-curation.spec.ts",
