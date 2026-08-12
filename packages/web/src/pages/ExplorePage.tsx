@@ -5,8 +5,7 @@ import type { Collection } from "@bkg/schema/src/runtime.js";
 import type { ViewIndex } from "@bkg/schema/src/view-index.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, type LoaderFunctionArgs, useLoaderData, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ViewPicker } from "../components/ViewPicker.js";
+import { Navigate, type LoaderFunctionArgs, useLoaderData, useParams, useSearchParams } from "react-router-dom";
 import { NodeDetails } from "../components/NodeDetails.js";
 import { buildRelations } from "../components/node-details-model.js";
 import { validateExplorationDataset, validateMethodChainContract } from "../data/exploration-contracts.js";
@@ -22,6 +21,7 @@ import {
 } from "../data/runtime-data.js";
 import { graphAliasTarget, singleBookRedirectTarget } from "../explore/explore-routing.js";
 import { KnowledgeCanvas } from "../explore/KnowledgeCanvas.js";
+import { KnowledgePanorama } from "../explore/KnowledgePanorama.js";
 import { buildMethodChainModel } from "../explore/method-chain-model.js";
 import { MethodChainView } from "../explore/MethodChainView.js";
 import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
@@ -97,7 +97,6 @@ export function ExplorePage() {
   const { t } = useTranslation();
   const data = useLoaderData() as ExplorePageLoaderData;
   const { routeKey, viewKey } = useParams<{ routeKey: string; viewKey: string }>();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);
@@ -156,13 +155,6 @@ export function ExplorePage() {
   const methodChainModel = useMemo(
     () => (data.kind === "dataset" && data.chain ? buildMethodChainModel(data.chain, nodeById, edgeById) : null),
     [data, nodeById, edgeById],
-  );
-  const previewByPresetKey = useMemo(
-    () =>
-      data.kind === "dataset"
-        ? new Map(data.knowledgePresentation.presets.map((preset) => [preset.key, preset.reason]))
-        : new Map<string, string>(),
-    [data],
   );
   const effectivePresetKey = isInvalidPreset ? data.collection.defaultCanvasPresetKey : requestedPresetKey;
   const activePreset = isCanvasView
@@ -227,24 +219,6 @@ export function ExplorePage() {
     );
   }
 
-  function handleSelectCanvasPreset(presetKey: string): void {
-    setActiveGuideStepKey(null);
-    const next = new URLSearchParams(searchParams);
-    next.set("preset", presetKey);
-    navigate({ pathname: `/collections/${encodeURIComponent(routeKey!)}/explore/knowledge-canvas`, search: `?${next.toString()}` });
-  }
-
-  function handleSelectMethodChain(nextViewKey: string): void {
-    setActiveGuideStepKey(null);
-    const next = new URLSearchParams(searchParams);
-    next.delete("preset");
-    const search = next.toString();
-    navigate({
-      pathname: `/collections/${encodeURIComponent(routeKey!)}/explore/${encodeURIComponent(nextViewKey)}`,
-      search: search ? `?${search}` : "",
-    });
-  }
-
   if (data.kind === "redirect") return <Navigate to={data.targetPath} replace />;
 
   const guideElement = guideModel ? (
@@ -256,7 +230,17 @@ export function ExplorePage() {
     />
   ) : null;
 
-  const mainContent = isCanvasView && activePreset ? (
+  const isPanorama = isCanvasView && activePreset?.kind === "full-graph";
+  const mainContent = isPanorama && activePreset ? (
+    <KnowledgePanorama
+      routeKey={routeKey!}
+      books={data.books}
+      nodes={data.nodes}
+      edges={data.edges}
+      preset={activePreset}
+      onOpenNode={handleOpenNode}
+    />
+  ) : isCanvasView && activePreset ? (
     isDesktop ? (
       <KnowledgeCanvas
         preset={activePreset}
@@ -287,15 +271,6 @@ export function ExplorePage() {
   return (
     <div data-testid="page-explore">
       <h1 className="visually-hidden">{t("navigation:page.explore")}</h1>
-      <ViewPicker
-        entries={data.viewIndex.entries}
-        activeViewKey={viewKey!}
-        activePresetKey={isCanvasView ? (effectivePresetKey ?? null) : null}
-        previewByPresetKey={previewByPresetKey}
-        onSelectCanvas={handleSelectCanvasPreset}
-        onSelectMethodChain={handleSelectMethodChain}
-      />
-
       {useGuideSplitLayout ? (
         <div className="explore-guide-canvas-grid">
           <div className="explore-guide-panel">{guideElement}</div>

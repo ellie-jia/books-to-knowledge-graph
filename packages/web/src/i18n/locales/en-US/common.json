@@ -242,6 +242,26 @@
     "expandMore": "Show {{count}} more",
     "collapse": "Show less"
   },
+  "panorama": {
+    "eyebrow": "The terrain between books",
+    "heading": "Knowledge panorama",
+    "description": "Choose the books first, then see where their themes meet. Every matrix cell comes from a published cross-book relation.",
+    "bookRailEyebrow": "Comparison scope",
+    "bookRailHeading": "Choose books",
+    "bookListLabel": "Books available for comparison",
+    "bookRange": "Showing {{start}}–{{end}} / {{total}} books",
+    "previousBooks": "Previous books",
+    "nextBooks": "Next books",
+    "themeCount_one": "{{count}} theme",
+    "themeCount_other": "{{count}} themes",
+    "nodeCount": "{{count}} knowledge points",
+    "comparisonPromptTitle": "Choose another book to compare",
+    "comparisonPromptDescription": "You are viewing one book's themes. Choose a second book to reveal the theme relation matrix.",
+    "matrixHeading": "Cross-book theme relations",
+    "matrixCornerLabel": "Theme / theme",
+    "emptyCell": "No relation",
+    "relationDetailsHeading": "Relation details"
+  },
   "connectionCatalog": {
     "heading": "Cross-book connection catalogue",
     "nodesLine": "{{nodeA}} × {{nodeB}}",

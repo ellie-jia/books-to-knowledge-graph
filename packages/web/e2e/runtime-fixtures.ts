@@ -265,7 +265,12 @@ function e2Book(key: string, displayIndex: number, title: string, nodeIds: reado
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: E2_FINGERPRINT,
     outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" as const }],
-    themes: [],
+    themes: [{
+      key: key === E2_BOOK_A ? "theme-a" : "theme-b",
+      title: key === E2_BOOK_A ? "主题 A" : "主题 B",
+      summary: key === E2_BOOK_A ? "主题 A 摘要。" : "主题 B 摘要。",
+      nodeIds: [...nodeIds],
+    }],
     nodeIds,
     internalEdgeIds: key === E2_BOOK_A ? ["e_4"] : [],
     canvas: {
@@ -468,7 +473,10 @@ export const E2_CONNECTIONS = [
 export const E2_OVERVIEW = {
   schemaVersion: 2,
   routeKey: E2_ROUTE_KEY,
-  themeCoverage: [],
+  themeCoverage: [
+    { bookKey: E2_BOOK_A, key: "theme-a", title: "主题 A", summary: "主题 A 摘要。", nodeCount: 2, nodeIds: ["n_a1", "n_a2"] },
+    { bookKey: E2_BOOK_B, key: "theme-b", title: "主题 B", summary: "主题 B 摘要。", nodeCount: 2, nodeIds: ["n_b1", "n_b2"] },
+  ],
   connections: E2_CONNECTIONS,
   recommendedConnectionKeys: ["c1", "c2", "c3"],
 };

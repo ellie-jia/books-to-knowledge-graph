@@ -242,6 +242,26 @@
     "expandMore": "展开其余 {{count}} 个",
     "collapse": "收起"
   },
+  "panorama": {
+    "eyebrow": "书籍之间的知识地形",
+    "heading": "知识全景",
+    "description": "先选书，再看主题如何彼此照见。矩阵中的每个单元都来自已经发布的书间关系。",
+    "bookRailEyebrow": "比较范围",
+    "bookRailHeading": "选择书籍",
+    "bookListLabel": "可比较书籍",
+    "bookRange": "显示 {{start}}–{{end}} / {{total}} 本",
+    "previousBooks": "上一组书籍",
+    "nextBooks": "下一组书籍",
+    "themeCount_one": "{{count}} 个主题",
+    "themeCount_other": "{{count}} 个主题",
+    "nodeCount": "{{count}} 个知识点",
+    "comparisonPromptTitle": "再选一本书，开始比较",
+    "comparisonPromptDescription": "当前只显示一本书的主题。选择第二本书后，这里会出现主题关系矩阵。",
+    "matrixHeading": "书间主题关系",
+    "matrixCornerLabel": "主题 / 主题",
+    "emptyCell": "暂无关系",
+    "relationDetailsHeading": "关系说明"
+  },
   "connectionCatalog": {
     "heading": "书间关联目录",
     "nodesLine": "{{nodeA}} × {{nodeB}}",

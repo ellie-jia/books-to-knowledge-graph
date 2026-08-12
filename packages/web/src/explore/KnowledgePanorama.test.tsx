@@ -1,0 +1,71 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { BookRuntime, CanvasRuntimePreset, KnowledgeEdge, KnowledgeNode } from "@bkg/schema";
+import { MemoryRouter } from "react-router-dom";
+import { i18nReady } from "../i18n/index.js";
+import { KnowledgePanorama } from "./KnowledgePanorama.js";
+
+beforeAll(async () => {
+  await i18nReady;
+});
+
+const BOOKS: BookRuntime[] = [
+  {
+    schemaVersion: 3, key: "book-a", displayIndex: 1, title: "优势谈判", fullTitle: "优势谈判", author: "作者 A", language: "zh-CN", focusSummary: "聚焦问题。", colorToken: "book-1", localSourceFingerprint: "lsrc-a",
+    outline: [], themes: [{ key: "focus", title: "聚焦问题", summary: "先看清真正需要解决的问题。", nodeIds: ["n-a"] }], nodeIds: ["n-a"], internalEdgeIds: [], canvas: { layout: "containers", groups: [], positions: {}, edgeIds: [] },
+  },
+  {
+    schemaVersion: 3, key: "book-b", displayIndex: 2, title: "哈佛谈判术", fullTitle: "哈佛谈判术", author: "作者 B", language: "zh-CN", focusSummary: "行动方法。", colorToken: "book-2", localSourceFingerprint: "lsrc-b",
+    outline: [], themes: [{ key: "method", title: "行动方法", summary: "把判断变成下一步行动。", nodeIds: ["n-b"] }], nodeIds: ["n-b"], internalEdgeIds: [], canvas: { layout: "containers", groups: [], positions: {}, edgeIds: [] },
+  },
+];
+const NODES: KnowledgeNode[] = [
+  { id: "n-a", type: "claim", title: "识别真正问题", summary: "概要 A", bookKey: "book-a", sourceKeys: [], provenance: "author_explicit", titleSource: "curated_label" },
+  { id: "n-b", type: "claim", title: "形成行动方案", summary: "概要 B", bookKey: "book-b", sourceKeys: [], provenance: "author_explicit", titleSource: "curated_label" },
+];
+const EDGES: KnowledgeEdge[] = [{ id: "edge-1", from: "n-a", to: "n-b", type: "supports", explanation: "方法支撑问题判断。", evidenceSourceKeys: [], provenance: "agent_curated", crossBook: true }];
+const PRESET: CanvasRuntimePreset = {
+  key: "full-graph", kind: "full-graph", title: "完整全景", reason: "全量关系。", priority: 0, requiredForRelease: true,
+  groups: [
+    { id: "container-a", key: "book-a", bookKey: "book-a", parentGroupId: null, title: "优势谈判", order: 1, kind: "book", placement: null, nodeIds: [] },
+    { id: "group-a", key: "focus", bookKey: "book-a", parentGroupId: "container-a", title: "聚焦问题", order: 1, kind: "semantic", placement: null, nodeIds: ["n-a"] },
+    { id: "container-b", key: "book-b", bookKey: "book-b", parentGroupId: null, title: "哈佛谈判术", order: 2, kind: "book", placement: null, nodeIds: [] },
+    { id: "group-b", key: "method", bookKey: "book-b", parentGroupId: "container-b", title: "行动方法", order: 1, kind: "semantic", placement: null, nodeIds: ["n-b"] },
+  ],
+  focusNodeIds: [], highlightEdgeIds: [], layoutEdgeIds: ["edge-1"], supportLinks: [], positions: { "n-a": { x: 0, y: 0 }, "n-b": { x: 1, y: 0 } }, fitNodeIds: ["n-a", "n-b"], fitPadding: 48, dimNonFocus: false, quickAccess: true, guide: null,
+};
+
+describe("KnowledgePanorama", () => {
+  it("renders a two-book comparison without React Flow and opens relation details", async () => {
+    const user = userEvent.setup();
+    const onOpenNode = vi.fn();
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} onOpenNode={onOpenNode} /></MemoryRouter>);
+
+    expect(screen.getByTestId("knowledge-panorama")).toBeTruthy();
+    expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
+    expect(screen.getByRole("heading", { name: "书间主题关系" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "聚焦问题 × 行动方法：提供佐证" }));
+    expect(screen.getByTestId("panorama-relation-details")).toBeTruthy();
+    expect(screen.getByText("方法支撑问题判断。")).toBeTruthy();
+    expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("提供佐证");
+    expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("识别真正问题 → 形成行动方案");
+    expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("supports");
+    expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("n-a");
+    await user.click(screen.getByTestId("panorama-relation-details").querySelector("button")!);
+    expect(screen.queryByTestId("panorama-relation-details")).toBeNull();
+  });
+
+  it("shows the prompt when only one book is selected and opens theme nodes", async () => {
+    const user = userEvent.setup();
+    const onOpenNode = vi.fn();
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} onOpenNode={onOpenNode} /></MemoryRouter>);
+
+    await user.click(screen.getByRole("button", { name: "哈佛谈判术" }));
+    expect(screen.getByTestId("panorama-comparison-prompt")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^聚焦问题/ }));
+    expect(screen.getByTestId("panorama-theme-details")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "识别真正问题" }));
+    expect(onOpenNode).toHaveBeenCalledWith("n-a");
+  });
+});

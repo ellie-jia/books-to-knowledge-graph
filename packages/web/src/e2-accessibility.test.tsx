@@ -121,7 +121,12 @@ function book(key: string, displayIndex: number, title: string, nodeId: string) 
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: "lsrc_e2a11y01",
     outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
-    themes: [],
+    themes: [{
+      key: key === BOOK_A ? "theme-a" : "theme-b",
+      title: key === BOOK_A ? "主题 A" : "主题 B",
+      summary: key === BOOK_A ? "主题 A 摘要。" : "主题 B 摘要。",
+      nodeIds: [nodeId],
+    }],
     nodeIds: [nodeId],
     internalEdgeIds: [],
     canvas: {
@@ -394,7 +399,11 @@ describe("E2 accessibility — Canvas across all five preset kinds", () => {
   it.each(PRESETS.map((p) => [p.kind, p.key] as const))("kind=%s has no axe violations", async (_kind, key) => {
     stubFetch();
     renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=${key}`);
-    await screen.findByTestId("knowledge-canvas");
+    if (key === "full-graph") {
+      await screen.findByTestId("knowledge-panorama");
+    } else {
+      await screen.findByTestId("knowledge-canvas");
+    }
     await expectNoAxeViolations();
   });
 
@@ -474,48 +483,26 @@ describe("E2 accessibility — both locales", () => {
   });
 });
 
-describe("E2 keyboard journey — nav, view picker, focus controls, branch, phase, filter, Skill tree", () => {
+describe("E2 keyboard journey — panorama, MethodChain, branch, phase, filter, Skill tree", () => {
   it("reaches every new E2 surface using only the keyboard, restoring focus after each close", async () => {
     const user = userEvent.setup();
     stubMatchMedia(true);
     stubReactFlowMeasurements();
     stubFetch();
     const router = renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
-    await screen.findByTestId("knowledge-canvas");
+    await screen.findByTestId("knowledge-panorama");
 
-    // View picker: the intent selector is keyboard-operable and switches presets via push. Wait
-    // for the canvas's own data-preset (a real DOM signal that
-    // the preset switch has actually re-rendered), not just the URL — the URL can commit slightly
-    // before downstream components like CanvasControls finish re-rendering, and grabbing +
-    // focusing a radio mid re-render silently loses the focus this test depends on.
-    const questionSummary = screen.getByText("问题探索").closest("summary")!;
-    questionSummary.focus();
+    // Panorama book cards and theme tiles are native buttons, so the comparison can be changed
+    // and a node opened without relying on pointer coordinates or a removed view picker.
+    const bookButton = screen.getByRole("button", { name: "样例书 B" });
+    bookButton.focus();
     await user.keyboard("{Enter}");
-    const questionCard = screen.getByRole("button", { name: /共答一问/ });
-    questionCard.focus();
+    await screen.findByTestId("panorama-comparison-prompt");
+    bookButton.focus();
     await user.keyboard("{Enter}");
-    await vi.waitFor(() => {
-      expect(router.state.location.search).toBe("?preset=common-question");
-      expect(screen.getByTestId("knowledge-canvas")).toHaveAttribute("data-preset", "common-question");
-    });
-
-    // Focus controls: the book dialog is keyboard-reachable and applies each toggle immediately.
-    const bookTrigger = screen.getByRole("button", { name: /聚焦书籍：/ });
-    bookTrigger.focus();
+    const themeButton = screen.getByRole("button", { name: /^主题 A1 个知识点$/ });
+    themeButton.focus();
     await user.keyboard("{Enter}");
-    const bookDialog = screen.getByRole("dialog", { name: "选择聚焦书籍" });
-    const bookCheckbox = within(bookDialog).getByRole("checkbox", { name: /样例书 A/ });
-    const otherBookCheckbox = within(bookDialog).getByRole("checkbox", { name: /样例书 B/ });
-    otherBookCheckbox.focus();
-    await user.keyboard(" ");
-    await vi.waitFor(() => {
-      expect(screen.getByRole("button", { name: /聚焦书籍：样例书 A/ })).toBeTruthy();
-      expect(bookCheckbox).toBeChecked();
-    });
-    await user.keyboard("{Escape}");
-
-    // Canvas node: keyboard-activatable, opens NodeDetails (push), Escape closes it (replace) and
-    // restores focus to the trigger.
     const nodeButton = screen.getByRole("button", { name: /识别谈判僵局/ });
     nodeButton.focus();
     await user.keyboard("{Enter}");
@@ -526,13 +513,9 @@ describe("E2 keyboard journey — nav, view picker, focus controls, branch, phas
       expect(document.activeElement).toBe(nodeButton);
     });
 
-    // Switch to the MethodChain view via the method-path select, keyboard-only.
-    const methodSummary = screen.getByText("方法路径").closest("summary")!;
-    methodSummary.focus();
-    await user.keyboard("{Enter}");
-    const methodCard = screen.getByRole("button", { name: "开局步骤" });
-    methodCard.focus();
-    await user.keyboard("{Enter}");
+    // MethodChain now has its own canonical route; entering that route keeps the surface
+    // independent from the removed page-level view picker.
+    router.navigate(`/collections/${ROUTE_KEY}/explore/opening-moves`);
     await screen.findByRole("heading", { name: "开局步骤" });
 
     // Branch disclosure: a native button with aria-expanded, keyboard-activatable.

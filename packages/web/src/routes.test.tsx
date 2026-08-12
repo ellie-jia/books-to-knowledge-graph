@@ -103,7 +103,12 @@ describe("routes", () => {
       colorToken: key === "alpha" ? "book-1" : "book-2",
       localSourceFingerprint: "lsrc_7f21a9",
       outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
-      themes: [],
+      themes: [{
+        key: key === "alpha" ? "theme-a" : "theme-b",
+        title: key === "alpha" ? "主题 A" : "主题 B",
+        summary: key === "alpha" ? "主题 A 摘要。" : "主题 B 摘要。",
+        nodeIds: [nodeId],
+      }],
       nodeIds: [nodeId],
       internalEdgeIds: [],
       canvas: {
@@ -242,7 +247,7 @@ describe("routes", () => {
 
     renderAt(`/collections/${routeKey}/explore/knowledge-canvas?preset=full-graph`);
     expect(await screen.findByTestId("page-explore")).toBeTruthy();
-    expect(await screen.findByTestId("knowledge-canvas")).toBeTruthy();
+    expect(await screen.findByTestId("knowledge-panorama")).toBeTruthy();
     // The workspace nav (parent layout) still renders around the real page.
     expect(screen.getByRole("link", { name: "书间关联" })).toBeTruthy();
   });
