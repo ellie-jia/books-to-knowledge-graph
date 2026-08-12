@@ -113,7 +113,10 @@
     "sourceMismatch": "本地原文版本不匹配，请重新生成。",
     "sourceCorrupted": "本地来源数据损坏，请重新生成。",
     "contextLoading": "正在加载前后文…",
-    "contextLoadFailed": "前后文加载失败，请重试。"
+    "contextLoadFailed": "前后文加载失败，请重试。",
+    "viewReferencesHeading": "所在专题视图",
+    "noViewReferences": "尚无专题视图使用这个知识点",
+    "viewReferenceCategory": { "question": "问题", "cross-book": "跨书主题", "method": "方法路径" }
   },
   "sourceBrowser": {
     "outlineLabel": "原文目录",

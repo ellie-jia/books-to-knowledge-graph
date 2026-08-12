@@ -113,7 +113,10 @@
     "sourceMismatch": "Local text version doesn't match; please regenerate.",
     "sourceCorrupted": "Local source data is corrupted; please regenerate.",
     "contextLoading": "Loading context…",
-    "contextLoadFailed": "Couldn't load context; please try again."
+    "contextLoadFailed": "Couldn't load context; please try again.",
+    "viewReferencesHeading": "Topic views",
+    "noViewReferences": "No topic view uses this knowledge item yet",
+    "viewReferenceCategory": { "question": "Question", "cross-book": "Cross-book", "method": "Method path" }
   },
   "sourceBrowser": {
     "outlineLabel": "Source outline",

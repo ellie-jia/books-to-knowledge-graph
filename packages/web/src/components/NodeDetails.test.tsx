@@ -321,6 +321,30 @@ describe("NodeDetails — sources", () => {
   });
 });
 
+describe("NodeDetails — topic-view backlinks", () => {
+  it("renders topic links with translated categories when provided", () => {
+    stubFetch(readyRouter);
+    renderNodeDetails({
+      viewReferences: [
+        { key: "canvas:common-question", title: "如何推进？", category: "question", href: "/collections/fixture/explore/knowledge-canvas?preset=common-question" },
+      ],
+    });
+
+    expect(screen.getByTestId("node-details-view-references")).toHaveTextContent("所在专题视图");
+    expect(screen.getByRole("link", { name: "如何推进？" })).toHaveAttribute("href", "/collections/fixture/explore/knowledge-canvas?preset=common-question");
+    expect(screen.getByText("问题")).toBeTruthy();
+  });
+
+  it("shows an explicit empty state, while omitted references stay absent", () => {
+    stubFetch(readyRouter);
+    const { unmount } = renderNodeDetails({ viewReferences: [] });
+    expect(screen.getByTestId("node-details-no-view-references")).toHaveTextContent("尚无专题视图使用这个知识点");
+    unmount();
+    renderNodeDetails();
+    expect(screen.queryByTestId("node-details-view-references")).toBeNull();
+  });
+});
+
 describe("NodeDetails — placement", () => {
   it("uses side placement on desktop widths", () => {
     stubMatchMedia(true);

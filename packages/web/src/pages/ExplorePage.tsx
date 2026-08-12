@@ -22,6 +22,7 @@ import {
 import { graphAliasTarget, singleBookRedirectTarget } from "../explore/explore-routing.js";
 import { KnowledgeCanvas } from "../explore/KnowledgeCanvas.js";
 import { KnowledgePanorama } from "../explore/KnowledgePanorama.js";
+import { buildNodeViewReferences } from "../explore/node-view-references.js";
 import { buildMethodChainModel } from "../explore/method-chain-model.js";
 import { MethodChainView } from "../explore/MethodChainView.js";
 import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
@@ -178,6 +179,9 @@ export function ExplorePage() {
   const requestedNodeId = searchParams.get("node");
   const openNode = requestedNodeId !== null ? nodeById.get(requestedNodeId) : undefined;
   const isInvalidNode = requestedNodeId !== null && openNode === undefined;
+  const openNodeViewReferences = openNode && data.kind === "dataset"
+    ? buildNodeViewReferences(routeKey!, openNode.id, data.viewIndex)
+    : undefined;
 
   useEffect(() => {
     if (!isInvalidNode) return;
@@ -296,6 +300,7 @@ export function ExplorePage() {
           onClose={handleCloseNode}
           onOpenNode={handleOpenNode}
           restoreFocusTo={nodeDetailsTriggerRef.current}
+          {...(openNodeViewReferences !== undefined ? { viewReferences: openNodeViewReferences } : {})}
         />
       ) : null}
     </div>

@@ -7,6 +7,7 @@ import { Overlay } from "./Overlay.js";
 import { PROVENANCE_KEYS } from "./KnowledgeNodeCard.js";
 import { SourceQuoteItem } from "./SourceQuoteItem.js";
 import type { RelationView } from "./node-details-model.js";
+import type { NodeViewReference } from "../explore/node-view-references.js";
 
 export type { RelationOtherNode, RelationLinkPolicy, RelationLinkTarget, RelationView } from "./node-details-model.js";
 export { buildRelations } from "./node-details-model.js";
@@ -22,6 +23,7 @@ export type NodeDetailsProps = {
   readonly onClose: () => void;
   readonly onOpenNode: (nodeId: string) => void;
   readonly restoreFocusTo?: HTMLElement | null;
+  readonly viewReferences?: readonly NodeViewReference[];
 };
 
 function RelationOtherNodeLink({
@@ -69,6 +71,7 @@ export function NodeDetails({
   onClose,
   onOpenNode,
   restoreFocusTo = null,
+  viewReferences,
 }: NodeDetailsProps) {
   const { t } = useTranslation();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
@@ -141,6 +144,24 @@ export function NodeDetails({
           ))}
         </ul>
       </section>
+
+      {viewReferences !== undefined ? (
+        <section aria-labelledby="node-details-views-heading" data-testid="node-details-view-references">
+          <h3 id="node-details-views-heading">{t("common:nodeDetails.viewReferencesHeading")}</h3>
+          {viewReferences.length === 0 ? (
+            <p data-testid="node-details-no-view-references">{t("common:nodeDetails.noViewReferences")}</p>
+          ) : (
+            <ul>
+              {viewReferences.map((reference) => (
+                <li key={reference.key}>
+                  <Link to={reference.href}>{reference.title}</Link>
+                  <span>{t(`common:nodeDetails.viewReferenceCategory.${reference.category}`)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
     </Overlay>
   );
 }
