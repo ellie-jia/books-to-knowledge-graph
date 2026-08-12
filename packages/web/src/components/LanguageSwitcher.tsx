@@ -1,4 +1,3 @@
-import type { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { LOCALES } from "../i18n/index.js";
 import { LOCALE_STORAGE_KEY } from "../i18n/locale-preference.js";
@@ -12,26 +11,37 @@ import { LOCALE_STORAGE_KEY } from "../i18n/locale-preference.js";
 export function LanguageSwitcher() {
   const { t, i18n } = useTranslation();
 
-  async function handleChange(event: ChangeEvent<HTMLSelectElement>): Promise<void> {
-    const next = event.target.value;
+  async function chooseLocale(locale: (typeof LOCALES)[number]): Promise<void> {
+    if (locale === i18n.language) return;
     try {
-      await i18n.changeLanguage(next);
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+      await i18n.changeLanguage(locale);
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     } catch {
       // Leave any existing stored preference untouched — the UI didn't actually change language.
     }
   }
 
   return (
-    <label className="language-switcher">
-      <span>{t("common:languageSwitcher.label")}</span>
-      <select value={i18n.language} onChange={(event) => void handleChange(event)}>
-        {LOCALES.map((locale) => (
-          <option key={locale} value={locale}>
-            {t(`common:languageSwitcher.options.${locale}`)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="language-switcher" role="group" aria-label={t("common:languageSwitcher.label")}>
+      {LOCALES.map((locale, index) => (
+        <span className="language-switcher-option" key={locale}>
+          {index > 0 ? <span className="language-switcher-divider" aria-hidden="true">/</span> : null}
+          <button
+            type="button"
+            lang={locale}
+            aria-label={t(`common:languageSwitcher.options.${locale}`)}
+            aria-pressed={i18n.language === locale}
+            onClick={() => void chooseLocale(locale)}
+          >
+            <span className="locale-label-full" aria-hidden="true">
+              {t(`common:languageSwitcher.options.${locale}`)}
+            </span>
+            <span className="locale-label-short" aria-hidden="true">
+              {t(`common:languageSwitcher.shortOptions.${locale}`)}
+            </span>
+          </button>
+        </span>
+      ))}
+    </div>
   );
 }
