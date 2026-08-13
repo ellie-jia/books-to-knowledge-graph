@@ -231,6 +231,7 @@
     "eyebrow": "Enter through a question",
     "heading": "Topic view index",
     "description": "Browse the curated knowledge entrances across questions, cross-book themes, and method paths.",
+    "indexNote": "Start with the collection, then enter its evidence through questions, themes, and methods.",
     "viewCountLabel": "topic views",
     "coveredLabel": "covered knowledge points",
     "filtersLabel": "Topic view filters",
@@ -247,6 +248,14 @@
     "emptyDescription": "Try another phrase, or clear the filters to browse everything.",
     "expandMore": "Show {{count}} more",
     "collapse": "Show less"
+  },
+  "exploreSurface": {
+    "eyebrow": "Enter the knowledge from the collection",
+    "tally": "{{bookCount}} books · {{viewCount}} topic views · {{coveredNodeCount}} / {{totalNodeCount}} knowledge points covered",
+    "panoramaTitle": "Knowledge panorama",
+    "panoramaDescription": "Compare books and themes across one stage",
+    "topicsTitle": "Topic index",
+    "topicsDescription": "{{topicViewCount}} entrances · {{coveredNodeCount}} / {{totalNodeCount}} knowledge points"
   },
   "panorama": {
     "eyebrow": "The terrain between books",

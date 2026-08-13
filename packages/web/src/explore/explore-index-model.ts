@@ -25,6 +25,12 @@ export type ExploreIndexItem = {
   readonly href: string;
 };
 
+export type ExploreSurfaceStats = {
+  readonly topicViewCount: number;
+  readonly coveredNodeCount: number;
+  readonly totalNodeCount: number;
+};
+
 const CATEGORY_BY_KIND: Readonly<Record<string, ExploreCategory | null>> = {
   "full-graph": null,
   "common-question": "question",
@@ -118,4 +124,13 @@ export function groupExploreEntries(
 
 export function coveredNodeCount(items: readonly ExploreIndexItem[]): number {
   return new Set(items.flatMap((item) => item.nodeIds)).size;
+}
+
+export function exploreSurfaceStats(index: ViewIndex): ExploreSurfaceStats {
+  const topicEntries = index.entries.filter((entry) => classifyExploreEntry(entry) !== null);
+  return {
+    topicViewCount: topicEntries.length,
+    coveredNodeCount: new Set(topicEntries.flatMap((entry) => entry.nodeIds)).size,
+    totalNodeCount: index.totalNodeCount,
+  };
 }

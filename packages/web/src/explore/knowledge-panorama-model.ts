@@ -35,8 +35,11 @@ export type PanoramaMatrix = {
 
 export type KnowledgePanoramaModel = {
   readonly books: readonly PanoramaBook[];
+  readonly themesByBook: Readonly<Record<string, readonly PanoramaTheme[]>>;
   readonly selectedBookKeys: readonly string[];
   readonly selectedThemes: Readonly<Record<string, readonly PanoramaTheme[]>>;
+  readonly relationCountByBookPair: Readonly<Record<string, number>>;
+  readonly relationCountByBookKey: Readonly<Record<string, number>>;
   readonly matrix: PanoramaMatrix | null;
 };
 
@@ -136,6 +139,27 @@ export function buildPanoramaModel(input: {
   const books = panoramaBooks(input.books);
   const bookByKey = new Map(books.map((book) => [book.key, book]));
   const themesByBook = new Map(input.books.map((book) => [book.key, themesForBook(book, input.preset)]));
+  const themesByBookRecord = Object.fromEntries(books.map((book) => [book.key, themesByBook.get(book.key) ?? []]));
+  const nodeById = new Map(input.nodes.map((node) => [node.id, node]));
+  for (const edge of input.edges) {
+    if (!nodeById.has(edge.from) || !nodeById.has(edge.to)) {
+      throw new Error(`full-graph relation 引用了不存在的节点：${edge.id}`);
+    }
+  }
+  const relationIdsByBookPair = new Map<string, Set<string>>();
+  for (const edge of input.edges) {
+    const fromBook = nodeById.get(edge.from)?.bookKey;
+    const toBook = nodeById.get(edge.to)?.bookKey;
+    if (!fromBook || !toBook || fromBook === toBook || !bookByKey.has(fromBook) || !bookByKey.has(toBook)) continue;
+    const [lower, higher] = [fromBook, toBook].sort((left, right) => left.localeCompare(right));
+    const pairKey = `${lower}|${higher}`;
+    const ids = relationIdsByBookPair.get(pairKey) ?? new Set<string>();
+    ids.add(edge.id);
+    relationIdsByBookPair.set(pairKey, ids);
+  }
+  const relationCountByBookPair = Object.fromEntries(
+    [...relationIdsByBookPair.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([key, ids]) => [key, ids.size]),
+  );
   const selectedBookKeys = [...new Set(input.selectedBookKeys)]
     .filter((key) => bookByKey.has(key))
     .slice(0, 2);
@@ -143,8 +167,20 @@ export function buildPanoramaModel(input: {
   const selectedThemes = Object.fromEntries(
     normalizedSelection.map((bookKey) => [bookKey, themesByBook.get(bookKey) ?? []]),
   );
+  const anchorKey = normalizedSelection[0];
+  const relationCountByBookKey = Object.fromEntries(books.map((book) => {
+    if (!anchorKey || book.key === anchorKey) {
+      const selectedOther = normalizedSelection.find((key) => key !== anchorKey);
+      const pairKey = anchorKey && selectedOther
+        ? [anchorKey, selectedOther].sort((left, right) => left.localeCompare(right)).join("|")
+        : null;
+      return [book.key, pairKey ? relationCountByBookPair[pairKey] ?? 0 : 0];
+    }
+    const pairKey = [anchorKey, book.key].sort((left, right) => left.localeCompare(right)).join("|");
+    return [book.key, relationCountByBookPair[pairKey] ?? 0];
+  }));
   if (normalizedSelection.length < 2) {
-    return { books, selectedBookKeys: normalizedSelection, selectedThemes, matrix: null };
+    return { books, themesByBook: themesByBookRecord, selectedBookKeys: normalizedSelection, selectedThemes, relationCountByBookPair, relationCountByBookKey, matrix: null };
   }
 
   const selectedBooks = normalizedSelection.map((key) => bookByKey.get(key)!);
@@ -156,7 +192,6 @@ export function buildPanoramaModel(input: {
   const columnBook = rowBook.key === firstBook.key ? secondBook : firstBook;
   const rowThemes = selectedThemes[rowBook.key] ?? [];
   const columnThemes = selectedThemes[columnBook.key] ?? [];
-  const nodeById = new Map(input.nodes.map((node) => [node.id, node]));
   const edgeByTheme = (theme: PanoramaTheme): ReadonlySet<string> => new Set(theme.nodeIds);
   const cells = rowThemes.flatMap((rowTheme) => columnThemes.map((columnTheme) => {
     const rowNodeIds = edgeByTheme(rowTheme);
@@ -179,8 +214,11 @@ export function buildPanoramaModel(input: {
   }));
   return {
     books,
+    themesByBook: themesByBookRecord,
     selectedBookKeys: normalizedSelection,
     selectedThemes,
+    relationCountByBookPair,
+    relationCountByBookKey,
     matrix: { rowBook, columnBook, rowThemes, columnThemes, cells },
   };
 }

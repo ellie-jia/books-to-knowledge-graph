@@ -2,10 +2,11 @@ import type { Collection, ViewIndex } from "@bkg/schema";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, type LoaderFunctionArgs, Link, useLoaderData, useSearchParams } from "react-router-dom";
-import { ExploreModeSwitch } from "../components/ExploreModeSwitch.js";
+import { ExploreSurfaceHeader } from "../components/ExploreSurfaceHeader.js";
 import { loadCollection, loadViewIndex } from "../data/runtime-data.js";
 import {
   coveredNodeCount,
+  exploreSurfaceStats,
   filterExploreEntries,
   groupExploreEntries,
   type ExploreCategory,
@@ -103,19 +104,22 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
   return (
     <div className="explore-index-page" data-testid="page-explore-index">
       <div className="explore-index-shell">
-        <ExploreModeSwitch routeKey={data.routeKey} />
-        <header className="explore-index-hero">
-          <p className="explore-index-kicker">{t("common:exploreIndex.eyebrow")}</p>
-          <h1>{t("common:exploreIndex.heading")}</h1>
-          <p className="explore-index-intro">{t("common:exploreIndex.description")}</p>
-          <div className="explore-index-total">
-            <span className="explore-index-total-number" data-testid="explore-index-view-count">{items.length}</span>
-            <span>{t("common:exploreIndex.viewCountLabel")}</span>
-            <span className="explore-index-total-divider">/</span>
-            <span className="explore-index-total-number" data-testid="explore-index-covered-count">{coveredNodeCount(items)} / {data.viewIndex.totalNodeCount}</span>
-            <span>{t("common:exploreIndex.coveredLabel")}</span>
-          </div>
-        </header>
+        <ExploreSurfaceHeader
+          routeKey={data.routeKey}
+          collectionTitle={data.collection.name}
+          collectionDescription={data.collection.description}
+          activeMode="topics"
+          bookCount={data.viewIndex.books.length}
+          {...exploreSurfaceStats(data.viewIndex)}
+        />
+        <p className="explore-index-note">{t("common:exploreIndex.indexNote")}</p>
+        <div className="explore-index-filtered-summary" aria-live="polite">
+          <span data-testid="explore-index-view-count">{items.length}</span>
+          <span>{t("common:exploreIndex.viewCountLabel")}</span>
+          <span className="explore-index-total-divider">/</span>
+          <span data-testid="explore-index-covered-count">{coveredNodeCount(items)} / {data.viewIndex.totalNodeCount}</span>
+          <span>{t("common:exploreIndex.coveredLabel")}</span>
+        </div>
 
         <section className="explore-index-controls" aria-label={t("common:exploreIndex.filtersLabel")}>
           <label className="explore-index-search">
@@ -182,12 +186,12 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
                   </div>
                   <div className="explore-index-list">
                     {visible.map((item) => (
-                      <Link className="explore-index-card" to={item.href} key={item.key}>
-                        <span className="explore-index-card-topline"><span>{item.bookTitles.join(" · ")}</span><span>{item.nodeCount} {t("common:exploreIndex.nodesShort")}</span></span>
+                      <Link className="explore-topic-row" to={item.href} key={item.key}>
+                        <span className="explore-topic-row-meta"><span>{item.bookTitles.join(" · ")}</span><span>{item.nodeCount} {t("common:exploreIndex.nodesShort")}</span></span>
                         <strong>{item.title}</strong>
-                        <span className="explore-index-card-conclusion">{item.conclusion}</span>
-                        <span className="explore-index-card-reason">{item.reason}</span>
-                        <span className="explore-index-card-arrow" aria-hidden="true">↗</span>
+                        <span className="explore-topic-row-conclusion">{item.conclusion}</span>
+                        <span className="explore-topic-row-reason">{item.reason}</span>
+                        <span className="explore-topic-row-arrow" aria-hidden="true">↗</span>
                       </Link>
                     ))}
                   </div>

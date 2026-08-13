@@ -141,6 +141,14 @@ describe("explore page adopts the scale", () => {
     expect(CSS).toMatch(/@media \(forced-colors: active\)/);
     expect(CSS).not.toMatch(/\.view-picker/);
   });
+
+  it("locks the converged Explore topic field", () => {
+    expect(CSS).toMatch(/\.explore-index-shell\s*\{[^}]*max-width:\s*var\(--page-max-width\)/);
+    expect(CSS).toMatch(/\.explore-index-controls\s*\{[^}]*position:\s*sticky/);
+    expect(CSS).toMatch(/\.explore-topic-row\s*\{[^}]*border-bottom:/);
+    expect(CSS).toMatch(/\.explore-index-list\s*\{[^}]*grid-template-columns:\s*1fr/);
+    expect(CSS).toMatch(/@media \(max-width:\s*42rem\)/);
+  });
 });
 
 describe("collection list page uses the type scale", () => {

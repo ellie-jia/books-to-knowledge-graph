@@ -40,7 +40,7 @@ describe("KnowledgePanorama", () => {
   it("renders a two-book comparison without React Flow and opens relation details", async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} onOpenNode={onOpenNode} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} onOpenNode={onOpenNode} /></MemoryRouter>);
 
     expect(screen.getByTestId("knowledge-panorama")).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
@@ -59,7 +59,7 @@ describe("KnowledgePanorama", () => {
   it("shows the prompt when only one book is selected and opens theme nodes", async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} onOpenNode={onOpenNode} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} onOpenNode={onOpenNode} /></MemoryRouter>);
 
     await user.click(screen.getByRole("button", { name: "哈佛谈判术" }));
     expect(screen.getByTestId("panorama-comparison-prompt")).toBeTruthy();

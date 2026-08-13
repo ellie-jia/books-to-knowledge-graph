@@ -231,6 +231,7 @@
     "eyebrow": "从问题进入知识",
     "heading": "专题视图索引",
     "description": "按问题、跨书主题与方法路径浏览这组书已经整理好的知识入口。",
+    "indexNote": "先按书单定位，再用问题、主题和方法路径进入已经整理好的证据。",
     "viewCountLabel": "个专题视图",
     "coveredLabel": "个已覆盖知识点",
     "filtersLabel": "专题视图筛选",
@@ -247,6 +248,14 @@
     "emptyDescription": "换一个关键词，或清除筛选条件重新浏览。",
     "expandMore": "展开其余 {{count}} 个",
     "collapse": "收起"
+  },
+  "exploreSurface": {
+    "eyebrow": "从书单进入知识",
+    "tally": "{{bookCount}} 本书 · {{viewCount}} 个专题视图 · 覆盖 {{coveredNodeCount}} / {{totalNodeCount}} 个知识点",
+    "panoramaTitle": "知识全景",
+    "panoramaDescription": "横向比较书籍与主题关系",
+    "topicsTitle": "专题索引",
+    "topicsDescription": "{{topicViewCount}} 个入口 · 覆盖 {{coveredNodeCount}} / {{totalNodeCount}} 个知识点"
   },
   "panorama": {
     "eyebrow": "书籍之间的知识地形",

@@ -85,6 +85,11 @@ describe("knowledge panorama model", () => {
 
   it("extracts semantic themes, preserves composite IDs, and derives matrix cells", () => {
     const model = buildPanoramaModel({ books, nodes, edges, preset, selectedBookKeys: ["book-1", "book-2"] });
+    expect(Object.keys(model.themesByBook)).toEqual(books.map((book) => book.key));
+    expect(model.themesByBook["book-9"]).toHaveLength(1);
+    expect(model.relationCountByBookPair["book-1|book-2"]).toBe(2);
+    expect(model.relationCountByBookKey["book-1"]).toBe(2);
+    expect(model.relationCountByBookKey["book-2"]).toBe(2);
     expect(model.selectedThemes["book-1"]![0]).toMatchObject({ id: "theme:book-1:shared", summary: "共享主题摘要。" });
     expect(model.selectedThemes["book-2"]![0]!.id).toBe("theme:book-2:shared");
     expect(model.matrix?.rowBook.key).toBe("book-1");
@@ -98,6 +103,7 @@ describe("knowledge panorama model", () => {
     const emptyPair = buildPanoramaModel({ books, nodes, edges, preset, selectedBookKeys: ["book-1", "book-3"] });
     expect(emptyPair.matrix?.cells.every((cell) => cell.edgeIds.length === 0)).toBe(true);
     expect(buildPanoramaModel({ books, nodes, edges, preset, selectedBookKeys: ["book-1"] }).matrix).toBeNull();
+    expect(buildPanoramaModel({ books, nodes, edges, preset, selectedBookKeys: ["book-1"] }).relationCountByBookKey["book-1"]).toBe(0);
   });
 
   it("preserves authored group order when it disagrees with theme key order", () => {
@@ -116,5 +122,6 @@ describe("knowledge panorama model", () => {
     expect(() => buildPanoramaModel({ books: books.map((book) => book.key === "book-1" ? { ...book, themes: [] } : book), nodes, edges, preset, selectedBookKeys: ["book-1", "book-2"] })).toThrow(/主题数量/);
     expect(() => buildPanoramaModel({ books, nodes, edges, preset: { ...preset, groups: preset.groups.map((group) => group.key === "shared" && group.bookKey === "book-1" ? { ...group, title: "错误标题" } : group) }, selectedBookKeys: ["book-1", "book-2"] })).toThrow(/标题不一致/);
     expect(() => buildPanoramaModel({ books, nodes, edges, preset: { ...preset, groups: preset.groups.map((group) => group.key === "shared" && group.bookKey === "book-1" ? { ...group, nodeIds: [] } : group) }, selectedBookKeys: ["book-1", "book-2"] })).toThrow(/节点集合/);
+    expect(() => buildPanoramaModel({ books, nodes, edges: [...edges, { ...edges[0]!, id: "bad", from: "missing" }], preset, selectedBookKeys: ["book-1", "book-2"] })).toThrow(/不存在的节点/);
   });
 });

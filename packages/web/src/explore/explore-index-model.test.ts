@@ -7,6 +7,7 @@ import {
   exploreEntryHref,
   filterExploreEntries,
   groupExploreEntries,
+  exploreSurfaceStats,
 } from "./explore-index-model.js";
 
 const terms = {
@@ -86,5 +87,12 @@ describe("explore index model", () => {
     expect(exploreEntryHref(index.routeKey, index.entries[1]!)).toBe("/collections/fixture--f00001/explore/knowledge-canvas?preset=question");
     expect(exploreEntryHref(index.routeKey, index.entries[4]!)).toBe("/collections/fixture--f00001/explore/method-path");
     expect(groupExploreEntries(items).question).toEqual(expect.arrayContaining([expect.objectContaining({ key: "canvas:perspectives" })]));
+  });
+
+  it("counts the unfiltered topic surface separately from the full graph", () => {
+    expect(exploreSurfaceStats(index)).toEqual({ topicViewCount: 4, coveredNodeCount: 5, totalNodeCount: 5 });
+    const filtered = filterExploreEntries(index, { query: "共同", kinds: new Set(["question"]), bookKeys: new Set() }, terms);
+    expect(coveredNodeCount(filtered)).toBe(2);
+    expect(exploreSurfaceStats(index).topicViewCount).toBe(4);
   });
 });

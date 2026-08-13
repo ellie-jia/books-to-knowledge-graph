@@ -28,6 +28,7 @@ import { MethodChainView } from "../explore/MethodChainView.js";
 import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
 import { ViewGuide } from "../explore/ViewGuide.js";
 import { buildViewGuideEvidenceModel } from "../explore/view-guide-model.js";
+import { exploreSurfaceStats } from "../explore/explore-index-model.js";
 import { useMediaQuery } from "../hooks/use-media-query.js";
 
 type ExploreDataset = {
@@ -238,10 +239,13 @@ export function ExplorePage() {
   const mainContent = isPanorama && activePreset ? (
     <KnowledgePanorama
       routeKey={routeKey!}
+      collectionTitle={data.collection.name}
+      collectionDescription={data.collection.description}
       books={data.books}
       nodes={data.nodes}
       edges={data.edges}
       preset={activePreset}
+      {...exploreSurfaceStats(data.viewIndex)}
       onOpenNode={handleOpenNode}
     />
   ) : isCanvasView && activePreset ? (

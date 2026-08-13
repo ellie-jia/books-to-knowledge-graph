@@ -1,7 +1,7 @@
 import type { BookRuntime, KnowledgeEdge, KnowledgeNode, CanvasRuntimePreset } from "@bkg/schema";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ExploreModeSwitch } from "../components/ExploreModeSwitch.js";
+import { ExploreSurfaceHeader } from "../components/ExploreSurfaceHeader.js";
 import { relationTypeLabel } from "../i18n/relation-label.js";
 import { buildPanoramaModel, defaultPanoramaSelection, updatePanoramaSelection, type PanoramaRelationCell } from "./knowledge-panorama-model.js";
 import { PanoramaBookRail } from "./PanoramaBookRail.js";
@@ -10,6 +10,11 @@ import { ThemeRelationMatrix } from "./ThemeRelationMatrix.js";
 
 export function KnowledgePanorama({
   routeKey,
+  collectionTitle,
+  collectionDescription,
+  topicViewCount,
+  coveredNodeCount,
+  totalNodeCount,
   books,
   nodes,
   edges,
@@ -17,6 +22,11 @@ export function KnowledgePanorama({
   onOpenNode,
 }: {
   readonly routeKey: string;
+  readonly collectionTitle: string;
+  readonly collectionDescription: string;
+  readonly topicViewCount: number;
+  readonly coveredNodeCount: number;
+  readonly totalNodeCount: number;
   readonly books: readonly BookRuntime[];
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
@@ -38,12 +48,16 @@ export function KnowledgePanorama({
 
   return (
     <div className="knowledge-panorama" data-testid="knowledge-panorama">
-      <ExploreModeSwitch routeKey={routeKey} />
-      <header className="panorama-hero">
-        <p className="panorama-kicker">{t("common:panorama.eyebrow")}</p>
-        <h2>{t("common:panorama.heading")}</h2>
-        <p>{t("common:panorama.description")}</p>
-      </header>
+      <ExploreSurfaceHeader
+        routeKey={routeKey}
+        collectionTitle={collectionTitle}
+        collectionDescription={collectionDescription}
+        activeMode="panorama"
+        bookCount={books.length}
+        topicViewCount={topicViewCount}
+        coveredNodeCount={coveredNodeCount}
+        totalNodeCount={totalNodeCount}
+      />
       <PanoramaBookRail books={model.books} selectedBookKeys={model.selectedBookKeys} onSelectBook={(bookKey) => { setSelectedBookKeys((current) => updatePanoramaSelection(current, bookKey)); setActiveThemeId(null); setActiveCell(null); }} />
       <div className="panorama-theme-columns">
         {themeBooks.map((book) => (
