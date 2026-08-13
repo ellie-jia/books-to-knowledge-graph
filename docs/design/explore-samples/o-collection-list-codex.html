@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>书单 — Books to Knowledge Graph</title>
+<link rel="stylesheet" href="../design-system.css">
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:80rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+summary::-webkit-details-marker{display:none}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);
+  display:flex;align-items:center;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap;color:inherit;text-decoration:none;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.upnav{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:var(--tap);
+  font-size:13px;color:var(--ink-3);text-decoration:none}
+.upnav:hover{color:var(--ink)}
+.folio{border-bottom:1px solid var(--rule);background:var(--sheet)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6);flex-wrap:wrap}
+.folio-inner a{display:flex;align-items:center;min-height:var(--tap);font-size:14px;color:var(--ink-3);
+  text-decoration:none;border-bottom:2px solid transparent}
+.folio-inner a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.folio-inner a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.trail li{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong)}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{color:var(--ink);font-weight:600;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.switcher{margin-inline-start:auto}
+.switcher > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);padding:0 var(--s3);border:1px solid var(--rule-strong);border-radius:2px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3)}
+.switcher > summary:hover{color:var(--ink);border-color:var(--ink)}
+.switchpanel{margin-top:var(--s3);background:var(--sheet);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:var(--s4);width:100%}
+.vcat + .vcat{margin-top:var(--s4)}
+.vcat h3{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2);padding-bottom:var(--s1);border-bottom:1px solid var(--rule)}
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.vrow{border-bottom:1px solid var(--rule)}
+.vrow button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;padding:var(--s2)}
+.vrow button:hover{background:var(--sheet-sunk)}
+.vrow button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink)}
+.vmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.vt{font-family:var(--serif);font-size:15px;font-weight:600;flex:none;max-width:55%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc{font-size:12.5px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none}
+
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:40px;line-height:1.22;font-weight:600;margin:0 0 var(--s4);max-width:var(--measure)}
+.lede{font-size:17px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.tally{font-family:var(--mono);font-size:12px;color:var(--ink-3);margin:0 0 var(--s7)}
+.tally b{color:var(--ink);font-weight:600}
+.list{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.row{border-bottom:1px solid var(--rule)}
+.row a{display:grid;grid-template-columns:minmax(0,1fr) 12rem;gap:var(--s6);align-items:start;
+  padding:var(--s5) var(--s2);text-decoration:none;color:inherit}
+.row a:hover{background:var(--sheet)}
+.rname{font-family:var(--serif);font-size:22px;font-weight:600;line-height:1.35;margin:0 0 var(--s2);
+  display:flex;align-items:baseline;gap:var(--s3);flex-wrap:wrap}
+.unnamed{font-family:var(--mono);font-size:10px;color:var(--ink-3);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:1px 5px;font-weight:400}
+.rdesc{font-size:14.5px;line-height:1.8;color:var(--ink-2);margin:0 0 var(--s3);max-width:40rem}
+.rbooks{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);font-size:13px;color:var(--ink-3)}
+.rbooks span{display:inline-flex;align-items:center;gap:var(--s2)}
+.rbooks i{font-family:var(--mono);font-size:10px;font-style:normal;color:#fff;background:var(--bkc);
+  width:16px;height:16px;border-radius:2px;display:grid;place-items:center}
+.rstats{display:grid;gap:var(--s2);justify-items:end;font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+/* 跨书关系数是书单之间最有区分度的指标：书能各读各的，接得紧不紧才是书单的价值。 */
+.edges{display:flex;align-items:baseline;gap:var(--s2)}
+.edges b{font-family:var(--serif);font-size:26px;font-weight:600;color:var(--ink);line-height:1}
+.thin{color:var(--bk1)}
+.skillmark{border:1px solid var(--rule-strong);border-radius:2px;padding:1px 6px}
+@media (max-width:52rem){
+  .row a{grid-template-columns:1fr}
+  .rstats{justify-items:start;margin-top:var(--s3)}
+}
+.note{margin-top:var(--s8);border-top:1px solid var(--rule-strong);padding-top:var(--s5);max-width:var(--measure)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+
+.appbar{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--rule-strong);background:color-mix(in srgb,var(--sheet) 94%,transparent);backdrop-filter:blur(12px)}
+.appbar-inner{max-width:var(--page);min-height:64px;margin:0 auto;padding:0 var(--s6);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:var(--s6)}
+.wordmark-full,.wordmark-short{font-family:var(--serif);font-weight:600;letter-spacing:.14em;text-transform:uppercase}.wordmark-short{display:none}
+.locale-switch{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.locale-switch button{min-width:44px;min-height:44px;padding:0 var(--s2);border:0;background:transparent;cursor:pointer;color:inherit}.locale-switch button[aria-pressed="true"]{color:var(--ink);font-weight:600}
+.collection-tools{display:grid;grid-template-columns:minmax(16rem,1fr) 13rem;gap:var(--s3);max-width:44rem;margin:0 0 var(--s5)}
+.field{display:grid;gap:var(--s1)}.field label{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.field input,.field select{width:100%;min-height:44px;border:1px solid var(--rule-strong);border-radius:2px;background:var(--sheet);padding:0 var(--s3);font:inherit;color:var(--ink)}
+.empty-list{padding:var(--s7) var(--s2);color:var(--ink-3)}
+@media(max-width:51.9375rem){.appbar-inner{padding:0 var(--s4);gap:var(--s3)}.wordmark-full{display:none}.wordmark-short{display:inline}.sheet{padding:var(--s6) var(--s4) var(--s7)}.collection-tools{grid-template-columns:1fr}.row a{grid-template-columns:1fr}.rstats{justify-items:start;margin-top:var(--s3)}}
+
+</style>
+</head>
+<body>
+
+<header class="appbar"><div class="appbar-inner">
+  <a class="wordmark" href="o-collection-list-codex.html" aria-label="Books to Knowledge Graph 书单首页"><span class="wordmark-full">Books to Knowledge Graph</span><span class="wordmark-short">BKG</span></a>
+  <span aria-hidden="true"></span>
+  <nav class="locale-switch" aria-label="语言"><button type="button" aria-pressed="true">简体中文</button><span>/</span><button type="button" aria-pressed="false">EN</button></nav>
+</div></header>
+
+<main class="sheet">
+  <p class="eyebrow">书单目录</p>
+  <h1>书单</h1>
+  <p class="lede">每个书单把一组书、可追溯的知识点和书间关系组织成一个可探索、可提问的知识空间。</p>
+  <div class="collection-tools" role="search">
+    <div class="field"><label for="collection-search">搜索</label><input id="collection-search" type="search" placeholder="搜索书单或书名"></div>
+    <div class="field"><label for="collection-sort">排序</label><select id="collection-sort"><option value="name">按名称</option><option value="relations">按书间关系</option><option value="books">按书籍数量</option></select></div>
+  </div>
+  <p class="tally" id="tally"></p>
+  <ul class="list" id="list"></ul>
+</main>
+
+<script>
+const D = {"collections": [{"routeKey": "negotiation-strategy--a13f2c", "name": "谈判策略", "description": "比较两本谈判经典在策略节奏、利益分析、信息获取与决策结构上的互补方法。", "bookCount": 2, "books": [{"key": "advantage", "title": "优势谈判", "colorToken": "book-1", "displayIndex": 1}, {"key": "harvard", "title": "哈佛商学院谈判课", "colorToken": "book-2", "displayIndex": 2}], "crossBookEdges": 12, "views": 8, "hasSkill": true, "unnamed": false, "noDescription": false}, {"routeKey": "negotiation-collection--f3dc36", "name": "negotiation-collection", "description": "negotiation-collection", "bookCount": 3, "books": [{"key": "advantage", "title": "优势谈判", "colorToken": "book-1", "displayIndex": 1}, {"key": "harvard", "title": "哈佛商学院谈判课", "colorToken": "book-2", "displayIndex": 2}, {"key": "negotiation", "title": "谈判", "colorToken": "book-3", "displayIndex": 3}], "crossBookEdges": 3, "views": 2, "hasSkill": true, "unnamed": true, "noDescription": true}, {"routeKey": "regenerative-growing--477e79", "name": "再生种植知识", "description": "再生种植知识", "bookCount": 2, "books": [{"key": "soil-ecosystems", "title": "土壤生态的观察循环", "colorToken": "book-1", "displayIndex": 1}, {"key": "urban-balcony-gardening", "title": "阳台种植的循环工作法", "colorToken": "book-2", "displayIndex": 2}], "crossBookEdges": 1, "views": 2, "hasSkill": true, "unnamed": false, "noDescription": true}], "totals": {"n": 3, "books": 7, "edges": 16}};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let query = "", sortBy = "name";
+function render() {
+  const rows = D.collections.filter((c) => [c.name,c.description,...c.books.map((b)=>b.title)].join(" ").toLocaleLowerCase("zh-CN").includes(query.toLocaleLowerCase("zh-CN"))).sort((a,b) => sortBy === "relations" ? b.crossBookEdges-a.crossBookEdges : sortBy === "books" ? b.bookCount-a.bookCount : a.name.localeCompare(b.name,"zh-CN"));
+  const t = {n:rows.length,books:rows.reduce((n,c)=>n+c.bookCount,0),edges:rows.reduce((n,c)=>n+c.crossBookEdges,0)};
+  document.getElementById("tally").innerHTML =
+    `<b>${t.n}</b> 个书单 · <b>${t.books}</b> 本书 · <b>${t.edges}</b> 条跨书关系`;
+  document.getElementById("list").innerHTML = rows.length ? rows.map((c) => {
+    const href = c.routeKey.startsWith("negotiation-strategy") ? "j-collection-overview-codex.html" : "#";
+    return `<li class="row"><a href="${href}">
+      <div>
+        <p class="rname">${esc(c.name)}${c.unnamed ? `<span class="unnamed">未命名</span>` : ""}</p>
+        ${c.noDescription ? "" : `<p class="rdesc">${esc(c.description)}</p>`}
+        <p class="rbooks">${c.books.map((b) => `<span>${esc(b.title)}</span>`).join("")}</p>
+      </div>
+      <div class="rstats">
+        <span class="edges"><b class="${c.crossBookEdges < 5 ? "thin" : ""}">${c.crossBookEdges}</b> 条跨书关系</span>
+        <span>${c.bookCount} 本书 · ${c.views} 个视图</span>
+        ${c.hasSkill ? `<span class="skillmark">Collection Skill</span>` : ""}
+      </div>
+    </a></li>`;
+  }).join("") : `<li class="empty-list">没有匹配的书单。</li>`;
+}
+document.getElementById("collection-search").addEventListener("input",(e)=>{query=e.target.value;render()});
+document.getElementById("collection-sort").addEventListener("change",(e)=>{sortBy=e.target.value;render()});
+render();
+
+</script>
+</body>
+</html>
