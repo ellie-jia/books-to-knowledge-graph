@@ -51,6 +51,14 @@ function fontSizeOf(selector: string): string | null {
   return rule?.body.match(/font-size:\s*([^;]+);/)?.[1]?.trim() ?? null;
 }
 
+function rulesForSelectorPrefix(prefix: string): string {
+  const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((match) => match[1]!.split(",").some((selector) => selector.trim().startsWith(prefix)))
+    .map((match) => match[0]);
+  expect(rules, `${prefix} 规则不存在`).not.toHaveLength(0);
+  return rules.join("\n");
+}
+
 function rulesForExactSelectors(selectors: readonly string[]): string {
   return selectors.flatMap((selector) => {
     const rules = cssRules().filter((candidate) => candidate.selector === selector);
@@ -106,14 +114,6 @@ describe("book colours", () => {
 });
 
 describe("explore page adopts the scale", () => {
-  function rulesForSelectorPrefix(prefix: string): string {
-    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter((match) => match[1]!.split(",").some((selector) => selector.trim().startsWith(prefix)))
-      .map((match) => match[0]);
-    expect(rules, `${prefix} 规则不存在`).not.toHaveLength(0);
-    return rules.join("\n");
-  }
-
   const VIEW_GUIDE_REGION = rulesForSelectorPrefix(".view-guide");
   const EXPLORE_INDEX_REGION = rulesForSelectorPrefix(".explore-index");
   const PANORAMA_REGION = rulesForSelectorPrefix(".panorama");
@@ -177,6 +177,43 @@ describe("explore page adopts the scale", () => {
     expect(CSS).toMatch(/\.explore-index-controls\s*\{[^}]*margin:\s*var\(--space-6\) 0 var\(--space-5\)/);
     expect(CSS).not.toMatch(/\.explore-index-page\s*\{[^}]*margin:\s*calc\([^}]*-1/);
     expect(CSS).not.toMatch(/\.explore-index-controls\s*\{[^}]*margin-inline:\s*calc\([^}]*-1/);
+  });
+});
+
+describe("guided reading uses the editorial token contract", () => {
+  const GUIDED_REGION = rulesForSelectorPrefix(".guided-");
+
+  it("uses the semantic type roles", () => {
+    expect(fontSizeOf(".guided-header h1")).toBe("var(--font-size-display)");
+    expect(fontSizeOf(".guided-header-standfirst")).toBe("var(--font-size-lede)");
+    expect(fontSizeOf(".guided-header-goal")).toBe("var(--font-size-lede)");
+    expect(fontSizeOf(".guided-verdict-text")).toBe("var(--font-size-lede)");
+    expect(fontSizeOf(".guided-section-title")).toBe("var(--font-size-title)");
+    expect(fontSizeOf(".guided-path-title")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".guided-step-title")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".guided-reading-prose")).toBe("var(--font-size-prose)");
+    expect(fontSizeOf(".guided-step-explanation")).toBe("var(--font-size-meta)");
+    expect(fontSizeOf(".guided-label")).toBe("var(--font-size-micro)");
+    expect(fontSizeOf(".guided-source-meta")).toBe("var(--font-size-nano)");
+    expect(tokenValue("--font-mono")).not.toBeNull();
+    expect(tokenValue("--radius-sheet")).toBe("2px");
+    expect(tokenValue("--figure-max-width")).toBe("60rem");
+  });
+
+  it("uses no local size or color literals", () => {
+    expect(GUIDED_REGION.match(/font-size:\s*[\d.]+(px|rem)/g) ?? []).toHaveLength(0);
+    expect(GUIDED_REGION).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+
+  it("locks the reading composition", () => {
+    expect(rulesForExactSelectors([".guided-reading"])).toContain("display: grid");
+    expect(rulesForExactSelectors([".guided-question-readpair"])).toContain("max-width: var(--page-max-width)");
+    expect(rulesForExactSelectors([".guided-question-steps"])).toContain("max-width: var(--content-max-width)");
+    expect(rulesForExactSelectors([".guided-figure"])).toContain("max-width: var(--figure-max-width)");
+    expect(rulesForExactSelectors([".guided-step-list"])).toContain("gap: 1px");
+    expect(rulesForExactSelectors([".guided-path"])).not.toContain("grid-template-columns");
+    expect(rulesForExactSelectors([".guided-reading"])).not.toMatch(/--font-size-(prose|meta)|--line-height-prose/);
+    expect(GUIDED_REGION).not.toContain("mode-expert");
   });
 });
 
