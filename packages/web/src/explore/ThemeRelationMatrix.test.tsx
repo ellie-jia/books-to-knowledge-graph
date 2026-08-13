@@ -37,9 +37,10 @@ describe("ThemeRelationMatrix", () => {
     const onSelectCell = vi.fn();
     render(<ThemeRelationMatrix matrix={MATRIX} edges={[EDGE]} onSelectTheme={onSelectTheme} onSelectCell={onSelectCell} />);
 
+    expect(screen.getByRole("rowheader", { name: /聚焦问题\s*1 个节点/ })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "聚焦问题 × 行动方法：提供佐证" }));
     expect(onSelectCell).toHaveBeenCalledWith(MATRIX.cells[0]);
-    await user.click(screen.getByRole("columnheader", { name: "行动方法" }).querySelector("button")!);
+    await user.click(screen.getByRole("columnheader", { name: /行动方法/ }).querySelector("button")!);
     expect(onSelectTheme).toHaveBeenCalledWith(columnTheme.id);
   });
 
@@ -48,6 +49,7 @@ describe("ThemeRelationMatrix", () => {
     render(<ThemeRelationMatrix matrix={emptyMatrix} edges={[EDGE]} onSelectTheme={vi.fn()} onSelectCell={vi.fn()} />);
     expect(screen.getByLabelText("聚焦问题 × 行动方法：暂无关系")).not.toHaveAttribute("role", "button");
     expect(screen.queryByRole("button", { name: "聚焦问题 × 行动方法：暂无关系" })).toBeNull();
+    expect(screen.getByLabelText("聚焦问题 × 行动方法：暂无关系")).toHaveTextContent("");
   });
 
   it("reports isolated themes beneath a sparse matrix", () => {

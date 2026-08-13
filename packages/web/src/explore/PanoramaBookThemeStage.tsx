@@ -60,13 +60,15 @@ export function PanoramaBookThemeStage({ books, themesByBook, selectedBookKeys, 
 
   return (
     <section className="panorama-book-theme-stage" aria-labelledby="panorama-book-theme-stage-heading" data-testid="panorama-book-theme-stage">
-      <div className="panorama-section-heading">
-        <div>
-          <p className="panorama-kicker">{t("common:panorama.bookRailEyebrow")}</p>
-          <h2 id="panorama-book-theme-stage-heading">{t("common:panorama.bookRailHeading")}</h2>
+      <h2 id="panorama-book-theme-stage-heading" className="visually-hidden">{t("common:panorama.bookRailHeading")}</h2>
+      {books.length > 4 ? <div className="panorama-book-rail-head">
+        <p>{t("common:panorama.manyBooksHint")}</p>
+        <div className="panorama-book-rail-actions">
+          <button type="button" onClick={() => scrollToIndex(rangeStart - 1)} aria-label={t("common:panorama.previousBooks")}>←</button>
+          <span className="panorama-book-range">{t("common:panorama.bookRange", { start: rangeStart + 1, end: Math.min(rangeStart + visibleCount, books.length), total: books.length })}</span>
+          <button type="button" onClick={() => scrollToIndex(rangeStart + 1)} aria-label={t("common:panorama.nextBooks")}>→</button>
         </div>
-        <span className="panorama-book-range">{t("common:panorama.bookRange", { start: rangeStart + 1, end: Math.min(rangeStart + visibleCount, books.length), total: books.length })}</span>
-      </div>
+      </div> : null}
       <div
         ref={scrollRef}
         className="panorama-book-theme-scroll"
@@ -80,7 +82,7 @@ export function PanoramaBookThemeStage({ books, themesByBook, selectedBookKeys, 
         {books.map((book) => (
           <div role="listitem" className="panorama-book-theme-column" key={book.key}>
             <button type="button" aria-label={book.title} className={`panorama-book-selector panorama-book-selector--${book.colorToken}`} aria-pressed={selectedBookKeys.includes(book.key)} onClick={() => onSelectBook(book.key)}>
-              <span className="panorama-book-selector-index">{String(book.displayIndex).padStart(2, "0")}</span>
+              <span className="panorama-book-selector-index">{book.displayIndex}</span>
               <strong>{book.title}</strong>
               <small>{t("common:panorama.themeCount", { count: book.themeCount })} · {relationCountByBookKey[book.key] ?? 0}</small>
             </button>

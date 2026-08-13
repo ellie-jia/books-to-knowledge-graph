@@ -20,6 +20,8 @@ describe("PanoramaBookThemeStage", () => {
     expect(screen.getByRole("button", { name: "第 9 本书" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: /主题 9/ })).toBeTruthy();
     expect(list).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("button", { name: "上一组书籍" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "下一组书籍" })).toBeTruthy();
     const scrollTo = vi.fn();
     Object.defineProperty(list, "scrollTo", { configurable: true, value: scrollTo });
     const user = userEvent.setup();
@@ -31,5 +33,11 @@ describe("PanoramaBookThemeStage", () => {
     await user.click(screen.getByRole("button", { name: /主题 9/ }));
     expect(onSelectTheme).toHaveBeenCalledWith("theme:book-9:main");
     fireEvent.scroll(list);
+  });
+
+  it("keeps the rail controls out of compact collections", () => {
+    render(<PanoramaBookThemeStage books={books.slice(0, 4)} themesByBook={themesByBook} selectedBookKeys={["book-1", "book-2"]} relationCountByBookKey={{}} activeThemeId={null} onSelectBook={vi.fn()} onSelectTheme={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "上一组书籍" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "下一组书籍" })).toBeNull();
   });
 });

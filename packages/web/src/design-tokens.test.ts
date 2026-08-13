@@ -143,11 +143,40 @@ describe("explore page adopts the scale", () => {
   });
 
   it("locks the converged Explore topic field", () => {
-    expect(CSS).toMatch(/\.explore-index-shell\s*\{[^}]*max-width:\s*var\(--page-max-width\)/);
+    expect(CSS).toMatch(/\.explore-index-shell\s*\{[^}]*width:\s*100%/);
     expect(CSS).toMatch(/\.explore-index-controls\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.explore-topic-row\s*\{[^}]*border-bottom:/);
+    expect(CSS).toMatch(/\.explore-topic-row\s*\{[^}]*grid-template-columns:\s*2\.4rem minmax\(0, 1fr\) auto auto/);
     expect(CSS).toMatch(/\.explore-index-list\s*\{[^}]*grid-template-columns:\s*1fr/);
+    expect(CSS).not.toMatch(/\.explore-index-page\s*\{[^}]*radial-gradient/);
     expect(CSS).toMatch(/@media \(max-width:\s*42rem\)/);
+  });
+
+  it("locks the prototype panorama surface treatment", () => {
+    expect(CSS).toMatch(/\.knowledge-panorama\s*\{[^}]*--font-size-item:\s*14px[^}]*--font-size-prose:\s*13px[^}]*--font-size-meta:\s*11\.5px[^}]*--line-height-prose:\s*1\.7/);
+    expect(CSS).toMatch(/\.panorama-book-selector\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--surface\)/);
+    expect(CSS).toMatch(/\.panorama-theme-selector\s*\{[^}]*border-inline-start:\s*3px solid var\(--book-1\)/);
+    expect(CSS).toMatch(/\.panorama-inspector\s*\{[^}]*border:\s*1px solid var\(--border-strong\)/);
+    expect(CSS).toMatch(/\.panorama-matrix-section,[\s\S]*?border-top:\s*2px solid var\(--text-strong\)/);
+    expect(CSS).toMatch(/\.panorama-matrix thead th\s*\{[^}]*font-size:\s*var\(--font-size-meta\)/);
+    expect(CSS).toMatch(/\.panorama-matrix tbody th\s*\{[^}]*font-size:\s*var\(--font-size-ui\)/);
+    expect(CSS).toMatch(/\.panorama-matrix-note\s*\{[^}]*font-family:\s*var\(--font-mono\)[^}]*font-size:\s*var\(--font-size-micro\)[^}]*letter-spacing:\s*0\.04em/);
+    expect(CSS).toMatch(/\.panorama-matrix-lede\s*\{[^}]*max-width:\s*46rem[^}]*color:\s*#44544b[^}]*font-family:\s*var\(--font-serif\)[^}]*font-size:\s*var\(--font-size-prose\)/);
+    expect(CSS).toMatch(/\.panorama-matrix-scroll\s*\{[^}]*margin-top:\s*0/);
+    expect(CSS).toMatch(/\.panorama-matrix-scroll\s*\{[^}]*max-height:\s*68vh[^}]*overflow-y:\s*auto[^}]*scrollbar-gutter:\s*stable[^}]*scrollbar-width:\s*thin/);
+    expect(CSS).toMatch(/\.explore-surface-standfirst\s*\{[^}]*font-family:\s*var\(--font-serif\)/);
+    expect(CSS).toMatch(/\.explore-surface-tally\s*\{[^}]*font-family:\s*var\(--font-mono\)[^}]*font-size:\s*var\(--font-size-micro\)/);
+    expect(CSS).toMatch(/\.panorama-inspector-node-title\s*\{[^}]*font-size:\s*var\(--font-size-item\)/);
+    expect(CSS).toMatch(/\.panorama-inspector-node-meta\s*\{[^}]*font-family:\s*var\(--font-mono\)[^}]*font-size:\s*var\(--font-size-nano\)/);
+    expect(CSS).toMatch(/\.panorama-inspector-node-summary\s*\{[^}]*font-size:\s*var\(--font-size-meta\)/);
+  });
+
+  it("keeps the explore index inside the same shared page frame as the panorama", () => {
+    expect(CSS).toMatch(/\.explore-index-page\s*\{[^}]*padding-bottom:\s*var\(--space-7\)/);
+    expect(CSS).toMatch(/\.explore-index-shell\s*\{[^}]*width:\s*100%/);
+    expect(CSS).toMatch(/\.explore-index-controls\s*\{[^}]*margin:\s*var\(--space-6\) 0 var\(--space-5\)/);
+    expect(CSS).not.toMatch(/\.explore-index-page\s*\{[^}]*margin:\s*calc\([^}]*-1/);
+    expect(CSS).not.toMatch(/\.explore-index-controls\s*\{[^}]*margin-inline:\s*calc\([^}]*-1/);
   });
 });
 

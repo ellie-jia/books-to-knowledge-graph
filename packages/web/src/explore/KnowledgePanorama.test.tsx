@@ -45,7 +45,7 @@ describe("KnowledgePanorama", () => {
 
     expect(screen.getByTestId("knowledge-panorama")).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
-    expect(screen.getByRole("heading", { name: "书间主题关系" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "《优势谈判》× 《哈佛谈判术》" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "聚焦问题 × 行动方法：提供佐证" }));
     expect(screen.getByTestId("panorama-relation-details")).toBeTruthy();
     expect(screen.getByText("方法支撑问题判断。")).toBeTruthy();
@@ -53,8 +53,6 @@ describe("KnowledgePanorama", () => {
     expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("识别真正问题 → 形成行动方案");
     expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("supports");
     expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("n-a");
-    await user.click(screen.getByTestId("panorama-relation-details").querySelector("button")!);
-    expect(screen.queryByTestId("panorama-relation-details")).toBeNull();
   });
 
   it("shows the prompt when only one book is selected and opens theme nodes", async () => {

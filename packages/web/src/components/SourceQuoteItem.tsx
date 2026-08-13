@@ -45,11 +45,13 @@ export function SourceQuoteItem({
   source,
   localSourceFingerprint,
   routeKey,
+  variant = "default",
 }: {
   source: SourceSpan;
   /** `null` for ai_synthesis nodes: no book means no local source to probe or expand into. */
   localSourceFingerprint: string | null;
   routeKey: string;
+  variant?: "default" | "panorama";
 }) {
   const { t } = useTranslation();
   const [probe, setProbe] = useState<ProbeState>({ status: "loading" });
@@ -106,6 +108,30 @@ export function SourceQuoteItem({
         : probe.status === "resolved" && probe.availability.state === "mismatch"
           ? t("common:nodeDetails.sourceMismatch")
           : null;
+
+  if (variant === "panorama") {
+    return (
+      <li className="source-quote-item source-quote-item--panorama" data-testid="source-quote-item">
+        <p className="source-quote-meta">
+          {source.display.chapterLabel} ·{" "}
+          {t("knowledge:source.paragraphRange", {
+            start: source.display.paragraphStart,
+            end: source.display.paragraphEnd,
+          })}
+        </p>
+        <blockquote className="source-quote">{source.quote}</blockquote>
+        {disabledReason ? <p role="status" className="source-quote-disabled-reason">{disabledReason}</p> : null}
+        {ready ? (
+          <Link
+            to={`/collections/${routeKey}/sources?book=${encodeURIComponent(source.bookKey)}&chapter=${encodeURIComponent(source.chapterKey)}&source=${encodeURIComponent(source.key)}`}
+            className="source-quote-open"
+          >
+            {t("common:panorama.openSource")}
+          </Link>
+        ) : null}
+      </li>
+    );
+  }
 
   return (
     <li className="source-quote-item" data-testid="source-quote-item">

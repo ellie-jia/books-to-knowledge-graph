@@ -75,6 +75,7 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
   const query = searchParams.get("q") ?? "";
   const items = filterExploreEntries(data.viewIndex, { query, kinds, bookKeys }, categorySearchTerms);
   const grouped = groupExploreEntries(items);
+  const bookByKey = new Map(data.viewIndex.books.map((book) => [book.bookKey, book]));
   const invalidParams = rawKinds.some((value) => !validKinds.has(value)) || rawBooks.some((value) => !validBooks.has(value));
 
   useEffect(() => {
@@ -112,19 +113,19 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
           bookCount={data.viewIndex.books.length}
           {...exploreSurfaceStats(data.viewIndex)}
         />
-        <p className="explore-index-note">{t("common:exploreIndex.indexNote")}</p>
         <div className="explore-index-filtered-summary" aria-live="polite">
           <span data-testid="explore-index-view-count">{items.length}</span>
           <span>{t("common:exploreIndex.viewCountLabel")}</span>
-          <span className="explore-index-total-divider">/</span>
+          <span aria-hidden="true">·</span>
+          <span>{t("common:exploreIndex.coveragePrefix")}</span>
           <span data-testid="explore-index-covered-count">{coveredNodeCount(items)} / {data.viewIndex.totalNodeCount}</span>
           <span>{t("common:exploreIndex.coveredLabel")}</span>
         </div>
+        <p className="explore-index-note">{t("common:exploreIndex.indexNote")}</p>
 
         <section className="explore-index-controls" aria-label={t("common:exploreIndex.filtersLabel")}>
           <label className="explore-index-search">
-            <span className="visually-hidden">{t("common:exploreIndex.searchLabel")}</span>
-            <span className="explore-index-search-icon" aria-hidden="true">{t("common:exploreIndex.searchMark")}</span>
+            <span className="explore-index-search-icon">{t("common:exploreIndex.searchLabel")}</span>
             <input
               ref={searchRef}
               value={query}
@@ -138,29 +139,36 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
             {query ? <button type="button" className="explore-index-clear-search" onClick={() => { const next = new URLSearchParams(searchParams); next.delete("q"); setSearchParams(next); searchRef.current?.focus(); }} aria-label={t("common:exploreIndex.clearSearch")}>×</button> : null}
           </label>
           <div className="explore-index-facets">
-            <fieldset>
-              <legend>{t("common:exploreIndex.kindFilterLabel")}</legend>
-              {categories.map((category) => (
-                <label key={category} className={`explore-index-chip explore-index-chip--${category}`}>
-                  <input type="checkbox" checked={kinds.has(category)} onChange={(event) => updateFacet("kind", category, event.target.checked)} />
-                  <span>{categoryLabels[category]}</span>
-                </label>
-              ))}
-            </fieldset>
-            <fieldset>
-              <legend>{t("common:exploreIndex.bookFilterLabel")}</legend>
-              {data.viewIndex.books.map((book) => (
-                <label key={book.bookKey} className="explore-index-chip explore-index-chip--book">
-                  <input type="checkbox" checked={bookKeys.has(book.bookKey)} onChange={(event) => updateFacet("book", book.bookKey, event.target.checked)} />
-                  <span>{book.title}</span>
-                </label>
-              ))}
-            </fieldset>
-            {query || kinds.size > 0 || bookKeys.size > 0 ? <button type="button" className="explore-index-reset" onClick={reset}>{t("common:exploreIndex.resetFilters")}</button> : null}
+            <div className="explore-index-facet-group" role="group" aria-label={t("common:exploreIndex.kindFilterAriaLabel")}>
+              <span className="explore-index-facet-label">{t("common:exploreIndex.kindFilterLabel")}</span>
+              <div className="explore-index-facet-options">
+                {categories.map((category) => (
+                  <label key={category} className={`explore-index-chip explore-index-chip--${category}`}>
+                    <input type="checkbox" checked={kinds.has(category)} onChange={(event) => updateFacet("kind", category, event.target.checked)} />
+                    <span>{categoryLabels[category]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="explore-index-facet-group" role="group" aria-label={t("common:exploreIndex.bookFilterAriaLabel")}>
+              <span className="explore-index-facet-label">{t("common:exploreIndex.bookFilterLabel")}</span>
+              <div className="explore-index-facet-options">
+                {data.viewIndex.books.map((book) => (
+                  <label key={book.bookKey} className="explore-index-chip explore-index-chip--book">
+                    <input type="checkbox" checked={bookKeys.has(book.bookKey)} onChange={(event) => updateFacet("book", book.bookKey, event.target.checked)} />
+                    <i className={`book-index book-index--${((book.displayIndex - 1) % 6) + 1}`} aria-hidden="true">{book.displayIndex}</i>
+                    <span>{book.title}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="explore-index-resultbar">
+            <span role="status"><b>{items.length}</b> {t("common:exploreIndex.resultViewCountLabel")}</span>
+            <button type="button" className="explore-index-reset" onClick={reset}>{t("common:exploreIndex.resetFilters")}</button>
           </div>
         </section>
 
-        <p className="explore-index-results" role="status">{t("common:exploreIndex.resultCount", { count: items.length })}</p>
         {items.length === 0 ? (
           <section className="explore-index-empty" aria-live="polite">
             <span className="explore-index-empty-mark" aria-hidden="true">∅</span>
@@ -178,20 +186,24 @@ function ExploreIndexContent({ data }: { readonly data: Extract<ExploreIndexLoad
               return (
                 <section className={`explore-index-category explore-index-category--${category}`} key={category}>
                   <div className="explore-index-category-heading">
-                    <div>
-                      <p className="explore-index-category-index">0{categories.indexOf(category) + 1}</p>
-                      <h2>{categoryLabels[category]}</h2>
-                    </div>
-                    <span>{categoryItems.length}</span>
+                    <h2>{categoryLabels[category]}</h2>
+                    <span>{categoryItems.length} {t("common:exploreIndex.categoryCountSuffix")}</span>
                   </div>
                   <div className="explore-index-list">
-                    {visible.map((item) => (
+                    {visible.map((item, itemIndex) => (
                       <Link className="explore-topic-row" to={item.href} key={item.key}>
-                        <span className="explore-topic-row-meta"><span>{item.bookTitles.join(" · ")}</span><span>{item.nodeCount} {t("common:exploreIndex.nodesShort")}</span></span>
-                        <strong>{item.title}</strong>
-                        <span className="explore-topic-row-conclusion">{item.conclusion}</span>
-                        <span className="explore-topic-row-reason">{item.reason}</span>
-                        <span className="explore-topic-row-arrow" aria-hidden="true">↗</span>
+                        <span className="explore-topic-row-number" aria-hidden="true">{String(itemIndex + 1).padStart(3, "0")}</span>
+                        <span className="explore-topic-row-main">
+                          <strong>{item.title}</strong>
+                          <span className="explore-topic-row-conclusion">{item.conclusion ?? item.reason}</span>
+                        </span>
+                        <span className="explore-topic-row-books" aria-label={item.bookTitles.join("、")}>
+                          {item.bookKeys.map((bookKey) => {
+                            const book = bookByKey.get(bookKey);
+                            return book ? <i className={`book-index book-index--${((book.displayIndex - 1) % 6) + 1}`} key={bookKey} title={book.title}>{book.displayIndex}</i> : null;
+                          })}
+                        </span>
+                        <span className="explore-topic-row-nodes">{item.nodeCount} {t("common:exploreIndex.nodesShort")}</span>
                       </Link>
                     ))}
                   </div>

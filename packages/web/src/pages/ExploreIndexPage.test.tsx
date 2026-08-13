@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter, type LoaderFunctionArgs } from "react-router-dom";
@@ -95,6 +95,8 @@ describe("ExploreIndexPage", () => {
     expect(await screen.findByTestId("page-explore-index")).toBeTruthy();
     expect(screen.getByTestId("explore-index-view-count")).toHaveTextContent("18");
     expect(screen.getByTestId("explore-index-covered-count")).toHaveTextContent("6 / 6");
+    expect(screen.getAllByText("001", { selector: ".explore-topic-row-number" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "重置全部筛选" })).toBeTruthy();
     expect(calls).toEqual([
       `/data/collections/${routeKey}/collection.json`,
       `/data/collections/${routeKey}/views/index.json`,
@@ -120,12 +122,12 @@ describe("ExploreIndexPage", () => {
     expect(screen.getByTestId("explore-index-view-count")).toHaveTextContent("6");
     expect(screen.getByTestId("explore-index-covered-count")).toHaveTextContent("6 / 6");
     const user = userEvent.setup();
-    const search = screen.getByPlaceholderText("搜索问题、结论、理由或书名…");
+    const search = screen.getByPlaceholderText("搜索问题、概念或书名，例如「僵局」「流程」「ICAP」");
     await user.clear(search);
     await user.type(search, "跨书主题 1");
-    expect(screen.getByTestId("explore-index-view-count")).toHaveTextContent("1");
+    await waitFor(() => expect(screen.getByTestId("explore-index-view-count")).toHaveTextContent("1"));
     expect(screen.getByTestId("explore-index-covered-count")).toHaveTextContent("1 / 6");
-    await user.click(screen.getByRole("button", { name: "重置筛选" }));
+    await user.click(screen.getByRole("button", { name: "重置全部筛选" }));
     expect(search).toHaveFocus();
     expect(router.state.location.search).toBe("");
   });

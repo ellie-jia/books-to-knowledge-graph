@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { ExploreSurfaceHeader } from "../components/ExploreSurfaceHeader.js";
 import { buildPanoramaModel, defaultPanoramaSelection, updatePanoramaSelection } from "./knowledge-panorama-model.js";
 import { PanoramaBookThemeStage } from "./PanoramaBookThemeStage.js";
-import { PanoramaConnectionBand } from "./PanoramaConnectionBand.js";
 import { PanoramaInspector } from "./PanoramaInspector.js";
 import { buildPanoramaInspectorModel, type PanoramaInspectorSelection } from "./panorama-inspector-model.js";
 import { ThemeRelationMatrix } from "./ThemeRelationMatrix.js";
@@ -122,7 +121,6 @@ export function KnowledgePanorama({
       />
       <div className="panorama-stage-layout">
         <div className="panorama-stage-main">
-          <PanoramaConnectionBand books={model.books} selectedBookKeys={model.selectedBookKeys} relationCountByBookPair={model.relationCountByBookPair} />
           <PanoramaBookThemeStage
             books={model.books}
             themesByBook={model.themesByBook}
@@ -164,7 +162,6 @@ export function KnowledgePanorama({
             setSelection(returnThemeId ? { kind: "theme", themeId: returnThemeId } : { kind: "empty" });
             onClearNode();
           }}
-          onClose={clearInspector}
         />
       </div>
     </div>

@@ -415,7 +415,7 @@ describe("ExplorePage — canvas", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-panorama");
 
-    const originalTrigger = await screen.findByRole("button", { name: /^主题 A1 个知识点$/ });
+    const originalTrigger = document.querySelector<HTMLButtonElement>('[data-panorama-theme-id="theme:advantage:theme-a"]')!;
     originalTrigger.focus();
     fireEvent.click(originalTrigger);
     fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
@@ -433,9 +433,9 @@ describe("ExplorePage — canvas", () => {
       expect(router.state.location.search).toContain("node=n_2");
     });
 
-    await user.click(screen.getByRole("button", { name: "关闭" }));
+    await user.click(screen.getByRole("button", { name: /返回「主题 [AB]」/ }));
     await vi.waitFor(() => {
-      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent(/主题 [AB]/);
       expect(router.state.location.search).not.toContain("node=");
     });
   });
@@ -458,14 +458,14 @@ describe("ExplorePage — canvas", () => {
     // there is no prior entry for Back to test against, and the assertion below is vacuous.
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-panorama");
-    fireEvent.click(await screen.findByRole("button", { name: /^主题 A1 个知识点$/ }));
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-panorama-theme-id="theme:advantage:theme-a"]')!);
     fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
     await screen.findByTestId("panorama-inspector");
 
-    await user.click(screen.getByRole("button", { name: "关闭" }));
+    await user.click(screen.getByRole("button", { name: /返回「主题 A」/ }));
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("主题 A");
     });
 
     // Close replaced the "node=n_1" entry in place rather than pushing a new one, so Back must
@@ -473,7 +473,7 @@ describe("ExplorePage — canvas", () => {
     router.navigate(-1);
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("主题 A");
     });
   });
 

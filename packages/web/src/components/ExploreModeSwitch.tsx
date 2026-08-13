@@ -20,18 +20,12 @@ export function ExploreModeSwitch({ routeKey, activeMode, topicViewCount, covere
   return (
     <nav className="explore-mode-switch" aria-label={t("common:exploreIndex.modeLabel")}>
       <Link to={panoramaPath} className={`explore-mode-switch-cell${activeMode === "panorama" ? " active" : ""}`} aria-current={activeMode === "panorama" ? "page" : undefined}>
-        <span className="explore-mode-switch-mark" aria-hidden="true">{t("common:exploreIndex.panoramaMark")}</span>
-        <span>
-          <strong>{t("common:exploreSurface.panoramaTitle")}</strong>
-          <small>{t("common:exploreSurface.panoramaDescription")}</small>
-        </span>
+        <strong>{t("common:exploreSurface.panoramaTitle")}</strong>
+        <small>{t("common:exploreSurface.panoramaDescription")}</small>
       </Link>
       <Link to={indexPath} className={`explore-mode-switch-cell${activeMode === "topics" ? " active" : ""}`} aria-current={activeMode === "topics" ? "page" : undefined}>
-        <span className="explore-mode-switch-mark" aria-hidden="true">{t("common:exploreIndex.topicViewsMark")}</span>
-        <span>
-          <strong>{t("common:exploreSurface.topicsTitle")}</strong>
-          <small>{t("common:exploreSurface.topicsDescription", { topicViewCount, coveredNodeCount, totalNodeCount })}</small>
-        </span>
+        <strong>{t("common:exploreSurface.topicsTitle")}</strong>
+        <small>{t("common:exploreSurface.topicsDescription", { topicViewCount, coveredNodeCount, totalNodeCount })}</small>
       </Link>
     </nav>
   );
