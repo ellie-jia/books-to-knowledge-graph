@@ -1661,6 +1661,20 @@ dist/data/collections/<routeKey>/
 
 ## 6.6 统一探索页
 
+### Explore visual source of truth
+
+Explore visual source of truth: g-knowledge-panorama-codex.html。生产页面必须保持该批准原型的
+阅读顺序、编辑式留白、层级、密度、响应式折叠和 inline detail 交互；原型对应的设计系统页面
+`docs/design/design-system.html` 是颜色、字体、间距、规则和表面 token 的来源。
+
+- topic index: editorial rows, not a card grid。专题索引使用扁平、可搜索、可筛选的分类行，保留五项展开/收起和 URL 筛选语义，不恢复 dashboard 卡片网格。
+- panorama: horizontal book/theme stage plus sticky inspector。知识全景把所有书籍和主题放进同一横向 stage，宽屏右侧 inspector sticky，小屏按顺序落到 stage 后方。
+- full-graph node details render inline in the panorama inspector。点击节点写入 `?node=<id>`，详情、来源、结构关系和专题视图链接在同一 inspector 内呈现；Authored Canvas、MethodChain 和单书地图继续使用既有 NodeDetails overlay。
+- matrix viewport: max-height 68vh with sticky row and column headings。关系矩阵允许双轴滚动，空关系单元为非交互的斜线纹理，非空单元打开同一 inspector。
+
+该视觉合同不改变 ViewIndex v2、Compiler、Schema、发布产物、路由、筛选、KnowledgeEdge 或
+Authored Canvas/MethodChain 的运行时数据合同；它只规定 Explore 生产表面的呈现与详情位置。
+
 ### 目的
 
 统一探索页承载两种渲染模式：
