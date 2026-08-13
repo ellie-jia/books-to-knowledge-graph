@@ -73,14 +73,14 @@ for (const viewport of VIEWPORTS) {
       await assertNoHorizontalOverflow(page);
       await assertAtLeastTouchTarget(page, ".language-switcher button");
       await assertAtLeastTouchTarget(page, ".collection-workspace-nav > a");
-      await assertAtLeastTouchTarget(page, ".panorama-book-card");
-      await assertAtLeastTouchTarget(page, ".panorama-theme-tile");
+      await assertAtLeastTouchTarget(page, ".panorama-book-selector");
+      await assertAtLeastTouchTarget(page, ".panorama-theme-selector");
       await assertAtLeastTouchTarget(page, ".panorama-matrix-cell:not(.is-empty)");
 
-      await page.locator(".panorama-theme-tile").first().click();
+      await page.locator(".panorama-theme-selector").first().click();
       await expect(page.getByTestId("panorama-theme-details")).toBeVisible();
       await page.getByRole("button", { name: /识别谈判僵局|Identify the negotiation deadlock/ }).click();
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByTestId("panorama-inspector")).toBeVisible();
       await assertNoHorizontalOverflow(page);
       await assertAtLeastTouchTarget(page, ".overlay-close");
     });

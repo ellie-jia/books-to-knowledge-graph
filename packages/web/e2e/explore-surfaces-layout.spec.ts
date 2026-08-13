@@ -36,7 +36,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId("page-explore-index")).toBeVisible();
       await assertNoPageOverflow(page);
       await assertTouchTarget(page, ".explore-index-search");
-      await assertTouchTarget(page, ".explore-index-card");
+      await assertTouchTarget(page, ".explore-topic-row");
       await expect(page.locator(".explore-index-controls")).toBeVisible();
     });
 
@@ -45,20 +45,20 @@ for (const viewport of VIEWPORTS) {
       await page.goto(PANORAMA_PATH);
       await expect(page.getByTestId("knowledge-panorama")).toBeVisible();
       await assertNoPageOverflow(page);
-      await assertTouchTarget(page, ".panorama-book-card");
-      await assertTouchTarget(page, ".panorama-theme-tile");
+      await assertTouchTarget(page, ".panorama-book-selector");
+      await assertTouchTarget(page, ".panorama-theme-selector");
       await assertTouchTarget(page, ".panorama-matrix-cell:not(.is-empty)");
 
       const scrollContainers = await page.evaluate(() => ({
-        rail: getComputedStyle(document.querySelector(".panorama-book-rail-scroll")!).overflowX,
+        rail: getComputedStyle(document.querySelector(".panorama-book-theme-scroll")!).overflowX,
         matrix: getComputedStyle(document.querySelector(".panorama-matrix-scroll")!).overflowX,
       }));
       expect(scrollContainers).toEqual({ rail: "auto", matrix: "auto" });
 
-      await page.locator(".panorama-theme-tile").first().click();
+      await page.locator(".panorama-theme-selector").first().click();
       await expect(page.getByTestId("panorama-theme-details")).toBeVisible();
       await page.getByRole("button", { name: "识别谈判僵局" }).click();
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByTestId("panorama-inspector")).toContainText("识别谈判僵局");
     });
   });
 }
@@ -70,7 +70,7 @@ test.describe("Explore discovery surfaces — reduced motion", () => {
     await registerE2RuntimeFixtures(page);
     await page.goto(PANORAMA_PATH);
     await expect(page.getByTestId("knowledge-panorama")).toBeVisible();
-    await expect.poll(() => page.locator(".panorama-book-rail-scroll").evaluate((element) => getComputedStyle(element).scrollBehavior)).toBe("auto");
+    await expect.poll(() => page.locator(".panorama-book-theme-scroll").evaluate((element) => getComputedStyle(element).scrollBehavior)).toBe("auto");
   });
 });
 

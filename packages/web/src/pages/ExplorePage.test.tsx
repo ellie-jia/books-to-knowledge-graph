@@ -409,7 +409,7 @@ describe("ExplorePage — canvas", () => {
     expect(document.querySelector(".react-flow")).toBeNull();
   });
 
-  it("opens node details via push for a node in another book and for an ai_synthesis node, both by full-collection id", async () => {
+  it("opens full-graph node details inline via push and keeps relation navigation inline", async () => {
     const user = userEvent.setup();
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
@@ -419,28 +419,24 @@ describe("ExplorePage — canvas", () => {
     originalTrigger.focus();
     fireEvent.click(originalTrigger);
     fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
-    // setSearchParams() re-runs the route's loader before committing the new location, and this
-    // first open also mounts the whole Overlay subtree (portal, focus trap, scroll lock) — under
-    // load that can outrun vi.waitFor's 1000ms default, so both the DOM and the URL are asserted
-    // together with more headroom.
     await vi.waitFor(
       () => {
-        expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+        expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("识别谈判僵局");
         expect(router.state.location.search).toContain("node=n_1");
       },
       { timeout: 3000 },
     );
 
-    await user.click(within(screen.getByTestId("node-details-relations")).getByRole("button", { name: "聚焦利益而非立场" }));
+    await user.click(within(screen.getByTestId("panorama-inspector-relations")).getByRole("button", { name: "聚焦利益而非立场" }));
     await vi.waitFor(() => {
-      expect(screen.getByTestId("node-details-title")).toHaveTextContent("聚焦利益而非立场");
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("聚焦利益而非立场");
       expect(router.state.location.search).toContain("node=n_2");
     });
 
     await user.click(screen.getByRole("button", { name: "关闭" }));
     await vi.waitFor(() => {
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
-      expect(document.activeElement).toBe(originalTrigger);
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
+      expect(router.state.location.search).not.toContain("node=");
     });
   });
 
@@ -451,7 +447,7 @@ describe("ExplorePage — canvas", () => {
 
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
     });
   });
 
@@ -464,12 +460,12 @@ describe("ExplorePage — canvas", () => {
     await screen.findByTestId("knowledge-panorama");
     fireEvent.click(await screen.findByRole("button", { name: /^主题 A1 个知识点$/ }));
     fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
-    await screen.findByTestId("node-details-title");
+    await screen.findByTestId("panorama-inspector");
 
     await user.click(screen.getByRole("button", { name: "关闭" }));
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
     });
 
     // Close replaced the "node=n_1" entry in place rather than pushing a new one, so Back must
@@ -477,7 +473,7 @@ describe("ExplorePage — canvas", () => {
     router.navigate(-1);
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
     });
   });
 

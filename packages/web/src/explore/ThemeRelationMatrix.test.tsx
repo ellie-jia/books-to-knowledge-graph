@@ -43,9 +43,16 @@ describe("ThemeRelationMatrix", () => {
     expect(onSelectTheme).toHaveBeenCalledWith(columnTheme.id);
   });
 
-  it("disables empty relation cells", () => {
+  it("renders empty relation cells as non-interactive hatched text", () => {
     const emptyMatrix: PanoramaMatrix = { ...MATRIX, cells: [{ ...MATRIX.cells[0]!, edgeIds: [], relationTypes: [] }] };
     render(<ThemeRelationMatrix matrix={emptyMatrix} edges={[EDGE]} onSelectTheme={vi.fn()} onSelectCell={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "聚焦问题 × 行动方法：暂无关系" })).toBeDisabled();
+    expect(screen.getByLabelText("聚焦问题 × 行动方法：暂无关系")).not.toHaveAttribute("role", "button");
+    expect(screen.queryByRole("button", { name: "聚焦问题 × 行动方法：暂无关系" })).toBeNull();
+  });
+
+  it("reports isolated themes beneath a sparse matrix", () => {
+    const sparse: PanoramaMatrix = { ...MATRIX, rowThemes: [rowTheme, { ...rowTheme, id: "theme:book-a:other", title: "孤立主题" }], cells: [MATRIX.cells[0]!, { rowThemeId: "theme:book-a:other", columnThemeId: columnTheme.id, edgeIds: [], relationTypes: [] }] };
+    render(<ThemeRelationMatrix matrix={sparse} edges={[EDGE]} onSelectTheme={vi.fn()} onSelectCell={vi.fn()} />);
+    expect(screen.getByTestId("panorama-matrix-isolated")).toHaveTextContent("1");
   });
 });

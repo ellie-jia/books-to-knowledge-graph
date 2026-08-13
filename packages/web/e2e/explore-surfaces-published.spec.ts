@@ -49,7 +49,7 @@ test("published Explore index filters, opens a real topic, and restores mode/que
 
   const search = page.locator(".explore-index-search input");
   await search.fill("停滞");
-  await expect(page.locator(".explore-index-card").filter({ hasText: "如何让停滞的谈判重新推进？" })).toHaveCount(1);
+  await expect(page.locator(".explore-topic-row").filter({ hasText: "如何让停滞的谈判重新推进？" })).toHaveCount(1);
 
   const advantage = page.getByRole("checkbox", { name: "优势谈判" });
   const harvard = page.getByRole("checkbox", { name: "哈佛商学院谈判课" });
@@ -58,7 +58,7 @@ test("published Explore index filters, opens a real topic, and restores mode/que
   await expect(advantage).toBeChecked();
   await expect(harvard).toBeChecked();
   await expect(page).toHaveURL(/book=advantage.*book=harvard|book=harvard.*book=advantage/);
-  await expect(page.locator(".explore-index-card").filter({ hasText: "如何让停滞的谈判重新推进？" })).toHaveCount(1);
+  await expect(page.locator(".explore-topic-row").filter({ hasText: "如何让停滞的谈判重新推进？" })).toHaveCount(1);
 
   const filteredIndexUrl = page.url();
   await page.getByRole("link", { name: /知识全景|Knowledge overview/ }).click();
@@ -81,7 +81,7 @@ test("published panorama opens authored theme, relation, source, and topic-view 
   const question = authoredQuestion(index);
 
   await page.goto(INDEX_PATH);
-  await page.locator(".explore-index-card").filter({ hasText: question.title }).first().click();
+  await page.locator(".explore-topic-row").filter({ hasText: question.title }).first().click();
   await expect(page).toHaveURL(new RegExp(`/explore/knowledge-canvas\\?preset=${question.presetKey}`));
   await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
 
@@ -89,8 +89,8 @@ test("published panorama opens authored theme, relation, source, and topic-view 
   await expect(page).toHaveURL(new RegExp(`/explore/knowledge-canvas\\?preset=full-graph`));
   await expect(page.getByTestId("knowledge-panorama")).toBeVisible();
 
-  const stalemateTheme = page.locator(".panorama-theme-tile").filter({ hasText: "僵局处理与让步设计" }).first();
-  const processTheme = page.locator(".panorama-theme-tile").filter({ hasText: "流程之力：改变互动" }).first();
+  const stalemateTheme = page.locator(".panorama-theme-selector").filter({ hasText: "僵局处理与让步设计" }).first();
+  const processTheme = page.locator(".panorama-theme-selector").filter({ hasText: "流程之力：改变互动" }).first();
   await expect(stalemateTheme).toBeVisible();
   await expect(processTheme).toBeVisible();
 
@@ -105,7 +105,7 @@ test("published panorama opens authored theme, relation, source, and topic-view 
 
   await stalemateTheme.click();
   await page.getByRole("button", { name: "困境与动力重建" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByTestId("panorama-inspector")).toContainText("困境与动力重建");
   await expect(page.getByRole("link", { name: /查看本章|View full chapter/ }).first()).toBeVisible();
   await expect(page.getByTestId("node-details-view-references").getByRole("link", { name: "如何让停滞的谈判重新推进？" })).toBeVisible();
 });

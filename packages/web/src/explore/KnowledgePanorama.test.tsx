@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { BookRuntime, CanvasRuntimePreset, KnowledgeEdge, KnowledgeNode } from "@bkg/schema";
+import type { BookRuntime, CanvasRuntimePreset, KnowledgeEdge, KnowledgeNode, ViewIndex } from "@bkg/schema";
 import { MemoryRouter } from "react-router-dom";
 import { i18nReady } from "../i18n/index.js";
 import { KnowledgePanorama } from "./KnowledgePanorama.js";
@@ -35,12 +35,13 @@ const PRESET: CanvasRuntimePreset = {
   ],
   focusNodeIds: [], highlightEdgeIds: [], layoutEdgeIds: ["edge-1"], supportLinks: [], positions: { "n-a": { x: 0, y: 0 }, "n-b": { x: 1, y: 0 } }, fitNodeIds: ["n-a", "n-b"], fitPadding: 48, dimNonFocus: false, quickAccess: true, guide: null,
 };
+const VIEW_INDEX: ViewIndex = { schemaVersion: 2, routeKey: "negotiation", books: BOOKS.map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex })), totalNodeCount: 2, entries: [] };
 
 describe("KnowledgePanorama", () => {
   it("renders a two-book comparison without React Flow and opens relation details", async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} onOpenNode={onOpenNode} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} activeNodeId={null} onClearNode={vi.fn()} onOpenNode={onOpenNode} /></MemoryRouter>);
 
     expect(screen.getByTestId("knowledge-panorama")).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
@@ -59,7 +60,7 @@ describe("KnowledgePanorama", () => {
   it("shows the prompt when only one book is selected and opens theme nodes", async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} onOpenNode={onOpenNode} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} activeNodeId={null} onClearNode={vi.fn()} onOpenNode={onOpenNode} /></MemoryRouter>);
 
     await user.click(screen.getByRole("button", { name: "哈佛谈判术" }));
     expect(screen.getByTestId("panorama-comparison-prompt")).toBeTruthy();

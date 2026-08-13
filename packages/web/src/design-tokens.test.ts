@@ -131,12 +131,12 @@ describe("explore page adopts the scale", () => {
   });
 
   it("keeps the discovery surfaces on scroll, focus, and forced-color contracts", () => {
-    expect(CSS).toMatch(/\.panorama-book-rail-scroll\s*\{[^}]*overflow-x:\s*auto/);
-    expect(CSS).toMatch(/\.panorama-book-rail-scroll\s*\{[^}]*scroll-snap-type:\s*x proximity/);
+    expect(CSS).toMatch(/\.panorama-book-theme-scroll\s*\{[^}]*overflow-x:\s*auto/);
+    expect(CSS).toMatch(/\.panorama-book-theme-scroll\s*\{[^}]*scroll-snap-type:\s*x proximity/);
     expect(CSS).toMatch(/\.panorama-matrix-scroll\s*\{[^}]*overflow-x:\s*auto/);
     expect(CSS).toMatch(/\.panorama-matrix tbody th\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.explore-index-controls\s*\{[^}]*position:\s*sticky/);
-    expect(CSS).toMatch(/\.panorama-book-card[^{]*\{|\.panorama-theme-tile[^{]*\{|\.panorama-matrix-cell[^{]*\{/);
+    expect(CSS).toMatch(/\.panorama-book-selector[^{]*\{|\.panorama-theme-selector[^{]*\{|\.panorama-matrix-cell[^{]*\{/);
     expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
     expect(CSS).toMatch(/@media \(forced-colors: active\)/);
     expect(CSS).not.toMatch(/\.view-picker/);

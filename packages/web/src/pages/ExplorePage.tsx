@@ -241,12 +241,16 @@ export function ExplorePage() {
       routeKey={routeKey!}
       collectionTitle={data.collection.name}
       collectionDescription={data.collection.description}
+      sources={data.sources}
+      viewIndex={data.viewIndex}
       books={data.books}
       nodes={data.nodes}
       edges={data.edges}
       preset={activePreset}
       {...exploreSurfaceStats(data.viewIndex)}
       onOpenNode={handleOpenNode}
+      activeNodeId={openNode?.id ?? null}
+      onClearNode={handleCloseNode}
     />
   ) : isCanvasView && activePreset ? (
     isDesktop ? (
@@ -291,7 +295,7 @@ export function ExplorePage() {
         </>
       )}
 
-      {openNode ? (
+      {openNode && !isPanorama ? (
         <NodeDetails
           node={openNode}
           bookTitle={openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.title ?? null)}
