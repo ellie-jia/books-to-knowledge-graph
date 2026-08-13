@@ -206,7 +206,9 @@ h1{font-family:var(--serif);font-size:var(--fs-display);line-height:1.26;font-we
    它就成为滚动容器，thead/tbody th 的 sticky 才有参照。 */
 .mscroll{overflow-x:auto;overflow-y:auto;max-height:68vh;border:1px solid var(--rule);
   overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;
-  scrollbar-gutter:stable}
+  scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--rule-strong) transparent}
+.mscroll::-webkit-scrollbar{width:8px;height:8px}
+.mscroll::-webkit-scrollbar-thumb{background:var(--rule-strong);border-radius:99px}
 .mscroll:focus-visible{outline-offset:3px}
 table.mx{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
 .mx th,.mx td{border-inline-end:1px solid var(--rule);border-block-end:1px solid var(--rule);

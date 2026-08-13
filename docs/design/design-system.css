@@ -98,9 +98,12 @@
  * 这是两个模式唯一的系统性差别 —— 不靠配色区分，只靠字阶与布局。
  */
 .mode-expert {
-  --fs-item: var(--fs-ui);      /* 17 → 14 */
-  --fs-prose: var(--fs-meta);   /* 16 → 13 */
-  --fs-meta: var(--fs-micro);   /* 13 → 11.5 */
+  /* Use terminal values rather than aliases between properties overridden in
+     this same scope; custom-property substitution would otherwise collapse
+     both prose and metadata to the micro size. */
+  --fs-item: 14px;              /* 17 → 14 */
+  --fs-prose: 13px;             /* 16 → 13 */
+  --fs-meta: 11.5px;            /* 13 → 11.5 */
   --lh-prose: 1.7;
 }
 
