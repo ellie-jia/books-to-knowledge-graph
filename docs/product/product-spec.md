@@ -1536,6 +1536,12 @@ dist/data/
 
 ### P1-A 证据化视图导读
 
+Guided visual source of truth: h-question-solving-codex.html。question: one ruled step stack followed by the authored figure。cross-book and method: one shared vertical path template。guided pages do not render a local Explore mode switch。guided pages use normal reading density, not panorama expert density。prototype selector roles map one-to-one to guided production components；使用设计 token 不能替代对最终计算样式和原型构图的验证。
+
+问题探索使用 guide 步骤与 authored Canvas 图版；跨书主题按 guide.steps 的声明顺序阅读；方法路径的顺序、角色、阶段、转换与分支只来自 MethodChainRuntime。浏览器不得从位置、相似度或边方向生成新的阅读顺序。
+
+专题阅读页使用共享十级字阶：页面标题使用 display，结论使用 lede，正文使用 prose；控件、元数据和标签分别使用 ui、meta、micro/nano，不得新增页面局部字号。
+
 P0 的 Canvas `reason`、MethodChain `goal`、KnowledgeEdge `explanation` 和节点摘要已能说明
 “当前视图为什么存在”，但还不足以让用户只看视图就理解完整道理。P1-A 在现有
 Canvas 和 MethodChain 上增加统一 `guide`，不建立第二套节点、关系或方法顺序真源：
@@ -1586,7 +1592,7 @@ guide:
 - 前端不生成、补全或改写导读；策展 YAML 是唯一文字真源，Compiler 只解析 scoped
   refs、校验证据和投影运行时 ID；
 - 桌面端和移动端共用同一份运行时导读。页面默认显示 `summary` 和 `conclusion`，
-  “如何理解这张图”展开后显示步骤、条件和限制；
+  问题页按结论 → guide 步骤 → authored Canvas 图版 → 条件与限制阅读；跨书主题和方法路径使用共享的单列编号路径，证据披露保持原生折叠；
 - 选中导读步骤时仅高亮其声明的 `nodeIds` 和 `edgeIds`；关闭导读或选中另一步
   不改变 URL 中的当前视图，也不覆盖用户已确认的书籍、内容和关系聚焦条件。
 
@@ -5178,7 +5184,9 @@ P1 以已通过 Gate 4 的 P0-F `build/update/resume` 、候选策展根和可�
 - 导读说清当前视图回答什么、每一步怎么做、为什么有效、适用条件和限制；
 - 每个步骤引用已策展节点、可选关系和已确认 SourceSpan；
 - Canvas 导读选中与节点/关系高亮联动，MethodChain 导读不重排方法真源；
-- UI 使用折叠的“如何理解这张图”区域，桌面和移动共用同一运行时数据；
+- 问题探索使用 guide 步骤与 authored Canvas 图版；跨书主题按 guide.steps 的声明顺序阅读；方法路径的顺序、角色、阶段、转换与分支只来自 MethodChainRuntime。浏览器不得从位置、相似度或边方向生成新的阅读顺序。
+- 专题阅读页使用共享十级字阶：页面标题使用 display，结论使用 lede，正文使用 prose；控件、元数据和标签分别使用 ui、meta、micro/nano，不得新增页面局部字号。
+- Guided visual source of truth: h-question-solving-codex.html。question: one ruled step stack followed by the authored figure。cross-book and method: one shared vertical path template。guided pages do not render a local Explore mode switch。guided pages use normal reading density, not panorama expert density。prototype selector roles map one-to-one to guided production components；使用设计 token 不能替代对最终计算样式和原型构图的验证。
 - 当前两书正式策展作为第一套黄金样本，验收范围限于现有代表性知识切片；
 - P1-A 不生成个人行动方案、执行状态或在线问答。
 
