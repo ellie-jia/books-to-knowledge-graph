@@ -43,7 +43,7 @@ export function QuestionReadingView({ model, nodes, edges, books, onOpenNode }: 
             <button type="button" aria-pressed={step.key === activeStepKey} onClick={() => setActiveStepKey((current) => current === step.key ? null : step.key)}>
               <span className="guided-step-number">{index + 1}</span><span className="guided-step-title">{step.title}</span><span className="guided-step-explanation">{step.explanation}</span>
             </button>
-            <GuidedEvidenceDisclosure label={t("common:guided.questionEvidenceDisclosure")} why={step.why} how={step.how} nodes={step.nodes} sources={step.sources} />
+            <GuidedEvidenceDisclosure label={t("common:guided.questionEvidenceDisclosure")} why={step.why} how={step.how} nodes={step.nodes} sources={step.sources} onOpenNode={onOpenNode} />
           </li>)}
         </ol>
       </section>

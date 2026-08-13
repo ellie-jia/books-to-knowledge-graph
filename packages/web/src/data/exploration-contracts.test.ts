@@ -399,7 +399,10 @@ const chain: MethodChainRuntime = {
   guide: {
     summary: "说明方法链。",
     conclusion: "按主链推进。",
-    steps: [{ key: "step", title: "步骤", explanation: "解释。", why: "原因。", how: ["执行"], nodeIds: ["n_one"], edgeIds: [], sourceKeys: ["alpha/s1"] }],
+    steps: [
+      { key: "step-one", title: "步骤一", explanation: "解释一。", why: "原因一。", how: ["执行一"], nodeIds: ["n_one"], edgeIds: [], sourceKeys: ["alpha/s1"] },
+      { key: "step-two", title: "步骤二", explanation: "解释二。", why: "原因二。", how: ["执行二"], nodeIds: ["n_two"], edgeIds: [], sourceKeys: ["alpha/s1"] },
+    ],
     conditions: [{ text: "条件。", sourceKeys: ["alpha/s1"] }],
     limitations: [{ text: "限制。", sourceKeys: ["alpha/s1"] }],
   },

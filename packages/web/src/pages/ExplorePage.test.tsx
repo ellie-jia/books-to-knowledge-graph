@@ -338,9 +338,9 @@ describe("ExplorePage — canvas", () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas`);
 
-    const canvas = await screen.findByTestId("knowledge-canvas");
+    const reading = await screen.findByRole("article");
     expect(screen.getByRole("heading", { name: "探索", level: 1 })).toBeTruthy();
-    expect(canvas).toHaveAttribute("data-preset", "decision-authority");
+    expect(reading).toHaveClass("guided-reading--cross-book");
     await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority"));
   });
 
@@ -353,15 +353,13 @@ describe("ExplorePage — canvas", () => {
     expect(router.state.location.search).toBe("?preset=full-graph");
   });
 
-  it("places the guide and canvas side by side on desktop when the active preset has a guide", async () => {
+  it("renders a guided cross-book reading surface for an authored bridge", async () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
-    await screen.findByTestId("knowledge-canvas");
-
-    const grid = document.querySelector(".explore-guide-canvas-grid");
-    expect(grid).not.toBeNull();
-    expect(within(grid as HTMLElement).getByTestId("knowledge-canvas")).toBeTruthy();
-    expect(within(grid as HTMLElement).getByText("说明视图。")).toBeTruthy();
+    const reading = await screen.findByRole("article");
+    expect(reading).toHaveClass("guided-reading--cross-book");
+    expect(screen.getByText("说明视图。")).toBeTruthy();
+    expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
   });
 
   it("does not split into columns when the active preset has no guide", async () => {
@@ -372,12 +370,13 @@ describe("ExplorePage — canvas", () => {
     expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
   });
 
-  it("keeps the guide stacked above the canvas on narrow viewports instead of splitting into columns", async () => {
+  it("keeps the guided bridge as one reading column on narrow viewports", async () => {
     stubMatchMedia(false);
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
 
-    expect(await screen.findByTestId("mobile-knowledge-canvas")).toBeTruthy();
+    expect(await screen.findByRole("article")).toHaveClass("guided-reading--cross-book");
+    expect(screen.queryByTestId("mobile-knowledge-canvas")).toBeNull();
     expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
   });
 
@@ -385,8 +384,7 @@ describe("ExplorePage — canvas", () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=does-not-exist`);
 
-    const canvas = await screen.findByTestId("knowledge-canvas");
-    expect(canvas).toHaveAttribute("data-preset", "decision-authority");
+    expect(await screen.findByRole("article")).toHaveClass("guided-reading--cross-book");
     await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority"));
   });
 
@@ -395,7 +393,7 @@ describe("ExplorePage — canvas", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-panorama");
     router.navigate(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
-    await screen.findByTestId("knowledge-canvas");
+    await screen.findByRole("article");
     router.navigate(-1);
     await screen.findByTestId("knowledge-panorama");
   });
@@ -482,7 +480,7 @@ describe("ExplorePage — canvas", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
     await screen.findByTestId("knowledge-panorama");
     router.navigate(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
-    await screen.findByTestId("knowledge-canvas");
+    await screen.findByRole("article");
     router.navigate(-1);
     await screen.findByTestId("knowledge-panorama");
   });

@@ -3,7 +3,7 @@ import type { KnowledgePresentation } from "@bkg/schema/src/canvas-runtime.js";
 import type { MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js";
 import type { Collection } from "@bkg/schema/src/runtime.js";
 import type { ViewIndex } from "@bkg/schema/src/view-index.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, type LoaderFunctionArgs, useLoaderData, useParams, useSearchParams } from "react-router-dom";
 import { NodeDetails } from "../components/NodeDetails.js";
@@ -20,16 +20,14 @@ import {
   loadViewIndex,
 } from "../data/runtime-data.js";
 import { graphAliasTarget, singleBookRedirectTarget } from "../explore/explore-routing.js";
-import { KnowledgeCanvas } from "../explore/KnowledgeCanvas.js";
 import { KnowledgePanorama } from "../explore/KnowledgePanorama.js";
 import { buildNodeViewReferences } from "../explore/node-view-references.js";
 import { buildMethodChainModel } from "../explore/method-chain-model.js";
-import { MethodChainView } from "../explore/MethodChainView.js";
-import { MobileKnowledgeCanvas } from "../explore/MobileKnowledgeCanvas.js";
-import { ViewGuide } from "../explore/ViewGuide.js";
+import { GuidedPathView } from "../explore/GuidedPathView.js";
+import { QuestionReadingView } from "../explore/QuestionReadingView.js";
+import { buildCanvasGuidedReadingModel, buildMethodGuidedReadingModel, resolveGuidedEntry } from "../explore/guided-reading-model.js";
 import { buildViewGuideEvidenceModel } from "../explore/view-guide-model.js";
 import { exploreSurfaceStats } from "../explore/explore-index-model.js";
-import { useMediaQuery } from "../hooks/use-media-query.js";
 
 type ExploreDataset = {
   readonly routeKey: string;
@@ -100,9 +98,7 @@ export function ExplorePage() {
   const data = useLoaderData() as ExplorePageLoaderData;
   const { routeKey } = useParams<{ routeKey: string; viewKey: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isDesktop = useMediaQuery("(min-width: 48rem)");
   const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);
-  const [activeGuideStepKey, setActiveGuideStepKey] = useState<string | null>(null);
 
   const isCanvasView = data.kind === "dataset" && data.chain === null;
   const requestedPresetKey = searchParams.get("preset");
@@ -162,21 +158,6 @@ export function ExplorePage() {
   const activePreset = isCanvasView
     ? data.knowledgePresentation.presets.find((preset) => preset.key === effectivePresetKey)
     : undefined;
-  const activeGuide = isCanvasView ? activePreset?.guide : data.kind === "dataset" ? data.chain?.guide : null;
-  const guideModel = activeGuide
-    ? buildViewGuideEvidenceModel(activeGuide, {
-        nodesById: nodeById,
-        sourcesByKey: sourceBySpanKey,
-        booksByKey: bookByKey,
-      })
-    : null;
-  const guideFocus = useMemo(() => {
-    const step = guideModel?.steps.find((candidate) => candidate.key === activeGuideStepKey);
-    return step
-      ? { nodeIds: new Set(step.nodes.map((node) => node.id)), edgeIds: new Set(step.edgeIds) }
-      : undefined;
-  }, [activeGuideStepKey, guideModel]);
-
   const requestedNodeId = searchParams.get("node");
   const openNode = requestedNodeId !== null ? nodeById.get(requestedNodeId) : undefined;
   const isInvalidNode = requestedNodeId !== null && openNode === undefined;
@@ -226,15 +207,6 @@ export function ExplorePage() {
 
   if (data.kind === "redirect") return <Navigate to={data.targetPath} replace />;
 
-  const guideElement = guideModel ? (
-    <ViewGuide
-      model={guideModel}
-      activeStepKey={activeGuideStepKey}
-      onSelectStep={setActiveGuideStepKey}
-      onOpenNode={handleOpenNode}
-    />
-  ) : null;
-
   const isPanorama = isCanvasView && activePreset?.kind === "full-graph";
   const mainContent = isPanorama && activePreset ? (
     <KnowledgePanorama
@@ -252,48 +224,22 @@ export function ExplorePage() {
       activeNodeId={openNode?.id ?? null}
       onClearNode={handleCloseNode}
     />
-  ) : isCanvasView && activePreset ? (
-    isDesktop ? (
-      <KnowledgeCanvas
-        preset={activePreset}
-        nodes={data.nodes}
-        edges={data.edges}
-        books={data.books}
-        onOpenNode={handleOpenNode}
-        {...(guideFocus ? { guideFocus } : {})}
-      />
-    ) : (
-      <MobileKnowledgeCanvas preset={activePreset} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} />
-    )
-  ) : methodChainModel && data.kind === "dataset" ? (
-    <MethodChainView
-      model={methodChainModel}
-      books={data.books}
-      onOpenNode={handleOpenNode}
-      {...(guideFocus ? { activeNodeIds: guideFocus.nodeIds } : {})}
-    />
-  ) : null;
-
-  // A guide's whole point is narrating what to look at next in the content beside it — on desktop,
-  // stacking them means clicking a step and the highlight it produces are never on screen together.
-  // The two-column layout only kicks in when there's a guide to read alongside something; otherwise
-  // this is exactly the previous flat structure.
-  const useGuideSplitLayout = isDesktop && guideElement !== null;
+  ) : isCanvasView && activePreset?.guide ? (() => {
+    const guide = buildViewGuideEvidenceModel(activePreset.guide, { routeKey: routeKey!, nodesById: nodeById, sourcesByKey: sourceBySpanKey, booksByKey: bookByKey });
+    const entry = resolveGuidedEntry(data.viewIndex, { type: "canvas", presetKey: activePreset.key });
+    const model = buildCanvasGuidedReadingModel({ entry, preset: activePreset, guide, nodesById: nodeById, edgesById: edgeById, booksByKey: bookByKey });
+    return model.category === "question" ? <QuestionReadingView model={model} nodes={data.nodes} edges={data.edges} books={data.books} onOpenNode={handleOpenNode} /> : <GuidedPathView model={model} onOpenNode={handleOpenNode} />;
+  })() : data.kind === "dataset" && data.chain && methodChainModel ? (() => {
+    const guide = buildViewGuideEvidenceModel(data.chain.guide, { routeKey: routeKey!, nodesById: nodeById, sourcesByKey: sourceBySpanKey, booksByKey: bookByKey });
+    const entry = resolveGuidedEntry(data.viewIndex, { type: "method-chain", viewKey: data.chain.key });
+    const model = buildMethodGuidedReadingModel({ entry, chain: data.chain, chainModel: methodChainModel, guide, booksByKey: bookByKey });
+    return <GuidedPathView model={model} onOpenNode={handleOpenNode} />;
+  })() : null;
 
   return (
     <div data-testid="page-explore">
       <h1 className="visually-hidden">{t("navigation:page.explore")}</h1>
-      {useGuideSplitLayout ? (
-        <div className="explore-guide-canvas-grid">
-          <div className="explore-guide-panel">{guideElement}</div>
-          <div className="explore-canvas-panel">{mainContent}</div>
-        </div>
-      ) : (
-        <>
-          {guideElement}
-          {mainContent}
-        </>
-      )}
+      {mainContent}
 
       {openNode && !isPanorama ? (
         <NodeDetails

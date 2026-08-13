@@ -2,9 +2,6 @@ import type { KnowledgeEdge, KnowledgeNode } from "@bkg/schema/src/knowledge.js"
 import type { MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js";
 import type { MethodChainRole } from "@bkg/schema/src/presentation.js";
 
-/** 原理 → 判断 → 方法 → 行动：桌面按 role 分栏时的固定列序（规格 §6.6.2）。 */
-const ROLE_ORDER: readonly MethodChainRole[] = ["principle", "judgment", "method", "action"];
-
 /** Distinguishes "no section opened yet" from "currently inside a null-phase (ungrouped) span". */
 const NONE_OPEN = Symbol("none-open");
 
@@ -14,21 +11,14 @@ export type MethodChainStepView = {
   readonly isEntry: boolean;
 };
 
-export type MethodChainRoleColumn = {
-  readonly role: MethodChainRole;
-  readonly steps: readonly MethodChainStepView[];
-};
-
 /**
  * 一个连续的 phase 分组，或一个未被任何 phase 覆盖的独立步骤（`phaseTitle: null`）。
- * `steps` 保持 `chain.steps` 声明顺序，供移动端纵向列表直接使用；`roleColumns` 是同一批
- * 步骤按 role 重新分栏的视图，供桌面使用，两者共享同一组 `MethodChainStepView` 对象。
+ * `steps` 保持 `chain.steps` 声明顺序，供单列路径阅读器直接使用。
  */
 export type MethodChainSection = {
   readonly key: string;
   readonly phaseTitle: string | null;
   readonly steps: readonly MethodChainStepView[];
-  readonly roleColumns: readonly MethodChainRoleColumn[];
 };
 
 export type MethodChainTransitionView = {
@@ -56,16 +46,6 @@ export type MethodChainModel = {
   readonly transitions: readonly MethodChainTransitionView[];
   readonly branches: readonly MethodChainBranchView[];
 };
-
-function buildRoleColumns(steps: readonly MethodChainStepView[]): MethodChainRoleColumn[] {
-  const byRole = new Map<MethodChainRole, MethodChainStepView[]>();
-  for (const step of steps) {
-    const bucket = byRole.get(step.role);
-    if (bucket) bucket.push(step);
-    else byRole.set(step.role, [step]);
-  }
-  return ROLE_ORDER.filter((role) => byRole.has(role)).map((role) => ({ role, steps: byRole.get(role)! }));
-}
 
 /**
  * 纯投影：`chain.steps` 声明顺序和 role 原样保留，前后依赖只来自 `transitions`/`branches`，
@@ -115,10 +95,7 @@ export function buildMethodChainModel(
     }
   }
 
-  const sections: MethodChainSection[] = rawSections.map((section) => ({
-    ...section,
-    roleColumns: buildRoleColumns(section.steps),
-  }));
+  const sections: MethodChainSection[] = rawSections.map((section) => ({ ...section }));
 
   const transitions: MethodChainTransitionView[] = chain.transitions.map((transition) => ({
     from: nodeById.get(transition.fromNodeId)!,

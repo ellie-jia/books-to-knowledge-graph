@@ -1,6 +1,6 @@
 import type { BookRuntime, CanvasRuntimePreset, KnowledgeEdge, KnowledgeNode, MethodChainRole, MethodChainRuntime, ViewIndex } from "@bkg/schema";
 import type { MethodChainModel } from "./method-chain-model.js";
-import type { GuidedBookRef, GuidedNodeRef, GuidedSourceRef, ViewGuideEvidenceModel } from "./view-guide-model.js";
+import type { GuidedBookRef, GuidedNodeRef, ViewGuideEvidenceModel } from "./view-guide-model.js";
 
 export type GuidedReadingCategory = "question" | "cross-book" | "method";
 
@@ -208,6 +208,7 @@ export function buildCanvasGuidedReadingModel(args: {
     const currentIds = new Set(step.nodes.map((node) => node.id));
     const nextIds = new Set(next?.nodes.map((node) => node.id) ?? []);
     const candidateEdgeIds = new Set([...(step.edgeIds ?? []), ...(next?.edgeIds ?? [])]);
+    for (const edgeId of candidateEdgeIds) if (!edgesById.has(edgeId)) dataError(`guide context 缺少关系 ${edgeId}`);
     const transitionsAfter = [...candidateEdgeIds]
       .map((edgeId) => edgesById.get(edgeId))
       .filter((edge): edge is KnowledgeEdge => edge !== undefined)

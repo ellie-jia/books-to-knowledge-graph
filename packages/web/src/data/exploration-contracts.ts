@@ -273,6 +273,18 @@ export function validateMethodChainContract(
   for (const step of chain.steps) {
     if (!nodeIds.has(step.nodeId)) fail(file, `steps 引用了不存在的节点：${step.nodeId}`);
   }
+  const mainStepIds = chain.steps.map((step) => step.nodeId);
+  if (new Set(mainStepIds).size !== mainStepIds.length) fail(file, "steps 的 nodeId 必须唯一");
+  if (new Set(chain.entryNodeIds).size !== chain.entryNodeIds.length) fail(file, "entryNodeIds 必须唯一");
+  for (const entryNodeId of chain.entryNodeIds) {
+    if (!mainStepIds.includes(entryNodeId)) fail(file, `entryNodeIds 必须属于 steps：${entryNodeId}`);
+  }
+  if (chain.transitions.length !== Math.max(0, chain.steps.length - 1)) fail(file, "transitions 数量必须等于 steps.length - 1");
+  chain.transitions.forEach((transition, index) => {
+    if (transition.fromNodeId !== mainStepIds[index] || transition.toNodeId !== mainStepIds[index + 1]) {
+      fail(file, `transition ${transition.edgeId} 必须连接主链相邻步骤，端点顺序不一致`);
+    }
+  });
   for (const transition of chain.transitions) {
     if (!nodeIds.has(transition.fromNodeId)) {
       fail(file, `transitions 引用了不存在的节点：${transition.fromNodeId}`);
@@ -286,8 +298,12 @@ export function validateMethodChainContract(
       fail(file, `transition ${transition.edgeId} 的边端点与声明顺序不一致`);
     }
   }
-  for (const branch of chain.branches) {
+  const branchNodeIds = chain.branches.flatMap((branch) => branch.nodeIds);
+  if (new Set(branchNodeIds).size !== branchNodeIds.length) fail(file, "branch nodeIds 必须全局唯一");
+  const branchNodeSet = new Set(branchNodeIds);
+  for (const [branchIndex, branch] of chain.branches.entries()) {
     if (!nodeIds.has(branch.fromNodeId)) fail(file, `branches 引用了不存在的节点：${branch.fromNodeId}`);
+    if (!mainStepIds.includes(branch.fromNodeId) && !branchNodeSet.has(branch.fromNodeId)) fail(file, `branch ${branchIndex} 的 origin 不属于主链或分支节点：${branch.fromNodeId}`);
     for (const nodeId of branch.nodeIds) {
       if (!nodeIds.has(nodeId)) fail(file, `branches 引用了不存在的节点：${nodeId}`);
     }
@@ -302,12 +318,43 @@ export function validateMethodChainContract(
       }
     }
   }
+  if (branchNodeIds.some((nodeId) => mainStepIds.includes(nodeId))) fail(file, "branch nodeIds 不得与主链 steps 重叠");
+  const phaseNodeIds = new Set<string>();
+  const phaseKeys = new Set<string>();
   for (const phase of chain.phases) {
+    if (phaseKeys.has(phase.key)) fail(file, `phase key 不得重复：${phase.key}`);
+    phaseKeys.add(phase.key);
     for (const nodeId of phase.nodeIds) {
       if (!nodeIds.has(nodeId)) fail(file, `phases 引用了不存在的节点：${nodeId}`);
+      if (!mainStepIds.includes(nodeId)) fail(file, `phase nodeId 必须属于主链：${nodeId}`);
+      if (phaseNodeIds.has(nodeId)) fail(file, `phase nodeId 不得重复：${nodeId}`);
+      phaseNodeIds.add(nodeId);
     }
   }
   validateViewGuideContract(chain.guide, file, nodeIds, edgeById, sourceKeys);
+  const guideMainStepIds = chain.guide.steps.flatMap((step) => step.nodeIds.filter((nodeId) => mainStepIds.includes(nodeId)));
+  if (guideMainStepIds.length !== mainStepIds.length || new Set(guideMainStepIds).size !== mainStepIds.length || guideMainStepIds.some((nodeId, index) => nodeId !== mainStepIds[index])) {
+    fail(file, "guide.steps 必须按声明顺序完整覆盖 MethodChain 主链，允许相邻节点归入同一 guide block");
+  }
+  const branchOriginIndexes = new Map<string, number[]>();
+  chain.branches.forEach((branch, index) => {
+    const bucket = branchOriginIndexes.get(branch.fromNodeId) ?? [];
+    bucket.push(index);
+    branchOriginIndexes.set(branch.fromNodeId, bucket);
+  });
+  const branchVisiting = new Set<number>();
+  const branchVisited = new Set<number>();
+  const visitBranch = (index: number): void => {
+    if (branchVisiting.has(index)) fail(file, `branch origin 图存在环：${index}`);
+    if (branchVisited.has(index)) return;
+    branchVisiting.add(index);
+    for (const nodeId of chain.branches[index]!.nodeIds) for (const nested of branchOriginIndexes.get(nodeId) ?? []) visitBranch(nested);
+    branchVisiting.delete(index);
+    branchVisited.add(index);
+  };
+  chain.branches.forEach((branch, index) => { if (mainStepIds.includes(branch.fromNodeId)) visitBranch(index); });
+  if (branchVisited.size !== chain.branches.length) fail(file, "存在无法从主链到达的分支");
+  if (chain.phases.length > 0 && phaseNodeIds.size !== mainStepIds.length) fail(file, "非空 phases 必须恰好覆盖每个主链节点一次");
 
   const methodNodeIds = sortedUnique([
     ...chain.steps.map((step) => step.nodeId),
