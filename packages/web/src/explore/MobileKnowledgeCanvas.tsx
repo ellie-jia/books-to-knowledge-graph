@@ -46,6 +46,8 @@ export type MobileKnowledgeCanvasProps = {
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
   readonly onOpenNode: (nodeId: string) => void;
+  readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
+  readonly ariaLabel?: string;
 };
 
 /**
@@ -55,7 +57,7 @@ export type MobileKnowledgeCanvasProps = {
  * semantic tracks (all cards, non-matching ones reordered after but never removed) → explicit
  * relation cards → a common-question support-synthesis card section.
  */
-export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode }: MobileKnowledgeCanvasProps) {
+export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode, guideFocus, ariaLabel }: MobileKnowledgeCanvasProps) {
   const { t } = useTranslation();
   const [focus, setFocus] = useState<CanvasFocus>(ALL_FOCUS);
 
@@ -78,8 +80,9 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
     [model.edges],
   );
   const focusResult = useMemo(
-    () =>
-      applyCanvasFocus(
+    () => guideFocus
+      ? { emphasizedNodeIds: new Set(guideFocus.nodeIds), emphasizedEdgeIds: new Set(guideFocus.edgeIds) }
+      : applyCanvasFocus(
         nodes,
         edges,
         {
@@ -89,7 +92,7 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
         },
         focus,
       ),
-    [nodes, edges, model, focus],
+    [nodes, edges, model, focus, guideFocus],
   );
 
   const groupById = useMemo(() => new Map(model.groups.map((entry) => [entry.group.id, entry.group])), [model]);
@@ -173,7 +176,7 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
   const hasActiveFocus = focus.bookKeys !== null || focus.provenance !== null || focus.relation !== null;
 
   return (
-    <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas">
+    <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas" {...(ariaLabel ? { role: "region", "aria-label": ariaLabel } : {})}>
       {/* F-06: the panorama surface already shows this exact label on full-graph. */}
       <p className={preset.kind === "full-graph" ? "mobile-knowledge-canvas-title visually-hidden" : "mobile-knowledge-canvas-title"}>
         {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}

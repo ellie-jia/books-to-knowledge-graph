@@ -317,6 +317,7 @@ export type KnowledgeCanvasProps = {
   readonly books: readonly BookRuntime[];
   readonly onOpenNode: (nodeId: string) => void;
   readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
+  readonly ariaLabel?: string;
   /** Overridable for tests; defaults to the real media query. */
   readonly reducedMotion?: boolean;
 };
@@ -328,6 +329,7 @@ function KnowledgeCanvasInner({
   books,
   onOpenNode,
   guideFocus,
+  ariaLabel,
   reducedMotion = false,
 }: KnowledgeCanvasProps) {
   const { t } = useTranslation();
@@ -371,6 +373,7 @@ function KnowledgeCanvasInner({
     );
   }, [model.nodes, model.supportLinks]);
   const selectedRelation = useMemo<RelationDetailsSelection | null>(() => {
+    if (guideFocus) return null;
     if (selectedEdgeId === null) return null;
     const knowledgeEdge = model.edges.find((edge) => edge.id === selectedEdgeId);
     if (knowledgeEdge) return { kind: "knowledge", edge: knowledgeEdge };
@@ -389,7 +392,8 @@ function KnowledgeCanvasInner({
     ],
     [model.edges],
   );
-  const supportFocusActive = supportExpanded && focus.relation === null && displaySupportLinks.length > 0;
+  const effectiveRelation = guideFocus ? null : focus.relation;
+  const supportFocusActive = !guideFocus && supportExpanded && effectiveRelation === null && displaySupportLinks.length > 0;
   const toggleSupportDisclosure = useCallback(() => {
     if (!supportExpanded && focus.relation !== null) {
       setFocus((current) => ({ ...current, relation: null }));
@@ -398,13 +402,17 @@ function KnowledgeCanvasInner({
   }, [focus.relation, supportExpanded]);
 
   const focusResult = useMemo(
-    () =>
-      applyCanvasFocus(
+    () => guideFocus
+      ? {
+          emphasizedNodeIds: new Set(guideFocus.nodeIds),
+          emphasizedEdgeIds: new Set(guideFocus.edgeIds),
+        }
+      : applyCanvasFocus(
         nodes,
         edges,
         {
-          focusNodeIds: new Set([...model.focusNodeIds, ...(guideFocus?.nodeIds ?? [])]),
-          highlightEdgeIds: new Set([...model.highlightEdgeIds, ...(guideFocus?.edgeIds ?? [])]),
+          focusNodeIds: new Set(model.focusNodeIds),
+          highlightEdgeIds: new Set(model.highlightEdgeIds),
           dimNonFocus: model.dimNonFocus,
         },
         focus,
@@ -558,9 +566,9 @@ function KnowledgeCanvasInner({
       const route = edgeRoutes.get(edge.id)!;
       const fromBookKey = nodesById.get(edge.from)?.bookKey ?? null;
       const dimmed = !focusResult.emphasizedEdgeIds.has(edge.id);
-      const matchesRelationFocus = edgeMatchesRelation(edge, focus.relation);
-      const relationFocused = focus.relation !== null && matchesRelationFocus;
-      const hiddenByRelationFocus = focus.relation !== null && !matchesRelationFocus;
+      const matchesRelationFocus = edgeMatchesRelation(edge, effectiveRelation);
+      const relationFocused = effectiveRelation !== null && matchesRelationFocus;
+      const hiddenByRelationFocus = effectiveRelation !== null && !matchesRelationFocus;
       return {
         id: edge.id,
         source: edge.from,
@@ -621,7 +629,7 @@ function KnowledgeCanvasInner({
     });
 
     return [...knowledgeEdges, ...supportEdges];
-  }, [model, displaySupportLinks, edgeRoutes, supportBundleGeometry, nodesById, bookByKey, focusResult, focus.relation, supportFocusActive, t]);
+  }, [model, displaySupportLinks, edgeRoutes, supportBundleGeometry, nodesById, bookByKey, focusResult, effectiveRelation, supportFocusActive, t]);
 
   // React Flow does not keep the published fit set inside the viewport after its container is
   // resized. Focus remains intentionally absent: emphasis changes must never move the viewport.
@@ -667,7 +675,13 @@ function KnowledgeCanvasInner({
   }, []);
 
   return (
-    <div className="knowledge-canvas" data-testid="knowledge-canvas" data-preset={preset.key} data-kind={preset.kind}>
+    <div
+      className="knowledge-canvas"
+      data-testid="knowledge-canvas"
+      data-preset={preset.key}
+      data-kind={preset.kind}
+      {...(ariaLabel ? { role: "region", "aria-label": ariaLabel } : {})}
+    >
       {/* F-06: for full-graph, the panorama surface already shows this exact
           label — keep the heading for outline/screen-reader structure but drop the visible repeat. */}
       <h2 className={preset.kind === "full-graph" ? "knowledge-canvas-title visually-hidden" : "knowledge-canvas-title"}>
@@ -688,8 +702,8 @@ function KnowledgeCanvasInner({
       </div>
       <div
         className="knowledge-canvas-flow"
-        data-relation-focus={focus.relation ?? "all"}
-        data-relation-focus-active={focus.relation !== null}
+        data-relation-focus={effectiveRelation ?? "all"}
+        data-relation-focus-active={effectiveRelation !== null}
         data-support-focus-active={supportFocusActive}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
@@ -720,7 +734,7 @@ function KnowledgeCanvasInner({
           fitView={false}
           minZoom={CANVAS_MIN_ZOOM}
           proOptions={{ hideAttribution: true }}
-          aria-label={t("common:canvas.relationsHeading")}
+          aria-label={ariaLabel ? undefined : t("common:canvas.relationsHeading")}
           onInit={(instance) => {
             void instance.fitView({
               nodes: model.fitNodeIds.map((id) => ({ id })),
