@@ -33,7 +33,7 @@ export function ThemeRelationMatrix({
         <table className="panorama-matrix">
           <thead>
             <tr>
-              <th className="panorama-matrix-corner" scope="col"></th>
+              <th className="panorama-matrix-corner" scope="col"><span className="visually-hidden">{t("common:panorama.matrixCornerLabel")}</span></th>
               {matrix.columnThemes.map((theme) => <th scope="col" key={theme.id}><button type="button" onClick={() => onSelectTheme(theme.id)}><span>{theme.title}</span><small>{t("common:panorama.matrixNodeCount", { count: theme.nodeIds.length })}</small></button></th>)}
             </tr>
           </thead>

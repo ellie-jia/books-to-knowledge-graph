@@ -9,7 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: ["published-shell.spec.ts", "explore-surfaces-published.spec.ts", "explore-visual-convergence-published.spec.ts", "gate-5-published-reasoning.spec.ts", "chapter-digests-published.spec.ts", "gate-7-generic-curation.spec.ts", "theme-summaries-published.spec.ts", "collection-skill-architecture-published.spec.ts", "grounded-skill-sources-published.spec.ts"],
+  testMatch: ["published-shell.spec.ts", "explore-surfaces-published.spec.ts", "explore-visual-convergence-published.spec.ts", "gate-5-published-reasoning.spec.ts", "chapter-digests-published.spec.ts", "gate-7-generic-curation.spec.ts", "theme-summaries-published.spec.ts", "collection-skill-architecture-published.spec.ts", "grounded-skill-sources-published.spec.ts", "guided-reading-surfaces-published.spec.ts"],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

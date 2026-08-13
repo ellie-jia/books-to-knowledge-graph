@@ -541,7 +541,7 @@ describe("ExplorePage — method chain", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/opening-moves`);
     await screen.findByRole("heading", { name: "开局步骤" });
 
-    await user.click(screen.getByRole("button", { name: /识别谈判僵局/ }));
+    await user.click(document.querySelector<HTMLButtonElement>(".guided-path-node-button")!);
 
     await vi.waitFor(() => {
       expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");

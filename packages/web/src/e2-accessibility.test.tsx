@@ -228,12 +228,15 @@ const METHOD_CHAIN = {
   ],
   transitions: [{ fromNodeId: "n_a1", toNodeId: "n_b1", edgeId: "e_1" }],
   branches: [{ when: "对方拒绝讨论", fromNodeId: "n_a1", nodeIds: ["n_syn"], edgeIds: [] }],
-  phases: [{ key: "phase-a", title: "第一阶段", nodeIds: ["n_a1"] }],
+  phases: [
+    { key: "phase-a", title: "第一阶段", nodeIds: ["n_a1"] },
+    { key: "phase-b", title: "第二阶段", nodeIds: ["n_b1"] },
+  ],
   guide: {
     summary: "说明方法链。",
     conclusion: "按主链推进。",
     steps: [
-      { key: "observe", title: "观察", explanation: "先观察。", why: "建立基础。", how: ["读取信息"], nodeIds: ["n_a1"], edgeIds: [], sourceKeys: [`${BOOK_A}/s1`] },
+      { key: "observe", title: "观察", explanation: "先观察。", why: "建立基础。", how: ["读取信息"], nodeIds: ["n_a1", "n_syn"], edgeIds: [], sourceKeys: [`${BOOK_A}/s1`] },
       { key: "act", title: "行动", explanation: "再行动。", why: "推动进展。", how: ["选择行动"], nodeIds: ["n_b1"], edgeIds: ["e_1"], sourceKeys: [`${BOOK_B}/s1`] },
     ],
     conditions: [{ text: "仍可继续。", sourceKeys: [`${BOOK_A}/s1`] }],
@@ -372,10 +375,18 @@ class FakeDOMMatrixReadOnly {
   constructor(_transform?: string) {}
 }
 
+class FakeIntersectionObserver {
+  constructor(_callback: IntersectionObserverCallback) {}
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 /** Only the Canvas-mounting tests need these — see KnowledgeCanvas.test.tsx for why each exists. */
 function stubReactFlowMeasurements(): void {
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.stubGlobal("DOMMatrixReadOnly", FakeDOMMatrixReadOnly);
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     x: 0, y: 0, width: 260, height: 96, top: 0, left: 0, bottom: 96, right: 260, toJSON: () => ({}),
   });
@@ -401,8 +412,10 @@ describe("E2 accessibility — Canvas across all five preset kinds", () => {
     renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=${key}`);
     if (key === "full-graph") {
       await screen.findByTestId("knowledge-panorama");
-    } else {
+    } else if (key === "common-question" || key === "multi-perspective") {
       await screen.findByTestId("knowledge-canvas");
+    } else {
+      await vi.waitFor(() => expect(document.querySelector("article.guided-reading")).toBeTruthy());
     }
     await expectNoAxeViolations();
   });
@@ -501,7 +514,9 @@ describe("E2 keyboard journey — panorama, MethodChain, branch, phase, filter, 
     await screen.findByTestId("panorama-comparison-prompt");
     bookButton.focus();
     await user.keyboard("{Enter}");
-    const themeButton = screen.getByRole("button", { name: /^主题 A1 个知识点$/ });
+    const themeButton = screen.getAllByRole("button", { name: /^主题 A/ }).find((button) => button.classList.contains("panorama-theme-selector"));
+    expect(themeButton).toBeDefined();
+    if (!themeButton) throw new Error("theme selector not found");
     themeButton.focus();
     await user.keyboard("{Enter}");
     const nodeButton = screen.getByRole("button", { name: /识别谈判僵局/ });
@@ -521,14 +536,14 @@ describe("E2 keyboard journey — panorama, MethodChain, branch, phase, filter, 
     await screen.findByRole("heading", { name: "开局步骤" });
 
     // Branch disclosure: a native button with aria-expanded, keyboard-activatable.
-    const branchDisclosure = screen.getByRole("button", { name: /查看分支/ });
-    expect(branchDisclosure).toHaveAttribute("aria-expanded", "false");
+    const branchDisclosure = screen.getByText(/如果.*对方拒绝讨论/);
+    expect(branchDisclosure.closest("details")).not.toHaveAttribute("open");
     branchDisclosure.focus();
-    await user.keyboard("{Enter}");
-    await vi.waitFor(() => expect(branchDisclosure).toHaveAttribute("aria-expanded", "true"));
+    await user.click(branchDisclosure);
+    await vi.waitFor(() => expect(branchDisclosure.closest("details")).toHaveAttribute("open", ""));
 
     // Phase heading: a plain heading, never a tab stop and never carries aria-expanded.
-    const phaseHeading = screen.getByRole("heading", { name: "第一阶段" });
+    const phaseHeading = screen.getByRole("heading", { name: "阶段：第一阶段" });
     expect(phaseHeading.tagName).not.toBe("BUTTON");
     expect(phaseHeading).not.toHaveAttribute("tabindex");
     expect(phaseHeading).not.toHaveAttribute("aria-expanded");

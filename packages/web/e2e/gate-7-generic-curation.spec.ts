@@ -9,8 +9,8 @@ test("published generic Collection exposes graph, guide, relation, and all chapt
   expect(response?.status()).toBe(200);
   await expect(page.getByTestId("page-explore")).toBeVisible();
   await expect(page.locator(".canvas-node")).toHaveCount(2);
-  await page.getByRole("button", { name: /如何理解这张图|How to understand this view/ }).click();
-  await expect(page.locator(".view-guide-summary")).toContainText("浇水");
+  await expect(page.locator(".guided-reading")).toBeVisible();
+  await expect(page.locator(".guided-verdict-summary")).toContainText("浇水");
 
   await page.goto(`/collections/${ROUTE}/connections`);
   await expect(page.getByTestId("page-connections")).toContainText("浇水反馈要落到根区孔隙状态");

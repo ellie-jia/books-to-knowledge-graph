@@ -16,10 +16,9 @@ test("published reasoning guide explains a formal view and matches the published
   expect(response?.status()).toBe(200);
   await expect(page.getByTestId("page-explore")).toBeVisible();
   await chooseChineseInterface(page);
-  await expect(page.locator(".view-guide-summary")).toHaveText(SUMMARY);
+  await expect(page.locator(".guided-verdict-summary")).toHaveText(SUMMARY);
 
-  await page.getByRole("button", { name: "如何理解这张图" }).click();
-  const step = page.getByRole("button", { name: /先重建动力，再重设流程/ });
+  const step = page.locator(".guided-step > button").filter({ hasText: "先重建动力，再重设流程" });
   await step.click();
   await expect(step).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".canvas-node").filter({ hasText: "困境与动力重建" }).first()).toBeVisible();

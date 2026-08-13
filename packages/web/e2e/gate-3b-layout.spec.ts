@@ -170,12 +170,12 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    test("MethodChain view: no horizontal overflow, and branch disclosure meets 44x44", async ({ page }) => {
+    test("method path: no horizontal overflow, and branch disclosure meets 44x44", async ({ page }) => {
       await registerE2RuntimeFixtures(page);
       await page.goto(METHOD_CHAIN_PATH);
-      await expect(page.getByTestId("method-chain-view")).toBeVisible();
+      await expect(page.locator("article.guided-reading--method")).toBeVisible();
       await assertNoHorizontalOverflow(page);
-      await assertAtLeastTouchTarget(page, ".method-chain-branch-toggle");
+      await assertAtLeastTouchTarget(page, ".guided-branch summary");
     });
 
     test("connection catalog: no horizontal overflow, and filter toggle/checkbox controls meet 44x44", async ({ page }) => {
@@ -246,12 +246,12 @@ test.describe("Gate 3b forced colors", () => {
     expect(outline.width).not.toBe("0px");
   });
 
-  test("a focused branch disclosure keeps a visible outline under forced-colors", async ({ page }) => {
-    await registerE2RuntimeFixtures(page);
-    await page.goto(METHOD_CHAIN_PATH);
-    await page.locator(".method-chain-branch-toggle").first().focus();
+    test("a focused branch disclosure keeps a visible outline under forced-colors", async ({ page }) => {
+      await registerE2RuntimeFixtures(page);
+      await page.goto(METHOD_CHAIN_PATH);
+    await page.locator(".guided-branch summary").first().focus();
 
-    const outline = await page.locator(".method-chain-branch-toggle").first().evaluate((el) => {
+    const outline = await page.locator(".guided-branch summary").first().evaluate((el) => {
       const style = getComputedStyle(el);
       return { style: style.outlineStyle, width: style.outlineWidth };
     });

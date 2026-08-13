@@ -407,7 +407,10 @@ export const E2_METHOD_CHAIN = {
   transitions: [{ fromNodeId: "n_a1", toNodeId: "n_b1", edgeId: "e_1" }],
   // 单节点分支没有内部相邻边；fromNodeId 只决定 disclosure 附着位置。
   branches: [{ when: "对方拒绝讨论核心争议", fromNodeId: "n_a1", nodeIds: ["n_b2"], edgeIds: [] }],
-  phases: [{ key: "phase-a", title: "评估僵局", nodeIds: ["n_a1"] }],
+  phases: [
+    { key: "phase-a", title: "评估僵局", nodeIds: ["n_a1"] },
+    { key: "phase-b", title: "回到利益", nodeIds: ["n_b1"] },
+  ],
   guide: {
     summary: "说明测试方法链。",
     conclusion: "先识别僵局，再回到共同利益。",
@@ -418,9 +421,9 @@ export const E2_METHOD_CHAIN = {
         explanation: "先判断谈判为什么停滞。",
         why: "正确诊断才能选择下一步。",
         how: ["识别反复出现的立场"],
-        nodeIds: ["n_a1"],
+        nodeIds: ["n_a1", "n_b2"],
         edgeIds: [],
-        sourceKeys: [`${E2_BOOK_A}/s1`],
+        sourceKeys: [`${E2_BOOK_A}/s1`, `${E2_BOOK_B}/s1`],
       },
       {
         key: "return-to-interests",

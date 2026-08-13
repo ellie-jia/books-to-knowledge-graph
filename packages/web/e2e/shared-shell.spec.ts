@@ -78,7 +78,7 @@ for (const viewport of VIEWPORTS) {
       }
 
       await page.goto(METHOD_CHAIN_PATH);
-      await expect(page.getByTestId("method-chain-view")).toBeVisible();
+      await expect(page.locator("article.guided-reading--method")).toBeVisible();
       const breadcrumb = page.locator(".collection-breadcrumb");
       await expect(breadcrumb).toBeVisible();
       await expect(breadcrumb).toContainText(/探索|Explore/);

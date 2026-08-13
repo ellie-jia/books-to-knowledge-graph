@@ -18,6 +18,9 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
     expect(developmentConfig).toContain('"explore-surfaces-published.spec.ts"');
+    expect(developmentConfig).toContain('"guided-reading-surfaces-published.spec.ts"');
+    expect(config).toContain('"guided-reading-surfaces-published.spec.ts"');
+    expect(config).not.toContain('"guided-reading-layout.spec.ts"');
     for (const publishedSpec of [
       "published-shell.spec.ts",
       "explore-surfaces-published.spec.ts",
@@ -28,9 +31,15 @@ describe("published Gate 5 contract", () => {
       "theme-summaries-published.spec.ts",
       "collection-skill-architecture-published.spec.ts",
       "grounded-skill-sources-published.spec.ts",
+      "guided-reading-surfaces-published.spec.ts",
     ]) {
       expect(developmentConfig).toContain(`"${publishedSpec}"`);
     }
+  });
+
+  it("keeps the published guided journey free of runtime interception and fixture injection", async () => {
+    const spec = await readFile("packages/web/e2e/guided-reading-surfaces-published.spec.ts", "utf8");
+    expect(spec).not.toMatch(/page\.route|route\.fulfill|registerE2RuntimeFixtures/);
   });
 
   it("keeps the grounded source journey free of runtime interception and fixture injection", async () => {

@@ -21,6 +21,7 @@ export default defineConfig({
     "theme-summaries-published.spec.ts",
     "collection-skill-architecture-published.spec.ts",
     "grounded-skill-sources-published.spec.ts",
+    "guided-reading-surfaces-published.spec.ts",
   ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

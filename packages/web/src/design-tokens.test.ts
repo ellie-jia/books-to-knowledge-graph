@@ -114,10 +114,10 @@ describe("book colours", () => {
 });
 
 describe("explore page adopts the scale", () => {
-  const VIEW_GUIDE_REGION = rulesForSelectorPrefix(".view-guide");
+  const GUIDED_READING_REGION = rulesForSelectorPrefix(".guided-");
   const EXPLORE_INDEX_REGION = rulesForSelectorPrefix(".explore-index");
   const PANORAMA_REGION = rulesForSelectorPrefix(".panorama");
-  const EXPLORE_REGIONS = `${EXPLORE_INDEX_REGION}\n${PANORAMA_REGION}\n${VIEW_GUIDE_REGION}`;
+  const EXPLORE_REGIONS = `${EXPLORE_INDEX_REGION}\n${PANORAMA_REGION}\n${GUIDED_READING_REGION}`;
 
   it("uses no literal font sizes in explore page rules", () => {
     const literals = EXPLORE_REGIONS.match(/font-size:\s*[\d.]+(px|rem)/g) ?? [];
@@ -127,7 +127,7 @@ describe("explore page adopts the scale", () => {
   it("keeps the touch-target floor on explore controls", () => {
     expect(EXPLORE_INDEX_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
     expect(PANORAMA_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
-    expect(VIEW_GUIDE_REGION).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+    expect(GUIDED_READING_REGION).toMatch(/min-height:\s*max\(var\(--touch-target-min\),\s*44px\)/);
   });
 
   it("keeps the discovery surfaces on scroll, focus, and forced-color contracts", () => {
