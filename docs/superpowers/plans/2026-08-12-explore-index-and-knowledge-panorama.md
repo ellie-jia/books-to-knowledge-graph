@@ -551,8 +551,8 @@ Lock the classification table exactly:
 
 ```ts
 full-graph -> null
-common-question -> question
-layered | multi-perspective | local-bridge -> cross-book
+common-question | multi-perspective -> question
+layered | local-bridge -> cross-book
 method-chain -> method
 ```
 
