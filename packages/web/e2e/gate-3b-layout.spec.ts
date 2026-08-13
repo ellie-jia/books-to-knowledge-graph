@@ -82,7 +82,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole("button", { name: /识别谈判僵局|Identify the negotiation deadlock/ }).click();
       await expect(page.getByTestId("panorama-inspector")).toBeVisible();
       await assertNoHorizontalOverflow(page);
-      await assertAtLeastTouchTarget(page, ".overlay-close");
+      await assertAtLeastTouchTarget(page, ".panorama-detail-back");
     });
 
     if (isDesktopViewport) {

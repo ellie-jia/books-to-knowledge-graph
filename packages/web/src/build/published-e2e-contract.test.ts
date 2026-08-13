@@ -7,6 +7,7 @@ describe("published Gate 5 contract", () => {
     const developmentConfig = await readFile("packages/web/playwright.config.ts", "utf8");
     expect(config).toContain('"published-shell.spec.ts"');
     expect(config).toContain('"explore-surfaces-published.spec.ts"');
+    expect(config).toContain('"explore-visual-convergence-published.spec.ts"');
     expect(config).toContain('"gate-5-published-reasoning.spec.ts"');
     expect(config).toContain('"chapter-digests-published.spec.ts"');
     expect(config).toContain('"gate-7-generic-curation.spec.ts"');
@@ -20,6 +21,7 @@ describe("published Gate 5 contract", () => {
     for (const publishedSpec of [
       "published-shell.spec.ts",
       "explore-surfaces-published.spec.ts",
+      "explore-visual-convergence-published.spec.ts",
       "gate-5-published-reasoning.spec.ts",
       "chapter-digests-published.spec.ts",
       "gate-7-generic-curation.spec.ts",
@@ -38,6 +40,13 @@ describe("published Gate 5 contract", () => {
 
   it("keeps the formal reasoning journey free of runtime interception and fixture injection", async () => {
     const spec = await readFile("packages/web/e2e/gate-5-published-reasoning.spec.ts", "utf8");
+    for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) {
+      expect(spec).not.toContain(forbidden);
+    }
+  });
+
+  it("keeps the published visual journey free of runtime interception and fixture injection", async () => {
+    const spec = await readFile("packages/web/e2e/explore-visual-convergence-published.spec.ts", "utf8");
     for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) {
       expect(spec).not.toContain(forbidden);
     }

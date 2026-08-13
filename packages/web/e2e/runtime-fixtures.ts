@@ -554,3 +554,138 @@ export async function registerE2RuntimeFixtures(page: Page): Promise<void> {
   await textRoute(page, `**/skills/${E2_ROUTE_KEY}/modules/opening-moves.md`, E2_SKILL_MODULE_MD);
   await textRoute(page, `**/skills/${E2_ROUTE_KEY}/reference.json`, E2_SKILL_REFERENCE_JSON);
 }
+
+// Visual convergence is deliberately exercised with nine books. Keeping this route separate from
+// the semantic Gate 3b fixture prevents scale-only sample data from weakening the two-book contract
+// tests while still making the approved prototype's horizontal rail observable in screenshots.
+export const EXPLORE_VISUAL_ROUTE_KEY = "e2e-explore-visual--f00e29";
+const EXPLORE_VISUAL_BOOK_TITLES = [
+  "优势谈判", "哈佛商学院谈判课", "原则谈判", "高难度对话", "谈判心理学",
+  "国际商务谈判", "冲突调解实务", "组织协商", "非暴力沟通",
+] as const;
+const EXPLORE_VISUAL_BOOK_KEYS = EXPLORE_VISUAL_BOOK_TITLES.map((_, index) => `visual-book-${index + 1}`);
+const EXPLORE_VISUAL_THEMES = EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => ({
+  key: `theme-${index + 1}`,
+  title: ["开局与议价", "流程与利益", "人与问题", "对话安全", "认知偏差", "文化差异", "中立调解", "内部授权", "观察与需要"][index]!,
+  summary: `第 ${index + 1} 本书的策展主题摘要，用于验证九本书的横向全景密度。`,
+  nodeIds: [`n_visual${index + 1}`],
+}));
+export const EXPLORE_VISUAL_BOOKS = EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => e2Book(
+  bookKey,
+  index + 1,
+  EXPLORE_VISUAL_BOOK_TITLES[index]!,
+  [`n_visual${index + 1}`],
+  [EXPLORE_VISUAL_THEMES[index]!],
+));
+export const EXPLORE_VISUAL_NODES = EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => ({
+  id: `n_visual${index + 1}`,
+  type: "method" as const,
+  title: `${EXPLORE_VISUAL_THEMES[index]!.title}的核心方法`,
+  summary: `${EXPLORE_VISUAL_THEMES[index]!.summary} 这个知识点提供可展开的详情。`,
+  bookKey,
+  sourceKeys: [`${bookKey}/s1`],
+  provenance: "author_explicit" as const,
+  titleSource: "author_term" as const,
+}));
+export const EXPLORE_VISUAL_SOURCES = EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => ({
+  key: `${bookKey}/s1`, bookKey, chapterKey: "ch01", anchorIds: [`pa_visual${index + 1}`],
+  quote: `第 ${index + 1} 本书的限长来源引文。`,
+  display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+  referencedByNodeIds: [`n_visual${index + 1}`],
+}));
+export const EXPLORE_VISUAL_EDGES = [{
+  id: "e_visual1",
+  from: "n_visual1",
+  to: "n_visual2",
+  type: "complementary_combination" as const,
+  explanation: "开局议价与利益分析互相补充，构成跨书比较的第一组关系。",
+  evidenceSourceKeys: [`${EXPLORE_VISUAL_BOOK_KEYS[0]}/s1`, `${EXPLORE_VISUAL_BOOK_KEYS[1]}/s1`],
+  provenance: "agent_curated" as const,
+  crossBook: true,
+}];
+const EXPLORE_VISUAL_GROUPS = EXPLORE_VISUAL_BOOK_KEYS.flatMap((bookKey, index) => [
+  { id: `visual-group-${index + 1}`, key: `book-${index + 1}`, bookKey, parentGroupId: null, title: EXPLORE_VISUAL_BOOK_TITLES[index]!, order: index + 1, kind: "book" as const, placement: null, nodeIds: [] },
+  { id: `visual-theme-group-${index + 1}`, key: `theme-${index + 1}`, bookKey, parentGroupId: `visual-group-${index + 1}`, title: EXPLORE_VISUAL_THEMES[index]!.title, order: 1, kind: "semantic" as const, placement: null, nodeIds: [`n_visual${index + 1}`] },
+]);
+const EXPLORE_VISUAL_PRESET = {
+  ...E2_PRESETS[0]!,
+  groups: EXPLORE_VISUAL_GROUPS,
+  focusNodeIds: [],
+  highlightEdgeIds: [],
+  layoutEdgeIds: EXPLORE_VISUAL_EDGES.map((edge) => edge.id),
+  supportLinks: [],
+  positions: Object.fromEntries(EXPLORE_VISUAL_NODES.map((node, index) => [node.id, { x: (index % 3) * 400, y: Math.floor(index / 3) * 200 }])),
+  fitNodeIds: EXPLORE_VISUAL_NODES.map((node) => node.id),
+};
+const EXPLORE_VISUAL_TOPIC_PRESETS = ([
+  ["common-question", "common-question", "如何让停滞的谈判重新推进？", "诊断停滞并重建推进条件。"],
+  ["power-sources", "layered", "谈判力量来自哪里？", "从位置、信息和流程理解谈判力量。"],
+  ["process-bridge", "local-bridge", "从重建动力到掌控流程", "把动力诊断转化为流程行动。"],
+  ["audience-bridge", "multi-perspective", "从积累动力到照顾幕后听众", "把谈判节奏与结果表达组合起来。"],
+] as const).map(([key, kind, title, conclusion], index) => ({
+  ...e2Preset(key, kind, title, index + 1, title),
+  groups: EXPLORE_VISUAL_GROUPS.slice(0, 4),
+  focusNodeIds: ["n_visual1", "n_visual2"],
+  highlightEdgeIds: [EXPLORE_VISUAL_EDGES[0]!.id], layoutEdgeIds: [EXPLORE_VISUAL_EDGES[0]!.id], supportLinks: [],
+  positions: { n_visual1: { x: 0, y: 0 }, n_visual2: { x: 400, y: 0 } },
+  fitNodeIds: ["n_visual1", "n_visual2"],
+  guide: {
+    summary: conclusion, conclusion,
+    steps: [{
+      key: "compare", title: "对照两本书", explanation: conclusion, why: "两个视角共同构成完整判断。",
+      how: ["先看第一本书", "再与第二本书对照"], nodeIds: ["n_visual1", "n_visual2"], edgeIds: [EXPLORE_VISUAL_EDGES[0]!.id],
+      sourceKeys: [`${EXPLORE_VISUAL_BOOK_KEYS[0]}/s1`, `${EXPLORE_VISUAL_BOOK_KEYS[1]}/s1`],
+    }],
+    conditions: [{ text: "两本书都提供相关知识。", sourceKeys: [`${EXPLORE_VISUAL_BOOK_KEYS[0]}/s1`] }],
+    limitations: [{ text: "样例只用于视觉回归。", sourceKeys: [`${EXPLORE_VISUAL_BOOK_KEYS[1]}/s1`] }],
+  },
+}));
+export const EXPLORE_VISUAL_PRESETS = [EXPLORE_VISUAL_PRESET, ...EXPLORE_VISUAL_TOPIC_PRESETS];
+export const EXPLORE_VISUAL_VIEW_ENTRIES = [
+  ...EXPLORE_VISUAL_PRESETS.map((preset) => ({
+  viewKey: "knowledge-canvas" as const, presetKey: preset.key, type: "canvas" as const,
+  kind: preset.kind, title: preset.title, priority: preset.priority, requiredForRelease: true,
+  quickAccess: true, conclusion: preset.guide?.conclusion ?? null, reason: preset.reason,
+  bookKeys: preset.key === "full-graph" ? EXPLORE_VISUAL_BOOK_KEYS : EXPLORE_VISUAL_BOOK_KEYS.slice(0, 2),
+  nodeIds: Object.keys(preset.positions).sort(), nodeCount: Object.keys(preset.positions).length,
+  relationTypes: preset.layoutEdgeIds.length > 0 ? ["complementary_combination"] as const : [] as const,
+  })),
+  {
+    viewKey: "visual-method", presetKey: null, type: "method-chain" as const, kind: null,
+    title: "从困境诊断到双方体面收场", priority: 5, requiredForRelease: true, quickAccess: false,
+    conclusion: "先确认动力问题，再调整流程，最后让结果能够被双方解释。", reason: "把多本书的方法串成可执行路径。",
+    bookKeys: EXPLORE_VISUAL_BOOK_KEYS.slice(0, 2), nodeIds: ["n_visual1", "n_visual2"], nodeCount: 2,
+    relationTypes: ["complementary_combination"] as const,
+  },
+];
+
+export async function registerExploreVisualFixtures(page: Page): Promise<void> {
+  const collectionId = "019d3a40-0000-7000-8000-000000000029";
+  await jsonRoute(page, "**/data/index.json", {
+    schemaVersion: 1,
+    collections: [{
+      collectionId, routeKey: EXPLORE_VISUAL_ROUTE_KEY, name: "谈判与沟通书单",
+      description: "比较九本谈判、冲突与高难度沟通读物在策略、利益、流程与对话结构上的互补方法。",
+      books: EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => ({ bookKey, title: EXPLORE_VISUAL_BOOK_TITLES[index]! })),
+      bookCount: 9, presentationCount: EXPLORE_VISUAL_VIEW_ENTRIES.length, crossBookEdgeCount: 3, hasSkill: false,
+    }],
+  });
+  await jsonRoute(page, `**/data/collections/${EXPLORE_VISUAL_ROUTE_KEY}/collection.json`, {
+    ...E2_COLLECTION, id: collectionId, name: "谈判与沟通书单",
+    description: "比较九本谈判、冲突与高难度沟通读物在策略、利益、流程与对话结构上的互补方法。",
+    slug: "explore-visual", routeKey: EXPLORE_VISUAL_ROUTE_KEY, skillName: "explore-visual",
+    skillBrowsePath: `dist/skills/${EXPLORE_VISUAL_ROUTE_KEY}`, bookKeys: EXPLORE_VISUAL_BOOK_KEYS,
+  });
+  for (const book of EXPLORE_VISUAL_BOOKS) await jsonRoute(page, `**/data/books/${book.key}.json`, book);
+  await jsonRoute(page, `**/data/collections/${EXPLORE_VISUAL_ROUTE_KEY}/nodes.json`, EXPLORE_VISUAL_NODES);
+  await jsonRoute(page, `**/data/collections/${EXPLORE_VISUAL_ROUTE_KEY}/edges.json`, EXPLORE_VISUAL_EDGES);
+  await jsonRoute(page, `**/data/collections/${EXPLORE_VISUAL_ROUTE_KEY}/sources.json`, EXPLORE_VISUAL_SOURCES);
+  await jsonRoute(page, `**/data/collections/${EXPLORE_VISUAL_ROUTE_KEY}/knowledge-canvas.json`, {
+    ...E2_KNOWLEDGE_PRESENTATION, routeKey: EXPLORE_VISUAL_ROUTE_KEY, presets: EXPLORE_VISUAL_PRESETS,
+  });
+  await jsonRoute(page, `**/data/collections/${EXPLORE_VISUAL_ROUTE_KEY}/views/index.json`, {
+    schemaVersion: 2, routeKey: EXPLORE_VISUAL_ROUTE_KEY,
+    books: EXPLORE_VISUAL_BOOKS.map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex })),
+    totalNodeCount: EXPLORE_VISUAL_NODES.length, entries: EXPLORE_VISUAL_VIEW_ENTRIES,
+  });
+}

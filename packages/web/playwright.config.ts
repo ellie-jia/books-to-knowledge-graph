@@ -14,6 +14,7 @@ export default defineConfig({
   testIgnore: [
     "published-shell.spec.ts",
     "explore-surfaces-published.spec.ts",
+    "explore-visual-convergence-published.spec.ts",
     "gate-5-published-reasoning.spec.ts",
     "chapter-digests-published.spec.ts",
     "gate-7-generic-curation.spec.ts",

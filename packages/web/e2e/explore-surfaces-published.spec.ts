@@ -61,7 +61,7 @@ test("published Explore index filters, opens a real topic, and restores mode/que
   await expect(page.locator(".explore-topic-row").filter({ hasText: "如何让停滞的谈判重新推进？" })).toHaveCount(1);
 
   const filteredIndexUrl = page.url();
-  await page.getByRole("link", { name: /知识全景|Knowledge overview/ }).click();
+  await page.getByRole("link", { name: /知识全景|Knowledge panorama/ }).click();
   await expect(page.getByTestId("knowledge-panorama")).toBeVisible();
   await expect(page.locator(".react-flow")).toHaveCount(0);
 
@@ -101,12 +101,11 @@ test("published panorama opens authored theme, relation, source, and topic-view 
   await expect(relationCell).toBeVisible();
   await relationCell.click();
   await expect(page.getByTestId("panorama-relation-details")).toContainText("制宪会议案例");
-  await page.getByTestId("panorama-relation-details").locator("button").click();
-
-  await stalemateTheme.click();
+  await page.goto(GRAPH_PATH);
+  await page.locator(".panorama-theme-selector").filter({ hasText: "僵局处理与让步设计" }).first().click();
   await page.getByRole("button", { name: "困境与动力重建" }).click();
   await expect(page.getByTestId("panorama-inspector")).toContainText("困境与动力重建");
-  await expect(page.getByRole("link", { name: /查看本章|View full chapter/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /在来源页打开这一段|Open this passage/ }).first()).toBeVisible();
   await expect(page.getByTestId("node-details-view-references").getByRole("link", { name: "如何让停滞的谈判重新推进？" })).toBeVisible();
 });
 });
