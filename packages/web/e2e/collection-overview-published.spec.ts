@@ -33,7 +33,7 @@ test("published formal negotiation overview keeps authored content and authority
   await chooseChineseInterface(page);
 
   await expect(page.getByRole("heading", { level: 1, name: "谈判策略" })).toBeVisible();
-  await expect(page.getByTestId("collection-description")).toContainText("比较九本谈判书");
+  await expect(page.getByTestId("collection-description")).toContainText("比较两本谈判经典在策略节奏、利益分析、信息获取与决策结构上的互补方法。");
   await expect(page.getByTestId("overview-book-sheet")).toHaveCount(2);
   await expect(page.getByTestId("overview-book-sheet").first()).toContainText("优势谈判");
   await expect(page.getByTestId("overview-book-sheet").nth(1)).toContainText("哈佛商学院谈判课");
