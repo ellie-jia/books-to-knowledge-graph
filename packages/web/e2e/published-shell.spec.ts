@@ -71,9 +71,10 @@ test("a deep collection route boots the real shell, loads more than one JS chunk
   await expect(page.locator(".app-nav")).toHaveCount(0);
   await expect(page.locator(".collection-breadcrumb")).toHaveCount(0);
 
-  // 正式 collection runtime 可读：至少能看到一张真实书籍摘要卡。不断言具体书名/措辞——那些
+  // 正式 collection runtime 可读：至少能看到一张真实书架条目。不断言具体书名/措辞——那些
   // 属于 Task 15 人工 Journey 记录，这里只证明数据管线通了。
-  await expect(page.locator(".book-summary-card").first()).toBeVisible();
+  await expect(page.getByTestId("overview-book-sheet").first()).toBeVisible();
+  await expect(page.getByTestId("overview-connection-list")).toBeVisible();
 
   const bookResponse = await page.goto(`/collections/${ROUTE_KEY}/books/${encodeURIComponent(BOOK_KEYS[0]!)}`);
   expect(bookResponse?.status()).toBe(200);

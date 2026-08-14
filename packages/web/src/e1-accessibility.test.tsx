@@ -95,6 +95,10 @@ function collectionMulti(degraded: boolean) {
 }
 
 function bookRuntime(key: string, title: string, displayIndex: number) {
+  const nodeId = `n_a11y_${displayIndex}`;
+  const themeKey = `theme-${displayIndex}`;
+  const themeTitle = `${title}主题`;
+  const themeSummary = `${themeTitle}的作者摘要。`;
   return {
     schemaVersion: 3,
     key,
@@ -107,10 +111,8 @@ function bookRuntime(key: string, title: string, displayIndex: number) {
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: "lsrc_a11y0001",
     outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
-    themes: [],
-    // bookRuntimeSchema requires nodeIds.min(1); CollectionOverviewPage never cross-checks it
-    // against nodes.json (only BookMapPage does), so a placeholder id with no matching node is fine.
-    nodeIds: ["n_placeholder"],
+    themes: [{ key: themeKey, title: themeTitle, summary: themeSummary, nodeIds: [nodeId] }],
+    nodeIds: [nodeId],
     internalEdgeIds: [],
     canvas: {
       layout: "containers" as const,
@@ -127,10 +129,71 @@ function bookRuntime(key: string, title: string, displayIndex: number) {
 const OVERVIEW_MULTI = {
   schemaVersion: 2,
   routeKey: MULTI_ROUTE_KEY,
-  themeCoverage: [],
+  themeCoverage: [
+    {
+      bookKey: MULTI_BOOK_A,
+      key: "theme-1",
+      title: "样例书 A主题",
+      summary: "样例书 A主题的作者摘要。",
+      nodeCount: 1,
+      nodeIds: ["n_a11y_1"],
+    },
+    {
+      bookKey: MULTI_BOOK_B,
+      key: "theme-2",
+      title: "样例书 B主题",
+      summary: "样例书 B主题的作者摘要。",
+      nodeCount: 1,
+      nodeIds: ["n_a11y_2"],
+    },
+  ],
   connections: [],
   recommendedConnectionKeys: [],
 };
+
+const NODES_MULTI = [
+  {
+    id: "n_a11y_1",
+    type: "method",
+    title: "样例书 A知识点",
+    summary: "样例书 A知识点的摘要。",
+    bookKey: MULTI_BOOK_A,
+    sourceKeys: [`${MULTI_BOOK_A}/s1`],
+    provenance: "author_explicit",
+    titleSource: "author_term",
+  },
+  {
+    id: "n_a11y_2",
+    type: "principle",
+    title: "样例书 B知识点",
+    summary: "样例书 B知识点的摘要。",
+    bookKey: MULTI_BOOK_B,
+    sourceKeys: [`${MULTI_BOOK_B}/s1`],
+    provenance: "author_explicit",
+    titleSource: "author_term",
+  },
+];
+
+const SOURCES_MULTI = [
+  {
+    key: `${MULTI_BOOK_A}/s1`,
+    bookKey: MULTI_BOOK_A,
+    chapterKey: "ch01",
+    anchorIds: ["pa_a11ya01"],
+    quote: "样例书 A 的来源引用。",
+    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+    referencedByNodeIds: ["n_a11y_1"],
+  },
+  {
+    key: `${MULTI_BOOK_B}/s1`,
+    bookKey: MULTI_BOOK_B,
+    chapterKey: "ch01",
+    anchorIds: ["pa_a11yb01"],
+    quote: "样例书 B 的来源引用。",
+    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+    referencedByNodeIds: ["n_a11y_2"],
+  },
+];
 
 describe("E1 accessibility — axe across the four pages and their normal/empty/degraded states", () => {
   describe("CollectionListPage", () => {
@@ -164,7 +227,7 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
           if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(false));
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
-          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/edges.json`) return okResponse([]);
           if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
           if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
@@ -185,7 +248,7 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
           if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(true));
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
-          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/edges.json`) return okResponse([]);
           if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
           if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
@@ -369,8 +432,8 @@ describe("E1 accessibility — SourceBrowserPage", () => {
       if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(false));
       if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
       if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
-      if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
-      if (url === `/data/collections/${MULTI_ROUTE_KEY}/sources.json`) return okResponse([]);
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/sources.json`) return okResponse(SOURCES_MULTI);
       throw new Error(`unexpected fetch: ${url}`);
     };
     vi.stubGlobal("fetch", vi.fn(async (url: string) => multiBookRouter(url)));
