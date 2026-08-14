@@ -50,6 +50,7 @@
   "collectionOverview": {
     "booksHeading": "书籍 · {{count}} 本",
     "themeCoverageHeading": "知识主题 · {{count}} 个",
+    "nodesHeading": "核心知识点 · {{count}} 个",
     "themeCoverageDescription": "主题将书中讨论同一问题的知识点归在一起，帮助你快速了解这组书覆盖了哪些问题与方法。",
     "viewAllThemes": "在知识全景中查看全部 {{count}} 个主题",
     "connectionsHeading": "书间关联 · {{count}} 条",

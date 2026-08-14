@@ -52,6 +52,8 @@ export function CollectionOverviewPage() {
           {" · "}
           {t("common:collectionOverview.themeCoverageHeading", { count: model.tally.themeCount })}
           {" · "}
+          {t("common:collectionOverview.nodesHeading", { count: model.tally.nodeCount })}
+          {" · "}
           {t("common:collectionOverview.connectionsHeading", { count: model.tally.connectionCount })}
         </p>
       </header>

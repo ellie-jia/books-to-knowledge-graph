@@ -50,6 +50,7 @@
   "collectionOverview": {
     "booksHeading": "Books · {{count}}",
     "themeCoverageHeading": "Knowledge themes · {{count}}",
+    "nodesHeading": "Core knowledge items · {{count}}",
     "themeCoverageDescription": "Themes group knowledge points that discuss the same question, helping you quickly see which questions and methods this collection covers.",
     "viewAllThemes": "View all {{count}} themes in Knowledge overview",
     "connectionsHeading": "Connections between books · {{count}}",

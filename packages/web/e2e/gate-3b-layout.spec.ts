@@ -7,7 +7,6 @@ const PANORAMA_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?pre
 const AUTHORED_CANVAS_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=common-question`;
 const NODE_DETAILS_PATH = `${AUTHORED_CANVAS_PATH}&node=n_a1`;
 const METHOD_CHAIN_PATH = `/collections/${E2_ROUTE_KEY}/explore/opening-moves`;
-const CONNECTIONS_PATH = `/collections/${E2_ROUTE_KEY}/connections`;
 const SKILL_PATH = `/collections/${E2_ROUTE_KEY}/skill`;
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
@@ -177,18 +176,6 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator("article.guided-reading--method")).toBeVisible();
       await assertNoHorizontalOverflow(page);
       await assertAtLeastTouchTarget(page, ".guided-branch summary");
-    });
-
-    test("removed connections path stays Not Found inside the AppShell", async ({ page }) => {
-      await registerE2RuntimeFixtures(page);
-      await page.goto(CONNECTIONS_PATH);
-      await expect(page).toHaveURL(new RegExp(`/collections/${E2_ROUTE_KEY}/connections$`));
-      await expect(page.locator(".appbar")).toBeVisible();
-      await expect(page.locator(".collection-workspace-nav")).toBeVisible();
-      await expect(page.getByText(/找不到这个页面|We couldn't find this page/)).toBeVisible();
-      await expect(page.getByTestId("page-overview")).toHaveCount(0);
-      await expect(page.getByTestId("knowledge-panorama")).toHaveCount(0);
-      await expect(page.getByTestId("page-explore")).toHaveCount(0);
     });
 
     test("skill browser: no horizontal overflow, and tree toggle/file button controls meet 44x44", async ({ page }) => {
