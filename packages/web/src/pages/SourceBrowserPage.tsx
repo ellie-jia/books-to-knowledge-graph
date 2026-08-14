@@ -61,8 +61,9 @@ function readerHref(routeKey: string, bookKey: string, chapterKey: string, sourc
   return `/collections/${encodeURIComponent(routeKey)}/sources?${params.toString()}`;
 }
 
-function bookMapHref(routeKey: string, bookKey: string, nodeId: string): string {
-  return `/collections/${encodeURIComponent(routeKey)}/books/${encodeURIComponent(bookKey)}?node=${encodeURIComponent(nodeId)}`;
+function bookMapHref(routeKey: string, bookKey: string, chapterKey: string, nodeId: string): string {
+  const search = new URLSearchParams({ chapter: chapterKey, node: nodeId });
+  return `/collections/${encodeURIComponent(routeKey)}/books/${encodeURIComponent(bookKey)}?${search.toString()}`;
 }
 
 function portableChapters(book: SourceEvidenceModel["books"][number] | null) {
@@ -465,7 +466,7 @@ export function SourceBrowserPage() {
                   <div className="source-evidence-nodes">
                     <span>{t("common:sourceBrowser.referencedByCount", { count: source.referencedNodes.length })}</span>
                     {source.referencedNodes.map((node) => (
-                      <Link key={node.nodeId} to={bookMapHref(routeKey, span.bookKey, node.nodeId)}>{node.title}</Link>
+                      <Link key={node.nodeId} to={bookMapHref(routeKey, span.bookKey, span.chapterKey, node.nodeId)}>{node.title}</Link>
                     ))}
                   </div>
                 </article>
@@ -526,12 +527,12 @@ export function SourceBrowserPage() {
             {activeSource ? (
               <div className="source-reference-info" data-testid="source-reference-info">
                 <p role="status">{t("common:sourceBrowser.referencedByCount", { count: referencingNodeIds.length })}</p>
-                {referencingNodeIds.length === 1 ? (
-                  <Link to={bookMapHref(routeKey, activeReaderBook.key, referencingNodeIds[0]!)}>{t("common:sourceBrowser.viewReferencingNode")}</Link>
-                ) : referencingNodeIds.length > 1 ? (
+                {referencingNodeIds.length === 1 && activeReaderChapterKey ? (
+                  <Link to={bookMapHref(routeKey, activeReaderBook.key, activeReaderChapterKey, referencingNodeIds[0]!)}>{t("common:sourceBrowser.viewReferencingNode")}</Link>
+                ) : referencingNodeIds.length > 1 && activeReaderChapterKey ? (
                   <ul data-testid="referencing-node-list">
                     {referencingNodeIds.map((nodeId, index) => (
-                      <li key={nodeId}><Link to={bookMapHref(routeKey, activeReaderBook.key, nodeId)}>{t("common:sourceBrowser.viewReferencingNodeOrdinal", { index: index + 1 })}</Link></li>
+                      <li key={nodeId}><Link to={bookMapHref(routeKey, activeReaderBook.key, activeReaderChapterKey, nodeId)}>{t("common:sourceBrowser.viewReferencingNodeOrdinal", { index: index + 1 })}</Link></li>
                     ))}
                   </ul>
                 ) : null}

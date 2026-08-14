@@ -391,8 +391,8 @@ describe("SourceBrowserPage — source highlighting and referencing knowledge", 
     const list = await screen.findByTestId("referencing-node-list");
     const links = within(list).getAllByRole("link");
     expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/books/${BOOK_A}?node=n_1`);
-    expect(links[1]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/books/${BOOK_A}?node=n_2`);
+    expect(links[0]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/books/${BOOK_A}?chapter=ch01&node=n_1`);
+    expect(links[1]).toHaveAttribute("href", `/collections/${ROUTE_KEY}/books/${BOOK_A}?chapter=ch01&node=n_2`);
   });
 
   it("clears an invalid source param via replace while keeping the resolved chapter", async () => {
@@ -478,7 +478,7 @@ describe("SourceBrowserPage — evidence audit mode", () => {
     );
     expect(within(item).getByRole("link", { name: "先定高位" })).toHaveAttribute(
       "href",
-      `/collections/${ROUTE_KEY}/books/${BOOK_A}?node=n_1`,
+      `/collections/${ROUTE_KEY}/books/${BOOK_A}?chapter=ch01&node=n_1`,
     );
     expect(availabilitySpy).not.toHaveBeenCalled();
   });
