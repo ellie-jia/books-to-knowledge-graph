@@ -299,7 +299,14 @@ const CONNECTION = {
 const OVERVIEW = {
   schemaVersion: 2,
   routeKey: ROUTE_KEY,
-  themeCoverage: [],
+  themeCoverage: BOOKS.flatMap((book) => book.themes.map((theme) => ({
+    bookKey: book.key,
+    key: theme.key,
+    title: theme.title,
+    summary: theme.summary,
+    nodeCount: theme.nodeIds.length,
+    nodeIds: theme.nodeIds,
+  }))),
   connections: [CONNECTION],
   recommendedConnectionKeys: ["c1"],
 };
