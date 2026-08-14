@@ -2815,7 +2815,7 @@ main {
   }
 }
 
-@media (min-width: 48.0001rem) {
+@media (min-width: 769px) {
   .source-mobile-context {
     display: none;
   }
@@ -4926,5 +4926,28 @@ main {
   .connection-summary-card--compact [data-testid="connection-summary-no-target"] {
     grid-column: 2;
     grid-row: 1 / span 3;
+  }
+}
+
+/* Delivery surfaces are appended after the legacy route blocks. Keep the structural collapse
+   after those blocks as well, so the mobile contract wins the cascade at the exact 48rem edge. */
+@media (max-width: 48rem) {
+  .skill-usage,
+  .skill-module-row {
+    grid-template-columns: 1fr;
+  }
+
+  .source-chapter-select {
+    display: none;
+  }
+
+  .source-mobile-context {
+    display: grid;
+  }
+}
+
+@media (min-width: 769px) {
+  .source-mobile-context {
+    display: none;
   }
 }
