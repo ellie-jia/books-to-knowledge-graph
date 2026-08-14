@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import axe from "axe-core";
 
 const ROUTE = "regenerative-growing--477e79";
+const AUTHORED_RELATIONSHIP_TITLE = "浇水反馈要落到根区孔隙状态";
+const AUTHORED_GUIDED_TARGET = `/collections/${ROUTE}/explore/knowledge-canvas?preset=water-soil-bridge`;
 
 test("published generic Collection exposes graph, guide, relation, and all chapter Digests", async ({ page }) => {
   test.setTimeout(60_000);
@@ -10,18 +12,16 @@ test("published generic Collection exposes graph, guide, relation, and all chapt
   await expect(page.getByTestId("page-overview")).toBeVisible();
 
   const relationship = page.getByTestId("overview-connection-row").filter({
-    hasText: "浇水反馈要落到根区孔隙状态",
+    hasText: AUTHORED_RELATIONSHIP_TITLE,
   });
   await expect(relationship).toBeVisible();
   const guidedView = relationship.getByRole("link");
   await expect(guidedView).toHaveAttribute(
     "href",
-    `/collections/${ROUTE}/explore/knowledge-canvas?preset=water-soil-bridge`,
+    AUTHORED_GUIDED_TARGET,
   );
   await guidedView.click();
-  await expect(page).toHaveURL(
-    new RegExp(`/collections/${ROUTE}/explore/knowledge-canvas\\?preset=water-soil-bridge$`),
-  );
+  await expect(page).toHaveURL(AUTHORED_GUIDED_TARGET);
   await expect(page.getByTestId("page-explore")).toBeVisible();
   await expect(page.locator("article.guided-reading--cross-book")).toBeVisible();
   await expect(page.locator(".guided-path")).toBeVisible();

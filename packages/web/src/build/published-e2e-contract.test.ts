@@ -15,12 +15,14 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain('"collection-skill-architecture-published.spec.ts"');
     expect(config).toContain('"grounded-skill-sources-published.spec.ts"');
     expect(config).toContain('"collection-delivery-surfaces-published.spec.ts"');
+    expect(config).toContain('"collection-overview-published.spec.ts"');
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
     expect(developmentConfig).toContain('"explore-surfaces-published.spec.ts"');
     expect(developmentConfig).toContain('"guided-reading-surfaces-published.spec.ts"');
     expect(developmentConfig).toContain('"collection-delivery-surfaces-published.spec.ts"');
+    expect(developmentConfig).toContain('"collection-overview-published.spec.ts"');
     expect(config).toContain('"guided-reading-surfaces-published.spec.ts"');
     expect(config).not.toContain('"guided-reading-layout.spec.ts"');
     for (const publishedSpec of [
@@ -35,6 +37,7 @@ describe("published Gate 5 contract", () => {
       "grounded-skill-sources-published.spec.ts",
       "guided-reading-surfaces-published.spec.ts",
       "collection-delivery-surfaces-published.spec.ts",
+      "collection-overview-published.spec.ts",
     ]) {
       expect(developmentConfig).toContain(`"${publishedSpec}"`);
     }
@@ -74,6 +77,13 @@ describe("published Gate 5 contract", () => {
   it("keeps the generic Gate 7 journey free of runtime interception and fixture injection", async () => {
     const spec = await readFile("packages/web/e2e/gate-7-generic-curation.spec.ts", "utf8");
     for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) expect(spec).not.toContain(forbidden);
+  });
+
+  it("keeps the editorial overview published journey free of runtime, Skill, and source interception", async () => {
+    const spec = await readFile("packages/web/e2e/collection-overview-published.spec.ts", "utf8");
+    for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures", "/skills/", "/local-sources/"]) {
+      expect(spec).not.toContain(forbidden);
+    }
   });
 
   it("keeps the theme-summary journey free of runtime interception and fixture injection", async () => {

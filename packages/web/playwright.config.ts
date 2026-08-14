@@ -23,6 +23,7 @@ export default defineConfig({
     "grounded-skill-sources-published.spec.ts",
     "guided-reading-surfaces-published.spec.ts",
     "collection-delivery-surfaces-published.spec.ts",
+    "collection-overview-published.spec.ts",
   ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

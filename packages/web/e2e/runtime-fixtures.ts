@@ -734,3 +734,155 @@ export async function registerExploreVisualFixtures(page: Page): Promise<void> {
     totalNodeCount: EXPLORE_VISUAL_NODES.length, entries: EXPLORE_VISUAL_VIEW_ENTRIES,
   });
 }
+
+// Collection overview layout uses a dedicated nine-book fixture. It deliberately contains the
+// complete overview projection (two authored themes per book and twelve authored relationships)
+// while leaving runtime, Skill, and source requests untouched: this helper only intercepts the
+// JSON documents needed by CollectionOverviewPage.
+export const COLLECTION_OVERVIEW_ROUTE_KEY = "e2e-overview-nine--f00e31";
+const COLLECTION_OVERVIEW_ID = "019d3a40-0000-7000-8000-000000000031";
+const COLLECTION_OVERVIEW_BOOK_TITLES = [
+  "优势谈判", "哈佛商学院谈判课", "原则谈判", "高难度对话", "谈判心理学",
+  "国际商务谈判", "冲突调解实务", "组织协商", "非暴力沟通",
+] as const;
+const COLLECTION_OVERVIEW_BOOK_KEYS = COLLECTION_OVERVIEW_BOOK_TITLES.map((_, index) => `overview-book-${index + 1}`);
+const COLLECTION_OVERVIEW_THEME_NAMES = [
+  ["目标与准备", "开局与让步"], ["架构与流程", "同理与关系"], ["原则与判断", "行动与复盘"],
+  ["对话安全", "冲突推进"], ["认知偏差", "决策修正"], ["文化差异", "跨境协作"],
+  ["中立调解", "程序设计"], ["内部授权", "组织协商"], ["观察与需要", "非暴力表达"],
+] as const;
+
+const COLLECTION_OVERVIEW_THEMES = COLLECTION_OVERVIEW_BOOK_KEYS.flatMap((bookKey, bookIndex) =>
+  COLLECTION_OVERVIEW_THEME_NAMES[bookIndex]!.map((title, themeIndex) => ({
+    key: `overview-theme-${bookIndex + 1}-${themeIndex + 1}`,
+    title,
+    summary: `${COLLECTION_OVERVIEW_BOOK_TITLES[bookIndex]}的作者主题摘要：${title}把可观察的知识组织成可复用的判断线索。`,
+    nodeIds: [`n_overview_${bookIndex + 1}_${themeIndex + 1}`],
+    bookKey,
+  })),
+);
+
+export const COLLECTION_OVERVIEW_BOOKS = COLLECTION_OVERVIEW_BOOK_KEYS.map((bookKey, bookIndex) =>
+  e2Book(
+    bookKey,
+    bookIndex + 1,
+    COLLECTION_OVERVIEW_BOOK_TITLES[bookIndex]!,
+    [
+      `n_overview_${bookIndex + 1}_1`,
+      `n_overview_${bookIndex + 1}_2`,
+    ],
+    COLLECTION_OVERVIEW_THEMES
+      .filter((theme) => theme.bookKey === bookKey)
+      .map(({ bookKey: _bookKey, ...theme }) => theme),
+  ),
+);
+
+export const COLLECTION_OVERVIEW_NODES = COLLECTION_OVERVIEW_BOOK_KEYS.flatMap((bookKey, bookIndex) => [
+  {
+    id: `n_overview_${bookIndex + 1}_1`,
+    type: "method" as const,
+    title: `${COLLECTION_OVERVIEW_THEME_NAMES[bookIndex]![0]}的核心方法`,
+    summary: `${COLLECTION_OVERVIEW_BOOK_TITLES[bookIndex]}中关于${COLLECTION_OVERVIEW_THEME_NAMES[bookIndex]![0]}的知识点。`,
+    bookKey,
+    sourceKeys: [`${bookKey}/s1`],
+    provenance: "author_explicit" as const,
+    titleSource: "author_term" as const,
+  },
+  {
+    id: `n_overview_${bookIndex + 1}_2`,
+    type: "claim" as const,
+    title: `${COLLECTION_OVERVIEW_THEME_NAMES[bookIndex]![1]}的关键判断`,
+    summary: `${COLLECTION_OVERVIEW_BOOK_TITLES[bookIndex]}中关于${COLLECTION_OVERVIEW_THEME_NAMES[bookIndex]![1]}的知识点。`,
+    bookKey,
+    sourceKeys: [`${bookKey}/s2`],
+    provenance: "author_implied" as const,
+    titleSource: "curated_label" as const,
+  },
+]);
+
+const COLLECTION_OVERVIEW_RELATION_TYPES = [
+  "supports", "complementary_combination", "shared_domain", "different_levels",
+  "multiple_perspectives", "knowledge_to_action", "convergent_conclusion", "diverges",
+  "condition_limits", "different_methods_same_goal", "partial_overlap", "contradicts",
+] as const;
+
+export const COLLECTION_OVERVIEW_EDGES = COLLECTION_OVERVIEW_RELATION_TYPES.map((type, index) => {
+  const fromBookIndex = index % COLLECTION_OVERVIEW_BOOK_KEYS.length;
+  const toBookIndex = (fromBookIndex + 1) % COLLECTION_OVERVIEW_BOOK_KEYS.length;
+  const fromNodeIndex = (index + 1) % 2 + 1;
+  const toNodeIndex = Math.floor(index / 2) % 2 + 1;
+  const fromBookKey = COLLECTION_OVERVIEW_BOOK_KEYS[fromBookIndex]!;
+  const toBookKey = COLLECTION_OVERVIEW_BOOK_KEYS[toBookIndex]!;
+  return {
+    id: `e_overview_${index + 1}`,
+    from: `n_overview_${fromBookIndex + 1}_${fromNodeIndex}`,
+    to: `n_overview_${toBookIndex + 1}_${toNodeIndex}`,
+    type,
+    explanation: `${COLLECTION_OVERVIEW_BOOK_TITLES[fromBookIndex]}与${COLLECTION_OVERVIEW_BOOK_TITLES[toBookIndex]}在这一点上形成可追溯的跨书关系。`,
+    evidenceSourceKeys: [`${fromBookKey}/s1`, `${toBookKey}/s1`],
+    provenance: "agent_curated" as const,
+    crossBook: true,
+  };
+});
+
+export const COLLECTION_OVERVIEW = {
+  schemaVersion: 2 as const,
+  routeKey: COLLECTION_OVERVIEW_ROUTE_KEY,
+  themeCoverage: COLLECTION_OVERVIEW_THEMES.map(({ bookKey, key, title, summary, nodeIds }) => ({
+    bookKey, key, title, summary, nodeCount: nodeIds.length, nodeIds,
+  })),
+  connections: COLLECTION_OVERVIEW_EDGES.map((edge, index) => {
+    const fromBookIndex = index % COLLECTION_OVERVIEW_BOOK_KEYS.length;
+    const toBookIndex = (fromBookIndex + 1) % COLLECTION_OVERVIEW_BOOK_KEYS.length;
+    return {
+      connectionKey: `overview-relationship-${index + 1}`,
+      edgeId: edge.id,
+      title: `编辑关系 ${index + 1}：${COLLECTION_OVERVIEW_THEME_NAMES[fromBookIndex]![0]}与${COLLECTION_OVERVIEW_THEME_NAMES[toBookIndex]![1]}`,
+      type: edge.type,
+      explanation: edge.explanation,
+      bookKeys: [COLLECTION_OVERVIEW_BOOK_KEYS[fromBookIndex]!, COLLECTION_OVERVIEW_BOOK_KEYS[toBookIndex]!],
+      nodeIds: [edge.from, edge.to],
+      target: index === COLLECTION_OVERVIEW_EDGES.length - 1
+        ? null
+        : { type: "canvas" as const, viewKey: "knowledge-canvas" as const, presetKey: `overview-path-${index + 1}` },
+    };
+  }),
+  recommendedConnectionKeys: ["overview-relationship-12", "overview-relationship-1"],
+};
+
+export async function registerCollectionOverviewFixtures(page: Page): Promise<void> {
+  await jsonRoute(page, "**/data/index.json", {
+    schemaVersion: 1,
+    collections: [{
+      collectionId: COLLECTION_OVERVIEW_ID,
+      routeKey: COLLECTION_OVERVIEW_ROUTE_KEY,
+      name: "谈判与沟通书单",
+      description: "九本书的编辑式概览夹具。",
+      books: COLLECTION_OVERVIEW_BOOKS.map((book) => ({ bookKey: book.key, title: book.title })),
+      bookCount: COLLECTION_OVERVIEW_BOOKS.length,
+      presentationCount: 0,
+      crossBookEdgeCount: COLLECTION_OVERVIEW_EDGES.length,
+      hasSkill: false,
+    }],
+  });
+  await jsonRoute(page, `**/data/collections/${COLLECTION_OVERVIEW_ROUTE_KEY}/collection.json`, {
+    id: COLLECTION_OVERVIEW_ID,
+    name: "谈判与沟通书单",
+    description: "九本书的编辑式概览夹具。",
+    slug: "e2e-overview-nine",
+    routeKey: COLLECTION_OVERVIEW_ROUTE_KEY,
+    contentLocale: "zh-CN",
+    skillName: "e2e-overview-nine",
+    skillBrowsePath: `dist/skills/${COLLECTION_OVERVIEW_ROUTE_KEY}`,
+    bookKeys: COLLECTION_OVERVIEW_BOOK_KEYS,
+    defaultCanvasPresetKey: "full-graph",
+    sourceMaintenanceStatus: null,
+    schemaVersion: 1,
+  });
+  for (const book of COLLECTION_OVERVIEW_BOOKS) {
+    await jsonRoute(page, `**/data/books/${book.key}.json`, book);
+  }
+  await jsonRoute(page, `**/data/collections/${COLLECTION_OVERVIEW_ROUTE_KEY}/nodes.json`, COLLECTION_OVERVIEW_NODES);
+  await jsonRoute(page, `**/data/collections/${COLLECTION_OVERVIEW_ROUTE_KEY}/edges.json`, COLLECTION_OVERVIEW_EDGES);
+  await jsonRoute(page, `**/data/collections/${COLLECTION_OVERVIEW_ROUTE_KEY}/views/overview.json`, COLLECTION_OVERVIEW);
+}
