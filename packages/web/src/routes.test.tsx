@@ -302,6 +302,9 @@ describe("routes", () => {
         "collections/:routeKey/sources",
       ]),
     );
+    expect(topLevel.some((route) => route.path === "skill" || route.path === "sources")).toBe(false);
+    expect(workspace?.children?.some((route) => route.path === "skill")).toBe(true);
+    expect(workspace?.children?.some((route) => route.path === "sources")).toBe(true);
   });
 
   it("nests the workspace's overview index route under collections/:routeKey", () => {

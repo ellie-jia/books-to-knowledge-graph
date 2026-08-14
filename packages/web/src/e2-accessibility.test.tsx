@@ -450,7 +450,7 @@ describe("E2 accessibility — MethodChain, connection catalog, Skill browser", 
     await expectNoAxeViolations();
   });
 
-  it("Skill browser — Markdown entry file has no axe violations", async () => {
+  it("Skill delivery — technical files closed has no axe violations", async () => {
     stubFetch();
     renderApp(`/collections/${ROUTE_KEY}/skill`);
     // The SKILL.md fixture content is a single "# " heading, so it renders as an <h1> — a second
@@ -460,10 +460,11 @@ describe("E2 accessibility — MethodChain, connection catalog, Skill browser", 
     await expectNoAxeViolations();
   });
 
-  it("Skill browser — JSON file has no axe violations", async () => {
+  it("Skill delivery — technical files open has no axe violations", async () => {
     stubFetch();
     renderApp(`/collections/${ROUTE_KEY}/skill?file=reference.json`);
     await screen.findByTestId("skill-json-content");
+    expect(screen.getByText("目录")).toBeTruthy();
     await expectNoAxeViolations();
   });
 });

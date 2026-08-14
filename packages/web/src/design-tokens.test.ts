@@ -47,8 +47,17 @@ function fontSizeDeclarations(body: string): string[] {
 
 /** 取某个精确选择器的 font-size 声明值。 */
 function fontSizeOf(selector: string): string | null {
-  const rule = cssRules().find((candidate) => candidate.selector === selector);
+  const rule = cssRules().find(
+    (candidate) => candidate.selector === selector && /font-size:\s*[^;]+;/.test(candidate.body),
+  );
   return rule?.body.match(/font-size:\s*([^;]+);/)?.[1]?.trim() ?? null;
+}
+
+function declarationValueOf(selector: string, property: string): string | null {
+  const rule = cssRules().find(
+    (candidate) => candidate.selector === selector && new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*[^;]+`).test(candidate.body),
+  );
+  return rule?.body.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`))?.[1]?.trim() ?? null;
 }
 
 function rulesForSelectorPrefix(prefix: string): string {
@@ -217,35 +226,92 @@ describe("guided reading uses the editorial token contract", () => {
   });
 });
 
-describe("collection list page uses the type scale", () => {
-  it("gives the four card elements four distinct levels", () => {
-    expect(fontSizeOf(".collection-card-name")).toBe("var(--font-size-subtitle)");
-    expect(fontSizeOf(".collection-card-description")).toBe("var(--font-size-ui)");
-    expect(fontSizeOf(".collection-card-stats")).toBe("var(--font-size-meta)");
-    expect(fontSizeOf(".collection-card-books")).toBe("var(--font-size-micro)");
+describe("collection delivery surfaces use the approved selector contract", () => {
+  it("locks the shared delivery width and route hierarchy", () => {
+    expect(tokenValue("--delivery-control-max-width")).toBe("44rem");
+    expect(fontSizeOf(".collection-list-header h1")).toBe("var(--font-size-display)");
+    expect(fontSizeOf(".collection-list-eyebrow")).toBe("var(--font-size-micro)");
+    expect(fontSizeOf(".collection-list-lede")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".collection-directory-title")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".collection-directory-description")).toBe("var(--font-size-meta)");
+    expect(fontSizeOf(".collection-directory-facts")).toBe("var(--font-size-micro)");
+    expect(fontSizeOf(".skill-delivery-header h1")).toBe("var(--font-size-display)");
+    expect(fontSizeOf(".skill-delivery-eyebrow")).toBe("var(--font-size-micro)");
+    expect(fontSizeOf(".skill-delivery-lede")).toBe("var(--font-size-prose)");
+    expect(fontSizeOf(".skill-section-title")).toBe("var(--font-size-title)");
+    expect(fontSizeOf(".skill-module-title")).toBe("var(--font-size-prose)");
+    expect(fontSizeOf(".skill-module-category")).toBe("var(--font-size-micro)");
+    expect(fontSizeOf(".source-browser-header h1")).toBe("var(--font-size-display)");
+    expect(fontSizeOf(".source-browser-eyebrow")).toBe("var(--font-size-micro)");
+    expect(fontSizeOf(".source-browser-lede")).toBe("var(--font-size-prose)");
+    expect(fontSizeOf(".source-mode-switch b")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".source-evidence-quote")).toBe("var(--font-size-meta)");
+    expect(fontSizeOf(".source-evidence-location")).toBe("var(--font-size-micro)");
+  });
+
+  it("locks the ruled directory, invocation panel, and source workspace geometry", () => {
+    expect(rulesForExactSelectors([".collection-list"])).toContain("border-top: 2px solid var(--text-strong)");
+    expect(rulesForExactSelectors([".collection-list-tools"])).toContain("max-width: var(--delivery-control-max-width)");
+    expect(rulesForExactSelectors([".skill-usage"])).toContain("grid-template-columns: minmax(0, 1fr) auto");
+    expect(rulesForExactSelectors([".skill-modules-list"])).toContain("border-top: 1px solid var(--border)");
+    expect(rulesForExactSelectors([".source-mode-switch"])).toContain("grid-template-columns: 1fr 1fr");
+    expect(rulesForExactSelectors([".source-workspace"])).toContain("grid-template-columns: 20rem minmax(0, 1fr)");
+    expect(rulesForExactSelectors([".source-chapter-rail"])).toContain("position: sticky");
+  });
+
+  it("maps reader settings to semantic type roles", () => {
+    expect(declarationValueOf(".chapter-reader--font-small", "--chapter-reader-font-size")).toBe("var(--font-size-ui)");
+    expect(declarationValueOf(".chapter-reader--font-medium", "--chapter-reader-font-size")).toBe("var(--font-size-prose)");
+    expect(declarationValueOf(".chapter-reader--font-large", "--chapter-reader-font-size")).toBe("var(--font-size-item)");
+  });
+
+  it("keeps route roots as layout owners, not second page frames", () => {
+    for (const selector of [".collection-list-page", ".skill-delivery-page", ".source-browser-page"]) {
+      const rules = rulesForExactSelectors([selector]);
+      expect(rules).not.toMatch(/max-width|padding-inline|margin-inline|--font-size-(prose|meta)|--line-height-prose/);
+      expect(rules).not.toContain("mode-expert");
+    }
   });
 });
 
 describe("source browser keeps the reader size control", () => {
-  it("keeps three distinct reader sizes as a user setting", () => {
-    const sizes = [".chapter-reader--font-small", ".chapter-reader--font-medium", ".chapter-reader--font-large"]
-      .map((selector) => cssRules().find((rule) => rule.selector.includes(selector))?.body ?? "")
-      .map((body) => body.match(/font-size:\s*([\d.]+rem)/)?.[1] ?? null);
-    expect(new Set(sizes).size).toBe(3);
-    expect(sizes).not.toContain(null);
+  it("keeps the prose token as the reader fallback", () => {
+    expect(declarationValueOf(".chapter-paragraph", "font-size")).toBe(READER_SETTING_FONT_SIZE);
+    expect(declarationValueOf(".chapter-paragraph", "line-height")).toBe("var(--line-height-prose)");
   });
 });
 
 const LITERAL_FONT_SIZE_ALLOWLIST: ReadonlySet<string> = new Set([
-  ".chapter-reader--font-small",
-  ".chapter-reader--font-medium",
-  ".chapter-reader--font-large",
   ".book-shelf-arrow",
   ".overlay-close",
   ".canvas-viewport-controls button",
   ".canvas-edge-label text",
   ".canvas-legend-label-sample",
 ]);
+
+const DELIVERY_SELECTOR_PREFIXES = [
+  ".collection-list",
+  ".collection-directory",
+  ".skill-delivery",
+  ".skill-usage",
+  ".skill-invocation",
+  ".skill-copy",
+  ".skill-section",
+  ".skill-capability",
+  ".skill-module",
+  ".skill-technical",
+  ".source-browser",
+  ".source-mode",
+  ".source-book",
+  ".source-coverage",
+  ".source-workspace",
+  ".source-chapter",
+  ".source-evidence",
+  ".source-mobile-context",
+  ".chapter-reader",
+  ".chapter-paragraph",
+  ".source-reference-info",
+] as const;
 
 describe("type scale is closed", () => {
   function invalidFontSizes(source = CSS): string[] {
@@ -271,6 +337,59 @@ describe("type scale is closed", () => {
 
   it("accepts a direct type-scale token", () => {
     expect(invalidFontSizes(".sample { font-size: var(--font-size-ui); }")).toEqual([]);
+  });
+});
+
+describe("collection delivery CSS is closed", () => {
+  const DELIVERY_REGION = cssRules()
+    .filter((rule) => DELIVERY_SELECTOR_PREFIXES.some((prefix) => rule.selector.startsWith(prefix)))
+    .map((rule) => `${rule.selector}{${rule.body}}`)
+    .join("\n");
+
+  it("does not retain obsolete card, Skill visual, or pill treatment", () => {
+    expect(CSS).not.toMatch(/\.collection-card(?:[-{])/);
+    expect(CSS).not.toMatch(/\.skill-capability-card/);
+    expect(DELIVERY_REGION).not.toMatch(/box-shadow|linear-gradient|#[0-9a-f]{3,8}\b/i);
+    const radiusValues = [...DELIVERY_REGION.matchAll(/border-radius:\s*([^;]+)/g)].map((match) => match[1]!.trim());
+    expect(radiusValues.filter((value) => value !== "var(--radius-sheet)"), "route-owned radius must use --radius-sheet").toHaveLength(0);
+  });
+
+  it("uses only semantic type and color declarations in route-owned rules", () => {
+    expect(DELIVERY_REGION.match(/font-size:\s*[\d.]+(px|rem)/g) ?? []).toHaveLength(0);
+    expect(DELIVERY_REGION).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(DELIVERY_REGION).not.toMatch(/linear-gradient|box-shadow/i);
+  });
+
+  it("keeps page-owned interactive controls at the touch-target floor", () => {
+    const controlSelectors = [
+      ".collection-list-tools input",
+      ".collection-list-tools select",
+      ".skill-usage button",
+      ".skill-usage a",
+      ".skill-module-actions a",
+      ".skill-module-actions button",
+      ".skill-technical summary",
+      ".source-mode-switch button",
+      ".source-book-picker--strip button",
+      ".source-chapter-select select",
+      ".source-mobile-context-action",
+      ".chapter-reader-font-controls button",
+      ".source-reference-info a",
+    ] as const;
+    for (const selector of controlSelectors) {
+      const rules = rulesForExactSelectors([selector]);
+      expect(rules, `${selector} must declare a minimum width`).toMatch(/min-width:\s*var\(--touch-target-min\)/);
+      expect(rules, `${selector} must declare a minimum height`).toMatch(/min-height:\s*var\(--touch-target-min\)/);
+    }
+  });
+
+  it("uses the exact route breakpoints and motion/accessibility media contracts", () => {
+    expect(CSS).toMatch(/@media\s*\(max-width:\s*62rem\)/);
+    expect(CSS).toMatch(/@media\s*\(max-width:\s*48rem\)/);
+    expect(CSS).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+    expect(CSS).toMatch(/@media\s*\(forced-colors:\s*active\)/);
+    expect(CSS).not.toMatch(/\.collection-list[^{}]*grid-template-columns:\s*repeat\(auto-(?:fill|fit)/);
+    expect(CSS).not.toMatch(/\.skill-modules-list[^{}]*grid-template-columns:\s*repeat\(auto-(?:fill|fit)/);
   });
 });
 

@@ -147,6 +147,13 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
       await screen.findByText("还没有 Collection");
       await expectNoAxeViolations();
     });
+
+    it("filtered empty", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => okResponse(DIST_INDEX_MULTI)));
+      renderApp("/collections?q=不存在的书单");
+      await screen.findByText("没有匹配的书单");
+      await expectNoAxeViolations();
+    });
   });
 
   describe("CollectionOverviewPage", () => {
@@ -353,6 +360,24 @@ describe("E1 accessibility — SourceBrowserPage", () => {
     renderApp(`/collections/${SOLO_ROUTE_KEY}/sources`);
 
     await screen.findByText("这个 Collection 暂无可用的本地原文。");
+    await expectNoAxeViolations();
+  });
+
+  it("evidence mode (multiple books, portable only)", async () => {
+    const multiBookRouter = (url: string): FakeResponse => {
+      if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(false));
+      if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
+      if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/sources.json`) return okResponse([]);
+      throw new Error(`unexpected fetch: ${url}`);
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => multiBookRouter(url)));
+    renderApp(`/collections/${MULTI_ROUTE_KEY}/sources?mode=evidence`);
+    await screen.findByTestId("source-coverage");
+    expect(screen.getAllByTestId("source-coverage-row")).toHaveLength(2);
+    expect(screen.queryByTestId("chapter-reader")).toBeNull();
     await expectNoAxeViolations();
   });
 });
