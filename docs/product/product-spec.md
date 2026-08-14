@@ -799,8 +799,8 @@ source.paragraphRange({start: 42, end: 44})
 
 - 每张 Collection 卡整卡可点击、可键盘激活打开，不依赖某个角落的独立“打开”按钮作为唯一
   可交互区域；
-- 搜索框和状态筛选控件占满可用宽度；统计信息在窄屏自动换行，不横向裁切或省略；
-- 卡片、搜索框、筛选控件和其中的可交互元素，最小触控目标均不小于 44×44 CSS px。
+- 搜索框和排序控件占满可用宽度；统计信息在窄屏自动换行，不横向裁切或省略；
+- 卡片、搜索框、排序控件和其中的可交互元素，最小触控目标均不小于 44×44 CSS px。
 
 ### 数据来源与生成方式
 
@@ -817,8 +817,14 @@ source.paragraphRange({start: 42, end: 44})
 - `index.json` 是确定性 portable data，不写入“生成时间”等非确定性字段；构建诊断时间戳只保留
   在本地 build report；
 - `index.json` 在双出口编译结束时统一生成，页面加载时不调用 Agent 或 LLM；
-- 线框图中的搜索框与状态筛选控件是后续增强：E1 的 `index.json` 不提供搜索索引或状态字段，
-  Collection 列表页仅通过卡片浏览即完整可用，本阶段不渲染搜索或筛选控件。
+- Collection 列表搜索只匹配 index.json 已发布的名称、说明和策展短书名；搜索在浏览器内完成，
+  不为每个 Collection 追加请求。查询先做 NFKC 规范化并按空白拆分，所有非空 token 都必须在
+  合并后的可搜索文本中出现；因此 `哈佛 商学院` 可以匹配 `哈佛商学院谈判课`。
+- `q` 与 `sort` 是 URL 参数。排序值只有 `name`、`relations`、`books`；空查询会从 URL 移除，
+  无效排序值规范化为 `name`。默认按当前 UI locale 的名称排序，不以跨书关系数量作为价值排名；
+  关系数和书数排序只在用户明确选择时生效，并以名称和稳定 route key 作为并列顺序。
+- 搜索输入使用 history replace，用户主动切换排序使用 history push；默认 `name` 不写入 URL，
+  显式选择 Name 也删除 `sort`。空发布索引与有索引但无匹配结果是两个诚实的空状态。
 
 ## 6.2 Collection 概览
 
@@ -2315,72 +2321,50 @@ dist/data/collections/<routeKey>/
 
 ### 目的
 
-浏览当前 Collection 生成的完整 Skill 文件。这个页面只读取和渲染 Markdown/JSON，不调用 LLM。Agent 使用同一份 Skill 文件处理任务，UI 用于帮助用户理解 Skill 包含了什么。
+以 delivery-first 的交付 Skill 为首要任务，帮助用户理解它能做什么、如何调用以及有哪些已编译的 authored
+modules。这个页面只读取和渲染严格 manifest 白名单内的 Markdown/JSON，不安装 Skill、不调用
+LLM，也不把文件树当作首屏主内容。
 
 ### 线框图
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ Collection Skill：谈判策略                                                │
-├──────────────────────┬──────────────────────────────────────────────────────┤
-│ Skill 文件           │ SKILL.md                                             │
-│                      │                                                      │
-│ ● SKILL.md           │ # Negotiation Collection Skill                       │
-│ ○ knowledge-map.md   │                                                      │
-│ ○ glossary.md        │ ## How to Use This Skill                             │
-│ ○ patterns.md        │                                                      │
-│ ○ cheatsheet.md      │ - 无参数：加载核心综合与 Task Router                 │
-│                      │ - 带场景：读取对应 module                            │
-│ books/               │ - 要求核验：按 Source References 读取原文            │
-│   优势谈判.md        │                                                      │
-│   哈佛谈判课.md      │ ## Source Corpus                                     │
-│                      │                                                      │
-│ modules/             │ 1. 《优势谈判》                                      │
-│   打破僵局.md        │ 2. 《哈佛商学院谈判课》                              │
-│   隐藏信息.md        │                                                      │
-│   谈判力量.md        │ ## Core Synthesis                                    │
-│                      │ ……                                                   │
-│ references/          │                                                      │
-│   [展开]             │                                                      │
-└──────────────────────┴──────────────────────────────────────────────────────┘
+│ 说明、调用方式与能力事实                                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 如何使用 Skill                 [复制调用] [下载 SKILL.md]                    │
+│ `展示谈判策略 Collection Skill…`                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 能力：来源核验 · 关系比较 · 方法链 · ……                                     │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ authored modules                                                            │
+│ 打破僵局       question       调用对应的正式导读                             │
+│ 隐藏信息       cross_book     调用对应的正式导读                             │
+│ 谈判力量       method         调用对应的正式导读                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 技术文件（展开）                                                           │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 移动呈现
+### 交付与交互边界
 
-窄屏把左侧文件树改为可关闭的目录层，正文保持单列：
-
-```text
-┌────────────────────────────┐
-│ Collection Skill      [目录]│ ← 目录按钮打开/关闭文件树覆盖层
-├────────────────────────────┤
-│ SKILL.md                    │
-│                            │
-│ # Negotiation Collection    │
-│ Skill                      │
-│ ## How to Use This Skill    │
-│ …                          │
-└────────────────────────────┘
-
-点击「目录」覆盖打开：
-
-┌────────────────────────────┐
-│ Skill 文件            [✕] │
-├────────────────────────────┤
-│ ● SKILL.md                 │
-│ ○ knowledge-map.md         │
-│ books/                     │
-│   优势谈判.md               │
-│ modules/                   │
-│   打破僵局.md               │
-└────────────────────────────┘
-```
-
-- 目录层通过顶部「目录」控件打开，覆盖正文；选择文件或点击关闭后回到正文单列视图；
-- 正文内部链接（解析到 `CollectionSkillManifest.files` 内的安全相对路径）直接切换当前文件
-  并关闭目录层，不需要用户先手动收起覆盖层；
-- 目录层展开时节点详情或其他 Drawer 不可同时打开，两者共享同一层覆盖优先级，一次只显示
-  一个；
-- 正文在 320 CSS px 宽度和 200% 文本缩放下保持单列可读，不横向滚动。
+- 页面固定顺序是：标题/说明 → invocation → capabilities → authored modules → 折叠的完整文件。
+  “如何使用” invocation 是唯一占主导的带边框面板；能力是紧凑的状态行，modules 是单列规则行，
+  不能改成卡片网格。
+- 主操作复制包含 `manifest.key` 的本地化调用示例；复制失败时保留可见文本并显示非阻塞提示，
+  下载 `SKILL.md` 是同一操作组中的次要操作。
+- Skill 模块标题、类别、结论和网页目标由 Compiler 写入严格 manifest。Web 不从文件名或 Markdown 标题猜测模块展示信息，
+  也不与 ViewIndex 拼接来补造展示字段。
+- 多书 Collection 的 Canvas 与 MethodChain module 只有在 manifest 提供已校验 `webPath` 时才显示
+  导读链接；单书 MethodChain 模块的 webPath 为 null，不生成会被重定向的虚假导读链接；单书
+  authored Canvas module 直接拒绝发布。
+- 能力状态全部来自 `manifest.capabilities`，`false` 仍然显示为事实；`authoredReasoningModules`
+  必须与 `modules.length > 0` 双向一致。
+- 完整安全文件浏览器保留在原生 `<details>` 折叠区内。文件树只能来自
+  `CollectionSkillManifest.files`，内部链接只能切换到白名单内安全相对路径；桌面保留树状浏览，
+  窄屏使用现有目录 Overlay，不能把文件探测、外部 URL 或清单外路径交给浏览器。
+- 窄屏保持单列，正文在 320 CSS px 与 200% 文本缩放下可读且不产生 document-level 横向溢出；
+  共享 shell 负责应用栏、工作区导航、语言切换和面包屑。
 
 ### 数据来源与生成方式
 
@@ -2409,7 +2393,41 @@ dist/skills/<collectionSlug>--<shortId>/
   完整章节；
 - Markdown 内部文件链接只有解析到 `CollectionSkillManifest.files` 内的安全相对路径时，才在当前
   Skill 浏览页中切换文件；raw HTML、外部 URL、绝对路径、`..` 越界和清单外目标不可执行；
-- UI 只读取文件，不调用 LLM。
+- UI 只读取文件，不调用 LLM；页面不显示生成日期，也不能从 wall-clock 虚构日期。
+
+### CollectionSkillManifest v4
+
+保持 Agent 使用的 `moduleKeys` 拓扑，同时增加给 Web 交付使用的严格 `modules` 投影。两个数组
+必须描述完全相同的、按 `moduleKey` 排序的模块键集合：
+
+```ts
+type CollectionSkillModule = {
+  moduleKey: string;
+  title: string;
+  category: "question" | "cross_book" | "method";
+  conclusion: string;
+  webPath: string | null;
+};
+
+type CollectionSkillManifestV4 = Omit<CollectionSkillManifestV3, "schemaVersion"> & {
+  schemaVersion: 4;
+  modules: readonly CollectionSkillModule[];
+};
+```
+
+Canvas full-graph 不生成 module；Canvas 的共答聚焦或多视角映射为 `question`，分层或局部桥梁映射
+为 `cross_book`，MethodChain 映射为 `method`。多书 Canvas 的 `webPath` 是
+`/collections/<routeKey>/explore/knowledge-canvas?preset=<presetKey>`，多书 MethodChain 是
+`/collections/<routeKey>/explore/<viewKey>`。单书时所有 module 都必须是 `method` 且 `webPath`
+为 `null`，以遵守单书 `/explore/*` 统一重定向到 Book Map 的合同。
+
+每个 `moduleKey` 必须同时存在于 `moduleKeys` 和 `modules/<moduleKey>.md` 文件名；`modules` 不得
+有重复键或重复非空目标，完整键列表必须与 `moduleKeys` 相等。多书目标必须以当前 Collection 的
+精确编码 route prefix 开始，不能包含 scheme、fragment、反斜杠或 `..`，并满足类别对应的精确
+路径形状。Compiler 使用权威 ViewIndex 重建完整 module projection，并深比较 `moduleKey`、
+`title`、`category`、`conclusion` 和 `webPath`；schema-valid 但展示字段漂移也必须拒绝。
+这是 public runtime contract 变更，`COMPILER_PUBLICATION_VERSION` 从 `1.8.0` 升为 `1.9.0`，
+`SKILL_TEMPLATE_VERSION` 保持 `skill-template-6`。
 
 ## 6.10 来源浏览页
 
@@ -2417,7 +2435,12 @@ dist/skills/<collectionSlug>--<shortId>/
 
 从知识网络返回完整章节，查看当前 Collection 使用了哪些原文。
 
-### 线框图
+来源页分为 URL 驱动的“原文阅读”和“证据索引”两个模式。页面固定顺序是：eyebrow → 标题 →
+说明 → 两段式模式切换 → 横向书籍选择 → 当前模式内容。原文阅读关注一章完整正文和定位，证据
+索引关注 portable runtime 中可审计的 SourceSpan；两者共享书籍、章节和 source 的身份语义，但
+不共享本地来源能力判断。
+
+### 原文阅读的线框图（正文细节）
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -2476,6 +2499,27 @@ dist/skills/<collectionSlug>--<shortId>/
 - 「返回节点」按钮固定在顶部操作区，不悬浮在正文内容之上，不遮挡任何段落；
 - 目录层展开时节点详情 Drawer 不可同时打开；若此时触发查看节点详情，先关闭目录层再打开。
 
+### 证据索引
+
+- 证据索引只读取 portable runtime，在本地原文不可用时仍可浏览；它不探测、不请求
+  `/local-sources`，也不把本地可用性投影为发布包的证据完整度。
+- 证据模式按书籍显示 `ready outline chapters / total outline chapters`、SourceSpan 数量和按
+  章节分组的来源列表。它不宣称 semantic-unit 或 promoted-node 数量，因为这些值不在 portable
+  runtime 中。
+- SourceSpan.quote 是限长定位片段，不冒充完整章节原文；来源行展示 location、quote 和解析到
+  `nodes.json` 的知识点标题，并链接到 `mode=reader&book=...&chapter=...&source=...`。
+- 证据模式从 portable model 独立解析 `book`、`chapter`、`source`；reader 模式才执行 local
+  availability resolution。切换书籍清除 source，切换章节也清除 source。
+
+### 原文阅读的可用性与响应式边界
+
+- 原文阅读受 ready / unavailable / mismatch 三态约束：只有本地来源存在且逐书 fingerprint 匹配
+  才能加载完整章节；unavailable 显示“完整原文仅在本地可用”，mismatch 显示“本地原文版本
+  不匹配，请重新生成”，两者都不得伪造正文或用章节 key 猜测原文。
+- `62rem` 以上使用 sticky chapter rail；`48rem` 到 `62rem` 之间只显示一个位于正文前的
+  `.source-chapter-select`；低于 `48rem` 隐藏该 select，使用现有移动 Overlay/context control。
+  三种宽度只能暴露一种章节导航，且都保留同一 URL-backed chapter identity。
+
 ### 数据来源与生成方式
 
 页面读取：
@@ -2515,6 +2559,65 @@ dist/data/collections/<routeKey>/
 
 探测结果不写入 `localStorage`，避免用户切换部署环境后沿用旧状态。根索引只表示本地来源服务
 可访问，具体书籍是否可用仍以逐书指纹比对为准。
+
+### Collection delivery 页面实现合同
+
+以下设计文件是 Collection delivery 的视觉参考与 source of truth，必须按代码检查并保持其构图、
+阅读顺序、层级、密度、规则线和响应式折叠；它们不是可随意替换的灵感图：
+
+| 视觉表面 | 参考文件 | SHA-256 |
+|---|---|---|
+| Collection directory | `docs/design/explore-samples/o-collection-list-codex.html` | `c2175116f145b2212907a0f4948a5dbeaf300638e8cd668e4dd54636f64c6df9` |
+| Skill delivery | `docs/design/explore-samples/n-skill-codex.html` | `b929095f58e21aa1fd9833e937f0cdee8fc3fee5264501212575a5898042fc16` |
+| Sources | `docs/design/explore-samples/m-sources-codex.html` | `2620d572e67827af68f209c246badd26f10ad3a0fbc67712ef5c19972d7ead0e` |
+| Shared shell and typography | `docs/design/design-system.html` | `82cd3324472dc12e4f91ba3215cba933fea039a3e7cce8e21e101f4c02404492` |
+
+指定 searchable tokens：
+
+```text
+Collection delivery visual source: o-collection-list-codex.html。
+Collection directory: one full-width ruled list, never a card grid。
+Skill delivery: one invocation panel followed by capability grid and ruled modules。
+Sources: segmented mode, horizontal books, sticky chapter rail and one content column。
+delivery routes use normal reading density, not panorama expert density。
+prototype selector roles map one-to-one to delivery production components；使用共享 token 不能替代
+对最终计算样式、页面边界和原型构图的验证。
+```
+
+设计 token 角色必须复用 `packages/web/src/styles.css` 与共享 shell 的语义 token，不复制 prototype
+中的 `:root`：
+
+| 角色 | token |
+|---|---|
+| 页面标题 | `--font-size-display`, `--font-serif` |
+| Collection/module 标题 | `--font-size-item`, `--font-serif` |
+| 区块标题 | `--font-size-title`, `--font-serif` |
+| 长文阅读 | `--font-size-prose`, `--font-serif`, `--line-height-prose` |
+| 说明 | `--font-size-meta`, `--font-sans` |
+| count、path、category | `--font-size-micro` 或 `--font-size-nano`，monospace stack |
+| 控件 | `--font-size-ui`, `--font-sans` |
+
+所有间距使用 `--space-1..8`，颜色使用共享 semantic/book token，交互目标至少为
+`--touch-target-min`；页面使用 `--page-max-width`，引言和章节正文使用 `--content-max-width`，
+Collection 控件使用共享 `--delivery-control-max-width: 44rem`。`--radius-sheet: 2px` 是 route-owned
+bordered sheet 的唯一 radius。结构性 content breakpoint 是 `48rem`，shared-shell density breakpoint
+是 `51.9375rem`；Sources 只在 `62rem` 折叠宽章节工作区。`62rem` 以上为 20rem sticky chapter
+rail 加一列正文，`48rem` 到 `62rem` 改为 native chapter select，低于 `48rem` 使用 Overlay。
+
+三条 delivery route 的精确构图为：Collection directory 是 editorial header、search + sort、result
+tally 和 full-width ruled rows（never cards or tiles）；Collection Skill 是 editorial header + facts、
+one invocation panel、compact capability grid、ruled module list 和 collapsed technical files；Sources
+是 editorial header、two-part mode switch、horizontal book selector、evidence coverage rows（仅
+evidence mode）以及 sticky chapter rail + one content column。目录/module entry 必须是 ruled row，
+不能变成卡片；Skill invocation 是唯一 dominant bordered panel；reader/evidence 是一个 joined
+two-segment switch。delivery routes use normal reading density, not panorama expert density。
+
+生产 selector 与 prototype role 一一对应：目录使用 `.collection-list-tools`、
+`.collection-list-tally`、`.collection-directory-row`；Skill 使用 `.skill-usage`、
+`.skill-capability-list`、`.skill-module-row`、`.skill-technical`；Sources 使用
+`.source-mode-switch`、`.source-book-strip`、`.source-coverage`、`.source-chapter-rail`、
+`.source-workspace` 和 `.source-evidence-item`。使用共享 token 不能替代对最终计算样式、页面边界
+和原型构图的验证；不得添加 route padding、额外 wrapper、渐变、阴影或圆角 card family。
 
 ## 7. UI 数据模型
 
@@ -3003,6 +3106,39 @@ KnowledgePresentation 的 `fitPadding` 沿用 §6.4 的 CSS px 合同；Web 必�
   ]
 }
 ```
+
+发布使用 `CollectionSkillManifest v4`。它保留 Agent-facing `moduleKeys`，并增加严格的 Web
+delivery projection：
+
+```ts
+type CollectionSkillModule = {
+  moduleKey: string;
+  title: string;
+  category: "question" | "cross_book" | "method";
+  conclusion: string;
+  webPath: string | null;
+};
+
+type CollectionSkillManifestV4 = Omit<CollectionSkillManifestV3, "schemaVersion"> & {
+  schemaVersion: 4;
+  modules: readonly CollectionSkillModule[];
+};
+```
+
+`modules` 必须按 `moduleKey` 排序，且完整键列表与 `moduleKeys` 相等；每个 module key 必须匹配
+`modules/<moduleKey>.md`，不得有重复键或重复非空 `webPath`。Canvas full-graph 不生成 module；
+共答聚焦或多视角是 `question`，分层或局部桥梁是 `cross_book`，MethodChain 是 `method`。多书
+Canvas 目标为 `/collections/<routeKey>/explore/knowledge-canvas?preset=<presetKey>`，多书
+MethodChain 目标为 `/collections/<routeKey>/explore/<viewKey>`；单书所有模块必须为 `method`，
+并且单书 MethodChain 模块的 webPath 为 null，不生成会被重定向的虚假导读链接。单书 authored
+Canvas module 拒绝发布。
+
+多书 `webPath` 必须以当前 Collection 的精确编码 route prefix 开始，不能包含 scheme、fragment、
+反斜杠或 `..` segment，并满足 category 对应的精确路径形状。`capabilities.authoredReasoningModules`
+必须与 `modules.length > 0` 双向一致。Compiler 从权威 ViewIndex 重建完整 projection，并深比较
+`moduleKey`、`title`、`category`、`conclusion` 和 `webPath`，schema-valid 的展示字段漂移也必须
+拒绝。该 public runtime contract 令 `COMPILER_PUBLICATION_VERSION` 从 `1.8.0` 升至 `1.9.0`，
+`SKILL_TEMPLATE_VERSION` 保持 `skill-template-6`。
 
 可携带 `CollectionSkillManifest` 只保存浏览路径；实际 `skillOutputPath` 是本地构建配置，不写入
 `dist/data` 或 Skill 内容。
@@ -5567,7 +5703,7 @@ Licensed under the MIT License
 53. 双出口编译后、启动发布事务前执行分级生成物安全扫描；
 54. P0 按 P0-A、P0-B、P0-C、P0-D1、P0-D2、P0-D3、P0-E1、P0-E2 和 P0-F 实施，依次经过
     Gate 0、Gate 1、Gate 2a、Gate 2b、Gate 2c、Gate 3a、Gate 3b 和 Gate 4；
-55. 搜索 UI 和 `search-index.json` 属于 P1；可发布索引只含知识与章节元数据，全文索引只能
+55. 知识搜索 UI 和 `search-index.json` 属于 P1（不含 Collection 列表的本地搜索）；可发布索引只含知识与章节元数据，全文索引只能
     位于 `local-sources/`；
 56. `dist/` 是唯一可发布目录且整目录部署安全；完整原文只进入与其平级、默认 gitignore 的
     `local-sources/`；
