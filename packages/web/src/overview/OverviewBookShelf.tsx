@@ -122,7 +122,7 @@ function BookSheet({ book }: { readonly book: OverviewBookModel }) {
       <Link
         className="overview-book-map-link"
         to={book.href}
-        style={{ minBlockSize: "44px", minInlineSize: "44px" }}
+        style={{ display: "inline-flex", minBlockSize: "44px", minInlineSize: "44px" }}
       >
         {t("common:overviewBookShelf.openBookMap")}
       </Link>

@@ -4847,6 +4847,24 @@ main {
   text-decoration: underline;
 }
 
+.overview-book-map-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--touch-target-min);
+  min-block-size: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  color: var(--green-text);
+  font-size: var(--font-size-ui);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.overview-book-map-link:hover,
+.overview-book-map-link:focus-visible {
+  text-decoration: underline;
+}
+
 .connection-summary-list--preview .connection-summary-card--compact {
   display: grid;
   grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 1.4fr) auto;
