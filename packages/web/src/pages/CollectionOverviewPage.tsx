@@ -70,7 +70,7 @@ export function CollectionOverviewPage() {
       <section className="overview-preview-section" aria-labelledby="overview-connections-heading">
         <div className="overview-section-heading">
           <h2 id="overview-connections-heading">
-            {t("common:collectionOverview.connectionsHeading", { count: model.tally.connectionCount })}
+            {t("common:collectionOverview.connectionsSectionHeading")}
           </h2>
           <p>{t("common:collectionOverview.connectionsDescription")}</p>
         </div>

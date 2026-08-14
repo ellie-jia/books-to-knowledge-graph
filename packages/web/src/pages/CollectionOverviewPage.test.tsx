@@ -236,6 +236,7 @@ describe("CollectionOverviewPage", () => {
     const page = await screen.findByTestId("page-overview");
     expect(within(page).getByText("概览")).toBeTruthy();
     expect(within(page).getByRole("heading", { name: "谈判策略" })).toBeTruthy();
+    expect(within(page).getByRole("heading", { name: "这些书为什么放在一起" })).toBeTruthy();
     expect(within(page).getByTestId("collection-overview-tally")).toHaveTextContent("9");
     expect(within(page).getByTestId("collection-overview-tally")).toHaveTextContent("核心知识点 · 9 个");
     expect(within(page).getByRole("link", { name: /知识全景/ })).toHaveAttribute("href", graphAliasTarget(ROUTE_KEY));

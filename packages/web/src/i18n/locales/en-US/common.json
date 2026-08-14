@@ -54,6 +54,7 @@
     "themeCoverageDescription": "Themes group knowledge points that discuss the same question, helping you quickly see which questions and methods this collection covers.",
     "viewAllThemes": "View all {{count}} themes in Knowledge overview",
     "connectionsHeading": "Connections between books · {{count}}",
+    "connectionsSectionHeading": "Why these books belong together",
     "connectionsDescription": "Cross-book connections show how knowledge points from different books complement, support, build on, or diverge from one another.",
     "bookLabel": "Book {{index}}",
     "bookNodeCount_one": "{{count}} core knowledge item",
