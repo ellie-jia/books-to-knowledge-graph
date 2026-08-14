@@ -23,8 +23,10 @@ test("published generic Collection exposes graph, guide, relation, and all chapt
     new RegExp(`/collections/${ROUTE}/explore/knowledge-canvas\\?preset=water-soil-bridge$`),
   );
   await expect(page.getByTestId("page-explore")).toBeVisible();
-  await expect(page.locator(".canvas-node")).toHaveCount(2);
-  await expect(page.locator(".guided-reading")).toBeVisible();
+  await expect(page.locator("article.guided-reading--cross-book")).toBeVisible();
+  await expect(page.locator(".guided-path")).toBeVisible();
+  await expect(page.locator(".guided-path-node-button")).not.toHaveCount(0);
+  await expect(page.locator(".react-flow")).toHaveCount(0);
   await expect(page.locator(".guided-verdict-summary")).toContainText("浇水");
 
   for (const bookKey of ["soil-ecosystems", "urban-balcony-gardening"]) {
