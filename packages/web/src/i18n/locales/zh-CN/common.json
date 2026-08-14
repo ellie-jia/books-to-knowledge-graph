@@ -149,6 +149,23 @@
     "viewReferencingNode": "查看引用它的知识点",
     "viewReferencingNodeOrdinal": "第 {{index}} 个"
   },
+  "sources": {
+    "modeLabel": "来源查看方式",
+    "readerTitle": "原文阅读",
+    "readerDescription": "按书和章节查看登记片段",
+    "evidenceTitle": "证据索引",
+    "evidenceDescription": "核对覆盖率与知识点引用",
+    "coverageHeading": "证据覆盖",
+    "coverageCounts": "{{ready}}/{{total}} 章 · {{sources}} 条来源",
+    "coverageNote": "{{chapters}} 个可核对章节，{{sources}} 条证据片段",
+    "location": "{{chapterLabel}} · 段落 {{start}}–{{end}}",
+    "anchorCount_one": "{{count}} 个定位段",
+    "anchorCount_other": "{{count}} 个定位段",
+    "noEvidence": "这一章还没有登记的证据片段。",
+    "viewInReader": "在原文阅读中打开",
+    "viewNode": "查看知识点",
+    "readerUnavailable": "当前书籍的完整原文不可用，但仍可浏览 portable 证据索引。"
+  },
   "languageSwitcher": {
     "label": "界面语言",
     "notice": "Book content is shown in its original language.",

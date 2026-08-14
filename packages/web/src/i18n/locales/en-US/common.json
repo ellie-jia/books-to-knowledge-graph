@@ -149,6 +149,23 @@
     "viewReferencingNode": "View the knowledge item that references it",
     "viewReferencingNodeOrdinal": "Item {{index}}"
   },
+  "sources": {
+    "modeLabel": "Source view",
+    "readerTitle": "Reader",
+    "readerDescription": "Read registered passages by book and chapter",
+    "evidenceTitle": "Evidence index",
+    "evidenceDescription": "Audit coverage and knowledge references",
+    "coverageHeading": "Evidence coverage",
+    "coverageCounts": "{{ready}}/{{total}} chapters · {{sources}} sources",
+    "coverageNote": "{{chapters}} chapters with portable evidence, {{sources}} source spans",
+    "location": "{{chapterLabel}} · paragraphs {{start}}–{{end}}",
+    "anchorCount_one": "{{count}} anchor",
+    "anchorCount_other": "{{count}} anchors",
+    "noEvidence": "This chapter has no registered evidence spans yet.",
+    "viewInReader": "Open in reader",
+    "viewNode": "View knowledge item",
+    "readerUnavailable": "This book's full text is unavailable here, but its portable evidence index remains available."
+  },
   "languageSwitcher": {
     "label": "Interface language",
     "notice": "Book content is shown in its original language.",

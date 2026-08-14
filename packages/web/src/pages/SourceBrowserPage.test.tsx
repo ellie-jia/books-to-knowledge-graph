@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { axe } from "vitest-axe";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { AppShell } from "../components/AppShell.js";
+import * as localSourceAvailability from "../data/local-source-availability.js";
 import { resetLocalSourceCache } from "../data/local-source-availability.js";
 import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
@@ -49,7 +50,7 @@ function makeBook(key: string, title: string, fingerprint: string) {
   return {
     schemaVersion: 3,
     key,
-    displayIndex: 1,
+    displayIndex: key === BOOK_A ? 1 : 2,
     title,
     fullTitle: `${title}完整书名`,
     author: "Author",
@@ -57,7 +58,10 @@ function makeBook(key: string, title: string, fingerprint: string) {
     focusSummary: "s",
     colorToken: "book-1",
     localSourceFingerprint: fingerprint,
-    outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
+    outline: [
+      { chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" },
+      { chapterKey: "ch02", title: "第二章", order: 2, digestPath: null, digestState: "unavailable" },
+    ],
     themes: [],
     nodeIds: ["n_1"],
     internalEdgeIds: [],
@@ -91,6 +95,28 @@ const SOURCE_1_OVERLAP = {
   referencedByNodeIds: ["n_1", "n_2"],
 };
 const SOURCES = [SOURCE_1, SOURCE_1_OVERLAP];
+const NODES = [
+  {
+    id: "n_1",
+    type: "principle",
+    title: "先定高位",
+    summary: "为后续让步留出空间。",
+    bookKey: BOOK_A,
+    sourceKeys: ["advantage/s1", "advantage/s1-overlap"],
+    provenance: "author_explicit",
+    titleSource: "curated_label",
+  },
+  {
+    id: "n_2",
+    type: "method",
+    title: "保留让步空间",
+    summary: "先报出高于预期的价格。",
+    bookKey: BOOK_A,
+    sourceKeys: ["advantage/s1-overlap"],
+    provenance: "author_explicit",
+    titleSource: "curated_label",
+  },
+];
 
 const LOCAL_SOURCE_ROOT_INDEX = {
   books: [
@@ -121,6 +147,7 @@ function fetchRouter(url: string): FakeResponse {
   if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okResponse(COLLECTION);
   if (url === `/data/books/${BOOK_A}.json`) return okResponse(BOOK_A_RUNTIME);
   if (url === `/data/books/${BOOK_B}.json`) return okResponse(BOOK_B_RUNTIME);
+  if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okResponse(NODES);
   if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return okResponse(SOURCES);
   if (url === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
   if (url === `/local-sources/books/${BOOK_A}/index.json`) return okResponse(BOOK_A_LOCAL_INDEX);
@@ -173,6 +200,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("SourceBrowserPage — book/chapter resolution", () => {
@@ -181,7 +209,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
     const router = renderPage();
 
     await screen.findByTestId("chapter-reader");
-    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?mode=reader&book=${BOOK_A}&chapter=ch01`));
     expect(screen.getByTestId("source-outline")).toHaveTextContent("优势谈判");
   });
 
@@ -232,7 +260,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=does-not-exist`);
 
     await screen.findByTestId("chapter-reader");
-    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?mode=reader&book=${BOOK_A}&chapter=ch01`));
   });
 
   it("shows an honest empty state when no book in the collection is ready", async () => {
@@ -247,7 +275,15 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}&chapter=does-not-exist`);
 
     await screen.findByTestId("chapter-reader");
-    await vi.waitFor(() => expect(router.state.location.search).toBe(`?book=${BOOK_A}&chapter=ch01`));
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?mode=reader&book=${BOOK_A}&chapter=ch01`));
+  });
+
+  it("normalizes an invalid mode to reader without changing the selected reader identity", async () => {
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?mode=unsupported&book=${BOOK_A}&chapter=ch01`);
+
+    await screen.findByTestId("chapter-reader");
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?mode=reader&book=${BOOK_A}&chapter=ch01`));
   });
 
   it("reports corruption, not unavailability, when the local source index fails schema validation", async () => {
@@ -411,6 +447,103 @@ describe("SourceBrowserPage — mobile outline", () => {
     await user.click(chapterButtonsInDialog[0]!);
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("SourceBrowserPage — evidence audit mode", () => {
+  it("loads nodes with the portable route data and renders evidence without probing local sources", async () => {
+    const availabilitySpy = vi.spyOn(localSourceAvailability, "getLocalSourceAvailability");
+    stubFetch({ "/local-sources/index.json": { books: [] } });
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence`);
+
+    expect((await screen.findAllByTestId("source-evidence-item")).length).toBe(2);
+    expect(screen.getByTestId("source-coverage")).toBeTruthy();
+    expect(availabilitySpy).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?mode=evidence&book=${BOOK_A}&chapter=ch01`));
+  });
+
+  it("keeps evidence usable when local full text is unavailable and links each source to reader identity", async () => {
+    const availabilitySpy = vi.spyOn(localSourceAvailability, "getLocalSourceAvailability");
+    stubFetch({ "/local-sources/index.json": { books: [] } });
+    renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence&book=${BOOK_A}&chapter=ch01&source=advantage/s1`);
+
+    const item = (await screen.findAllByTestId("source-evidence-item"))[0]!;
+    expect(item).toHaveTextContent("先报出高于预期的价格");
+    expect(within(item).getByRole("link", { name: /第一章/ })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/sources?mode=reader&book=${BOOK_A}&chapter=ch01&source=advantage%2Fs1`,
+    );
+    expect(within(item).getByRole("link", { name: "先定高位" })).toHaveAttribute(
+      "href",
+      `/collections/${ROUTE_KEY}/books/${BOOK_A}?node=n_1`,
+    );
+    expect(availabilitySpy).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes an evidence collection with no source spans from a local reader outage", async () => {
+    stubFetch({
+      [`/data/collections/${ROUTE_KEY}/sources.json`]: [],
+      [`/data/collections/${ROUTE_KEY}/nodes.json`]: [],
+    });
+    renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence&book=${BOOK_A}&chapter=ch01`);
+
+    expect(await screen.findByTestId("source-evidence-empty")).toHaveTextContent("这一章还没有登记的证据片段");
+    expect(screen.getByTestId("source-coverage")).toBeTruthy();
+  });
+
+  it("clears a foreign source and shows an empty portable chapter distinctly", async () => {
+    stubFetch();
+    const router = renderPage(
+      `/collections/${ROUTE_KEY}/sources?mode=evidence&book=${BOOK_A}&chapter=ch02&source=${encodeURIComponent("harvard/s1")}`,
+    );
+
+    await screen.findByTestId("source-evidence-empty");
+    await vi.waitFor(() => expect(router.state.location.search).toBe(`?mode=evidence&book=${BOOK_A}&chapter=ch02`));
+  });
+
+  it("uses one joined mode switch with push semantics so Back returns to the prior reader URL", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const readerUrl = `/collections/${ROUTE_KEY}/sources?mode=reader&book=${BOOK_A}&chapter=ch01&source=advantage%2Fs1`;
+    const router = renderPage(readerUrl);
+    await screen.findByTestId("chapter-reader");
+
+    const switcher = screen.getByRole("group", { name: "来源查看方式" });
+    expect(within(switcher).getAllByRole("button")).toHaveLength(2);
+    await user.click(within(switcher).getByRole("button", { name: /证据索引/ }));
+    await vi.waitFor(() => expect(new URLSearchParams(router.state.location.search).get("mode")).toBe("evidence"));
+    expect(new URLSearchParams(router.state.location.search).get("source")).toBe("advantage/s1");
+
+    await router.navigate(-1);
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?mode=reader&book=advantage&chapter=ch01&source=advantage%2Fs1"));
+  });
+
+  it("switches from evidence to reader while preserving valid portable identity", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence&book=${BOOK_A}&chapter=ch01&source=advantage/s1`);
+    await screen.findAllByTestId("source-evidence-item");
+
+    await user.click(screen.getByRole("button", { name: /原文阅读/ }));
+    await screen.findByTestId("chapter-reader");
+    expect(router.state.location.search).toBe(`?mode=reader&book=${BOOK_A}&chapter=ch01&source=advantage%2Fs1`);
+    expect(screen.getByText("先报出高于预期的价格。")).toHaveClass("chapter-paragraph--highlighted");
+  });
+
+  it("keeps the shared header and strip visible for a no-ready reader state", async () => {
+    stubFetch({ "/local-sources/index.json": { books: [] } });
+    renderPage(`/collections/${ROUTE_KEY}/sources?mode=reader`);
+
+    expect(await screen.findByText("这个 Collection 暂无可用的本地原文。")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "书籍" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "来源查看方式" })).toBeTruthy();
+  });
+
+  it("keeps corrupted portable runtime distinct from an empty evidence state", async () => {
+    stubFetch({ [`/data/books/${BOOK_A}.json`]: { ...BOOK_A_RUNTIME, schemaVersion: 99 } });
+    renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence`);
+
+    expect(await screen.findByText("数据加载失败")).toBeTruthy();
   });
 });
 
