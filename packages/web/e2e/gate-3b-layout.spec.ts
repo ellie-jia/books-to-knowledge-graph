@@ -178,20 +178,16 @@ for (const viewport of VIEWPORTS) {
       await assertAtLeastTouchTarget(page, ".guided-branch summary");
     });
 
-    test("connection catalog: no horizontal overflow, and filter toggle/checkbox controls meet 44x44", async ({ page }) => {
+    test("removed connections path stays Not Found inside the AppShell", async ({ page }) => {
       await registerE2RuntimeFixtures(page);
       await page.goto(CONNECTIONS_PATH);
-      await expect(page.getByTestId("page-connections")).toBeVisible();
-      await assertNoHorizontalOverflow(page);
-
-      // Below desktop width, filters start collapsed behind a toggle button (its own touch target
-      // matters there); at/above desktop width they're always visible as checkboxes instead.
-      const filterToggle = page.locator(".connection-catalog-toggle");
-      if (await filterToggle.isVisible()) {
-        await assertAtLeastTouchTarget(page, ".connection-catalog-toggle");
-      } else {
-        await assertAtLeastTouchTarget(page, ".connection-catalog-filter-group label");
-      }
+      await expect(page).toHaveURL(new RegExp(`/collections/${E2_ROUTE_KEY}/connections$`));
+      await expect(page.locator(".appbar")).toBeVisible();
+      await expect(page.locator(".collection-workspace-nav")).toBeVisible();
+      await expect(page.getByText(/找不到这个页面|We couldn't find this page/)).toBeVisible();
+      await expect(page.getByTestId("page-overview")).toHaveCount(0);
+      await expect(page.getByTestId("knowledge-panorama")).toHaveCount(0);
+      await expect(page.getByTestId("page-explore")).toHaveCount(0);
     });
 
     test("skill browser: no horizontal overflow, and tree toggle/file button controls meet 44x44", async ({ page }) => {

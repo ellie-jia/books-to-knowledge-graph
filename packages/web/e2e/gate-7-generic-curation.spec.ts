@@ -5,15 +5,27 @@ const ROUTE = "regenerative-growing--477e79";
 
 test("published generic Collection exposes graph, guide, relation, and all chapter Digests", async ({ page }) => {
   test.setTimeout(60_000);
-  const response = await page.goto(`/collections/${ROUTE}/explore/knowledge-canvas?preset=water-soil-bridge`);
+  const response = await page.goto(`/collections/${ROUTE}`);
   expect(response?.status()).toBe(200);
+  await expect(page.getByTestId("page-overview")).toBeVisible();
+
+  const relationship = page.getByTestId("overview-connection-row").filter({
+    hasText: "浇水反馈要落到根区孔隙状态",
+  });
+  await expect(relationship).toBeVisible();
+  const guidedView = relationship.getByRole("link");
+  await expect(guidedView).toHaveAttribute(
+    "href",
+    `/collections/${ROUTE}/explore/knowledge-canvas?preset=water-soil-bridge`,
+  );
+  await guidedView.click();
+  await expect(page).toHaveURL(
+    new RegExp(`/collections/${ROUTE}/explore/knowledge-canvas\\?preset=water-soil-bridge$`),
+  );
   await expect(page.getByTestId("page-explore")).toBeVisible();
   await expect(page.locator(".canvas-node")).toHaveCount(2);
   await expect(page.locator(".guided-reading")).toBeVisible();
   await expect(page.locator(".guided-verdict-summary")).toContainText("浇水");
-
-  await page.goto(`/collections/${ROUTE}/connections`);
-  await expect(page.getByTestId("page-connections")).toContainText("浇水反馈要落到根区孔隙状态");
 
   for (const bookKey of ["soil-ecosystems", "urban-balcony-gardening"]) {
     for (const chapterKey of ["ch01", "ch02", "ch03", "ch04"]) {
