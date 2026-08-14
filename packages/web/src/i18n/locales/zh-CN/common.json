@@ -69,6 +69,23 @@
     "viewConnectionDetails": "查看详情",
     "noExploreView": "没有已策展探索视图"
   },
+  "overviewBookShelf": {
+    "heading": "书架",
+    "themesLabel": "主题",
+    "themeCount_one": "{{count}} 个主题",
+    "themeCount_other": "{{count}} 个主题",
+    "chapterCount_one": "{{count}} 个章节",
+    "chapterCount_other": "{{count}} 个章节",
+    "nodeCount_one": "{{count}} 个知识点",
+    "nodeCount_other": "{{count}} 个知识点",
+    "themeNodeCount_one": "{{count}} 个知识点",
+    "themeNodeCount_other": "{{count}} 个知识点",
+    "connected": "已连接",
+    "unconnected": "未连接",
+    "openBookMap": "打开单书地图",
+    "expandThemeSummary": "展开主题摘要",
+    "collapseThemeSummary": "收起主题摘要"
+  },
   "themeCoverage": {
     "knowledgeCount_one": "{{count}} 个知识点",
     "knowledgeCount_other": "{{count}} 个知识点",

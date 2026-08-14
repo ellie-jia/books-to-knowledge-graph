@@ -69,6 +69,23 @@
     "viewConnectionDetails": "View details",
     "noExploreView": "No curated exploration view yet"
   },
+  "overviewBookShelf": {
+    "heading": "Bookshelf",
+    "themesLabel": "Themes",
+    "themeCount_one": "{{count}} theme",
+    "themeCount_other": "{{count}} themes",
+    "chapterCount_one": "{{count}} chapter",
+    "chapterCount_other": "{{count}} chapters",
+    "nodeCount_one": "{{count}} knowledge point",
+    "nodeCount_other": "{{count}} knowledge points",
+    "themeNodeCount_one": "{{count}} knowledge point",
+    "themeNodeCount_other": "{{count}} knowledge points",
+    "connected": "Connected",
+    "unconnected": "Unconnected",
+    "openBookMap": "Open book map",
+    "expandThemeSummary": "Expand theme summary",
+    "collapseThemeSummary": "Collapse theme summary"
+  },
   "themeCoverage": {
     "knowledgeCount_one": "{{count}} knowledge item",
     "knowledgeCount_other": "{{count}} knowledge items",
