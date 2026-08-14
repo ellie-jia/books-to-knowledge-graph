@@ -15,16 +15,22 @@ export function SourceOutline({
   chapters,
   activeChapterKey,
   onSelectChapter,
+  className,
 }: {
   bookTitle: string;
   chapters: readonly SourceOutlineChapter[];
   activeChapterKey: string | null;
   onSelectChapter: (chapterKey: string) => void;
+  className?: string;
 }) {
   const { t } = useTranslation();
 
   return (
-    <nav aria-label={t("common:sourceBrowser.outlineLabel")} className="source-outline" data-testid="source-outline">
+    <nav
+      aria-label={t("common:sourceBrowser.outlineLabel")}
+      className={className ? `source-outline ${className}` : "source-outline"}
+      data-testid="source-outline"
+    >
       <p className="source-outline-book">{bookTitle}</p>
       <ul>
         {chapters.map((chapter) => (

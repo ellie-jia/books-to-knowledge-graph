@@ -390,14 +390,13 @@ export function SourceBrowserPage() {
         </Overlay>
 
         <div className="source-workspace">
-          <div className="source-chapter-rail">
-            <SourceOutline
-              bookTitle={activeBookTitle}
-              chapters={activeChapters}
-              activeChapterKey={activeChapterKey}
-              onSelectChapter={handleSelectChapter}
-            />
-          </div>
+          <SourceOutline
+            bookTitle={activeBookTitle}
+            chapters={activeChapters}
+            activeChapterKey={activeChapterKey}
+            onSelectChapter={handleSelectChapter}
+            className="source-chapter-rail"
+          />
           <div className="source-workspace-content">
             <label className="source-chapter-select">
               <span>{t("common:sourceBrowser.outlineLabel")}</span>

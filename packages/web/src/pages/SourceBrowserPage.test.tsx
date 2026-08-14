@@ -156,13 +156,12 @@ function fetchRouter(url: string): FakeResponse {
 }
 
 function stubFetch(overrides: Partial<Record<string, unknown>> = {}) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string) => {
-      if (url in overrides) return okResponse(overrides[url]);
-      return fetchRouter(url);
-    }),
-  );
+  const fetchSpy = vi.fn(async (url: string) => {
+    if (url in overrides) return okResponse(overrides[url]);
+    return fetchRouter(url);
+  });
+  vi.stubGlobal("fetch", fetchSpy);
+  return fetchSpy;
 }
 
 function renderPage(initialPath = `/collections/${ROUTE_KEY}/sources`) {
@@ -453,12 +452,16 @@ describe("SourceBrowserPage — mobile outline", () => {
 describe("SourceBrowserPage — evidence audit mode", () => {
   it("loads nodes with the portable route data and renders evidence without probing local sources", async () => {
     const availabilitySpy = vi.spyOn(localSourceAvailability, "getLocalSourceAvailability");
-    stubFetch({ "/local-sources/index.json": { books: [] } });
+    const fetchSpy = stubFetch();
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence`);
 
     expect((await screen.findAllByTestId("source-evidence-item")).length).toBe(2);
     expect(screen.getByTestId("source-coverage")).toBeTruthy();
+    const rail = document.querySelector(".source-chapter-rail");
+    expect(rail?.tagName).toBe("NAV");
+    expect(rail).toHaveClass("source-outline");
     expect(availabilitySpy).not.toHaveBeenCalled();
+    expect(fetchSpy.mock.calls.map(([url]) => url).some((url) => url.includes("/local-sources/"))).toBe(false);
     await vi.waitFor(() => expect(router.state.location.search).toBe(`?mode=evidence&book=${BOOK_A}&chapter=ch01`));
   });
 
@@ -555,6 +558,16 @@ describe("SourceBrowserPage — accessibility", () => {
     );
     await screen.findByTestId("referencing-node-list");
 
+    const result = (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void });
+    result.toHaveNoViolations();
+  });
+
+  it("has no axe violations in evidence mode", async () => {
+    const fetchSpy = stubFetch();
+    renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence&book=${BOOK_A}&chapter=ch01`);
+    await screen.findAllByTestId("source-evidence-item");
+
+    expect(fetchSpy.mock.calls.map(([url]) => url).some((url) => url.includes("/local-sources/"))).toBe(false);
     const result = (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void });
     result.toHaveNoViolations();
   });
