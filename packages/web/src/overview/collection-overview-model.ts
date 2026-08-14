@@ -273,7 +273,7 @@ export function buildCollectionOverviewModel(input: {
     tally: {
       bookCount: collection.bookKeys.length,
       themeCount: overview.themeCoverage.length,
-      nodeCount: nodes.length,
+      nodeCount: booksModel.reduce((total, book) => total + book.nodeCount, 0),
       connectionCount: overview.connections.length,
       connectedThemeCount: booksModel.reduce((count, book) => count + book.themes.filter((theme) => theme.isConnected).length, 0),
       connectedNodeCount: connectedNodeIds.size,

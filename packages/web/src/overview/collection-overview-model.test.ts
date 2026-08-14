@@ -63,6 +63,17 @@ const NODES: readonly KnowledgeNode[] = [
     provenance: "author_implied",
     titleSource: "curated_label",
   },
+  {
+    id: "n_synthesis",
+    type: "principle",
+    title: "综合结论",
+    summary: "跨书综合节点，不属于任何一本书。",
+    bookKey: null,
+    sourceKeys: [],
+    provenance: "ai_synthesis",
+    titleSource: "curated_label",
+    supportedBy: ["n_a1", "n_b1"],
+  },
 ];
 
 function makeBook(
@@ -248,7 +259,7 @@ describe("buildCollectionOverviewModel", () => {
     expect(buildCollectionOverviewModel(input({ overview: { ...OVERVIEW, recommendedConnectionKeys: [] } })).connections.map((connection) => connection.key)).toEqual(["c1", "c2"]);
   });
 
-  it("derives connected theme state and every tally from the resolved graph", () => {
+  it("derives connected theme state and counts only BookRuntime nodes in the node tally", () => {
     const model = buildCollectionOverviewModel(input());
 
     expect(model.books.flatMap((book) => book.themes.map((theme) => [theme.key, theme.isConnected]))).toEqual([
