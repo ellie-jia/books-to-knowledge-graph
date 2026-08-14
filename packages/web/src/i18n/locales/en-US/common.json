@@ -86,6 +86,14 @@
     "expandThemeSummary": "Expand theme summary",
     "collapseThemeSummary": "Collapse theme summary"
   },
+  "overviewConnectionList": {
+    "empty": "No reliable connections between books yet.",
+    "viewExplore": "View topic view",
+    "noExploreView": "No curated exploration view yet",
+    "expandMore_one": "Show {{count}} more relationship",
+    "expandMore_other": "Show {{count}} more relationships",
+    "collapse": "Show fewer"
+  },
   "themeCoverage": {
     "knowledgeCount_one": "{{count}} knowledge item",
     "knowledgeCount_other": "{{count}} knowledge items",

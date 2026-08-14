@@ -86,6 +86,14 @@
     "expandThemeSummary": "展开主题摘要",
     "collapseThemeSummary": "收起主题摘要"
   },
+  "overviewConnectionList": {
+    "empty": "暂无可靠的书间关联。",
+    "viewExplore": "查看专题视图",
+    "noExploreView": "没有已策展探索视图",
+    "expandMore_one": "展开其余 {{count}} 条",
+    "expandMore_other": "展开其余 {{count}} 条",
+    "collapse": "收起"
+  },
   "themeCoverage": {
     "knowledgeCount_one": "{{count}} 个知识点",
     "knowledgeCount_other": "{{count}} 个知识点",
