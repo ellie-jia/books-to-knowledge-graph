@@ -133,7 +133,11 @@ function validateBookNodes(books: readonly BookRuntime[], nodeById: ReadonlyMap<
     for (const nodeId of book.nodeIds) {
       if (nodeIds.has(nodeId)) fail(`BookRuntime ${book.key} 的 nodeIds 重复：${nodeId}`);
       nodeIds.add(nodeId);
-      if (!nodeById.has(nodeId)) fail(`BookRuntime ${book.key} 引用了不存在的节点：${nodeId}`);
+      const node = nodeById.get(nodeId);
+      if (!node) fail(`BookRuntime ${book.key} 引用了不存在的节点：${nodeId}`);
+      if (node.bookKey !== book.key) {
+        fail(`BookRuntime ${book.key} 的节点 ${nodeId} 所属书籍不一致：${node.bookKey ?? "null"}`);
+      }
     }
     for (const theme of book.themes) {
       for (const nodeId of theme.nodeIds) {
@@ -209,7 +213,9 @@ export function buildCollectionOverviewModel(input: {
 
   const collectionBookKeys = new Set(collection.bookKeys);
   const connectedNodeIds = new Set<string>();
+  const connectionByKey = new Map<string, OverviewConnection>();
   const connectionRecords = overview.connections.map((connection, index) => {
+    addUnique(connectionByKey, connection.connectionKey, connection, "overview.connections key");
     const { nodeIds, bookKeys } = validateConnection(connection, index, collectionBookKeys, nodeById, edgeById);
     nodeIds.forEach((nodeId) => connectedNodeIds.add(nodeId));
     return { connection, nodeIds, bookKeys };

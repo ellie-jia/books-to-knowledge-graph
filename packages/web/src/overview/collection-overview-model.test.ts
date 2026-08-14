@@ -244,6 +244,41 @@ describe("buildCollectionOverviewModel", () => {
     expect(() => buildCollectionOverviewModel(input({
       overview: { ...OVERVIEW, connections: [{ ...OVERVIEW.connections[0]!, edgeId: "e_missing" }, OVERVIEW.connections[1]!] },
     }))).toThrow(/connection|连接|edge|边/iu);
+    expect(() => buildCollectionOverviewModel(input({
+      overview: { ...OVERVIEW, connections: [OVERVIEW.connections[0]!, { ...OVERVIEW.connections[1]!, connectionKey: "c1" }] },
+    }))).toThrow(/connection|连接|key|重复/iu);
+  });
+
+  it("requires every BookRuntime nodeId to resolve to a node owned by that book", () => {
+    const crossBookBook = {
+      ...BOOK_A,
+      nodeIds: ["n_a1", "n_b1"],
+    };
+    const crossBookOverview = {
+      ...OVERVIEW,
+      themeCoverage: OVERVIEW.themeCoverage.map((theme) =>
+        theme.bookKey === "book-a" && theme.key === "concessions" ? { ...theme, nodeIds: ["n_b1"] } : theme,
+      ),
+    };
+    expect(() => buildCollectionOverviewModel(input({
+      books: [BOOK_B, crossBookBook],
+      overview: crossBookOverview,
+    }))).toThrow(/BookRuntime|节点|所属书籍|bookKey/iu);
+
+    const unownedBook = {
+      ...BOOK_A,
+      nodeIds: ["n_a1", "n_synthesis"],
+    };
+    const unownedOverview = {
+      ...OVERVIEW,
+      themeCoverage: OVERVIEW.themeCoverage.map((theme) =>
+        theme.bookKey === "book-a" && theme.key === "concessions" ? { ...theme, nodeIds: ["n_synthesis"] } : theme,
+      ),
+    };
+    expect(() => buildCollectionOverviewModel(input({
+      books: [BOOK_B, unownedBook],
+      overview: unownedOverview,
+    }))).toThrow(/BookRuntime|节点|所属书籍|null/iu);
   });
 
   it("keeps overview connection authority order, ignores recommendations, and projects targets", () => {
@@ -281,13 +316,16 @@ describe("buildCollectionOverviewModel", () => {
   it("projects all nine books without a display limit", () => {
     const books = Array.from({ length: 9 }, (_, index) => {
       const key = `book-${index + 1}`;
-      return { ...BOOK_A, key, displayIndex: index + 1, title: `书 ${index + 1}`, nodeIds: ["n_a1"], themes: [{ ...BOOK_A.themes[0]!, nodeIds: ["n_a1"] }] };
+      const nodeId = `n_book_${index + 1}`;
+      return { ...BOOK_A, key, displayIndex: index + 1, title: `书 ${index + 1}`, nodeIds: [nodeId], themes: [{ ...BOOK_A.themes[0]!, nodeIds: [nodeId] }] };
     });
     const collection = { ...COLLECTION, bookKeys: books.map((book) => book.key) };
+    const nodes = books.map((book, index) => ({ ...NODES[0]!, id: `n_book_${index + 1}`, bookKey: book.key, sourceKeys: [`${book.key}/s1`] }));
     const model = buildCollectionOverviewModel(input({
       collection,
       books: [...books].reverse(),
-      overview: { ...OVERVIEW, themeCoverage: books.map((book) => ({ bookKey: book.key, key: "opening", title: "开局", summary: "书 A 的开局主题。", nodeCount: 1, nodeIds: ["n_a1"] })), connections: [], recommendedConnectionKeys: [] },
+      nodes,
+      overview: { ...OVERVIEW, themeCoverage: books.map((book, index) => ({ bookKey: book.key, key: "opening", title: "开局", summary: "书 A 的开局主题。", nodeCount: 1, nodeIds: [`n_book_${index + 1}`] })), connections: [], recommendedConnectionKeys: [] },
     }));
 
     expect(model.books).toHaveLength(9);
