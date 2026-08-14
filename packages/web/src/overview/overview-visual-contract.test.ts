@@ -10,41 +10,246 @@ const PROTOTYPE = readFileSync(
   "utf8",
 );
 
-type CssRule = { readonly selector: string; readonly body: string };
+type CssRule = {
+  readonly selector: string;
+  readonly body: string;
+  readonly atRules: readonly string[];
+  readonly start: number;
+  readonly end: number;
+  readonly sourceOrder: number;
+};
 
-function cssRules(source = CSS): CssRule[] {
-  const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, "");
-  const rules: CssRule[] = [];
-  const pattern = /([^{}]+)\{([^{}]*)\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(withoutComments)) !== null) {
-    for (const selector of match[1]!.split(",")) {
-      const trimmed = selector.trim();
-      if (trimmed !== "" && !trimmed.startsWith("@")) rules.push({ selector: trimmed, body: match[2]! });
+function normalizeWhitespace(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function skipWhitespaceAndComments(source: string, start: number, end: number): number {
+  let cursor = start;
+  while (cursor < end) {
+    if (/\s/.test(source[cursor]!)) {
+      cursor += 1;
+      continue;
+    }
+    if (source.startsWith("/*", cursor)) {
+      const commentEnd = source.indexOf("*/", cursor + 2);
+      if (commentEnd < 0 || commentEnd + 2 > end) throw new Error("Unclosed CSS comment");
+      cursor = commentEnd + 2;
+      continue;
+    }
+    break;
+  }
+  return cursor;
+}
+
+function findMatchingBrace(source: string, openBrace: number, end: number): number {
+  let depth = 1;
+  let quote: '"' | "'" | null = null;
+  let cursor = openBrace + 1;
+
+  while (cursor < end) {
+    const character = source[cursor]!;
+    if (quote !== null) {
+      if (character === "\\") {
+        cursor += 2;
+        continue;
+      }
+      if (character === quote) quote = null;
+      cursor += 1;
+      continue;
+    }
+    if (source.startsWith("/*", cursor)) {
+      const commentEnd = source.indexOf("*/", cursor + 2);
+      if (commentEnd < 0 || commentEnd + 2 > end) throw new Error("Unclosed CSS comment");
+      cursor = commentEnd + 2;
+      continue;
+    }
+    if (character === "\"" || character === "'") {
+      quote = character;
+    } else if (character === "{") {
+      depth += 1;
+    } else if (character === "}") {
+      depth -= 1;
+      if (depth === 0) return cursor;
+    }
+    cursor += 1;
+  }
+
+  throw new Error("Unclosed CSS block");
+}
+
+function splitSelectorList(prelude: string): string[] {
+  const selectors: string[] = [];
+  let start = 0;
+  let parenthesisDepth = 0;
+  let quote: '"' | "'" | null = null;
+
+  for (let cursor = 0; cursor < prelude.length; cursor += 1) {
+    const character = prelude[cursor]!;
+    if (quote !== null) {
+      if (character === "\\") cursor += 1;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === "\"" || character === "'") {
+      quote = character;
+    } else if (character === "(") {
+      parenthesisDepth += 1;
+    } else if (character === ")") {
+      parenthesisDepth -= 1;
+    } else if (character === "," && parenthesisDepth === 0) {
+      const selector = normalizeWhitespace(prelude.slice(start, cursor));
+      if (selector !== "") selectors.push(selector);
+      start = cursor + 1;
     }
   }
+
+  const selector = normalizeWhitespace(prelude.slice(start));
+  if (selector !== "") selectors.push(selector);
+  return selectors;
+}
+
+function parseCssRules(source: string): CssRule[] {
+  const rules: CssRule[] = [];
+
+  function parseBlock(start: number, end: number, atRules: readonly string[]): void {
+    let cursor = start;
+    while (cursor < end) {
+      cursor = skipWhitespaceAndComments(source, cursor, end);
+      if (cursor >= end || source[cursor] === "}") return;
+
+      const preludeStart = cursor;
+      let preludeEnd = cursor;
+      let parenthesisDepth = 0;
+      let quote: '"' | "'" | null = null;
+      while (preludeEnd < end) {
+        const character = source[preludeEnd]!;
+        if (quote !== null) {
+          if (character === "\\") preludeEnd += 2;
+          else {
+            if (character === quote) quote = null;
+            preludeEnd += 1;
+          }
+          continue;
+        }
+        if (source.startsWith("/*", preludeEnd)) {
+          const commentEnd = source.indexOf("*/", preludeEnd + 2);
+          if (commentEnd < 0 || commentEnd + 2 > end) throw new Error("Unclosed CSS comment");
+          preludeEnd = commentEnd + 2;
+          continue;
+        }
+        if (character === "\"" || character === "'") {
+          quote = character;
+        } else if (character === "(") {
+          parenthesisDepth += 1;
+        } else if (character === ")") {
+          parenthesisDepth -= 1;
+        } else if (parenthesisDepth === 0 && (character === "{" || character === ";" || character === "}")) {
+          break;
+        }
+        preludeEnd += 1;
+      }
+
+      const prelude = normalizeWhitespace(source.slice(preludeStart, preludeEnd));
+      if (source[preludeEnd] === ";") {
+        cursor = preludeEnd + 1;
+        continue;
+      }
+      if (source[preludeEnd] === "}" || prelude === "") {
+        cursor = preludeEnd + 1;
+        continue;
+      }
+      if (source[preludeEnd] !== "{") throw new Error(`CSS prelude has no block: ${prelude}`);
+
+      const blockEnd = findMatchingBrace(source, preludeEnd, end);
+      if (prelude.startsWith("@")) {
+        parseBlock(preludeEnd + 1, blockEnd, [...atRules, prelude]);
+      } else {
+        for (const selector of splitSelectorList(prelude)) {
+          rules.push({
+            selector,
+            body: source.slice(preludeEnd + 1, blockEnd).trim(),
+            atRules,
+            start: preludeStart,
+            end: blockEnd + 1,
+            sourceOrder: rules.length,
+          });
+        }
+      }
+      cursor = blockEnd + 1;
+    }
+  }
+
+  parseBlock(0, source.length, []);
   return rules;
 }
 
-function rule(selector: string): CssRule {
-  const found = cssRules().find((candidate) => candidate.selector === selector);
-  expect(found, `${selector} rule is missing`).toBeDefined();
-  return found!;
+function cssRules(source = CSS): CssRule[] {
+  return parseCssRules(source);
+}
+
+function rulesForSelector(selector: string, atRules: readonly string[] = []): CssRule[] {
+  const matches = cssRules().filter(
+    (candidate) => candidate.selector === selector && candidate.atRules.join("\n") === atRules.join("\n"),
+  );
+  expect(matches, `${selector} rule with ancestry ${atRules.join(" > ")} is missing`).not.toHaveLength(0);
+  return matches;
+}
+
+function rule(selector: string, atRules: readonly string[] = []): CssRule {
+  // Keep every same-ancestry declaration in source order so a later rule
+  // cannot be hidden by an earlier selector with the same name.
+  const matches = rulesForSelector(selector, atRules);
+  const first = matches[0]!;
+  const last = matches[matches.length - 1]!;
+  return {
+    ...first,
+    body: matches.map((candidate) => candidate.body).join("\n"),
+    end: last.end,
+  };
 }
 
 function tokenValue(name: string): string | null {
   return CSS.match(new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m"))?.[1]?.trim() ?? null;
 }
 
+const OVERVIEW_BLOCK_MARKER = "/* Collection overview visual system */";
+const OVERVIEW_BLOCK_START = CSS.indexOf(OVERVIEW_BLOCK_MARKER);
+const OVERVIEW_BLOCK_END = CSS.indexOf("/* Overlay", OVERVIEW_BLOCK_START);
+
+function isInsideOverviewBlock(candidate: CssRule): boolean {
+  return candidate.start > OVERVIEW_BLOCK_START && candidate.end < OVERVIEW_BLOCK_END;
+}
+
+function isOverviewSelector(selector: string): boolean {
+  return selector.startsWith(".collection-overview")
+    || selector.startsWith(".overview-")
+    || selector === ".book-full-title-tooltip"
+    || selector === ".book-full-title-tooltip.is-visible";
+}
+
 function overviewBlock(): string {
-  const start = CSS.indexOf("/* Collection overview visual system */");
-  const end = CSS.indexOf("/* Overlay", start);
-  expect(start, "Collection overview block is missing").toBeGreaterThanOrEqual(0);
-  expect(end, "Collection overview block must finish before Overlay").toBeGreaterThan(start);
-  return CSS.slice(start, end);
+  expect(OVERVIEW_BLOCK_START, "Collection overview block is missing").toBeGreaterThanOrEqual(0);
+  expect(OVERVIEW_BLOCK_END, "Collection overview block must finish before Overlay").toBeGreaterThan(OVERVIEW_BLOCK_START);
+  return CSS.slice(OVERVIEW_BLOCK_START, OVERVIEW_BLOCK_END);
 }
 
 describe("Collection overview visual contract", () => {
+  it("retains nested at-rule ancestry and source order", () => {
+    const parsed = parseCssRules(`
+      .before { color: red; }
+      @media (forced-colors: active) {
+        .inside { color: CanvasText; }
+      }
+      .after { color: blue; }
+    `);
+
+    expect(parsed.map((candidate) => candidate.selector)).toEqual([".before", ".inside", ".after"]);
+    expect(parsed[1]?.atRules).toEqual(["@media (forced-colors: active)"]);
+    expect(parsed.map((candidate) => candidate.sourceOrder)).toEqual([0, 1, 2]);
+    expect(parsed[0]!.end).toBeLessThan(parsed[1]!.start);
+    expect(parsed[1]!.end).toBeLessThan(parsed[2]!.start);
+  });
+
   it("keeps the approved prototype hash", () => {
     expect(createHash("sha256").update(PROTOTYPE).digest("hex")).toBe(
       "e473594ad7df6ac2f0b1a5e4103645bfe4b799e1f4ed94cc9e06aa18eef632c2",
@@ -121,26 +326,48 @@ describe("Collection overview visual contract", () => {
     ]) {
       expect(rule(selector).body).toMatch(/min-(?:block-size|height):\s*var\(--touch-target-min\)/);
     }
-    const focus = CSS.match(/\.overview-book-theme-chip:focus-visible,[\s\S]*?\{([^}]*)\}/)?.[1] ?? "";
-    expect(focus).toMatch(/outline:\s*var\(--focus-ring-width\) solid var\(--focus-ring-color\)/);
-    expect(CSS).toMatch(/\.overview-book-map-link:focus-visible/);
-    expect(CSS).toMatch(/\.overview-connection-link:focus-visible/);
-    expect(CSS).toMatch(/\.overview-connection-toggle:focus-visible/);
+    for (const selector of [
+      ".overview-book-theme-chip:focus-visible",
+      ".overview-book-map-link:focus-visible",
+      ".overview-connection-link:focus-visible",
+      ".overview-connection-toggle:focus-visible",
+    ]) {
+      const focusRule = rule(selector);
+      expect(isInsideOverviewBlock(focusRule)).toBe(true);
+      expect(focusRule.body).toMatch(/outline:\s*var\(--focus-ring-width\) solid var\(--focus-ring-color\)/);
+    }
     expect(rule(".collection-overview-page").body).toMatch(/min-width:\s*0/);
     expect(rule(".overview-book-sheet").body).toMatch(/overflow-wrap:\s*anywhere/);
     expect(rule(".overview-connection-row").body).toMatch(/overflow-wrap:\s*anywhere/);
-    expect(CSS).toMatch(/@media \(max-width:\s*48rem\)/);
+    expect(rule(".collection-overview-page", ["@media (max-width: 48rem)"]).body).toMatch(
+      /padding-inline:\s*var\(--space-3\)/,
+    );
   });
 
   it("preserves accessible disclosure states in reduced motion and forced colors", () => {
-    expect(CSS).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.collection-overview-page [^{]*\{[^}]*transition:\s*none/);
-    expect(CSS).toMatch(/@media \(forced-colors:\s*active\)[\s\S]*?\.overview-book-theme-chip::before[^}]*border:\s*1px solid CanvasText/);
-    expect(CSS).toMatch(/@media \(forced-colors:\s*active\)[\s\S]*?\.overview-book-theme-chip\[aria-expanded="true"\][^}]*border:[^}]*CanvasText/);
+    const reducedMotion = "@media (prefers-reduced-motion: reduce)";
+    expect(rule(".collection-overview-page", [reducedMotion]).body).toMatch(/transition:\s*none/);
+    expect(rule(".collection-overview-page *", [reducedMotion]).body).toMatch(/animation:\s*none/);
+
+    const forcedColors = "@media (forced-colors: active)";
+    expect(rule(".overview-book-theme-chip::before", [forcedColors]).body).toMatch(/border:\s*1px solid CanvasText/);
+    expect(rule(".overview-book-theme-chip[aria-expanded=\"true\"]", [forcedColors]).body).toMatch(
+      /border:\s*2px solid CanvasText/,
+    );
   });
 
   it("has one contiguous overview block and no obsolete preview rules", () => {
     const block = overviewBlock();
     expect(block).toContain("Collection overview visual system");
-    expect(CSS.slice(CSS.indexOf("/* Collection overview visual system */") + 1)).not.toMatch(/\.overview-preview-|\.theme-coverage-list--preview|\.connection-summary-list--preview/);
+    expect(CSS.slice(OVERVIEW_BLOCK_START + 1)).not.toMatch(/\.overview-preview-|\.theme-coverage-list--preview|\.connection-summary-list--preview/);
+
+    const overviewRules = cssRules().filter((candidate) => isOverviewSelector(candidate.selector));
+    expect(overviewRules.length).toBeGreaterThan(0);
+    expect(overviewRules.every((candidate) => isInsideOverviewBlock(candidate))).toBe(true);
+    expect(overviewRules.map((candidate) => candidate.sourceOrder)).toEqual(
+      [...overviewRules.map((candidate) => candidate.sourceOrder)].sort((a, b) => a - b),
+    );
+    expect(rule(".collection-overview-hero").sourceOrder).toBeLessThan(rule(".overview-book-sheet").sourceOrder);
+    expect(rule(".overview-book-sheet").sourceOrder).toBeLessThan(rule(".overview-connection-row").sourceOrder);
   });
 });
