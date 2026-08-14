@@ -63,7 +63,6 @@ function ThemeChip({
         aria-expanded={expanded}
         aria-label={`${theme.title} · ${nodeCountLabel} · ${stateLabel} · ${actionLabel}`}
         onClick={onToggle}
-        style={{ minBlockSize: "44px", minInlineSize: "44px" }}
       >
         <span aria-hidden="true">{theme.isConnected ? "●" : "○"}</span>
         <span>{theme.title}</span>
@@ -94,8 +93,11 @@ function BookSheet({ book }: { readonly book: OverviewBookModel }) {
       aria-labelledby={headingId}
     >
       <div className="overview-book-sheet-header">
-        <span className="overview-book-display-index">
-          {t("common:collectionOverview.bookLabel", { index: book.displayIndex })}
+        <span
+          className="overview-book-display-index"
+          aria-label={t("common:collectionOverview.bookLabel", { index: book.displayIndex })}
+        >
+          {book.displayIndex}
         </span>
         <BookTitle book={book} headingId={headingId} />
         <p className="overview-book-author">{book.author}</p>
@@ -139,7 +141,6 @@ export function OverviewBookShelf({ books }: OverviewBookShelfProps) {
       <div
         className="overview-book-shelf__list"
         data-testid="overview-book-shelf-list"
-        style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.5rem" }}
       >
         {books.map((book) => <BookSheet key={book.key} book={book} />)}
       </div>

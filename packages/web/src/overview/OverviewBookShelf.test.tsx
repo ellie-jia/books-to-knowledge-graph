@@ -57,7 +57,7 @@ describe("OverviewBookShelf", () => {
     renderShelf([BOOKS[0]!]);
     const sheet = screen.getByTestId("overview-book-sheet");
 
-    expect(within(sheet).getByText("书籍 1")).toBeTruthy();
+    expect(within(sheet).getByLabelText("书籍 1")).toHaveTextContent("1");
     expect(within(sheet).getByRole("heading", { name: "短标题 1" })).toBeTruthy();
     expect(within(sheet).getByText("作者 1")).toBeTruthy();
     expect(within(sheet).getByText("这本书的重点摘要 1。")).toBeTruthy();
@@ -87,6 +87,14 @@ describe("OverviewBookShelf", () => {
     expect(link).toHaveClass("overview-book-map-link");
     expect(link).not.toHaveAttribute("style");
     expect(container.querySelector(".overview-book-map-link")?.tagName).toBe("A");
+  });
+
+  it("keeps shelf layout and theme touch targets in CSS instead of inline styles", () => {
+    const { container } = renderShelf([BOOKS[0]!]);
+
+    expect(screen.getByTestId("overview-book-shelf-list")).not.toHaveAttribute("style");
+    expect(within(screen.getByTestId("overview-book-sheet")).getAllByRole("button")[0]).not.toHaveAttribute("style");
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 
   it("keeps themes in source order and exposes connected state beyond marker styling", () => {

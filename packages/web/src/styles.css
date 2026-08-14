@@ -128,7 +128,7 @@
   --page-gutter: var(--space-5);
   --measure-wide: var(--guided-content-max-width);
   --ink: var(--text-strong);
-  --ink-2: var(--text-muted);
+  --ink-2: var(--text);
   --green: var(--green-text);
   --rule: var(--border);
 
@@ -1471,11 +1471,18 @@ main {
 }
 
 .overview-book-display-index {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
   flex: none;
-  color: var(--book-accent);
+  border-radius: var(--radius-sheet);
+  background: var(--book-accent);
+  color: var(--surface);
   font-family: var(--font-mono);
   font-size: var(--font-size-micro);
   letter-spacing: 0.04em;
+  line-height: 1;
 }
 
 .overview-book-shelf-title-wrap {
@@ -1690,11 +1697,11 @@ main {
 
 .overview-connection-row {
   min-width: 0;
-  padding: var(--space-4);
-  border-inline: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
+  padding: var(--space-4) 0;
+  border-inline: 0;
+  border-block-end: 1px solid var(--rule);
   border-radius: 0;
-  background: var(--surface);
+  background: transparent;
   overflow-wrap: anywhere;
 }
 

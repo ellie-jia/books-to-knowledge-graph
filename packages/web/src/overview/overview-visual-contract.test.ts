@@ -55,7 +55,7 @@ describe("Collection overview visual contract", () => {
     expect(tokenValue("--page-gutter")).toBe("var(--space-5)");
     expect(tokenValue("--measure-wide")).toBe("var(--guided-content-max-width)");
     expect(tokenValue("--ink")).toBe("var(--text-strong)");
-    expect(tokenValue("--ink-2")).toBe("var(--text-muted)");
+    expect(tokenValue("--ink-2")).toBe("var(--text)");
     expect(tokenValue("--green")).toBe("var(--green-text)");
     expect(tokenValue("--rule")).toBe("var(--border)");
 
@@ -80,15 +80,32 @@ describe("Collection overview visual contract", () => {
     expect(block).not.toMatch(/\.book-summary-|\.book-shelf-|\.theme-coverage-|\.connection-summary-|\.connection-catalog-/);
     expect(block).not.toMatch(/scroll-snap-type|overflow-x:\s*auto|grid-template-columns:\s*repeat/);
     expect(rule(".overview-book-shelf__list").body).toMatch(/grid-template-columns:\s*1fr/);
+    expect(rule(".overview-book-shelf__list").body).toMatch(/gap:\s*var\(--space-5\)/);
     expect(rule(".overview-book-sheet").body).toMatch(/border-radius:\s*var\(--radius-sheet\)/);
-    expect(rule(".overview-connection-row").body).toMatch(/border-radius:\s*0/);
+    const relationshipRow = rule(".overview-connection-row").body;
+    expect(relationshipRow).toMatch(/padding:\s*var\(--space-4\) 0/);
+    expect(relationshipRow).toMatch(/border-inline:\s*0/);
+    expect(relationshipRow).toMatch(/border-block-end:\s*1px solid var\(--rule\)/);
+    expect(relationshipRow).toMatch(/background:\s*transparent/);
+    expect(relationshipRow).toMatch(/border-radius:\s*0/);
     expect(rule(".overview-book-sheet").body).not.toMatch(/var\(--radius-card\)/);
-    expect(rule(".overview-connection-row").body).not.toMatch(/var\(--radius-card\)/);
+    expect(relationshipRow).not.toMatch(/var\(--radius-card\)/);
+  });
+
+  it("uses the prototype's solid square book number marker", () => {
+    const marker = rule(".overview-book-display-index").body;
+    expect(marker).toMatch(/display:\s*inline-grid/);
+    expect(marker).toMatch(/width:\s*22px/);
+    expect(marker).toMatch(/height:\s*22px/);
+    expect(marker).toMatch(/background:\s*var\(--book-accent\)/);
+    expect(marker).toMatch(/color:\s*var\(--surface\)/);
+    expect(marker).toMatch(/border-radius:\s*var\(--radius-sheet\)/);
   });
 
   it("uses compact theme controls with explicit solid and hollow markers", () => {
     const chip = rule(".overview-book-theme-chip").body;
-    expect(chip).toMatch(/min-(?:block-size|height):\s*var\(--touch-target-min\)/);
+    expect(chip).toMatch(/min-inline-size:\s*var\(--touch-target-min\)/);
+    expect(chip).toMatch(/min-block-size:\s*var\(--touch-target-min\)/);
     expect(chip).toMatch(/border:\s*1px solid var\(--rule\)/);
     expect(chip).toMatch(/border-radius:\s*var\(--radius-sheet\)/);
     expect(rule(".overview-book-theme-chip[data-connected=\"true\"]::before").body).toMatch(/background:\s*var\(--green\)/);
