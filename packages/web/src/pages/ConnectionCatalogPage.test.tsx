@@ -284,7 +284,7 @@ describe("ConnectionCatalogPage", () => {
 
     expect(await screen.findByTestId("connection-catalog-empty")).toBeTruthy();
     expect(screen.queryAllByTestId("connection-catalog-card")).toHaveLength(0);
-    // The whole BookSummaryCard is the navigation link, so its accessible name includes
+    // The whole fallback book card is the navigation link, so its accessible name includes
     // the book details plus the visually-hidden action label.
     expect(screen.getByText("优势谈判")).toBeTruthy();
     expect(screen.getByText("哈佛商学院谈判课")).toBeTruthy();

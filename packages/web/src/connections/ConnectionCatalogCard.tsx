@@ -13,9 +13,8 @@ export type ConnectionCatalogCardProps = {
 };
 
 /**
- * 目录卡片是 `ConnectionSummaryCard`（概览推荐卡）的姊妹组件，不是它的变体：目录额外显示
- * 两端节点标题，概览卡刻意保持精简——两者独立维护，只共享 `exploreHref` 这一段无风险的纯
- * URL 逻辑（规格 Task 12「每张卡显示...两端节点」）。
+ * 目录卡片与概览关系行是两个独立阅读面：目录额外显示两端节点标题，概览行刻意保持精简；
+ * 两者只共享 `exploreHref` 这一段无风险的纯 URL 逻辑（规格 Task 12「每张卡显示...两端节点」）。
  */
 export function ConnectionCatalogCard({ connection, bookByKey, nodeById, routeKey }: ConnectionCatalogCardProps) {
   const { t } = useTranslation();

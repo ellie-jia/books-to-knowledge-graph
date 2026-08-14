@@ -2,8 +2,7 @@ import type { BookRuntime, Collection, KnowledgeNode } from "@bkg/schema";
 import { semanticRelationTypeSchema, type SemanticRelationType } from "@bkg/schema/src/primitives.js";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
-import { BookSummaryCard } from "../components/BookSummaryCard.js";
+import { Link, Navigate, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
 import { ConnectionCatalogCard } from "../connections/ConnectionCatalogCard.js";
 import {
   collectFilterOptions,
@@ -184,9 +183,7 @@ export function ConnectionCatalogPage() {
         <>
           <p data-testid="connection-catalog-empty">{t("common:connectionCatalog.noConnections")}</p>
           <ul className="book-summary-list">
-            {data.books.map((book) => (
-              <BookSummaryCard key={book.key} book={book} routeKey={data.routeKey} />
-            ))}
+            {data.books.map((book) => <CatalogBookLink key={book.key} book={book} routeKey={data.routeKey} />)}
           </ul>
         </>
       ) : filtered.length === 0 ? (
@@ -205,5 +202,28 @@ export function ConnectionCatalogPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+function CatalogBookLink({
+  book,
+  routeKey,
+}: {
+  readonly book: BookRuntime;
+  readonly routeKey: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li className="book-summary-card-item" data-testid="book-summary-card-item">
+      <Link className={`book-summary-card book-summary-card--${book.colorToken}`} to={`/collections/${routeKey}/books/${encodeURIComponent(book.key)}`}>
+        <span className={`book-summary-label book-summary-label--${book.colorToken}`} data-testid={`book-summary-label-${book.key}`}>
+          {t("common:collectionOverview.bookLabel", { index: book.displayIndex })}
+        </span>
+        <h3 data-testid="book-summary-title">{book.title}</h3>
+        <p data-testid="book-summary-focus">{book.focusSummary}</p>
+        <p data-testid="book-summary-node-count">{t("common:collectionOverview.bookNodeCount", { count: book.nodeIds.length })}</p>
+        <span className="visually-hidden">{t("common:collectionOverview.viewBookMap")}</span>
+      </Link>
+    </li>
   );
 }

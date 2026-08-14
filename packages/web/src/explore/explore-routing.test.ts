@@ -84,4 +84,10 @@ describe("exploreHref", () => {
       "/collections/negotiation-strategy--a13f2c/explore/opening-moves",
     );
   });
+
+  it("keeps route and view segments encoded for every relationship consumer", () => {
+    expect(exploreHref("a b--a13f2c", { type: "method-chain", viewKey: "topic path", presetKey: null })).toBe(
+      "/collections/a%20b--a13f2c/explore/topic%20path",
+    );
+  });
 });

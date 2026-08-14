@@ -29,7 +29,7 @@ export function graphAliasTarget(routeKey: string): string {
 
 /**
  * Canvas 目标固定走 knowledge-canvas 视图 + preset 查询参数；MethodChain 目标就是它自己的
- * viewKey（规格 §6.2/§6.5）。共享给概览推荐卡与连接目录卡，两处的目标解析必须一致。
+ * viewKey（规格 §6.2/§6.5）。共享给概览关系行和其他关系消费者，两处的目标解析必须一致。
  */
 export function exploreHref(routeKey: string, target: ConnectionPresentationTarget): string {
   const base = `/collections/${encodeURIComponent(routeKey)}/explore`;
