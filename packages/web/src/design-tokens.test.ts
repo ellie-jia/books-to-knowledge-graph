@@ -185,11 +185,11 @@ describe("guided reading uses the editorial token contract", () => {
 
   it("uses the semantic type roles", () => {
     expect(fontSizeOf(".guided-header h1")).toBe("var(--font-size-display)");
-    expect(fontSizeOf(".guided-header-standfirst")).toBe("var(--font-size-lede)");
-    expect(fontSizeOf(".guided-header-goal")).toBe("var(--font-size-lede)");
+    expect(fontSizeOf(".guided-header-standfirst")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".guided-header-goal")).toBe("var(--font-size-item)");
     expect(fontSizeOf(".guided-verdict-text")).toBe("var(--font-size-lede)");
     expect(fontSizeOf(".guided-section-title")).toBe("var(--font-size-title)");
-    expect(fontSizeOf(".guided-path-title")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".guided-path-title")).toBe("var(--font-size-subtitle)");
     expect(fontSizeOf(".guided-step-title")).toBe("var(--font-size-item)");
     expect(fontSizeOf(".guided-reading-prose")).toBe("var(--font-size-prose)");
     expect(fontSizeOf(".guided-step-explanation")).toBe("var(--font-size-meta)");
@@ -208,7 +208,7 @@ describe("guided reading uses the editorial token contract", () => {
   it("locks the reading composition", () => {
     expect(rulesForExactSelectors([".guided-reading"])).toContain("display: grid");
     expect(rulesForExactSelectors([".guided-question-readpair"])).toContain("max-width: var(--page-max-width)");
-    expect(rulesForExactSelectors([".guided-question-steps"])).toContain("max-width: var(--content-max-width)");
+    expect(rulesForExactSelectors([".guided-question-steps"])).toContain("max-width: var(--guided-content-max-width)");
     expect(rulesForExactSelectors([".guided-figure"])).toContain("max-width: var(--figure-max-width)");
     expect(rulesForExactSelectors([".guided-step-list"])).toContain("gap: 1px");
     expect(rulesForExactSelectors([".guided-path"])).not.toContain("grid-template-columns");
@@ -282,7 +282,7 @@ describe("shared application shell", () => {
   it("keeps shell typography on the closed type scale", () => {
     expect(fontSizeOf(".app-wordmark")).toBe("var(--font-size-ui)");
     expect(fontSizeOf(".collection-workspace-nav a")).toBe("var(--font-size-ui)");
-    expect(fontSizeOf(".collection-breadcrumb ol")).toBe("var(--font-size-meta)");
+    expect(fontSizeOf(".collection-breadcrumb")).toBe("var(--font-size-meta)");
   });
 
   it("keeps all visible shell controls at the touch-target floor", () => {
@@ -290,7 +290,6 @@ describe("shared application shell", () => {
       ".app-wordmark",
       ".collection-workspace-nav a",
       ".language-switcher button",
-      ".collection-breadcrumb a",
     ] as const;
     for (const selector of selectors) {
       const rule = rulesForExactSelectors([selector]);
@@ -299,6 +298,8 @@ describe("shared application shell", () => {
       expect(rule, `${selector} must be at least 44 CSS px high`)
         .toMatch(/min-height:\s*var\(--touch-target-min\)/);
     }
+    expect(rulesForExactSelectors([".collection-breadcrumb a"]))
+      .toMatch(/min-height:\s*var\(--touch-target-min\)/);
   });
 
   it("has no later legacy workspace or breadcrumb overrides", () => {

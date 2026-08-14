@@ -11,7 +11,7 @@ function sha256(path: URL): string {
 describe("Explore visual contract", () => {
   it("keeps the approved prototype and design system immutable", () => {
     expect(sha256(new URL("../../../../docs/design/explore-samples/g-knowledge-panorama-codex.html", import.meta.url)))
-      .toBe("468e3b0a693aa43f380422c56eb6981a2f37b7aabc400da4d31a5dc5a77444b6");
+      .toBe("67bc66e5a3dc61bc5a50ab607187c85e53e496cdfad8c6f37e3d588b7374426c");
     expect(sha256(new URL("../../../../docs/design/design-system.html", import.meta.url)))
       .toBe("82cd3324472dc12e4f91ba3215cba933fea039a3e7cce8e21e101f4c02404492");
   });

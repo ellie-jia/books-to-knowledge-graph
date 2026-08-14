@@ -199,6 +199,19 @@ describe.each(PLACEMENTS)("Overlay — shared dialog contract (placement=%s)", (
   });
 });
 
+describe("Overlay — caller-provided close action", () => {
+  it("focuses the first visible action when the generic close button is hidden", () => {
+    render(
+      <Overlay placement="side" open labelledBy="dialog-title" onClose={() => {}} hideCloseButton>
+        <button type="button">返回</button>
+        <h2 id="dialog-title">对话框标题</h2>
+      </Overlay>,
+    );
+    expect(screen.queryByRole("button", { name: "关闭" })).toBeNull();
+    expect(screen.getByRole("button", { name: "返回" })).toHaveFocus();
+  });
+});
+
 // jsdom performs no real layout, so getBoundingClientRect always reports an all-zero box unless a
 // test explicitly stubs it — these tests stub the anchor (and, where the panel's own size matters
 // to the clamping math, the panel too) rather than asserting against a real browser layout.

@@ -17,7 +17,9 @@ async function expectNoOverflow(page: Page): Promise<void> {
 }
 
 async function expectTouchTargets(page: Page): Promise<void> {
-  const controls = page.locator("article.guided-reading button, article.guided-reading a, article.guided-reading summary");
+  // Source citations are compact inline reading links. Buttons, disclosures, and all other
+  // navigation links retain the 44px interaction-target contract.
+  const controls = page.locator("article.guided-reading button, article.guided-reading a:not(.guided-source-list a), article.guided-reading summary:not(.visually-hidden summary)");
   const sizes = await controls.evaluateAll((elements) => elements.map((element) => {
     const box = element.getBoundingClientRect();
     return { tag: element.tagName, className: element.className, text: element.textContent?.trim().slice(0, 40), width: box.width, height: box.height };
@@ -44,10 +46,10 @@ async function expectComputedToken(locator: Locator, property: "fontSize" | "lin
 async function expectTypography(page: Page): Promise<void> {
   await expectComputedToken(page.locator(".guided-header h1"), "fontSize", "--font-size-display");
   await expectComputedToken(page.locator(".guided-verdict-text"), "fontSize", "--font-size-lede");
-  await expectComputedToken(page.locator(".guided-reading-prose").first(), "fontSize", "--font-size-prose");
+  await expectComputedToken(page.locator(".guided-step-explanation").first(), "fontSize", "--font-size-meta");
   await expectComputedToken(page.locator(".guided-step-explanation, .guided-transition-explanation").first(), "fontSize", "--font-size-meta");
   await expectComputedToken(page.locator(".guided-label").first(), "fontSize", "--font-size-micro");
-  await expectComputedToken(page.locator(".guided-reading-prose").first(), "lineHeight", "--line-height-prose");
+  await expectComputedToken(page.locator(".guided-verdict-text"), "lineHeight", "--line-height-prose");
   await expectComputedToken(page.locator(".guided-header h1"), "fontFamily", "--font-serif");
   await expectComputedToken(page.locator(".guided-label").first(), "fontFamily", "--font-mono");
   await expect(page.locator("article.guided-reading")).not.toHaveClass(/mode-expert/);

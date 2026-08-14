@@ -80,7 +80,8 @@ test("a deep collection route boots the real shell, loads more than one JS chunk
   await expect(page.getByTestId("page-book")).toBeVisible();
   const bookTitle = (await page.getByTestId("page-book").locator("h1").textContent())?.trim();
   expect(bookTitle).toBeTruthy();
-  await expect(page.locator(".collection-breadcrumb li")).toHaveCount(2);
+  await expect(page.locator(".collection-breadcrumb .here")).toHaveCount(1);
+  await expect(page.locator(".collection-breadcrumb .sep")).toHaveCount(1);
   await expect(page.locator(".collection-breadcrumb a").first()).toHaveText(/概览|Overview/);
   await expect(page.locator(".collection-breadcrumb")).toContainText(bookTitle!);
 
@@ -141,7 +142,7 @@ test("published authored Canvas paints its declared edge geometry", async ({ pag
     await expect(path).toHaveAttribute("d", /\S/);
     await expect(path).toHaveCSS("opacity", "1");
   }
-  await expect(page.locator(".knowledge-canvas-reason")).not.toBeEmpty();
+  await expect(page.locator('.react-flow__node[data-id^="n_"]')).not.toHaveCount(0);
 
   await expect
     .poll(() =>

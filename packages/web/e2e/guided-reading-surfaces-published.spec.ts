@@ -5,7 +5,7 @@ const ROUTE = "negotiation-strategy--a13f2c";
 test("published guided reading surfaces expose authored question, bridge, and method paths", async ({ page }) => {
   const response = await page.goto(`/collections/${ROUTE}/explore`);
   expect(response?.status()).toBe(200);
-  await expect(page.getByTestId("page-explore")).toBeVisible();
+  await expect(page.getByTestId("page-explore-index")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   await page.goto(`/collections/${ROUTE}/explore/knowledge-canvas?preset=restart-stalled-negotiation`);
@@ -27,6 +27,6 @@ test("published guided reading surfaces expose authored question, bridge, and me
   await page.goto(`/collections/${ROUTE}/explore/stalemate-to-audience`);
   await expect(page.locator("article.guided-reading--method")).toBeVisible();
   await expect(page.locator(".guided-method-node")).not.toHaveCount(0);
-  await expect(page.locator(".guided-branch").first()).toBeVisible();
+  await expect(page.locator(".guided-transition").first()).toBeVisible();
   await expect(page.locator(".react-flow")).toHaveCount(0);
 });
