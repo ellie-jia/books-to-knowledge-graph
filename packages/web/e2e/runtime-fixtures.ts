@@ -546,6 +546,36 @@ export const E2_SKILL_MD = "# E2E Gate 3b 双书夹具\n\n[打破僵局](modules
 export const E2_SKILL_MODULE_MD = "# 打破僵局\n\n模块内容。";
 export const E2_SKILL_REFERENCE_JSON = '{"a":1}';
 
+export const E2_LOCAL_SOURCE_ROOT_INDEX = {
+  books: E2_BOOKS.map((book) => ({ bookKey: book.key, path: `books/${book.key}/index.json` })),
+};
+
+const E2_LOCAL_SOURCE_BOOK_INDEXES = Object.fromEntries(
+  E2_BOOKS.map((book) => [book.key, {
+    bookKey: book.key,
+    localSourceFingerprint: E2_FINGERPRINT,
+    chapters: [{
+      chapterKey: "ch01",
+      title: "第一章",
+      path: "chapters/ch01.json",
+      sha256: `sha256:${"a".repeat(64)}`,
+    }],
+  }]),
+);
+
+const E2_LOCAL_SOURCE_CHAPTERS = Object.fromEntries(
+  E2_BOOKS.map((book) => [book.key, {
+    bookKey: book.key,
+    chapterKey: "ch01",
+    title: "第一章",
+    paragraphs: [
+      { anchorId: "pa_1", order: 1, text: `${book.title} 的第一段本地原文，用于验证 Sources reader。` },
+      { anchorId: "pa_2", order: 2, text: "第二段正文用于保持章节阅读的完整层次。" },
+      { anchorId: "pa_3", order: 3, text: "第三段正文用于观察锚点和段落间距。" },
+    ],
+  }]),
+);
+
 /** 与 registerRuntimeFixtures 完全独立的第二套夹具，专供 Gate 3b 使用。 */
 export async function registerE2RuntimeFixtures(page: Page): Promise<void> {
   await jsonRoute(page, "**/data/index.json", E2_DIST_INDEX);
@@ -563,6 +593,11 @@ export async function registerE2RuntimeFixtures(page: Page): Promise<void> {
   await textRoute(page, `**/skills/${E2_ROUTE_KEY}/SKILL.md`, E2_SKILL_MD);
   await textRoute(page, `**/skills/${E2_ROUTE_KEY}/modules/opening-moves.md`, E2_SKILL_MODULE_MD);
   await textRoute(page, `**/skills/${E2_ROUTE_KEY}/reference.json`, E2_SKILL_REFERENCE_JSON);
+  await jsonRoute(page, "**/local-sources/index.json", E2_LOCAL_SOURCE_ROOT_INDEX);
+  for (const book of E2_BOOKS) {
+    await jsonRoute(page, `**/local-sources/books/${book.key}/index.json`, E2_LOCAL_SOURCE_BOOK_INDEXES[book.key]);
+    await jsonRoute(page, `**/local-sources/books/${book.key}/chapters/ch01.json`, E2_LOCAL_SOURCE_CHAPTERS[book.key]);
+  }
 }
 
 // Visual convergence is deliberately exercised with nine books. Keeping this route separate from

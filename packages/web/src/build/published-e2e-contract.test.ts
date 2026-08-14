@@ -14,11 +14,13 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain('"theme-summaries-published.spec.ts"');
     expect(config).toContain('"collection-skill-architecture-published.spec.ts"');
     expect(config).toContain('"grounded-skill-sources-published.spec.ts"');
+    expect(config).toContain('"collection-delivery-surfaces-published.spec.ts"');
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
     expect(developmentConfig).toContain('"explore-surfaces-published.spec.ts"');
     expect(developmentConfig).toContain('"guided-reading-surfaces-published.spec.ts"');
+    expect(developmentConfig).toContain('"collection-delivery-surfaces-published.spec.ts"');
     expect(config).toContain('"guided-reading-surfaces-published.spec.ts"');
     expect(config).not.toContain('"guided-reading-layout.spec.ts"');
     for (const publishedSpec of [
@@ -32,6 +34,7 @@ describe("published Gate 5 contract", () => {
       "collection-skill-architecture-published.spec.ts",
       "grounded-skill-sources-published.spec.ts",
       "guided-reading-surfaces-published.spec.ts",
+      "collection-delivery-surfaces-published.spec.ts",
     ]) {
       expect(developmentConfig).toContain(`"${publishedSpec}"`);
     }
@@ -78,5 +81,17 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain('"theme-summaries-published.spec.ts"');
     const spec = await readFile("packages/web/e2e/theme-summaries-published.spec.ts", "utf8");
     for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) expect(spec).not.toContain(forbidden);
+  });
+
+  it("keeps the collection delivery journey no-mock and published", async () => {
+    const config = await readFile("packages/web/playwright.published.config.ts", "utf8");
+    const developmentConfig = await readFile("packages/web/playwright.config.ts", "utf8");
+    const spec = await readFile("packages/web/e2e/collection-delivery-surfaces-published.spec.ts", "utf8");
+    expect(config).toContain('"collection-delivery-surfaces-published.spec.ts"');
+    expect(developmentConfig).toContain('"collection-delivery-surfaces-published.spec.ts"');
+    for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures"]) expect(spec).not.toContain(forbidden);
+    const prepare = config.indexOf("npm run prepare:e2e:published && npm run serve:published");
+    expect(prepare).toBeGreaterThanOrEqual(0);
+    expect(config.indexOf("prepare:e2e:published")).toBeLessThan(config.indexOf("serve:published"));
   });
 });
