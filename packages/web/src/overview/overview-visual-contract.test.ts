@@ -187,24 +187,25 @@ function cssRules(source = CSS): CssRule[] {
   return parseCssRules(source);
 }
 
-function rulesForSelector(selector: string, atRules: readonly string[] = []): CssRule[] {
-  const matches = cssRules().filter(
+function rulesForSelector(selector: string, atRules: readonly string[] = [], source = CSS): CssRule[] {
+  const matches = cssRules(source).filter(
     (candidate) => candidate.selector === selector && candidate.atRules.join("\n") === atRules.join("\n"),
   );
   expect(matches, `${selector} rule with ancestry ${atRules.join(" > ")} is missing`).not.toHaveLength(0);
   return matches;
 }
 
-function rule(selector: string, atRules: readonly string[] = []): CssRule {
+function rule(selector: string, atRules: readonly string[] = [], source = CSS): CssRule {
   // Keep every same-ancestry declaration in source order so a later rule
   // cannot be hidden by an earlier selector with the same name.
-  const matches = rulesForSelector(selector, atRules);
-  const first = matches[0]!;
-  const last = matches[matches.length - 1]!;
+  const matches = rulesForSelector(selector, atRules, source);
+  const firstRule = matches[0]!;
+  const lastRule = matches[matches.length - 1]!;
   return {
-    ...first,
+    ...firstRule,
     body: matches.map((candidate) => candidate.body).join("\n"),
-    end: last.end,
+    end: lastRule.end,
+    sourceOrder: lastRule.sourceOrder,
   };
 }
 
@@ -248,6 +249,22 @@ describe("Collection overview visual contract", () => {
     expect(parsed.map((candidate) => candidate.sourceOrder)).toEqual([0, 1, 2]);
     expect(parsed[0]!.end).toBeLessThan(parsed[1]!.start);
     expect(parsed[1]!.end).toBeLessThan(parsed[2]!.start);
+  });
+
+  it("uses the last source order when merging duplicate selectors", () => {
+    const source = `
+      .duplicate { color: red; }
+      .between { color: blue; }
+      .duplicate { color: green; }
+    `;
+    const parsed = parseCssRules(source);
+    const merged = rule(".duplicate", [], source);
+
+    expect(parsed.map((candidate) => candidate.selector)).toEqual([".duplicate", ".between", ".duplicate"]);
+    expect(merged.start).toBe(parsed[0]!.start);
+    expect(merged.end).toBe(parsed[2]!.end);
+    expect(merged.sourceOrder).toBe(parsed[2]!.sourceOrder);
+    expect(merged.sourceOrder).not.toBe(parsed[0]!.sourceOrder);
   });
 
   it("keeps the approved prototype hash", () => {
