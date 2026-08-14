@@ -103,7 +103,15 @@ describe("OverviewConnectionList", () => {
     expect(within(row).getByText(connection.nodeTitles[0]!)).toBeTruthy();
     expect(within(row).getByText(connection.nodeTitles[1]!)).toBeTruthy();
     expect(within(row).getByText(connection.explanation)).toBeTruthy();
-    expect(within(row).getByRole("link", { name: "查看专题视图" })).toHaveAttribute("href", connection.href!);
+    expect(within(row).getByTestId("overview-connection-nodes")).toHaveAttribute(
+      "aria-label",
+      `${connection.nodeTitles[0]} 与 ${connection.nodeTitles[1]}`,
+    );
+    expect(within(row).getByTestId("overview-connection-books")).toHaveAttribute(
+      "aria-label",
+      `${connection.bookTitles[0]} 与 ${connection.bookTitles[1]}`,
+    );
+    expect(within(row).getByRole("link", { name: /关系标题 1.*互补搭配/ })).toHaveAttribute("href", connection.href!);
   });
 
   it("does not invent an anchor or disabled button when the target is null", () => {
@@ -113,6 +121,28 @@ describe("OverviewConnectionList", () => {
     expect(within(row).getByText("没有已策展探索视图")).toBeTruthy();
     expect(within(row).queryByRole("link")).toBeNull();
     expect(within(row).queryByRole("button")).toBeNull();
+  });
+
+  it("resets to the first four relationships when the connections collection changes", async () => {
+    const user = userEvent.setup();
+    const initialConnections = Array.from({ length: 12 }, (_, index) => makeConnection(index + 1));
+    const nextConnections = Array.from({ length: 12 }, (_, index) => makeConnection(index + 101));
+    const view = renderList(initialConnections);
+
+    await user.click(screen.getByRole("button", { name: "展开其余 8 条" }));
+    expect(screen.getAllByTestId("overview-connection-row")).toHaveLength(12);
+
+    view.rerender(
+      <MemoryRouter>
+        <OverviewConnectionList connections={nextConnections} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByTestId("overview-connection-row")).toHaveLength(4);
+    expect(screen.getAllByTestId("overview-connection-row").map((row) => row.getAttribute("data-connection-key"))).toEqual(
+      nextConnections.slice(0, 4).map((connection) => connection.key),
+    );
+    expect(screen.getByRole("button", { name: "展开其余 8 条" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("has no recommendation API or recommendation UI", () => {

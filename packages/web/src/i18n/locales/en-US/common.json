@@ -90,6 +90,8 @@
     "empty": "No reliable connections between books yet.",
     "viewExplore": "View topic view",
     "noExploreView": "No curated exploration view yet",
+    "nodePairLabel": "{{nodeA}} and {{nodeB}}",
+    "bookPairLabel": "{{bookA}} and {{bookB}}",
     "expandMore_one": "Show {{count}} more relationship",
     "expandMore_other": "Show {{count}} more relationships",
     "collapse": "Show fewer"

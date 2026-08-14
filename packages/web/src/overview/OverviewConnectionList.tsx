@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { RELATION_TYPE_KEYS } from "../i18n/relation-keys.js";
@@ -24,19 +24,45 @@ function ConnectionRow({ connection }: { readonly connection: OverviewConnection
         <span className="overview-connection-relation" data-testid="overview-connection-relation">{label}</span>
         <h3 className="connection-summary-title">{connection.title}</h3>
       </div>
-      <p className="overview-connection-nodes" data-testid="overview-connection-nodes">
+      <div
+        className="overview-connection-nodes"
+        data-testid="overview-connection-nodes"
+        role="group"
+        aria-label={t("common:overviewConnectionList.nodePairLabel", {
+          nodeA: connection.nodeTitles[0],
+          nodeB: connection.nodeTitles[1],
+        })}
+      >
         <span>{connection.nodeTitles[0]}</span>
         <span aria-hidden="true"> ↔ </span>
         <span>{connection.nodeTitles[1]}</span>
-      </p>
-      <p className="connection-summary-meta" data-testid="overview-connection-books">
+      </div>
+      <div
+        className="connection-summary-meta"
+        data-testid="overview-connection-books"
+        role="group"
+        aria-label={t("common:overviewConnectionList.bookPairLabel", {
+          bookA: connection.bookTitles[0],
+          bookB: connection.bookTitles[1],
+        })}
+      >
         <span>{connection.bookTitles[0]}</span>
         <span aria-hidden="true"> × </span>
         <span>{connection.bookTitles[1]}</span>
-      </p>
+      </div>
       <p className="connection-summary-explanation" data-testid="overview-connection-explanation">{connection.explanation}</p>
       {connection.href !== null ? (
-        <Link className="connection-summary-link overview-connection-link" to={connection.href}>
+        <Link
+          className="connection-summary-link overview-connection-link"
+          to={connection.href}
+          aria-label={t("relations:connectionAccessibleName", {
+            title: connection.title,
+            relation: label,
+            bookA: connection.bookTitles[0],
+            bookB: connection.bookTitles[1],
+            explanation: connection.explanation,
+          })}
+        >
           {t("common:overviewConnectionList.viewExplore")}
         </Link>
       ) : (
@@ -55,6 +81,10 @@ export function OverviewConnectionList({ connections }: { readonly connections: 
   const hasOverflow = connections.length > INITIAL_VISIBLE_COUNT;
   const visibleConnections = expanded ? connections : connections.slice(0, INITIAL_VISIBLE_COUNT);
   const remainingCount = connections.length - INITIAL_VISIBLE_COUNT;
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [connections]);
 
   return (
     <div className="overview-connection-list-shell" data-testid="overview-connection-list-shell">
