@@ -35,7 +35,7 @@ describe("AppBar", () => {
 
   it("orders the brand, workspace navigation, and locale group in the app bar", () => {
     render(
-      <MemoryRouter initialEntries={[`/collections/${workspace.routeKey}/connections`]}>
+      <MemoryRouter initialEntries={[`/collections/${workspace.routeKey}/explore`]}>
         <AppBar workspace={workspace} />
       </MemoryRouter>,
     );
@@ -52,6 +52,7 @@ describe("AppBar", () => {
 
     expect(brand.compareDocumentPosition(workspaceNav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(workspaceNav.compareDocumentPosition(localeGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(workspaceNav).queryByRole("link", { name: /书间关联|Connections/i })).toBeNull();
   });
 
   it.each([

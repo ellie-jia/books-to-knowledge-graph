@@ -11,7 +11,7 @@ const workspace = {
 };
 
 describe("buildCollectionBreadcrumbItems", () => {
-  it.each(["", "/connections", "/skill", "/sources"])(
+  it.each(["", "/skill", "/sources"])(
     "omits the trail on the top-level suffix %s",
     (suffix) => {
       expect(buildCollectionBreadcrumbItems({
@@ -25,6 +25,18 @@ describe("buildCollectionBreadcrumbItems", () => {
       })).toEqual([]);
     },
   );
+
+  it("does not treat the removed connections path as a workspace breadcrumb", () => {
+    expect(buildCollectionBreadcrumbItems({
+      ...workspace,
+      pathname: `/collections/${workspace.routeKey}/connections`,
+      bookTitle: null,
+      exploreDetailTitle: null,
+      overviewLabel: "概览",
+      exploreLabel: "探索",
+      bookFallbackLabel: "单书知识地图",
+    })).toEqual([]);
+  });
 
   it("returns Overview and the curated short book title for a multi-book Book Map", () => {
     expect(buildCollectionBreadcrumbItems({

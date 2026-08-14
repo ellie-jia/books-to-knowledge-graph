@@ -249,7 +249,8 @@ describe("routes", () => {
     expect(await screen.findByTestId("page-explore")).toBeTruthy();
     expect(await screen.findByTestId("knowledge-panorama")).toBeTruthy();
     // The workspace nav (parent layout) still renders around the real page.
-    expect(screen.getByRole("link", { name: "书间关联" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "探索" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "书间关联" })).toBeNull();
   });
 
   it("renders RouteErrorPage inside the AppShell chrome when a loader gets a 404", async () => {
@@ -278,6 +279,44 @@ describe("routes", () => {
     expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
   });
 
+  it("renders Not Found in the workspace AppShell for the removed collection connections URL", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({
+        schemaVersion: 1,
+        collections: [{
+          collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+          routeKey: "test-collection--abc123",
+          name: "Test Collection",
+          description: "d",
+          books: [{ bookKey: "book-a", title: "Book A" }, { bookKey: "book-b", title: "Book B" }],
+          bookCount: 2,
+          presentationCount: 0,
+          crossBookEdgeCount: 0,
+          hasSkill: false,
+        }],
+      })),
+    );
+    renderAt("/collections/test-collection--abc123/connections");
+
+    expect(await screen.findByText("找不到这个页面")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "返回全部 Collections" })).toHaveAttribute("href", "/collections");
+    expect(screen.queryByTestId("page-collection-overview")).toBeNull();
+    expect(screen.queryByTestId("knowledge-panorama")).toBeNull();
+    expect(screen.queryByTestId("page-explore")).toBeNull();
+    expect(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toBeTruthy();
+  });
+
+  it("renders Not Found in the AppShell for the removed top-level connections URL", async () => {
+    renderAt("/connections?type=supports&book=book-a");
+
+    expect(await screen.findByText("找不到这个页面")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "返回全部 Collections" })).toHaveAttribute("href", "/collections");
+    expect(screen.queryByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toBeNull();
+  });
+
   it("exposes every spec route", () => {
     const topLevel = routes[0]!.children ?? [];
     const workspace = topLevel.find((route) => route.path === "collections/:routeKey");
@@ -295,13 +334,13 @@ describe("routes", () => {
         "collections/:routeKey",
         "collections/:routeKey/books/:bookKey",
         "collections/:routeKey/graph",
-        "collections/:routeKey/connections",
         "collections/:routeKey/explore",
         "collections/:routeKey/explore/:viewKey",
         "collections/:routeKey/skill",
         "collections/:routeKey/sources",
       ]),
     );
+    expect(paths).not.toContain("collections/:routeKey/connections");
     expect(topLevel.some((route) => route.path === "skill" || route.path === "sources")).toBe(false);
     expect(workspace?.children?.some((route) => route.path === "skill")).toBe(true);
     expect(workspace?.children?.some((route) => route.path === "sources")).toBe(true);

@@ -283,8 +283,7 @@ describe("CollectionOverviewPage", () => {
       "connection-3",
       "connection-4",
     ]);
-    expect(screen.queryByText(/查看全部关联/)).toBeNull();
-    expect(screen.queryByRole("link", { name: /connections|关联目录/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Connections/i })).toBeNull();
   });
 
   it("expands and collapses a relationship preview after four rows", async () => {

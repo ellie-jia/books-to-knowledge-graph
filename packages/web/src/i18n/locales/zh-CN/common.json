@@ -61,11 +61,8 @@
     "previousBook": "上一本书",
     "nextBook": "下一本书",
     "noReliableConnections": "暂无可靠的书间关联。",
-    "connectionsAwaitingDirectory_one": "共 {{count}} 个来源可追溯关联，点击“查看全部关联”查看完整列表。",
-    "connectionsAwaitingDirectory_other": "共 {{count}} 个来源可追溯关联，点击“查看全部关联”查看完整列表。",
     "browseSkill": "浏览 Skill",
     "showKnowledgeGraph": "展示知识图谱",
-    "viewAllConnections": "查看全部 {{count}} 条书间关联",
     "viewConnectionDetails": "查看详情",
     "noExploreView": "没有已策展探索视图"
   },
@@ -415,16 +412,6 @@
     "nextNode": "下一步：{{title}}",
     "unknownTheme": "未命名主题",
     "unknownNode": "未命名知识点"
-  },
-  "connectionCatalog": {
-    "heading": "书间关联目录",
-    "nodesLine": "{{nodeA}} × {{nodeB}}",
-    "toggleFilters": "筛选",
-    "filterTypeLegend": "按关系类型筛选",
-    "filterBookLegend": "按参与书籍筛选",
-    "clearFilters": "清空筛选",
-    "noConnections": "这个 Collection 暂无可靠的书间关联。",
-    "noMatches": "没有符合当前筛选条件的关联。"
   },
   "skill": {
     "heading": "Collection Skill：{{name}}",

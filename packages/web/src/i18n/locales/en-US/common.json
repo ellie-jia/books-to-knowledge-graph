@@ -61,11 +61,8 @@
     "previousBook": "Previous book",
     "nextBook": "Next book",
     "noReliableConnections": "No reliable connections between books yet.",
-    "connectionsAwaitingDirectory_one": "{{count}} traceable connection in total — see \"View all connections\" for the full list.",
-    "connectionsAwaitingDirectory_other": "{{count}} traceable connections in total — see \"View all connections\" for the full list.",
     "browseSkill": "Browse Skill",
     "showKnowledgeGraph": "Show knowledge graph",
-    "viewAllConnections": "View all {{count}} cross-book connections",
     "viewConnectionDetails": "View details",
     "noExploreView": "No curated exploration view yet"
   },
@@ -415,16 +412,6 @@
     "nextNode": "Next: {{title}}",
     "unknownTheme": "Untitled theme",
     "unknownNode": "Untitled knowledge point"
-  },
-  "connectionCatalog": {
-    "heading": "Cross-book connection catalogue",
-    "nodesLine": "{{nodeA}} × {{nodeB}}",
-    "toggleFilters": "Filters",
-    "filterTypeLegend": "Filter by relation type",
-    "filterBookLegend": "Filter by participating book",
-    "clearFilters": "Clear filters",
-    "noConnections": "This collection has no reliable cross-book connections yet.",
-    "noMatches": "No connections match the current filters."
   },
   "skill": {
     "heading": "Collection Skill: {{name}}",

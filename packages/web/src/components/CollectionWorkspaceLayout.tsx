@@ -32,9 +32,9 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
 
 /**
  * Fixed workspace shell around every `/collections/:routeKey/*` page (regulation §5.2/§4.3):
- * 多书 Collection 固定为概览、关联、探索、Skill、来源；Book Map 入口只在概览卡片中，
+ * 多书 Collection 固定为概览、探索、Skill、来源；Book Map 入口只在概览卡片中，
  * 不在导航重复。单书 Collection 用 canonical Book Map 取代没有独立页面的概览项，并隐藏
- * 关联/探索 (their graph structure belongs to the Book Map, not a second Collection-level entry
+ * 探索 (its graph structure belongs to the Book Map, not a second Collection-level entry
  * point — decision 10). Skill only appears when the publish actually produced one.
  *
  * The eager AppBar owns the workspace destinations. This layout only supplies the loader data that

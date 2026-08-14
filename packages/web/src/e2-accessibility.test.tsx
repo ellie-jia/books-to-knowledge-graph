@@ -11,7 +11,7 @@ import { routes } from "./routes.js";
 let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
 /**
- * E2 版的 e1-accessibility.test.tsx：审计新增的探索面（五类 Canvas、MethodChain、连接目录、
+ * E2 版的 e1-accessibility.test.tsx：审计新增的探索面（五类 Canvas、MethodChain、跨书关系、
  * Skill markdown/json）、两种 locale 和 NodeDetails open state 的 axe 结果，外加一条覆盖
  * view picker、聚焦控件、branch disclosure、phase heading、filter 和 Skill 树的键盘 journey。
  * 各页面自己的测试文件已经覆盖了具体交互断言，这里只做矩阵审计，不重复。
@@ -65,7 +65,7 @@ afterEach(async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 一份多书 fixture，跨 Canvas（五类）、MethodChain（含 phase + branch）、连接目录和
+// 一份多书 fixture，跨 Canvas（五类）、MethodChain（含 phase + branch）、跨书关系和
 // Skill 浏览复用——覆盖矩阵的目标是审计已发布 UI 的可访问性，不是重新验证每个页面自己的
 // 数据契约测试已经验证过的行为。
 // ---------------------------------------------------------------------------
@@ -430,7 +430,7 @@ describe("E2 accessibility — Canvas across all five preset kinds", () => {
   });
 });
 
-describe("E2 accessibility — MethodChain, connection catalog, Skill browser", () => {
+describe("E2 accessibility — MethodChain and Skill browser", () => {
   beforeEach(() => {
     resetLocalSourceCache();
     stubMatchMedia(true);
@@ -440,13 +440,6 @@ describe("E2 accessibility — MethodChain, connection catalog, Skill browser", 
     stubFetch();
     renderApp(`/collections/${ROUTE_KEY}/explore/opening-moves`);
     await screen.findByRole("heading", { name: "开局步骤" });
-    await expectNoAxeViolations();
-  });
-
-  it("Connection catalog has no axe violations", async () => {
-    stubFetch();
-    renderApp(`/collections/${ROUTE_KEY}/connections`);
-    await screen.findAllByTestId("connection-catalog-card");
     await expectNoAxeViolations();
   });
 
@@ -499,7 +492,7 @@ describe("E2 accessibility — both locales", () => {
   });
 });
 
-describe("E2 keyboard journey — panorama, MethodChain, branch, phase, filter, Skill tree", () => {
+describe("E2 keyboard journey — panorama, MethodChain, branch, phase, Skill tree", () => {
   it("reaches every new E2 surface using only the keyboard, restoring focus after each close", async () => {
     const user = userEvent.setup();
     stubMatchMedia(true);
@@ -549,13 +542,6 @@ describe("E2 keyboard journey — panorama, MethodChain, branch, phase, filter, 
     expect(phaseHeading.tagName).not.toBe("BUTTON");
     expect(phaseHeading).not.toHaveAttribute("tabindex");
     expect(phaseHeading).not.toHaveAttribute("aria-expanded");
-
-    // Connection catalog filter: a checkbox is keyboard-togglable.
-    router.navigate(`/collections/${ROUTE_KEY}/connections`);
-    const filterCheckbox = await screen.findByRole("checkbox", { name: "提供佐证" });
-    filterCheckbox.focus();
-    await user.keyboard(" ");
-    await vi.waitFor(() => expect(filterCheckbox).toBeChecked());
 
     // Skill tree: a file button is keyboard-activatable and switches the current document.
     router.navigate(`/collections/${ROUTE_KEY}/skill`);
