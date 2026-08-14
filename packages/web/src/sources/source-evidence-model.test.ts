@@ -67,10 +67,44 @@ describe("buildSourceEvidenceModel", () => {
     expect(model.books[1]!.readyChapterCount).toBe(0);
   });
 
+  it("sorts books, outline chapters, sources, and referenced nodes deterministically", () => {
+    const unsortedBookA = {
+      ...books[0]!,
+      outline: [
+        { ...books[0]!.outline[0]!, chapterKey: "ch02", title: "第二章", order: 2 },
+        { ...books[0]!.outline[0]!, chapterKey: "ch01", order: 1 },
+      ],
+    };
+    const sourceA1 = { ...sources[0]!, referencedByNodeIds: ["n_a2", "n_a1"] };
+    const sourceA2 = {
+      ...sources[0]!,
+      key: `${E2_BOOK_A}/s2`,
+      anchorIds: ["pa_2"],
+      quote: "q2",
+      referencedByNodeIds: [],
+    };
+    const model = buildSourceEvidenceModel({
+      books: [books[1]!, unsortedBookA],
+      nodes: [nodes[1]!, nodes[0]!, ...nodes.slice(2)],
+      sources: [sourceA2, sourceA1, sources[1]!],
+    });
+
+    expect(model.books.map((book) => book.bookKey)).toEqual([E2_BOOK_A, E2_BOOK_B]);
+    expect(model.books[0]!.chapters.map((chapter) => chapter.chapterKey)).toEqual(["ch01", "ch02"]);
+    expect(model.books[0]!.chapters[0]!.sources.map((source) => source.sourceKey)).toEqual([
+      `${E2_BOOK_A}/s1`,
+      `${E2_BOOK_A}/s2`,
+    ]);
+    expect(model.books[0]!.chapters[0]!.sources[0]!.referencedNodes.map((node) => node.nodeId)).toEqual([
+      "n_a1",
+      "n_a2",
+    ]);
+  });
+
   it.each([
     ["duplicate book keys", () => ({ books: [books[0]!, books[0]!] })],
     ["duplicate display indexes", () => ({ books: [books[0]!, { ...books[1]!, displayIndex: books[0]!.displayIndex }] })],
-    ["duplicate outline chapter keys", () => ({ books: [{ ...books[0]!, outline: [books[0]!.outline[0]!, books[0]!.outline[0]!] }] })],
+    ["duplicate outline chapter keys", () => ({ books: [{ ...books[0]!, outline: [books[0]!.outline[0]!, { ...books[0]!.outline[0]!, order: 2 }] }] })],
     ["duplicate node ids", () => ({ nodes: [nodes[0]!, nodes[0]!] })],
     ["duplicate source keys", () => ({ sources: [sources[0]!, sources[0]!] })],
   ])("rejects %s before creating a projection", (_label, makeOverrides) => {
