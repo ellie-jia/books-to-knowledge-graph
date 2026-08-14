@@ -116,23 +116,21 @@ export function CollectionListPage() {
         })}
       </p>
 
-      {index.collections.length === 0 ? (
-        <div className="collection-list-empty collection-list-empty--published" data-testid="collection-list-published-empty">
-          <h2>{t("common:collectionList.emptyTitle")}</h2>
-          <p>{t("common:collectionList.emptyDescription")}</p>
-        </div>
-      ) : (
-        <ul className="collection-list" data-testid="collection-list">
-          {collections.length > 0 ? (
-            collections.map((collection) => <CollectionCard key={collection.routeKey} collection={collection} />)
-          ) : (
-            <li className="collection-list-empty collection-list-empty--filtered" data-testid="collection-list-filtered-empty">
-              <h2>{t("common:collectionList.filteredEmptyTitle")}</h2>
-              <p>{t("common:collectionList.filteredEmptyDescription")}</p>
-            </li>
-          )}
-        </ul>
-      )}
+      <ul className="collection-list" data-testid="collection-list">
+        {index.collections.length === 0 ? (
+          <li className="collection-list-empty collection-list-empty--published" data-testid="collection-list-published-empty">
+            <h2>{t("common:collectionList.emptyTitle")}</h2>
+            <p>{t("common:collectionList.emptyDescription")}</p>
+          </li>
+        ) : collections.length > 0 ? (
+          collections.map((collection) => <CollectionCard key={collection.routeKey} collection={collection} />)
+        ) : (
+          <li className="collection-list-empty collection-list-empty--filtered" data-testid="collection-list-filtered-empty">
+            <h2>{t("common:collectionList.filteredEmptyTitle")}</h2>
+            <p>{t("common:collectionList.filteredEmptyDescription")}</p>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }

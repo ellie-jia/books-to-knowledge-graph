@@ -246,8 +246,11 @@ describe("CollectionListPage", () => {
     renderPage();
 
     expect(await screen.findByText("还没有 Collection")).toBeTruthy();
-    expect(screen.queryByTestId("collection-list")).toBeNull();
-    expect(screen.getByTestId("collection-list-published-empty")).toBeTruthy();
+    const list = screen.getByTestId("collection-list");
+    expect(list.tagName).toBe("UL");
+    expect(list.querySelector(":scope > li.collection-list-empty--published")).toBe(
+      screen.getByTestId("collection-list-published-empty"),
+    );
   });
 
   it("has no axe violations with a populated list", async () => {
