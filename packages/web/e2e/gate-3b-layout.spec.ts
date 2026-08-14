@@ -5,7 +5,9 @@ const TOUCH_TARGET_MIN = 44;
 const GEOMETRY_EPSILON = 0.01;
 const PANORAMA_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
 const AUTHORED_CANVAS_PATH = `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=common-question`;
+const NODE_DETAILS_PATH = `${AUTHORED_CANVAS_PATH}&node=n_a1`;
 const METHOD_CHAIN_PATH = `/collections/${E2_ROUTE_KEY}/explore/opening-moves`;
+const CONNECTIONS_PATH = `/collections/${E2_ROUTE_KEY}/connections`;
 const SKILL_PATH = `/collections/${E2_ROUTE_KEY}/skill`;
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
@@ -21,6 +23,36 @@ async function assertAtLeastTouchTarget(page: Page, selector: string): Promise<v
   expect(box, `${selector} must be visible with a bounding box`).not.toBeNull();
   expect(box!.width).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
   expect(box!.height).toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - GEOMETRY_EPSILON);
+}
+
+async function chooseRelationFocus(page: Page, name: RegExp): Promise<void> {
+  await page.getByRole("button", { name: /聚焦关系：|Focus relations:/ }).click();
+  const dialog = page.getByRole("dialog", { name: /选择聚焦关系|Choose relations to focus/ });
+  await dialog.getByRole("radio", { name }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function assertFitNodesInsideCanvas(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const flow = document.querySelector(".react-flow");
+        const nodes = [...document.querySelectorAll('.react-flow__node[data-id^="n_"]')];
+        if (!flow || nodes.length === 0) return false;
+        const flowBox = flow.getBoundingClientRect();
+        const epsilon = 1;
+        return nodes.every((node) => {
+          const box = node.getBoundingClientRect();
+          return (
+            box.left >= flowBox.left - epsilon &&
+            box.right <= flowBox.right + epsilon &&
+            box.top >= flowBox.top - epsilon &&
+            box.bottom <= flowBox.bottom + epsilon
+          );
+        });
+      }),
+    )
+    .toBe(true);
 }
 
 const VIEWPORTS = [
@@ -75,6 +107,68 @@ for (const viewport of VIEWPORTS) {
         await expect.poll(() => viewport.getAttribute("style")).not.toBe(transformBefore);
       });
 
+      test("relation focus raises the parent edge layer and shows only the selected relation bucket", async ({ page }) => {
+        await registerE2RuntimeFixtures(page);
+        await page.goto(AUTHORED_CANVAS_PATH);
+        await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
+        await assertFitNodesInsideCanvas(page);
+
+        if (viewport.width === 1440) {
+          await page.setViewportSize({ width: 800, height: viewport.height });
+          await assertFitNodesInsideCanvas(page);
+        }
+
+        const layerOrder = async () =>
+          page.evaluate(() => ({
+            edges: getComputedStyle(document.querySelector(".react-flow__edges")!).zIndex,
+            nodes: getComputedStyle(document.querySelector(".react-flow__nodes")!).zIndex,
+          }));
+        const renderedEdgeCount = page.locator(".react-flow__edge");
+
+        await expect.poll(layerOrder).toEqual({ edges: "1", nodes: "2" });
+        await expect(renderedEdgeCount).toHaveCount(4);
+
+        await chooseRelationFocus(page, /跨书关联|Cross-book relations/);
+        await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
+        await expect(renderedEdgeCount).toHaveCount(4);
+        const crossBookPath = page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path');
+        await expect(crossBookPath).toHaveCSS("opacity", "1");
+        await expect(crossBookPath).toHaveAttribute("d", /\S/);
+        await expect
+          .poll(() =>
+            crossBookPath.evaluate((path) => {
+              const svg = path.closest("svg");
+              const flow = path.closest(".react-flow");
+              if (!svg || !flow) return null;
+
+              const svgStyle = getComputedStyle(svg);
+              const pathBox = path.getBoundingClientRect();
+              const flowBox = flow.getBoundingClientRect();
+              return {
+                svgWidth: Number.parseFloat(svgStyle.width),
+                svgMaxWidth: svgStyle.maxWidth,
+                intersectsCanvas:
+                  pathBox.right > flowBox.left &&
+                  pathBox.left < flowBox.right &&
+                  pathBox.bottom > flowBox.top &&
+                  pathBox.top < flowBox.bottom,
+              };
+            }),
+          )
+          .toEqual({ svgWidth: expect.any(Number), svgMaxWidth: "none", intersectsCanvas: true });
+        const svgWidth = await crossBookPath.evaluate((path) =>
+          Number.parseFloat(getComputedStyle(path.closest("svg")!).width),
+        );
+        expect(svgWidth).toBeGreaterThan(0);
+        await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
+
+        await chooseRelationFocus(page, /书内关系|Within-book relations/);
+        await expect.poll(layerOrder).toEqual({ edges: "3", nodes: "2" });
+        await expect(renderedEdgeCount).toHaveCount(4);
+        await expect(page.locator('[data-testid="rf__edge-e_1"] .react-flow__edge-path')).toHaveCSS("opacity", "0");
+        await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveCSS("opacity", "1");
+        await expect(page.locator('[data-testid="rf__edge-e_4"] .react-flow__edge-path')).toHaveAttribute("d", /\S/);
+      });
     }
 
     test("method path: no horizontal overflow, and branch disclosure meets 44x44", async ({ page }) => {
@@ -83,6 +177,18 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator("article.guided-reading--method")).toBeVisible();
       await assertNoHorizontalOverflow(page);
       await assertAtLeastTouchTarget(page, ".guided-branch summary");
+    });
+
+    test("removed connections path stays Not Found inside the AppShell", async ({ page }) => {
+      await registerE2RuntimeFixtures(page);
+      await page.goto(CONNECTIONS_PATH);
+      await expect(page).toHaveURL(new RegExp(`/collections/${E2_ROUTE_KEY}/connections$`));
+      await expect(page.locator(".appbar")).toBeVisible();
+      await expect(page.locator(".collection-workspace-nav")).toBeVisible();
+      await expect(page.getByText(/找不到这个页面|We couldn't find this page/)).toBeVisible();
+      await expect(page.getByTestId("page-overview")).toHaveCount(0);
+      await expect(page.getByTestId("knowledge-panorama")).toHaveCount(0);
+      await expect(page.getByTestId("page-explore")).toHaveCount(0);
     });
 
     test("skill browser: no horizontal overflow, and tree toggle/file button controls meet 44x44", async ({ page }) => {
@@ -102,6 +208,26 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test.describe("Gate 3b reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("NodeDetails overlay animation collapses to effectively instant under prefers-reduced-motion", async ({ page }) => {
+    await registerE2RuntimeFixtures(page);
+    // Guided question figures keep node selection inline; the page-level NodeDetails overlay is
+    // still addressable through its canonical deep link, which is the actual reduced-motion
+    // surface this gate protects.
+    await page.goto(NODE_DETAILS_PATH);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+
+    const animationDurationMs = await dialog.evaluate((el) => {
+      const raw = getComputedStyle(el).animationDuration;
+      return raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
+    });
+    expect(animationDurationMs).toBeLessThan(1);
+  });
+});
 
 test.describe("Gate 3b forced colors", () => {
   test.use({ contextOptions: { forcedColors: "active" } });
