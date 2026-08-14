@@ -212,6 +212,78 @@ h1{font-family:var(--serif);font-size:36px;line-height:1.3;font-weight:600;margi
 .nodecard .nclist button:hover{border-color:var(--ink)}
 .nodecard .none{font-size:12.5px;color:var(--ink-3)}
 
+/* ── 节点详情：推挤式侧栏，不是模态浮层 ──
+   实测原来的实现是 .overlay-backdrop--side 铺满 1440×900、rgba(76,80,77,.4) 遮罩、
+   pointer-events:auto —— 背后页面不可交互。但节点状态在 URL 里（?node=），
+   它是可分享的页面状态，不是一次性对话框：用中断的语言表达持续状态是语义错配，
+   而且遮罩恰好压暗了你打开它就是为了对照的东西。
+   这里改成 push：正文列收窄，侧栏占右侧，谁也不盖谁，页面全程可点。 */
+:root{--np:30rem}
+body.np-open .sheet{max-width:none;margin-inline-end:var(--np);transition:margin .18s}
+.npanel{position:fixed;inset-block:0;inset-inline-end:0;width:var(--np);z-index:6;
+  background:var(--sheet);border-inline-start:1px solid var(--rule-strong);
+  display:none;grid-template-rows:auto 1fr;overflow:hidden}
+body.np-open .npanel{display:grid}
+@media (max-width:60rem){
+  /* 窄屏没有并排的余地，bottom sheet 才是对的——这一支保留浮层行为。 */
+  :root{--np:0px}
+  .npanel{inset-block-start:auto;width:100%;max-height:78vh;
+    border-inline-start:0;border-block-start:1px solid var(--rule-strong);
+    box-shadow:0 -12px 32px -20px rgba(27,38,32,.5)}
+}
+.nphead{padding:var(--s4) var(--s5);border-bottom:1px solid var(--rule);background:var(--sheet)}
+.npclose{display:inline-flex;align-items:center;min-height:var(--tap);cursor:pointer;
+  background:transparent;border:0;padding:0;font-size:12.5px;color:var(--ink-3)}
+.npclose:hover{color:var(--ink)}
+.nptitle{font-family:var(--serif);font-size:22px;font-weight:600;margin:0 0 var(--s2)}
+.npmeta{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0;font-family:var(--mono);
+  font-size:10.5px;color:var(--ink-3)}
+.npmeta span::after{content:" ·";color:var(--rule-strong)}
+.npmeta span:last-child::after{content:""}
+.npbody{overflow:auto;padding:var(--s5);display:grid;gap:var(--s4);align-content:start}
+.npsum{font-size:14.5px;line-height:1.9;color:var(--ink-2);margin:0}
+/* 三节默认只展开一节：三个数字露在标题上，「有没有、有几个」不展开就知道。 */
+.npsec{border-top:1px solid var(--rule);padding-top:var(--s2)}
+.npsec > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:var(--s2);
+  min-height:var(--tap);font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink-3)}
+.npsec > summary:hover{color:var(--ink)}
+.npsec > summary b{color:var(--ink);font-weight:600;font-size:12px}
+.npsec > summary::after{content:"▾";margin-inline-start:auto;color:var(--rule-strong)}
+.npsec[open] > summary::after{content:"▴"}
+.npsec .inner{display:grid;gap:var(--s3);padding:var(--s2) 0 var(--s3)}
+.flow{display:grid;gap:2px;font-size:13px}
+.flow div{display:grid;grid-template-columns:1.1rem 1fr;gap:var(--s2);align-items:baseline}
+.flow .ar{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.flow .here{font-weight:600}
+.flow button{text-align:start;background:transparent;border:0;cursor:pointer;padding:0;
+  min-height:var(--tap);font-size:13px;color:var(--ink-2);justify-self:start;
+  border-bottom:1px solid var(--rule-strong)}
+.flow .none{color:var(--ink-3)}
+/* 关系卡压扁：原实现每条 210px（方向/类型/对端/解释四行）。
+   方向和类型并进一行、解释两行截断，单条降到约 120px。 */
+.nprel{border-inline-start:2px solid var(--bk2);padding-inline-start:var(--s3)}
+.nprel .rh{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap;
+  font-family:var(--mono);font-size:10px;color:var(--bk2);margin-bottom:2px}
+.nprel button.rn{display:block;text-align:start;background:transparent;border:0;cursor:pointer;
+  padding:0;font-size:14px;font-weight:600;min-height:var(--tap)}
+.nprel p{font-size:12.5px;line-height:1.75;color:var(--ink-3);margin:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nprel[data-open="true"] p{-webkit-line-clamp:unset}
+.nprel .more{background:transparent;border:0;cursor:pointer;padding:0;min-height:var(--tap);
+  font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.npsrc{border:1px solid var(--rule);border-radius:2px;padding:var(--s3)}
+.npsrc .sl{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);display:block}
+.npsrc .sl b{color:var(--bk1);font-weight:400}
+.npsrc .sq{font-size:12.5px;line-height:1.75;color:var(--ink-2);margin:var(--s2) 0 0;
+  padding-inline-start:var(--s3);border-inline-start:2px solid var(--rule-strong)}
+.npsrc .sq::after{content:"…";color:var(--ink-3)}
+.npempty{font-size:12.5px;line-height:1.8;color:var(--ink-3);margin:0}
+.npview{display:block;width:100%;text-align:start;min-height:var(--tap);cursor:pointer;
+  background:transparent;border:1px solid var(--rule);border-radius:2px;padding:var(--s2) var(--s3);
+  font-size:13px}
+.npview:hover{border-color:var(--ink)}
+
 /* ── 5 条件与局限 ── */
 .caveats{display:grid;grid-template-columns:1fr 1fr;gap:var(--s6);padding-top:var(--s5);border-top:1px solid var(--rule)}
 @media (max-width:44rem){.caveats{grid-template-columns:1fr}}
@@ -293,6 +365,15 @@ h1{font-family:var(--serif);font-size:36px;line-height:1.3;font-weight:600;margi
     <p><b>虚线是 supportLink，不是知识关系。</b>6 条汇聚到合成节点的虚线是 Canvas 投影，不进 <code>edges.json</code>，也不参与关系聚焦——图例里单列一项，避免读者把它当成书里的论证关系。</p>
   </div>
 </main>
+
+<aside class="npanel" id="npanel" aria-label="知识点详情">
+  <div class="nphead">
+    <button class="npclose" type="button" id="npclose">← 关闭详情</button>
+    <h2 class="nptitle" id="nptitle"></h2>
+    <p class="npmeta" id="npmeta"></p>
+  </div>
+  <div class="npbody" id="npbody"></div>
+</aside>
 
 <script>
 const D = /*__DATA__*/null;
@@ -468,9 +549,9 @@ document.addEventListener("click", (event) => {
 
   const nodeEl = event.target.closest("[data-node]");
   if (nodeEl) {
-    activeNode = activeNode === nodeEl.dataset.node ? null : nodeEl.dataset.node;
-    renderNodeCard();
-    syncDock();
+    // 图版点节点 → 直接开详情侧栏。原来先出小卡再点「查看节点详情」是两跳，
+    // 而侧栏不遮挡任何东西，没有理由再要一层中间态。
+    openPanel(nodeEl.dataset.node, "figure");
     return;
   }
 
@@ -538,6 +619,98 @@ function syncDock() {
 
 addEventListener("scroll", syncDock, { passive: true });
 addEventListener("resize", syncDock);
+
+
+/* ── 节点详情侧栏 ──
+   非模态：没有遮罩，页面全程可点——开着详情继续点步骤、点图版里的另一个节点，
+   详情跟着换。这是「参考」该有的行为，也是原来那个模态浮层做不到的。 */
+const REL_LABEL = {diverges:"分歧",contradicts:"矛盾",convergent_conclusion:"殊途同归",
+  complementary_combination:"互补",knowledge_to_action:"知识转行动",different_levels:"不同层面",
+  multiple_perspectives:"多视角",supports:"支持",partial_overlap:"部分重叠",
+  different_contexts:"不同情境",condition_limits:"条件限制"};
+let panelNode = null, panelFrom = "figure";
+
+function openPanel(id, from) {
+  if (!D.nodeDetails[id]) return;
+  panelNode = id; panelFrom = from || "figure";
+  document.body.classList.add("np-open");
+  renderPanel();
+  syncDock();
+}
+function closePanel() {
+  panelNode = null;
+  document.body.classList.remove("np-open");
+  document.getElementById("npanel").hidden = false;
+  syncDock();
+}
+
+function renderPanel() {
+  const n = D.nodeDetails[panelNode];
+  if (!n) return;
+  const book = bookOf(n.bookKey);
+  document.getElementById("nptitle").textContent = n.title;
+  document.getElementById("npmeta").innerHTML =
+    `<span>${esc(NODE_TYPE[n.type] || n.type)}</span><span>${esc(book ? book.title : "")}</span>`;
+
+  const step = (label, list) => list.length
+    ? list.map((x) => `<div><span class="ar">${label}</span><button type="button" data-nodeopen="${esc(x.id)}">${esc(x.title)}</button></div>`).join("")
+    : `<div><span class="ar">${label}</span><span class="none">—</span></div>`;
+
+  /* 默认展开哪一节按入口决定：从图版点进来多半在问「这是什么、凭什么」→ 来源；
+     从步骤的证据链点进来已经知道是什么了 → 相关知识点。 */
+  const openSources = panelFrom === "figure";
+
+  document.getElementById("npbody").innerHTML = `
+    <p class="npsum">${esc(n.summary)}</p>
+
+    <details class="npsec" ${openSources ? "open" : ""}>
+      <summary>来源与原文 <b>${n.sources.length}</b></summary>
+      <div class="inner">${n.sources.length ? n.sources.map((s) => `
+        <div class="npsrc"><span class="sl">${esc(s.label)} · 第 ${s.from}–${s.to} 段 <b>（跨 ${s.span} 段）</b></span>
+          <p class="sq">${esc(s.quote)}</p></div>`).join("")
+        : `<p class="npempty">这个知识点没有登记来源。</p>`}</div>
+    </details>
+
+    <details class="npsec" ${openSources ? "" : "open"}>
+      <summary>相关知识点 <b>${n.relations.length}</b></summary>
+      <div class="inner">${n.relations.length ? n.relations.map((r, i) => `
+        <div class="nprel" data-open="false" data-rel="${i}">
+          <p class="rh"><span>${esc(REL_LABEL[r.type] || r.type)}</span>
+            <span>${r.crossBook ? `跨书 · ${esc(r.bookTitle)}` : "本书内"}</span></p>
+          <button class="rn" type="button" data-nodeopen="${esc(r.id)}">${r.direction} ${esc(r.title)}</button>
+          <p>${esc(r.why)}</p>
+          <button class="more" type="button" data-relmore="${i}">展开说明 ▾</button>
+        </div>`).join("")
+        : `<p class="npempty">这个知识点目前只在本书内出现，还没有被策展出跨书关系。</p>`}
+        <div class="flow">${step("↑", n.prev)}
+          <div><span class="ar">●</span><span class="here">${esc(n.title)}</span></div>
+          ${step("↓", n.next)}</div>
+      </div>
+    </details>
+
+    <details class="npsec">
+      <summary>还出现在 <b>${n.views.length}</b> 个视图</summary>
+      <div class="inner">${n.views.length ? n.views.map((v) => {
+        const view = viewByValue.get(v);
+        return `<button class="npview" type="button" data-goto="${esc(v)}">${esc(view ? view.title : v)}</button>`;
+      }).join("") : `<p class="npempty">还没有别的视图用到这个知识点。</p>`}</div>
+    </details>`;
+}
+
+document.getElementById("npclose").addEventListener("click", closePanel);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panelNode) closePanel(); });
+document.addEventListener("click", (e) => {
+  const more = e.target.closest("[data-relmore]");
+  if (more) {
+    const card = more.closest(".nprel");
+    const open = card.dataset.open === "true";
+    card.dataset.open = String(!open);
+    more.textContent = open ? "展开说明 ▾" : "收起说明 ▴";
+    return;
+  }
+  const jump = e.target.closest("[data-nodeopen]");
+  if (jump) { openPanel(jump.dataset.nodeopen, panelFrom); return; }
+});
 
 renderWayfind();
 renderHead();

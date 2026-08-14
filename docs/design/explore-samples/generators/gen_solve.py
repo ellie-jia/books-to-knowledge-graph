@@ -91,6 +91,43 @@ def source_label(key):
 
 reach = collect(BASE)
 CURRENT = f"c:{preset['key']}"
+book_titles = {k: books[k]["title"] for k in books}
+
+
+def node_detail(nid):
+    """节点详情的完整内容。书内顺序和跨书关系分开——前者是这本书接下来讲什么，
+    后者是另一本书对同一件事的说法，混成一个「相关知识点」列表会抹掉这个区别。"""
+    node = nodes[nid]
+    src = []
+    for key in node["sourceKeys"]:
+        s = sources.get(key)
+        if not s:
+            continue
+        d = s["display"]
+        src.append({"label": d["chapterLabel"], "from": d["paragraphStart"],
+                    "to": d["paragraphEnd"], "span": d["paragraphEnd"] - d["paragraphStart"] + 1,
+                    "quote": s["quote"], "bookKey": s["bookKey"]})
+    src.sort(key=lambda x: x["span"])
+    prev, nxt, rel = [], [], []
+    for e in edges.values():
+        if e["type"] == "followed_by":
+            if e["to"] == nid: prev.append(e["from"])
+            elif e["from"] == nid: nxt.append(e["to"])
+            continue
+        if e["from"] != nid and e["to"] != nid:
+            continue
+        other = e["to"] if e["from"] == nid else e["from"]
+        rel.append({"id": other, "title": nodes[other]["title"],
+                    "bookKey": nodes[other]["bookKey"],
+                    "bookTitle": book_titles.get(nodes[other]["bookKey"], ""),
+                    "type": e["type"], "crossBook": e["crossBook"],
+                    "direction": "→" if e["from"] == nid else "←",
+                    "why": e["explanation"]})
+    label = lambda ids: [{"id": i, "title": nodes[i]["title"]} for i in ids]
+    return {"id": nid, "title": node["title"], "summary": node["summary"],
+            "type": node["type"], "bookKey": node["bookKey"],
+            "sources": src, "prev": label(prev), "next": label(nxt), "relations": rel,
+            "views": [v for v in reach["nodeViews"].get(nid, []) if v != CURRENT]}
 
 guide = preset["guide"]
 DATA = {
@@ -101,6 +138,7 @@ DATA = {
     "current": CURRENT,
     # 图版里的节点还出现在哪些别的视图里——横跳的依据，可派生。
     "nodeViews": {nid: [v for v in reach["nodeViews"].get(nid, []) if v != CURRENT] for nid in layout},
+    "nodeDetails": {nid: node_detail(nid) for nid in layout},
     "guide": {
         "conclusion": guide["conclusion"], "summary": guide["summary"],
         "steps": [{

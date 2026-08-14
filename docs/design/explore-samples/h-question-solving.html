@@ -212,6 +212,78 @@ h1{font-family:var(--serif);font-size:36px;line-height:1.3;font-weight:600;margi
 .nodecard .nclist button:hover{border-color:var(--ink)}
 .nodecard .none{font-size:12.5px;color:var(--ink-3)}
 
+/* ── 节点详情：推挤式侧栏，不是模态浮层 ──
+   实测原来的实现是 .overlay-backdrop--side 铺满 1440×900、rgba(76,80,77,.4) 遮罩、
+   pointer-events:auto —— 背后页面不可交互。但节点状态在 URL 里（?node=），
+   它是可分享的页面状态，不是一次性对话框：用中断的语言表达持续状态是语义错配，
+   而且遮罩恰好压暗了你打开它就是为了对照的东西。
+   这里改成 push：正文列收窄，侧栏占右侧，谁也不盖谁，页面全程可点。 */
+:root{--np:30rem}
+body.np-open .sheet{max-width:none;margin-inline-end:var(--np);transition:margin .18s}
+.npanel{position:fixed;inset-block:0;inset-inline-end:0;width:var(--np);z-index:6;
+  background:var(--sheet);border-inline-start:1px solid var(--rule-strong);
+  display:none;grid-template-rows:auto 1fr;overflow:hidden}
+body.np-open .npanel{display:grid}
+@media (max-width:60rem){
+  /* 窄屏没有并排的余地，bottom sheet 才是对的——这一支保留浮层行为。 */
+  :root{--np:0px}
+  .npanel{inset-block-start:auto;width:100%;max-height:78vh;
+    border-inline-start:0;border-block-start:1px solid var(--rule-strong);
+    box-shadow:0 -12px 32px -20px rgba(27,38,32,.5)}
+}
+.nphead{padding:var(--s4) var(--s5);border-bottom:1px solid var(--rule);background:var(--sheet)}
+.npclose{display:inline-flex;align-items:center;min-height:var(--tap);cursor:pointer;
+  background:transparent;border:0;padding:0;font-size:12.5px;color:var(--ink-3)}
+.npclose:hover{color:var(--ink)}
+.nptitle{font-family:var(--serif);font-size:22px;font-weight:600;margin:0 0 var(--s2)}
+.npmeta{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0;font-family:var(--mono);
+  font-size:10.5px;color:var(--ink-3)}
+.npmeta span::after{content:" ·";color:var(--rule-strong)}
+.npmeta span:last-child::after{content:""}
+.npbody{overflow:auto;padding:var(--s5);display:grid;gap:var(--s4);align-content:start}
+.npsum{font-size:14.5px;line-height:1.9;color:var(--ink-2);margin:0}
+/* 三节默认只展开一节：三个数字露在标题上，「有没有、有几个」不展开就知道。 */
+.npsec{border-top:1px solid var(--rule);padding-top:var(--s2)}
+.npsec > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:var(--s2);
+  min-height:var(--tap);font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink-3)}
+.npsec > summary:hover{color:var(--ink)}
+.npsec > summary b{color:var(--ink);font-weight:600;font-size:12px}
+.npsec > summary::after{content:"▾";margin-inline-start:auto;color:var(--rule-strong)}
+.npsec[open] > summary::after{content:"▴"}
+.npsec .inner{display:grid;gap:var(--s3);padding:var(--s2) 0 var(--s3)}
+.flow{display:grid;gap:2px;font-size:13px}
+.flow div{display:grid;grid-template-columns:1.1rem 1fr;gap:var(--s2);align-items:baseline}
+.flow .ar{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.flow .here{font-weight:600}
+.flow button{text-align:start;background:transparent;border:0;cursor:pointer;padding:0;
+  min-height:var(--tap);font-size:13px;color:var(--ink-2);justify-self:start;
+  border-bottom:1px solid var(--rule-strong)}
+.flow .none{color:var(--ink-3)}
+/* 关系卡压扁：原实现每条 210px（方向/类型/对端/解释四行）。
+   方向和类型并进一行、解释两行截断，单条降到约 120px。 */
+.nprel{border-inline-start:2px solid var(--bk2);padding-inline-start:var(--s3)}
+.nprel .rh{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap;
+  font-family:var(--mono);font-size:10px;color:var(--bk2);margin-bottom:2px}
+.nprel button.rn{display:block;text-align:start;background:transparent;border:0;cursor:pointer;
+  padding:0;font-size:14px;font-weight:600;min-height:var(--tap)}
+.nprel p{font-size:12.5px;line-height:1.75;color:var(--ink-3);margin:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nprel[data-open="true"] p{-webkit-line-clamp:unset}
+.nprel .more{background:transparent;border:0;cursor:pointer;padding:0;min-height:var(--tap);
+  font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.npsrc{border:1px solid var(--rule);border-radius:2px;padding:var(--s3)}
+.npsrc .sl{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);display:block}
+.npsrc .sl b{color:var(--bk1);font-weight:400}
+.npsrc .sq{font-size:12.5px;line-height:1.75;color:var(--ink-2);margin:var(--s2) 0 0;
+  padding-inline-start:var(--s3);border-inline-start:2px solid var(--rule-strong)}
+.npsrc .sq::after{content:"…";color:var(--ink-3)}
+.npempty{font-size:12.5px;line-height:1.8;color:var(--ink-3);margin:0}
+.npview{display:block;width:100%;text-align:start;min-height:var(--tap);cursor:pointer;
+  background:transparent;border:1px solid var(--rule);border-radius:2px;padding:var(--s2) var(--s3);
+  font-size:13px}
+.npview:hover{border-color:var(--ink)}
+
 /* ── 5 条件与局限 ── */
 .caveats{display:grid;grid-template-columns:1fr 1fr;gap:var(--s6);padding-top:var(--s5);border-top:1px solid var(--rule)}
 @media (max-width:44rem){.caveats{grid-template-columns:1fr}}
@@ -294,8 +366,17 @@ h1{font-family:var(--serif);font-size:36px;line-height:1.3;font-weight:600;margi
   </div>
 </main>
 
+<aside class="npanel" id="npanel" aria-label="知识点详情">
+  <div class="nphead">
+    <button class="npclose" type="button" id="npclose">← 关闭详情</button>
+    <h2 class="nptitle" id="nptitle"></h2>
+    <p class="npmeta" id="npmeta"></p>
+  </div>
+  <div class="npbody" id="npbody"></div>
+</aside>
+
 <script>
-const D = {"books": [{"key": "advantage", "title": "优势谈判", "author": "罗杰·道森", "displayIndex": 1, "colorToken": "book-1"}, {"key": "harvard", "title": "哈佛商学院谈判课", "author": "(美)迪帕克·马哈拉", "displayIndex": 2, "colorToken": "book-2"}], "view": {"title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "kind": "common-question"}, "views": [{"value": "c:full-graph", "category": "panorama", "title": "知识全景", "reason": "查看当前 Collection 中全部书内逻辑骨架与跨书关系。", "conclusion": null, "requiredForRelease": true, "nodeCount": 87, "books": ["advantage", "harvard"]}, {"value": "c:restart-stalled-negotiation", "category": "question", "title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "requiredForRelease": true, "nodeCount": 8, "books": ["advantage", "harvard"]}, {"value": "c:sources-of-negotiation-power", "category": "question", "title": "谈判力量来自哪里？", "reason": "两本书从个人所处位置、信息与情境，以及架构、流程和同理心三组并列视角解释谈判力量。", "conclusion": "力量不是单一资源，而是塑造位置、流程和对方信息模型的综合能力。", "requiredForRelease": false, "nodeCount": 9, "books": ["advantage", "harvard"]}, {"value": "c:stalemate-process-bridge", "category": "crossbook", "title": "从重建动力到掌控流程", "reason": "将“改变一个要素”的建议落实为优先重设谈判流程。", "conclusion": "选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:set-aside-audience-bridge", "category": "crossbook", "title": "从积累动力到照顾幕后听众", "reason": "把谈判节奏调整与协议观感重构组合起来。", "conclusion": "先积累实质动力，再让双方都能向各自听众解释结果，可以同时降低节奏和观感上的阻力。", "requiredForRelease": false, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:information-icap-bridge", "category": "crossbook", "title": "从情报意识到 ICAP 分析", "reason": "把主动搜集信息的原则落实为利益、约束、备选方案和角度四项分析。", "conclusion": "情报意识只有进入 ICAP 的持续更新，才会成为可执行的判断框架。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "c:impasse-empathy-bridge", "category": "crossbook", "title": "第三方介入与同理心反例", "reason": "对照死胡同必须引入第三方的断言与没有第三方也能化解极端危机的案例。", "conclusion": "第三方介入是一种升级路线；准确理解对方有时能在升级前发现新的选择。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "m:stalemate-to-audience", "category": "method", "title": "从困境诊断到双方体面收场", "reason": "让停滞的谈判恢复推进，并让双方都能向各自的幕后听众交差。", "conclusion": "先确认动力问题，再掌控流程变量，最后让结果能被双方的幕后听众接受。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}], "categoryLabel": {"panorama": "知识全景", "question": "问题探索", "crossbook": "跨书主题", "method": "方法路径"}, "current": "c:restart-stalled-negotiation", "nodeViews": {"n_1e434b": ["c:set-aside-audience-bridge"], "n_35ec49": ["c:impasse-empathy-bridge"], "n_1758dd": ["c:stalemate-process-bridge", "m:stalemate-to-audience"], "n_bc0afa": ["c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"], "n_821f1c": ["c:sources-of-negotiation-power", "c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"], "n_fe0ae8": ["c:sources-of-negotiation-power", "c:impasse-empathy-bridge"], "n_896fea": ["c:sources-of-negotiation-power"], "n_aeca99": []}, "guide": {"conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "summary": "先判断停滞属于僵局、困境还是死胡同，再选择改变节奏、流程、选项或介入层级。", "steps": [{"key": "classify-stall", "title": "先判断停滞层级", "explanation": "僵局是议题分歧，困境是反复重申却失去动力，死胡同则接近放弃谈判。", "why": "错误分级会过早升级介入，或在需要升级时继续无效重复。", "how": ["确认分歧是否只集中在某个议题", "确认双方是否仍愿意继续且能否通过改变要素恢复动力"], "nodeIds": ["n_1e434b", "n_1758dd", "n_35ec49"], "sources": ["《优势谈判》第10节 遇到僵局时怎么办", "《优势谈判》第11节 遇到困境时怎么办", "《优势谈判》第12节 遇到死胡同时怎么办"]}, {"key": "restore-momentum-through-process", "title": "先重建动力，再重设流程", "explanation": "困境需要改变持续制造停滞的要素，流程通常是比实质让步更先可调的变量。", "why": "调整讨论起点、提案起草和参与方式能恢复推进，同时保留实质利益。", "how": ["找出当前流程中反复制造同一立场的环节", "优先重设讨论起点、参与者或提案形成方式"], "nodeIds": ["n_1758dd", "n_821f1c"], "sources": ["《优势谈判》第11节 遇到困境时怎么办", "《哈佛商学院谈判课》第七章 流程之力"]}, {"key": "widen-options-and-preserve-face", "title": "扩大选项并降低改变态度的成本", "explanation": "暂存争议可积累小进展，理解动机可产生新选项，照顾幕后听众可降低改变立场的成本。", "why": "许多停滞并非缺少可交换利益，而是缺少安全改变立场的路径。", "how": ["先搁置最僵持议题并处理外围事项", "把对方动机和幕后听众要求纳入方案与表述"], "nodeIds": ["n_1e434b", "n_fe0ae8", "n_bc0afa"], "sources": ["《优势谈判》第10节 遇到僵局时怎么办", "《哈佛商学院谈判课》第十三章 同理心之力", "《哈佛商学院谈判课》第二章 利用架构之力"]}, {"key": "escalate-only-when-needed", "title": "只在必要时升级介入", "explanation": "第三方适用于真正的死胡同，但同理心理解可能在升级前揭示新的交换方案。", "why": "把第三方当作所有停滞的起点会增加成本，也会错过双方自行解决的空间。", "how": ["先检验是否仍能通过理解利益和约束形成新选项", "确认双方接近放弃且自行尝试失败后再选择调解或仲裁"], "nodeIds": ["n_35ec49", "n_fe0ae8"], "sources": ["《优势谈判》第12节 遇到死胡同时怎么办", "《哈佛商学院谈判课》第十三章 同理心之力"]}], "conditions": ["双方仍有继续谈判的意愿，并能辨认当前停滞的层级。"], "limitations": ["若双方已接近放弃且自行调整失败，需要评估第三方介入。"]}, "figure": {"viewW": 950, "viewH": 412, "groups": [{"title": "优势谈判", "bookKey": "advantage", "kind": "semantic", "nodeIds": ["n_1e434b", "n_35ec49", "n_1758dd"]}, {"title": "哈佛商学院谈判课", "bookKey": "harvard", "kind": "semantic", "nodeIds": ["n_bc0afa", "n_821f1c", "n_fe0ae8", "n_896fea"]}, {"title": "综合结论", "bookKey": null, "kind": "convergence", "nodeIds": ["n_aeca99"]}], "nodes": [{"id": "n_1e434b", "title": "僵局与搁置术", "summary": "僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。 遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头 处理大问题。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 32, "w": 250, "h": 72}, {"id": "n_35ec49", "title": "死胡同与第三方介入", "summary": "死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现， 唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力， 引入第三方不代表谈判者能力不足。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 124, "w": 250, "h": 72}, {"id": "n_1758dd", "title": "困境与动力重建", "summary": "困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的\"稳态\"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 216, "w": 250, "h": 72}, {"id": "n_bc0afa", "title": "幕后听众问题", "summary": "谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的 \"观感\"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。", "type": "condition", "bookKey": "harvard", "x": 350, "y": 32, "w": 250, "h": 72}, {"id": "n_821f1c", "title": "掌控谈判流程本身", "summary": "谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能 决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从\"如何修改 邦联条例\"改成了\"什么是最佳政府体制\"。", "type": "method", "bookKey": "harvard", "x": 350, "y": 124, "w": 250, "h": 72}, {"id": "n_fe0ae8", "title": "同理心：理解而非认同", "summary": "同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场 思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。 越能理解对方的动机、利益与约束，能用来打破僵局的选择就越多。", "type": "principle", "bookKey": "harvard", "x": 350, "y": 216, "w": 250, "h": 72}, {"id": "n_896fea", "title": "重构架构而非让步实质", "summary": "谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用\"三资金桶\" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它 决定了各方如何评估选项、愿意接受什么。", "type": "principle", "bookKey": "harvard", "x": 350, "y": 308, "w": 250, "h": 72}, {"id": "n_aeca99", "title": "从判断停滞程度到组合破局", "summary": "让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同，再选择对应动作： 搁置争议以积累动力、改变流程要素、重构表达或理解对方动机；第三方介入是极端情形的选项， 但不是所有严重冲突的唯一答案。", "type": "principle", "bookKey": null, "x": 680, "y": 154.0, "w": 250, "h": 104}], "edges": [{"id": "e_0cbd54", "type": "followed_by", "cross": false, "d": "M270,68.0 H290 V252.0 H270", "from": "n_1e434b", "to": "n_1758dd", "why": "原书在“僵局处理与让步设计”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_0e54d2", "type": "complementary_combination", "cross": true, "d": "M270,252.0 C310.0,252.0 310.0,160.0 350,160.0", "from": "n_1758dd", "to": "n_821f1c", "why": "《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先 改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初 的提案、重新设定讨论的起点，往往是\"改变一个要素\"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。", "hot": true}, {"id": "e_4d41a7", "type": "followed_by", "cross": false, "d": "M600,344.0 H620 V68.0 H600", "from": "n_896fea", "to": "n_bc0afa", "why": "原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_631002", "type": "followed_by", "cross": false, "d": "M270,252.0 H290 V160.0 H270", "from": "n_1758dd", "to": "n_35ec49", "why": "原书在“僵局处理与让步设计”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_96510b", "type": "followed_by", "cross": false, "d": "M600,160.0 H620 V68.0 H600", "from": "n_821f1c", "to": "n_bc0afa", "why": "掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定， 接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。", "hot": false}, {"id": "e_afd372", "type": "complementary_combination", "cross": true, "d": "M270,68.0 C310.0,68.0 310.0,68.0 350,68.0", "from": "n_1e434b", "to": "n_bc0afa", "why": "《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众 问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同—— 一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。", "hot": true}, {"id": "e_eaa4e6", "type": "diverges", "cross": true, "d": "M270,160.0 C310.0,160.0 310.0,252.0 350,252.0", "from": "n_35ec49", "to": "n_fe0ae8", "why": "《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机 说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的 情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。", "hot": true}], "support": [{"from": "n_1e434b", "d": "M270,68.0 C475.0,68.0 475.0,168.85714285714286 680,168.85714285714286"}, {"from": "n_1758dd", "d": "M270,252.0 C475.0,252.0 475.0,183.71428571428572 680,183.71428571428572"}, {"from": "n_35ec49", "d": "M270,160.0 C475.0,160.0 475.0,198.57142857142856 680,198.57142857142856"}, {"from": "n_821f1c", "d": "M600,160.0 C640.0,160.0 640.0,213.42857142857144 680,213.42857142857144"}, {"from": "n_896fea", "d": "M600,344.0 C640.0,344.0 640.0,228.28571428571428 680,228.28571428571428"}, {"from": "n_fe0ae8", "d": "M600,252.0 C640.0,252.0 640.0,243.14285714285714 680,243.14285714285714"}]}};
+const D = {"books": [{"key": "advantage", "title": "优势谈判", "author": "罗杰·道森", "displayIndex": 1, "colorToken": "book-1"}, {"key": "harvard", "title": "哈佛商学院谈判课", "author": "(美)迪帕克·马哈拉", "displayIndex": 2, "colorToken": "book-2"}], "view": {"title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "kind": "common-question"}, "views": [{"value": "c:full-graph", "category": "panorama", "title": "知识全景", "reason": "查看当前 Collection 中全部书内逻辑骨架与跨书关系。", "conclusion": null, "requiredForRelease": true, "nodeCount": 87, "books": ["advantage", "harvard"]}, {"value": "c:restart-stalled-negotiation", "category": "question", "title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "requiredForRelease": true, "nodeCount": 8, "books": ["advantage", "harvard"]}, {"value": "c:sources-of-negotiation-power", "category": "question", "title": "谈判力量来自哪里？", "reason": "两本书从个人所处位置、信息与情境，以及架构、流程和同理心三组并列视角解释谈判力量。", "conclusion": "力量不是单一资源，而是塑造位置、流程和对方信息模型的综合能力。", "requiredForRelease": false, "nodeCount": 9, "books": ["advantage", "harvard"]}, {"value": "c:stalemate-process-bridge", "category": "crossbook", "title": "从重建动力到掌控流程", "reason": "将“改变一个要素”的建议落实为优先重设谈判流程。", "conclusion": "选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:set-aside-audience-bridge", "category": "crossbook", "title": "从积累动力到照顾幕后听众", "reason": "把谈判节奏调整与协议观感重构组合起来。", "conclusion": "先积累实质动力，再让双方都能向各自听众解释结果，可以同时降低节奏和观感上的阻力。", "requiredForRelease": false, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:information-icap-bridge", "category": "crossbook", "title": "从情报意识到 ICAP 分析", "reason": "把主动搜集信息的原则落实为利益、约束、备选方案和角度四项分析。", "conclusion": "情报意识只有进入 ICAP 的持续更新，才会成为可执行的判断框架。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "c:impasse-empathy-bridge", "category": "crossbook", "title": "第三方介入与同理心反例", "reason": "对照死胡同必须引入第三方的断言与没有第三方也能化解极端危机的案例。", "conclusion": "第三方介入是一种升级路线；准确理解对方有时能在升级前发现新的选择。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "m:stalemate-to-audience", "category": "method", "title": "从困境诊断到双方体面收场", "reason": "让停滞的谈判恢复推进，并让双方都能向各自的幕后听众交差。", "conclusion": "先确认动力问题，再掌控流程变量，最后让结果能被双方的幕后听众接受。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}], "categoryLabel": {"panorama": "知识全景", "question": "问题探索", "crossbook": "跨书主题", "method": "方法路径"}, "current": "c:restart-stalled-negotiation", "nodeViews": {"n_1e434b": ["c:set-aside-audience-bridge"], "n_35ec49": ["c:impasse-empathy-bridge"], "n_1758dd": ["c:stalemate-process-bridge", "m:stalemate-to-audience"], "n_bc0afa": ["c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"], "n_821f1c": ["c:sources-of-negotiation-power", "c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"], "n_fe0ae8": ["c:sources-of-negotiation-power", "c:impasse-empathy-bridge"], "n_896fea": ["c:sources-of-negotiation-power"], "n_aeca99": []}, "nodeDetails": {"n_1e434b": {"id": "n_1e434b", "title": "僵局与搁置术", "summary": "僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。 遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头 处理大问题。", "type": "condition", "bookKey": "advantage", "sources": [{"label": "第10节 遇到僵局时怎么办", "from": 13, "to": 14, "span": 2, "quote": "先解决小问题，为谈判制造一些动力，这使得大问题更容易得以解决。谈判新手似", "bookKey": "advantage"}, {"label": "第10节 遇到僵局时怎么办", "from": 1, "to": 17, "span": 17, "quote": "你们关于同一议题的立场产生巨大分歧，而且分歧已经影响谈判的进展", "bookKey": "advantage"}], "prev": [], "next": [{"id": "n_1758dd", "title": "困境与动力重建"}], "relations": [{"id": "n_bc0afa", "title": "幕后听众问题", "bookKey": "harvard", "bookTitle": "哈佛商学院谈判课", "type": "complementary_combination", "crossBook": true, "direction": "→", "why": "《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众 问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同—— 一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。"}], "views": ["c:set-aside-audience-bridge"]}, "n_35ec49": {"id": "n_35ec49", "title": "死胡同与第三方介入", "summary": "死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现， 唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力， 引入第三方不代表谈判者能力不足。", "type": "condition", "bookKey": "advantage", "sources": [{"label": "第12节 遇到死胡同时怎么办", "from": 3, "to": 5, "span": 3, "quote": "陷入死胡同的局面很少出现，但如果你真的深陷其中，唯一的解决办法是引入第三", "bookKey": "advantage"}, {"label": "第12节 遇到死胡同时怎么办", "from": 1, "to": 14, "span": 14, "quote": "唯一的解决办法是引入第三方——可以起到调解或仲裁作用的人", "bookKey": "advantage"}], "prev": [{"id": "n_1758dd", "title": "困境与动力重建"}], "next": [{"id": "n_8dbea0", "title": "取舍法：让步必须索取回报"}], "relations": [{"id": "n_fe0ae8", "title": "同理心：理解而非认同", "bookKey": "harvard", "bookTitle": "哈佛商学院谈判课", "type": "diverges", "crossBook": true, "direction": "→", "why": "《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机 说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的 情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。"}], "views": ["c:impasse-empathy-bridge"]}, "n_1758dd": {"id": "n_1758dd", "title": "困境与动力重建", "summary": "困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的\"稳态\"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。", "type": "condition", "bookKey": "advantage", "sources": [{"label": "第11节 遇到困境时怎么办", "from": 2, "to": 18, "span": 17, "quote": "你有时会陷入困境，它介于僵局和死胡同之间，表现为双方依旧各说各的理，但在", "bookKey": "advantage"}, {"label": "第11节 遇到困境时怎么办", "from": 1, "to": 19, "span": 19, "quote": "双方依旧各说各的理，但在解决问题上似乎无法取得丝毫进展", "bookKey": "advantage"}], "prev": [{"id": "n_1e434b", "title": "僵局与搁置术"}], "next": [{"id": "n_35ec49", "title": "死胡同与第三方介入"}], "relations": [{"id": "n_821f1c", "title": "掌控谈判流程本身", "bookKey": "harvard", "bookTitle": "哈佛商学院谈判课", "type": "complementary_combination", "crossBook": true, "direction": "→", "why": "《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先 改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初 的提案、重新设定讨论的起点，往往是\"改变一个要素\"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。"}], "views": ["c:stalemate-process-bridge", "m:stalemate-to-audience"]}, "n_bc0afa": {"id": "n_bc0afa", "title": "幕后听众问题", "summary": "谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的 \"观感\"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。", "type": "condition", "bookKey": "harvard", "sources": [{"label": "第二章 利用架构之力", "from": 1, "to": 22, "span": 22, "quote": "幕后听众可以是投票人、媒体、竞争对手、未来谈判伙伴、老板", "bookKey": "harvard"}, {"label": "第二章 利用架构之力", "from": 11, "to": 48, "span": 38, "quote": "每一年，我们不是采取单一税率，而是根据销售的数量规定一个幅度（最小值和最", "bookKey": "harvard"}], "prev": [{"id": "n_896fea", "title": "重构架构而非让步实质"}, {"id": "n_821f1c", "title": "掌控谈判流程本身"}], "next": [{"id": "n_1e05ba", "title": "激活共同身份与规范"}], "relations": [{"id": "n_1e434b", "title": "僵局与搁置术", "bookKey": "advantage", "bookTitle": "优势谈判", "type": "complementary_combination", "crossBook": true, "direction": "←", "why": "《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众 问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同—— 一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。"}], "views": ["c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"]}, "n_821f1c": {"id": "n_821f1c", "title": "掌控谈判流程本身", "summary": "谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能 决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从\"如何修改 邦联条例\"改成了\"什么是最佳政府体制\"。", "type": "method", "bookKey": "harvard", "sources": [{"label": "第七章 流程之力", "from": 36, "to": 50, "span": 15, "quote": "谈判的流程，是谈判各方如何从当下所处环境中得到想要的东西", "bookKey": "harvard"}, {"label": "第七章 流程之力", "from": 39, "to": 77, "span": 39, "quote": "真正体现麦迪逊才情的不仅仅是他的准备程度，而且在于他所关注的重点。大多数", "bookKey": "harvard"}], "prev": [], "next": [{"id": "n_a8c909", "title": "先谈流程，后谈实质"}, {"id": "n_bc0afa", "title": "幕后听众问题"}], "relations": [{"id": "n_1758dd", "title": "困境与动力重建", "bookKey": "advantage", "bookTitle": "优势谈判", "type": "complementary_combination", "crossBook": true, "direction": "←", "why": "《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先 改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初 的提案、重新设定讨论的起点，往往是\"改变一个要素\"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。"}, {"id": "n_9b6348", "title": "主笔权原则", "bookKey": "advantage", "bookTitle": "优势谈判", "type": "knowledge_to_action", "crossBook": true, "direction": "←", "why": "流程控制并非抽象影响力；掌握合同和初始文本的起草权，会把议题顺序、默认措辞和修改成本转化为可执行的流程优势。"}], "views": ["c:sources-of-negotiation-power", "c:stalemate-process-bridge", "c:set-aside-audience-bridge", "m:stalemate-to-audience"]}, "n_fe0ae8": {"id": "n_fe0ae8", "title": "同理心：理解而非认同", "summary": "同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场 思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。 越能理解对方的动机、利益与约束，能用来打破僵局的选择就越多。", "type": "principle", "bookKey": "harvard", "sources": [{"label": "第十三章 同理心之力", "from": 37, "to": 56, "span": 20, "quote": "换位思考能在解决冲突时为你提供更多选择", "bookKey": "harvard"}, {"label": "第十三章 同理心之力", "from": 55, "to": 85, "span": 31, "quote": "在所有类型的谈判中，你换位思考的能力越强——能够尽自己最大努力去了解各方", "bookKey": "harvard"}], "prev": [], "next": [{"id": "n_50469a", "title": "以理解设计方案"}], "relations": [{"id": "n_6a55c2", "title": "分国族倾向速查（须当面验证）", "bookKey": "advantage", "bookTitle": "优势谈判", "type": "complementary_combination", "crossBook": true, "direction": "←", "why": "文化倾向只能提供待验证假设；同理心要求从对方处境理解其选择，两者结合可减少用国族标签替代真实诊断的风险。"}, {"id": "n_35ec49", "title": "死胡同与第三方介入", "bookKey": "advantage", "bookTitle": "优势谈判", "type": "diverges", "crossBook": true, "direction": "←", "why": "《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机 说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的 情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。"}], "views": ["c:sources-of-negotiation-power", "c:impasse-empathy-bridge"]}, "n_896fea": {"id": "n_896fea", "title": "重构架构而非让步实质", "summary": "谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用\"三资金桶\" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它 决定了各方如何评估选项、愿意接受什么。", "type": "principle", "bookKey": "harvard", "sources": [{"label": "第一章 架构之力", "from": 21, "to": 34, "span": 14, "quote": "谈判的“架构”就是一个心理镜头。它是个“意义生发器”，影响着人们如何看待", "bookKey": "harvard"}, {"label": "第一章 架构之力", "from": 5, "to": 25, "span": 21, "quote": "客观上完全相同的提议仅仅因表述不同就能使其增色或者失色", "bookKey": "harvard"}], "prev": [], "next": [{"id": "n_bc0afa", "title": "幕后听众问题"}], "relations": [], "views": ["c:sources-of-negotiation-power"]}, "n_aeca99": {"id": "n_aeca99", "title": "从判断停滞程度到组合破局", "summary": "让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同，再选择对应动作： 搁置争议以积累动力、改变流程要素、重构表达或理解对方动机；第三方介入是极端情形的选项， 但不是所有严重冲突的唯一答案。", "type": "principle", "bookKey": null, "sources": [], "prev": [], "next": [], "relations": [], "views": []}}, "guide": {"conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "summary": "先判断停滞属于僵局、困境还是死胡同，再选择改变节奏、流程、选项或介入层级。", "steps": [{"key": "classify-stall", "title": "先判断停滞层级", "explanation": "僵局是议题分歧，困境是反复重申却失去动力，死胡同则接近放弃谈判。", "why": "错误分级会过早升级介入，或在需要升级时继续无效重复。", "how": ["确认分歧是否只集中在某个议题", "确认双方是否仍愿意继续且能否通过改变要素恢复动力"], "nodeIds": ["n_1e434b", "n_1758dd", "n_35ec49"], "sources": ["《优势谈判》第10节 遇到僵局时怎么办", "《优势谈判》第11节 遇到困境时怎么办", "《优势谈判》第12节 遇到死胡同时怎么办"]}, {"key": "restore-momentum-through-process", "title": "先重建动力，再重设流程", "explanation": "困境需要改变持续制造停滞的要素，流程通常是比实质让步更先可调的变量。", "why": "调整讨论起点、提案起草和参与方式能恢复推进，同时保留实质利益。", "how": ["找出当前流程中反复制造同一立场的环节", "优先重设讨论起点、参与者或提案形成方式"], "nodeIds": ["n_1758dd", "n_821f1c"], "sources": ["《优势谈判》第11节 遇到困境时怎么办", "《哈佛商学院谈判课》第七章 流程之力"]}, {"key": "widen-options-and-preserve-face", "title": "扩大选项并降低改变态度的成本", "explanation": "暂存争议可积累小进展，理解动机可产生新选项，照顾幕后听众可降低改变立场的成本。", "why": "许多停滞并非缺少可交换利益，而是缺少安全改变立场的路径。", "how": ["先搁置最僵持议题并处理外围事项", "把对方动机和幕后听众要求纳入方案与表述"], "nodeIds": ["n_1e434b", "n_fe0ae8", "n_bc0afa"], "sources": ["《优势谈判》第10节 遇到僵局时怎么办", "《哈佛商学院谈判课》第十三章 同理心之力", "《哈佛商学院谈判课》第二章 利用架构之力"]}, {"key": "escalate-only-when-needed", "title": "只在必要时升级介入", "explanation": "第三方适用于真正的死胡同，但同理心理解可能在升级前揭示新的交换方案。", "why": "把第三方当作所有停滞的起点会增加成本，也会错过双方自行解决的空间。", "how": ["先检验是否仍能通过理解利益和约束形成新选项", "确认双方接近放弃且自行尝试失败后再选择调解或仲裁"], "nodeIds": ["n_35ec49", "n_fe0ae8"], "sources": ["《优势谈判》第12节 遇到死胡同时怎么办", "《哈佛商学院谈判课》第十三章 同理心之力"]}], "conditions": ["双方仍有继续谈判的意愿，并能辨认当前停滞的层级。"], "limitations": ["若双方已接近放弃且自行调整失败，需要评估第三方介入。"]}, "figure": {"viewW": 950, "viewH": 412, "groups": [{"title": "优势谈判", "bookKey": "advantage", "kind": "semantic", "nodeIds": ["n_1e434b", "n_35ec49", "n_1758dd"]}, {"title": "哈佛商学院谈判课", "bookKey": "harvard", "kind": "semantic", "nodeIds": ["n_bc0afa", "n_821f1c", "n_fe0ae8", "n_896fea"]}, {"title": "综合结论", "bookKey": null, "kind": "convergence", "nodeIds": ["n_aeca99"]}], "nodes": [{"id": "n_1e434b", "title": "僵局与搁置术", "summary": "僵局是指双方在某个议题上立场分歧巨大、进展受阻，但谈判新手常常把僵局误判为无法挽回的死胡同。 遇到僵局时可以使用搁置术，把有分歧的议题暂时放到一边，先解决外围的小问题积累谈判动力，再回头 处理大问题。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 32, "w": 250, "h": 72}, {"id": "n_35ec49", "title": "死胡同与第三方介入", "summary": "死胡同是指谈判长期没有进展，双方都心生挫败并萌生放弃谈判的念头，这种情况很少见，但一旦出现， 唯一的出路是引入中立的第三方。调解员只能敦促双方寻求方案，仲裁员的裁决则对双方都有约束力， 引入第三方不代表谈判者能力不足。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 124, "w": 250, "h": 72}, {"id": "n_1758dd", "title": "困境与动力重建", "summary": "困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的\"稳态\"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。", "type": "condition", "bookKey": "advantage", "x": 20, "y": 216, "w": 250, "h": 72}, {"id": "n_bc0afa", "title": "幕后听众问题", "summary": "谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的 \"观感\"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。", "type": "condition", "bookKey": "harvard", "x": 350, "y": 32, "w": 250, "h": 72}, {"id": "n_821f1c", "title": "掌控谈判流程本身", "summary": "谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能 决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从\"如何修改 邦联条例\"改成了\"什么是最佳政府体制\"。", "type": "method", "bookKey": "harvard", "x": 350, "y": 124, "w": 250, "h": 72}, {"id": "n_fe0ae8", "title": "同理心：理解而非认同", "summary": "同理心不是同情或认同对方，而是理解对方为什么会那样做，肯尼迪总统正是因为愿意站在赫鲁晓夫的立场 思考苏联在古巴部署导弹的真实动机，才为化解古巴导弹危机找到了撤走美方在土耳其导弹这一关键选项。 越能理解对方的动机、利益与约束，能用来打破僵局的选择就越多。", "type": "principle", "bookKey": "harvard", "x": 350, "y": 216, "w": 250, "h": 72}, {"id": "n_896fea", "title": "重构架构而非让步实质", "summary": "谈判陷入僵局时，改变提议的表述方式（架构）往往比在实质条款上让步代价更小，NFL劳资谈判用\"三资金桶\" 取代单一分成比例，让双方在数字几乎不变的情况下都能对外宣称获胜就是典型案例。架构没有对错之分，但它 决定了各方如何评估选项、愿意接受什么。", "type": "principle", "bookKey": "harvard", "x": 350, "y": 308, "w": 250, "h": 72}, {"id": "n_aeca99", "title": "从判断停滞程度到组合破局", "summary": "让停滞的谈判重新推进，先要区分普通僵局、困境和接近放弃的死胡同，再选择对应动作： 搁置争议以积累动力、改变流程要素、重构表达或理解对方动机；第三方介入是极端情形的选项， 但不是所有严重冲突的唯一答案。", "type": "principle", "bookKey": null, "x": 680, "y": 154.0, "w": 250, "h": 104}], "edges": [{"id": "e_0cbd54", "type": "followed_by", "cross": false, "d": "M270,68.0 H290 V252.0 H270", "from": "n_1e434b", "to": "n_1758dd", "why": "原书在“僵局处理与让步设计”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_0e54d2", "type": "complementary_combination", "cross": true, "d": "M270,252.0 C310.0,252.0 310.0,160.0 350,160.0", "from": "n_1758dd", "to": "n_821f1c", "why": "《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先 改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初 的提案、重新设定讨论的起点，往往是\"改变一个要素\"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。", "hot": true}, {"id": "e_4d41a7", "type": "followed_by", "cross": false, "d": "M600,344.0 H620 V68.0 H600", "from": "n_896fea", "to": "n_bc0afa", "why": "原书在“架构之力：重塑选择”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_631002", "type": "followed_by", "cross": false, "d": "M270,252.0 H290 V160.0 H270", "from": "n_1758dd", "to": "n_35ec49", "why": "原书在“僵局处理与让步设计”部分按此顺序展开相邻知识。", "hot": false}, {"id": "e_96510b", "type": "followed_by", "cross": false, "d": "M600,160.0 H620 V68.0 H600", "from": "n_821f1c", "to": "n_bc0afa", "why": "掌控流程（例如主导起草最初的提案）决定了协议实质会长成什么样子；一旦实质内容确定， 接下来自然要考虑如何表述这份协议，才能让双方都对各自的幕后听众有所交代，两步依次发生。", "hot": false}, {"id": "e_afd372", "type": "complementary_combination", "cross": true, "d": "M270,68.0 C310.0,68.0 310.0,68.0 350,68.0", "from": "n_1e434b", "to": "n_bc0afa", "why": "《优势谈判》的搁置术通过先解决外围小问题积累谈判动力来绕开僵局，《哈佛商学院谈判课》的幕后听众 问题则是重新表述已经谈妥的实质内容，让双方都能向各自的幕后听众交差。两种做法作用的层面不同—— 一个是谈判节奏，一个是协议表述——可以同时使用，共同降低正面突破僵局的难度。", "hot": true}, {"id": "e_eaa4e6", "type": "diverges", "cross": true, "d": "M270,160.0 C310.0,160.0 310.0,252.0 350,252.0", "from": "n_35ec49", "to": "n_fe0ae8", "why": "《优势谈判》认为走出死胡同唯一的出路是引入中立第三方，但《哈佛商学院谈判课》记录的古巴导弹危机 说明，即便是逼近核战争边缘的极端僵局，也可能仅凭一方主动理解对方真实动机而在没有第三方介入的 情况下化解。这提醒读者，第三方并非唯一选项，尝试真正理解对方的处境往往能先于引入第三方奏效。", "hot": true}], "support": [{"from": "n_1e434b", "d": "M270,68.0 C475.0,68.0 475.0,168.85714285714286 680,168.85714285714286"}, {"from": "n_1758dd", "d": "M270,252.0 C475.0,252.0 475.0,183.71428571428572 680,183.71428571428572"}, {"from": "n_35ec49", "d": "M270,160.0 C475.0,160.0 475.0,198.57142857142856 680,198.57142857142856"}, {"from": "n_821f1c", "d": "M600,160.0 C640.0,160.0 640.0,213.42857142857144 680,213.42857142857144"}, {"from": "n_896fea", "d": "M600,344.0 C640.0,344.0 640.0,228.28571428571428 680,228.28571428571428"}, {"from": "n_fe0ae8", "d": "M600,252.0 C640.0,252.0 640.0,243.14285714285714 680,243.14285714285714"}]}};
 const NODE_TYPE = {question:"问题",claim:"主张",principle:"原理",method:"方法",step:"步骤",
   condition:"条件",case:"案例",limitation:"限制",objection:"反驳",open_question:"开放问题"};
 const KIND_LABEL = {"common-question":"问题探索","multi-perspective":"跨书主题",
@@ -468,9 +549,9 @@ document.addEventListener("click", (event) => {
 
   const nodeEl = event.target.closest("[data-node]");
   if (nodeEl) {
-    activeNode = activeNode === nodeEl.dataset.node ? null : nodeEl.dataset.node;
-    renderNodeCard();
-    syncDock();
+    // 图版点节点 → 直接开详情侧栏。原来先出小卡再点「查看节点详情」是两跳，
+    // 而侧栏不遮挡任何东西，没有理由再要一层中间态。
+    openPanel(nodeEl.dataset.node, "figure");
     return;
   }
 
@@ -538,6 +619,98 @@ function syncDock() {
 
 addEventListener("scroll", syncDock, { passive: true });
 addEventListener("resize", syncDock);
+
+
+/* ── 节点详情侧栏 ──
+   非模态：没有遮罩，页面全程可点——开着详情继续点步骤、点图版里的另一个节点，
+   详情跟着换。这是「参考」该有的行为，也是原来那个模态浮层做不到的。 */
+const REL_LABEL = {diverges:"分歧",contradicts:"矛盾",convergent_conclusion:"殊途同归",
+  complementary_combination:"互补",knowledge_to_action:"知识转行动",different_levels:"不同层面",
+  multiple_perspectives:"多视角",supports:"支持",partial_overlap:"部分重叠",
+  different_contexts:"不同情境",condition_limits:"条件限制"};
+let panelNode = null, panelFrom = "figure";
+
+function openPanel(id, from) {
+  if (!D.nodeDetails[id]) return;
+  panelNode = id; panelFrom = from || "figure";
+  document.body.classList.add("np-open");
+  renderPanel();
+  syncDock();
+}
+function closePanel() {
+  panelNode = null;
+  document.body.classList.remove("np-open");
+  document.getElementById("npanel").hidden = false;
+  syncDock();
+}
+
+function renderPanel() {
+  const n = D.nodeDetails[panelNode];
+  if (!n) return;
+  const book = bookOf(n.bookKey);
+  document.getElementById("nptitle").textContent = n.title;
+  document.getElementById("npmeta").innerHTML =
+    `<span>${esc(NODE_TYPE[n.type] || n.type)}</span><span>${esc(book ? book.title : "")}</span>`;
+
+  const step = (label, list) => list.length
+    ? list.map((x) => `<div><span class="ar">${label}</span><button type="button" data-nodeopen="${esc(x.id)}">${esc(x.title)}</button></div>`).join("")
+    : `<div><span class="ar">${label}</span><span class="none">—</span></div>`;
+
+  /* 默认展开哪一节按入口决定：从图版点进来多半在问「这是什么、凭什么」→ 来源；
+     从步骤的证据链点进来已经知道是什么了 → 相关知识点。 */
+  const openSources = panelFrom === "figure";
+
+  document.getElementById("npbody").innerHTML = `
+    <p class="npsum">${esc(n.summary)}</p>
+
+    <details class="npsec" ${openSources ? "open" : ""}>
+      <summary>来源与原文 <b>${n.sources.length}</b></summary>
+      <div class="inner">${n.sources.length ? n.sources.map((s) => `
+        <div class="npsrc"><span class="sl">${esc(s.label)} · 第 ${s.from}–${s.to} 段 <b>（跨 ${s.span} 段）</b></span>
+          <p class="sq">${esc(s.quote)}</p></div>`).join("")
+        : `<p class="npempty">这个知识点没有登记来源。</p>`}</div>
+    </details>
+
+    <details class="npsec" ${openSources ? "" : "open"}>
+      <summary>相关知识点 <b>${n.relations.length}</b></summary>
+      <div class="inner">${n.relations.length ? n.relations.map((r, i) => `
+        <div class="nprel" data-open="false" data-rel="${i}">
+          <p class="rh"><span>${esc(REL_LABEL[r.type] || r.type)}</span>
+            <span>${r.crossBook ? `跨书 · ${esc(r.bookTitle)}` : "本书内"}</span></p>
+          <button class="rn" type="button" data-nodeopen="${esc(r.id)}">${r.direction} ${esc(r.title)}</button>
+          <p>${esc(r.why)}</p>
+          <button class="more" type="button" data-relmore="${i}">展开说明 ▾</button>
+        </div>`).join("")
+        : `<p class="npempty">这个知识点目前只在本书内出现，还没有被策展出跨书关系。</p>`}
+        <div class="flow">${step("↑", n.prev)}
+          <div><span class="ar">●</span><span class="here">${esc(n.title)}</span></div>
+          ${step("↓", n.next)}</div>
+      </div>
+    </details>
+
+    <details class="npsec">
+      <summary>还出现在 <b>${n.views.length}</b> 个视图</summary>
+      <div class="inner">${n.views.length ? n.views.map((v) => {
+        const view = viewByValue.get(v);
+        return `<button class="npview" type="button" data-goto="${esc(v)}">${esc(view ? view.title : v)}</button>`;
+      }).join("") : `<p class="npempty">还没有别的视图用到这个知识点。</p>`}</div>
+    </details>`;
+}
+
+document.getElementById("npclose").addEventListener("click", closePanel);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panelNode) closePanel(); });
+document.addEventListener("click", (e) => {
+  const more = e.target.closest("[data-relmore]");
+  if (more) {
+    const card = more.closest(".nprel");
+    const open = card.dataset.open === "true";
+    card.dataset.open = String(!open);
+    more.textContent = open ? "展开说明 ▾" : "收起说明 ▴";
+    return;
+  }
+  const jump = e.target.closest("[data-nodeopen]");
+  if (jump) { openPanel(jump.dataset.nodeopen, panelFrom); return; }
+});
 
 renderWayfind();
 renderHead();
