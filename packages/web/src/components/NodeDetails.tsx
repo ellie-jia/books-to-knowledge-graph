@@ -83,24 +83,28 @@ export function NodeDetails({
       labelledBy="node-details-heading"
       onClose={onClose}
       restoreFocusTo={restoreFocusTo}
+      hideCloseButton
     >
-      <h2 id="node-details-heading" data-testid="node-details-title">
-        {node.title}
-      </h2>
-      <p className="node-details-meta">
-        <span>{t(`knowledge:nodeType.${node.type}`)}</span>
-        <span>{t(PROVENANCE_KEYS[node.provenance])}</span>
-        {bookTitle !== null ? <span>{bookTitle}</span> : null}
-      </p>
-      <p className="node-details-title-source">
-        {node.titleSource === "curated_label" ? t("knowledge:nodeCard.aiNamed") : t("knowledge:nodeCard.titleSourceAuthorTerm")}
-      </p>
-      <p className="node-details-summary" data-testid="node-details-summary">
-        {node.summary}
-      </p>
-      <p className="node-details-summary-disclaimer">{t("knowledge:nodeCard.summaryDisclaimer")}</p>
+      <div className="node-details-content">
+        <button type="button" className="node-details-back" onClick={onClose}>← {t("common:overlay.back")}</button>
+        <p className="node-details-kicker">{t("common:nodeDetails.knowledgePointLabel")}</p>
+        <h2 id="node-details-heading" data-testid="node-details-title">
+          {node.title}
+        </h2>
+        <p className="node-details-meta">
+          <span>{t(`knowledge:nodeType.${node.type}`)}</span>
+          <span>{t(PROVENANCE_KEYS[node.provenance])}</span>
+          {bookTitle !== null ? <span>{bookTitle}</span> : null}
+        </p>
+        <p className="node-details-summary" data-testid="node-details-summary">
+          {node.summary}
+        </p>
+        <p className="node-details-title-source">
+          {node.titleSource === "curated_label" ? t("knowledge:nodeCard.aiNamed") : t("knowledge:nodeCard.titleSourceAuthorTerm")}
+        </p>
+        <p className="node-details-summary-disclaimer">{t("knowledge:nodeCard.summaryDisclaimer")}</p>
 
-      <section aria-labelledby="node-details-relations-heading">
+      <section className="node-details-section" aria-labelledby="node-details-relations-heading">
         <h3 id="node-details-relations-heading">{t("common:nodeDetails.relationsHeading")}</h3>
         {relations.length === 0 ? (
           <p data-testid="node-details-no-relations">{t("common:nodeDetails.noRelations")}</p>
@@ -131,7 +135,7 @@ export function NodeDetails({
         )}
       </section>
 
-      <section aria-labelledby="node-details-sources-heading">
+      <section className="node-details-section" aria-labelledby="node-details-sources-heading">
         <h3 id="node-details-sources-heading">{t("common:nodeDetails.sourcesHeading")}</h3>
         <ul data-testid="node-details-sources">
           {sources.map((source) => (
@@ -146,7 +150,7 @@ export function NodeDetails({
       </section>
 
       {viewReferences !== undefined ? (
-        <section aria-labelledby="node-details-views-heading" data-testid="node-details-view-references">
+        <section className="node-details-section" aria-labelledby="node-details-views-heading" data-testid="node-details-view-references">
           <h3 id="node-details-views-heading">{t("common:nodeDetails.viewReferencesHeading")}</h3>
           {viewReferences.length === 0 ? (
             <p data-testid="node-details-no-view-references">{t("common:nodeDetails.noViewReferences")}</p>
@@ -162,6 +166,7 @@ export function NodeDetails({
           )}
         </section>
       ) : null}
+      </div>
     </Overlay>
   );
 }

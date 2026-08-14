@@ -23,15 +23,19 @@ export function QuestionReadingView({ model, nodes, edges, books, onOpenNode }: 
   const { t } = useTranslation();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const [activeStepKey, setActiveStepKey] = useState<string | null>(null);
+  const [figureNodeId, setFigureNodeId] = useState<string | null>(null);
   const readPairRef = useRef<HTMLDivElement | null>(null);
   const stepsRef = useRef<HTMLElement | null>(null);
   const activeIndex = model.steps.findIndex((step) => step.key === activeStepKey);
   const active = activeIndex >= 0 ? model.steps[activeIndex] : undefined;
   const guideFocus = active ? { nodeIds: new Set(active.nodes.map((node) => node.id)), edgeIds: new Set(active.edgeIds) } : undefined;
+  const figureNode = figureNodeId ? nodes.find((node) => node.id === figureNodeId) : undefined;
+  const openFigureNode = (nodeId: string) => setFigureNodeId((current) => current === nodeId ? null : nodeId);
   const canvasElement = isDesktop ? (
-    <KnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={onOpenNode} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} />
+    <><KnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={openFigureNode} onOpenRelation={() => setFigureNodeId(null)} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hidePresentationHeader compactLegend hideFocusControls inlineRelationDetails visuallyHideRelationList />
+    {figureNode ? <section className="guided-figure-node-detail" aria-live="polite"><strong>{figureNode.title}</strong><p>{figureNode.summary}</p><button type="button" onClick={() => onOpenNode(figureNode.id)}>{t("common:guided.openNodeDetails")}</button></section> : null}</>
   ) : (
-    <><MobileKnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={onOpenNode} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} /><CanvasLegend books={books.map((book) => ({ bookKey: book.key, displayIndex: book.displayIndex, title: book.title, colorToken: book.colorToken }))} /></>
+    <><MobileKnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={onOpenNode} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hideFocusControls /><CanvasLegend books={books.map((book) => ({ bookKey: book.key, displayIndex: book.displayIndex, title: book.title, colorToken: book.colorToken }))} /></>
   );
   return <article className="guided-reading guided-reading--question">
     <GuidedReadingHeader model={model} />
@@ -43,7 +47,7 @@ export function QuestionReadingView({ model, nodes, edges, books, onOpenNode }: 
             <button type="button" aria-pressed={step.key === activeStepKey} onClick={() => setActiveStepKey((current) => current === step.key ? null : step.key)}>
               <span className="guided-step-number">{index + 1}</span><span className="guided-step-title">{step.title}</span><span className="guided-step-explanation">{step.explanation}</span>
             </button>
-            <GuidedEvidenceDisclosure label={t("common:guided.questionEvidenceDisclosure")} why={step.why} how={step.how} nodes={step.nodes} sources={step.sources} onOpenNode={onOpenNode} />
+            <GuidedEvidenceDisclosure label={t("common:guided.questionEvidenceDisclosure")} why={step.why} how={step.how} sources={step.sources} />
           </li>)}
         </ol>
       </section>

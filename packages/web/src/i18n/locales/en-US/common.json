@@ -66,6 +66,7 @@
     "hideThemeSummary": "Hide theme explanation"
   },
   "overlay": {
+    "back": "Back",
     "close": "Close"
   },
   "bookOutline": {
@@ -100,6 +101,7 @@
     "why": "Why it works:"
   },
   "nodeDetails": {
+    "knowledgePointLabel": "Knowledge point",
     "relationsHeading": "Related knowledge",
     "noRelations": "No related knowledge yet.",
     "relationToward": "Points to",
@@ -230,8 +232,8 @@
     "contextCount": "{{count}} associated context items",
     "coreView": "Core view",
     "conclusionLabel": "One-line conclusion",
-    "stepsHeading": "Core explanation",
-    "questionStepHint": "Choose a step to highlight its referenced knowledge in the figure",
+    "stepsHeading": "Four-step path",
+    "questionStepHint": "Choose a step to highlight its referenced nodes in the figure",
     "figureTitle": "Where these steps land in the knowledge graph",
     "figureMeta": "{{nodeCount}} nodes · {{edgeCount}} relations · {{supportCount}} supporting inputs",
     "figureActiveMeta": "Step {{step}} · {{nodeCount}} highlighted nodes",
@@ -241,8 +243,9 @@
     "bridgeHeading": "How to read this connection",
     "bridgeIntro": "This order explains how the book's ideas combine; it is not a workflow that must be followed step by step.",
     "howLabel": "How to apply it",
-    "questionEvidenceDisclosure": "Why, how, knowledge items, and sources",
-    "pathEvidenceDisclosure": "Why it works, knowledge items, and sources",
+    "questionEvidenceDisclosure": "Why / how / evidence",
+    "openNodeDetails": "View complete node details",
+    "pathEvidenceDisclosure": "Why it works / what this idea means / sources",
     "whyLabel": "Why it works",
     "nodeLabel": "Knowledge item",
     "sourcesLabel": "Sources",

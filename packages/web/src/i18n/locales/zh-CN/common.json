@@ -66,6 +66,7 @@
     "hideThemeSummary": "收起主题说明"
   },
   "overlay": {
+    "back": "返回",
     "close": "关闭"
   },
   "bookOutline": {
@@ -100,6 +101,7 @@
     "why": "为什么有效："
   },
   "nodeDetails": {
+    "knowledgePointLabel": "知识点",
     "relationsHeading": "相关知识点",
     "noRelations": "暂无关联知识点。",
     "relationToward": "指向",
@@ -230,8 +232,8 @@
     "contextCount": "{{count}} 个关联上下文",
     "coreView": "核心视图",
     "conclusionLabel": "一句话结论",
-    "stepsHeading": "核心解释",
-    "questionStepHint": "选择一步，在图版中高亮它引用的知识点",
+    "stepsHeading": "步骤",
+    "questionStepHint": "点任一步，图版高亮它引用的节点",
     "figureTitle": "这些步骤落在哪些知识点上",
     "figureMeta": "{{nodeCount}} 个节点 · {{edgeCount}} 条关系 · {{supportCount}} 个结论依据",
     "figureActiveMeta": "第 {{step}} 步 · 高亮 {{nodeCount}} 个节点",
@@ -241,8 +243,9 @@
     "bridgeHeading": "如何理解这组关联",
     "bridgeIntro": "以下顺序解释书中观点如何组合，不代表必须依次执行的工作流。",
     "howLabel": "怎么做",
-    "questionEvidenceDisclosure": "为什么、怎么做、知识点与依据",
-    "pathEvidenceDisclosure": "为什么有效、知识点与依据",
+    "questionEvidenceDisclosure": "为什么／怎么做／依据",
+    "openNodeDetails": "查看完整节点详情",
+    "pathEvidenceDisclosure": "为什么有效／这个知识点讲什么／依据",
     "whyLabel": "为什么有效",
     "nodeLabel": "知识点",
     "sourcesLabel": "依据",
@@ -337,7 +340,8 @@
     "relationDetailsHeading": "关系说明",
     "relationCellCount": "{{count}} 个有关系单元",
     "themeEyebrow": "{{bookTitle}} · 主题",
-    "sourceCount": "{{count}} 来源",
+    "sourceCount_one": "{{count}} 来源",
+    "sourceCount_other": "{{count}} 来源",
     "openSource": "在来源页打开这一段 →",
     "knowledgePoint": "知识点",
     "currentNodeMark": "●",

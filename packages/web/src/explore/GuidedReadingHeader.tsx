@@ -16,7 +16,7 @@ export function GuidedReadingHeader({ model }: { readonly model: GuidedReadingBa
       <h1>{model.title}</h1>
       {model.category === "question" ? <p className="guided-header-standfirst">{model.purpose}</p> : <p className="guided-header-goal"><strong>{t("common:guided.goalLabel")}</strong>{model.purpose}</p>}
       {model.roleShape.length > 0 ? <p className="guided-role-shape" aria-label={t("common:guided.roleShapeLabel")}>
-        {model.roleShape.map((item, index) => <Fragment key={`${item.role}-${index}`}>{index > 0 ? <span aria-hidden="true">→</span> : null}<span>{t(`common:guided.role.${item.role}`)}{item.count > 1 ? ` ×${item.count}` : ""}</span></Fragment>)}
+        {model.roleShape.map((item, index) => <Fragment key={`${item.role}-${index}`}>{index > 0 ? <span className="guided-role-shape-arrow" aria-hidden="true">→</span> : null}<span className="guided-role-shape-step">{t(`common:guided.role.${item.role}`)}{item.count > 1 ? ` ×${item.count}` : ""}</span></Fragment>)}
       </p> : null}
       <ul className="guided-book-list" aria-label={t("common:guided.booksLabel")}>
         {model.books.map((book) => <li key={book.key} data-book-token={book.colorToken}><span className="guided-book-number">{book.displayIndex}</span>{book.title}</li>)}

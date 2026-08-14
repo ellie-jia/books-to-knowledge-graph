@@ -48,6 +48,7 @@ export type MobileKnowledgeCanvasProps = {
   readonly onOpenNode: (nodeId: string) => void;
   readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
   readonly ariaLabel?: string;
+  readonly hideFocusControls?: boolean;
 };
 
 /**
@@ -57,7 +58,7 @@ export type MobileKnowledgeCanvasProps = {
  * semantic tracks (all cards, non-matching ones reordered after but never removed) → explicit
  * relation cards → a common-question support-synthesis card section.
  */
-export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode, guideFocus, ariaLabel }: MobileKnowledgeCanvasProps) {
+export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode, guideFocus, ariaLabel, hideFocusControls = false }: MobileKnowledgeCanvasProps) {
   const { t } = useTranslation();
   const [focus, setFocus] = useState<CanvasFocus>(ALL_FOCUS);
 
@@ -183,17 +184,19 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode,
       </p>
       <p className="mobile-knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="mobile-knowledge-canvas-subject">{preset.subject}</p> : null}
-      <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
-      <div className="knowledge-canvas-status-row">
-        <p className="knowledge-canvas-node-count">
-          {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
-        </p>
-        {hasActiveFocus ? (
-          <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
-            {t("common:canvas.resetFocus")}
-          </button>
-        ) : null}
-      </div>
+      {!hideFocusControls ? <>
+        <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
+        <div className="knowledge-canvas-status-row">
+          <p className="knowledge-canvas-node-count">
+            {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
+          </p>
+          {hasActiveFocus ? (
+            <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
+              {t("common:canvas.resetFocus")}
+            </button>
+          ) : null}
+        </div>
+      </> : null}
 
       {tracks.map((track) => {
         // The fallback single-theme case already carries the track's own title as its one

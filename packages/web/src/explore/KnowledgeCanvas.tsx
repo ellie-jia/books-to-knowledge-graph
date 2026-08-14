@@ -55,11 +55,13 @@ function RelationDetails({
   nodesById,
   onClose,
   restoreFocusTo,
+  inline = false,
 }: {
   readonly selection: RelationDetailsSelection;
   readonly nodesById: ReadonlyMap<string, KnowledgeNode>;
   readonly onClose: () => void;
   readonly restoreFocusTo: HTMLElement | null;
+  readonly inline?: boolean;
 }) {
   const { t } = useTranslation();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
@@ -67,6 +69,34 @@ function RelationDetails({
   const from = nodesById.get(isSupport ? selection.fromNodeId : selection.edge.from)!;
   const to = nodesById.get(isSupport ? selection.toSynthesisNodeId : selection.edge.to)!;
 
+  const explanation = isSupport
+    ? t("common:canvas.relationDetailsSupportExplanation", { from: from.title, to: to.title })
+    : selection.edge.explanation;
+  const inlineContent = <>
+      <h2 className="canvas-relation-details-type">
+        {isSupport ? t("common:canvas.supportHeading") : relationTypeLabel(selection.edge.type, t)}
+      </h2>
+      <div className="canvas-relation-details-endpoints">
+        <strong>{from.title}</strong>
+        <span className="canvas-relation-details-arrow" aria-hidden="true">→</span>
+        <strong>{to.title}</strong>
+      </div>
+      <p className="canvas-relation-details-explanation" data-testid="canvas-relation-details-explanation">
+        {explanation}
+      </p>
+  </>;
+
+  if (inline) {
+    return (
+      <section
+        className="canvas-relation-details-inline"
+        aria-label={t("common:canvas.relationDetailsHeading")}
+        aria-live="polite"
+      >
+        {inlineContent}
+      </section>
+    );
+  }
   return (
     <Overlay
       placement={isDesktop ? "side" : "bottom-sheet"}
@@ -77,31 +107,17 @@ function RelationDetails({
     >
       <h2 id="canvas-relation-details-heading">{t("common:canvas.relationDetailsHeading")}</h2>
       <p className="canvas-relation-details-meta">
-        {isSupport ? (
-          <span>{t("common:canvas.supportHeading")}</span>
-        ) : (
-          <>
-            <span>{selection.edge.crossBook ? t("common:canvas.relationDetailsCrossBook") : t("common:canvas.relationDetailsWithinBook")}</span>
-            <span>{relationTypeLabel(selection.edge.type, t)}</span>
-          </>
-        )}
+        {isSupport ? <span>{t("common:canvas.supportHeading")}</span> : <>
+          <span>{selection.edge.crossBook ? t("common:canvas.relationDetailsCrossBook") : t("common:canvas.relationDetailsWithinBook")}</span>
+          <span>{relationTypeLabel(selection.edge.type, t)}</span>
+        </>}
       </p>
       <div className="canvas-relation-details-endpoints">
-        <div>
-          <span>{t(isSupport ? "common:canvas.relationDetailsEvidence" : "common:canvas.relationDetailsFrom")}</span>
-          <strong>{from.title}</strong>
-        </div>
+        <div><span>{t(isSupport ? "common:canvas.relationDetailsEvidence" : "common:canvas.relationDetailsFrom")}</span><strong>{from.title}</strong></div>
         <span className="canvas-relation-details-arrow" aria-hidden="true">→</span>
-        <div>
-          <span>{t(isSupport ? "common:canvas.relationDetailsSynthesis" : "common:canvas.relationDetailsTo")}</span>
-          <strong>{to.title}</strong>
-        </div>
+        <div><span>{t(isSupport ? "common:canvas.relationDetailsSynthesis" : "common:canvas.relationDetailsTo")}</span><strong>{to.title}</strong></div>
       </div>
-      <p className="canvas-relation-details-explanation" data-testid="canvas-relation-details-explanation">
-        {isSupport
-          ? t("common:canvas.relationDetailsSupportExplanation", { from: from.title, to: to.title })
-          : selection.edge.explanation}
-      </p>
+      <p className="canvas-relation-details-explanation" data-testid="canvas-relation-details-explanation">{explanation}</p>
     </Overlay>
   );
 }
@@ -132,7 +148,7 @@ type SupportEdgeData = {
   readonly route: CanvasEdgeRoute;
 };
 
-function CanvasViewportIcon({ kind }: { readonly kind: "zoom-in" | "zoom-out" | "fit" | "reset" }) {
+function CanvasViewportIcon({ kind }: { readonly kind: "zoom-in" | "zoom-out" | "fit" }) {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
       {kind === "zoom-in" || kind === "zoom-out" ? (
@@ -141,8 +157,6 @@ function CanvasViewportIcon({ kind }: { readonly kind: "zoom-in" | "zoom-out" | 
           <path d="M14.5 14.5 20 20M7 10h6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           {kind === "zoom-in" ? <path d="M10 7v6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : null}
         </>
-      ) : kind === "fit" ? (
-        <path d="M8 4H4v4M16 4h4v4M20 16v4h-4M8 20H4v-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       ) : (
         <path d="M5 8V4m0 0h4M5 4l3.2 3.2A7 7 0 1 1 5.4 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       )}
@@ -154,12 +168,12 @@ function CanvasViewportControls({
   fitNodeIds,
   fitPadding,
   reducedMotion,
-  onReset,
+  onBeforeFit,
 }: {
   readonly fitNodeIds: readonly string[];
   readonly fitPadding: number;
   readonly reducedMotion: boolean;
-  readonly onReset: () => void;
+  readonly onBeforeFit: () => void;
 }) {
   const { t } = useTranslation();
   const { fitView, zoomIn, zoomOut } = useReactFlow();
@@ -178,20 +192,17 @@ function CanvasViewportControls({
       <button type="button" onClick={() => void zoomOut({ duration })} aria-label={t("common:canvas.zoomOut")} title={t("common:canvas.zoomOut")} data-tooltip={t("common:canvas.zoomOut")}>
         <CanvasViewportIcon kind="zoom-out" />
       </button>
-      <button type="button" onClick={() => void fitView(fitOptions)} aria-label={t("common:canvas.fitCanvas")} title={t("common:canvas.fitCanvas")} data-tooltip={t("common:canvas.fitCanvas")}>
-        <CanvasViewportIcon kind="fit" />
-      </button>
       <button
         type="button"
         onClick={() => {
-          onReset();
+          onBeforeFit();
           void fitView(fitOptions);
         }}
-        aria-label={t("common:canvas.resetCanvas")}
-        title={t("common:canvas.resetCanvas")}
-        data-tooltip={t("common:canvas.resetCanvas")}
+        aria-label={t("common:canvas.fitCanvas")}
+        title={t("common:canvas.fitCanvas")}
+        data-tooltip={t("common:canvas.fitCanvas")}
       >
-        <CanvasViewportIcon kind="reset" />
+        <CanvasViewportIcon kind="fit" />
       </button>
     </div>
   );
@@ -318,6 +329,12 @@ export type KnowledgeCanvasProps = {
   readonly onOpenNode: (nodeId: string) => void;
   readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
   readonly ariaLabel?: string;
+  readonly hidePresentationHeader?: boolean;
+  readonly compactLegend?: boolean;
+  readonly hideFocusControls?: boolean;
+  readonly inlineRelationDetails?: boolean;
+  readonly onOpenRelation?: () => void;
+  readonly visuallyHideRelationList?: boolean;
   /** Overridable for tests; defaults to the real media query. */
   readonly reducedMotion?: boolean;
 };
@@ -330,6 +347,12 @@ function KnowledgeCanvasInner({
   onOpenNode,
   guideFocus,
   ariaLabel,
+  hidePresentationHeader = false,
+  compactLegend = false,
+  hideFocusControls = false,
+  inlineRelationDetails = false,
+  onOpenRelation,
+  visuallyHideRelationList = false,
   reducedMotion = false,
 }: KnowledgeCanvasProps) {
   const { t } = useTranslation();
@@ -373,7 +396,7 @@ function KnowledgeCanvasInner({
     );
   }, [model.nodes, model.supportLinks]);
   const selectedRelation = useMemo<RelationDetailsSelection | null>(() => {
-    if (guideFocus) return null;
+    if (guideFocus && !inlineRelationDetails) return null;
     if (selectedEdgeId === null) return null;
     const knowledgeEdge = model.edges.find((edge) => edge.id === selectedEdgeId);
     if (knowledgeEdge) return { kind: "knowledge", edge: knowledgeEdge };
@@ -381,7 +404,7 @@ function KnowledgeCanvasInner({
     if (supportIndex === undefined) return null;
     const supportLink = displaySupportLinks[Number(supportIndex)];
     return supportLink ? { kind: "support", ...supportLink } : null;
-  }, [model.edges, displaySupportLinks, selectedEdgeId]);
+  }, [model.edges, displaySupportLinks, guideFocus, inlineRelationDetails, selectedEdgeId]);
   const relationTypes = useMemo(
     () => [
       ...new Set(
@@ -400,6 +423,11 @@ function KnowledgeCanvasInner({
     }
     setSupportExpanded((current) => !current);
   }, [focus.relation, supportExpanded]);
+  const openNode = useCallback((nodeId: string) => {
+    setSelectedEdgeId(null);
+    setEdgeTrigger(null);
+    onOpenNode(nodeId);
+  }, [onOpenNode]);
 
   const focusResult = useMemo(
     () => guideFocus
@@ -532,7 +560,7 @@ function KnowledgeCanvasInner({
           displayIndex: book?.displayIndex ?? null,
           colorToken: book?.colorToken ?? null,
           dimmed: !focusResult.emphasizedNodeIds.has(entry.node.id),
-          onOpen: onOpenNode,
+          onOpen: openNode,
           supportCount,
           supportExpanded: supportCount > 0 && supportFocusActive,
           onToggleSupport: supportCount > 0 ? toggleSupportDisclosure : null,
@@ -559,7 +587,7 @@ function KnowledgeCanvasInner({
         : [];
 
     return [...knowledgeNodes, ...centerNodes];
-  }, [model, displaySupportLinks, bookByKey, focusResult, onOpenNode, preset.subject, supportFocusActive, toggleSupportDisclosure]);
+  }, [model, displaySupportLinks, bookByKey, focusResult, openNode, preset.subject, supportFocusActive, toggleSupportDisclosure]);
 
   const rfEdges = useMemo(() => {
     const knowledgeEdges: Edge<CanvasEdgeData>[] = model.edges.map((edge) => {
@@ -667,7 +695,7 @@ function KnowledgeCanvasInner({
   const visibleNodeCount = model.nodes.filter((entry) => focusResult.emphasizedNodeIds.has(entry.node.id)).length;
   const totalNodeCount = model.nodes.length;
   const hasActiveFocus = focus.bookKeys !== null || focus.provenance !== null || focus.relation !== null;
-  const resetCanvas = useCallback(() => {
+  const prepareCanvasForFit = useCallback(() => {
     setFocus(ALL_FOCUS);
     setSupportExpanded(false);
     setSelectedEdgeId(null);
@@ -684,22 +712,24 @@ function KnowledgeCanvasInner({
     >
       {/* F-06: for full-graph, the panorama surface already shows this exact
           label — keep the heading for outline/screen-reader structure but drop the visible repeat. */}
-      <h2 className={preset.kind === "full-graph" ? "knowledge-canvas-title visually-hidden" : "knowledge-canvas-title"}>
+      <h2 className={preset.kind === "full-graph" || hidePresentationHeader ? "knowledge-canvas-title visually-hidden" : "knowledge-canvas-title"}>
         {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
       </h2>
-      <p className="knowledge-canvas-reason">{preset.reason}</p>
-      {preset.subject ? <p className="knowledge-canvas-subject">{preset.subject}</p> : null}
-      <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
-      <div className="knowledge-canvas-status-row">
-        <p className="knowledge-canvas-node-count">
-          {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
-        </p>
-        {hasActiveFocus ? (
-          <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
-            {t("common:canvas.resetFocus")}
-          </button>
-        ) : null}
-      </div>
+      {!hidePresentationHeader ? <p className="knowledge-canvas-reason">{preset.reason}</p> : null}
+      {!hidePresentationHeader && preset.subject ? <p className="knowledge-canvas-subject">{preset.subject}</p> : null}
+      {!hideFocusControls ? <>
+        <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
+        <div className="knowledge-canvas-status-row">
+          <p className="knowledge-canvas-node-count">
+            {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
+          </p>
+          {hasActiveFocus ? (
+            <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
+              {t("common:canvas.resetFocus")}
+            </button>
+          ) : null}
+        </div>
+      </> : null}
       <div
         className="knowledge-canvas-flow"
         data-relation-focus={effectiveRelation ?? "all"}
@@ -713,6 +743,7 @@ function KnowledgeCanvasInner({
           const isVisibleSupportEdge = supportFocusActive && /^support-\d+$/.test(edgeId ?? "");
           if (edgeId === null || (!isKnowledgeEdge && !isVisibleSupportEdge)) return;
           event.preventDefault();
+          onOpenRelation?.();
           setSelectedEdgeId(edgeId);
           setEdgeTrigger(edgeElement as unknown as HTMLElement);
         }}
@@ -749,6 +780,7 @@ function KnowledgeCanvasInner({
             const isKnowledgeEdge = model.edges.some((candidate) => candidate.id === edge.id);
             const isVisibleSupportEdge = supportFocusActive && /^support-\d+$/.test(edge.id);
             if (!isKnowledgeEdge && !isVisibleSupportEdge) return;
+            onOpenRelation?.();
             setSelectedEdgeId(edge.id);
             setEdgeTrigger(event.currentTarget as HTMLElement);
           }}
@@ -786,13 +818,15 @@ function KnowledgeCanvasInner({
           fitNodeIds={model.fitNodeIds}
           fitPadding={model.fitPadding}
           reducedMotion={reducedMotion}
-          onReset={resetCanvas}
+          onBeforeFit={prepareCanvasForFit}
         />
       </div>
       <div className="canvas-legend-caption">
-        <CanvasLegend books={canvasBooks} />
+        <CanvasLegend books={canvasBooks} compact={compactLegend} />
       </div>
-      <AccessibleRelationList entries={relationEntries} supportEntries={supportEntries} />
+      <div className={visuallyHideRelationList ? "visually-hidden" : undefined}>
+        <AccessibleRelationList entries={relationEntries} supportEntries={supportEntries} />
+      </div>
       {selectedRelation ? (
         <RelationDetails
           selection={selectedRelation}
@@ -802,6 +836,7 @@ function KnowledgeCanvasInner({
             setEdgeTrigger(null);
           }}
           restoreFocusTo={edgeTrigger}
+          inline={inlineRelationDetails}
         />
       ) : null}
     </div>
