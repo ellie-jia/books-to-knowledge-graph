@@ -846,7 +846,7 @@ source.paragraphRange({start: 42, end: 44})
 │ │ 01 《优势谈判》 · 作者 · 主题数量 · 章节数量 · 知识点数量                 │ │
 │ │    关注重点……                                                             │ │
 │ │    [主题 A 3] [主题 B 9] [主题 C 4]                                      │ │
-│ │    [主题摘要 disclosure]                                [打开单书地图]   │ │
+ │ │    [主题摘要展开]                                        [打开单书地图]   │ │
 │ └─────────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
 │ ┌─────────────────────────────────────────────────────────────────────────┐ │
@@ -941,9 +941,12 @@ dist/data/collections/<routeKey>/
 - `books/<bookKey>.json` 将 `short_title` 发布为页面统一使用的 `title`，并将 Parser 原始标题
   单独发布为 `fullTitle`；Web 只允许 Collection 概览书籍卡的标题提示读取 `fullTitle`；
 - 正式 Book Map 主题必须提供 `themes[].summary`；它是唯一允许发布到 Web、Collection Skill
-  和 overview preview selection 的主题说明真源；
-- `themes[].summary` 是必填的来源可追溯转述：2–3 句话、40–320 grapheme，且所有判断都必须落在
-  当前主题成员 `itemRefs` 与其 `sourceRefs` 构成的 source closure 内；
+   和 overview preview selection 的主题说明真源；
+- 概览书架默认显示每个主题摘要的首句 `lead`，点击“查看完整主题说明”后展开同一字段的
+  `disclosure` 句子；Web 不重新总结或拼接主题摘要；
+ - `themes[].summary` 是必填的来源可追溯转述：2–3 句话、40–320 grapheme，且所有判断都必须落在
+   当前主题成员 `itemRefs` 与其 `sourceRefs` 构成的 source closure 内；概览书架默认显示首句
+   `lead`，点击“查看完整主题说明”后展开同一字段的 `disclosure` 句子；
 - 主题名称来自 Book Map 和 Collection 策展数据，覆盖率由 Compiler 根据主题关联节点数计算；
 - 主题覆盖只用于概览索引，不生成独立 Canvas 预设或 KnowledgeNode；
 - Collection 概览书架直接使用 BookRuntime 的 `themes[].summary`，不在 Web 端重新改写、续写或从标题/节点摘要拼接；

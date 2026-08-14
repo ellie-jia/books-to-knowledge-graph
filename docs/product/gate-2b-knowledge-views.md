@@ -98,7 +98,7 @@ transition：
 
 - D2 不提交权威 `identity.lock.json`，只生成 `identity-next/` 候选；
 - D2 不生成 Collection Skill、不执行生成物安全扫描、不原子发布，这些属于 D3；
-- 当前产物已经足够实现 KnowledgeCanvas、预设切换、连接目录和 MethodChain UI；
+- 当前产物已经足够实现 KnowledgeCanvas、预设切换、Collection 概览中的书间关系呈现和 MethodChain UI；
 - E2 编码前仍需按产品规格补齐 Canvas 的窄屏退化线框；
 - 多视角预设的 radial 布局使用固定版本与固定配置的编译期 ELK，浏览器 bundle
   不包含 `elkjs`。
@@ -107,5 +107,5 @@ transition：
 
 **通过。** 当前真实策展数据可以稳定编译为统一知识画布和方法链运行时数据，
 所有 required 展示均无悬空引用，跨预设节点与边身份一致，重复编译和完整重建均保持
-逐字节确定。P0-E2 的 Canvas、连接目录与 MethodChain 部分可以开始；依赖 Skill 的
+逐字节确定。P0-E2 的 Canvas、Collection 概览关系呈现与 MethodChain 部分可以开始；依赖 Skill 的
 功能仍需等待 Gate 2c。
