@@ -44,7 +44,8 @@ describe("Collection delivery visual contract", () => {
   });
 
   it("keeps the required structural landmarks in each delivery prototype", () => {
-    for (const [surface, expectedLandmarks] of Object.entries(landmarks)) {
+    for (const surface of Object.keys(landmarks) as Array<keyof typeof landmarks>) {
+      const expectedLandmarks = landmarks[surface];
       const html = source(visualSources[surface].path);
       for (const landmark of expectedLandmarks) {
         expect(html, `${surface} landmark: ${landmark}`).toContain(landmark);

@@ -112,7 +112,7 @@ async function expectSharedRouteEdges(page: Page, routeSelector: string, hostSel
   expect(Math.abs((route!.x + route!.width) - host!.right)).toBeLessThanOrEqual(1);
 }
 
-for (const viewport of [DESKTOP, { width: 900, height: 900 }, { width: 768, height: 1024 }, MOBILE, { width: 320, height: 800 }]) {
+for (const viewport of [DESKTOP, { width: 900, height: 900 }, { width: 768, height: 1024 }, { width: 375, height: 812 }, MOBILE, { width: 320, height: 800 }]) {
   test.describe(`collection delivery journeys — ${viewport.width}px`, () => {
     test.use({ viewport });
 
