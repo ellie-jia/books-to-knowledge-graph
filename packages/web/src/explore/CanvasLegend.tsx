@@ -21,7 +21,15 @@ const LEGEND_RELATIONS: readonly LegendRelation[] = [
 ];
 
 /** Colour is never the only signal (规格 §5.1): every book swatch carries its number and title too. */
-export function CanvasLegend({ books, compact = false }: { books: readonly CanvasLegendBook[]; compact?: boolean }) {
+export function CanvasLegend({
+  books,
+  compact = false,
+  hideDisclaimer = false,
+}: {
+  books: readonly CanvasLegendBook[];
+  compact?: boolean;
+  hideDisclaimer?: boolean;
+}) {
   const { t } = useTranslation();
   const body = <>
       <div className="canvas-legend-grid">
@@ -68,7 +76,7 @@ export function CanvasLegend({ books, compact = false }: { books: readonly Canva
           </ul>
         </div>
       </div>
-      <p className="canvas-legend-disclaimer">{t("common:canvas.legendSummaryDisclaimer")}</p>
+      {hideDisclaimer ? null : <p className="canvas-legend-disclaimer">{t("common:canvas.legendSummaryDisclaimer")}</p>}
   </>;
 
   if (compact) return <div className="canvas-legend canvas-legend--compact">{body}</div>;

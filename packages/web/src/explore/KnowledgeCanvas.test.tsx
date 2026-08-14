@@ -366,6 +366,28 @@ describe("KnowledgeCanvas — React Flow is fully controlled", () => {
     expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({ duration: 0 }));
   });
 
+  it("re-fits from current geometry after two layout frames", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    }));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    renderCanvas(FULL_GRAPH_PRESET);
+    fitViewMock.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "适应画布" }));
+    expect(fitViewMock).not.toHaveBeenCalled();
+    frames.shift()?.(0);
+    expect(fitViewMock).not.toHaveBeenCalled();
+    frames.shift()?.(16);
+
+    expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({
+      nodes: FULL_GRAPH_PRESET.fitNodeIds.map((id) => ({ id })),
+      padding: "48px",
+    }));
+  });
+
   it("re-fits when switching to a different preset", () => {
     const onOpenNode = vi.fn();
     const { rerender } = render(

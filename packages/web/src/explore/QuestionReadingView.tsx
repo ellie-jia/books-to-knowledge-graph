@@ -32,10 +32,10 @@ export function QuestionReadingView({ model, nodes, edges, books, onOpenNode }: 
   const figureNode = figureNodeId ? nodes.find((node) => node.id === figureNodeId) : undefined;
   const openFigureNode = (nodeId: string) => setFigureNodeId((current) => current === nodeId ? null : nodeId);
   const canvasElement = isDesktop ? (
-    <><KnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={openFigureNode} onOpenRelation={() => setFigureNodeId(null)} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hidePresentationHeader compactLegend hideFocusControls inlineRelationDetails visuallyHideRelationList />
+    <><KnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={openFigureNode} onOpenRelation={() => setFigureNodeId(null)} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hidePresentationHeader compactLegend hideLegendDisclaimer hideFocusControls inlineRelationDetails visuallyHideRelationList />
     {figureNode ? <section className="guided-figure-node-detail" aria-live="polite"><strong>{figureNode.title}</strong><p>{figureNode.summary}</p><button type="button" onClick={() => onOpenNode(figureNode.id)}>{t("common:guided.openNodeDetails")}</button></section> : null}</>
   ) : (
-    <><MobileKnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={onOpenNode} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hideFocusControls /><CanvasLegend books={books.map((book) => ({ bookKey: book.key, displayIndex: book.displayIndex, title: book.title, colorToken: book.colorToken }))} /></>
+    <><MobileKnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={onOpenNode} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hideFocusControls /><CanvasLegend books={books.map((book) => ({ bookKey: book.key, displayIndex: book.displayIndex, title: book.title, colorToken: book.colorToken }))} hideDisclaimer /></>
   );
   return <article className="guided-reading guided-reading--question">
     <GuidedReadingHeader model={model} />
@@ -55,6 +55,7 @@ export function QuestionReadingView({ model, nodes, edges, books, onOpenNode }: 
         {canvasElement}
       </DockedGuidedFigure>
     </div>
+    <p className="guided-figure-disclaimer">{t("common:canvas.legendSummaryDisclaimer")}</p>
     <GuidedCaveats conditions={model.conditions} limitations={model.limitations} />
   </article>;
 }

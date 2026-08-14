@@ -15,7 +15,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Overlay } from "../components/Overlay.js";
 import { useMediaQuery } from "../hooks/use-media-query.js";
@@ -178,10 +178,28 @@ function CanvasViewportControls({
   const { t } = useTranslation();
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const duration = reducedMotion ? 0 : 220;
-  const fitOptions = {
-    nodes: fitNodeIds.map((id) => ({ id })),
-    padding: `${fitPadding}px` as const,
-    duration,
+  const fitFrameRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (fitFrameRef.current !== null) cancelAnimationFrame(fitFrameRef.current);
+  }, []);
+
+  const fitCanvas = () => {
+    onBeforeFit();
+    if (fitFrameRef.current !== null) cancelAnimationFrame(fitFrameRef.current);
+    // Clearing focus and a dock/undock resize can both change the measured viewport. Waiting for
+    // two frames makes the command use React Flow's current node bounds instead of the previous
+    // render's cached geometry.
+    fitFrameRef.current = requestAnimationFrame(() => {
+      fitFrameRef.current = requestAnimationFrame(() => {
+        fitFrameRef.current = null;
+        void fitView({
+          nodes: fitNodeIds.map((id) => ({ id })),
+          padding: `${fitPadding}px`,
+          duration,
+        });
+      });
+    });
   };
 
   return (
@@ -194,10 +212,7 @@ function CanvasViewportControls({
       </button>
       <button
         type="button"
-        onClick={() => {
-          onBeforeFit();
-          void fitView(fitOptions);
-        }}
+        onClick={fitCanvas}
         aria-label={t("common:canvas.fitCanvas")}
         title={t("common:canvas.fitCanvas")}
         data-tooltip={t("common:canvas.fitCanvas")}
@@ -331,6 +346,7 @@ export type KnowledgeCanvasProps = {
   readonly ariaLabel?: string;
   readonly hidePresentationHeader?: boolean;
   readonly compactLegend?: boolean;
+  readonly hideLegendDisclaimer?: boolean;
   readonly hideFocusControls?: boolean;
   readonly inlineRelationDetails?: boolean;
   readonly onOpenRelation?: () => void;
@@ -349,6 +365,7 @@ function KnowledgeCanvasInner({
   ariaLabel,
   hidePresentationHeader = false,
   compactLegend = false,
+  hideLegendDisclaimer = false,
   hideFocusControls = false,
   inlineRelationDetails = false,
   onOpenRelation,
@@ -822,7 +839,7 @@ function KnowledgeCanvasInner({
         />
       </div>
       <div className="canvas-legend-caption">
-        <CanvasLegend books={canvasBooks} compact={compactLegend} />
+        <CanvasLegend books={canvasBooks} compact={compactLegend} hideDisclaimer={hideLegendDisclaimer} />
       </div>
       <div className={visuallyHideRelationList ? "visually-hidden" : undefined}>
         <AccessibleRelationList entries={relationEntries} supportEntries={supportEntries} />

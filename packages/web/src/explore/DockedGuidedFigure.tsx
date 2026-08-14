@@ -19,7 +19,6 @@ export function DockedGuidedFigure({ title, meta, revealKey, activationRegionRef
   const placeholderRef = useRef<HTMLDivElement | null>(null);
   const [docked, setDocked] = useState(false);
   const [expanded, setExpanded] = useState(true);
-  const [figureHeight, setFigureHeight] = useState(0);
 
   const measure = useCallback(() => {
     if (!desktop || !figureRef.current || !sentinelRef.current || !activationRegionRef.current || !boundaryRef.current) {
@@ -38,7 +37,6 @@ export function DockedGuidedFigure({ title, meta, revealKey, activationRegionRef
       && stepsRect.bottom + rootGap > dockTop
       && pairRect.top < window.innerHeight
       && pairRect.bottom > dockTop;
-    setFigureHeight(figureRect.height);
     setDocked(shouldDock);
     if (placeholderRef.current) {
       if (shouldDock) placeholderRef.current.style.height = `${figureRect.height}px`;
@@ -82,7 +80,7 @@ export function DockedGuidedFigure({ title, meta, revealKey, activationRegionRef
   return <div className="guided-figure-slot">
     <div ref={placeholderRef} className="guided-figure-placeholder" aria-hidden="true" />
     <div ref={sentinelRef} className="guided-figure-natural-sentinel" aria-hidden="true" />
-    <figure ref={figureRef} className={`guided-figure${docked ? " is-docked" : ""}${docked && !expanded ? " is-collapsed" : ""}`} style={docked ? { blockSize: expanded ? `${figureHeight}px` : undefined } : undefined}>
+    <figure ref={figureRef} className={`guided-figure${docked ? " is-docked" : ""}${docked && !expanded ? " is-collapsed" : ""}`}>
       <figcaption className="guided-figure-heading"><span><strong>{title}</strong><small>{meta}</small></span>{docked ? <button type="button" onClick={() => setExpanded((value) => !value)} aria-label={expanded ? t("common:guided.collapseFigure") : t("common:guided.expandFigure")}>{expanded ? t("common:guided.collapseFigure") : t("common:guided.expandFigure")}</button> : null}</figcaption>
       {expanded || !docked ? <div className="guided-figure-content">{children}</div> : null}
     </figure>
