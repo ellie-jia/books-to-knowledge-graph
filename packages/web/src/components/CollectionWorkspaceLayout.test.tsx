@@ -63,7 +63,7 @@ const EXPLORE_DATA = {
 };
 
 const SKILL_MANIFEST = {
-  schemaVersion: 3 as const,
+  schemaVersion: 4 as const,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
@@ -82,6 +82,7 @@ const SKILL_MANIFEST = {
     { path: "references/index.json", mediaType: "application/json" },
   ],
   moduleKeys: [],
+  modules: [],
   mode: "multi_book" as const,
   capabilities: { fullChapterKnowledge: false, authoredReasoningModules: false, portableSourceQuotes: true, localSourceResolution: true, groundedQuestionAnswering: true, evidenceInsufficiency: true, crossBookRelations: true, crossBookComparison: true },
   catalogPath: "catalog/index.json", moduleIndexPath: "modules/index.md", bookIndexPath: "books/index.md",

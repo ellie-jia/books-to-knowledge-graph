@@ -1,5 +1,6 @@
 import {
   collectionSkillChapterCatalogSchema,
+  collectionSkillManifestSchema,
   type ChapterDigestRuntime,
   type SkillBrowseFile,
 } from "@bkg/schema";
@@ -67,6 +68,7 @@ async function prepareReadySkill(): Promise<{ readonly skill: SkillBuild; readon
       books: readyBooks,
       chapterDigests: [{ bookKey: book.key, digest }],
       nodes: data.nodes,
+      viewIndex,
       portableQuoteTexts: [],
       portableQuoteOverlap: "[quote overlap]",
     },
@@ -205,5 +207,57 @@ describe("validateSkillStructure completeness", () => {
       return JSON.stringify({ ...catalog, entries: [{ ...first, fragment: second.fragment }, ...catalog.entries.slice(1)] });
     });
     expect(() => validateSkillStructure(redirected.files, redirected.collectionSkillManifest, authority)).toThrow(/fragment\/title drift/);
+  });
+
+  it.each(["title", "category", "conclusion", "webPath"] as const)("rejects schema-valid module %s drift from the authoritative ViewIndex", async (field) => {
+    const { skill, authority } = await prepareReadySkill();
+    const first = skill.collectionSkillManifest.modules[0]!;
+    const changedModule = field === "title"
+      ? { ...first, title: "漂移标题" }
+      : field === "category"
+        ? {
+            ...first,
+            category: first.category === "method" ? "question" as const : "method" as const,
+            webPath: first.category === "method"
+              ? `/collections/${skill.collectionSkillManifest.skillBrowsePath.slice("dist/skills/".length)}/explore/knowledge-canvas?preset=${first.moduleKey}`
+              : `/collections/${skill.collectionSkillManifest.skillBrowsePath.slice("dist/skills/".length)}/explore/${first.moduleKey}`,
+          }
+        : field === "conclusion"
+          ? { ...first, conclusion: "漂移结论。" }
+          : {
+              ...first,
+              webPath: first.webPath === null ? null : `/collections/other-route--f00002/explore/${first.moduleKey}`,
+            };
+    const changed = {
+      ...skill.collectionSkillManifest,
+      skillBrowsePath: field === "webPath" ? "dist/skills/other-route--f00002" : skill.collectionSkillManifest.skillBrowsePath,
+      modules: skill.collectionSkillManifest.modules.map((module) => {
+        if (field === "webPath" && module.webPath !== null) {
+          const route = "other-route--f00002";
+          return {
+            ...module,
+            webPath: module.category === "method"
+              ? `/collections/${route}/explore/${module.moduleKey}`
+              : `/collections/${route}/explore/knowledge-canvas?preset=${module.moduleKey}`,
+          };
+        }
+        return module === first ? changedModule : module;
+      }),
+    };
+    expect(collectionSkillManifestSchema.safeParse(changed).success).toBe(true);
+    expect(() => validateSkillStructure(skill.files, changed, authority)).toThrow();
+  });
+
+  it("rejects removing a module everywhere in the published Skill when ViewIndex still requires it", async () => {
+    const { skill, authority } = await prepareReadySkill();
+    const removed = skill.collectionSkillManifest.modules[0]!;
+    const files = skill.files.filter((file) => file.path !== `modules/${removed.moduleKey}.md`);
+    const manifest = {
+      ...skill.collectionSkillManifest,
+      files: manifestFor(skill, files).files,
+      moduleKeys: skill.collectionSkillManifest.moduleKeys.filter((key) => key !== removed.moduleKey),
+      modules: skill.collectionSkillManifest.modules.filter((module) => module.moduleKey !== removed.moduleKey),
+    };
+    expect(() => validateSkillStructure(files, manifest, authority)).toThrow(/canonical projection/);
   });
 });

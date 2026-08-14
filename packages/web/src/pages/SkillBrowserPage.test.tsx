@@ -36,7 +36,7 @@ function notFoundResponse(): FakeResponse {
 const ROUTE_KEY = "negotiation-strategy--a13f2c";
 
 const MANIFEST = {
-  schemaVersion: 3 as const,
+  schemaVersion: 4 as const,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
@@ -57,6 +57,13 @@ const MANIFEST = {
     { path: "references/index.json", mediaType: "application/json" as const },
   ],
   moduleKeys: ["breaking-deadlock"],
+  modules: [{
+    moduleKey: "breaking-deadlock",
+    title: "打破僵局",
+    category: "question",
+    conclusion: "先识别僵局，再恢复谈判动力。",
+    webPath: "/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=breaking-deadlock",
+  }],
   mode: "multi_book" as const,
   capabilities: { fullChapterKnowledge: false, authoredReasoningModules: true, portableSourceQuotes: true, localSourceResolution: true, groundedQuestionAnswering: true, evidenceInsufficiency: true, crossBookRelations: true, crossBookComparison: true },
   catalogPath: "catalog/index.json" as const, moduleIndexPath: "modules/index.md" as const, bookIndexPath: "books/index.md" as const,

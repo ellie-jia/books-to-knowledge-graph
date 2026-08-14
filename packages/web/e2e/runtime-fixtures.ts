@@ -500,7 +500,7 @@ export const E2_OVERVIEW = {
 };
 
 export const E2_SKILL_MANIFEST = {
-  schemaVersion: 3 as const,
+  schemaVersion: 4 as const,
   key: "e2e-fixture-e2",
   name: "E2E Gate 3b 双书夹具",
   collectionId: "019d3a40-0000-7000-8000-000000000001",
@@ -521,6 +521,13 @@ export const E2_SKILL_MANIFEST = {
     { path: "references/index.json", mediaType: "application/json" as const },
   ],
   moduleKeys: ["opening-moves"],
+  modules: [{
+    moduleKey: "opening-moves",
+    title: "打破僵局",
+    category: "question" as const,
+    conclusion: "先识别僵局，再恢复谈判动力。",
+    webPath: `/collections/${E2_ROUTE_KEY}/explore/knowledge-canvas?preset=opening-moves`,
+  }],
   mode: "multi_book" as const,
   capabilities: {
     fullChapterKnowledge: false, authoredReasoningModules: true, portableSourceQuotes: true,

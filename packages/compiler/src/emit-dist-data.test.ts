@@ -252,7 +252,7 @@ describe("buildDistData", () => {
       nodeVersion: "20.19.0",
       icuVersion: "77.1",
     });
-    expect(COMPILER_PUBLICATION_VERSION).toBe("1.8.0");
+    expect(COMPILER_PUBLICATION_VERSION).toBe("1.9.0");
     expect(v18).not.toBe(v17);
   });
   it("satisfies its own runtime schema", async () => {
@@ -345,7 +345,7 @@ describe("buildDistData", () => {
   });
 
   it("cycles the authoritative colour token after the sixth book", () => {
-    expect(COMPILER_PUBLICATION_VERSION).toBe("1.8.0");
+    expect(COMPILER_PUBLICATION_VERSION).toBe("1.9.0");
     expect([1, 2, 3, 4, 5, 6, 7, 8, 12, 13].map(bookColorToken)).toEqual([
       "book-1", "book-2", "book-3", "book-4", "book-5", "book-6",
       "book-1", "book-2", "book-6", "book-1",

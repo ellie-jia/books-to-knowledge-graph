@@ -20,6 +20,7 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import type { CompileInput } from "../compile-input.js";
 import type { DistData } from "../emit-dist-data.js";
 import type { OutputFile } from "../write-outputs.js";
+import { buildSkillModuleManifestEntries } from "./build-module-manifest.js";
 import { buildArtifactManifest } from "./manifest.js";
 import { deriveSkillCapabilities, renderSkillCatalog } from "./render-catalog.js";
 import { renderBookOverviews, renderGlossaryAndPlaybook } from "./render-books.js";
@@ -444,9 +445,18 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
     .map((preset) => canvasModule(context, preset));
   const chainModules = context.methodChains.map((chain) => methodChainModule(context, chain));
   const modules = [...canvasModules, ...chainModules];
-  const moduleKeys = sortedUnique(
+  const moduleManifestEntries = buildSkillModuleManifestEntries({
+    routeKey: context.input.routeKey,
+    viewIndex: context.viewIndex,
+    sourceBookCount: context.input.collection.bookKeys.length,
+  });
+  const moduleKeys = moduleManifestEntries.map((module) => module.moduleKey);
+  const generatedModuleKeys = sortedUnique(
     modules.map((file) => file.path.slice("modules/".length, -".md".length)),
   );
+  if (JSON.stringify(generatedModuleKeys) !== JSON.stringify(moduleKeys)) {
+    throw new Error(`ViewIndex module projection 与生成的 modules/*.md 不一致：manifest=[${moduleKeys.join(",")}] files=[${generatedModuleKeys.join(",")}]`);
+  }
   const references = referenceFiles(context);
   const capabilities = deriveSkillCapabilities(buildInput, moduleKeys.length);
   const catalog = renderSkillCatalog(buildInput, capabilities, moduleKeys.length);
@@ -468,7 +478,7 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
     })
     .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const collectionSkillManifest = collectionSkillManifestSchema.parse({
-    schemaVersion: 3,
+    schemaVersion: 4,
     key: context.input.collection.skill_name,
     name: context.input.collection.name,
     collectionId: context.input.collection.id,
@@ -480,6 +490,7 @@ export function buildCollectionSkill(buildInput: SkillBuildInput): SkillBuild {
       mediaType: path.endsWith(".md") ? "text/markdown" : path.endsWith(".yaml") ? "application/yaml" : "application/json",
     })),
     moduleKeys,
+    modules: moduleManifestEntries,
     mode: catalog.index.mode,
     capabilities,
     catalogPath: "catalog/index.json",

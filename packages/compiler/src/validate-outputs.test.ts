@@ -147,6 +147,24 @@ describe("validateOutputs publicationExtras", () => {
     ).toThrow(/moduleKeys/);
   });
 
+  it("rejects schema-valid Skill module metadata drift from the authoritative ViewIndex", async () => {
+    const p = await buildFullPipeline();
+    const first = p.skill.collectionSkillManifest.modules[0]!;
+    const tampered: SkillBuild = {
+      ...p.skill,
+      collectionSkillManifest: {
+        ...p.skill.collectionSkillManifest,
+        modules: p.skill.collectionSkillManifest.modules.map((module) => module === first
+          ? { ...module, title: "漂移标题" }
+          : module),
+      },
+    };
+    expect(() => validateOutputs(
+      p.data, p.localSources, p.bookRuntimes, p.overview, p.distIndex, p.identityCandidates, p.canvas, p.methodChains, p.viewIndex,
+      { skill: tampered },
+    )).toThrow(/canonical projection/);
+  });
+
   it("rejects a Skill whose CollectionSkillManifest.files has an extra path not in the actual output", async () => {
     const p = await buildFullPipeline();
     const tampered: SkillBuild = {

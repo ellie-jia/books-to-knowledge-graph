@@ -305,7 +305,7 @@ const OVERVIEW = {
 };
 
 const SKILL_MANIFEST = {
-  schemaVersion: 3 as const,
+  schemaVersion: 4 as const,
   key: "e2-a11y",
   name: "E2 无障碍审计样例",
   collectionId: "019d3a30-0000-7000-8000-000000000001",
@@ -325,6 +325,7 @@ const SKILL_MANIFEST = {
     { path: "references/index.json", mediaType: "application/json" as const },
   ],
   moduleKeys: [],
+  modules: [],
   mode: "multi_book" as const,
   capabilities: { fullChapterKnowledge: false, authoredReasoningModules: false, portableSourceQuotes: true, localSourceResolution: true, groundedQuestionAnswering: true, evidenceInsufficiency: true, crossBookRelations: true, crossBookComparison: true },
   catalogPath: "catalog/index.json" as const, moduleIndexPath: "modules/index.md" as const, bookIndexPath: "books/index.md" as const,

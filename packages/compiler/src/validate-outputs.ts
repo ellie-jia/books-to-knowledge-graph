@@ -159,6 +159,7 @@ export function validateOutputs(
       books: bookRuntimes,
       chapterDigests: parsedDigestEntries,
       nodes: data.nodes,
+      viewIndex,
       portableQuoteTexts: data.sources.map((source) => source.quote),
       portableQuoteOverlap: data.collection.contentLocale === "zh-CN"
         ? "［此处摘要与可携带引用重合，请按 source key 核验］"
