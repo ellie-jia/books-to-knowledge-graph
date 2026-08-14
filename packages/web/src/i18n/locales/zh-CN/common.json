@@ -16,8 +16,20 @@
     "backToCollections": "返回 Collections"
   },
   "collectionList": {
+    "eyebrow": "书单目录",
+    "title": "书单",
+    "lede": "每个书单把一组书、可追溯的知识点和书间关系组织成一个可探索、可提问的知识空间。",
+    "searchLabel": "搜索书单",
+    "searchPlaceholder": "搜索书单或书名",
+    "sortLabel": "排序",
+    "sortName": "按名称",
+    "sortRelations": "按书间关系",
+    "sortBooks": "按书籍数量",
+    "resultSummary": "{{collections}} 个书单 · {{books}} 本书 · {{connections}} 条跨书关系",
     "emptyTitle": "还没有 Collection",
-    "emptyDescription": "发布一个 Collection 后，会出现在这里。"
+    "emptyDescription": "发布一个 Collection 后，会出现在这里。",
+    "filteredEmptyTitle": "没有匹配的书单",
+    "filteredEmptyDescription": "试试更短的搜索词。"
   },
   "collectionCard": {
     "accessibleName": "打开{{name}}：{{description}}",

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -40,9 +40,21 @@ const SINGLE_BOOK_COLLECTION = {
   hasSkill: false,
 };
 
+const SECOND_COLLECTION = {
+  collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3ccc",
+  routeKey: "regenerative-growing--c00001",
+  name: "再生种植知识",
+  description: "土壤生态与阳台种植的循环工作法。",
+  books: [{ bookKey: "soil", title: "土壤生态的观察循环" }],
+  bookCount: 1,
+  presentationCount: 2,
+  crossBookEdgeCount: 1,
+  hasSkill: true,
+};
+
 // Wrapped in the real AppShell (not rendered bare) so the page always has its header/nav/main
 // landmarks — matching how routes.tsx actually nests it, and making the axe checks below meaningful.
-function renderPage() {
+function renderPage(initialEntry = "/collections") {
   const router = createMemoryRouter(
     [
       {
@@ -55,9 +67,10 @@ function renderPage() {
         ],
       },
     ],
-    { initialEntries: ["/collections"] },
+    { initialEntries: [initialEntry] },
   );
   render(<RouterProvider router={router} />);
+  return router;
 }
 
 beforeAll(async () => {
@@ -123,6 +136,71 @@ describe("CollectionListPage", () => {
     expect(link).toHaveAccessibleName(/打开.*谈判策略/);
   });
 
+  it("uses the approved editorial directory composition", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_COLLECTION] })),
+    );
+    renderPage("/collections");
+
+    const main = await screen.findByRole("main");
+    const page = main.querySelector(":scope > .collection-list-page");
+    expect(page).not.toBeNull();
+    expect(
+      page!.querySelector(
+        ":scope > .collection-list-header + .collection-list-tools + .collection-list-tally + .collection-list",
+      ),
+    ).not.toBeNull();
+    expect(page!.querySelector(".collection-card-grid")).toBeNull();
+    expect(screen.getAllByRole("listitem")[0]!.querySelector("a.collection-directory-row")).not.toBeNull();
+  });
+
+  it("searches locally, replacing q without fetching another runtime file", async () => {
+    const fetchSpy = vi.fn(async () =>
+      okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_COLLECTION, SECOND_COLLECTION] }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const user = userEvent.setup();
+    const router = renderPage("/collections");
+
+    await user.type(await screen.findByRole("searchbox", { name: "搜索书单" }), "哈佛");
+
+    expect(screen.getByText("谈判策略")).toBeTruthy();
+    expect(screen.queryByText(SECOND_COLLECTION.name)).toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(router.state.location.search).toBe("?q=%E5%93%88%E4%BD%9B");
+  });
+
+  it("canonicalizes invalid sort and empty q with replace, keeping filtered-empty distinct", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_COLLECTION] })),
+    );
+    const router = renderPage("/collections?sort=score&q=%E4%B8%8D%E5%AD%98%E5%9C%A8");
+
+    expect(await screen.findByTestId("collection-list-filtered-empty")).toBeTruthy();
+    await waitFor(() => expect(router.state.location.search).toBe("?q=%E4%B8%8D%E5%AD%98%E5%9C%A8"));
+    expect(screen.getByText("没有匹配的书单")).toBeTruthy();
+    expect(screen.queryByTestId("collection-list-published-empty")).toBeNull();
+  });
+
+  it("pushes explicit count sorts and removes sort=name canonically", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_COLLECTION, SECOND_COLLECTION] })),
+    );
+    const router = renderPage("/collections?sort=name");
+
+    const sort = await screen.findByRole("combobox", { name: "排序" });
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await user.selectOptions(sort, "relations");
+    expect(router.state.location.search).toBe("?sort=relations");
+    await router.navigate(-1);
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    expect(sort).toHaveValue("name");
+  });
+
   it("links a multi-book collection to its overview page", async () => {
     vi.stubGlobal(
       "fetch",
@@ -169,6 +247,7 @@ describe("CollectionListPage", () => {
 
     expect(await screen.findByText("还没有 Collection")).toBeTruthy();
     expect(screen.queryByTestId("collection-list")).toBeNull();
+    expect(screen.getByTestId("collection-list-published-empty")).toBeTruthy();
   });
 
   it("has no axe violations with a populated list", async () => {
@@ -191,6 +270,17 @@ describe("CollectionListPage", () => {
     );
     renderPage();
     await screen.findByText("还没有 Collection");
+
+    (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void }).toHaveNoViolations();
+  });
+
+  it("has no axe violations in the filtered-empty state", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_COLLECTION] })),
+    );
+    renderPage("/collections?q=不存在");
+    await screen.findByTestId("collection-list-filtered-empty");
 
     (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void }).toHaveNoViolations();
   });

@@ -1,14 +1,25 @@
 import type { DistIndex } from "@bkg/schema";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { type LoaderFunctionArgs, useLoaderData } from "react-router-dom";
+import { type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
+import { filterAndSortCollections, parseCollectionListQuery } from "../collections/collection-list-model.js";
 import { CollectionCard } from "../components/CollectionCard.js";
-import { PageStatus } from "../components/PageStatus.js";
 import { loadDistIndex } from "../data/runtime-data.js";
 
 export type CollectionListLoaderData = { readonly index: DistIndex };
 
+let indexCache: { readonly fetch: typeof globalThis.fetch; readonly promise: Promise<DistIndex> } | null = null;
+
 export async function loader({ request }: LoaderFunctionArgs): Promise<CollectionListLoaderData> {
-  const index = await loadDistIndex(request.signal);
+  const fetcher = globalThis.fetch;
+  if (indexCache?.fetch !== fetcher) {
+    const promise = loadDistIndex(request.signal);
+    indexCache = { fetch: fetcher, promise };
+    void promise.catch(() => {
+      if (indexCache?.promise === promise) indexCache = null;
+    });
+  }
+  const index = await indexCache!.promise;
   return { index };
 }
 
@@ -17,23 +28,109 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<Collectio
  * 不为列表 fan-out 请求任何 collection.json 或 book runtime（规格 §6.1）。
  */
 export function CollectionListPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { index } = useLoaderData() as CollectionListLoaderData;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawSearch = searchParams.toString();
+  const query = useMemo(() => parseCollectionListQuery(searchParams), [rawSearch, searchParams]);
+  const collator = useMemo(
+    () => new Intl.Collator(i18n.resolvedLanguage ?? i18n.language),
+    [i18n.language, i18n.resolvedLanguage],
+  );
+  const collections = useMemo(
+    () => filterAndSortCollections(index.collections, query, collator),
+    [collator, index.collections, query],
+  );
+  const totals = useMemo(
+    () =>
+      collections.reduce(
+        (summary, collection) => ({
+          books: summary.books + collection.bookCount,
+          connections: summary.connections + collection.crossBookEdgeCount,
+        }),
+        { books: 0, connections: 0 },
+      ),
+    [collections],
+  );
+
+  useEffect(() => {
+    const canonical = new URLSearchParams(searchParams);
+    if (query.q) canonical.set("q", query.q);
+    else canonical.delete("q");
+    if (query.sort === "name") canonical.delete("sort");
+    else canonical.set("sort", query.sort);
+
+    if (canonical.toString() !== rawSearch) {
+      setSearchParams(canonical, { replace: true });
+    }
+  }, [query.q, query.sort, rawSearch, searchParams, setSearchParams]);
 
   return (
-    <div data-testid="page-collection-list">
-      <h1>{t("navigation:page.collectionList")}</h1>
+    <div className="collection-list-page" data-testid="page-collection-list">
+      <header className="collection-list-header">
+        <p className="collection-list-eyebrow">{t("common:collectionList.eyebrow")}</p>
+        <h1>{t("common:collectionList.title")}</h1>
+        <p className="collection-list-lede">{t("common:collectionList.lede")}</p>
+      </header>
+
+      <div className="collection-list-tools" role="search">
+        <div className="field">
+          <label htmlFor="collection-search">{t("common:collectionList.searchLabel")}</label>
+          <input
+            id="collection-search"
+            type="search"
+            value={query.q}
+            placeholder={t("common:collectionList.searchPlaceholder")}
+            onChange={(event) => {
+              const next = new URLSearchParams(searchParams);
+              if (event.target.value.trim().length === 0) next.delete("q");
+              else next.set("q", event.target.value);
+              setSearchParams(next, { replace: true });
+            }}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="collection-sort">{t("common:collectionList.sortLabel")}</label>
+          <select
+            id="collection-sort"
+            value={query.sort}
+            onChange={(event) => {
+              const next = new URLSearchParams(searchParams);
+              if (event.target.value === "name") next.delete("sort");
+              else next.set("sort", event.target.value);
+              setSearchParams(next);
+            }}
+          >
+            <option value="name">{t("common:collectionList.sortName")}</option>
+            <option value="relations">{t("common:collectionList.sortRelations")}</option>
+            <option value="books">{t("common:collectionList.sortBooks")}</option>
+          </select>
+        </div>
+      </div>
+
+      <p className="collection-list-tally">
+        {t("common:collectionList.resultSummary", {
+          collections: collections.length,
+          books: totals.books,
+          connections: totals.connections,
+        })}
+      </p>
+
       {index.collections.length === 0 ? (
-        <PageStatus
-          variant="empty"
-          title={t("common:collectionList.emptyTitle")}
-          description={t("common:collectionList.emptyDescription")}
-        />
+        <div className="collection-list-empty collection-list-empty--published" data-testid="collection-list-published-empty">
+          <h2>{t("common:collectionList.emptyTitle")}</h2>
+          <p>{t("common:collectionList.emptyDescription")}</p>
+        </div>
       ) : (
-        <ul className="collection-card-list" data-testid="collection-list">
-          {index.collections.map((collection) => (
-            <CollectionCard key={collection.routeKey} collection={collection} />
-          ))}
+        <ul className="collection-list" data-testid="collection-list">
+          {collections.length > 0 ? (
+            collections.map((collection) => <CollectionCard key={collection.routeKey} collection={collection} />)
+          ) : (
+            <li className="collection-list-empty collection-list-empty--filtered" data-testid="collection-list-filtered-empty">
+              <h2>{t("common:collectionList.filteredEmptyTitle")}</h2>
+              <p>{t("common:collectionList.filteredEmptyDescription")}</p>
+            </li>
+          )}
         </ul>
       )}
     </div>

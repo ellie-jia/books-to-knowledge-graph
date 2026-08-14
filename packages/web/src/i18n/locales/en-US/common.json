@@ -16,8 +16,20 @@
     "backToCollections": "Back to Collections"
   },
   "collectionList": {
+    "eyebrow": "Collection directory",
+    "title": "Collections",
+    "lede": "Each Collection brings books, traceable knowledge, and connections between books into one space for exploration and questions.",
+    "searchLabel": "Search collections",
+    "searchPlaceholder": "Search collections or book titles",
+    "sortLabel": "Sort",
+    "sortName": "By name",
+    "sortRelations": "By book connections",
+    "sortBooks": "By book count",
+    "resultSummary": "{{collections}} collections · {{books}} books · {{connections}} cross-book connections",
     "emptyTitle": "No collections yet",
-    "emptyDescription": "Publish a Collection to see it listed here."
+    "emptyDescription": "Publish a Collection to see it listed here.",
+    "filteredEmptyTitle": "No matching collections",
+    "filteredEmptyDescription": "Try a shorter search term."
   },
   "collectionCard": {
     "accessibleName": "Open {{name}}: {{description}}",
