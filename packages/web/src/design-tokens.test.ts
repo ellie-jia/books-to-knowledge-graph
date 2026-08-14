@@ -106,6 +106,13 @@ describe("design tokens", () => {
   it("keeps the touch target contract", () => {
     expect(tokenValue("--touch-target-min")).toBe("44px");
   });
+
+  it("keeps overview Book Map links as inline-flex touch targets", () => {
+    const rule = CSS.match(/\.overview-book-map-link\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toMatch(/display:\s*inline-flex/);
+    expect(rule).toMatch(/min-inline-size:\s*var\(--touch-target-min\)/);
+    expect(rule).toMatch(/min-block-size:\s*var\(--touch-target-min\)/);
+  });
 });
 
 describe("book colours", () => {

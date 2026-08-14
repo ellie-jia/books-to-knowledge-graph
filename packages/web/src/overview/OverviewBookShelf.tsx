@@ -108,7 +108,7 @@ function BookSheet({ book }: { readonly book: OverviewBookModel }) {
         <span aria-hidden="true"> · </span>
         <span>{t("common:overviewBookShelf.nodeCount", { count: book.nodeCount })}</span>
       </p>
-      <div className="overview-book-themes" aria-label={t("common:overviewBookShelf.themesLabel")}>
+      <div className="overview-book-themes" role="group" aria-label={t("common:overviewBookShelf.themesLabel")}>
         {book.themes.map((theme) => (
           <ThemeChip
             key={theme.key}
@@ -122,7 +122,6 @@ function BookSheet({ book }: { readonly book: OverviewBookModel }) {
       <Link
         className="overview-book-map-link"
         to={book.href}
-        style={{ display: "inline-flex", minBlockSize: "44px", minInlineSize: "44px" }}
       >
         {t("common:overviewBookShelf.openBookMap")}
       </Link>

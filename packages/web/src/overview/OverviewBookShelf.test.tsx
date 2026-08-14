@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -6,8 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { i18nReady } from "../i18n/index.js";
 import { OverviewBookShelf } from "./OverviewBookShelf.js";
 import type { OverviewBookModel } from "./collection-overview-model.js";
-
-const CSS = readFileSync("packages/web/src/styles.css", "utf8");
 
 function makeBook(index: number, overrides: Partial<OverviewBookModel> = {}): OverviewBookModel {
   return {
@@ -88,10 +85,7 @@ describe("OverviewBookShelf", () => {
     const link = screen.getByRole("link", { name: "打开单书地图" });
 
     expect(link).toHaveClass("overview-book-map-link");
-    expect(link).toHaveStyle({ display: "inline-flex", minBlockSize: "44px", minInlineSize: "44px" });
-    expect(CSS).toMatch(/\.overview-book-map-link\s*\{[^}]*display:\s*inline-flex/);
-    expect(CSS).toMatch(/\.overview-book-map-link\s*\{[^}]*min-inline-size:\s*var\(--touch-target-min\)/);
-    expect(CSS).toMatch(/\.overview-book-map-link\s*\{[^}]*min-block-size:\s*var\(--touch-target-min\)/);
+    expect(link).not.toHaveAttribute("style");
     expect(container.querySelector(".overview-book-map-link")?.tagName).toBe("A");
   });
 
@@ -112,6 +106,7 @@ describe("OverviewBookShelf", () => {
     expect(chips[1]).toHaveAttribute("data-connected", "false");
     expect(chips[0]).toHaveTextContent("●");
     expect(chips[1]).toHaveTextContent("○");
+    expect(within(sheet).getByRole("group", { name: "主题" })).toContainElement(chips[0]!);
   });
 
   it("shows the exact authored summary, replaces it per book, collapses it, and supports keyboard activation", async () => {
