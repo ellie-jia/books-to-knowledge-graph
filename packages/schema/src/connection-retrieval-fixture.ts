@@ -4,7 +4,7 @@ import { parseScopedRef, scopedSourceRefSchema } from "./refs.js";
 import { semanticKeySchema, sha256Schema } from "./primitives.js";
 
 export const CONNECTION_RETRIEVAL_FIXTURE_SCHEMA_VERSION = 1 as const;
-export const CONNECTION_RETRIEVAL_FIXTURE_VERSION = "1.0.0" as const;
+export const CONNECTION_RETRIEVAL_FIXTURE_VERSION = "1.0.1" as const;
 
 export const connectionRetrievalFixtureCaseKindSchema = z.enum([
   "positive_similar_wording",
@@ -18,6 +18,7 @@ export const connectionRetrievalFixturePolicySchema = z
     requiresExplicitVersionBump: z.literal(true),
     requiresHumanReview: z.literal(true),
     versionField: z.literal("fixtureVersion"),
+    referenceUniqueness: z.enum(["global", "per_case"]),
     statement: z.string().min(1),
   })
   .strict();
@@ -87,6 +88,8 @@ export const connectionRetrievalFixtureSchema = z
     const books = new Set(fixture.books);
     const caseIds = new Set<string>();
     const kinds = new Set<string>();
+    const themeRefs = new Map<string, { readonly caseIndex: number; readonly sideName: "left" | "right" }>();
+    const evidenceRefs = new Map<string, { readonly caseIndex: number; readonly sideName: "left" | "right" }>();
     for (const [index, entry] of fixture.cases.entries()) {
       if (caseIds.has(entry.caseId)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `黄金检索 case 重复：${entry.caseId}`, path: ["cases", index, "caseId"] });
@@ -96,6 +99,19 @@ export const connectionRetrievalFixtureSchema = z
       for (const [sideName, side] of [["left", entry.left], ["right", entry.right]] as const) {
         if (!books.has(side.themeRef.bookKey)) {
           ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${sideName} themeRef 使用了 fixture 外的书：${side.themeRef.bookKey}`, path: ["cases", index, sideName, "themeRef", "bookKey"] });
+        }
+        const themeRef = `${side.themeRef.bookKey}/${side.themeRef.themeKey}`;
+        const previousTheme = themeRefs.get(themeRef);
+        if (previousTheme && (fixture.policy.referenceUniqueness === "global" || previousTheme.caseIndex === index)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: `黄金检索 themeRef 重复：${themeRef}`, path: ["cases", index, sideName, "themeRef"] });
+        } else {
+          themeRefs.set(themeRef, { caseIndex: index, sideName });
+        }
+        const previousEvidence = evidenceRefs.get(side.evidenceRef);
+        if (previousEvidence && (fixture.policy.referenceUniqueness === "global" || previousEvidence.caseIndex === index)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: `黄金检索 evidenceRef 重复：${side.evidenceRef}`, path: ["cases", index, sideName, "evidenceRef"] });
+        } else {
+          evidenceRefs.set(side.evidenceRef, { caseIndex: index, sideName });
         }
       }
     }

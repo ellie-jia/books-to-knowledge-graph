@@ -1,9 +1,15 @@
 import {
+  CONNECTION_RETRIEVAL_FIXTURE_SCHEMA_VERSION,
+  CONNECTION_RETRIEVAL_FIXTURE_VERSION,
   connectionRetrievalFixtureSchema,
   type ConnectionRetrievalFixture,
   type ConnectionRetrievalFixtureCase,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
+
+export const FROZEN_CONNECTION_RETRIEVAL_FIXTURE_ID = "connection-retrieval-golden" as const;
+/** Checked-in identity; update only with an explicit fixture version bump and review. */
+export const FROZEN_CONNECTION_RETRIEVAL_FIXTURE_HASH = "sha256:d908b7f9a320057712efd6d783f9bfe6b2de4104010955e2d08f372e6addc529" as const;
 
 export class ConnectionRetrievalFixtureValidationError extends Error {
   constructor(message: string) {
@@ -25,6 +31,36 @@ function fixtureHashPayload(fixture: ConnectionRetrievalFixture) {
   return payload;
 }
 
+function assertGlobalReferenceUniqueness(fixture: ConnectionRetrievalFixture): void {
+  if (fixture.policy.referenceUniqueness !== "global") return;
+  const themeRefs = new Set<string>();
+  const evidenceRefs = new Set<string>();
+  for (const entry of fixture.cases) {
+    for (const side of [entry.left, entry.right]) {
+      const themeRef = `${side.themeRef.bookKey}/${side.themeRef.themeKey}`;
+      if (themeRefs.has(themeRef)) throw new ConnectionRetrievalFixtureValidationError(`黄金检索 themeRef 重复：${themeRef}`);
+      themeRefs.add(themeRef);
+      if (evidenceRefs.has(side.evidenceRef)) throw new ConnectionRetrievalFixtureValidationError(`黄金检索 evidenceRef 重复：${side.evidenceRef}`);
+      evidenceRefs.add(side.evidenceRef);
+    }
+  }
+}
+
+function assertFrozenIdentity(fixture: ConnectionRetrievalFixture): void {
+  if (fixture.schemaVersion !== CONNECTION_RETRIEVAL_FIXTURE_SCHEMA_VERSION) {
+    throw new ConnectionRetrievalFixtureValidationError("黄金检索 fixture schemaVersion 已漂移");
+  }
+  if (fixture.fixtureId !== FROZEN_CONNECTION_RETRIEVAL_FIXTURE_ID) {
+    throw new ConnectionRetrievalFixtureValidationError("黄金检索 fixtureId 已漂移");
+  }
+  if (fixture.fixtureVersion !== CONNECTION_RETRIEVAL_FIXTURE_VERSION) {
+    throw new ConnectionRetrievalFixtureValidationError(`黄金检索 fixtureVersion 必须是 ${CONNECTION_RETRIEVAL_FIXTURE_VERSION}`);
+  }
+  if (fixture.fixtureHash !== FROZEN_CONNECTION_RETRIEVAL_FIXTURE_HASH) {
+    throw new ConnectionRetrievalFixtureValidationError("黄金检索 fixture 的 frozen identity hash 已漂移");
+  }
+}
+
 export function connectionRetrievalFixtureInputHash(fixture: Pick<ConnectionRetrievalFixture, "cases">): string {
   return hashCanonical(inputHashPayload(fixture.cases));
 }
@@ -43,6 +79,8 @@ export function connectionRetrievalFixtureContentHash(fixture: ConnectionRetriev
  */
 export function validateConnectionRetrievalFixture(input: unknown): ConnectionRetrievalFixture {
   const fixture = connectionRetrievalFixtureSchema.parse(input);
+  assertGlobalReferenceUniqueness(fixture);
+  assertFrozenIdentity(fixture);
   if (fixture.inputHash !== connectionRetrievalFixtureInputHash(fixture)) {
     throw new ConnectionRetrievalFixtureValidationError("黄金检索 fixture 的 inputHash 不匹配 cases");
   }

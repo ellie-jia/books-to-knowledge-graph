@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
   "fixtureId": "connection-retrieval-golden",
-  "fixtureVersion": "1.0.0",
+  "fixtureVersion": "1.0.1",
   "contractVersion": "2.0.0",
   "policy": {
     "updateMode": "explicit_version_bump_and_human_review",
     "requiresExplicitVersionBump": true,
     "requiresHumanReview": true,
     "versionField": "fixtureVersion",
-    "statement": "Any fixture change requires an explicit fixtureVersion bump and human review before merge."
+    "referenceUniqueness": "global",
+    "statement": "Any fixture change requires an explicit fixtureVersion bump and human review before merge; theme and evidence refs are globally unique."
   },
   "books": [
     "soil-ecosystems",
@@ -78,5 +79,5 @@
   ],
   "inputHash": "sha256:c783349ad55898aecff488d5f9cfdd4d15b2dfd31b88b042c14ba7de9bbe6f16",
   "outputHash": "sha256:f3e7caf9be440210f801ea4f7b1ac24527259006571d507d36ab4eecbc4a4a7d",
-  "fixtureHash": "sha256:91bba6584e6cbd77e744f7ef0b0bce7d56df415ba19ee70740b085b7b1fdbf41"
+  "fixtureHash": "sha256:d908b7f9a320057712efd6d783f9bfe6b2de4104010955e2d08f372e6addc529"
 }

@@ -5,11 +5,11 @@ import {
   connectionRetrievalFixtureInputHash,
   connectionRetrievalFixtureOutputHash,
   ConnectionRetrievalFixtureValidationError,
+  FROZEN_CONNECTION_RETRIEVAL_FIXTURE_HASH,
   validateConnectionRetrievalFixture,
 } from "./validate-connection-retrieval-fixture.js";
 
 const FIXTURE_URL = new URL("../../../../fixtures/p1c/connection-retrieval-golden.json", import.meta.url);
-const FROZEN_FIXTURE_HASH = "sha256:91bba6584e6cbd77e744f7ef0b0bce7d56df415ba19ee70740b085b7b1fdbf41";
 
 async function readGolden(): Promise<unknown> {
   return JSON.parse(await readFile(FIXTURE_URL, "utf8")) as unknown;
@@ -18,12 +18,12 @@ async function readGolden(): Promise<unknown> {
 describe("connection retrieval golden fixture validator", () => {
   it("validates and freezes the checked-in fixture hashes", async () => {
     const fixture = validateConnectionRetrievalFixture(await readGolden());
-    expect(fixture.fixtureVersion).toBe("1.0.0");
+    expect(fixture.fixtureVersion).toBe("1.0.1");
     expect(fixture.contractVersion).toBe("2.0.0");
     expect(fixture.inputHash).toBe(connectionRetrievalFixtureInputHash(fixture));
     expect(fixture.outputHash).toBe(connectionRetrievalFixtureOutputHash(fixture));
     expect(fixture.fixtureHash).toBe(connectionRetrievalFixtureContentHash(fixture));
-    expect(fixture.fixtureHash).toBe(FROZEN_FIXTURE_HASH);
+    expect(fixture.fixtureHash).toBe(FROZEN_CONNECTION_RETRIEVAL_FIXTURE_HASH);
   });
 
   it("rejects changed case inputs unless their declared hashes are regenerated", async () => {
@@ -47,5 +47,28 @@ describe("connection retrieval golden fixture validator", () => {
     const changed = structuredClone(fixture);
     changed.policy.statement = "The policy text changed without a version bump or review.";
     expect(() => validateConnectionRetrievalFixture(changed)).toThrow(/fixtureHash/);
+  });
+
+  it("rejects a tampered policy even when the tamperer recomputes fixtureHash", async () => {
+    const fixture = validateConnectionRetrievalFixture(await readGolden());
+    const changed = structuredClone(fixture);
+    changed.policy.statement = "Any fixture change requires an explicit fixtureVersion bump and human review after merge.";
+    changed.fixtureHash = connectionRetrievalFixtureContentHash(changed);
+    expect(() => validateConnectionRetrievalFixture(changed)).toThrow(/frozen identity/i);
+  });
+
+  it("rejects a version drift even when the tamperer recomputes fixtureHash", async () => {
+    const fixture = validateConnectionRetrievalFixture(await readGolden());
+    const changed = structuredClone(fixture);
+    changed.fixtureVersion = "1.0.2";
+    changed.fixtureHash = connectionRetrievalFixtureContentHash(changed);
+    expect(() => validateConnectionRetrievalFixture(changed)).toThrow(/fixtureVersion/);
+  });
+
+  it("rejects duplicate refs before hash validation", async () => {
+    const fixture = validateConnectionRetrievalFixture(await readGolden());
+    const changed = structuredClone(fixture);
+    changed.cases[1]!.left = structuredClone(changed.cases[0]!.left);
+    expect(() => validateConnectionRetrievalFixture(changed)).toThrow(/重复|duplicate/i);
   });
 });

@@ -19,6 +19,7 @@ describe("connection retrieval golden fixture schema", () => {
       requiresExplicitVersionBump: true,
       requiresHumanReview: true,
       versionField: "fixtureVersion",
+      referenceUniqueness: "global",
     });
   });
 
@@ -45,6 +46,31 @@ describe("connection retrieval golden fixture schema", () => {
     expect(connectionRetrievalFixtureSchema.safeParse({
       ...golden,
       policy: { ...policy, requiresExplicitVersionBump: false },
+    }).success).toBe(false);
+  });
+
+  it("rejects duplicate scoped theme and evidence refs across cases under global policy", () => {
+    const cases = golden.cases as Array<Record<string, unknown>>;
+    const first = cases[0]!;
+    const parsed = connectionRetrievalFixtureSchema.safeParse({
+      ...golden,
+      cases: [...cases, { ...first, caseId: "duplicate-cross-case" }],
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(parsed.error.issues.map((issue) => issue.message)).toEqual(expect.arrayContaining([
+      expect.stringContaining("themeRef 重复"),
+      expect.stringContaining("evidenceRef 重复"),
+    ]));
+  });
+
+  it("rejects duplicate refs within a single case", () => {
+    const cases = golden.cases as Array<Record<string, unknown>>;
+    const first = cases[0]!;
+    const left = first.left as Record<string, unknown>;
+    expect(connectionRetrievalFixtureSchema.safeParse({
+      ...golden,
+      cases: [{ ...first, right: left }, ...cases.slice(1)],
     }).success).toBe(false);
   });
 });
