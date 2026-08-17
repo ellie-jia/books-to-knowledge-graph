@@ -143,4 +143,3 @@ git commit -m "fix: complete immutable published snapshot launcher"
 ```
 
 Expected: a new commit with the exact requested Conventional Commit subject.
-
