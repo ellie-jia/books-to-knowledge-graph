@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   computeBookMapRetrievalQuality,
   MAX_BOILERPLATE_PEER_EXPANSION,
+  removeLiteralValues,
   validateBookMapRetrievalQualityDecision,
 } from "./book-map-retrieval-quality.js";
-import { MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS } from "@bkg/schema";
+import {
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES,
+} from "@bkg/schema";
 import type { BookMap, BookMapRetrievalQualityDecision } from "@bkg/schema";
 
 function item(key: string, overrides: Partial<BookMap["items"][number]> = {}): BookMap["items"][number] {
@@ -19,6 +24,22 @@ function map(themes: BookMap["themes"], items: BookMap["items"]): BookMap {
     book: "b", short_title: "b", focus_summary: "f", sources: {}, themes, items, relations: [],
     retiredKeys: { items: [], relations: [], sources: [] },
   } as BookMap;
+}
+
+function reviewFixture(): { facts: ReturnType<typeof computeBookMapRetrievalQuality>; items: BookMap["items"] } {
+  const items = [
+    item("n0", { title: "核心", summary: "核心" }),
+    ...Array.from({ length: 11 }, (_, index) => item(`n${index + 1}`, {
+      title: `节点${index + 1}`,
+      summary: `围绕议题${index + 1}给出独立的判断依据、适用条件与失败信号。`,
+    })),
+  ];
+  return {
+    items,
+    facts: computeBookMapRetrievalQuality(map([
+      { key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((entry) => entry.key) },
+    ], items)),
+  };
 }
 
 describe("computeBookMapRetrievalQuality", () => {
@@ -54,11 +75,7 @@ describe("computeBookMapRetrievalQuality", () => {
   });
 
   it("accepts a fully covered focused review decision", () => {
-    const items = Array.from({ length: 12 }, (_, index) => item(`n${index}`));
-    const facts = computeBookMapRetrievalQuality(map(
-      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
-      items,
-    ));
+    const { facts } = reviewFixture();
     const decision: BookMapRetrievalQualityDecision = {
       bookKey: "b", status: "pass", reviewedThemeRefs: ["t1"], reviewedItemRefs: ["n0"], reasons: ["已检查标记的主题与节点"],
     };
@@ -72,11 +89,7 @@ describe("computeBookMapRetrievalQuality", () => {
     ["mismatched book key", { bookKey: "other-book" }, /bookKey/i],
     ["illegal decision status", { status: "review_required" }, /status/i],
   ] as const)("rejects %s in a focused review decision", (_label, overrides, message) => {
-    const items = Array.from({ length: 12 }, (_, index) => item(`n${index}`));
-    const facts = computeBookMapRetrievalQuality(map(
-      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
-      items,
-    ));
+    const { facts } = reviewFixture();
     const decision = {
       bookKey: "b", status: "recuration_required", reviewedThemeRefs: ["t1"], reviewedItemRefs: ["n0"], reasons: ["需要重策展"],
       ...overrides,
@@ -85,22 +98,41 @@ describe("computeBookMapRetrievalQuality", () => {
   });
 
   it("does not allow recuration_required to proceed with incomplete coverage", () => {
-    const items = Array.from({ length: 12 }, (_, index) => item(`n${index}`));
-    const facts = computeBookMapRetrievalQuality(map(
-      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
-      items,
-    ));
+    const { facts } = reviewFixture();
     expect(() => validateBookMapRetrievalQualityDecision({
       facts,
       flaggedThemeRefs: ["t1"],
       flaggedItemRefs: ["n0", "n1"],
       decision: { bookKey: "b", status: "recuration_required", reviewedThemeRefs: ["t1"], reviewedItemRefs: ["n0"], reasons: ["需要重策展"] },
-    })).toThrow(/missing|coverage/i);
+    })).toThrow(/missing|extra|coverage/i);
+  });
+
+  it("derives expected refs from facts and rejects empty or altered flagged refs", () => {
+    const { facts } = reviewFixture();
+    const emptyDecision = { bookKey: "b", status: "pass", reviewedThemeRefs: [], reviewedItemRefs: [], reasons: ["无风险"] };
+    expect(() => validateBookMapRetrievalQualityDecision({ facts, flaggedThemeRefs: [], flaggedItemRefs: [], decision: emptyDecision })).toThrow(/facts|flagged|coverage/i);
+    expect(() => validateBookMapRetrievalQualityDecision({
+      facts, flaggedThemeRefs: ["other-theme"], flaggedItemRefs: ["n0"],
+      decision: { ...emptyDecision, reviewedThemeRefs: ["other-theme"], reviewedItemRefs: ["n0"] },
+    })).toThrow(/facts|flagged|coverage/i);
   });
 
   it("rejects an oversized Book Map before retrieval comparisons", () => {
     const items = Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS + 1 }, (_, index) => item(`n${index}`));
     expect(() => computeBookMapRetrievalQuality(map([], items))).toThrow(/maximum|oversized|items/i);
+  });
+
+  it("rejects oversized summary and item bytes before analysis", () => {
+    expect(() => computeBookMapRetrievalQuality(map([], [item("n0", {
+      summary: "x".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES + 1),
+    })]))).toThrow(/summary|bytes/i);
+    expect(() => computeBookMapRetrievalQuality(map([], [item("n0", {
+      title: "x".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES + 1),
+    })]))).toThrow(/item|bytes/i);
+  });
+
+  it("removes literal values only at token boundaries", () => {
+    expect(removeLiteralValues("about b book", ["b"])).toBe("about book");
   });
 
   it("bounds exact boilerplate group expansion and comparisons at scale", () => {

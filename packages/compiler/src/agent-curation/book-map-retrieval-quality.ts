@@ -3,6 +3,8 @@ import {
   bookMapRetrievalQualityFactsSchema,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_THEMES,
   semanticKeySchema,
   type BookMap,
@@ -26,6 +28,18 @@ function normalizeText(value: string): string {
   return value.normalize("NFKC").replace(/\s+/gu, " ").trim().toLocaleLowerCase("und");
 }
 
+export function compareCodePoints(left: string, right: string): number {
+  const leftPoints = [...left];
+  const rightPoints = [...right];
+  const sharedLength = Math.min(leftPoints.length, rightPoints.length);
+  for (let index = 0; index < sharedLength; index += 1) {
+    const leftPoint = leftPoints[index]!.codePointAt(0)!;
+    const rightPoint = rightPoints[index]!.codePointAt(0)!;
+    if (leftPoint !== rightPoint) return leftPoint - rightPoint;
+  }
+  return leftPoints.length - rightPoints.length;
+}
+
 function removeChapterIdentityNoise(value: string): string {
   return value
     .replace(/第\s*\d+\s*(?:章|节)/gu, " ")
@@ -38,10 +52,20 @@ function normalized(value: string): string {
   return removeChapterIdentityNoise(normalizeText(value));
 }
 
-function removeLiteralValues(value: string, values: readonly string[]): string {
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+}
+
+export function removeLiteralValues(value: string, values: readonly string[]): string {
   let result = value;
-  for (const candidate of [...values].sort((left, right) => right.length - left.length)) {
-    if (candidate.length > 0) result = result.split(candidate).join(" ");
+  for (const candidate of [...values].sort((left, right) => right.length - left.length || compareCodePoints(left, right))) {
+    if (candidate.length === 0) continue;
+    if (/\p{Script=Han}/u.test(candidate)) {
+      result = result.split(candidate).join(" ");
+      continue;
+    }
+    const tokenPattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(candidate)}(?![\\p{L}\\p{N}])`, "gu");
+    result = result.replace(tokenPattern, " ");
   }
   return result.replace(/\s+/gu, " ").trim();
 }
@@ -146,7 +170,7 @@ function normalizedFeatureRatio(summary: string, title: string): number {
 }
 
 function featureSignature(value: Set<string>): string {
-  return [...value].sort().join("\u0001");
+  return [...value].sort(compareCodePoints).join("\u0001");
 }
 
 export type BookMapRetrievalQualityDecisionValidationInput = {
@@ -191,12 +215,17 @@ export function validateBookMapRetrievalQualityDecision(
 ): BookMapRetrievalQualityDecision {
   const facts = bookMapRetrievalQualityFactsSchema.parse(input.facts);
   if (facts.status !== "review_required") throw new Error("focused review requires review_required facts");
+  if (facts.flaggedThemeRefs.length === 0 && facts.flaggedItemRefs.length === 0) {
+    throw new Error("review_required facts must contain flagged refs");
+  }
   const decision = bookMapRetrievalQualityDecisionSchema.parse(input.decision);
   if (decision.bookKey !== facts.bookKey) throw new Error("decision bookKey does not match facts bookKey");
   if (input.flaggedThemeRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS) throw new Error("flagged theme refs exceed the review bound");
   if (input.flaggedItemRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS) throw new Error("flagged item refs exceed the review bound");
-  validateRefCoverage("theme", input.flaggedThemeRefs, decision.reviewedThemeRefs);
-  validateRefCoverage("item", input.flaggedItemRefs, decision.reviewedItemRefs);
+  validateRefCoverage("theme facts", facts.flaggedThemeRefs, input.flaggedThemeRefs);
+  validateRefCoverage("item facts", facts.flaggedItemRefs, input.flaggedItemRefs);
+  validateRefCoverage("theme decision", facts.flaggedThemeRefs, decision.reviewedThemeRefs);
+  validateRefCoverage("item decision", facts.flaggedItemRefs, decision.reviewedItemRefs);
   return decision;
 }
 
@@ -235,6 +264,20 @@ export function computeBookMapRetrievalQuality(
   ) {
     throw new RangeError(`Book Map refs exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS}`);
   }
+  const textEncoder = new TextEncoder();
+  const summaryValues = [
+    bookMap.focus_summary,
+    ...bookMap.themes.map((theme) => theme.summary),
+    ...bookMap.items.map((item) => item.summary),
+  ];
+  const totalSummaryBytes = summaryValues.reduce((total, summary) => total + textEncoder.encode(summary).byteLength, 0);
+  if (totalSummaryBytes > MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES) {
+    throw new RangeError(`Book Map summaries exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES} bytes`);
+  }
+  const totalItemBytes = bookMap.items.reduce((total, item) => total + textEncoder.encode(JSON.stringify(item)).byteLength, 0);
+  if (totalItemBytes > MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES) {
+    throw new RangeError(`Book Map items exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES} bytes`);
+  }
   const itemCount = bookMap.items.length;
   const themeCount = bookMap.themes.length;
   const itemByKey = new Map(bookMap.items.map((item) => [item.key, item]));
@@ -271,11 +314,11 @@ export function computeBookMapRetrievalQuality(
   const repeatedNodeClusters = [...clustersBySignature.entries()]
     .filter(([, entries]) => entries.length >= 2)
     .map(([normalizedSignature, entries]) => ({
-      itemRefs: entries.map((entry) => entry.item.key).sort(),
+      itemRefs: entries.map((entry) => entry.item.key).sort(compareCodePoints),
       normalizedSignature,
       differingFields: differingFields(entries.map((entry) => entry.rawFields)),
     }))
-    .sort((left, right) => left.itemRefs[0]!.localeCompare(right.itemRefs[0]!));
+    .sort((left, right) => compareCodePoints(left.itemRefs[0]!, right.itemRefs[0]!));
 
   const bookTitles = [normalized(bookMap.book), normalized(bookMap.short_title)];
   const summaryFeatures = new Map<string, Set<string>>();
@@ -327,7 +370,7 @@ export function computeBookMapRetrievalQuality(
   }
   const boilerplatePeersByItem = new Map<string, readonly string[]>();
   for (const [summaryKey, refs] of exactSummaryGroups) {
-    const sortedRefs = [...refs].sort();
+    const sortedRefs = [...refs].sort(compareCodePoints);
     const refSet = new Set(sortedRefs);
     exactSummaryGroupSets.set(summaryKey, refSet);
     if (sortedRefs.length - 1 < BOILERPLATE_MIN_PEERS) continue;
@@ -349,16 +392,16 @@ export function computeBookMapRetrievalQuality(
     // Exact groups are already classified and expanded above; never walk their postings.
     if (peers.size === 0) {
       const candidates = new Set<string>();
-      const sortedFeatures = [...itemSummary].sort();
+      const sortedFeatures = [...itemSummary].sort(compareCodePoints);
       for (const feature of sortedFeatures) {
         for (const ref of featureIndex.get(feature) ?? []) candidates.add(ref);
       }
       for (const otherKey of candidates) {
         if (otherKey === item.key || exactGroupSet.has(otherKey)) continue;
-        diagnostics && (diagnostics.candidateRefsConsidered += 1);
+        if (diagnostics) diagnostics.candidateRefsConsidered += 1;
         const otherSummary = summaryFeatures.get(otherKey) ?? new Set<string>();
         const otherSummaryText = summaryNumericIdentityTexts.get(otherKey) ?? "";
-        diagnostics && (diagnostics.summaryComparisons += 1);
+        if (diagnostics) diagnostics.summaryComparisons += 1;
         if (
           jaccard(itemSummary, otherSummary) >= BOILERPLATE_JACCARD
           && !differsOnlyByNumericIdentity(
@@ -378,7 +421,7 @@ export function computeBookMapRetrievalQuality(
   }
 
   for (const cluster of repeatedNodeClusters) {
-    const sortedRefs = [...cluster.itemRefs].sort();
+    const sortedRefs = [...cluster.itemRefs].sort(compareCodePoints);
     const indexByRef = new Map(sortedRefs.map((itemRef, index) => [itemRef, index]));
     const expansion = Math.min(MAX_BOILERPLATE_PEER_EXPANSION, sortedRefs.length - 1);
     for (const itemRef of cluster.itemRefs) {
@@ -396,14 +439,25 @@ export function computeBookMapRetrievalQuality(
     .map(([itemRef, entry]) => ({
       itemRef,
       signalCodes: [...entry.signalCodes],
-      similarItemRefs: [...entry.similarItemRefs].sort(),
+      similarItemRefs: [...entry.similarItemRefs].sort(compareCodePoints),
     }))
-    .sort((left, right) => left.itemRef.localeCompare(right.itemRef));
+    .sort((left, right) => compareCodePoints(left.itemRef, right.itemRef));
   const overbroad = itemCount >= OVERBROAD_MIN_ITEM_COUNT && largestThemeNodeRatio > LARGEST_THEME_NODE_RATIO_LIMIT;
+  const flaggedItemRefSet = new Set(lowDistinctiveness.keys());
+  for (const cluster of repeatedNodeClusters) for (const itemRef of cluster.itemRefs) flaggedItemRefSet.add(itemRef);
+  const flaggedThemeRefSet = new Set<string>();
+  for (const [themeIndex, itemRefs] of themeItemKeys.entries()) {
+    const themeIsOverbroad = itemCount >= OVERBROAD_MIN_ITEM_COUNT
+      && ratio(itemRefs.length, itemCount) > LARGEST_THEME_NODE_RATIO_LIMIT;
+    const themeHasFlaggedItem = itemRefs.some((itemRef) => flaggedItemRefSet.has(itemRef));
+    if (themeIsOverbroad || themeHasFlaggedItem) flaggedThemeRefSet.add(bookMap.themes[themeIndex]!.key);
+  }
   return {
     bookKey: bookMap.book,
     themeCount,
     itemCount,
+    flaggedThemeRefs: [...flaggedThemeRefSet].sort(compareCodePoints),
+    flaggedItemRefs: [...flaggedItemRefSet].sort(compareCodePoints),
     largestThemeNodeRatio,
     largestThemeChapterRatio,
     repeatedNodeClusters,

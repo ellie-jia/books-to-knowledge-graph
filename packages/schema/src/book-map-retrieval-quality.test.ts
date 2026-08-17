@@ -4,6 +4,7 @@ import {
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_REASONS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_REASON_BYTES,
   bookMapRetrievalQualityDecisionSchema,
   bookMapRetrievalQualityFactsSchema,
 } from "./book-map-retrieval-quality.js";
@@ -12,6 +13,8 @@ const facts = {
   bookKey: "negotiation",
   themeCount: 1,
   itemCount: 12,
+  flaggedThemeRefs: ["all-methods"],
+  flaggedItemRefs: ["anchor-one", "anchor-two"],
   largestThemeNodeRatio: 1,
   largestThemeChapterRatio: 1,
   repeatedNodeClusters: [{
@@ -89,6 +92,11 @@ describe("book map retrieval quality schemas", () => {
       bookKey: "negotiation", status: "recuration_required",
       reviewedThemeRefs: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS + 1 }, (_, index) => `theme-${index}`),
       reviewedItemRefs: [], reasons: [],
+    }).success).toBe(false);
+    const reasonCount = Math.ceil((MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_REASON_BYTES + 1) / 500);
+    expect(bookMapRetrievalQualityDecisionSchema.safeParse({
+      bookKey: "negotiation", status: "recuration_required", reviewedThemeRefs: [], reviewedItemRefs: [],
+      reasons: Array.from({ length: reasonCount }, () => "r".repeat(500)),
     }).success).toBe(false);
   });
 });
