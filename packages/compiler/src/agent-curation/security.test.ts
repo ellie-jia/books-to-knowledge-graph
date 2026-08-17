@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { agentStageCompletionSchema, type AgentStageRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { buildAgentStageRequest, isCompilerOwnedLock } from "./stage-request.js";
-import { prepareAgentStage, validateAgentStage } from "./actions.js";
+import { prepareAgentStage, rewriteRegularFile, validateAgentStage } from "./actions.js";
 import { createRun } from "../workflow/run-store.js";
 import { seedAgentCurationTestWorkspace } from "./test-support.js";
 
@@ -118,7 +118,36 @@ describe("Agent curation security boundaries", () => {
     const completionPath = join(workspaceRoot, `.work/collections/${RUN_ID}/agent-curation/completions/chapter-digests.json`);
     await mkdir(dirname(completionPath), { recursive: true });
     await writeFile(completionPath, canonicalJsonFile(completion(request, [{ path: output, sha256: hash, bytes: bytes.byteLength }])), "utf8");
-    await expect(validateAgentStage(workspaceRoot, RUN_ID, "chapter-digests")).rejects.toThrow(/普通文件/);
+    await expect(validateAgentStage(workspaceRoot, RUN_ID, "chapter-digests")).rejects.toThrow(/symlink/);
+  });
+
+  it("rewrites a hard-linked receipt without mutating the linked inode", async () => {
+    await freshWorkspace();
+    const receipt = join(workspaceRoot, "receipt.json");
+    const outside = join(workspaceRoot, "outside.json");
+    await writeFile(receipt, "old receipt\n", "utf8");
+    await link(receipt, outside);
+
+    await rewriteRegularFile(workspaceRoot, relative(workspaceRoot, receipt), "new receipt\n");
+
+    await expect(readFile(receipt, "utf8")).resolves.toBe("new receipt\n");
+    await expect(readFile(outside, "utf8")).resolves.toBe("old receipt\n");
+  });
+
+  it("does not follow a receipt symlink when the pathname is replaced", async () => {
+    await freshWorkspace();
+    const receipt = join(workspaceRoot, "receipt.json");
+    const outside = join(workspaceRoot, "outside.json");
+    await writeFile(outside, "outside sentinel\n", "utf8");
+    try {
+      await symlink(outside, receipt);
+    } catch {
+      return;
+    }
+
+    await expect(rewriteRegularFile(workspaceRoot, relative(workspaceRoot, receipt), "new receipt\n"))
+      .rejects.toThrow(/symlink/);
+    await expect(readFile(outside, "utf8")).resolves.toBe("outside sentinel\n");
   });
 
   it("rejects a forged completion that changes the confirmed provider/model", async () => {

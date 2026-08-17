@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { lstat, open, readFile, writeFile, mkdir, readdir } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { lstat, mkdir, open, readFile, readdir, realpath, rename, unlink, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionAgentSupplementArtifactSchema, connectionCandidateSetSchema, connectionDispositionArtifactSchema, connectionsSchema, curationCompleteSubmissionSchema, parseBoundedConnectionDispositionArtifactJson, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
@@ -65,22 +65,82 @@ async function writeNewRegularFile(workspaceRoot: string, relativePath: string, 
   await assertNoSymlinkAncestors(root, relativePath);
 }
 
-async function rewriteRegularFile(workspaceRoot: string, relativePath: string, contents: string): Promise<void> {
+export async function rewriteRegularFile(workspaceRoot: string, relativePath: string, contents: string): Promise<void> {
   const root = resolve(workspaceRoot);
   const absolutePath = resolve(root, relativePath);
   await assertNoSymlinkAncestors(root, relativePath);
   const info = await lstat(absolutePath);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error(`Compiler 写入目标必须是普通文件：${relativePath}`);
-  const handle = await open(absolutePath, fsConstants.O_WRONLY | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW);
+
+  const parentPath = dirname(absolutePath);
+  const parentHandle = await open(
+    parentPath,
+    fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW,
+  );
+  const parentInfo = await parentHandle.stat();
+  if (!parentInfo.isDirectory()) {
+    await parentHandle.close();
+    throw new Error(`Compiler 写入目标父目录必须是普通目录：${relativePath}`);
+  }
+  const parentRealpath = await realpath(parentPath);
+  const rootRealpath = await realpath(root);
+  if (!pathInside(rootRealpath, parentRealpath)) {
+    await parentHandle.close();
+    throw new Error(`Compiler 写入目标父目录逃出 workspace：${relativePath}`);
+  }
+
+  const temporaryPath = join(parentPath, `.${basename(absolutePath)}.${randomBytes(8).toString("hex")}.tmp`);
+  let temporaryCreated = false;
+  const assertParentUnchanged = async (): Promise<void> => {
+    const heldInfo = await parentHandle.stat();
+    const currentInfo = await lstat(parentPath);
+    if (heldInfo.dev !== currentInfo.dev || heldInfo.ino !== currentInfo.ino) {
+      throw new Error(`Compiler 写入目标父目录在操作期间发生变化：${relativePath}`);
+    }
+    const currentRealpath = await realpath(parentPath);
+    if (currentRealpath !== parentRealpath || !pathInside(rootRealpath, currentRealpath)) {
+      throw new Error(`Compiler 写入目标父目录在操作期间发生变化：${relativePath}`);
+    }
+  };
+
   try {
-    await handle.writeFile(contents, "utf8");
-    await handle.sync();
+    const handle = await open(
+      temporaryPath,
+      fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW,
+      0o600,
+    );
+    temporaryCreated = true;
+    try {
+      await handle.writeFile(contents, "utf8");
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+
+    const currentInfo = await lstat(absolutePath);
+    if (currentInfo.isSymbolicLink() || !currentInfo.isFile()) throw new Error(`Compiler 写入目标必须是普通文件：${relativePath}`);
+    if (currentInfo.dev !== info.dev || currentInfo.ino !== info.ino) {
+      throw new Error(`Compiler 写入目标在操作期间发生变化：${relativePath}`);
+    }
+    await assertParentUnchanged();
+    await rename(temporaryPath, absolutePath);
+    temporaryCreated = false;
   } finally {
-    await handle.close();
+    if (temporaryCreated) {
+      try {
+        await assertParentUnchanged();
+        await unlink(temporaryPath);
+      } catch {
+        // If the parent was replaced, do not follow the path again during cleanup.
+      }
+    }
+    await parentHandle.close();
   }
   await assertNoSymlinkAncestors(root, relativePath);
   const finalInfo = await lstat(absolutePath);
   if (finalInfo.isSymbolicLink() || !finalInfo.isFile()) throw new Error(`Compiler 写入目标发生变化：${relativePath}`);
+  const finalRealpath = await realpath(absolutePath);
+  if (!pathInside(rootRealpath, finalRealpath)) throw new Error(`Compiler 写入目标逃出 workspace：${relativePath}`);
 }
 
 async function sha256File(path: string): Promise<{ readonly sha256: string; readonly bytes: number }> {
