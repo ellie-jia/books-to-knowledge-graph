@@ -137,6 +137,18 @@ describe("computeBookMapRetrievalQuality", () => {
     expect(facts.lowDistinctivenessSummaryItems.find((entry) => entry.itemRef === "target")?.signalCodes).toContain("repeated_boilerplate");
   });
 
+  it("flags numeric step variants instead of treating every number as identity noise", () => {
+    const items = [2, 3, 4, 5].map((step) => item(`n${step}`, {
+      title: `流程节点${step}`,
+      summary: `execute the process step ${step} and record the result carefully`,
+    }));
+    const facts = computeBookMapRetrievalQuality(map([
+      { key: "t1", title: "流程", summary: "x".repeat(60), sourceRefs: ["src-n2"], itemRefs: items.map((entry) => entry.key) },
+    ], items));
+    expect(facts.lowDistinctivenessSummaryItems.map((entry) => entry.itemRef)).toEqual(expect.arrayContaining(["n2", "n3", "n4", "n5"]));
+    expect(facts.lowDistinctivenessSummaryItems.find((entry) => entry.itemRef === "n2")?.signalCodes).toContain("repeated_boilerplate");
+  });
+
   it("passes a focused small single-theme book without forcing recuration", () => {
     const items = [
       item("n0", { title: "土壤团粒结构", summary: "描述团粒如何形成孔隙，并说明它对持水与通气的影响机制。" }),

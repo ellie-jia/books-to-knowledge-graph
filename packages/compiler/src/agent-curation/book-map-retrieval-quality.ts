@@ -28,10 +28,8 @@ function normalizeText(value: string): string {
 
 function removeChapterIdentityNoise(value: string): string {
   return value
-    .replace(/第\s*\d+\s*章/gu, " ")
-    .replace(/\bchapter\s*\d+\b/gu, " ")
-    .replace(/\bch(?:apter)?\s*0*\d+\b/gu, " ")
-    .replace(/\b(?:chapter|chap)\s*\d+\b/gu, " ")
+    .replace(/第\s*\d+\s*(?:章|节)/gu, " ")
+    .replace(/\b(?:chapter|section|ch|sec)\s*0*\d+\b/giu, " ")
     .replace(/\s+/gu, " ")
     .trim();
 }
@@ -88,11 +86,36 @@ function jaccard(left: Set<string>, right: Set<string>): number {
   return intersection / (left.size + right.size - intersection);
 }
 
-function differsOnlyByNumericIdentity(left: Set<string>, right: Set<string>): boolean {
+function numericIdentitySkeleton(value: string): { skeleton: string; identityCount: number } {
+  let identityCount = 0;
+  const replaceIdentity = (input: string, pattern: RegExp, replacement: string): string => input.replace(pattern, (...args) => {
+    identityCount += 1;
+    const match = args[0] as string;
+    return match.replace(/\d+/gu, replacement);
+  });
+  let skeleton = normalizeText(value);
+  skeleton = replaceIdentity(skeleton, /第\s*\d+\s*(?:章|节)/gu, "#");
+  skeleton = replaceIdentity(skeleton, /\b(?:chapter|section|ch|sec)\s*0*\d+\b/giu, "#");
+  skeleton = replaceIdentity(skeleton, /(?:主题|议题)\s*0*\d+/gu, "#");
+  skeleton = replaceIdentity(skeleton, /\b(?:topic|item|node)\s*0*\d+\b/giu, "#");
+  return { skeleton, identityCount };
+}
+
+function differsOnlyByNumericIdentity(
+  left: Set<string>,
+  right: Set<string>,
+  leftText: string,
+  rightText: string,
+): boolean {
   const differences = new Set<string>();
   for (const feature of left) if (!right.has(feature)) differences.add(feature);
   for (const feature of right) if (!left.has(feature)) differences.add(feature);
-  return differences.size > 0 && [...differences].every((feature) => /^\d+$/u.test(feature));
+  if (differences.size === 0 || ![...differences].every((feature) => /^\d+$/u.test(feature))) return false;
+  const leftIdentity = numericIdentitySkeleton(leftText);
+  const rightIdentity = numericIdentitySkeleton(rightText);
+  return leftIdentity.identityCount > 0
+    && rightIdentity.identityCount > 0
+    && leftIdentity.skeleton === rightIdentity.skeleton;
 }
 
 function normalizedFeatureText(value: string): string {
@@ -256,6 +279,7 @@ export function computeBookMapRetrievalQuality(
 
   const bookTitles = [normalized(bookMap.book), normalized(bookMap.short_title)];
   const summaryFeatures = new Map<string, Set<string>>();
+  const summaryNumericIdentityTexts = new Map<string, string>();
   const distinctiveFeatureCounts = new Map<string, number>();
   const titleRestatement = new Set<string>();
   for (const entry of normalizedEntries) {
@@ -263,6 +287,7 @@ export function computeBookMapRetrievalQuality(
     const titleWithoutChapter = removeLiteralValues(normalized(entry.item.title), bookTitles);
     const summaryWithoutTitle = removeLiteralValues(summaryWithoutChapter, [titleWithoutChapter]);
     summaryFeatures.set(entry.item.key, features(summaryWithoutChapter));
+    summaryNumericIdentityTexts.set(entry.item.key, removeLiteralValues(normalizeText(entry.item.summary), bookTitles));
     distinctiveFeatureCounts.set(entry.item.key, features(summaryWithoutTitle).size);
 
     if (titleWithoutChapter.length > 0 && normalizedFeatureRatio(summaryWithoutChapter, titleWithoutChapter) >= TITLE_RESTATEMENT_RATIO) {
@@ -332,10 +357,16 @@ export function computeBookMapRetrievalQuality(
         if (otherKey === item.key || exactGroupSet.has(otherKey)) continue;
         diagnostics && (diagnostics.candidateRefsConsidered += 1);
         const otherSummary = summaryFeatures.get(otherKey) ?? new Set<string>();
+        const otherSummaryText = summaryNumericIdentityTexts.get(otherKey) ?? "";
         diagnostics && (diagnostics.summaryComparisons += 1);
         if (
           jaccard(itemSummary, otherSummary) >= BOILERPLATE_JACCARD
-          && !differsOnlyByNumericIdentity(itemSummary, otherSummary)
+          && !differsOnlyByNumericIdentity(
+            itemSummary,
+            otherSummary,
+            summaryNumericIdentityTexts.get(item.key) ?? "",
+            otherSummaryText,
+          )
         ) peers.add(otherKey);
       }
     }
