@@ -886,3 +886,258 @@ export async function registerCollectionOverviewFixtures(page: Page): Promise<vo
   await jsonRoute(page, `**/data/collections/${COLLECTION_OVERVIEW_ROUTE_KEY}/edges.json`, COLLECTION_OVERVIEW_EDGES);
   await jsonRoute(page, `**/data/collections/${COLLECTION_OVERVIEW_ROUTE_KEY}/views/overview.json`, COLLECTION_OVERVIEW);
 }
+
+// ---------------------------------------------------------------------------
+// Task 8 reading-surface fixture: a valid two-book portable runtime with a rich
+// single-book map. It deliberately keeps the development layout fixture separate
+// from the older Gate fixtures so their contracts remain independently useful.
+// ---------------------------------------------------------------------------
+export const BOOK_MAP_ROUTE_KEY = "e2e-book-map--f00e2c";
+export const BOOK_MAP_BOOK_A = "map-book-a";
+export const BOOK_MAP_BOOK_B = "map-book-b";
+const BOOK_MAP_FINGERPRINT_A = "lsrc_mapbooka";
+const BOOK_MAP_FINGERPRINT_B = "lsrc_mapbookb";
+const BOOK_MAP_A_S1 = `${BOOK_MAP_BOOK_A}/s1`;
+const BOOK_MAP_A_S2 = `${BOOK_MAP_BOOK_A}/s2`;
+const BOOK_MAP_A_S3 = `${BOOK_MAP_BOOK_A}/s3`;
+const BOOK_MAP_A_S4 = `${BOOK_MAP_BOOK_A}/s4`;
+const BOOK_MAP_B_S1 = `${BOOK_MAP_BOOK_B}/s1`;
+
+const BOOK_MAP_ID = "019d3a60-0000-7000-8000-000000000001";
+
+export const BOOK_MAP_COLLECTION = {
+  id: BOOK_MAP_ID,
+  name: "E2E 单书地图阅读夹具",
+  description: "用于验证章节阅读、证据定位与节点详情布局的 portable runtime。",
+  slug: "e2e-book-map",
+  routeKey: BOOK_MAP_ROUTE_KEY,
+  contentLocale: "zh-CN",
+  skillName: "e2e-book-map",
+  skillBrowsePath: `dist/skills/${BOOK_MAP_ROUTE_KEY}`,
+  bookKeys: [BOOK_MAP_BOOK_A, BOOK_MAP_BOOK_B],
+  defaultCanvasPresetKey: "full-graph",
+  sourceMaintenanceStatus: null,
+  schemaVersion: 1,
+};
+
+function bookMapCanvasGroups(bookKey: string, title: string, nodeIds: readonly string[]) {
+  return [
+    { id: `${bookKey}-container`, key: `${bookKey}-container`, bookKey, parentGroupId: null, title, order: bookKey === BOOK_MAP_BOOK_A ? 1 : 2, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: `${bookKey}-theme`, key: `${bookKey}-theme`, bookKey, parentGroupId: `${bookKey}-container`, title: "主题阅读", order: 1, kind: "semantic" as const, placement: null, nodeIds: [...nodeIds] },
+  ];
+}
+
+function bookMapFullGraphGroups() {
+  return [
+    { id: `${BOOK_MAP_BOOK_A}-container`, key: `${BOOK_MAP_BOOK_A}-container`, bookKey: BOOK_MAP_BOOK_A, parentGroupId: null, title: "地图阅读示例书", order: 1, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: `${BOOK_MAP_BOOK_A}-theme-a`, key: "theme-a", bookKey: BOOK_MAP_BOOK_A, parentGroupId: `${BOOK_MAP_BOOK_A}-container`, title: "识别与排序", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_map2", "n_map3"] },
+    { id: `${BOOK_MAP_BOOK_A}-theme-b`, key: "theme-b", bookKey: BOOK_MAP_BOOK_A, parentGroupId: `${BOOK_MAP_BOOK_A}-container`, title: "条件与推进", order: 2, kind: "semantic" as const, placement: null, nodeIds: ["n_map1"] },
+    { id: `${BOOK_MAP_BOOK_A}-theme-c`, key: "theme-c", bookKey: BOOK_MAP_BOOK_A, parentGroupId: `${BOOK_MAP_BOOK_A}-container`, title: "行动准备", order: 3, kind: "semantic" as const, placement: null, nodeIds: ["n_map4"] },
+    { id: `${BOOK_MAP_BOOK_B}-container`, key: `${BOOK_MAP_BOOK_B}-container`, bookKey: BOOK_MAP_BOOK_B, parentGroupId: null, title: "关系对照示例书", order: 2, kind: "book" as const, placement: null, nodeIds: [] },
+    { id: `${BOOK_MAP_BOOK_B}-theme`, key: "theme-b-side", bookKey: BOOK_MAP_BOOK_B, parentGroupId: `${BOOK_MAP_BOOK_B}-container`, title: "对照视角", order: 1, kind: "semantic" as const, placement: null, nodeIds: ["n_mapb1"] },
+  ];
+}
+
+export const BOOK_MAP_BOOKS = [
+  {
+    schemaVersion: 3,
+    key: BOOK_MAP_BOOK_A,
+    displayIndex: 1,
+    title: "地图阅读示例书",
+    fullTitle: "地图阅读示例书完整书名",
+    author: "Fixture Author A",
+    language: "zh-CN",
+    focusSummary: "从章节证据出发，逐步阅读主题与知识点。",
+    colorToken: "book-1",
+    localSourceFingerprint: BOOK_MAP_FINGERPRINT_A,
+    outline: [
+      { chapterKey: "ch01", title: "第一章：识别问题", order: 1, digestPath: "books/map-book-a/chapter-digests/ch01.json", digestState: "ready" as const },
+      { chapterKey: "ch02", title: "第二章：建立条件", order: 2, digestPath: null, digestState: "unavailable" as const },
+      { chapterKey: "ch03", title: "第三章：推进实践", order: 3, digestPath: "books/map-book-a/chapter-digests/ch03.json", digestState: "ready" as const },
+    ],
+    themes: [
+      { key: "theme-a", title: "识别与排序", summary: "先把问题拆成可观察、可排序的知识点。", nodeIds: ["n_map2", "n_map3"] },
+      { key: "theme-b", title: "条件与推进", summary: "同一个方法跨越章节，连接判断与实践。", nodeIds: ["n_map1"] },
+      { key: "theme-c", title: "行动准备", summary: "在条件具备时形成下一步行动。", nodeIds: ["n_map4"] },
+    ],
+    nodeIds: ["n_map1", "n_map2", "n_map3", "n_map4"],
+    internalEdgeIds: ["e_map_internal"],
+    canvas: {
+      layout: "containers" as const,
+      groups: bookMapCanvasGroups(BOOK_MAP_BOOK_A, "地图阅读示例书", ["n_map1", "n_map2", "n_map3", "n_map4"]),
+      positions: { n_map1: { x: 0, y: 0 }, n_map2: { x: 0, y: 180 }, n_map3: { x: 0, y: 360 }, n_map4: { x: 0, y: 540 } },
+      edgeIds: ["e_map_internal"],
+    },
+  },
+  {
+    schemaVersion: 3,
+    key: BOOK_MAP_BOOK_B,
+    displayIndex: 2,
+    title: "关系对照示例书",
+    fullTitle: "关系对照示例书完整书名",
+    author: "Fixture Author B",
+    language: "zh-CN",
+    focusSummary: "提供跨书关系的另一端，用于验证 exact panorama 链接。",
+    colorToken: "book-2",
+    localSourceFingerprint: BOOK_MAP_FINGERPRINT_B,
+    outline: [{ chapterKey: "ch01", title: "第一章：对照视角", order: 1, digestPath: null, digestState: "unavailable" as const }],
+    themes: [{ key: "theme-b-side", title: "对照视角", summary: "另一端的可验证知识点。", nodeIds: ["n_mapb1"] }],
+    nodeIds: ["n_mapb1"],
+    internalEdgeIds: [],
+    canvas: {
+      layout: "containers" as const,
+      groups: bookMapCanvasGroups(BOOK_MAP_BOOK_B, "关系对照示例书", ["n_mapb1"]),
+      positions: { n_mapb1: { x: 0, y: 0 } },
+      edgeIds: [],
+    },
+  },
+] as const;
+
+export const BOOK_MAP_NODES = [
+  { id: "n_map1", type: "method" as const, title: "建立推进条件", summary: "先识别条件，再把同一方法带入后续实践。", bookKey: BOOK_MAP_BOOK_A, sourceKeys: [BOOK_MAP_A_S1, BOOK_MAP_A_S3], provenance: "author_explicit" as const, titleSource: "author_term" as const },
+  { id: "n_map2", type: "claim" as const, title: "先拆分问题", summary: "把复杂问题拆成可以逐项处理的部分。", bookKey: BOOK_MAP_BOOK_A, sourceKeys: [BOOK_MAP_A_S2], provenance: "author_explicit" as const, titleSource: "author_term" as const },
+  { id: "n_map3", type: "claim" as const, title: "按优先级排序", summary: "多个问题需要先按影响与紧迫度排序。", bookKey: BOOK_MAP_BOOK_A, sourceKeys: [BOOK_MAP_A_S2], provenance: "author_implied" as const, titleSource: "curated_label" as const },
+  { id: "n_map4", type: "method" as const, title: "准备下一步行动", summary: "当条件具备时，形成可执行的下一步。", bookKey: BOOK_MAP_BOOK_A, sourceKeys: [BOOK_MAP_A_S4], provenance: "author_explicit" as const, titleSource: "author_term" as const },
+  { id: "n_mapb1", type: "claim" as const, title: "从对照视角确认条件", summary: "另一种视角为推进条件提供交叉验证。", bookKey: BOOK_MAP_BOOK_B, sourceKeys: [BOOK_MAP_B_S1], provenance: "author_implied" as const, titleSource: "curated_label" as const },
+];
+
+export const BOOK_MAP_EDGES = [
+  { id: "e_map_cross", from: "n_map1", to: "n_mapb1", type: "supports" as const, explanation: "两个视角共同支持先建立推进条件再行动。", evidenceSourceKeys: [BOOK_MAP_A_S1, BOOK_MAP_B_S1], provenance: "agent_curated" as const, crossBook: true },
+  { id: "e_map_internal", from: "n_map2", to: "n_map3", type: "followed_by" as const, explanation: "拆分问题之后，再按优先级排序。", evidenceSourceKeys: [BOOK_MAP_A_S2], provenance: "agent_curated" as const, crossBook: false },
+];
+
+export const BOOK_MAP_SOURCES = [
+  { key: BOOK_MAP_A_S1, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch01", anchorIds: ["pa_map01"], quote: "先建立推进条件，再进入行动。", display: { chapterLabel: "第一章：识别问题", paragraphStart: 2, paragraphEnd: 2 }, referencedByNodeIds: ["n_map1"] },
+  { key: BOOK_MAP_A_S2, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch02", anchorIds: ["pa_map02", "pa_map02b"], quote: "把复杂问题拆分并排序。", display: { chapterLabel: "第二章：建立条件", paragraphStart: 4, paragraphEnd: 5 }, referencedByNodeIds: ["n_map2", "n_map3"] },
+  { key: BOOK_MAP_A_S3, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", anchorIds: ["pa_map03"], quote: "在实践中继续检验推进条件。", display: { chapterLabel: "第三章：推进实践", paragraphStart: 3, paragraphEnd: 3 }, referencedByNodeIds: ["n_map1"] },
+  { key: BOOK_MAP_A_S4, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", anchorIds: ["pa_map04"], quote: "准备下一步行动。", display: { chapterLabel: "第三章：推进实践", paragraphStart: 6, paragraphEnd: 6 }, referencedByNodeIds: ["n_map4"] },
+  { key: BOOK_MAP_B_S1, bookKey: BOOK_MAP_BOOK_B, chapterKey: "ch01", anchorIds: ["pa_mapb01"], quote: "从对照视角确认条件。", display: { chapterLabel: "第一章：对照视角", paragraphStart: 2, paragraphEnd: 2 }, referencedByNodeIds: ["n_mapb1"] },
+];
+
+const BOOK_MAP_GUIDE = {
+  summary: "沿着主题阅读建立推进条件。",
+  conclusion: "先识别，再排序，最后进入行动。",
+  steps: [{ key: "read-conditions", title: "阅读推进条件", explanation: "从章节证据观察条件如何形成。", why: "条件清晰后才能选择行动。", how: ["阅读章节摘要", "查看来源位置"], nodeIds: ["n_map1", "n_map2", "n_map3", "n_map4"], edgeIds: ["e_map_internal"], sourceKeys: [BOOK_MAP_A_S1, BOOK_MAP_A_S2] }],
+  conditions: [{ text: "问题已经被拆分为可处理的部分。", sourceKeys: [BOOK_MAP_A_S2] }],
+  limitations: [{ text: "这是用于开发验证的有限示例。", sourceKeys: [BOOK_MAP_A_S3] }],
+};
+
+function bookMapPreset(key: "full-graph" | "guided-reading", authored: boolean) {
+  const nodeIds = authored ? ["n_map1", "n_map2", "n_map3", "n_map4"] : ["n_map1", "n_map2", "n_map3", "n_map4", "n_mapb1"];
+  const groups = authored
+    ? bookMapCanvasGroups(BOOK_MAP_BOOK_A, "地图阅读示例书", nodeIds)
+    : bookMapFullGraphGroups();
+  return {
+    key,
+    kind: authored ? "common-question" as const : "full-graph" as const,
+    title: authored ? "推进条件导读" : "完整全景",
+    reason: authored ? "从条件到行动的主题阅读。" : "展示完整关系。",
+    priority: authored ? 1 : 0,
+    requiredForRelease: true,
+    ...(authored ? { subject: "如何让行动真正推进？" } : {}),
+    groups,
+    focusNodeIds: authored ? ["n_map1"] : [],
+    highlightEdgeIds: authored ? ["e_map_internal"] : ["e_map_cross"],
+    layoutEdgeIds: authored ? ["e_map_internal"] : ["e_map_cross", "e_map_internal"],
+    supportLinks: [],
+    positions: Object.fromEntries(nodeIds.map((nodeId, index) => [nodeId, { x: (index % 2) * 420, y: Math.floor(index / 2) * 220 }])),
+    fitNodeIds: nodeIds,
+    fitPadding: 48,
+    dimNonFocus: authored,
+    quickAccess: true,
+    guide: authored ? BOOK_MAP_GUIDE : null,
+  };
+}
+
+export const BOOK_MAP_KNOWLEDGE_PRESENTATION = {
+  schemaVersion: 2,
+  key: "knowledge-canvas",
+  type: "canvas" as const,
+  routeKey: BOOK_MAP_ROUTE_KEY,
+  layoutFingerprint: "lay_mapbook",
+  presets: [bookMapPreset("full-graph", false), bookMapPreset("guided-reading", true)],
+};
+
+export const BOOK_MAP_VIEW_INDEX = {
+  schemaVersion: 2,
+  routeKey: BOOK_MAP_ROUTE_KEY,
+  books: BOOK_MAP_BOOKS.map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex })),
+  totalNodeCount: BOOK_MAP_NODES.length,
+  entries: [
+    {
+      viewKey: "knowledge-canvas" as const, presetKey: "full-graph", type: "canvas" as const, kind: "full-graph" as const,
+      title: "完整全景", priority: 0, requiredForRelease: true, quickAccess: true, conclusion: null,
+      reason: "展示完整关系。", bookKeys: [BOOK_MAP_BOOK_A, BOOK_MAP_BOOK_B], nodeIds: ["n_map1", "n_map2", "n_map3", "n_map4", "n_mapb1"], nodeCount: 5, relationTypes: ["followed_by", "supports"] as const,
+    },
+    {
+      viewKey: "knowledge-canvas" as const, presetKey: "guided-reading", type: "canvas" as const, kind: "common-question" as const,
+      title: "推进条件导读", priority: 1, requiredForRelease: true, quickAccess: true, conclusion: BOOK_MAP_GUIDE.conclusion,
+      reason: "从条件到行动的主题阅读。", bookKeys: [BOOK_MAP_BOOK_A], nodeIds: ["n_map1", "n_map2", "n_map3", "n_map4"], nodeCount: 4, relationTypes: ["followed_by"] as const,
+    },
+  ],
+};
+
+export const BOOK_MAP_OVERVIEW = {
+  schemaVersion: 2,
+  routeKey: BOOK_MAP_ROUTE_KEY,
+  themeCoverage: [
+    ...BOOK_MAP_BOOKS[0]!.themes.map((theme) => ({ bookKey: BOOK_MAP_BOOK_A, ...theme, nodeCount: theme.nodeIds.length })),
+    ...BOOK_MAP_BOOKS[1]!.themes.map((theme) => ({ bookKey: BOOK_MAP_BOOK_B, ...theme, nodeCount: theme.nodeIds.length })),
+  ],
+  connections: [{ connectionKey: "map-connection", edgeId: "e_map_cross", title: "推进条件的跨书印证", type: "supports" as const, explanation: "两个视角共同支持先建立推进条件。", bookKeys: [BOOK_MAP_BOOK_A, BOOK_MAP_BOOK_B], nodeIds: ["n_map1", "n_mapb1"], target: { type: "canvas" as const, viewKey: "knowledge-canvas" as const, presetKey: "full-graph" } }],
+  recommendedConnectionKeys: ["map-connection"],
+};
+
+export const BOOK_MAP_DIGEST_CH01 = {
+  schemaVersion: 1,
+  bookKey: BOOK_MAP_BOOK_A,
+  chapterKey: "ch01",
+  summary: { text: "第一章开始建立推进条件。", sourceKeys: [BOOK_MAP_A_S1] },
+  concepts: [{ key: "map-concept", term: "推进条件", definition: "把问题变成可处理的部分。", sourceKeys: [BOOK_MAP_A_S1], promotedNodeIds: ["n_map1"] }],
+  methods: [], mechanisms: [], conditions: [], limitations: [],
+};
+export const BOOK_MAP_DIGEST_CH03 = {
+  schemaVersion: 1,
+  bookKey: BOOK_MAP_BOOK_A,
+  chapterKey: "ch03",
+  summary: { text: "第三章把条件带入实践。", sourceKeys: [BOOK_MAP_A_S3] },
+  concepts: [], methods: [{ key: "map-method", title: "检验推进条件", whenToUse: "进入实践时。", how: ["观察条件", "调整行动"], whyItWorks: "实践会检验条件是否充分。", sourceKeys: [BOOK_MAP_A_S3], limitations: [], promotedNodeIds: ["n_map1"] }], mechanisms: [], conditions: [], limitations: [],
+};
+
+const BOOK_MAP_LOCAL_ROOT_INDEX = { books: BOOK_MAP_BOOKS.map((book) => ({ bookKey: book.key, path: `books/${book.key}/index.json` })) };
+const BOOK_MAP_LOCAL_BOOK_INDEXES = Object.fromEntries(BOOK_MAP_BOOKS.map((book) => [book.key, {
+  bookKey: book.key,
+  localSourceFingerprint: book.key === BOOK_MAP_BOOK_A ? BOOK_MAP_FINGERPRINT_A : BOOK_MAP_FINGERPRINT_B,
+  chapters: book.outline.map((chapter) => ({ chapterKey: chapter.chapterKey, title: chapter.title, path: `chapters/${chapter.chapterKey}.json`, sha256: `sha256:${"b".repeat(64)}` })),
+}]));
+const BOOK_MAP_LOCAL_CHAPTERS = {
+  ch01: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch01", title: "第一章：识别问题", paragraphs: [{ anchorId: "pa_map01", order: 2, text: "先建立推进条件，再进入行动。" }] },
+  ch02: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch02", title: "第二章：建立条件", paragraphs: [{ anchorId: "pa_map02", order: 4, text: "把复杂问题拆分并排序。" }, { anchorId: "pa_map02b", order: 5, text: "把复杂问题按优先级继续整理。" }] },
+  ch03: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", title: "第三章：推进实践", paragraphs: [{ anchorId: "pa_map03", order: 3, text: "在实践中继续检验推进条件。" }, { anchorId: "pa_map04", order: 6, text: "准备下一步行动。" }] },
+  bookBCh01: { bookKey: BOOK_MAP_BOOK_B, chapterKey: "ch01", title: "第一章：对照视角", paragraphs: [{ anchorId: "pa_mapb01", order: 2, text: "从对照视角确认条件。" }] },
+};
+
+export async function registerBookMapRuntimeFixtures(page: Page): Promise<void> {
+  await jsonRoute(page, "**/data/index.json", {
+    schemaVersion: 1,
+    collections: [{ collectionId: BOOK_MAP_ID, routeKey: BOOK_MAP_ROUTE_KEY, name: BOOK_MAP_COLLECTION.name, description: BOOK_MAP_COLLECTION.description, books: BOOK_MAP_BOOKS.map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex, colorToken: book.colorToken })), bookCount: 2, presentationCount: 2, crossBookEdgeCount: 1, hasSkill: false }],
+  });
+  await jsonRoute(page, `**/data/collections/${BOOK_MAP_ROUTE_KEY}/collection.json`, BOOK_MAP_COLLECTION);
+  for (const book of BOOK_MAP_BOOKS) await jsonRoute(page, `**/data/books/${book.key}.json`, book);
+  await jsonRoute(page, `**/data/collections/${BOOK_MAP_ROUTE_KEY}/nodes.json`, BOOK_MAP_NODES);
+  await jsonRoute(page, `**/data/collections/${BOOK_MAP_ROUTE_KEY}/edges.json`, BOOK_MAP_EDGES);
+  await jsonRoute(page, `**/data/collections/${BOOK_MAP_ROUTE_KEY}/sources.json`, BOOK_MAP_SOURCES);
+  await jsonRoute(page, `**/data/collections/${BOOK_MAP_ROUTE_KEY}/knowledge-canvas.json`, BOOK_MAP_KNOWLEDGE_PRESENTATION);
+  await jsonRoute(page, `**/data/collections/${BOOK_MAP_ROUTE_KEY}/views/index.json`, BOOK_MAP_VIEW_INDEX);
+  await jsonRoute(page, `**/data/collections/${BOOK_MAP_ROUTE_KEY}/views/overview.json`, BOOK_MAP_OVERVIEW);
+  await jsonRoute(page, `**/data/books/${BOOK_MAP_BOOK_A}/chapter-digests/ch01.json`, BOOK_MAP_DIGEST_CH01);
+  await jsonRoute(page, `**/data/books/${BOOK_MAP_BOOK_A}/chapter-digests/ch03.json`, BOOK_MAP_DIGEST_CH03);
+  await jsonRoute(page, "**/local-sources/index.json", BOOK_MAP_LOCAL_ROOT_INDEX);
+  for (const book of BOOK_MAP_BOOKS) {
+    await jsonRoute(page, `**/local-sources/books/${book.key}/index.json`, BOOK_MAP_LOCAL_BOOK_INDEXES[book.key]);
+  }
+  await jsonRoute(page, `**/local-sources/books/${BOOK_MAP_BOOK_A}/chapters/ch01.json`, BOOK_MAP_LOCAL_CHAPTERS.ch01);
+  await jsonRoute(page, `**/local-sources/books/${BOOK_MAP_BOOK_A}/chapters/ch02.json`, BOOK_MAP_LOCAL_CHAPTERS.ch02);
+  await jsonRoute(page, `**/local-sources/books/${BOOK_MAP_BOOK_A}/chapters/ch03.json`, BOOK_MAP_LOCAL_CHAPTERS.ch03);
+  await jsonRoute(page, `**/local-sources/books/${BOOK_MAP_BOOK_B}/chapters/ch01.json`, BOOK_MAP_LOCAL_CHAPTERS.bookBCh01);
+}
