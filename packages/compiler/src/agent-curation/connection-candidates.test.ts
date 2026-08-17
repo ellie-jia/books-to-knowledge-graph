@@ -118,6 +118,27 @@ describe("generateConnectionCandidates", () => {
     })).toThrow();
   });
 
+  it("sorts supplement candidates by code points, independent of locale", () => {
+    const documents = [
+      document("alpha", "c", "q"),
+      document("zulu", "a", "r"),
+      document("eclair", "b", "s"),
+    ];
+    const result = generateConnectionCandidates({
+      documents,
+      exhaustiveThemePairLimit: 0,
+      agentSupplement: [
+        { themeRefs: [{ bookKey: "alpha", themeKey: "c" }, { bookKey: "eclair", themeKey: "b" }], reason: "plain bridge" },
+        { themeRefs: [{ bookKey: "alpha", themeKey: "c" }, { bookKey: "zulu", themeKey: "a" }], reason: "plain bridge" },
+      ],
+    });
+
+    expect(result.candidates.map((candidate) => candidate.themeRefs.map(scopedThemeKey).join("|"))).toEqual([
+      "alpha/c|eclair/b",
+      "alpha/c|zulu/a",
+    ]);
+  });
+
   it("includes prior stage input in mode selection before exhaustive enumeration", () => {
     const documents = [
       document("alpha", "first", "alphaunique"),

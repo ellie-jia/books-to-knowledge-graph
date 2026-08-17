@@ -268,7 +268,7 @@ function mergeSupplements(
       }));
     }
   }
-  return [...byPair.values()].sort((left, right) => pairKey(left.themeRefs).localeCompare(pairKey(right.themeRefs)));
+  return [...byPair.values()].sort((left, right) => compareCodePoints(pairKey(left.themeRefs), pairKey(right.themeRefs)));
 }
 
 function encodedInputBytes(documents: readonly DerivedThemeDocument[], candidates: readonly ConnectionCandidate[]): number {
