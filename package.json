@@ -16,7 +16,8 @@
     "build": "npm run build --workspace @bkg/web",
     "curate": "node --import tsx packages/compiler/src/curation/cli.ts",
     "compile": "node --import tsx packages/compiler/src/compile/cli.ts",
-    "serve:collection": "node --import tsx scripts/serve-published-collection.ts"
+    "serve:collection": "node --import tsx scripts/serve-published-collection.ts",
+    "serve:snapshots": "node --import tsx scripts/serve-published-collection.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

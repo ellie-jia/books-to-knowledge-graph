@@ -1,11 +1,15 @@
+import { O_NOFOLLOW, O_RDONLY } from "node:constants";
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 export type SnapshotFile = {
   readonly root: "dist" | "local-sources";
   readonly path: string;
   readonly size: number;
+  /** SHA-256 of the bytes that are served from the finalized snapshot. */
+  readonly sha256: string;
+  /** SHA-256 of the source bytes read while holding the publication lock. */
   readonly sourceSha256: string;
 };
 
@@ -21,6 +25,13 @@ export type SnapshotManifest = {
   readonly files: readonly SnapshotFile[];
 };
 
+export type VerifiedSnapshot = {
+  readonly snapshotPath: string;
+  readonly manifest: SnapshotManifest;
+  /** Immutable in-memory bytes keyed as `<root>/<path>`; serving never re-reads workspace files. */
+  readonly files: ReadonlyMap<string, Buffer>;
+};
+
 export type SnapshotClosureOptions = {
   readonly workspaceRoot: string;
   readonly sessionId?: string;
@@ -32,6 +43,18 @@ export type SnapshotClosureOptions = {
   readonly collectionBookKeys: readonly string[];
   readonly distFiles: readonly string[];
   readonly localSourceFiles: readonly string[];
+  /** Testable TTL for an owner-marked partial directory. */
+  readonly partialTtlMs?: number;
+  /** Test clock; production callers use Date.now. */
+  readonly now?: () => number;
+};
+
+type OwnerMarker = {
+  readonly schemaVersion: 1;
+  readonly sessionId: string;
+  readonly pid: number;
+  readonly createdAt: string;
+  readonly expiresAt: number;
 };
 
 export class SnapshotClosureError extends Error {
@@ -41,55 +64,361 @@ export class SnapshotClosureError extends Error {
   }
 }
 
+const DEFAULT_PARTIAL_TTL_MS = 60 * 60 * 1000;
+const SAFE_SESSION_ID = /^[A-Za-z0-9_-]+$/;
+
 function sha256(bytes: Uint8Array): string {
-  return "sha256:" + createHash("sha256").update(bytes).digest("hex");
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+function compareCodePoints(left: string, right: string): number {
+  let leftIndex = 0;
+  let rightIndex = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    const leftPoint = left.codePointAt(leftIndex)!;
+    const rightPoint = right.codePointAt(rightIndex)!;
+    if (leftPoint !== rightPoint) return leftPoint < rightPoint ? -1 : 1;
+    leftIndex += leftPoint > 0xffff ? 2 : 1;
+    rightIndex += rightPoint > 0xffff ? 2 : 1;
+  }
+  return leftIndex === left.length ? (rightIndex === right.length ? 0 : -1) : 1;
 }
 
 function safeRelative(path: string): string {
-  if (!path || path.includes("\\") || path.startsWith("/") || path.includes("\0") || path.split("/").some((part) => part === "." || part === ".." || part === "")) {
-    throw new SnapshotClosureError("snapshot 路径不安全：" + path);
+  if (
+    path.length === 0 ||
+    path.includes("\\") ||
+    path.startsWith("/") ||
+    path.includes("\0") ||
+    path.split("/").some((part) => part.length === 0 || part === "." || part === "..")
+  ) {
+    throw new SnapshotClosureError(`snapshot 路径不安全：${path}`);
   }
   return path;
 }
 
-async function copyFile(sourceRoot: string, targetRoot: string, path: string, root: SnapshotFile["root"]): Promise<SnapshotFile> {
-  safeRelative(path);
-  let source = resolve(sourceRoot);
-  for (const part of path.split("/")) {
-    source = join(source, part);
-    const info = await lstat(source).catch(() => null);
-    if (!info || info.isSymbolicLink()) throw new SnapshotClosureError("snapshot source 缺失或是 symlink：" + root + "/" + path);
+function assertSafeSessionId(sessionId: string): void {
+  if (!SAFE_SESSION_ID.test(sessionId) || sessionId.startsWith(".")) {
+    throw new SnapshotClosureError("sessionId 不安全");
   }
-  const before = await lstat(source);
-  if (!before.isFile()) throw new SnapshotClosureError("snapshot source 不是普通文件：" + root + "/" + path);
-  const bytes = await readFile(source);
-  const after = await lstat(source);
-  if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs) {
-    throw new SnapshotClosureError("snapshot source 在复制期间发生变化：" + root + "/" + path);
-  }
-  const target = join(targetRoot, ...path.split("/"));
-  await mkdir(dirname(target), { recursive: true, mode: 0o700 });
-  try {
-    await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
-  } catch (error) {
-    throw new SnapshotClosureError("snapshot copy failed：" + root + "/" + path, { cause: error });
-  }
-  return { root, path, size: bytes.byteLength, sourceSha256: sha256(bytes) };
 }
 
-export async function createSnapshotClosure(options: SnapshotClosureOptions): Promise<{ readonly snapshotPath: string; readonly manifest: SnapshotManifest }> {
-  const sessionId = options.sessionId ?? randomUUID().replaceAll("-", "");
-  if (!/^[A-Za-z0-9_-]+$/.test(sessionId) || sessionId.startsWith(".")) throw new SnapshotClosureError("sessionId 不安全");
-  const parent = join(resolve(options.workspaceRoot), ".work/serve-snapshots");
-  const partial = join(parent, "." + sessionId + ".partial");
-  const snapshotPath = join(parent, sessionId);
-  await mkdir(partial, { recursive: true, mode: 0o700 });
+async function assertDirectory(root: string, label: string): Promise<void> {
+  let info;
   try {
-    await writeFile(join(partial, "owner.json"), JSON.stringify({ schemaVersion: 1, sessionId, pid: process.pid, createdAt: new Date().toISOString() }), { flag: "wx", mode: 0o600 });
+    info = await lstat(root);
+  } catch (error) {
+    throw new SnapshotClosureError(`snapshot 根目录缺失：${label}`, { cause: error });
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    throw new SnapshotClosureError(`snapshot 根目录不是安全目录：${label}`);
+  }
+}
+
+async function ensureDirectoryChain(root: string, segments: readonly string[]): Promise<string> {
+  await assertDirectory(root, "workspaceRoot");
+  let current = resolve(root);
+  for (const segment of segments) {
+    current = join(current, segment);
+    let info = await lstat(current).catch(() => null);
+    if (!info) {
+      await mkdir(current, { mode: 0o700 });
+      info = await lstat(current);
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) throw new SnapshotClosureError(`snapshot 目录链不安全：${segments.join("/")}`);
+  }
+  return current;
+}
+
+async function assertNoSymlinkAncestors(root: string, relativePath: string, label: string): Promise<string> {
+  await assertDirectory(root, label);
+  let current = resolve(root);
+  for (const segment of relativePath.split("/")) {
+    current = join(current, segment);
+    let info;
+    try {
+      info = await lstat(current);
+    } catch (error) {
+      throw new SnapshotClosureError(`snapshot source 缺失：${label}/${relativePath}`, { cause: error });
+    }
+    if (info.isSymbolicLink()) {
+      throw new SnapshotClosureError(`snapshot source 是 symlink：${label}/${relativePath}`);
+    }
+    if (segment !== relativePath.split("/").at(-1) && !info.isDirectory()) {
+      throw new SnapshotClosureError(`snapshot source 祖先不是目录：${label}/${relativePath}`);
+    }
+  }
+  return current;
+}
+
+type FileIdentity = {
+  readonly dev: number;
+  readonly ino: number;
+  readonly size: number;
+  readonly mtimeMs: number;
+  readonly ctimeMs: number;
+};
+
+function sameFileStat(left: FileIdentity, right: FileIdentity): boolean {
+  return (
+    left.dev === right.dev &&
+    left.ino === right.ino &&
+    left.size === right.size &&
+    left.mtimeMs === right.mtimeMs &&
+    left.ctimeMs === right.ctimeMs
+  );
+}
+
+async function copyFile(
+  sourceRoot: string,
+  targetRoot: string,
+  path: string,
+  root: SnapshotFile["root"],
+): Promise<SnapshotFile> {
+  safeRelative(path);
+  const source = await assertNoSymlinkAncestors(sourceRoot, path, root);
+  let sourceHandle;
+  try {
+    sourceHandle = await open(source, O_RDONLY | O_NOFOLLOW);
+    const before = await sourceHandle.stat();
+    if (!before.isFile()) throw new SnapshotClosureError(`snapshot source 不是普通文件：${root}/${path}`);
+    const sourceBytes = await sourceHandle.readFile();
+    const after = await sourceHandle.stat();
+    if (!sameFileStat(before, after)) {
+      throw new SnapshotClosureError(`snapshot source 在复制期间发生变化：${root}/${path}`);
+    }
+    const pathAfterRead = await lstat(source);
+    if (pathAfterRead.isSymbolicLink() || !sameFileStat(before, pathAfterRead)) {
+      throw new SnapshotClosureError(`snapshot source 在复制期间发生变化：${root}/${path}`);
+    }
+
+    const target = join(targetRoot, ...path.split("/"));
+    await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+    const targetHandle = await open(target, "wx", 0o600);
+    try {
+      await targetHandle.writeFile(sourceBytes);
+      await targetHandle.sync();
+    } finally {
+      await targetHandle.close();
+    }
+    const servedBytes = await readFile(target);
+    if (servedBytes.length !== sourceBytes.length || !servedBytes.equals(sourceBytes)) {
+      throw new SnapshotClosureError(`snapshot copied bytes 不一致：${root}/${path}`);
+    }
+    return {
+      root,
+      path,
+      size: servedBytes.byteLength,
+      sha256: sha256(servedBytes),
+      sourceSha256: sha256(sourceBytes),
+    };
+  } catch (error) {
+    if (error instanceof SnapshotClosureError) throw error;
+    throw new SnapshotClosureError(`snapshot copy failed：${root}/${path}`, { cause: error });
+  } finally {
+    await sourceHandle?.close().catch(() => {});
+  }
+}
+
+function ownerMarkerFor(sessionId: string, now: number, ttlMs: number): OwnerMarker {
+  return {
+    schemaVersion: 1,
+    sessionId,
+    pid: process.pid,
+    createdAt: new Date(now).toISOString(),
+    expiresAt: now + ttlMs,
+  };
+}
+
+async function readOwnerMarker(path: string): Promise<OwnerMarker | null> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      (parsed as { schemaVersion?: unknown }).schemaVersion !== 1 ||
+      typeof (parsed as { sessionId?: unknown }).sessionId !== "string" ||
+      typeof (parsed as { pid?: unknown }).pid !== "number" ||
+      typeof (parsed as { createdAt?: unknown }).createdAt !== "string" ||
+      typeof (parsed as { expiresAt?: unknown }).expiresAt !== "number" ||
+      !Number.isFinite((parsed as { expiresAt: number }).expiresAt)
+    ) return null;
+    return parsed as OwnerMarker;
+  } catch {
+    return null;
+  }
+}
+
+async function removeOwnedPartial(partial: string, sessionId: string, now: number): Promise<void> {
+  let info;
+  try {
+    info = await lstat(partial);
+  } catch {
+    return;
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) return;
+  const marker = await readOwnerMarker(join(partial, "owner.json"));
+  if (!marker || marker.sessionId !== sessionId || marker.expiresAt > now) return;
+  await rm(partial, { recursive: true, force: true });
+}
+
+async function fsyncPath(path: string): Promise<void> {
+  const handle = await open(path, "r");
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+async function writeDurableFile(path: string, bytes: string): Promise<void> {
+  const temporaryPath = `${path}.${randomUUID().replaceAll("-", "")}.tmp`;
+  const handle = await open(temporaryPath, "wx", 0o600);
+  try {
+    await handle.writeFile(bytes, "utf8");
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  try {
+    await rename(temporaryPath, path);
+  } catch (error) {
+    await rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+function validateDeclarations(options: SnapshotClosureOptions): void {
+  if (!isAbsolute(options.workspaceRoot)) throw new SnapshotClosureError("workspaceRoot 必须是绝对路径");
+  const seen = new Set<string>();
+  for (const [root, paths] of [["dist", options.distFiles], ["local-sources", options.localSourceFiles]] as const) {
+    for (const path of paths) {
+      safeRelative(path);
+      const key = `${root}\0${path}`;
+      if (seen.has(key)) throw new SnapshotClosureError(`snapshot 路径重复：${root}/${path}`);
+      seen.add(key);
+    }
+  }
+  if (seen.size === 0) throw new SnapshotClosureError("snapshot 闭包为空");
+}
+
+function isSha256(value: unknown): value is string {
+  return typeof value === "string" && /^sha256:[0-9a-f]{64}$/.test(value);
+}
+
+function parseSnapshotManifest(value: unknown, snapshotId: string): SnapshotManifest {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new SnapshotClosureError("snapshot manifest 不是对象");
+  }
+  const manifest = value as Record<string, unknown>;
+  const expectedKeys = new Set([
+    "schemaVersion",
+    "sessionId",
+    "runId",
+    "routeKey",
+    "publicationFingerprint",
+    "actionHash",
+    "outputManifestHash",
+    "collectionBookKeys",
+    "files",
+  ]);
+  if (Object.keys(manifest).some((key) => !expectedKeys.has(key)) || expectedKeys.size !== Object.keys(manifest).length) {
+    throw new SnapshotClosureError("snapshot manifest 字段不符合合同");
+  }
+  if (manifest.schemaVersion !== 1 || manifest.sessionId !== snapshotId || typeof manifest.runId !== "string" || typeof manifest.routeKey !== "string" || typeof manifest.publicationFingerprint !== "string" || !isSha256(manifest.actionHash) || !isSha256(manifest.outputManifestHash) || !Array.isArray(manifest.collectionBookKeys) || manifest.collectionBookKeys.some((key) => typeof key !== "string") || !Array.isArray(manifest.files)) {
+    throw new SnapshotClosureError("snapshot manifest 绑定字段不符合合同");
+  }
+  assertSafeSessionId(snapshotId);
+  const files: SnapshotFile[] = [];
+  let previousKey = "";
+  for (const item of manifest.files) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) throw new SnapshotClosureError("snapshot manifest file 条目不符合合同");
+    const record = item as Record<string, unknown>;
+    if (Object.keys(record).length !== 5 || typeof record.root !== "string" || (record.root !== "dist" && record.root !== "local-sources") || typeof record.path !== "string" || typeof record.size !== "number" || !Number.isSafeInteger(record.size) || record.size < 0 || !isSha256(record.sha256) || !isSha256(record.sourceSha256)) {
+      throw new SnapshotClosureError("snapshot manifest file 条目不符合合同");
+    }
+    const path = safeRelative(record.path);
+    const key = `${record.root}/${path}`;
+    if (previousKey !== "" && compareCodePoints(previousKey, key) >= 0) throw new SnapshotClosureError("snapshot manifest files 必须排序且唯一");
+    previousKey = key;
+    files.push({ root: record.root, path, size: record.size, sha256: record.sha256, sourceSha256: record.sourceSha256 });
+  }
+  if (files.length === 0) throw new SnapshotClosureError("snapshot manifest 闭包为空");
+  return {
+    schemaVersion: 1,
+    sessionId: snapshotId,
+    runId: manifest.runId,
+    routeKey: manifest.routeKey,
+    publicationFingerprint: manifest.publicationFingerprint,
+    actionHash: manifest.actionHash,
+    outputManifestHash: manifest.outputManifestHash,
+    collectionBookKeys: [...manifest.collectionBookKeys],
+    files,
+  };
+}
+
+export async function loadVerifiedSnapshot(snapshotPath: string): Promise<VerifiedSnapshot> {
+  if (!isAbsolute(snapshotPath)) throw new SnapshotClosureError("snapshotPath 必须是绝对路径");
+  const normalizedPath = resolve(snapshotPath);
+  const rootInfo = await lstat(normalizedPath).catch(() => null);
+  if (!rootInfo || rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new SnapshotClosureError("snapshot 根目录不安全");
+  const snapshotId = normalizedPath.split("/").at(-1) ?? "";
+  assertSafeSessionId(snapshotId);
+  const manifestPath = await assertNoSymlinkAncestors(normalizedPath, "snapshot-manifest.json", "snapshot");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(manifestPath, "utf8"));
+  } catch (error) {
+    throw new SnapshotClosureError("snapshot manifest 缺失或不是合法 JSON", { cause: error });
+  }
+  const manifest = parseSnapshotManifest(parsed, snapshotId);
+  const bytes = new Map<string, Buffer>();
+  for (const file of manifest.files) {
+    const relative = `${file.root}/${file.path}`;
+    const absolute = await assertNoSymlinkAncestors(normalizedPath, relative, "snapshot");
+    const actual = await readFile(absolute);
+    const info = await lstat(absolute);
+    if (!info.isFile() || actual.byteLength !== file.size || sha256(actual) !== file.sha256) {
+      throw new SnapshotClosureError(`snapshot file hash 不匹配：${relative}`);
+    }
+    bytes.set(relative, Buffer.from(actual));
+  }
+  return { snapshotPath: normalizedPath, manifest, files: bytes };
+}
+
+export async function createSnapshotClosure(
+  options: SnapshotClosureOptions,
+): Promise<{ readonly snapshotPath: string; readonly manifest: SnapshotManifest }> {
+  validateDeclarations(options);
+  const sessionId = options.sessionId ?? randomUUID().replaceAll("-", "");
+  assertSafeSessionId(sessionId);
+  const now = options.now ?? Date.now;
+  const ttlMs = options.partialTtlMs ?? DEFAULT_PARTIAL_TTL_MS;
+  if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0) throw new SnapshotClosureError("partialTtlMs 不安全");
+  const workspaceRoot = resolve(options.workspaceRoot);
+  const parent = await ensureDirectoryChain(workspaceRoot, [".work", "serve-snapshots"]);
+
+  const partial = join(parent, `.${sessionId}.partial`);
+  const snapshotPath = join(parent, sessionId);
+  const existingFinal = await lstat(snapshotPath).catch(() => null);
+  if (existingFinal) throw new SnapshotClosureError(`snapshot session 已存在：${sessionId}`);
+  await removeOwnedPartial(partial, sessionId, now());
+  if (await lstat(partial).catch(() => null)) {
+    throw new SnapshotClosureError(`snapshot partial 已存在且不可安全清理：${sessionId}`);
+  }
+  await mkdir(partial, { recursive: false, mode: 0o700 });
+
+  try {
+    const owner = ownerMarkerFor(sessionId, now(), ttlMs);
+    await writeDurableFile(join(partial, "owner.json"), JSON.stringify(owner));
     const files: SnapshotFile[] = [];
-    for (const path of options.distFiles) files.push(await copyFile(join(options.workspaceRoot, "dist"), join(partial, "dist"), path, "dist"));
-    for (const path of options.localSourceFiles) files.push(await copyFile(join(options.workspaceRoot, "local-sources"), join(partial, "local-sources"), path, "local-sources"));
-    if (files.length === 0) throw new SnapshotClosureError("snapshot 闭包为空");
+    for (const path of [...options.distFiles].sort(compareCodePoints)) {
+      files.push(await copyFile(join(workspaceRoot, "dist"), join(partial, "dist"), path, "dist"));
+    }
+    for (const path of [...options.localSourceFiles].sort(compareCodePoints)) {
+      files.push(await copyFile(join(workspaceRoot, "local-sources"), join(partial, "local-sources"), path, "local-sources"));
+    }
+    files.sort((left, right) => compareCodePoints(`${left.root}/${left.path}`, `${right.root}/${right.path}`));
     const manifest: SnapshotManifest = {
       schemaVersion: 1,
       sessionId,
@@ -101,11 +430,15 @@ export async function createSnapshotClosure(options: SnapshotClosureOptions): Pr
       collectionBookKeys: [...options.collectionBookKeys],
       files,
     };
-    await writeFile(join(partial, "snapshot-manifest.json"), JSON.stringify(manifest), { flag: "wx", mode: 0o600 });
+    await writeDurableFile(join(partial, "snapshot-manifest.json"), `${JSON.stringify(manifest)}\n`);
+    await fsyncPath(partial);
+    await rm(join(partial, "owner.json"), { force: false });
+    await fsyncPath(partial);
     await rename(partial, snapshotPath);
+    await fsyncPath(parent);
     return { snapshotPath, manifest };
   } catch (error) {
-    await rm(partial, { recursive: true, force: true }).catch(() => {});
+    await removeOwnedPartial(partial, sessionId, Number.MAX_SAFE_INTEGER).catch(() => {});
     if (error instanceof SnapshotClosureError) throw error;
     throw new SnapshotClosureError("snapshot creation failed", { cause: error });
   }
