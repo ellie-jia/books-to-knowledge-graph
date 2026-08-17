@@ -43,11 +43,35 @@ describe("P1-C3 host acceptance validator", () => {
   it("rejects presentation and approval in the same user turn", () => {
     expect(() => validateP1C3HostAcceptance(receipt({
       turns: [
-        { turnId: "turn-1", role: "user", events: [{ kind: "presentation", turnId: "turn-1" }, { kind: "agent_turn_ended", turnId: "turn-1" }, { kind: "approval", turnId: "turn-1" }] },
+        { turnId: "turn-1", role: "user", events: [{ kind: "presentation", turnId: "turn-1" }, { kind: "agent_turn_ended", turnId: "turn-1" }] },
         { turnId: "turn-2", role: "user", events: [{ kind: "approval", turnId: "turn-2" }] },
       ],
       decision: { ...receipt().decision, turnId: "turn-1" },
-    }))).toThrow(/different user turns/);
+    }))).toThrow(/different, ordered user turns/);
+  });
+
+  it("rejects any approval event in the first user turn", () => {
+    const value = receipt();
+    value.turns[0]!.events.push({ kind: "approval", turnId: "turn-1" });
+    expect(() => validateP1C3HostAcceptance(value)).toThrow(/forbidden in the first user turn/);
+  });
+
+  it("rejects an end-turn before presentation", () => {
+    const value = receipt();
+    value.turns[0]!.events = [
+      { kind: "agent_turn_ended", turnId: "turn-1" },
+      { kind: "presentation", turnId: "turn-1" },
+    ];
+    expect(() => validateP1C3HostAcceptance(value)).toThrow(/presentation must be the first/);
+  });
+
+  it("rejects a second-turn event before approval", () => {
+    const value = receipt();
+    value.turns[1]!.events = [
+      { kind: "decision_write", turnId: "turn-2", path: ".work/decision.json" },
+      { kind: "approval", turnId: "turn-2" },
+    ];
+    expect(() => validateP1C3HostAcceptance(value)).toThrow(/approval must be the first/);
   });
 
   it("rejects a missing end-turn marker", () => {
