@@ -6,6 +6,7 @@ describe("curation transfer manifest", () => {
   it("binds every non-chapter stage and the chapter upstream ceiling deterministically", () => {
     const first = computeCurationTransferManifest({
       profile: "standard",
+      collectionBookKeys: ["book-a", "book-b"],
       affectedBookKeys: ["book-b", "book-a", "book-a"],
       affectedChapterCount: 8,
       requiredStages: AGENT_STAGE_ORDER,
@@ -13,6 +14,7 @@ describe("curation transfer manifest", () => {
     });
     const second = computeCurationTransferManifest({
       profile: "standard",
+      collectionBookKeys: ["book-a", "book-b"],
       affectedBookKeys: ["book-a", "book-b"],
       affectedChapterCount: 8,
       requiredStages: AGENT_STAGE_ORDER,
@@ -28,12 +30,14 @@ describe("curation transfer manifest", () => {
       "quality-review",
     ]);
     expect(first.upstreamOutputCeilings[0]?.outputs.map((output) => output.itemCount)).toEqual([8, 2]);
+    expect(first.collectionBookKeys).toEqual(["book-a", "book-b"]);
     expect(() => assertCurationTransferManifestHash(first)).not.toThrow();
   });
 
   it("rejects a content change under the previously confirmed manifest hash", () => {
     const manifest = computeCurationTransferManifest({
       profile: "quick",
+      collectionBookKeys: ["book-a"],
       affectedBookKeys: ["book-a"],
       affectedChapterCount: 0,
       requiredStages: ["guides", "quality-review"],
@@ -50,12 +54,14 @@ describe("curation transfer manifest", () => {
   it("requires a non-chapter stage and chapter inventory when chapter analysis is requested", () => {
     expect(() => computeCurationTransferManifest({
       profile: "standard",
+      collectionBookKeys: ["book-a"],
       affectedBookKeys: ["book-a"],
       affectedChapterCount: 1,
       requiredStages: ["chapter-digests"],
     })).toThrow(/非章节 stage/);
     expect(() => computeCurationTransferManifest({
       profile: "standard",
+      collectionBookKeys: ["book-a"],
       affectedBookKeys: ["book-a"],
       affectedChapterCount: 0,
       requiredStages: ["chapter-digests", "book-maps"],

@@ -61,6 +61,7 @@ const acceptedRelationSchema = z
 export const connectionDispositionReceiptSchema = z
   .object({
     schemaVersion: z.literal(CONNECTION_DISPOSITION_RECEIPT_SCHEMA_VERSION),
+    priorAuthoritySnapshotHash: sha256Schema,
     dispositions: z.array(connectionDispositionSchema),
     acceptedRelations: z.array(acceptedRelationSchema),
     receiptHash: sha256Schema,

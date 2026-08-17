@@ -174,7 +174,7 @@ function assertRetainedConnectionMembers(
  * before connections so unrelated malformed relation files can be ignored, while malformed
  * membership or any related authority error remains fail-closed.
  */
-export async function loadRelevantPriorConnections(
+async function loadRelevantPriorConnectionsUnlocked(
   workspaceRoot: string,
   collectionBookKeys: readonly string[],
 ): Promise<PriorConnectionsResult> {
@@ -183,7 +183,7 @@ export async function loadRelevantPriorConnections(
     throw new Error("collectionBookKeys 必须是非空且不重复的 semantic keys");
   }
   const targetBooks = new Set(parsedCollectionBookKeys);
-  return withPublicationReadLock(workspaceRoot, async () => {
+  {
     const root = resolve(workspaceRoot);
     const collectionsRoot = join(root, CURATION_COLLECTIONS_DIR);
     const rootInfo = await lstat(collectionsRoot);
@@ -245,7 +245,22 @@ export async function loadRelevantPriorConnections(
       priorConnections: validatedPriorConnections,
       priorAuthoritySnapshotHash: hashCanonical(authoritySnapshot),
     };
-  });
+  }
+}
+
+export async function loadRelevantPriorConnections(
+  workspaceRoot: string,
+  collectionBookKeys: readonly string[],
+): Promise<PriorConnectionsResult> {
+  return withPublicationReadLock(workspaceRoot, () => loadRelevantPriorConnectionsUnlocked(workspaceRoot, collectionBookKeys));
+}
+
+/** Use only while the caller already holds the exclusive publication lock. */
+export async function loadRelevantPriorConnectionsUnderPublicationLock(
+  workspaceRoot: string,
+  collectionBookKeys: readonly string[],
+): Promise<PriorConnectionsResult> {
+  return loadRelevantPriorConnectionsUnlocked(workspaceRoot, collectionBookKeys);
 }
 
 export const discoverRelevantPriorConnections = loadRelevantPriorConnections;

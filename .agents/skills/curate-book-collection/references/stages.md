@@ -7,7 +7,7 @@ are hash-bound, resumable, and limited to the declared candidate roots.
 |---|---|---|
 | chapter-digests | bounded chapter requests and private anchor inventories | chapter-source registries, Digest YAML, provisional receipts |
 | book-maps | provisional/authority Digests and source registries | private promotion assessments and Book Map YAML |
-| connections | final maps and bounded source evidence | connections YAML and pair assessments |
+| connections | final maps, bounded source evidence, and Compiler candidate artifacts | connections YAML and connection disposition receipt |
 | presentations | graph and profile | Canvas/MethodChain YAML |
 | guides | authored views, graph, and sources | evidence-backed guide fields |
 | quality-review | complete candidate, consume the run-bound theme assessment, and report | quality-review JSON |

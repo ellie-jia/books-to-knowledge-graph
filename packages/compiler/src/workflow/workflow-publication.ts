@@ -1,9 +1,10 @@
-import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   agentCurationProgressSchema,
   collectionCurationSchema,
+  connectionDispositionReceiptSchema,
   publicationSourceManifestSchema,
   type PublicationSourceManifest,
   type GenerationDecision,
@@ -39,6 +40,8 @@ import { recomputeAndVerifyChangeSet } from "./update-coordinator.js";
 import { buildCurationDescriptor, buildCurationLock, parseCurationLock } from "../agent-curation/descriptor.js";
 import { parsePromotionFinalizationReceipt } from "../agent-curation/finalize-promotions.js";
 import { hasCompleteAgentPromotionCommitments } from "../agent-curation/promotion-commitments.js";
+import { assertConnectionDispositionPriorAuthoritySnapshot, assertConnectionDispositionReceiptHash, connectionDispositionRelativePath } from "../agent-curation/connection-disposition.js";
+import { loadRelevantPriorConnectionsUnderPublicationLock } from "../agent-curation/prior-connections.js";
 
 /**
  * Production bridge from a ready workflow run to the existing publication candidate builder and
@@ -246,6 +249,37 @@ export type FinalizeReadyRunOptions = {
   /** Fault-injection hook forwarded verbatim to `finalizeWorkflowRun`/`commitPublicationTransactionSafely` — see `publication/transaction.ts`'s `TransactionStepHook` for the exact step labels. Production callers never pass one. */
   readonly onStep?: TransactionStepHook;
 };
+
+/**
+ * The connections stage reads authoritative prior relations before writing its receipt. Re-read
+ * that authority while the final publication lock is held so a late authority edit cannot be
+ * silently published against a stale disposition closure.
+ */
+async function assertConnectionDispositionAuthoritySnapshot(
+  workspaceRoot: string,
+  run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+  allBookKeys: readonly string[],
+): Promise<void> {
+  const runRoot = join(resolve(workspaceRoot), `.work/collections/${run.runId}`);
+  const progressPath = join(runRoot, "agent-curation/progress.json");
+  if (!(await pathExists(progressPath))) return;
+  const progress = agentCurationProgressSchema.parse(JSON.parse(await readFile(progressPath, "utf8")));
+  if (!progress.requiredStages.includes("connections")) return;
+  const receiptPath = join(runRoot, connectionDispositionRelativePath(run.runId));
+  const receipt = connectionDispositionReceiptSchema.parse(JSON.parse(await readFile(receiptPath, "utf8")));
+  assertConnectionDispositionReceiptHash(receipt);
+
+  const authorityCollectionsRoot = join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR);
+  let priorAuthoritySnapshotHash = hashCanonical([]);
+  try {
+    const authorityInfo = await lstat(authorityCollectionsRoot);
+    if (authorityInfo.isSymbolicLink() || !authorityInfo.isDirectory()) throw new Error(`权威 collections 目录非法：${authorityCollectionsRoot}`);
+    priorAuthoritySnapshotHash = (await loadRelevantPriorConnectionsUnderPublicationLock(workspaceRoot, allBookKeys)).priorAuthoritySnapshotHash;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  assertConnectionDispositionPriorAuthoritySnapshot(receipt, priorAuthoritySnapshotHash);
+}
 
 async function readCollectionSkillFields(
   candidateOrAuthorityCollectionsRoot: string,
@@ -467,6 +501,7 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       currentRun.status === "ready_to_publish" ? detectNoChangeResult(workspaceRoot, currentRun) : null,
     ...(options.onStep ? { onStep: options.onStep } : {}),
     writeNonReceiptCandidateFiles: async (candidateRoot) => {
+      await assertConnectionDispositionAuthoritySnapshot(workspaceRoot, run, options.allBookKeys);
       // Target route: books from this run's own candidate (falling back to authority per-book),
       // collection curation from the run's own candidate (falling back to authority wholesale for
       // a pure rename, whose .work/.../curation/ is never populated at all).

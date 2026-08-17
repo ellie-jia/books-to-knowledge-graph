@@ -15,7 +15,7 @@ blanket `chapter_specific_detail` rationale to hide an uncovered core candidate,
 supporting reference unless the selected node actually communicates that knowledge.
 
 Compiler checks schema, source resolution, one-to-one accounting, core semantic coverage, deterministic ordering, caps,
-duplicate identities, dangling references, pair completeness, guide resolution, safety scans and
+duplicate identities, dangling references, connection disposition closure, guide resolution, safety scans and
 portable quote budgets. The Agent attests only semantic judgments: standalone value,
 actionable/explanatory value, reusability, and cross-chapter/cross-book support. Do not emit raw
 text, confidence scores, probabilities, hidden reasoning, domain-specific reserved keys, or model

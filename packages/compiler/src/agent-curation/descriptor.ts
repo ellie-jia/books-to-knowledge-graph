@@ -1,4 +1,4 @@
-import { curationDescriptorSchema, curationLockSchema, type CollectionCuration, type CurationDescriptor, type CurationLock, type PromotionCommitment } from "@bkg/schema";
+import { CONNECTIONS_CONTRACT_VERSION, CURATION_PROFILE_CONTRACT_VERSION, QUALITY_REVIEW_CONTRACT_VERSION, curationDescriptorSchema, curationLockSchema, type CollectionCuration, type CurationDescriptor, type CurationLock, type PromotionCommitment } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { loadSkillContract, type LoadedSkillContract } from "./load-skill-contract.js";
 
@@ -29,13 +29,13 @@ export function buildCurationDescriptor(options: DescriptorOptions): CurationDes
     profile: options.collection.curationProfile,
     agentSkill: { name: skill.name, skillVersion: skill.skillVersion, treeHash: skill.treeHash },
     contracts: {
-      curationProfile: skill.profileContractVersion,
+      curationProfile: CURATION_PROFILE_CONTRACT_VERSION,
       chapterDigest: "1.0.0",
       bookMap: "1.2.0",
-      connections: "1.0.0",
+      connections: CONNECTIONS_CONTRACT_VERSION,
       presentations: "1.0.0",
       viewGuide: "1.0.0",
-      qualityReview: "1.1.0",
+      qualityReview: QUALITY_REVIEW_CONTRACT_VERSION,
     },
     promptVersions: skill.promptVersions,
     dependencyScopes: skill.dependencyScopes,

@@ -31,8 +31,10 @@ export const curationTransferArtifactKindSchema = z.enum([
   "source_span",
   "promotion_assessment",
   "promotion_finalization",
-  "pair_assessment",
   "connection",
+  "theme_documents",
+  "connection_candidates",
+  "connection_disposition_receipt",
   "presentation",
   "guide",
   "coverage_report",
@@ -56,8 +58,9 @@ const stageBudgetSchema = z.object({
 }).strict();
 
 export const curationTransferManifestSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   profile: curationProfileSchema,
+  collectionBookKeys: sortedUnique(semanticKeySchema, 1),
   affectedBookKeys: sortedUnique(semanticKeySchema),
   upstreamOutputCeilings: z.array(z.object({
     stage: z.literal("chapter-digests"),
@@ -82,8 +85,9 @@ export const curationTransferManifestSchema = z.object({
     if (index <= previous) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "curation transfer stages 必须按协议顺序且无重复" });
     previous = index;
     if (stage.knownInputBytes > stage.maxInputBytes) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${stage.stage} 的已知输入超过确认上限` });
-    for (const bookKey of stage.bookKeys) if (!value.affectedBookKeys.includes(bookKey)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${stage.stage} 引用了未受影响书籍 ${bookKey}` });
+    for (const bookKey of stage.bookKeys) if (!value.collectionBookKeys.includes(bookKey)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${stage.stage} 引用了不属于当前 collection 的书籍 ${bookKey}` });
   }
+  for (const bookKey of value.affectedBookKeys) if (!value.collectionBookKeys.includes(bookKey)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `affectedBookKeys 必须是 collectionBookKeys 的子集：${bookKey}` });
   for (const ceiling of value.upstreamOutputCeilings) {
     const digest = ceiling.outputs.find((output) => output.kind === "chapter_digest");
     const registry = ceiling.outputs.find((output) => output.kind === "chapter_source_registry");

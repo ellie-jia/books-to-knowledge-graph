@@ -3,10 +3,12 @@ import { curationProfileSchema } from "./curation-profile.js";
 import { sha256Schema } from "./primitives.js";
 import { agentStageSchema } from "./agent-curation.js";
 
+export const QUALITY_REVIEW_CONTRACT_VERSION = "2.0.0" as const;
+
 export const qualityCheckIdSchema = z.enum([
   "chapter-coverage", "promotion-assessments", "finalization-completeness", "eligibility-selection-convergence",
   "identity-transitions", "promotion-counts", "unresolved-refs", "duplicate-nodes", "unsupported-relations",
-  "pair-completeness", "profile-caps", "guide-completeness", "portable-quote-budget", "raw-text-leakage",
+  "connection-disposition-closure", "profile-caps", "guide-completeness", "portable-quote-budget", "raw-text-leakage",
   "forbidden-paths", "prompt-injection-shapes", "domain-hardcoding-scan",
   "theme-summary-grounding",
 ]);

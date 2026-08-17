@@ -9,7 +9,7 @@ const profileContractShape = {
   maxCrossBookConnections: z.number().int().nonnegative(),
   maxAuthoredCanvasViews: z.number().int().nonnegative(),
   maxMethodChains: z.number().int().nonnegative(),
-  requirePairAssessment: z.boolean(),
+  requireConnectionDisposition: z.boolean(),
   chapterDigestCoverageRatio: z.literal(1),
 };
 
@@ -26,7 +26,7 @@ export const CURATION_PROFILE_CONTRACTS: Readonly<Record<CurationProfile, Curati
     maxCrossBookConnections: 8,
     maxAuthoredCanvasViews: 3,
     maxMethodChains: 1,
-    requirePairAssessment: true,
+    requireConnectionDisposition: true,
     chapterDigestCoverageRatio: 1,
   },
   standard: {
@@ -34,7 +34,7 @@ export const CURATION_PROFILE_CONTRACTS: Readonly<Record<CurationProfile, Curati
     maxCrossBookConnections: 24,
     maxAuthoredCanvasViews: 8,
     maxMethodChains: 3,
-    requirePairAssessment: true,
+    requireConnectionDisposition: true,
     chapterDigestCoverageRatio: 1,
   },
   deep: {
@@ -42,14 +42,13 @@ export const CURATION_PROFILE_CONTRACTS: Readonly<Record<CurationProfile, Curati
     maxCrossBookConnections: 60,
     maxAuthoredCanvasViews: 16,
     maxMethodChains: 6,
-    requirePairAssessment: true,
+    requireConnectionDisposition: true,
     chapterDigestCoverageRatio: 1,
   },
 };
 
-export const CURATION_PROFILE_CONTRACT_VERSION = "1.0.0" as const;
+export const CURATION_PROFILE_CONTRACT_VERSION = "2.0.0" as const;
 
 export function getCurationProfileContract(profile: CurationProfile): CurationProfileContract {
   return CURATION_PROFILE_CONTRACTS[profile];
 }
-

@@ -62,7 +62,7 @@ async function writePublishedWorkspace(run: WorkflowRun = publishedRun()): Promi
   const descriptorBase = {
       schemaVersion: 1, collectionId: COLLECTION_ID, routeKey: ROUTE_KEY, profile: "standard",
       agentSkill: { name: "curate-book-collection", skillVersion: "1.0.0", treeHash: SHA },
-      contracts: { curationProfile: "1.0.0", chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "1.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "1.0.0" },
+      contracts: { curationProfile: "2.0.0", chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "2.0.0" },
       promptVersions: { chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "1.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "1.0.0" },
       dependencyScopes: { curationProfile: [], chapterDigest: [], bookMap: [], connections: [], presentations: [], viewGuide: [], qualityReview: [] },
   };

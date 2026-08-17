@@ -146,7 +146,8 @@ export async function prepareGuideRecuration(options: {
     chapterTransferManifest: null,
     curationTransferManifest: computeCurationTransferManifest({
       profile: located.collection.curationProfile,
-      affectedBookKeys: located.collection.bookKeys,
+      collectionBookKeys: located.collection.bookKeys,
+      affectedBookKeys: [],
       affectedChapterCount: 0,
       requiredStages: ["guides", "quality-review"],
     }),

@@ -14,7 +14,7 @@ describe("curation profiles", () => {
         maxCrossBookConnections: 8,
         maxAuthoredCanvasViews: 3,
         maxMethodChains: 1,
-        requirePairAssessment: true,
+        requireConnectionDisposition: true,
         chapterDigestCoverageRatio: 1,
       },
       standard: {
@@ -22,7 +22,7 @@ describe("curation profiles", () => {
         maxCrossBookConnections: 24,
         maxAuthoredCanvasViews: 8,
         maxMethodChains: 3,
-        requirePairAssessment: true,
+        requireConnectionDisposition: true,
         chapterDigestCoverageRatio: 1,
       },
       deep: {
@@ -30,7 +30,7 @@ describe("curation profiles", () => {
         maxCrossBookConnections: 60,
         maxAuthoredCanvasViews: 16,
         maxMethodChains: 6,
-        requirePairAssessment: true,
+        requireConnectionDisposition: true,
         chapterDigestCoverageRatio: 1,
       },
     });
@@ -43,4 +43,3 @@ describe("curation profiles", () => {
     expect(curationProfileSchema.safeParse("full-graph").success).toBe(false);
   });
 });
-

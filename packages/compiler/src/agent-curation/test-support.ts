@@ -42,8 +42,8 @@ export async function seedAgentCurationTestWorkspace(
     routeKey: run.targetRouteKey,
     profile: collection.curationProfile,
     agentSkill: { name: "curate-book-collection" as const, skillVersion: "1.2.0", treeHash: SHA },
-    contracts: { curationProfile: "1.0.0", chapterDigest: "1.0.0", bookMap: "1.2.0", connections: "1.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "1.1.0" },
-    promptVersions: { chapterDigest: "1.0.0", bookMap: "1.2.0", connections: "1.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "1.1.0" },
+    contracts: { curationProfile: "2.0.0", chapterDigest: "1.0.0", bookMap: "1.2.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "2.0.0" },
+    promptVersions: { chapterDigest: "1.0.0", bookMap: "1.2.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "2.0.0" },
     dependencyScopes: {
       curationProfile: ["book-maps", "connections", "presentations", "guides", "quality-review"],
       chapterDigest: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],
@@ -86,6 +86,7 @@ export async function seedAgentCurationTestWorkspace(
   });
   const transferManifest = computeCurationTransferManifest({
     profile: collection.curationProfile,
+    collectionBookKeys: bookKeys,
     affectedBookKeys: bookKeys,
     affectedChapterCount: run.affectedChapters.reduce((sum, entry) => sum + entry.chapterKeys.length, 0),
     requiredStages: request.requiredStages,

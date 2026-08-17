@@ -506,6 +506,11 @@ export async function computeConditionalOutcome(params: {
     anchorResolverFingerprint,
     skillConflict: null,
     skillConflictChoice: null,
+    collectionBookKeys: params.located.collection.bookKeys,
+    affectedBookKeys: computeAffectedBookKeys(
+      params.changeSet,
+      params.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [],
+    ),
     confirmationDefaults: {
       bookKeys: [...new Set(inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null))].sort(),
       collectionName: params.located.collection.name,
@@ -551,6 +556,8 @@ async function writeGenerationRequest(params: {
   readonly anchorResolverFingerprint: string;
   readonly skillConflict: Parameters<typeof buildGenerationRequest>[0]["skillConflict"];
   readonly skillConflictChoice: SkillConflictChoice | null;
+  readonly collectionBookKeys: readonly string[];
+  readonly affectedBookKeys: readonly string[];
   readonly confirmationDefaults: Parameters<typeof buildGenerationRequest>[0]["confirmationDefaults"];
   readonly chapterTransferManifest: ChapterTransferManifest | null;
   readonly requiredStages?: readonly AgentStage[];
@@ -570,7 +577,8 @@ async function writeGenerationRequest(params: {
     chapterTransferManifest: params.chapterTransferManifest,
     curationTransferManifest: computeCurationTransferManifest({
       profile: params.confirmationDefaults.curationProfile,
-      affectedBookKeys: params.confirmationDefaults.bookKeys,
+      collectionBookKeys: params.collectionBookKeys,
+      affectedBookKeys: params.affectedBookKeys,
       affectedChapterCount: params.chapterTransferManifest?.totals.chapterCount ?? 0,
       requiredStages: params.requiredStages ?? [
         ...(params.chapterTransferManifest === null ? [] : ["chapter-digests" as const]),
@@ -719,6 +727,8 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
       chapterTransferManifest: null,
       recurationContext,
       requiredStages: recurationRequiredStages({ digestContractChanged: false }) as AgentStage[],
+      collectionBookKeys: located.collection.bookKeys,
+      affectedBookKeys: located.collection.bookKeys,
     });
     const created = await createRun(workspaceRoot, {
       ...identity,
@@ -1063,6 +1073,10 @@ export async function resolveUpdateSkillConflictChoice(
       .filter((key): key is string => key !== null),
   )].sort();
   const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const affectedBookKeys = computeAffectedBookKeys(
+    changeSet,
+    run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [],
+  );
   const { books: analysisBooks } = await chapterAnalysisBooksForUpdate(
     workspaceRoot,
     run.candidateRoot,
@@ -1080,6 +1094,8 @@ export async function resolveUpdateSkillConflictChoice(
     anchorResolverFingerprint,
     skillConflict: run.skillConflictRequest,
     skillConflictChoice: choice,
+    collectionBookKeys: located.collection.bookKeys,
+    affectedBookKeys,
     confirmationDefaults: {
       bookKeys: effectiveBookKeys,
       collectionName: located.collection.name,

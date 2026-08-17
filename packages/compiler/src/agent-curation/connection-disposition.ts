@@ -22,6 +22,7 @@ const CONNECTION_DISPOSITION_RELATIVE_PATH =
 export type ConnectionDispositionClosureInput = {
   readonly candidates: readonly ConnectionCandidate[];
   readonly priorConnections: readonly PriorConnection[];
+  readonly priorAuthoritySnapshotHash: string;
   readonly dispositions: readonly ConnectionDisposition[];
   /** The exact connections.yaml payload after the Agent stage. */
   readonly acceptedConnections: readonly Connection[];
@@ -160,6 +161,7 @@ export function buildConnectionDispositionReceipt(input: ConnectionDispositionCl
   const closure = validateConnectionDispositionClosure(input);
   const content = {
     schemaVersion: 2 as const,
+    priorAuthoritySnapshotHash: input.priorAuthoritySnapshotHash,
     dispositions: closure.dispositions,
     acceptedRelations: closure.acceptedRelations,
   };
@@ -169,6 +171,26 @@ export function buildConnectionDispositionReceipt(input: ConnectionDispositionCl
     throw new Error("connection disposition receipt exceeds MAX_CURATION_STAGE_INPUT_BYTES");
   }
   return parsed;
+}
+
+/** Verify the Compiler-owned receipt hash before consuming a persisted receipt. */
+export function assertConnectionDispositionReceiptHash(
+  receipt: ConnectionDispositionReceipt,
+): ConnectionDispositionReceipt {
+  const parsed = connectionDispositionReceiptSchema.parse(receipt);
+  const { receiptHash, ...content } = parsed;
+  if (receiptHash !== hashCanonical(content)) throw new Error("connection disposition receipt hash 不匹配");
+  return parsed;
+}
+
+/** Bind a receipt to the exact authority snapshot used during connections completion. */
+export function assertConnectionDispositionPriorAuthoritySnapshot(
+  receipt: ConnectionDispositionReceipt,
+  priorAuthoritySnapshotHash: string,
+): void {
+  if (receipt.priorAuthoritySnapshotHash !== priorAuthoritySnapshotHash) {
+    throw new Error("connection disposition receipt 的 priorAuthoritySnapshotHash 与当前 authority 不一致");
+  }
 }
 
 export function parseConnectionDispositionArtifact(value: unknown): ConnectionDisposition[] {

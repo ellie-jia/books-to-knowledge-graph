@@ -281,6 +281,7 @@ async function advanceToAwaitingConfirmation(params: {
     chapterTransferManifest: chapterAnalysis.manifest,
     curationTransferManifest: computeCurationTransferManifest({
       profile: curationProfile,
+      collectionBookKeys: sortedBookKeys,
       affectedBookKeys: sortedBookKeys,
       affectedChapterCount: chapterAnalysis.manifest.totals.chapterCount,
       requiredStages: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],

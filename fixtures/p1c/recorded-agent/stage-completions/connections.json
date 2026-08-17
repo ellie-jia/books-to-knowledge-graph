@@ -8,6 +8,6 @@
   "actualInputHash": "INPUT_HASH",
   "confirmedTransferManifestHash": "TRANSFER_HASH",
   "outputFiles": [{ "path": "OUTPUT_PATH", "sha256": "OUTPUT_HASH", "bytes": 1 }],
-  "semanticCounts": { "connections": 0, "pairAssessments": 0 },
+  "semanticCounts": { "connections": 0, "connectionDispositions": 0 },
   "warnings": []
 }

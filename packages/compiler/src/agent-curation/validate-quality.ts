@@ -1,6 +1,6 @@
 import { qualityCheckIdSchema, qualityReviewSchema, type CurationProfile, type QualityReview } from "@bkg/schema";
 
-const FRESH_CHECKS = ["chapter-coverage", "promotion-assessments", "finalization-completeness", "eligibility-selection-convergence", "identity-transitions", "promotion-counts", "unresolved-refs", "duplicate-nodes", "unsupported-relations", "pair-completeness", "profile-caps", "guide-completeness", "portable-quote-budget", "raw-text-leakage", "forbidden-paths", "prompt-injection-shapes", "domain-hardcoding-scan", "theme-summary-grounding"] as const;
+const FRESH_CHECKS = ["chapter-coverage", "promotion-assessments", "finalization-completeness", "eligibility-selection-convergence", "identity-transitions", "promotion-counts", "unresolved-refs", "duplicate-nodes", "unsupported-relations", "connection-disposition-closure", "profile-caps", "guide-completeness", "portable-quote-budget", "raw-text-leakage", "forbidden-paths", "prompt-injection-shapes", "domain-hardcoding-scan", "theme-summary-grounding"] as const;
 const GUIDE_CHECKS = ["guide-completeness", "portable-quote-budget", "raw-text-leakage", "forbidden-paths", "prompt-injection-shapes"] as const;
 
 export function requiredQualityChecks(scope: "source_changes" | "view_guides" | "semantic_recuration", requiredStages: readonly string[]): readonly string[] {

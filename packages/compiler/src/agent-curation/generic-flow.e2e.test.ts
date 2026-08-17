@@ -252,7 +252,7 @@ describe("recorded generic curation protocol", () => {
       .rejects.toThrow(/symlink/);
   });
 
-  it("replays the one-book branch without pair assessments and without model/provider data", async () => {
+  it("replays the one-book branch without connection dispositions and without model/provider data", async () => {
     const first = await driveRecordedRun(["urban-balcony-gardening"]);
     expect(first.pairCount).toBe(0);
     expect(first.run.status).toBe("ready_to_publish");
@@ -266,7 +266,7 @@ describe("recorded generic curation protocol", () => {
     expect(lock.promotionCommitments[0]?.digestSetHash).toBe(finalization.digestSetHash);
   });
 
-  it("replays the two-book branch with exactly one pair assessment and byte-identical repeat", async () => {
+  it("replays the two-book branch with one deterministic connection closure and byte-identical repeat", async () => {
     const first = await driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"]);
     const firstSnapshot = await snapshotFiles(join(first.root, ".work/collections"));
     expect(first.pairCount).toBe(1);

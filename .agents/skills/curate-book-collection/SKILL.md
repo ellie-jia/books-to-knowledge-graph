@@ -35,6 +35,10 @@ The canonical stages are `chapter-digests`, `book-maps`, `connections`, `present
 and `quality-review`. Use the machine-readable contract and profile references in this directory.
 Do not create a Book Map node, relation, view, guide, or source identity without a confirmed source
 reference. Every Digest semantic unit receives exactly one private promotion assessment.
+The `connections` stage consumes Compiler-derived theme documents and connection candidates across
+the complete Collection book closure, then writes one disposition for every candidate and relevant
+prior relation. The Compiler seals the resulting `connection-disposition-receipt.json`; an update's
+`affectedBookKeys` is only the writable subset and never narrows the Collection connection closure.
 
 The Skill may write only allowlisted candidate and private work paths returned by `prepare-stage`.
 It never writes authority, `anchors.lock.json`, `identity.lock.json`, `curation.lock.json`, Parser

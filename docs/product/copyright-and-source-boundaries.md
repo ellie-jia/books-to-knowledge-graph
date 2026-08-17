@@ -640,7 +640,7 @@ Collection Skill 输出与 Git 中的策展 YAML 都不包含它们。
 `PromotionAssessment` 是私有审计记录，只保存语义单元的选择、来源引用、布尔 value signals、
 最终映射和受限 rationale。它不得携带 raw chapter text、整段 quotation、provider confidence、
 score、probability 或 hidden chain-of-thought；“Boolean value signals”也不是模型评分的替代出口。
-`PromotionAssessment`、中间候选、pair assessment 和 finalization receipt 不进入 Web、Collection Skill
+`PromotionAssessment`、中间候选、connection disposition receipt 和 finalization receipt 不进入 Web、Collection Skill
 或任何 portable artifact，发布侧只承诺验证后的 hash 与结构结果。
 
 远程同源 recuration 只发送 `curationTransferManifest` 声明的上游输出边界；opening published page

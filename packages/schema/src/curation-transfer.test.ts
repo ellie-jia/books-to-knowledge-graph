@@ -8,8 +8,9 @@ import {
 
 const SHA = `sha256:${"a".repeat(64)}`;
 const base = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   profile: "standard",
+  collectionBookKeys: ["alpha", "beta"],
   affectedBookKeys: ["alpha"],
   upstreamOutputCeilings: [{
     stage: "chapter-digests",
@@ -46,5 +47,22 @@ describe("curation transfer contract", () => {
   it("requires bounded provider/model estimates", () => {
     expect(curationTransferEstimateSchema.safeParse({ provider: "p", model: "m", method: "host tokenizer", estimatedInputTokens: 1, estimatedOutputTokens: 1 }).success).toBe(true);
     expect(curationTransferEstimateSchema.safeParse({ provider: "p", model: "m", method: "host tokenizer", estimatedInputTokens: 0, estimatedOutputTokens: 1 }).success).toBe(false);
+  });
+
+  it("binds affected books as a subset and permits full collection connection inputs", () => {
+    const fullConnectionStage = {
+      ...base.stages[0],
+      stage: "connections" as const,
+      bookKeys: ["alpha", "beta"],
+      inputArtifactKinds: ["book_map", "connection_candidates", "connection_disposition_receipt", "promotion_finalization", "source_span", "theme_documents"],
+      itemCount: 2,
+    };
+    const manifest = {
+      ...base,
+      stages: [fullConnectionStage],
+      totals: { knownInputBytes: 10, maxInputBytes: 100, maxInputTokens: 34, maxOutputBytes: 90, maxOutputTokens: 30 },
+    };
+    expect(curationTransferManifestSchema.safeParse(manifest).success).toBe(true);
+    expect(curationTransferManifestSchema.safeParse({ ...base, affectedBookKeys: ["gamma"] }).success).toBe(false);
   });
 });
