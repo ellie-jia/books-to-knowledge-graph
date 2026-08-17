@@ -1,5 +1,4 @@
 import type { KnowledgeEdge, KnowledgeNode, SourceSpan, ViewIndex } from "@bkg/schema";
-import { buildRelations, type RelationView } from "../components/node-details-model.js";
 import { buildNodeViewReferences, type NodeViewReference } from "./node-view-references.js";
 import type { PanoramaRelationCell, PanoramaTheme } from "./knowledge-panorama-model.js";
 
@@ -7,8 +6,7 @@ export type PanoramaInspectorSelection =
   | { readonly kind: "empty" }
   | { readonly kind: "theme"; readonly themeId: string }
   | { readonly kind: "cell"; readonly cell: PanoramaRelationCell }
-  | { readonly kind: "exact-relation"; readonly edgeId: string; readonly bookKeys: readonly [string, string] }
-  | { readonly kind: "node"; readonly nodeId: string; readonly returnThemeId: string | null };
+  | { readonly kind: "exact-relation"; readonly edgeId: string; readonly bookKeys: readonly [string, string] };
 
 export type PanoramaInspectorTheme = {
   readonly kind: "theme";
@@ -26,24 +24,10 @@ export type PanoramaInspectorRelation = {
   readonly viewReferences: readonly NodeViewReference[];
 };
 
-export type PanoramaInspectorNode = {
-  readonly kind: "node";
-  readonly node: KnowledgeNode;
-  readonly bookTitle: string | null;
-  readonly localSourceFingerprint: string | null;
-  readonly theme: PanoramaTheme | null;
-  readonly previousNodes: readonly KnowledgeNode[];
-  readonly nextNodes: readonly KnowledgeNode[];
-  readonly relations: readonly RelationView[];
-  readonly sources: readonly SourceSpan[];
-  readonly viewReferences: readonly NodeViewReference[];
-};
-
 export type PanoramaInspectorModel =
   | { readonly kind: "empty" }
   | PanoramaInspectorTheme
-  | PanoramaInspectorRelation
-  | PanoramaInspectorNode;
+  | PanoramaInspectorRelation;
 
 function refsForNodeIds(routeKey: string, nodeIds: readonly string[], index: ViewIndex): readonly NodeViewReference[] {
   const references = new Map<string, NodeViewReference>();
@@ -145,34 +129,5 @@ export function buildPanoramaInspectorModel(input: {
     };
   }
 
-  const node = nodeById.get(input.selection.nodeId);
-  if (!node) return { kind: "empty" };
-  const previousNodes = input.edges
-    .filter((edge) => edge.type === "followed_by" && edge.to === node.id)
-    .map((edge) => nodeById.get(edge.from))
-    .filter((candidate): candidate is KnowledgeNode => candidate !== undefined)
-    .sort((left, right) => left.id.localeCompare(right.id));
-  const nextNodes = input.edges
-    .filter((edge) => edge.type === "followed_by" && edge.from === node.id)
-    .map((edge) => nodeById.get(edge.to))
-    .filter((candidate): candidate is KnowledgeNode => candidate !== undefined)
-    .sort((left, right) => left.id.localeCompare(right.id));
-  const relations = buildRelations(node, input.edges.filter((edge) => edge.type !== "followed_by" && edge.type !== "branches_to"), nodeById, "unified-canvas", null);
-  const sources = node.sourceKeys.map((sourceKey) => {
-    const source = input.sources.find((candidate) => candidate.key === sourceKey);
-    if (!source) throw new Error(`panorama inspector 找不到来源：${sourceKey}`);
-    return source;
-  });
-  return {
-    kind: "node",
-    node,
-    bookTitle: node.bookKey === null ? null : (input.booksByKey.get(node.bookKey)?.title ?? null),
-    localSourceFingerprint: node.bookKey === null ? null : (input.booksByKey.get(node.bookKey)?.localSourceFingerprint ?? null),
-    theme: themesWithNode(input.themesByBook, node.id),
-    previousNodes,
-    nextNodes,
-    relations,
-    sources,
-    viewReferences: buildNodeViewReferences(input.routeKey, node.id, input.viewIndex),
-  };
+  return { kind: "empty" };
 }

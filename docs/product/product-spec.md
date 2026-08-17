@@ -431,9 +431,9 @@ full-graph 使用书籍—主题矩阵和关系矩阵呈现知识全景；author
 query key 保留在 URL 中。知识全景支持 1–N 本书的选择，但最多同时选择两本书进行比较。
 
 单书 Collection 不建立第二套 Collection 探索入口：工作区隐藏“书间关系”和“探索”；直接访问其
-`/graph` 或 `/explore/*` 深链时使用 history replace 规范化到
-`/books/<bookKey>?view=graph`。多书 Collection 的 `/graph` 才 replace 到
-`/explore/knowledge-canvas?preset=full-graph`。replace 必须使用路由框架的 replace-state
+`/graph` 或 `/explore/*` 深链时使用 history replace 规范化到 canonical
+`/books/<bookKey>` Book Map，且不保留已废弃的 graph 查询参数。多书 Collection 的 `/graph`
+才 replace 到 `/explore/knowledge-canvas?preset=full-graph`。replace 必须使用路由框架的 replace-state
 语义，不能用普通 302 redirect 冒充。
 
 全局品牌链接、Collection 工作区入口和语言选择器位于同一条 sticky application bar。
@@ -1165,11 +1165,11 @@ N 个核心知识点
 
 - 点击章节，筛选并重组为与该章来源有关的主题分组卡片；
 - 点击知识项，打开右侧详情；
-- P0-E2 在没有 `chapter` 参数时提供“主题卡片 / 图形结构”切换，默认主题卡片；图形结构写入
-  `?view=graph`，只渲染 `BookRuntime.canvas` 与显式 `internalEdgeIds`；存在 `chapter` 时固定为
-  主题卡片并移除 `view=graph`，不把来源章节关联伪装成图布局；
-- 一本书没有任何 `internalEdgeIds` 时，图形结构仍完整显示该书全部节点，关系区显示诚实空态
-  “暂无显式书内关系”，不补线、不借助节点顺序或主题分组伪造连接；
+- 单书页面始终是主题分组、章节锚定的阅读列表；章节行展开 ChapterDigest，知识项打开统一
+  NodeDetails，不提供“主题卡片 / 图形结构”切换，也不接受 `?view=graph`；不把来源章节关联
+  伪装成图布局；
+- 一本书没有任何 `internalEdgeIds` 时，Book Map 仍完整显示该书全部主题、章节和知识项，
+  关系注释显示诚实空态，不补线、不借助节点顺序或主题分组伪造连接；
 - P0-E1 不显示尚无 Canvas 预设或方法链承接的书间关联入口，也不渲染禁用的假入口；
 - P0-E2 可以标记哪些核心知识点已参与书间关联，并从有效入口进入对应探索页。
 
@@ -1486,7 +1486,7 @@ V1 不实现会移除节点的 Canvas 筛选、阶段折叠或聚合边；书籍
   `/explore/knowledge-canvas?preset=full-graph`，即使 `defaultCanvasPresetKey` 指向其他
   合法预设，也不借用它作为别名目标；
 - 单书 Collection 访问 `/graph` 或任意 `/explore/*` 深链同样使用 `replace()` 规范化到
-  `/books/<bookKey>?view=graph`（见 §4.3），Back 不会返回这些别名 URL；
+  `/books/<bookKey>`（见 §4.3），并清理废弃的 graph 查询参数；Back 不会返回这些别名 URL；
 - MethodChainView 复用相同的节点 push/replace 规则，但切换到 `/explore/<methodChainKey>`
   时移除 `preset` 参数，不保留上一个 Canvas 的预设查询串。
 
@@ -1717,7 +1717,10 @@ Explore visual source of truth: g-knowledge-panorama-codex.html。生产页面�
 
 - topic index: editorial rows, not a card grid。专题索引使用扁平、可搜索、可筛选的分类行，保留五项展开/收起和 URL 筛选语义，不恢复 dashboard 卡片网格。
 - panorama: horizontal book/theme stage plus sticky inspector。知识全景把所有书籍和主题放进同一横向 stage，宽屏右侧 inspector sticky，小屏按顺序落到 stage 后方。
-- full-graph node details render inline in the panorama inspector。点击节点写入 `?node=<id>`，详情、来源、结构关系和专题视图链接在同一 inspector 内呈现；Authored Canvas、MethodChain 和单书地图继续使用既有 NodeDetails overlay。
+- full-graph、Authored Canvas、MethodChain 和单书地图统一使用 NodeDetails。点击节点写入
+  `?node=<id>`；NodeDetails 在 `48rem` 以上使用 desktop non-modal rail，以下使用 modal
+  bottom-sheet，并保留来源、关系、序列与专题视图链接。PanoramaInspector 只负责主题和关系
+  inspector，不内嵌节点详情。
 - matrix viewport: max-height 68vh with sticky row and column headings。关系矩阵允许双轴滚动，空关系单元为非交互的斜线纹理，非空单元打开同一 inspector。
 
 该视觉合同不改变 ViewIndex v2、Compiler、Schema、发布产物、路由、筛选、KnowledgeEdge 或

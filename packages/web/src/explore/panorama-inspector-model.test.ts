@@ -39,9 +39,8 @@ describe("panorama inspector model", () => {
     expect(buildPanoramaInspectorModel({ ...base, selection: { kind: "exact-relation", edgeId: "e_supports", bookKeys: ["beta", "alpha"] } })).toEqual({ kind: "empty" });
   });
 
-  it("derives followed_by position, semantic relations, sources, and hard-fails missing sources", () => {
-    const node = buildPanoramaInspectorModel({ ...base, selection: { kind: "node", nodeId: "n_a", returnThemeId: "theme:alpha:focus" } });
-    expect(node).toMatchObject({ kind: "node", previousNodes: [], nextNodes: [expect.objectContaining({ id: "n_c" })], relations: [expect.objectContaining({ type: "supports", otherNode: expect.objectContaining({ title: "形成行动" }) })], sources: [expect.objectContaining({ key: "alpha/s1" })] });
-    expect(() => buildPanoramaInspectorModel({ ...base, sources: [], selection: { kind: "node", nodeId: "n_a", returnThemeId: null } })).toThrow(/找不到来源/);
+  it("does not project node details into the panorama inspector model", () => {
+    const empty = buildPanoramaInspectorModel({ ...base, selection: { kind: "empty" } });
+    expect(empty).toEqual({ kind: "empty" });
   });
 });

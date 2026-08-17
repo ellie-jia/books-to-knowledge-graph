@@ -52,14 +52,9 @@ describe("PanoramaInspector", () => {
     await user.click(relationActions[1]!);
     expect(openRelation).toHaveBeenNthCalledWith(1, "e_supports", ["book-a", "book-b"]);
     expect(openRelation).toHaveBeenNthCalledWith(2, "e_contradicts", ["book-a", "book-b"]);
-    empty.rerender(<MemoryRouter><PanoramaInspector model={{ kind: "node", node, bookTitle: "优势谈判", localSourceFingerprint: null, theme, previousNodes: [], nextNodes: [], relations: [], sources: [], viewReferences: [{ key: "canvas:question", title: "如何识别问题？", category: "question", href: "/collections/fixture--f00001/explore/knowledge-canvas?preset=question" }] }} routeKey="fixture--f00001" onOpenNode={vi.fn()} onBackToTheme={vi.fn()} /></MemoryRouter>);
-    expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("节点摘要。");
-    expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "与其他知识点的关系 · 0" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "来源与原文 · 0" })).toBeVisible();
-    expect(screen.getByText("通向的视图（1）")).toBeVisible();
-    expect(screen.getByRole("link", { name: "问题 · 如何识别问题？" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "← 返回「聚焦问题」" }));
+    expect(within(relationDetails).getAllByRole("heading", { level: 2 })).toHaveLength(1);
+    expect(document.querySelectorAll("#panorama-inspector-heading")).toHaveLength(1);
+    expect(within(relationDetails).getAllByRole("heading", { level: 3 })).toHaveLength(2);
   });
 
   it("clears an exact relation through its explicit action without choosing an edge", async () => {

@@ -33,4 +33,12 @@ describe("single-book map and node detail rail product contract", () => {
     expect(spec).toContain("provider 外打开 rail 必须抛出明确 invariant");
     expect(spec).toContain("prototype 的说明文字不是产品内容");
   });
+
+  it("does not preserve the retired single-book graph contract", () => {
+    expect(spec).not.toContain("/books/<bookKey>?view=graph");
+    expect(spec).not.toContain("图形结构写入\n  `?view=graph`");
+    expect(spec).not.toContain("full-graph node details render inline in the panorama inspector");
+    expect(spec).toContain("PanoramaInspector 只负责主题和关系");
+    expect(spec).toContain("`/books/<bookKey>` Book Map");
+  });
 });

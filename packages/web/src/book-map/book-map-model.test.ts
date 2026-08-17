@@ -252,7 +252,7 @@ describe("buildBookMapReadingModel", () => {
     const model = buildBookMapReadingModel(input({ relations: [relation] }));
     const nodeModel = model.themes[0]!.rows.find((entry) => entry.kind === "chapter")!.nodes.find((entry) => entry.nodeId === "n_alpha_a")!;
     expect(nodeModel.relationAnnotations).toEqual([
-      expect.objectContaining({ edgeId: "e_alpha_beta", fromNodeId: "n_alpha_a", toNodeId: "n_alpha_c", type: "supports", direction: "from" }),
+      expect.objectContaining({ edgeId: "e_alpha_beta", fromNodeId: "n_alpha_a", toNodeId: "n_alpha_c", otherNodeId: "n_alpha_c", otherNodeTitle: "n_alpha_c", type: "supports", direction: "from" }),
     ]);
     expect(model.authoredViewLinks.map((entry) => entry.viewKey)).toEqual(["knowledge-canvas"]);
     expect(model.authoredViewLinks[0]!.href).toBe(`/collections/${routeKey}/explore/knowledge-canvas?preset=authored-view`);

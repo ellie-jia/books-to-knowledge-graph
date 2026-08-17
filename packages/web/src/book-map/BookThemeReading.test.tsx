@@ -39,7 +39,7 @@ const THEME: BookMapThemeSection = {
           type: "claim",
           spansChapters: ["ch01"],
           sourceLocations: [{ sourceKey: "advantage/ch01/p2", chapterKey: "ch01", chapterTitle: "先定目标", paragraphStart: 2, paragraphEnd: 4 }],
-          relationAnnotations: [{ edgeId: "e_anchor", fromNodeId: "n_anchor", toNodeId: "n_other", type: "supports", direction: "from", href: "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor" }],
+          relationAnnotations: [{ edgeId: "e_anchor", fromNodeId: "n_anchor", toNodeId: "n_other", otherNodeId: "n_other", otherNodeTitle: "推进方案", type: "supports", direction: "from", href: "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor" }],
         },
         {
           nodeId: "n_target",
@@ -107,7 +107,7 @@ describe("BookThemeReading", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /目标区间/ }));
     expect(screen.getAllByRole("link", { name: /第 2–4 段/ })[0]).toHaveAttribute("href", "/collections/route-a/sources?book=advantage&chapter=ch01&source=advantage%2Fch01%2Fp2");
-    expect(screen.getByRole("link", { name: "相关知识点" })).toHaveAttribute("href", "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor");
+    expect(screen.getByRole("link", { name: "提供佐证 · 推进方案" })).toHaveAttribute("href", "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor");
     expect(screen.getByRole("link", { name: "打开谈判方法图" })).toHaveAttribute("href", "/collections/route-a/explore/knowledge-canvas?preset=authored-view");
     await userEvent.click(screen.getByRole("button", { name: /打开知识点：目标区间/ }));
     expect(onOpenNode).toHaveBeenCalledWith("n_anchor");

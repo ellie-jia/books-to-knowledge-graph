@@ -83,7 +83,7 @@ describe("BookMapPage delivery-first reading view", () => {
     expect(screen.getAllByText("开局策略").length).toBeGreaterThan(0);
     expect(screen.getByText("第一章")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /第一章/ }));
-    expect(screen.getByText("开局定价")).toBeTruthy();
+    expect(screen.getAllByText("开局定价").length).toBeGreaterThan(0);
     expect(screen.queryByTestId("theme-node-grid")).toBeNull();
     expect(screen.queryByText("图形结构")).toBeNull();
   });

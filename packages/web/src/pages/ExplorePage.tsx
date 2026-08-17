@@ -218,13 +218,16 @@ export function ExplorePage() {
     if (rawBookKeys.length === 0 && rawRelationId === null) return;
     const canonicalBooks = panoramaRoute.value.bookKeys;
     const booksMatch = rawBookKeys.length === canonicalBooks.length && rawBookKeys.every((bookKey, index) => bookKey === canonicalBooks[index]);
-    if (booksMatch && rawRelationId === panoramaRoute.value.relationId) return;
+    const relationMatch = rawRelationId === null
+      ? panoramaRoute.value.relationId === null
+      : rawRelationId === panoramaRoute.value.relationId;
+    if (booksMatch && relationMatch) return;
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
       next.delete("book");
       canonicalBooks.forEach((bookKey) => next.append("book", bookKey));
       next.delete("relation");
-      if (panoramaRoute.value.relationId !== null) next.set("relation", panoramaRoute.value.relationId);
+      if (rawRelationId !== null && panoramaRoute.value.relationId !== null) next.set("relation", panoramaRoute.value.relationId);
       return next;
     }, { replace: true });
   }, [panoramaRoute, searchParams, setSearchParams]);
@@ -342,7 +345,7 @@ export function ExplorePage() {
       <h1 className="visually-hidden">{t("navigation:page.explore")}</h1>
       {mainContent}
 
-      {openNode && !isPanorama ? (
+      {openNode ? (
         <NodeDetails
           node={openNode}
           bookTitle={openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.title ?? null)}

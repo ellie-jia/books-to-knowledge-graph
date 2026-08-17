@@ -19,6 +19,8 @@ export type BookMapRelationAnnotation = {
   readonly edgeId: string;
   readonly fromNodeId: string;
   readonly toNodeId: string;
+  readonly otherNodeId: string;
+  readonly otherNodeTitle: string;
   readonly type: KnowledgeEdge["type"];
   readonly direction: "from" | "to";
   readonly href: string | null;
@@ -349,7 +351,19 @@ export function buildBookMapReadingModel(input: BookMapProjectionInput): BookMap
       : null;
     const add = (nodeId: string, direction: "from" | "to") => {
       const list = relationAnnotationsByNodeId.get(nodeId) ?? [];
-      list.push({ edgeId: edge.id, fromNodeId: edge.from, toNodeId: edge.to, type: edge.type, direction, href: relationUrl });
+      const otherNodeId = direction === "from" ? edge.to : edge.from;
+      const otherNode = nodeById.get(otherNodeId);
+      if (!otherNode) throw new Error(`关系端点缺少节点：${edge.id}/${otherNodeId}`);
+      list.push({
+        edgeId: edge.id,
+        fromNodeId: edge.from,
+        toNodeId: edge.to,
+        otherNodeId,
+        otherNodeTitle: otherNode.title,
+        type: edge.type,
+        direction,
+        href: relationUrl,
+      });
       relationAnnotationsByNodeId.set(nodeId, list);
     };
     if (activeNodeIds.has(edge.from)) add(edge.from, "from");

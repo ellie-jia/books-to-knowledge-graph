@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ChapterDigest, type ChapterDigestSourceLabel } from "../components/ChapterDigest.js";
+import { relationTypeLabel } from "../i18n/relation-label.js";
 import type {
   BookMapAuthoredViewLink,
   BookMapChapterRow,
@@ -108,7 +109,17 @@ function ChapterNode({
           <ul>
             {node.relationAnnotations.map((relation) => (
               <li key={relation.edgeId}>
-                {relation.href ? <Link to={relation.href}>{t("common:bookReading.relations")}</Link> : <span>{t("common:bookReading.relations")}</span>}
+                <span className="book-theme-reading__relation-label">
+                  {relationTypeLabel(relation.type, t)} · {t(relation.direction === "from" ? "common:nodeDetails.relationToward" : "common:nodeDetails.relationFrom")}
+                </span>
+                {relation.href ? (
+                  <Link
+                    to={relation.href}
+                    aria-label={`${relationTypeLabel(relation.type, t)} · ${relation.otherNodeTitle}`}
+                  >
+                    {relation.otherNodeTitle}
+                  </Link>
+                ) : <span>{relation.otherNodeTitle}</span>}
               </li>
             ))}
           </ul>

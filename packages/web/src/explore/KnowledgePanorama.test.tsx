@@ -43,7 +43,7 @@ describe("KnowledgePanorama", () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
     const onOpenRelation = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} activeNodeId={null} onClearNode={vi.fn()} onOpenNode={onOpenNode} onOpenRelation={onOpenRelation} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={onOpenNode} onOpenRelation={onOpenRelation} /></MemoryRouter>);
 
     expect(screen.getByTestId("knowledge-panorama")).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
@@ -62,7 +62,7 @@ describe("KnowledgePanorama", () => {
   it("shows the prompt when only one book is selected and opens theme nodes", async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} activeNodeId={null} onClearNode={vi.fn()} onOpenNode={onOpenNode} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={onOpenNode} /></MemoryRouter>);
 
     await user.click(screen.getByRole("button", { name: "哈佛谈判术" }));
     expect(screen.getByTestId("panorama-comparison-prompt")).toBeTruthy();
@@ -73,9 +73,9 @@ describe("KnowledgePanorama", () => {
   });
 
   it("uses authored current-theme order for the node sequence", () => {
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph&node=n-a2"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={3} totalNodeCount={3} activeNodeId="n-a2" onClearNode={vi.fn()} onOpenNode={vi.fn()} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph&node=n-a2"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={3} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={vi.fn()} /></MemoryRouter>);
 
-    expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "识别真正问题" })).toBeVisible();
+    expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
+    expect(screen.queryByRole("heading", { name: "在书里的位置" })).toBeNull();
   });
 });

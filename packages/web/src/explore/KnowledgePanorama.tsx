@@ -23,7 +23,7 @@ export function KnowledgePanorama({
   edges,
   preset,
   onOpenNode,
-  activeNodeId,
+  activeNodeId = null,
   onClearNode,
   activeBookKeys = null,
   activeRelationId = null,
@@ -44,7 +44,8 @@ export function KnowledgePanorama({
   readonly edges: readonly KnowledgeEdge[];
   readonly preset: CanvasRuntimePreset;
   readonly onOpenNode: NodeDetailsOpenHandler;
-  readonly activeNodeId: string | null;
+  /** URL state only; node details are rendered by ExplorePage, never by this inspector. */
+  readonly activeNodeId?: string | null;
   readonly onClearNode: () => void;
   readonly activeBookKeys?: readonly string[] | null;
   readonly activeRelationId?: string | null;
@@ -58,24 +59,23 @@ export function KnowledgePanorama({
     : activeRelationBookKeys ? [...activeRelationBookKeys] : defaultPanoramaSelection(books));
   const [selection, setSelection] = useState<PanoramaInspectorSelection>(() => activeRelationId && activeRelationBookKeys
     ? { kind: "exact-relation", edgeId: activeRelationId, bookKeys: activeRelationBookKeys }
-    : activeNodeId ? { kind: "node", nodeId: activeNodeId, returnThemeId: null } : { kind: "empty" });
+    : { kind: "empty" });
   const appliedRelationRef = useRef<string | null>(null);
-  const restoreFocusRef = useRef<{ element: HTMLElement | null; themeId: string | null }>({ element: null, themeId: null });
   const model = useMemo(() => buildPanoramaModel({ books, nodes, edges, preset, selectedBookKeys }), [books, edges, nodes, preset, selectedBookKeys]);
 
   const clearInspector = () => {
     setSelection({ kind: "empty" });
-    onClearNode();
+    if (activeNodeId !== null) onClearNode();
     onClearRelation?.();
   };
 
   const selectBrowsingTheme = (themeId: string): void => {
-    if (selection.kind === "exact-relation") onClearRelation?.();
+    if (selection.kind === "exact-relation" || activeRelationId !== null) onClearRelation?.();
     setSelection({ kind: "theme", themeId });
   };
 
   const selectBrowsingCell = (cell: NonNullable<typeof model.matrix>["cells"][number]): void => {
-    if (selection.kind === "exact-relation") onClearRelation?.();
+    if (selection.kind === "exact-relation" || activeRelationId !== null) onClearRelation?.();
     setSelection({ kind: "cell", cell });
   };
 
@@ -101,18 +101,6 @@ export function KnowledgePanorama({
   }, [activeRelationBookKeys, activeRelationId, model.matrix]);
 
   useEffect(() => {
-    if (activeNodeId !== null) {
-      setSelection((current) => current.kind === "node" && current.nodeId === activeNodeId
-        ? current
-        : { kind: "node", nodeId: activeNodeId, returnThemeId: current.kind === "theme" ? current.themeId : null });
-    } else {
-      setSelection((current) => current.kind === "node"
-        ? (current.returnThemeId ? { kind: "theme", themeId: current.returnThemeId } : { kind: "empty" })
-        : current);
-    }
-  }, [activeNodeId]);
-
-  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && selection.kind !== "empty") {
         event.preventDefault();
@@ -122,20 +110,6 @@ export function KnowledgePanorama({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClearNode, selection.kind]);
-
-  useEffect(() => {
-    if (selection.kind !== "empty") return;
-    const { element, themeId } = restoreFocusRef.current;
-    restoreFocusRef.current = { element: null, themeId: null };
-    if (element?.isConnected) {
-      element.focus();
-      return;
-    }
-    if (themeId === null) return;
-    const themeButton = Array.from(document.querySelectorAll<HTMLElement>("[data-panorama-theme-id]"))
-      .find((candidate) => candidate.dataset.panoramaThemeId === themeId);
-    themeButton?.focus();
-  }, [selection.kind]);
 
   const activeThemeId = selection.kind === "theme"
     ? selection.themeId
@@ -147,28 +121,9 @@ export function KnowledgePanorama({
           const fromTheme = edge ? Object.values(model.themesByBook).flat().find((theme) => theme.nodeIds.includes(edge.from)) : undefined;
           return fromTheme?.id ?? null;
         })()
-        : selection.kind === "node"
-          ? selection.returnThemeId
-          : null;
-  const authoredNodeSequence = useMemo(() => {
-    if (selection.kind !== "node") return null;
-    const theme = Object.values(model.themesByBook).flat().find((candidate) => candidate.nodeIds.includes(selection.nodeId));
-    if (!theme) return null;
-    const index = theme.nodeIds.indexOf(selection.nodeId);
-    if (index < 0) return null;
-    const nodeById = new Map(nodes.map((node) => [node.id, node]));
-    return {
-      previous: theme.nodeIds.slice(0, index).map((nodeId) => nodeById.get(nodeId)).filter((node): node is KnowledgeNode => node !== undefined),
-      next: theme.nodeIds.slice(index + 1).map((nodeId) => nodeById.get(nodeId)).filter((node): node is KnowledgeNode => node !== undefined),
-    };
-  }, [model.themesByBook, nodes, selection]);
-  const openPanoramaNode = (nodeId: string): void => {
-    const theme = Object.values(model.themesByBook).flat().find((candidate) => candidate.nodeIds.includes(nodeId));
-    if (theme) onOpenNode(nodeId, { initialDisclosure: "sources", sequence: theme.nodeIds });
-    else onOpenNode(nodeId, { initialDisclosure: "sources" });
-  };
+        : null;
   const inspectorModel = useMemo(() => {
-    const base = buildPanoramaInspectorModel({
+    return buildPanoramaInspectorModel({
       routeKey,
       selection,
       themesByBook: model.themesByBook,
@@ -178,9 +133,7 @@ export function KnowledgePanorama({
       booksByKey: new Map(books.map((book) => [book.key, book])),
       viewIndex,
     });
-    if (base.kind !== "node" || authoredNodeSequence === null) return base;
-    return { ...base, previousNodes: authoredNodeSequence.previous, nextNodes: authoredNodeSequence.next };
-  }, [authoredNodeSequence, books, edges, model.themesByBook, nodes, routeKey, selection, sources, viewIndex]);
+  }, [books, edges, model.themesByBook, nodes, routeKey, selection, sources, viewIndex]);
 
   return (
     <div className="knowledge-panorama" data-testid="knowledge-panorama">
@@ -225,17 +178,8 @@ export function KnowledgePanorama({
         model={inspectorModel}
         routeKey={routeKey}
           onOpenNode={(nodeId) => {
-            restoreFocusRef.current = {
-              element: document.activeElement instanceof HTMLElement ? document.activeElement : null,
-              themeId: activeThemeId,
-            };
-            setSelection({ kind: "node", nodeId, returnThemeId: activeThemeId });
-            openPanoramaNode(nodeId);
-          }}
-          onBackToTheme={() => {
-            const returnThemeId = selection.kind === "node" ? selection.returnThemeId : null;
-            setSelection(returnThemeId ? { kind: "theme", themeId: returnThemeId } : { kind: "empty" });
-            onClearNode();
+            const theme = Object.values(model.themesByBook).flat().find((candidate) => candidate.nodeIds.includes(nodeId));
+            onOpenNode(nodeId, { initialDisclosure: "sources", ...(theme ? { sequence: theme.nodeIds } : {}) });
           }}
           onOpenRelation={(edgeId, bookKeys) => {
             setSelection({ kind: "exact-relation", edgeId, bookKeys });

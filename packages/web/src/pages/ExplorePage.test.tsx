@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
@@ -482,7 +482,7 @@ describe("ExplorePage — canvas", () => {
     expect(document.querySelector(".react-flow")).toBeNull();
   });
 
-  it("opens full-graph node details inline via push and keeps relation navigation inline", async () => {
+  it("opens full-graph node details in the shared responsive surface via push", async () => {
     const user = userEvent.setup();
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
@@ -494,19 +494,20 @@ describe("ExplorePage — canvas", () => {
     fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
     await vi.waitFor(
       () => {
-        expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("识别谈判僵局");
+        expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
         expect(router.state.location.search).toContain("node=n_1");
       },
       { timeout: 3000 },
     );
 
-    await user.click(within(screen.getByTestId("panorama-inspector-relations")).getByRole("button", { name: "聚焦利益而非立场" }));
+    await user.click(screen.getByTestId("node-details-disclosure-relations").querySelector("summary") as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "聚焦利益而非立场" }));
     await vi.waitFor(() => {
-      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("聚焦利益而非立场");
+      expect(screen.getByTestId("node-details-title")).toHaveTextContent("聚焦利益而非立场");
       expect(router.state.location.search).toContain("node=n_2");
     });
 
-    await user.click(screen.getByRole("button", { name: /返回「主题 [AB]」/ }));
+    await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
     await vi.waitFor(() => {
       expect(screen.getByTestId("panorama-inspector")).toHaveTextContent(/主题 [AB]/);
       expect(router.state.location.search).not.toContain("node=");
@@ -535,7 +536,7 @@ describe("ExplorePage — canvas", () => {
     fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
     await screen.findByTestId("panorama-inspector");
 
-    await user.click(screen.getByRole("button", { name: /返回「主题 A」/ }));
+    await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
       expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("主题 A");

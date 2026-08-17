@@ -6,7 +6,7 @@ import { NodeDetails, type NodeDetailsSequence } from "../components/NodeDetails
 import { buildRelations } from "../components/node-details-model.js";
 import { loadBook, loadCollection, loadEdges, loadNodes, loadSources, loadViewIndex } from "../data/runtime-data.js";
 import { BookMapHeader } from "../book-map/BookMapHeader.js";
-import { buildBookMapReadingModel, type BookMapChapterRow } from "../book-map/book-map-model.js";
+import { buildBookMapReadingModel, type BookMapChapterRow, type BookMapReadingModel } from "../book-map/book-map-model.js";
 import { BookThemeReading } from "../book-map/BookThemeReading.js";
 import { BookThemeStrand } from "../book-map/BookThemeStrand.js";
 
@@ -19,6 +19,7 @@ export type BookMapLoaderData = {
   readonly edges: readonly KnowledgeEdge[];
   readonly sources: readonly SourceSpan[];
   readonly viewIndex: ViewIndex;
+  readonly model: BookMapReadingModel;
 };
 
 function sameIdentity(left: BookRuntime, right: ViewIndex["books"][number]): boolean {
@@ -71,10 +72,8 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<B
   ]);
   const book = validateBookMapRoster(routeKey, collection, bookKey, bookRoster, viewIndex);
 
-  // Build once in the loader as a cross-file validation pass. The page builds the same pure
-  // projection for rendering; neither pass reads Digest bodies.
-  buildBookMapReadingModel({ routeKey, collection, activeBook: book, books: bookRoster, nodes, sources, relations: edges, viewIndex });
-  return { routeKey, collection, book, bookRoster, nodes, edges, sources, viewIndex };
+  const model = buildBookMapReadingModel({ routeKey, collection, activeBook: book, books: bookRoster, nodes, sources, relations: edges, viewIndex });
+  return { routeKey, collection, book, bookRoster, nodes, edges, sources, viewIndex, model };
 }
 
 function sourceLabels(sources: readonly SourceSpan[]): ReadonlyMap<string, { readonly chapterLabel: string; readonly paragraphStart: number; readonly paragraphEnd: number }> {
@@ -87,13 +86,9 @@ function sourceLabels(sources: readonly SourceSpan[]): ReadonlyMap<string, { rea
 
 export function BookMapPage() {
   const { t } = useTranslation();
-  const { routeKey, collection, book, bookRoster, nodes, edges, sources, viewIndex } = useLoaderData() as BookMapLoaderData;
+  const { routeKey, book, nodes, edges, sources, model } = useLoaderData() as BookMapLoaderData;
   const [searchParams, setSearchParams] = useSearchParams();
   const [nodeDetailsTrigger, setNodeDetailsTrigger] = useState<HTMLElement | null>(null);
-  const model = useMemo(
-    () => buildBookMapReadingModel({ routeKey, collection, activeBook: book, books: bookRoster, nodes, sources, relations: edges, viewIndex }),
-    [book, bookRoster, collection, edges, nodes, routeKey, sources, viewIndex],
-  );
   const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const validChapterKeys = useMemo(() => new Set(book.outline.map((entry) => entry.chapterKey)), [book.outline]);
   const outlineByChapterKey = useMemo(() => new Map(book.outline.map((entry) => [entry.chapterKey, entry])), [book.outline]);
