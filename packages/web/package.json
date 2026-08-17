@@ -10,7 +10,8 @@
     "prepare:e2e:published": "node --import tsx scripts/prepare-published-e2e.ts",
     "serve:published": "node --import tsx scripts/serve-published-dist.ts",
     "test:e2e": "playwright test",
-    "test:e2e:published": "playwright test --config playwright.published.config.ts"
+    "test:e2e:published": "playwright test --config playwright.published.config.ts",
+    "test:e2e:p1c3": "playwright test --config playwright.p1c3.config.ts"
   },
   "dependencies": {
     "@bkg/schema": "*",

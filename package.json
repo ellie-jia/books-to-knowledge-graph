@@ -17,7 +17,8 @@
     "curate": "node --import tsx packages/compiler/src/curation/cli.ts",
     "compile": "node --import tsx packages/compiler/src/compile/cli.ts",
     "serve:collection": "node --import tsx scripts/serve-published-collection.ts",
-    "serve:snapshots": "node --import tsx scripts/serve-published-collection.ts"
+    "serve:snapshots": "node --import tsx scripts/serve-published-collection.ts",
+    "test:host-acceptance": "vitest run scripts/validate-p1c3-host-acceptance.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -5,7 +5,7 @@ export default defineWorkspace([
   {
     test: {
       name: "node",
-      include: ["packages/{schema,compiler}/src/**/*.test.ts", "scripts/serve-published-collection.test.ts"],
+      include: ["packages/{schema,compiler}/src/**/*.test.ts", "scripts/serve-published-collection.test.ts", "scripts/validate-p1c3-host-acceptance.test.ts"],
       environment: "node",
       // workflow/gate-4.test.ts (P0-F Task 18) chains several real subprocess calls per test —
       // EPUB build, `analyze`, `curate lock-internal`, and a full publish — comfortably past the

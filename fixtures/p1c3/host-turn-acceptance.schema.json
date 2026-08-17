@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "guaranteeLevel", "observation", "turns", "presentation", "decision", "forbiddenBeforeApproval"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "guaranteeLevel": { "const": "workflow_order_only" },
+    "observation": { "enum": ["two_user_turns_observed", "NOT_RUN"] },
+    "turns": { "type": "array", "maxItems": 2, "items": { "type": "object", "additionalProperties": false, "required": ["turnId", "role", "events"], "properties": { "turnId": { "type": "string", "minLength": 1 }, "role": { "const": "user" }, "events": { "type": "array", "minItems": 1 } } } },
+    "presentation": { "type": "object", "additionalProperties": false, "required": ["path", "hash", "candidateBooks", "skillDestinationChoices", "selectedSkillOutputPath", "displayedFieldHashes"], "properties": { "path": { "type": "string", "minLength": 1 }, "hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }, "candidateBooks": { "type": "array", "minItems": 1 }, "skillDestinationChoices": { "type": "array", "minItems": 1 }, "selectedSkillOutputPath": { "type": "string", "minLength": 1 }, "displayedFieldHashes": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" } } } },
+    "decision": { "type": "object", "additionalProperties": false, "required": ["path", "hash", "expectedHash", "presentationHash", "requestHash", "turnId", "selectedSkillOutputPath"], "properties": { "path": { "type": "string", "minLength": 1 }, "hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }, "expectedHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }, "presentationHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }, "requestHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }, "turnId": { "type": "string", "minLength": 1 }, "selectedSkillOutputPath": { "type": "string", "minLength": 1 } } },
+    "forbiddenBeforeApproval": { "type": "array", "items": { "type": "string" } }
+  }
+}
