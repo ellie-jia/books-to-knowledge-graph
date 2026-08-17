@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "connection-retrieval-golden",
+  "fixtureVersion": "1.0.0",
+  "contractVersion": "2.0.0",
+  "policy": {
+    "updateMode": "explicit_version_bump_and_human_review",
+    "requiresExplicitVersionBump": true,
+    "requiresHumanReview": true,
+    "versionField": "fixtureVersion",
+    "statement": "Any fixture change requires an explicit fixtureVersion bump and human review before merge."
+  },
+  "books": [
+    "soil-ecosystems",
+    "urban-balcony-gardening"
+  ],
+  "cases": [
+    {
+      "caseId": "positive-similar-water-observation",
+      "kind": "positive_similar_wording",
+      "expected": "positive",
+      "left": {
+        "themeRef": {
+          "bookKey": "urban-balcony-gardening",
+          "themeKey": "water-observation"
+        },
+        "evidenceRef": "urban-balcony-gardening/water-observation-source"
+      },
+      "right": {
+        "themeRef": {
+          "bookKey": "soil-ecosystems",
+          "themeKey": "moisture-observation"
+        },
+        "evidenceRef": "soil-ecosystems/moisture-observation-source"
+      },
+      "humanRationale": "两侧都把水分判断建立在持续观察上，措辞相近但各自保留了书内证据。"
+    },
+    {
+      "caseId": "positive-different-feedback-loop",
+      "kind": "positive_different_wording",
+      "expected": "positive",
+      "left": {
+        "themeRef": {
+          "bookKey": "urban-balcony-gardening",
+          "themeKey": "harvest-feedback"
+        },
+        "evidenceRef": "urban-balcony-gardening/harvest-feedback-source"
+      },
+      "right": {
+        "themeRef": {
+          "bookKey": "soil-ecosystems",
+          "themeKey": "disturbance-recovery"
+        },
+        "evidenceRef": "soil-ecosystems/disturbance-recovery-source"
+      },
+      "humanRationale": "两侧用不同词汇描述行动后的反馈与下一轮调整，关系来自共同的观察—修正机制，而非字面重合。"
+    },
+    {
+      "caseId": "hard-negative-shared-cycle-vocabulary",
+      "kind": "hard_negative",
+      "expected": "negative",
+      "left": {
+        "themeRef": {
+          "bookKey": "urban-balcony-gardening",
+          "themeKey": "rotation-and-companion-planting"
+        },
+        "evidenceRef": "urban-balcony-gardening/rotation-source"
+      },
+      "right": {
+        "themeRef": {
+          "bookKey": "soil-ecosystems",
+          "themeKey": "root-microbes"
+        },
+        "evidenceRef": "soil-ecosystems/root-microbes-source"
+      },
+      "humanRationale": "两侧都出现系统与循环等词，但证据没有共同机制或可解释的端点关系，必须拒绝仅凭词汇相似建立连接。"
+    }
+  ],
+  "inputHash": "sha256:c783349ad55898aecff488d5f9cfdd4d15b2dfd31b88b042c14ba7de9bbe6f16",
+  "outputHash": "sha256:f3e7caf9be440210f801ea4f7b1ac24527259006571d507d36ab4eecbc4a4a7d",
+  "fixtureHash": "sha256:91bba6584e6cbd77e744f7ef0b0bce7d56df415ba19ee70740b085b7b1fdbf41"
+}
