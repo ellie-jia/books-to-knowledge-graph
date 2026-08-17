@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 const workspaceRoot = join(import.meta.dirname, "..", "..", "..");
 const spec = readFileSync(join(workspaceRoot, "docs/product/product-spec.md"), "utf8");
 const workflow = readFileSync(join(workspaceRoot, "docs/agent/curation-workflow.md"), "utf8");
-const combined = spec + workflow;
+const acceptance = readFileSync(join(workspaceRoot, "docs/acceptance/2026-08-17-p1-c3.md"), "utf8");
+const combined = [spec, workflow, acceptance].join("\n");
 
 describe("P1-C3 product contract", () => {
   it("declares every stable machine term", () => {
@@ -58,12 +59,45 @@ describe("P1-C3 product contract", () => {
 
   it("declares all five cutovers, not a smaller number", () => {
     const decision122 = /^122\..*?(?=^122a\.)/ms.exec(spec)?.[0] ?? "";
-    expect(decision122).toContain("五项");
-    for (const term of [
-      "requireConnectionDisposition",
-      "collectionBookKeys",
-      "profileContractVersion",
-    ]) expect(decision122, `Decision 122 漏报切换项：${term}`).toContain(term);
-    expect(decision122, "不得再声称只有两次切换").not.toMatch(/两次破坏性/);
+    const decision122Contract = decision122.replace(/\s+/g, " ");
+    expect(decision122Contract).toContain("五项破坏性合同切换");
+    for (const [index, cutover] of [
+      "workflow-run v4→v5，新增 `awaiting_generation_review` / `present_generation_confirmation` 并删除 `awaiting_recuration_confirmation`（已删除）/ `confirm_recuration`",
+      "`pairAssessmentSchema` v1→`connectionDispositionReceiptSchema` v2",
+      "`curationProfileContractSchema` 的 `requirePairAssessment`→`requireConnectionDisposition`， `profileContractVersion` 升至 `2.0.0`",
+      "`curationTransferManifestSchema` v1→v2，新增 `collectionBookKeys` 与 theme-document / candidate / disposition 三类 artifact kind，并固定 `derived-theme-documents.json`、`connection-candidates.json`、`connection-disposition-receipt.json`",
+      "`connections` 与 `qualityReview` contract 版本升至 `2.0.0`",
+    ].entries()) {
+      expect(decision122Contract, `Decision 122 缺少第 ${index + 1} 项完整切换`).toContain(cutover);
+    }
+    expect(decision122Contract, "不得再声称只有两次破坏性").not.toMatch(/两次破坏性/);
+  });
+
+  it("retires every superseded recuration decision term", () => {
+    const decision122a = /^122a\..*?(?=^123\.)/ms.exec(spec)?.[0] ?? "";
+    const decision122aContract = decision122a.replace(/\s+/g, " ");
+    expect(decision122aContract).toContain("不存在独立的 `recurationDecision`");
+    expect(decision122aContract).toContain("唯一的 `generationDecision`");
+    expect(decision122aContract).toContain("第二次确认");
+    expect(decision122aContract).toContain("awaiting_recuration_confirmation`（已删除）");
+    expect(decision122aContract).toContain("`recurationContext`");
+  });
+
+  it("freezes the P1-C3 acceptance skeleton", () => {
+    for (const heading of [
+      "Presentation 持久化与 destination 展示",
+      "Confirmation 保证等级",
+      "Book Map 风险复核",
+      "每主题一份派生文档",
+      "`collectionBookKeys` 闭包修复",
+      "双模式候选生成",
+      "逐候选 disposition",
+      "`proposedConnection` 精确相等",
+      "黄金 fixture 冻结",
+      "Snapshot 一致性",
+      "Fresh-Agent receipt",
+      "Published E2E",
+      "完整回归",
+    ]) expect(acceptance, `验收骨架缺少小节：${heading}`).toContain(`## ${heading}`);
   });
 });
