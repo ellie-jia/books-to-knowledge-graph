@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeBookMapRetrievalQuality,
+  BookMapRetrievalQualityInputLimitError,
   MAX_BOILERPLATE_PEER_EXPANSION,
   removeLiteralValues,
   validateBookMapRetrievalQualityDecision,
@@ -8,7 +9,9 @@ import {
 import {
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE,
 } from "@bkg/schema";
 import type { BookMap, BookMapRetrievalQualityDecision } from "@bkg/schema";
 
@@ -19,10 +22,11 @@ function item(key: string, overrides: Partial<BookMap["items"][number]> = {}): B
   } as BookMap["items"][number];
 }
 
-function map(themes: BookMap["themes"], items: BookMap["items"]): BookMap {
+function map(themes: BookMap["themes"], items: BookMap["items"], overrides: Partial<BookMap> = {}): BookMap {
   return {
     book: "b", short_title: "b", focus_summary: "f", sources: {}, themes, items, relations: [],
     retiredKeys: { items: [], relations: [], sources: [] },
+    ...overrides,
   } as BookMap;
 }
 
@@ -129,6 +133,37 @@ describe("computeBookMapRetrievalQuality", () => {
     expect(() => computeBookMapRetrievalQuality(map([], [item("n0", {
       title: "x".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES + 1),
     })]))).toThrow(/item|bytes/i);
+  });
+
+  it("rejects oversized analyzer fields with structured limit errors", () => {
+    const oversizedKey = "a".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1);
+    expect(() => computeBookMapRetrievalQuality(map([], [item(oversizedKey)]))).toThrow(BookMapRetrievalQualityInputLimitError);
+    expect(() => computeBookMapRetrievalQuality(map([], [item("n0")], {
+      book: "b".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1),
+    }))).toThrow(BookMapRetrievalQualityInputLimitError);
+    expect(() => computeBookMapRetrievalQuality(map([], [item("n0", { sourceRefs: ["src"] })], {
+      sources: { src: { chapterHint: "c".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1), rangeHint: "r", quoteHint: "q" } },
+    }))).toThrow(BookMapRetrievalQualityInputLimitError);
+  });
+
+  it("rejects oversized semantic refs, aggregate refs, and normalized signatures before validation", () => {
+    const { facts } = reviewFixture();
+    const oversizedRef = "a".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1);
+    const validDecision = { bookKey: "b", status: "pass", reviewedThemeRefs: ["t1"], reviewedItemRefs: ["n0"], reasons: ["已检查"] };
+    expect(() => validateBookMapRetrievalQualityDecision({ facts, flaggedThemeRefs: [oversizedRef], flaggedItemRefs: ["n0"], decision: validDecision })).toThrow(BookMapRetrievalQualityInputLimitError);
+    expect(() => validateBookMapRetrievalQualityDecision({ facts, flaggedThemeRefs: ["t1"], flaggedItemRefs: ["n0"], decision: { ...validDecision, reviewedItemRefs: [oversizedRef] } })).toThrow(BookMapRetrievalQualityInputLimitError);
+
+    const aggregateRefs = Array.from({
+      length: Math.ceil((MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES + 1) / MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE),
+    }, () => "a".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE));
+    expect(() => validateBookMapRetrievalQualityDecision({ facts, flaggedThemeRefs: aggregateRefs, flaggedItemRefs: [], decision: validDecision })).toThrow(BookMapRetrievalQualityInputLimitError);
+
+    const oversizedFacts = {
+      ...facts,
+      repeatedNodeClusters: [{ itemRefs: ["n0", "n1"], normalizedSignature: "s".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1), differingFields: [] }],
+      flaggedThemeRefs: ["t1"], flaggedItemRefs: ["n0", "n1"],
+    };
+    expect(() => validateBookMapRetrievalQualityDecision({ facts: oversizedFacts, flaggedThemeRefs: ["t1"], flaggedItemRefs: ["n0", "n1"], decision: { ...validDecision, reviewedItemRefs: ["n0", "n1"] } })).toThrow(BookMapRetrievalQualityInputLimitError);
   });
 
   it("removes literal values only at token boundaries", () => {
