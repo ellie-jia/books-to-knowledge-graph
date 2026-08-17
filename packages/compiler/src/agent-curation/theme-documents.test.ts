@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookMapSchema, scopedThemeKey } from "@bkg/schema";
+import { MAX_CONNECTION_RETRIEVAL_UTF8_BYTES, bookMapSchema, scopedThemeKey } from "@bkg/schema";
 import { deriveThemeDocuments } from "./theme-documents.js";
 
 const summary = "这是一个足够长的主题摘要，用来说明主题边界与实际使用条件。它保留原始语义并服务于稳定检索。";
@@ -68,5 +68,11 @@ describe("deriveThemeDocuments", () => {
     expect(documents).toHaveLength(3);
     expect(new Set(documents.map((document) => scopedThemeKey(document.themeRef))).size).toBe(documents.length);
     expect(JSON.stringify(documents).length).toBeLessThan(3 * 2_000);
+  });
+
+  it("rejects a derived search document that exceeds the shared stage UTF-8 budget", () => {
+    const oversized = bookMap("alpha", [{ key: "theme", title: "Theme", itemRefs: ["item"] }]);
+    (oversized as { focus_summary: string }).focus_summary = "界".repeat(Math.floor(MAX_CONNECTION_RETRIEVAL_UTF8_BYTES / 3) + 1);
+    expect(() => deriveThemeDocuments([oversized])).toThrow(/UTF-8|bytes|budget/i);
   });
 });

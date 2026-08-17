@@ -4,7 +4,9 @@ import { parse as parseYaml } from "yaml";
 import {
   collectionCurationSchema,
   connectionsSchema,
+  MAX_CONNECTION_RETRIEVAL_UTF8_BYTES,
   parseScopedRef,
+  priorConnectionsSchema,
   routeKeySchema,
   semanticKeySchema,
   type Connection,
@@ -36,6 +38,13 @@ function compare(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+function assertUtf8ByteBudget(value: string, label: string): void {
+  const bytes = Buffer.byteLength(value, "utf8");
+  if (bytes > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+    throw new RangeError(`${label} exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${bytes})`);
+  }
+}
+
 async function readCollection(root: string, routeKey: string): Promise<{
   readonly collection: ReturnType<typeof collectionCurationSchema.parse>;
   readonly raw: string;
@@ -46,6 +55,7 @@ async function readCollection(root: string, routeKey: string): Promise<{
   const collectionPath = join(routeDir, "collection.yaml");
   await assertRegularAuthorityFile(collectionPath, "collection.yaml");
   const raw = await readFile(collectionPath, "utf8");
+  assertUtf8ByteBudget(raw, `${routeKey}/collection.yaml`);
   return { collection: collectionCurationSchema.parse(parseYaml(raw)), raw };
 }
 
@@ -56,14 +66,23 @@ async function readConnections(root: string, routeKey: string): Promise<{
   const path = join(resolve(root), CURATION_COLLECTIONS_DIR, routeKey, "connections.yaml");
   await assertRegularAuthorityFile(path, "connections.yaml");
   const raw = await readFile(path, "utf8");
+  assertUtf8ByteBudget(raw, `${routeKey}/connections.yaml`);
   return { connections: connectionsSchema.parse(parseYaml(raw)), raw };
 }
 
-function assertConnectionMembers(routeKey: string, bookKeys: ReadonlySet<string>, connection: Connection): void {
+function assertConnectionMembers(
+  routeKey: string,
+  routeBookKeys: ReadonlySet<string>,
+  collectionBookKeys: ReadonlySet<string>,
+  connection: Connection,
+): void {
   const refs = [connection.from, connection.to, ...connection.evidenceSourceRefs];
   for (const ref of refs) {
     const { scope } = parseScopedRef(ref);
-    if (!bookKeys.has(scope)) throw new Error(`${routeKey}/connections.yaml 引用了 route 外书籍：${scope}`);
+    if (!routeBookKeys.has(scope)) throw new Error(`${routeKey}/connections.yaml 引用了 route 外书籍：${scope}`);
+    if (!collectionBookKeys.has(scope)) {
+      throw new Error(`${routeKey}/connections.yaml 引用了当前 collection 外书籍或来源：${scope}`);
+    }
   }
 }
 
@@ -116,7 +135,7 @@ export async function loadRelevantPriorConnections(
       const connections = connectionsRead.connections;
       const parsedConnections = [...connections.connections].sort((left, right) => compare(left.key, right.key));
       for (const connection of parsedConnections) {
-        assertConnectionMembers(routeKey, routeBookKeys, connection);
+        assertConnectionMembers(routeKey, routeBookKeys, targetBooks, connection);
         const fromBook = parseScopedRef(connection.from).scope;
         const toBook = parseScopedRef(connection.to).scope;
         if (!targetBooks.has(fromBook) || !targetBooks.has(toBook)) continue;
@@ -136,9 +155,10 @@ export async function loadRelevantPriorConnections(
     priorConnections.sort((left, right) =>
       compare(left.ref.routeKey, right.ref.routeKey) || compare(left.ref.connectionKey, right.ref.connectionKey),
     );
+    const validatedPriorConnections = priorConnectionsSchema.parse(priorConnections);
     return {
       collectionBookKeys: [...parsedCollectionBookKeys],
-      priorConnections,
+      priorConnections: validatedPriorConnections,
       priorAuthoritySnapshotHash: hashCanonical(authoritySnapshot),
     };
   });

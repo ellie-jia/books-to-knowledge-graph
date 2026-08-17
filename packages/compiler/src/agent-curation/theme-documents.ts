@@ -2,17 +2,29 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import {
   derivedThemeDocumentSchema,
+  MAX_CONNECTION_RETRIEVAL_UTF8_BYTES,
   scopedThemeKey,
   themeDocumentCatalogSchema,
   type BookMap,
   type DerivedThemeDocument,
   type ThemeDocumentCatalog,
 } from "@bkg/schema";
-import { canonicalJsonFile } from "../canonical-json.js";
+import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 
 const DERIVED_THEME_DOCUMENTS_RELATIVE_PATH =
   ".work/collections/{runId}/agent-curation/connections/requests/derived-theme-documents.json";
+
+function assertUtf8ByteBudget(value: string, label: string): void {
+  const bytes = Buffer.byteLength(value, "utf8");
+  if (bytes > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+    throw new RangeError(`${label} exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${bytes})`);
+  }
+}
+
+function assertCanonicalByteBudget(value: unknown, label: string): void {
+  assertUtf8ByteBudget(canonicalJson(value), label);
+}
 
 function compareCodePoints(left: string, right: string): number {
   const leftPoints = [...left];
@@ -56,6 +68,7 @@ function deriveOneThemeDocument(bookMap: BookMap, theme: BookMap["themes"][numbe
     theme.summary,
     ...items.flatMap(itemSearchFields),
   ].join("\n");
+  assertUtf8ByteBudget(searchText, `${bookMap.book}/${theme.key} searchText`);
   const content: Omit<DerivedThemeDocument, "documentHash"> = {
     themeRef: { bookKey: bookMap.book, themeKey: theme.key },
     title: theme.title,
@@ -64,6 +77,7 @@ function deriveOneThemeDocument(bookMap: BookMap, theme: BookMap["themes"][numbe
     sourceRefs,
     searchText,
   };
+  assertCanonicalByteBudget(content, `${bookMap.book}/${theme.key} derived theme document`);
   return derivedThemeDocumentSchema.parse({ ...content, documentHash: hashCanonical(content) });
 }
 
@@ -81,6 +95,7 @@ export function deriveThemeDocuments(bookMaps: readonly BookMap[]): readonly Der
     if (keys.has(key)) throw new Error(`主题文档重复：${key}`);
     keys.add(key);
   }
+  assertCanonicalByteBudget(documents, "derived theme documents");
   return documents;
 }
 
@@ -101,6 +116,7 @@ export function buildThemeDocumentCatalog(input: {
     priorConnections: [...input.priorConnections],
     priorAuthoritySnapshotHash: input.priorAuthoritySnapshotHash,
   };
+  assertCanonicalByteBudget(content, "theme document catalog");
   return themeDocumentCatalogSchema.parse({ ...content, catalogHash: hashCanonical(content) });
 }
 
@@ -115,6 +131,7 @@ export async function writeDerivedThemeDocuments(
   if (path !== root && !path.startsWith(`${root}${sep}`)) throw new Error("派生主题文档路径逃出 workspace");
   const parsed = documents.map((document) => derivedThemeDocumentSchema.parse(document));
   const contents = canonicalJsonFile(parsed);
+  assertUtf8ByteBudget(contents, "derived theme documents output");
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await writeFile(path, contents, { encoding: "utf8", mode: 0o600 });
   return { path, bytes: Buffer.byteLength(contents, "utf8"), sha256: hashCanonical(parsed) };

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONNECTIONS_CONTRACT_VERSION,
   EXHAUSTIVE_THEME_PAIR_LIMIT,
+  MAX_CONNECTION_RETRIEVAL_UTF8_BYTES,
   derivedThemeDocumentSchema,
   scopedPriorRefSchema,
   scopedThemeKey,
@@ -10,6 +11,7 @@ import {
 } from "./connection-retrieval.js";
 
 const SHA = `sha256:${"a".repeat(64)}`;
+const OVERSIZED_UTF8 = "界".repeat(Math.floor(MAX_CONNECTION_RETRIEVAL_UTF8_BYTES / 3) + 1);
 
 describe("connection retrieval contract", () => {
   it("defines bounded, scoped refs and one document per scoped theme", () => {
@@ -28,6 +30,7 @@ describe("connection retrieval contract", () => {
       documentHash: SHA,
     };
     expect(derivedThemeDocumentSchema.safeParse(document).success).toBe(true);
+    expect(derivedThemeDocumentSchema.safeParse({ ...document, searchText: OVERSIZED_UTF8 }).success).toBe(false);
     expect(scopedThemeKey(document.themeRef)).toBe("alpha/shared");
 
     const catalog = {
@@ -42,5 +45,9 @@ describe("connection retrieval contract", () => {
     };
     expect(themeDocumentCatalogSchema.safeParse(catalog).success).toBe(true);
     expect(themeDocumentCatalogSchema.safeParse({ ...catalog, documents: [document, document] }).success).toBe(false);
+    expect(themeDocumentCatalogSchema.safeParse({
+      ...catalog,
+      documents: [{ ...document, searchText: OVERSIZED_UTF8 }],
+    }).success).toBe(false);
   });
 });

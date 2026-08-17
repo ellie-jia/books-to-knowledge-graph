@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MAX_CONNECTION_RETRIEVAL_UTF8_BYTES } from "@bkg/schema";
 import { loadRelevantPriorConnections } from "./prior-connections.js";
 
 const ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
@@ -51,21 +52,44 @@ describe("loadRelevantPriorConnections", () => {
   it("loads only relations whose two endpoint books are in the target collection", async () => {
     const root = await mkdtemp(join(tmpdir(), "prior-connections-"));
     try {
-      const relatedConnections = connections("kept");
-      await writeRoute(root, "related--a00001", ["alpha", "beta", "gamma"], {
-        connections: [
-          ...relatedConnections.connections,
-          {
-            ...connections("excluded", "alpha/a", "gamma/g").connections[0],
-            evidenceSourceRefs: ["alpha/source", "gamma/source"],
-          },
-        ],
-      });
+      await writeRoute(root, "related--a00001", ["alpha", "beta", "gamma"], connections("kept"));
       await writeRoute(root, "unrelated--b00002", ["delta", "epsilon"], "not yaml");
       const result = await loadRelevantPriorConnections(root, ["alpha", "beta"]);
       expect(result.collectionBookKeys).toEqual(["alpha", "beta"]);
       expect(result.priorConnections).toHaveLength(1);
       expect(result.priorConnections[0]?.ref).toMatchObject({ routeKey: "related--a00001", connectionKey: "kept" });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fails closed when any endpoint or evidence source escapes the current collection", async () => {
+    const root = await mkdtemp(join(tmpdir(), "prior-connections-"));
+    try {
+      await writeRoute(root, "route-a--a00001", ["alpha", "beta", "gamma"], {
+        connections: [{
+          ...connections("gamma-evidence").connections[0],
+          evidenceSourceRefs: ["alpha/source", "beta/source", "gamma/source"],
+        }],
+      });
+      await expect(loadRelevantPriorConnections(root, ["alpha", "beta"])).rejects.toThrow(/gamma|route|collection/i);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects an oversized relevant connections authority before returning", async () => {
+    const root = await mkdtemp(join(tmpdir(), "prior-connections-"));
+    try {
+      const route = join(root, "curation", "collections", "route-a--a00001");
+      await mkdir(route, { recursive: true });
+      await writeFile(join(route, "collection.yaml"), JSON.stringify(collection(["alpha", "beta"])), "utf8");
+      await writeFile(
+        join(route, "connections.yaml"),
+        `${JSON.stringify(connections())}${" ".repeat(MAX_CONNECTION_RETRIEVAL_UTF8_BYTES)}`,
+        "utf8",
+      );
+      await expect(loadRelevantPriorConnections(root, ["alpha", "beta"])).rejects.toThrow(/UTF-8|bytes|budget/i);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -1,12 +1,16 @@
 import { z } from "zod";
 import { connectionSchema } from "./collection-curation.js";
+import { MAX_CURATION_STAGE_INPUT_BYTES } from "./curation-transfer.js";
 import { scopedNodeRefSchema, scopedSourceRefSchema } from "./refs.js";
 import { semanticKeySchema, sha256Schema } from "./primitives.js";
 import { routeKeySchema } from "./runtime.js";
+import { utf8ByteLengthV1 } from "./unicode-scalar-contract.js";
 
 export const CONNECTIONS_CONTRACT_VERSION = "2.0.0" as const;
 /** Algorithm switch point, not a book-count limit. Above it, candidates come from retrieval. */
 export const EXHAUSTIVE_THEME_PAIR_LIMIT = 200 as const;
+/** All connection-retrieval artifacts share the existing curation stage input budget. */
+export const MAX_CONNECTION_RETRIEVAL_UTF8_BYTES = MAX_CURATION_STAGE_INPUT_BYTES;
 
 /** New: themes have no pre-existing scoped ref schema, and two books may reuse a local theme key. */
 export const scopedThemeRefSchema = z
@@ -22,6 +26,11 @@ export function scopedThemeKey(ref: { readonly bookKey: string; readonly themeKe
   return `${ref.bookKey}/${ref.themeKey}`;
 }
 
+const utf8BoundedTextSchema = z.string().min(1).refine(
+  (value) => utf8ByteLengthV1(value) <= MAX_CONNECTION_RETRIEVAL_UTF8_BYTES,
+  { message: `UTF-8 bytes must be <= ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES}` },
+);
+
 export const derivedThemeDocumentSchema = z
   .object({
     themeRef: scopedThemeRefSchema,
@@ -30,10 +39,34 @@ export const derivedThemeDocumentSchema = z
     itemRefs: z.array(scopedNodeRefSchema).min(1),
     sourceRefs: z.array(scopedSourceRefSchema).min(1),
     /** Deterministic concatenation used for lexical retrieval; never contains EPUB text. */
-    searchText: z.string().min(1),
+    searchText: utf8BoundedTextSchema,
     documentHash: sha256Schema,
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    const bytes = utf8ByteLengthV1(JSON.stringify(value));
+    if (bytes > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `derived theme document UTF-8 bytes exceed ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES}`,
+      });
+    }
+  });
+
+export const priorConnectionSchema = z.object({
+  ref: scopedPriorRefSchema,
+  connection: connectionSchema,
+}).strict();
+
+export const priorConnectionsSchema = z.array(priorConnectionSchema).superRefine((value, ctx) => {
+  const bytes = utf8ByteLengthV1(JSON.stringify(value));
+  if (bytes > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `prior connections UTF-8 bytes exceed ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES}`,
+    });
+  }
+});
 
 export const themeDocumentCatalogSchema = z
   .object({
@@ -42,10 +75,7 @@ export const themeDocumentCatalogSchema = z
     curationRequestHash: sha256Schema,
     collectionBookKeys: z.array(semanticKeySchema).min(1),
     documents: z.array(derivedThemeDocumentSchema),
-    priorConnections: z.array(z.object({
-      ref: scopedPriorRefSchema,
-      connection: connectionSchema,
-    }).strict()),
+    priorConnections: priorConnectionsSchema,
     priorAuthoritySnapshotHash: sha256Schema,
     catalogHash: sha256Schema,
   })
@@ -54,6 +84,13 @@ export const themeDocumentCatalogSchema = z
     const keys = value.documents.map((document) => scopedThemeKey(document.themeRef));
     if (new Set(keys).size !== keys.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "每个主题必须恰好物化一份文档，不得重复" });
+    }
+    const bytes = utf8ByteLengthV1(JSON.stringify(value));
+    if (bytes > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `theme document catalog UTF-8 bytes exceed ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES}`,
+      });
     }
   });
 
