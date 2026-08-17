@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionAgentSupplementArtifactSchema, connectionsSchema, curationCompleteSubmissionSchema, pairAssessmentsSchema, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
+import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionAgentSupplementArtifactSchema, connectionCandidateSetSchema, connectionDispositionArtifactSchema, connectionsSchema, curationCompleteSubmissionSchema, parseBoundedConnectionDispositionArtifactJson, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import { assertNoSymlinkAncestors, readRun } from "../workflow/run-store.js";
@@ -14,7 +14,7 @@ import { finalizeChapterDigestLocks, validateChapterCompletions } from "../chapt
 import { parseAndVerifyGenerationRequest } from "../workflow/generation-request.js";
 import { assertCurationTransferManifestHash } from "../workflow/curation-transfer.js";
 import { validateBookMapAssessments } from "./validate-book-maps.js";
-import { validatePairAssessments } from "./validate-connections.js";
+import { buildConnectionDispositionReceipt, connectionDispositionRelativePath } from "./connection-disposition.js";
 import { validateQualityReview } from "./validate-quality.js";
 import { validateThemeSummaryAssessments } from "./validate-theme-summaries.js";
 import { loadViews } from "../views/load-views.js";
@@ -24,6 +24,7 @@ import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-finger
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { deriveThemeDocuments } from "./theme-documents.js";
 import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, connectionSupplementsRelativePath, encodeConnectionCandidateArtifact, generateConnectionCandidates } from "./connection-candidates.js";
+import { loadRelevantPriorConnections } from "./prior-connections.js";
 
 function stageRequestPath(workspaceRoot: string, runId: string, stage: AgentStage): string {
   return join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests/${stage}.json`);
@@ -153,10 +154,10 @@ function stageRoots(run: AgentStageRootContext, stage: AgentStage): { inputs: st
         ...run.affectedBookKeys.map((bookKey) => `${run.curationRoot}/books/${bookKey}/book-map.yaml`),
       ],
     };
-    case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`, connectionCandidatesRelativePath(run.runId), connectionSupplementsRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, `${privateRoot}/pair-assessments.json`] };
+    case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`, "curation/collections", connectionCandidatesRelativePath(run.runId), connectionSupplementsRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, connectionDispositionRelativePath(run.runId)] };
     case "presentations": return { inputs: [`${run.curationRoot}/books`, `${collectionRoot}/connections.yaml`], outputs: [`${collectionRoot}/views`] };
     case "guides": return { inputs: [`${collectionRoot}/views`, `${run.curationRoot}/books`], outputs: [`${collectionRoot}/views`] };
-    case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, `${privateRoot}/pair-assessments.json`, `${privateRoot}/theme-summary-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
+    case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, connectionDispositionRelativePath(run.runId), `${privateRoot}/theme-summary-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
   }
 }
 
@@ -255,6 +256,21 @@ async function readConnectionSupplements(
   if (artifact.runId !== run.runId) throw new Error("connection supplement 未绑定当前 run");
   if (artifact.requestHash !== requestHash) throw new Error("connection supplement 未绑定当前 curation request");
   return artifact.supplements;
+}
+
+async function readRelevantPriorConnectionsForRun(
+  workspaceRoot: string,
+  collectionBookKeys: readonly string[],
+): Promise<Awaited<ReturnType<typeof loadRelevantPriorConnections>>["priorConnections"]> {
+  const authorityRoot = join(resolve(workspaceRoot), "curation", "collections");
+  try {
+    const info = await lstat(authorityRoot);
+    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error(`历史 connections authority 非普通目录：${authorityRoot}`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  return (await loadRelevantPriorConnections(workspaceRoot, collectionBookKeys)).priorConnections;
 }
 
 async function prepareConnectionCandidateArtifact(
@@ -406,9 +422,20 @@ async function validateStageSemantics(
     return;
   }
   if (stage === "connections") {
-    const pairFile = pairAssessmentsSchema.parse(JSON.parse(await readFile(join(privateRoot, "pair-assessments.json"), "utf8")));
+    const collection = collectionCurationSchema.parse(parseYaml(await readFile(join(root, run.curationRoot, "collections", run.targetRouteKey, "collection.yaml"), "utf8")));
+    const candidateSet = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(root, connectionCandidatesRelativePath(run.runId)), "utf8")));
+    const candidates = candidateSet.candidates;
+    const artifactPath = join(root, connectionDispositionRelativePath(run.runId));
+    const artifact = connectionDispositionArtifactSchema.parse(parseBoundedConnectionDispositionArtifactJson(await readFile(artifactPath, "utf8")));
+    const priorConnections = await readRelevantPriorConnectionsForRun(root, collection.bookKeys);
     const connections = connectionsSchema.parse(parseYaml(await readFile(join(root, run.curationRoot, "collections", run.targetRouteKey, "connections.yaml"), "utf8")));
-    validatePairAssessments(run.affectedBookKeys, pairFile.assessments, connections.connections.map((connection) => connection.key));
+    const receipt = buildConnectionDispositionReceipt({
+      candidates,
+      priorConnections,
+      dispositions: artifact.dispositions,
+      acceptedConnections: connections.connections,
+    });
+    await writeFile(artifactPath, canonicalJsonFile(receipt), { encoding: "utf8", mode: 0o600 });
     return;
   }
   if (stage === "presentations" || stage === "guides") {

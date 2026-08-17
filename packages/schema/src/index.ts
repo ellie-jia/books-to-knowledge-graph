@@ -52,6 +52,7 @@ export * from "./agent-curation.js";
 export * from "./curation-transfer.js";
 export * from "./promotion-assessment.js";
 export * from "./pair-assessment.js";
+export * from "./connection-disposition.js";
 export * from "./curation-quality-review.js";
 export * from "./theme-summary-assessment.js";
 export * from "./skill-evaluation.js";

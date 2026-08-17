@@ -13,6 +13,7 @@ import { assertAgentCurationGatePassed, completeAgentCuration, prepareAgentStage
 import { seedAgentCurationTestWorkspace } from "./test-support.js";
 import { requiredQualityChecks } from "./validate-quality.js";
 import { connectionCandidatesRelativePath, connectionSupplementsRelativePath } from "./connection-candidates.js";
+import { connectionDispositionRelativePath } from "./connection-disposition.js";
 
 const STAGES: AgentStage[] = ["book-maps", "connections", "presentations", "guides", "quality-review"];
 const SHA = `sha256:${"c".repeat(64)}`;
@@ -144,14 +145,18 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
     await writeFile(join(root, assessmentPath), canonicalJsonFile({ schemaVersion: 1, runId: run.runId, requestHash: request.requestHash, entries }), "utf8");
     paths.push(assessmentPath);
   } else if (request.stage === "connections") {
-    const path = `${privateRoot}/pair-assessments.json`;
-    const assessments = bookKeys.flatMap((left, leftIndex) => bookKeys.slice(leftIndex + 1).map((right) => ({
-      bookKeys: [left, right].sort(),
-      evaluatedNodeRefs: [left, right].map((bookKey) => `${bookKey}/core-practice`).sort(),
-      evaluatedSourceRefs: [left, right].map((bookKey) => `${bookKey}/source-one`).sort(),
-      acceptedConnectionKeys: [], noConnectionReason: "合成协议 fixture 不虚构跨书关系。",
-    })));
-    await writeFile(join(root, path), canonicalJsonFile({ assessments }), "utf8");
+    const candidateSet = JSON.parse(await readFile(join(root, connectionCandidatesRelativePath(run.runId)), "utf8")) as { candidates: Array<{ candidateKey: string }> };
+    const path = connectionDispositionRelativePath(run.runId);
+    await writeFile(join(root, path), canonicalJsonFile({
+      schemaVersion: 2,
+      dispositions: candidateSet.candidates.map((candidate) => ({
+        candidateKey: candidate.candidateKey,
+        priorRef: null,
+        disposition: "rejected",
+        proposedConnection: null,
+        reason: "合成协议 fixture 不虚构跨书关系。",
+      })),
+    }), "utf8");
     paths.push(path, `${run.curationRoot}/collections/${run.targetRouteKey}/connections.yaml`);
   } else if (request.stage === "presentations" || request.stage === "guides") {
     paths.push(`${run.curationRoot}/collections/${run.targetRouteKey}/views/overview.yaml`);
