@@ -38,6 +38,7 @@ describe("single-book map and node detail rail product contract", () => {
     expect(spec).not.toContain("/books/<bookKey>?view=graph");
     expect(spec).not.toContain("图形结构写入\n  `?view=graph`");
     expect(spec).not.toContain("full-graph node details render inline in the panorama inspector");
+    expect(spec).toContain("不接受 `?view=graph`");
     expect(spec).toContain("PanoramaInspector 只负责主题和关系");
     expect(spec).toContain("`/books/<bookKey>` Book Map");
   });

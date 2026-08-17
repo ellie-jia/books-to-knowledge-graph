@@ -106,7 +106,7 @@ function renderAliasAt(initialEntries: string[], initialIndex = initialEntries.l
 }
 
 describe("GraphAliasPage", () => {
-  it("replaces to the lone book's graph view for a single-book collection", async () => {
+  it("replaces to the canonical Book Map for a single-book collection", async () => {
     stubFetch({ [`/data/collections/${ROUTE_KEY}/collection.json`]: SINGLE_BOOK_COLLECTION });
     const router = renderAliasAt([`/collections/${ROUTE_KEY}/graph`]);
 

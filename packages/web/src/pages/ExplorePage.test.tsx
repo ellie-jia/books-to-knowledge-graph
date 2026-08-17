@@ -631,7 +631,7 @@ describe("ExplorePage — routing edge cases", () => {
     stubMatchMedia(true);
   });
 
-  it("replaces to the book's own graph view for a single-book collection, for any /explore/* deep link", async () => {
+  it("replaces to the canonical Book Map for a single-book collection, for any /explore/* deep link", async () => {
     stubFetch({ [`/data/collections/${ROUTE_KEY}/collection.json`]: SINGLE_BOOK_COLLECTION });
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
 

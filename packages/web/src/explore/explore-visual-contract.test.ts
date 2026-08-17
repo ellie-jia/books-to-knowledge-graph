@@ -22,7 +22,9 @@ describe("Explore visual contract", () => {
       "Explore visual source of truth: g-knowledge-panorama-codex.html",
       "topic index: editorial rows, not a card grid",
       "panorama: horizontal book/theme stage plus sticky inspector",
-      "full-graph node details render inline in the panorama inspector",
+      "full-graph、Authored Canvas、MethodChain 和单书地图统一使用 NodeDetails",
+      "48rem` 以上使用 desktop non-modal rail",
+      "PanoramaInspector 只负责主题和关系",
       "matrix viewport: max-height 68vh with sticky row and column headings",
     ]) expect(productSpec).toContain(token);
   });

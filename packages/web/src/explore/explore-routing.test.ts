@@ -30,7 +30,7 @@ describe("singleBookRedirectTarget", () => {
     expect(singleBookRedirectTarget(collection())).toBeNull();
   });
 
-  it("targets the lone book's graph view for a single-book collection", () => {
+  it("targets the canonical Book Map for a single-book collection", () => {
     expect(singleBookRedirectTarget(collection({ bookKeys: ["advantage"] }))).toBe(
       "/collections/negotiation-strategy--a13f2c/books/advantage",
     );

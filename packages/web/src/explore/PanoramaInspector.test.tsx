@@ -53,8 +53,12 @@ describe("PanoramaInspector", () => {
     expect(openRelation).toHaveBeenNthCalledWith(1, "e_supports", ["book-a", "book-b"]);
     expect(openRelation).toHaveBeenNthCalledWith(2, "e_contradicts", ["book-a", "book-b"]);
     expect(within(relationDetails).getAllByRole("heading", { level: 2 })).toHaveLength(1);
-    expect(document.querySelectorAll("#panorama-inspector-heading")).toHaveLength(1);
-    expect(within(relationDetails).getAllByRole("heading", { level: 3 })).toHaveLength(2);
+    const relationHeading = within(relationDetails).getByRole("heading", { level: 2 });
+    expect(relationHeading).toHaveAttribute("id", "panorama-inspector-heading");
+    const relationHeadingIds = within(relationDetails).getAllByRole("heading", { level: 3 }).map((heading) => heading.id);
+    expect(new Set(relationHeadingIds).size).toBe(2);
+    expect(relationHeadingIds).toEqual(expect.arrayContaining(["panorama-relation-heading-e_supports", "panorama-relation-heading-e_contradicts"]));
+    expect(relationDetails).toHaveAttribute("aria-labelledby", relationHeading.id);
   });
 
   it("clears an exact relation through its explicit action without choosing an edge", async () => {

@@ -431,8 +431,8 @@ describe("E2 accessibility — Canvas across all five preset kinds", () => {
   it("NodeDetails open state has no axe violations", async () => {
     stubFetch();
     renderApp(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&node=n_a1`);
-    await screen.findByTestId("panorama-inspector");
-    expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("识别谈判僵局");
+    await screen.findByTestId("node-details-title");
+    expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
     await expectNoAxeViolations();
   });
 });
@@ -524,12 +524,12 @@ describe("E2 keyboard journey — panorama, MethodChain, branch, phase, Skill tr
     const nodeButton = screen.getByRole("button", { name: /识别谈判僵局/ });
     nodeButton.focus();
     await user.keyboard("{Enter}");
-    await screen.findByTestId("panorama-inspector");
-    expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("识别谈判僵局");
+    await screen.findByTestId("node-details-title");
+    expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
     await user.keyboard("{Escape}");
     await vi.waitFor(() => {
-      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
-      expect(document.activeElement).toBe(themeButton);
+      expect(screen.getByTestId("panorama-theme-details")).toHaveTextContent("主题 A");
+      expect(document.activeElement).toBe(nodeButton);
     });
 
     // MethodChain now has its own canonical route; entering that route keeps the surface

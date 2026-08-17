@@ -23,7 +23,6 @@ export function KnowledgePanorama({
   edges,
   preset,
   onOpenNode,
-  activeNodeId = null,
   onClearNode,
   activeBookKeys = null,
   activeRelationId = null,
@@ -44,8 +43,6 @@ export function KnowledgePanorama({
   readonly edges: readonly KnowledgeEdge[];
   readonly preset: CanvasRuntimePreset;
   readonly onOpenNode: NodeDetailsOpenHandler;
-  /** URL state only; node details are rendered by ExplorePage, never by this inspector. */
-  readonly activeNodeId?: string | null;
   readonly onClearNode: () => void;
   readonly activeBookKeys?: readonly string[] | null;
   readonly activeRelationId?: string | null;
@@ -65,7 +62,7 @@ export function KnowledgePanorama({
 
   const clearInspector = () => {
     setSelection({ kind: "empty" });
-    if (activeNodeId !== null) onClearNode();
+    onClearNode();
     onClearRelation?.();
   };
 
@@ -161,7 +158,7 @@ export function KnowledgePanorama({
             }}
             onSelectTheme={(themeId) => {
               selectBrowsingTheme(themeId);
-              if (activeNodeId !== null) onClearNode();
+              onClearNode();
             }}
           />
           {model.matrix === null ? (

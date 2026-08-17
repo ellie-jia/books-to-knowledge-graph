@@ -115,6 +115,8 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
     if (!open) return undefined;
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
         onClose();
         return;
       }

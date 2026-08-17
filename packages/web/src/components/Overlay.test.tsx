@@ -113,6 +113,25 @@ describe.each(PLACEMENTS)("Overlay — shared dialog contract (placement=%s)", (
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("stops Escape before window-level inspectors can also clear", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const windowHandler = vi.fn();
+    window.addEventListener("keydown", windowHandler);
+    try {
+      render(
+        <Overlay placement={placement} open labelledBy="dialog-title" onClose={onClose}>
+          <TwoButtonContent />
+        </Overlay>,
+      );
+      await user.keyboard("{Escape}");
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(windowHandler).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("keydown", windowHandler);
+    }
+  });
+
   it("calls onClose on backdrop click but not on dialog content click", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

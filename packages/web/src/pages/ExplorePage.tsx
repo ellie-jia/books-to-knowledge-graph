@@ -62,7 +62,7 @@ function resolveNodeSequence(
 
 /**
  * 统一探索页（规格 §4.3/§6.6）。单书 Collection 没有第二套探索入口，任何 `/explore/*` 深链
- * 都 replace 到这本书自己的 Book Map 图形视图；完全不认识的 viewKey 同样 replace 到
+ * 都 replace 到这本书自己的 canonical Book Map；完全不认识的 viewKey 同样 replace 到
  * `/graph` 别名的固定目标。数据集用 Task 4 的跨文件校验器整体验证一次——Canvas 分支复用
  * 已加载的 knowledge-canvas.json，MethodChain 分支按 viewKey 单独取它自己的 JSON 并单独
  * 校验——任何坏引用都在这里失败，组件永远不会收到部分损坏的数据。
@@ -277,6 +277,7 @@ export function ExplorePage() {
   function handleCloseNode(): void {
     setNodeDetailsInitialDisclosure("sources");
     setNodeDetailsSequenceIds(null);
+    if (requestedNodeId === null) return;
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -318,9 +319,11 @@ export function ExplorePage() {
       preset={activePreset}
       {...exploreSurfaceStats(data.viewIndex)}
       onOpenNode={handleOpenNode}
-      activeNodeId={openNode?.id ?? null}
       onClearNode={handleCloseNode}
-      activeBookKeys={panoramaRoute?.kind === "valid" ? panoramaRoute.value.bookKeys : null}
+      activeBookKeys={panoramaRoute?.kind === "valid"
+        && (searchParams.getAll("book").length > 0 || searchParams.has("relation"))
+        ? panoramaRoute.value.bookKeys
+        : null}
       activeRelationId={panoramaRoute?.kind === "valid" ? panoramaRoute.value.relationId : null}
       activeRelationBookKeys={panoramaRoute?.kind === "valid" && panoramaRoute.value.relationId !== null
         ? panoramaRoute.value.bookKeys as readonly [string, string]
