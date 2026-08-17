@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
-import type { AgentStage, AgentStageRequest, WorkflowRun } from "@bkg/schema";
+import { connectionCandidateSetSchema, type AgentStage, type AgentStageRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import { hashCurationTreeSnapshot, snapshotCurationTree } from "../workflow/curation-handoff.js";
@@ -12,6 +12,7 @@ import { casAdvanceRun, createRun, readRun } from "../workflow/run-store.js";
 import { assertAgentCurationGatePassed, completeAgentCuration, prepareAgentStage, validateAgentStage } from "./actions.js";
 import { seedAgentCurationTestWorkspace } from "./test-support.js";
 import { requiredQualityChecks } from "./validate-quality.js";
+import { connectionCandidatesRelativePath } from "./connection-candidates.js";
 
 const STAGES: AgentStage[] = ["book-maps", "connections", "presentations", "guides", "quality-review"];
 const SHA = `sha256:${"c".repeat(64)}`;
@@ -189,6 +190,12 @@ async function driveRecordedRun(
   for (const stage of STAGES) {
     if (stage === "quality-review") await options.beforeQualityReview?.(root, run);
     const stageRequest = await prepareAgentStage(root, runId, stage);
+    if (stage === "connections") {
+      const candidatePath = connectionCandidatesRelativePath(runId);
+      const candidateArtifact = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(root, candidatePath), "utf8")));
+      expect(stageRequest.declaredInputs).toContain(candidatePath);
+      expect(candidateArtifact.documents).toHaveLength(bookKeys.length);
+    }
     const outputFiles = await writeStageOutputs(root, run, stageRequest, bookKeys);
     const completion = {
       schemaVersion: 1, runId, requestHash: stageRequest.requestHash, stage, stageIndex: stageRequest.stageIndex,

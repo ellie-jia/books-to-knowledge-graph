@@ -18,6 +18,8 @@ import { hashCanonical } from "../fingerprint.js";
 
 const ALGORITHM_VERSION = "1.0.0" as const;
 const BUDGET_ERROR_CODE = "connection_theme_pair_budget_exceeded" as const;
+const CONNECTION_CANDIDATES_RELATIVE_PATH =
+  ".work/collections/{runId}/agent-curation/connections/requests/connection-candidates.json";
 
 export type AgentSupplementThemePair = {
   readonly themeRefs: readonly [ScopedThemeRef, ScopedThemeRef];
@@ -143,29 +145,45 @@ function candidateFor(input: {
   });
 }
 
-function allCrossBookPairs(documents: readonly DerivedThemeDocument[]): Array<[DerivedThemeDocument, DerivedThemeDocument]> {
+function documentsByBook(documents: readonly DerivedThemeDocument[]): Map<string, DerivedThemeDocument[]> {
   const byBook = new Map<string, DerivedThemeDocument[]>();
   for (const document of documents) {
     const book = byBook.get(document.themeRef.bookKey) ?? [];
     book.push(document);
     byBook.set(document.themeRef.bookKey, book);
   }
+  return byBook;
+}
+
+function crossBookThemePairCount(byBook: ReadonlyMap<string, readonly DerivedThemeDocument[]>): number {
   const books = [...byBook.keys()].sort(compareCodePoints);
-  const pairs: Array<[DerivedThemeDocument, DerivedThemeDocument]> = [];
+  let count = 0;
+  for (let leftBook = 0; leftBook < books.length; leftBook += 1) {
+    for (let rightBook = leftBook + 1; rightBook < books.length; rightBook += 1) {
+      count += byBook.get(books[leftBook]!)!.length * byBook.get(books[rightBook]!)!.length;
+    }
+  }
+  return count;
+}
+
+function* crossBookPairs(
+  byBook: ReadonlyMap<string, readonly DerivedThemeDocument[]>,
+): Generator<[DerivedThemeDocument, DerivedThemeDocument]> {
+  const books = [...byBook.keys()].sort(compareCodePoints);
   for (let leftBook = 0; leftBook < books.length; leftBook += 1) {
     for (let rightBook = leftBook + 1; rightBook < books.length; rightBook += 1) {
       for (const leftDocument of byBook.get(books[leftBook]!)!) {
-        for (const rightDocument of byBook.get(books[rightBook]!)!) pairs.push([leftDocument, rightDocument]);
+        for (const rightDocument of byBook.get(books[rightBook]!)!) yield [leftDocument, rightDocument];
       }
     }
   }
-  return pairs;
 }
 
 function retrievalCandidates(
-  pairs: readonly [DerivedThemeDocument, DerivedThemeDocument][],
+  documents: readonly DerivedThemeDocument[],
   tokenByDocument: ReadonlyMap<string, readonly string[]>,
 ): ConnectionCandidate[] {
+  const documentsByKey = new Map(documents.map((document) => [scopedThemeKey(document.themeRef), document] as const));
   const inverted = new Map<string, Set<string>>();
   for (const [key, tokens] of tokenByDocument.entries()) {
     for (const token of tokens) {
@@ -174,24 +192,32 @@ function retrievalCandidates(
       inverted.set(token, entries);
     }
   }
-  const candidates: ConnectionCandidate[] = [];
-  for (const [left, right] of pairs) {
-    const leftKey = scopedThemeKey(left.themeRef);
-    const rightKey = scopedThemeKey(right.themeRef);
-    const rightKeys = new Set<string>();
-    for (const token of tokenByDocument.get(leftKey) ?? []) {
-      if (inverted.get(token)?.has(rightKey)) rightKeys.add(token);
-    }
-    if (rightKeys.size > 0) {
-      candidates.push(candidateFor({
-        themeRefs: [left.themeRef, right.themeRef],
-        origin: "retrieval",
-        sharedTokens: [...rightKeys],
-        supplementReason: null,
-      }));
+  const retrieved = new Map<string, { readonly themeRefs: [ScopedThemeRef, ScopedThemeRef]; readonly sharedTokens: Set<string> }>();
+  for (const document of documents) {
+    const documentKey = scopedThemeKey(document.themeRef);
+    for (const token of tokenByDocument.get(documentKey) ?? []) {
+      for (const otherKey of inverted.get(token) ?? []) {
+        const other = documentsByKey.get(otherKey);
+        if (!other || other.themeRef.bookKey === document.themeRef.bookKey) continue;
+        const themeRefs = orderedPair(document.themeRef, other.themeRef) as [ScopedThemeRef, ScopedThemeRef];
+        const key = pairKey(themeRefs);
+        const existing = retrieved.get(key);
+        if (existing) {
+          existing.sharedTokens.add(token);
+        } else {
+          retrieved.set(key, { themeRefs, sharedTokens: new Set([token]) });
+        }
+      }
     }
   }
-  return candidates;
+  return [...retrieved.entries()]
+    .sort(([left], [right]) => compareCodePoints(left, right))
+    .map(([, entry]) => candidateFor({
+      themeRefs: entry.themeRefs,
+      origin: "retrieval",
+      sharedTokens: [...entry.sharedTokens],
+      supplementReason: null,
+    }));
 }
 
 function mergeSupplements(
@@ -223,6 +249,21 @@ function encodedInputBytes(documents: readonly DerivedThemeDocument[], candidate
   return Buffer.byteLength(canonicalJson({ documents, candidates }), "utf8");
 }
 
+function encodedInputBytesForIterable(
+  documents: readonly DerivedThemeDocument[],
+  candidates: Iterable<ConnectionCandidate>,
+): number {
+  const documentsJson = canonicalJson(documents);
+  let bytes = Buffer.byteLength('{"candidates":[', "utf8") + Buffer.byteLength(`],"documents":${documentsJson}}`, "utf8");
+  let first = true;
+  for (const candidate of candidates) {
+    if (!first) bytes += Buffer.byteLength(",", "utf8");
+    first = false;
+    bytes += Buffer.byteLength(canonicalJson(candidate), "utf8");
+  }
+  return bytes;
+}
+
 function throwBudgetError(input: {
   readonly mode: "exhaustive" | "retrieval";
   readonly crossBookThemePairCount: number;
@@ -246,27 +287,40 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
   assertNonNegativeBytes(pairLimit, "EXHAUSTIVE_THEME_PAIR_LIMIT");
 
   const documents = sortedDocuments(input.documents);
-  const pairs = allCrossBookPairs(documents);
-  const tokenByDocument = new Map(documents.map((document) => [scopedThemeKey(document.themeRef), lexicalTokens(document)] as const));
+  const byBook = documentsByBook(documents);
+  const themePairCount = crossBookThemePairCount(byBook);
   const supplements = input.agentSupplement ?? [];
-  const exhaustive = pairs.map(([left, right]) => candidateFor({
-    themeRefs: [left.themeRef, right.themeRef],
-    origin: "exhaustive",
-    sharedTokens: [],
-    supplementReason: null,
-  }));
-  const exhaustiveBytes = encodedInputBytes(documents, exhaustive);
-  const useExhaustive = pairs.length <= pairLimit && exhaustiveBytes <= stageInputBudgetBytes;
+  const exhaustiveCandidates = () => (function* (): Generator<ConnectionCandidate> {
+    for (const [left, right] of crossBookPairs(byBook)) {
+      yield candidateFor({
+        themeRefs: [left.themeRef, right.themeRef],
+        origin: "exhaustive",
+        sharedTokens: [],
+        supplementReason: null,
+      });
+    }
+  })();
+  const exhaustiveBytes = themePairCount <= pairLimit
+    ? encodedInputBytesForIterable(documents, exhaustiveCandidates())
+    : Number.POSITIVE_INFINITY;
+  const useExhaustive = themePairCount <= pairLimit && exhaustiveBytes <= stageInputBudgetBytes;
   const mode = useExhaustive ? "exhaustive" : "retrieval";
   const candidates = useExhaustive
-    ? exhaustive
-    : mergeSupplements(retrievalCandidates(pairs, tokenByDocument), supplements, documents);
+    ? [...exhaustiveCandidates()]
+    : mergeSupplements(
+      retrievalCandidates(
+        documents,
+        new Map(documents.map((document) => [scopedThemeKey(document.themeRef), lexicalTokens(document)] as const)),
+      ),
+      supplements,
+      documents,
+    );
   const encodedBytes = encodedInputBytes(documents, candidates);
   const totalBytes = priorInputBytes + encodedBytes;
   if (totalBytes > totalInputBudgetBytes || encodedBytes > stageInputBudgetBytes) {
     return throwBudgetError({
       mode,
-      crossBookThemePairCount: pairs.length,
+      crossBookThemePairCount: themePairCount,
       candidateCount: candidates.length,
       encodedInputBytes: encodedBytes,
       totalInputBytes: totalBytes,
@@ -280,7 +334,7 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
     algorithmVersion: ALGORITHM_VERSION,
     mode,
     themeDocumentRefs: documents.map((document) => document.themeRef),
-    crossBookThemePairCount: pairs.length,
+    crossBookThemePairCount: themePairCount,
     candidateCount: candidates.length,
     encodedInputBytes: encodedBytes,
     totalInputBytes: totalBytes,
@@ -296,3 +350,6 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
 }
 
 export { BUDGET_ERROR_CODE as CONNECTION_THEME_PAIR_BUDGET_EXCEEDED };
+
+export const connectionCandidatesRelativePath = (runId: string): string =>
+  CONNECTION_CANDIDATES_RELATIVE_PATH.replace("{runId}", runId);

@@ -5,7 +5,7 @@ import { parse as parseYaml } from "yaml";
 import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionsSchema, curationCompleteSubmissionSchema, pairAssessmentsSchema, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
-import { readRun } from "../workflow/run-store.js";
+import { assertNoSymlinkAncestors, readRun } from "../workflow/run-store.js";
 import { completeCurationHandoff, hashCurationTreeSnapshot, parseAndVerifyCurationBaseline, parseAndVerifyCurationRequest, snapshotCurationTree } from "../workflow/curation-handoff.js";
 import { hashAgentProgress, readAgentProgress, writeAgentProgress } from "./progress-store.js";
 import { buildAgentStageRequest, hashAgentStageRequest, isCompilerOwnedLock } from "./stage-request.js";
@@ -22,6 +22,8 @@ import { finalizePromotions, parsePromotionFinalizationReceipt } from "./finaliz
 import { computeAnchorLockCandidate } from "../curation/lock-book.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
+import { deriveThemeDocuments } from "./theme-documents.js";
+import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, generateConnectionCandidates } from "./connection-candidates.js";
 
 function stageRequestPath(workspaceRoot: string, runId: string, stage: AgentStage): string {
   return join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests/${stage}.json`);
@@ -151,7 +153,7 @@ function stageRoots(run: AgentStageRootContext, stage: AgentStage): { inputs: st
         ...run.affectedBookKeys.map((bookKey) => `${run.curationRoot}/books/${bookKey}/book-map.yaml`),
       ],
     };
-    case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`], outputs: [`${collectionRoot}/connections.yaml`, `${privateRoot}/pair-assessments.json`] };
+    case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`, connectionCandidatesRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, `${privateRoot}/pair-assessments.json`] };
     case "presentations": return { inputs: [`${run.curationRoot}/books`, `${collectionRoot}/connections.yaml`], outputs: [`${collectionRoot}/views`] };
     case "guides": return { inputs: [`${collectionRoot}/views`, `${run.curationRoot}/books`], outputs: [`${collectionRoot}/views`] };
     case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, `${privateRoot}/pair-assessments.json`, `${privateRoot}/theme-summary-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
@@ -213,13 +215,54 @@ async function readJsonFiles(directory: string): Promise<unknown[]> {
   return Promise.all(names.map(async (name) => JSON.parse(await readFile(join(directory, name), "utf8")) as unknown));
 }
 
-async function readBookMaps(workspaceRoot: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>): Promise<Map<string, ReturnType<typeof bookMapSchema.parse>>> {
+async function readBookMapsForKeys(
+  workspaceRoot: string,
+  run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+  bookKeys: readonly string[],
+): Promise<Map<string, ReturnType<typeof bookMapSchema.parse>>> {
   const maps = new Map<string, ReturnType<typeof bookMapSchema.parse>>();
-  for (const bookKey of run.affectedBookKeys) {
+  for (const bookKey of bookKeys) {
     const path = join(resolve(workspaceRoot), run.curationRoot, "books", bookKey, "book-map.yaml");
     maps.set(bookKey, bookMapSchema.parse(parseYaml(await readFile(path, "utf8"))));
   }
   return maps;
+}
+
+async function readBookMaps(workspaceRoot: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>): Promise<Map<string, ReturnType<typeof bookMapSchema.parse>>> {
+  return readBookMapsForKeys(workspaceRoot, run, run.affectedBookKeys);
+}
+
+async function prepareConnectionCandidateArtifact(
+  workspaceRoot: string,
+  run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+  budgets: { readonly maxStageInputBytes: number; readonly maxTotalInputBytes: number },
+): Promise<ReturnType<typeof generateConnectionCandidates>> {
+  const root = resolve(workspaceRoot);
+  const collectionPath = join(root, run.curationRoot, "collections", run.targetRouteKey, "collection.yaml");
+  const collection = collectionCurationSchema.parse(parseYaml(await readFile(collectionPath, "utf8")));
+  const maps = await readBookMapsForKeys(root, run, collection.bookKeys);
+  const generated = generateConnectionCandidates({
+    documents: deriveThemeDocuments([...maps.values()]),
+    maxStageInputBytes: budgets.maxStageInputBytes,
+    maxTotalInputBytes: budgets.maxTotalInputBytes,
+  });
+  const relativePath = connectionCandidatesRelativePath(run.runId);
+  const absolutePath = join(root, relativePath);
+  const contents = canonicalJsonFile(generated);
+  await assertNoSymlinkAncestors(root, relativePath);
+  await mkdir(dirname(absolutePath), { recursive: true, mode: 0o700 });
+  let existing: string | null = null;
+  try {
+    existing = await readFile(absolutePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  if (existing !== null && existing !== contents) {
+    throw new Error(`connection-candidates.json 已存在且内容不同：${relativePath}`);
+  }
+  if (existing === null) await writeFile(absolutePath, contents, { encoding: "utf8", mode: 0o600 });
+  await assertNoSymlinkAncestors(root, relativePath);
+  return generated;
 }
 
 function digestUnitRefs(bookKey: string, digest: ReturnType<typeof chapterDigestCurationSchema.parse>): string[] {
@@ -374,10 +417,28 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
     throw new Error(`必须按顺序准备 stage：当前是 ${stages[progress.currentStageIndex] ?? "complete"}`);
   }
   const roots = stageRoots(run, stage);
-  const input = await snapshotInputFiles(workspaceRoot, roots.inputs, stage === "chapter-digests" ? [] : roots.outputs);
   const transferManifest = await curationTransferForRun(workspaceRoot, run);
   const stageBudget = transferManifest.stages.find((entry) => entry.stage === stage);
   if (stage !== "chapter-digests" && !stageBudget) throw new Error(`curationTransferManifest 未授权 stage：${stage}`);
+  let input = await snapshotInputFiles(workspaceRoot, roots.inputs, stage === "chapter-digests" ? [] : roots.outputs);
+  if (stage === "connections" && stageBudget) {
+    const generated = await prepareConnectionCandidateArtifact(workspaceRoot, run, {
+      maxStageInputBytes: stageBudget.maxInputBytes,
+      maxTotalInputBytes: transferManifest.totals.maxInputBytes,
+    });
+    input = await snapshotInputFiles(workspaceRoot, roots.inputs, roots.outputs);
+    if (input.bytes > stageBudget.maxInputBytes) {
+      throw new ConnectionThemePairBudgetExceededError({
+        mode: generated.mode,
+        crossBookThemePairCount: generated.receipt.crossBookThemePairCount,
+        candidateCount: generated.candidates.length,
+        encodedInputBytes: input.bytes,
+        totalInputBytes: input.bytes,
+        stageInputBudgetBytes: stageBudget.maxInputBytes,
+        totalInputBudgetBytes: transferManifest.totals.maxInputBytes,
+      });
+    }
+  }
   if (stageBudget && input.bytes > stageBudget.maxInputBytes) throw new Error(`${stage} 实际输入 ${input.bytes} bytes 超过确认上限 ${stageBudget.maxInputBytes}`);
   if (stage === "chapter-digests" && transferManifest.upstreamOutputCeilings.length !== 1) throw new Error("chapter-digests 缺少确认的 upstream output ceiling");
   const request = buildAgentStageRequest({ runId, requestHash, profile: progress.profile, stage, stageIndex: stageIndex(stage), allowedRoot: `.work/collections/${run.runId}`, declaredInputs: input.paths, declaredOutputs: roots.outputs.sort(), inputBytes: input.bytes, inputHash: input.hash, confirmedTransferManifestHash: transferManifest.manifestHash, execution: executionForRun(run) });
