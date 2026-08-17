@@ -143,7 +143,7 @@ describe("BookMapPage delivery-first reading view", () => {
     expect(screen.getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
 
     await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
-    expect(document.activeElement).toBe(trigger);
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it("loads the complete roster, ViewIndex and collection evidence", async () => {
