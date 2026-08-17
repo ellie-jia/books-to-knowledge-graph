@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_CLUSTERS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_REASONS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS,
   bookMapRetrievalQualityDecisionSchema,
   bookMapRetrievalQualityFactsSchema,
 } from "./book-map-retrieval-quality.js";
@@ -53,6 +57,38 @@ describe("book map retrieval quality schemas", () => {
       reviewedItemRefs: [],
       reasons: [],
       extra: true,
+    }).success).toBe(false);
+  });
+
+  it("rejects oversized fact arrays, refs, and decision reasons", () => {
+    expect(bookMapRetrievalQualityFactsSchema.safeParse({
+      ...facts,
+      repeatedNodeClusters: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_CLUSTERS + 1 }, (_, index) => ({
+        itemRefs: [`anchor-${index}`, `peer-${index}`], normalizedSignature: `signature-${index}`, differingFields: [],
+      })),
+    }).success).toBe(false);
+    expect(bookMapRetrievalQualityFactsSchema.safeParse({
+      ...facts,
+      lowDistinctivenessSummaryItems: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS + 1 }, (_, index) => ({
+        itemRef: `anchor-${index}`, signalCodes: ["too_few_unique_features"], similarItemRefs: [],
+      })),
+    }).success).toBe(false);
+    expect(bookMapRetrievalQualityFactsSchema.safeParse({
+      ...facts, itemCount: MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS + 1,
+    }).success).toBe(false);
+    expect(bookMapRetrievalQualityFactsSchema.safeParse({
+      ...facts,
+      repeatedNodeClusters: [{ ...facts.repeatedNodeClusters[0], itemRefs: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS + 1 }, (_, index) => `ref-${index}`) }],
+    }).success).toBe(false);
+    expect(bookMapRetrievalQualityDecisionSchema.safeParse({
+      bookKey: "negotiation", status: "recuration_required",
+      reviewedThemeRefs: [], reviewedItemRefs: [],
+      reasons: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_REASONS + 1 }, () => "重复审查理由"),
+    }).success).toBe(false);
+    expect(bookMapRetrievalQualityDecisionSchema.safeParse({
+      bookKey: "negotiation", status: "recuration_required",
+      reviewedThemeRefs: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS + 1 }, (_, index) => `theme-${index}`),
+      reviewedItemRefs: [], reasons: [],
     }).success).toBe(false);
   });
 });

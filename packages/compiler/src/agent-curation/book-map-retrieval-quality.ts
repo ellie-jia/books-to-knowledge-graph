@@ -1,4 +1,14 @@
-import type { BookMap, BookMapRetrievalQualityFacts } from "@bkg/schema";
+import {
+  bookMapRetrievalQualityDecisionSchema,
+  bookMapRetrievalQualityFactsSchema,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_THEMES,
+  semanticKeySchema,
+  type BookMap,
+  type BookMapRetrievalQualityDecision,
+  type BookMapRetrievalQualityFacts,
+} from "@bkg/schema";
 
 export const LARGEST_THEME_NODE_RATIO_LIMIT = 0.6;
 /** A focused small book does not benefit from splitting its only theme. */
@@ -77,15 +87,77 @@ function jaccard(left: Set<string>, right: Set<string>): number {
   return intersection / (left.size + right.size - intersection);
 }
 
-function contentUnitCount(value: string): number {
-  return [...value].filter((character) => /[\p{L}\p{N}]/u.test(character)).length;
-}
-
 function differsOnlyByNumericIdentity(left: Set<string>, right: Set<string>): boolean {
   const differences = new Set<string>();
   for (const feature of left) if (!right.has(feature)) differences.add(feature);
   for (const feature of right) if (!left.has(feature)) differences.add(feature);
   return differences.size > 0 && [...differences].every((feature) => /^\d+$/u.test(feature));
+}
+
+function normalizedFeatureText(value: string): string {
+  return normalized(value).replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function normalizedFeatureRatio(summary: string, title: string): number {
+  const summaryText = normalizedFeatureText(summary);
+  const titleText = normalizedFeatureText(title);
+  if (summaryText.length === 0 || titleText.length === 0) return 0;
+
+  const summaryFeatures = features(summaryText);
+  const titleFeatures = features(titleText);
+  let sharedFeatures = 0;
+  for (const feature of summaryFeatures) if (titleFeatures.has(feature)) sharedFeatures += 1;
+  const lexicalRatio = ratio(sharedFeatures, summaryFeatures.size);
+
+  // Phrase coverage handles CJK bigrams split by punctuation/whitespace and repeated titles.
+  let coveredUnits = 0;
+  let searchFrom = 0;
+  while (searchFrom < summaryText.length) {
+    const matchAt = summaryText.indexOf(titleText, searchFrom);
+    if (matchAt < 0) break;
+    coveredUnits += titleText.length;
+    searchFrom = matchAt + titleText.length;
+  }
+  return Math.max(lexicalRatio, ratio(coveredUnits, summaryText.length));
+}
+
+function featureSignature(value: Set<string>): string {
+  return [...value].sort().join("\u0001");
+}
+
+export type BookMapRetrievalQualityDecisionValidationInput = {
+  readonly facts: unknown;
+  readonly flaggedThemeRefs: readonly string[];
+  readonly flaggedItemRefs: readonly string[];
+  readonly decision: unknown;
+};
+
+function validateRefCoverage(label: string, expected: readonly string[], actual: readonly string[]): void {
+  const expectedParsed = expected.map((ref) => semanticKeySchema.parse(ref));
+  const actualParsed = actual.map((ref) => semanticKeySchema.parse(ref));
+  const expectedSet = new Set(expectedParsed);
+  const actualSet = new Set(actualParsed);
+  if (expectedSet.size !== expectedParsed.length) throw new Error(`${label} flagged refs contain duplicate refs`);
+  if (actualSet.size !== actualParsed.length) throw new Error(`${label} reviewed refs contain duplicate refs`);
+  const missing = expectedParsed.filter((ref) => !actualSet.has(ref));
+  const extra = actualParsed.filter((ref) => !expectedSet.has(ref));
+  if (missing.length > 0) throw new Error(`${label} reviewed refs missing coverage: ${missing.join(", ")}`);
+  if (extra.length > 0) throw new Error(`${label} reviewed refs contain extra refs: ${extra.join(", ")}`);
+}
+
+/** Validate the focused review response before any recuration transition can proceed. */
+export function validateBookMapRetrievalQualityDecision(
+  input: BookMapRetrievalQualityDecisionValidationInput,
+): BookMapRetrievalQualityDecision {
+  const facts = bookMapRetrievalQualityFactsSchema.parse(input.facts);
+  if (facts.status !== "review_required") throw new Error("focused review requires review_required facts");
+  const decision = bookMapRetrievalQualityDecisionSchema.parse(input.decision);
+  if (decision.bookKey !== facts.bookKey) throw new Error("decision bookKey does not match facts bookKey");
+  if (input.flaggedThemeRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS) throw new Error("flagged theme refs exceed the review bound");
+  if (input.flaggedItemRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS) throw new Error("flagged item refs exceed the review bound");
+  validateRefCoverage("theme", input.flaggedThemeRefs, decision.reviewedThemeRefs);
+  validateRefCoverage("item", input.flaggedItemRefs, decision.reviewedItemRefs);
+  return decision;
 }
 
 function chapterIdentities(bookMap: BookMap, item: BookMap["items"][number]): Set<string> {
@@ -108,6 +180,18 @@ function differingFields(
 
 /** Compute auditable, deterministic retrieval-risk facts for one Book Map. */
 export function computeBookMapRetrievalQuality(bookMap: BookMap): BookMapRetrievalQualityFacts {
+  if (bookMap.items.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS) {
+    throw new RangeError(`Book Map items exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS}`);
+  }
+  if (bookMap.themes.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_THEMES) {
+    throw new RangeError(`Book Map themes exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_THEMES}`);
+  }
+  if (
+    bookMap.themes.some((theme) => theme.itemRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS)
+    || bookMap.items.some((item) => item.sourceRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS)
+  ) {
+    throw new RangeError(`Book Map refs exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS}`);
+  }
   const itemCount = bookMap.items.length;
   const themeCount = bookMap.themes.length;
   const itemByKey = new Map(bookMap.items.map((item) => [item.key, item]));
@@ -161,13 +245,8 @@ export function computeBookMapRetrievalQuality(bookMap: BookMap): BookMapRetriev
     summaryFeatures.set(entry.item.key, features(summaryWithoutChapter));
     distinctiveFeatureCounts.set(entry.item.key, features(summaryWithoutTitle).size);
 
-    if (titleWithoutChapter.length > 0 && summaryWithoutChapter.includes(titleWithoutChapter)) {
-      const remaining = summaryWithoutChapter.split(titleWithoutChapter).join(" ").trim();
-      const remainingFeatureRatio = Math.min(
-        ratio(features(remaining).size, Math.max(features(summaryWithoutChapter).size, 1)),
-        ratio(contentUnitCount(remaining), Math.max(contentUnitCount(summaryWithoutChapter), 1)),
-      );
-      if (remainingFeatureRatio <= 1 - TITLE_RESTATEMENT_RATIO + Number.EPSILON) titleRestatement.add(entry.item.key);
+    if (titleWithoutChapter.length > 0 && normalizedFeatureRatio(summaryWithoutChapter, titleWithoutChapter) >= TITLE_RESTATEMENT_RATIO) {
+      titleRestatement.add(entry.item.key);
     }
   }
 
@@ -186,18 +265,40 @@ export function computeBookMapRetrievalQuality(bookMap: BookMap): BookMapRetriev
     if (titleRestatement.has(item.key)) ensureLowDistinctiveness(item.key).signalCodes.add("title_only_restatement");
   }
 
+  const exactSummaryGroups = new Map<string, string[]>();
+  const exactSummaryGroupSets = new Map<string, Set<string>>();
+  const featureIndex = new Map<string, Set<string>>();
   for (const item of bookMap.items) {
-    const peers: string[] = [];
     const itemSummary = summaryFeatures.get(item.key) ?? new Set<string>();
-    for (const other of bookMap.items) {
-      if (other.key === item.key) continue;
-      const otherSummary = summaryFeatures.get(other.key) ?? new Set<string>();
+    const summaryKey = featureSignature(itemSummary);
+    const exactGroup = exactSummaryGroups.get(summaryKey) ?? [];
+    exactGroup.push(item.key);
+    exactSummaryGroups.set(summaryKey, exactGroup);
+    for (const feature of itemSummary) {
+      const refs = featureIndex.get(feature) ?? new Set<string>();
+      refs.add(item.key);
+      featureIndex.set(feature, refs);
+    }
+  }
+  for (const [summaryKey, refs] of exactSummaryGroups) exactSummaryGroupSets.set(summaryKey, new Set(refs));
+
+  for (const item of bookMap.items) {
+    const itemSummary = summaryFeatures.get(item.key) ?? new Set<string>();
+    const summaryKey = featureSignature(itemSummary);
+    const exactGroup = exactSummaryGroups.get(summaryKey) ?? [];
+    const exactGroupSet = exactSummaryGroupSets.get(summaryKey) ?? new Set<string>();
+    const peers = new Set(exactGroup.filter((ref) => ref !== item.key));
+    const candidates = new Set<string>();
+    for (const feature of itemSummary) for (const ref of featureIndex.get(feature) ?? []) candidates.add(ref);
+    for (const otherKey of candidates) {
+      if (otherKey === item.key || exactGroupSet.has(otherKey)) continue;
+      const otherSummary = summaryFeatures.get(otherKey) ?? new Set<string>();
       if (
         jaccard(itemSummary, otherSummary) >= BOILERPLATE_JACCARD
         && !differsOnlyByNumericIdentity(itemSummary, otherSummary)
-      ) peers.push(other.key);
+      ) peers.add(otherKey);
     }
-    if (peers.length >= BOILERPLATE_MIN_PEERS) {
+    if (peers.size >= BOILERPLATE_MIN_PEERS) {
       const entry = ensureLowDistinctiveness(item.key);
       entry.signalCodes.add("repeated_boilerplate");
       for (const peer of peers) entry.similarItemRefs.add(peer);

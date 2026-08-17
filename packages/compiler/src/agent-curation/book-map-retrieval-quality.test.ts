@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeBookMapRetrievalQuality } from "./book-map-retrieval-quality.js";
-import type { BookMap } from "@bkg/schema";
+import {
+  computeBookMapRetrievalQuality,
+  validateBookMapRetrievalQualityDecision,
+} from "./book-map-retrieval-quality.js";
+import { MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS } from "@bkg/schema";
+import type { BookMap, BookMapRetrievalQualityDecision } from "@bkg/schema";
 
 function item(key: string, overrides: Partial<BookMap["items"][number]> = {}): BookMap["items"][number] {
   return {
@@ -39,13 +43,63 @@ describe("computeBookMapRetrievalQuality", () => {
     expect(facts.repeatedNodeClusters[0]!.itemRefs).toHaveLength(12);
   });
 
-  it("flags a summary that only restates its own title", () => {
-    const items = [item("n0", { title: "开场锚定报价", summary: "开场锚定报价。开场锚定报价的做法。" })];
+  it("flags a punctuation- and whitespace-separated title restatement at the normalized feature threshold", () => {
+    const items = [item("n0", { title: "开场锚定报价", summary: "开 场，锚 定 报 价。开场、锚定、报价的做法。" })];
     const facts = computeBookMapRetrievalQuality(map(
       [{ key: "t1", title: "开场", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: ["n0"] }],
       items,
     ));
     expect(facts.lowDistinctivenessSummaryItems[0]!.signalCodes).toContain("title_only_restatement");
+  });
+
+  it("accepts a fully covered focused review decision", () => {
+    const items = Array.from({ length: 12 }, (_, index) => item(`n${index}`));
+    const facts = computeBookMapRetrievalQuality(map(
+      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
+      items,
+    ));
+    const decision: BookMapRetrievalQualityDecision = {
+      bookKey: "b", status: "pass", reviewedThemeRefs: ["t1"], reviewedItemRefs: ["n0"], reasons: ["已检查标记的主题与节点"],
+    };
+    expect(validateBookMapRetrievalQualityDecision({ facts, flaggedThemeRefs: ["t1"], flaggedItemRefs: ["n0"], decision })).toEqual(decision);
+  });
+
+  it.each([
+    ["missing item ref", { reviewedItemRefs: [] }, /missing|coverage/i],
+    ["duplicate item ref", { reviewedItemRefs: ["n0", "n0"] }, /duplicate/i],
+    ["extra theme ref", { reviewedThemeRefs: ["t1", "t2"] }, /extra|coverage/i],
+    ["mismatched book key", { bookKey: "other-book" }, /bookKey/i],
+    ["illegal decision status", { status: "review_required" }, /status/i],
+  ] as const)("rejects %s in a focused review decision", (_label, overrides, message) => {
+    const items = Array.from({ length: 12 }, (_, index) => item(`n${index}`));
+    const facts = computeBookMapRetrievalQuality(map(
+      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
+      items,
+    ));
+    const decision = {
+      bookKey: "b", status: "recuration_required", reviewedThemeRefs: ["t1"], reviewedItemRefs: ["n0"], reasons: ["需要重策展"],
+      ...overrides,
+    };
+    expect(() => validateBookMapRetrievalQualityDecision({ facts, flaggedThemeRefs: ["t1"], flaggedItemRefs: ["n0"], decision })).toThrow(message);
+  });
+
+  it("does not allow recuration_required to proceed with incomplete coverage", () => {
+    const items = Array.from({ length: 12 }, (_, index) => item(`n${index}`));
+    const facts = computeBookMapRetrievalQuality(map(
+      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
+      items,
+    ));
+    expect(() => validateBookMapRetrievalQualityDecision({
+      facts,
+      flaggedThemeRefs: ["t1"],
+      flaggedItemRefs: ["n0", "n1"],
+      decision: { bookKey: "b", status: "recuration_required", reviewedThemeRefs: ["t1"], reviewedItemRefs: ["n0"], reasons: ["需要重策展"] },
+    })).toThrow(/missing|coverage/i);
+  });
+
+  it("rejects an oversized Book Map before retrieval comparisons", () => {
+    const items = Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS + 1 }, (_, index) => item(`n${index}`));
+    expect(() => computeBookMapRetrievalQuality(map([], items))).toThrow(/maximum|oversized|items/i);
   });
 
   it("passes a focused small single-theme book without forcing recuration", () => {
