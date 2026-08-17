@@ -17,7 +17,6 @@ export const MIN_UNIQUE_FEATURES = 8;
 export const BOILERPLATE_JACCARD = 0.8;
 export const BOILERPLATE_MIN_PEERS = 3;
 export const TITLE_RESTATEMENT_RATIO = 0.8;
-export const MAX_BOILERPLATE_CANDIDATES = 64;
 export const MAX_BOILERPLATE_PEER_EXPANSION = 32;
 
 const NORMALIZED_FIELDS = ["type", "title", "summary", "steps", "when_to_use", "limitations"] as const;
@@ -327,11 +326,7 @@ export function computeBookMapRetrievalQuality(
       const candidates = new Set<string>();
       const sortedFeatures = [...itemSummary].sort();
       for (const feature of sortedFeatures) {
-        for (const ref of featureIndex.get(feature) ?? []) {
-          candidates.add(ref);
-          if (candidates.size >= MAX_BOILERPLATE_CANDIDATES) break;
-        }
-        if (candidates.size >= MAX_BOILERPLATE_CANDIDATES) break;
+        for (const ref of featureIndex.get(feature) ?? []) candidates.add(ref);
       }
       for (const otherKey of candidates) {
         if (otherKey === item.key || exactGroupSet.has(otherKey)) continue;

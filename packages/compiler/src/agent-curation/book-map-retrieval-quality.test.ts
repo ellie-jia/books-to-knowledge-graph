@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   computeBookMapRetrievalQuality,
-  MAX_BOILERPLATE_CANDIDATES,
   MAX_BOILERPLATE_PEER_EXPANSION,
   validateBookMapRetrievalQualityDecision,
 } from "./book-map-retrieval-quality.js";
@@ -121,7 +120,21 @@ describe("computeBookMapRetrievalQuality", () => {
     expect(diagnostics.candidateRefsConsidered).toBe(0);
     expect(diagnostics.peerRefsExpanded).toBeLessThanOrEqual(itemCount * MAX_BOILERPLATE_PEER_EXPANSION);
     expect(Math.max(...facts.lowDistinctivenessSummaryItems.map((entry) => entry.similarItemRefs.length))).toBeLessThanOrEqual(MAX_BOILERPLATE_PEER_EXPANSION);
-    expect(diagnostics.summaryComparisons).toBeLessThanOrEqual(itemCount * MAX_BOILERPLATE_CANDIDATES);
+    expect(diagnostics.summaryComparisons).toBeLessThanOrEqual(itemCount * (itemCount - 1));
+  });
+
+  it("does not miss three matching peers after distractors in shared postings", () => {
+    const targetSummary = "alpha beta gamma delta epsilon zeta eta theta iota kappa";
+    const distractorSummary = "alpha distractor-one distractor-two distractor-three distractor-four distractor-five distractor-six distractor-seven distractor-eight distractor-nine";
+    const items = [
+      item("target", { title: "目标", summary: targetSummary }),
+      ...Array.from({ length: 70 }, (_, index) => item(`distractor-${index}`, { title: `干扰${index}`, summary: distractorSummary })),
+      ...Array.from({ length: 3 }, (_, index) => item(`matching-${index}`, { title: `匹配${index}`, summary: `${targetSummary} peer-${index}` })),
+    ];
+    const facts = computeBookMapRetrievalQuality(map([
+      { key: "t1", title: "主题", summary: "x".repeat(60), sourceRefs: ["src-target"], itemRefs: items.map((entry) => entry.key) },
+    ], items));
+    expect(facts.lowDistinctivenessSummaryItems.find((entry) => entry.itemRef === "target")?.signalCodes).toContain("repeated_boilerplate");
   });
 
   it("passes a focused small single-theme book without forcing recuration", () => {
