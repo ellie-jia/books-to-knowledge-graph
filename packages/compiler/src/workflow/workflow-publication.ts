@@ -255,9 +255,9 @@ export type FinalizeReadyRunOptions = {
  * that authority while the final publication lock is held so a late authority edit cannot be
  * silently published against a stale disposition closure.
  */
-async function assertConnectionDispositionAuthoritySnapshot(
+export async function assertConnectionDispositionAuthoritySnapshot(
   workspaceRoot: string,
-  run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+  run: Pick<Extract<WorkflowRun, { status: "ready_to_publish" }>, "runId">,
   allBookKeys: readonly string[],
 ): Promise<void> {
   const runRoot = join(resolve(workspaceRoot), `.work/collections/${run.runId}`);
@@ -265,7 +265,7 @@ async function assertConnectionDispositionAuthoritySnapshot(
   if (!(await pathExists(progressPath))) return;
   const progress = agentCurationProgressSchema.parse(JSON.parse(await readFile(progressPath, "utf8")));
   if (!progress.requiredStages.includes("connections")) return;
-  const receiptPath = join(runRoot, connectionDispositionRelativePath(run.runId));
+  const receiptPath = resolve(workspaceRoot, connectionDispositionRelativePath(run.runId));
   const receipt = connectionDispositionReceiptSchema.parse(JSON.parse(await readFile(receiptPath, "utf8")));
   assertConnectionDispositionReceiptHash(receipt);
 
