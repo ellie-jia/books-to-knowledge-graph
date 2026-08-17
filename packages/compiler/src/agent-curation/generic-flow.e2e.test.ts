@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -12,7 +12,7 @@ import { casAdvanceRun, createRun, readRun } from "../workflow/run-store.js";
 import { assertAgentCurationGatePassed, completeAgentCuration, prepareAgentStage, validateAgentStage } from "./actions.js";
 import { seedAgentCurationTestWorkspace } from "./test-support.js";
 import { requiredQualityChecks } from "./validate-quality.js";
-import { connectionCandidatesRelativePath } from "./connection-candidates.js";
+import { connectionCandidatesRelativePath, connectionSupplementsRelativePath } from "./connection-candidates.js";
 
 const STAGES: AgentStage[] = ["book-maps", "connections", "presentations", "guides", "quality-review"];
 const SHA = `sha256:${"c".repeat(64)}`;
@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 function runIdFor(bookCount: number): string {
-  return `run_${String(bookCount).repeat(32)}`;
+  return `run_${String(bookCount).padStart(2, "0").repeat(16)}`;
 }
 
 function makeRun(
@@ -145,12 +145,12 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
     paths.push(assessmentPath);
   } else if (request.stage === "connections") {
     const path = `${privateRoot}/pair-assessments.json`;
-    const assessments = bookKeys.length === 2 ? [{
-      bookKeys: [...bookKeys].sort(),
-      evaluatedNodeRefs: bookKeys.map((bookKey) => `${bookKey}/core-practice`).sort(),
-      evaluatedSourceRefs: bookKeys.map((bookKey) => `${bookKey}/source-one`).sort(),
+    const assessments = bookKeys.flatMap((left, leftIndex) => bookKeys.slice(leftIndex + 1).map((right) => ({
+      bookKeys: [left, right].sort(),
+      evaluatedNodeRefs: [left, right].map((bookKey) => `${bookKey}/core-practice`).sort(),
+      evaluatedSourceRefs: [left, right].map((bookKey) => `${bookKey}/source-one`).sort(),
       acceptedConnectionKeys: [], noConnectionReason: "合成协议 fixture 不虚构跨书关系。",
-    }] : [];
+    })));
     await writeFile(join(root, path), canonicalJsonFile({ assessments }), "utf8");
     paths.push(path, `${run.curationRoot}/collections/${run.targetRouteKey}/connections.yaml`);
   } else if (request.stage === "presentations" || request.stage === "guides") {
@@ -170,6 +170,11 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
 async function driveRecordedRun(
   bookKeys: readonly string[],
   options: {
+    readonly beforeConnections?: (
+      root: string,
+      run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+      requestHash: string,
+    ) => Promise<void>;
     readonly beforeQualityReview?: (
       root: string,
       run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
@@ -188,12 +193,14 @@ async function driveRecordedRun(
   await createRun(root, { ...run, generationDecision: { ...run.generationDecision!, requestHash: bound.generationRequestHash }, curationRequestHash: bound.requestHash, curationBaselineHash: hashCanonical(baseline) });
   let pairCount = 0;
   for (const stage of STAGES) {
+    if (stage === "connections") await options.beforeConnections?.(root, run, bound.requestHash);
     if (stage === "quality-review") await options.beforeQualityReview?.(root, run);
     const stageRequest = await prepareAgentStage(root, runId, stage);
     if (stage === "connections") {
       const candidatePath = connectionCandidatesRelativePath(runId);
       const candidateArtifact = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(root, candidatePath), "utf8")));
       expect(stageRequest.declaredInputs).toContain(candidatePath);
+      expect(stageRequest.declaredInputs).toContain(connectionSupplementsRelativePath(runId));
       expect(candidateArtifact.documents).toHaveLength(bookKeys.length);
     }
     const outputFiles = await writeStageOutputs(root, run, stageRequest, bookKeys);
@@ -242,6 +249,71 @@ describe("recorded generic curation protocol", () => {
     await expect(assertAgentCurationGatePassed(first.root, first.run.runId)).resolves.toBeUndefined();
     const second = await driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"]);
     expect(await snapshotFiles(join(second.root, ".work/collections"))).toEqual(firstSnapshot);
+  });
+
+  it("passes a declared connection supplement through production retrieval preparation", async () => {
+    const first = await driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"], {
+      beforeConnections: async (root, run, requestHash) => {
+        await mkdir(dirname(join(root, connectionSupplementsRelativePath(run.runId))), { recursive: true });
+        await writeFile(join(root, connectionSupplementsRelativePath(run.runId)), canonicalJsonFile({
+          schemaVersion: 1,
+          runId: run.runId,
+          requestHash,
+          supplements: [{
+            themeRefs: [
+              { bookKey: "urban-balcony-gardening", themeKey: "practice" },
+              { bookKey: "soil-ecosystems", themeKey: "practice" },
+            ],
+            reason: "Agent supplied a bounded cross-book bridge.",
+          }],
+        }), "utf8");
+      },
+    });
+    const candidateArtifact = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(first.root, connectionCandidatesRelativePath(first.run.runId)), "utf8")));
+    expect(candidateArtifact.receipt.agentSupplementCount).toBe(1);
+  });
+
+  it("passes a supplement through the production retrieval mode", async () => {
+    const bookKeys = Array.from({ length: 21 }, (_, index) => `book-${String(index).padStart(2, "0")}`);
+    const first = await driveRecordedRun(bookKeys, {
+      beforeConnections: async (root, run, requestHash) => {
+        await mkdir(dirname(join(root, connectionSupplementsRelativePath(run.runId))), { recursive: true });
+        await writeFile(join(root, connectionSupplementsRelativePath(run.runId)), canonicalJsonFile({
+          schemaVersion: 1,
+          runId: run.runId,
+          requestHash,
+          supplements: [{
+            themeRefs: [
+              { bookKey: "book-00", themeKey: "practice" },
+              { bookKey: "book-01", themeKey: "practice" },
+            ],
+            reason: "Agent supplied a bounded retrieval supplement.",
+          }],
+        }), "utf8");
+      },
+    });
+    const candidateArtifact = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(first.root, connectionCandidatesRelativePath(first.run.runId)), "utf8")));
+    expect(candidateArtifact.mode).toBe("retrieval");
+    expect(candidateArtifact.receipt.agentSupplementCount).toBe(1);
+    expect(candidateArtifact.candidates.find((candidate) => candidate.themeRefs[0]?.bookKey === "book-00" && candidate.themeRefs[1]?.bookKey === "book-01")).toMatchObject({ origin: "retrieval" });
+  });
+
+  it("fails with the structured connection budget error before generating the candidate artifact", async () => {
+    let capturedRoot = "";
+    let capturedRunId = "";
+    await expect(driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"], {
+      beforeConnections: async (root, run) => {
+        capturedRoot = root;
+        capturedRunId = run.runId;
+        await mkdir(join(root, `.work/collections/${run.runId}/agent-curation/candidates/promotion-finalizations`), { recursive: true });
+        await writeFile(
+          join(root, `.work/collections/${run.runId}/agent-curation/candidates/promotion-finalizations/budget-sentinel.json`),
+          "x".repeat(13_000_000),
+          "utf8",
+        );
+      },
+    })).rejects.toMatchObject({ code: "connection_theme_pair_budget_exceeded", stage: "connections" });
+    await expect(access(join(capturedRoot, connectionCandidatesRelativePath(capturedRunId)))).rejects.toThrow();
   });
 
   it("rejects a theme assessment replaced by another run before quality review", async () => {

@@ -36,7 +36,7 @@ export function stagePlan(stage: AgentStage): { readonly inputs: readonly string
     case "book-maps":
       return { inputs: ["curation/books/", "agent-curation/candidates/chapter-sources/"], outputs: ["agent-curation/candidates/promotion-assessments/", "agent-curation/candidates/theme-summary-assessments.json", "curation/books/<bookKey>/book-map.yaml"] };
     case "connections":
-      return { inputs: ["curation/books/", "agent-curation/candidates/promotion-finalizations/", "agent-curation/connections/requests/connection-candidates.json"], outputs: ["curation/collections/connections.yaml", "agent-curation/candidates/pair-assessments.json"] };
+      return { inputs: ["curation/books/", "agent-curation/candidates/promotion-finalizations/", "agent-curation/connections/requests/connection-candidates.json", "agent-curation/connections/requests/connection-supplements.json"], outputs: ["curation/collections/connections.yaml", "agent-curation/candidates/pair-assessments.json"] };
     case "presentations":
       return { inputs: ["curation/books/", "curation/collections/connections.yaml"], outputs: ["curation/collections/views/"] };
     case "guides":

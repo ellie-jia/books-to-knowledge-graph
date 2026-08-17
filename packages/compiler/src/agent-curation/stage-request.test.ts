@@ -23,6 +23,7 @@ describe("Agent stage requests", () => {
     expect(stagePlan("chapter-digests").outputs).toContain("chapter-analysis/");
     expect(stagePlan("chapter-digests").outputs).toContain("curation/books/");
     expect(stagePlan("connections").inputs).toContain("agent-curation/connections/requests/connection-candidates.json");
+    expect(stagePlan("connections").inputs).toContain("agent-curation/connections/requests/connection-supplements.json");
     expect(stagePlan("quality-review").outputs).toContain("agent-curation/candidates/quality-review.json");
   });
 });

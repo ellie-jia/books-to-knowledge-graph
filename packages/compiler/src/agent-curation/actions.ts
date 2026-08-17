@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionsSchema, curationCompleteSubmissionSchema, pairAssessmentsSchema, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
+import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionAgentSupplementArtifactSchema, connectionsSchema, curationCompleteSubmissionSchema, pairAssessmentsSchema, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import { assertNoSymlinkAncestors, readRun } from "../workflow/run-store.js";
@@ -23,7 +23,7 @@ import { computeAnchorLockCandidate } from "../curation/lock-book.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { deriveThemeDocuments } from "./theme-documents.js";
-import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, generateConnectionCandidates } from "./connection-candidates.js";
+import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, connectionSupplementsRelativePath, generateConnectionCandidates } from "./connection-candidates.js";
 
 function stageRequestPath(workspaceRoot: string, runId: string, stage: AgentStage): string {
   return join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests/${stage}.json`);
@@ -153,7 +153,7 @@ function stageRoots(run: AgentStageRootContext, stage: AgentStage): { inputs: st
         ...run.affectedBookKeys.map((bookKey) => `${run.curationRoot}/books/${bookKey}/book-map.yaml`),
       ],
     };
-    case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`, connectionCandidatesRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, `${privateRoot}/pair-assessments.json`] };
+    case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`, connectionCandidatesRelativePath(run.runId), connectionSupplementsRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, `${privateRoot}/pair-assessments.json`] };
     case "presentations": return { inputs: [`${run.curationRoot}/books`, `${collectionRoot}/connections.yaml`], outputs: [`${collectionRoot}/views`] };
     case "guides": return { inputs: [`${collectionRoot}/views`, `${run.curationRoot}/books`], outputs: [`${collectionRoot}/views`] };
     case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, `${privateRoot}/pair-assessments.json`, `${privateRoot}/theme-summary-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
@@ -232,10 +232,37 @@ async function readBookMaps(workspaceRoot: string, run: Extract<WorkflowRun, { s
   return readBookMapsForKeys(workspaceRoot, run, run.affectedBookKeys);
 }
 
+async function readConnectionSupplements(
+  workspaceRoot: string,
+  run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+  requestHash: string,
+): Promise<ReturnType<typeof connectionAgentSupplementArtifactSchema.parse>["supplements"]> {
+  const root = resolve(workspaceRoot);
+  const relativePath = connectionSupplementsRelativePath(run.runId);
+  const absolutePath = join(root, relativePath);
+  await assertNoSymlinkAncestors(root, relativePath);
+  await mkdir(dirname(absolutePath), { recursive: true, mode: 0o700 });
+  let contents: string;
+  try {
+    contents = await readFile(absolutePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    contents = canonicalJsonFile({ schemaVersion: 1, runId: run.runId, requestHash, supplements: [] });
+    await writeFile(absolutePath, contents, { encoding: "utf8", mode: 0o600 });
+  }
+  await assertNoSymlinkAncestors(root, relativePath);
+  const artifact = connectionAgentSupplementArtifactSchema.parse(JSON.parse(contents));
+  if (artifact.runId !== run.runId) throw new Error("connection supplement 未绑定当前 run");
+  if (artifact.requestHash !== requestHash) throw new Error("connection supplement 未绑定当前 curation request");
+  return artifact.supplements;
+}
+
 async function prepareConnectionCandidateArtifact(
   workspaceRoot: string,
   run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+  supplements: ReturnType<typeof connectionAgentSupplementArtifactSchema.parse>["supplements"],
   budgets: { readonly maxStageInputBytes: number; readonly maxTotalInputBytes: number },
+  priorInputBytes: number,
 ): Promise<ReturnType<typeof generateConnectionCandidates>> {
   const root = resolve(workspaceRoot);
   const collectionPath = join(root, run.curationRoot, "collections", run.targetRouteKey, "collection.yaml");
@@ -243,12 +270,26 @@ async function prepareConnectionCandidateArtifact(
   const maps = await readBookMapsForKeys(root, run, collection.bookKeys);
   const generated = generateConnectionCandidates({
     documents: deriveThemeDocuments([...maps.values()]),
+    agentSupplement: supplements,
+    priorInputBytes,
     maxStageInputBytes: budgets.maxStageInputBytes,
     maxTotalInputBytes: budgets.maxTotalInputBytes,
   });
   const relativePath = connectionCandidatesRelativePath(run.runId);
   const absolutePath = join(root, relativePath);
   const contents = canonicalJsonFile(generated);
+  const fullStageInputBytes = priorInputBytes + Buffer.byteLength(contents, "utf8");
+  if (fullStageInputBytes > budgets.maxStageInputBytes || fullStageInputBytes > budgets.maxTotalInputBytes) {
+    throw new ConnectionThemePairBudgetExceededError({
+      mode: generated.mode,
+      crossBookThemePairCount: generated.receipt.crossBookThemePairCount,
+      candidateCount: generated.candidates.length,
+      encodedInputBytes: generated.receipt.encodedInputBytes,
+      totalInputBytes: fullStageInputBytes,
+      stageInputBudgetBytes: budgets.maxStageInputBytes,
+      totalInputBudgetBytes: budgets.maxTotalInputBytes,
+    });
+  }
   await assertNoSymlinkAncestors(root, relativePath);
   await mkdir(dirname(absolutePath), { recursive: true, mode: 0o700 });
   let existing: string | null = null;
@@ -422,10 +463,15 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
   if (stage !== "chapter-digests" && !stageBudget) throw new Error(`curationTransferManifest 未授权 stage：${stage}`);
   let input = await snapshotInputFiles(workspaceRoot, roots.inputs, stage === "chapter-digests" ? [] : roots.outputs);
   if (stage === "connections" && stageBudget) {
-    const generated = await prepareConnectionCandidateArtifact(workspaceRoot, run, {
+    const supplements = await readConnectionSupplements(workspaceRoot, run, requestHash);
+    const priorInput = await snapshotInputFiles(workspaceRoot, roots.inputs, [
+      ...roots.outputs,
+      connectionCandidatesRelativePath(run.runId),
+    ]);
+    const generated = await prepareConnectionCandidateArtifact(workspaceRoot, run, supplements, {
       maxStageInputBytes: stageBudget.maxInputBytes,
       maxTotalInputBytes: transferManifest.totals.maxInputBytes,
-    });
+    }, priorInput.bytes);
     input = await snapshotInputFiles(workspaceRoot, roots.inputs, roots.outputs);
     if (input.bytes > stageBudget.maxInputBytes) {
       throw new ConnectionThemePairBudgetExceededError({

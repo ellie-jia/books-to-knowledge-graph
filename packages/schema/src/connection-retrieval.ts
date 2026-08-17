@@ -9,6 +9,8 @@ import { utf8ByteLengthV1 } from "./unicode-scalar-contract.js";
 export const CONNECTIONS_CONTRACT_VERSION = "2.0.0" as const;
 /** Algorithm switch point, not a book-count limit. Above it, candidates come from retrieval. */
 export const EXHAUSTIVE_THEME_PAIR_LIMIT = 200 as const;
+/** Agent supplements are bounded hints; Compiler-derived candidates remain authoritative. */
+export const MAX_CONNECTION_AGENT_SUPPLEMENTS = 128 as const;
 /** All connection-retrieval artifacts share the existing curation stage input budget. */
 export const MAX_CONNECTION_RETRIEVAL_UTF8_BYTES = MAX_CURATION_STAGE_INPUT_BYTES;
 
@@ -66,6 +68,22 @@ export const derivedThemeDocumentSchema = z
   });
 
 export const connectionCandidateOriginSchema = z.enum(["exhaustive", "retrieval", "agent_supplement"]);
+
+export const connectionAgentSupplementPairSchema = z
+  .object({
+    themeRefs: z.tuple([scopedThemeRefSchema, scopedThemeRefSchema]),
+    reason: z.string().trim().min(1).max(2_000),
+  })
+  .strict();
+
+export const connectionAgentSupplementArtifactSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    runId: z.string().min(1),
+    requestHash: sha256Schema,
+    supplements: z.array(connectionAgentSupplementPairSchema).max(MAX_CONNECTION_AGENT_SUPPLEMENTS),
+  })
+  .strict();
 
 /** A candidate carries references only; the derived documents remain a single shared input. */
 export const connectionCandidateSchema = z

@@ -65,6 +65,64 @@ describe("generateConnectionCandidates", () => {
     expect(result.candidates.every((candidate) => candidate.themeRefs.every((ref) => scopedThemeKey(ref)))).toBe(true);
   });
 
+  it("keeps Compiler retrieval facts authoritative when a supplement repeats the same pair", () => {
+    const documents = [
+      document("alpha", "first", "shared bridge"),
+      document("beta", "second", "shared bridge"),
+    ];
+    const result = generateConnectionCandidates({
+      documents,
+      exhaustiveThemePairLimit: 0,
+      agentSupplement: [{
+        themeRefs: [
+          { bookKey: "alpha", themeKey: "first" },
+          { bookKey: "beta", themeKey: "second" },
+        ],
+        reason: "Agent confirms the already retrieved bridge",
+      }],
+    });
+
+    expect(result.receipt.agentSupplementCount).toBe(1);
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]).toMatchObject({ origin: "retrieval", supplementReason: null });
+  });
+
+  it("fails closed for malformed or out-of-scope supplements", () => {
+    const documents = [document("alpha", "first", "alphaunique"), document("beta", "second", "betasolo")];
+    expect(() => generateConnectionCandidates({
+      documents,
+      exhaustiveThemePairLimit: 0,
+      agentSupplement: [{
+        themeRefs: [{ bookKey: "gamma", themeKey: "missing" }, { bookKey: "beta", themeKey: "second" }],
+        reason: "out of scope",
+      }],
+    })).toThrow(/不存在的主题文档/);
+    expect(() => generateConnectionCandidates({
+      documents,
+      exhaustiveThemePairLimit: 0,
+      agentSupplement: [{
+        themeRefs: [{ bookKey: "alpha", themeKey: "first" }, { bookKey: "beta", themeKey: "second" }],
+        reason: "",
+      }],
+    })).toThrow();
+  });
+
+  it("includes prior stage input in mode selection before exhaustive enumeration", () => {
+    const documents = [
+      document("alpha", "first", "alphaunique"),
+      document("beta", "second", "betasolo"),
+    ];
+    const retrieval = generateConnectionCandidates({ documents, exhaustiveThemePairLimit: 0 });
+    const result = generateConnectionCandidates({
+      documents,
+      priorInputBytes: 1,
+      maxStageInputBytes: retrieval.receipt.encodedInputBytes + 1,
+    });
+
+    expect(result.mode).toBe("retrieval");
+    expect(result.receipt.totalInputBytes).toBe(result.receipt.encodedInputBytes + 1);
+  });
+
   it("uses the frozen fixture as a deterministic retrieval oracle", async () => {
     const fixture = validateConnectionRetrievalFixture(JSON.parse(await readFile(FIXTURE_URL, "utf8")) as unknown);
     const phrases: Record<string, string> = {
