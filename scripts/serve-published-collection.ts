@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   bookRuntimeSchema,
   collectionOverviewSchema,
@@ -60,13 +61,28 @@ async function collectFiles(root: string, relativeRoot: string): Promise<string[
   if (info.isSymbolicLink() || !info.isDirectory()) throw new Error(`发布闭包目录不安全：${relativeRoot}`);
   const output: string[] = [];
   for (const entry of await readdir(absoluteRoot, { withFileTypes: true })) {
-    const relativePath = relative(relativeRoot, join(relativeRoot, entry.name)).replaceAll("\\", "/");
+    const relativePath = join(relativeRoot, entry.name).replaceAll("\\", "/");
     if (entry.isSymbolicLink()) throw new Error(`发布闭包包含 symlink：${relativePath}`);
     if (entry.isDirectory()) output.push(...await collectFiles(root, relativePath));
     else if (entry.isFile()) output.push(relativePath);
     else throw new Error(`发布闭包包含非常规文件：${relativePath}`);
   }
   return output.sort();
+}
+
+async function collectOptionalFiles(root: string, relativeRoot: string): Promise<string[]> {
+  try {
+    await lstat(join(root, relativeRoot));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  return collectFiles(root, relativeRoot);
+}
+
+export async function collectPublishedBookFiles(root: string, bookKey: string): Promise<string[]> {
+  const bookRoot = `data/books/${bookKey}`;
+  return [`${bookRoot}.json`, ...await collectOptionalFiles(root, bookRoot)];
 }
 
 function bytesHash(bytes: Uint8Array): string {
@@ -128,7 +144,7 @@ async function buildClosureOptions(args: LauncherArgs): Promise<PreparedClosure>
     ...assetInventory.assets.map((asset) => asset.path),
     ...await collectFiles(join(root, "dist"), collectionRoot),
   ];
-  for (const bookKey of collection.bookKeys) distFiles.push(...await collectFiles(join(root, "dist"), `data/books/${bookKey}`));
+  for (const bookKey of collection.bookKeys) distFiles.push(...await collectPublishedBookFiles(join(root, "dist"), bookKey));
   distFiles.push(...await collectFiles(join(root, "dist"), `skills/${action.routeKey}`));
   const localSourceFiles = ["index.json"];
   for (const bookKey of collection.bookKeys) localSourceFiles.push(...await collectFiles(join(root, "local-sources"), `books/${bookKey}`));
@@ -283,7 +299,9 @@ async function main(): Promise<void> {
   }
 }
 
-void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void main().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}
