@@ -1,6 +1,8 @@
 import { Outlet, type LoaderFunctionArgs } from "react-router-dom";
+import { type ReactElement } from "react";
 import { loadSkillManifest } from "../data/skill-path.js";
 import { loadDistIndex } from "../data/runtime-data.js";
+import { CollectionWorkspaceRailProvider, useCollectionWorkspaceRail } from "./collection-workspace-rail-context.js";
 import type { CollectionWorkspaceLoaderData } from "./CollectionWorkspaceNav.js";
 
 /**
@@ -40,11 +42,28 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
  * The eager AppBar owns the workspace destinations. This layout only supplies the loader data that
  * AppBar consumes and the content Outlet; nested breadcrumb state remains an AppShell concern.
  */
-export function CollectionWorkspaceLayout() {
+export function CollectionWorkspaceLayout(): ReactElement {
   return (
-    <div className="collection-workspace">
-      <div className="collection-workspace-content">
-        <Outlet />
+    <CollectionWorkspaceRailProvider>
+      <CollectionWorkspaceFrame />
+    </CollectionWorkspaceRailProvider>
+  );
+}
+
+export function CollectionWorkspaceFrame(): ReactElement {
+  const rail = useCollectionWorkspaceRail();
+  if (rail === null) throw new Error("CollectionWorkspaceFrame requires CollectionWorkspaceRailProvider");
+
+  return (
+    <div className="collection-workspace-frame">
+      <div
+        className={`collection-workspace${rail.railOpen ? " collection-workspace--rail-open" : ""}`}
+        data-testid="collection-workspace"
+        {...(rail.railOpen ? { "data-rail-open": "true" } : {})}
+      >
+        <div className="collection-workspace-content">
+          <Outlet />
+        </div>
       </div>
     </div>
   );

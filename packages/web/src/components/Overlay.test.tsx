@@ -1,7 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import { i18nReady } from "../i18n/index.js";
+import { useMediaQuery } from "../hooks/use-media-query.js";
+import { stubMatchMedia } from "../hooks/match-media.test-support.js";
+import { CollectionWorkspaceRailProvider } from "./collection-workspace-rail-context.js";
 import { Overlay, type OverlayPlacement } from "./Overlay.js";
 
 beforeAll(async () => {
@@ -9,6 +13,25 @@ beforeAll(async () => {
 });
 
 const PLACEMENTS: readonly OverlayPlacement[] = ["side", "bottom-sheet", "modal", "popover"];
+
+function renderRail(children: ReactNode = <TwoButtonContent />, onClose = vi.fn()) {
+  return render(
+    <CollectionWorkspaceRailProvider>
+      <Overlay placement="rail" open labelledBy="dialog-title" onClose={onClose}>
+        {children}
+      </Overlay>
+    </CollectionWorkspaceRailProvider>,
+  );
+}
+
+function ResponsiveRailCaller() {
+  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  return (
+    <Overlay placement={isDesktop ? "rail" : "bottom-sheet"} open labelledBy="dialog-title" onClose={() => {}}>
+      <TwoButtonContent />
+    </Overlay>
+  );
+}
 
 function TwoButtonContent() {
   return (
@@ -209,6 +232,66 @@ describe("Overlay — caller-provided close action", () => {
     );
     expect(screen.queryByRole("button", { name: "关闭" })).toBeNull();
     expect(screen.getByRole("button", { name: "返回" })).toHaveFocus();
+  });
+});
+
+describe("Overlay — non-modal rail placement", () => {
+  it("renders a complementary landmark without backdrop, modal semantics, scroll lock, or focus trap", async () => {
+    document.body.style.overflow = "auto";
+    const outside = document.createElement("button");
+    outside.textContent = "页面按钮";
+    document.body.appendChild(outside);
+    outside.focus();
+
+    renderRail();
+
+    const rail = screen.getByRole("complementary");
+    expect(rail).toHaveAttribute("data-placement", "rail");
+    expect(rail).not.toHaveAttribute("aria-modal");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector(".overlay-backdrop")).toBeNull();
+    expect(document.body.style.overflow).toBe("auto");
+    expect(outside).toHaveFocus();
+
+    outside.remove();
+  });
+
+  it("closes on Escape and replaces content without remounting a backdrop", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { rerender } = renderRail(<p>第一内容</p>, onClose);
+    const rail = screen.getByRole("complementary");
+    expect(screen.getByText("第一内容")).toBeVisible();
+    rerender(
+      <CollectionWorkspaceRailProvider>
+        <Overlay placement="rail" open labelledBy="dialog-title" onClose={onClose}>
+          <p>第二内容</p>
+        </Overlay>
+      </CollectionWorkspaceRailProvider>,
+    );
+    expect(screen.getByRole("complementary")).toBe(rail);
+    expect(screen.getByText("第二内容")).toBeVisible();
+    expect(document.querySelector(".overlay-backdrop")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails with the provider invariant outside CollectionWorkspaceRailProvider", () => {
+    expect(() => render(<Overlay placement="rail" open labelledBy="dialog-title" onClose={() => {}}><TwoButtonContent /></Overlay>)).toThrow(
+      "Overlay placement=\"rail\" requires CollectionWorkspaceRailProvider",
+    );
+  });
+
+  it("lets the caller switch at 48rem while keeping 48rem desktop semantics independent of shell density", () => {
+    const media = stubMatchMedia(true);
+    render(<CollectionWorkspaceRailProvider><ResponsiveRailCaller /></CollectionWorkspaceRailProvider>);
+    expect(screen.getByRole("complementary")).toHaveAttribute("data-placement", "rail");
+    expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 48rem)");
+    expect(window.matchMedia).not.toHaveBeenCalledWith("(min-width: 51.9375rem)");
+
+    act(() => media.dispatch(false));
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-placement", "bottom-sheet");
+    expect(screen.queryByRole("complementary")).toBeNull();
   });
 });
 

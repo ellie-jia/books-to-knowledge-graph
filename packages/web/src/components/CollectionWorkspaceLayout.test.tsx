@@ -5,6 +5,7 @@ import { AppShell } from "./AppShell.js";
 import { i18nReady } from "../i18n/index.js";
 import { RouteErrorPage } from "../pages/RouteErrorPage.js";
 import { CollectionWorkspaceLayout, loader } from "./CollectionWorkspaceLayout.js";
+import { Overlay } from "./Overlay.js";
 
 type FakeResponse = { readonly ok: boolean; readonly status: number; readonly json: () => Promise<unknown> };
 
@@ -133,6 +134,10 @@ function renderAt(initialPath: string) {
               },
               { path: "skill", element: <div data-testid="child-skill" /> },
               { path: "sources", element: <div data-testid="child-sources" /> },
+              {
+                path: "rail",
+                element: <Overlay placement="rail" open labelledBy="rail-title" onClose={() => {}}><h2 id="rail-title">Rail</h2></Overlay>,
+              },
             ],
           },
         ],
@@ -153,6 +158,25 @@ afterEach(() => {
 });
 
 describe("CollectionWorkspaceLayout", () => {
+  it("exposes a synchronous rail-open state to the inner workspace frame", async () => {
+    stubFetch((url) => {
+      if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });
+      if (url === `/data/collections/${MULTI_BOOK_ROUTE}/skill.json`) return okResponse(SKILL_MANIFEST);
+      return notFoundResponse();
+    });
+    const router = renderAt(`/collections/${MULTI_BOOK_ROUTE}/rail`);
+
+    const rail = await screen.findByRole("complementary");
+    const workspace = screen.getByTestId("collection-workspace");
+    expect(rail).toBeVisible();
+    expect(workspace).toHaveClass("collection-workspace--rail-open");
+    expect(workspace).toHaveAttribute("data-rail-open", "true");
+
+    router.navigate(`/collections/${MULTI_BOOK_ROUTE}`);
+    await screen.findByTestId("child-overview");
+    expect(workspace).not.toHaveClass("collection-workspace--rail-open");
+    expect(workspace).not.toHaveAttribute("data-rail-open");
+  });
   it("renders the fixed nav order and the Outlet's child content for a multi-book collection", async () => {
     stubFetch((url) => {
       if (url === "/data/index.json") return okResponse({ schemaVersion: 1, collections: [MULTI_BOOK_ENTRY] });

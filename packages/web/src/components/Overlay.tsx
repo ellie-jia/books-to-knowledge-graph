@@ -1,8 +1,9 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useCollectionWorkspaceRail } from "./collection-workspace-rail-context.js";
 
-export type OverlayPlacement = "side" | "bottom-sheet" | "modal" | "popover";
+export type OverlayPlacement = "side" | "bottom-sheet" | "modal" | "popover" | "rail";
 
 export type OverlayProps = {
   open: boolean;
@@ -88,16 +89,25 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [popoverStyle, setPopoverStyle] = useState<CSSProperties | undefined>(undefined);
+  const railContext = useCollectionWorkspaceRail();
+  const registerRail = railContext?.registerRail;
+  const isRail = placement === "rail";
 
   // Body scroll lock: applied only while open, always released on close or unmount (including
   // React StrictMode's mount→cleanup→mount double-invoke in development).
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || isRail) return undefined;
     lockBodyScroll();
     return () => {
       unlockBodyScroll();
     };
-  }, [open]);
+  }, [isRail, open]);
+
+  useLayoutEffect(() => {
+    if (!open || !isRail) return undefined;
+    if (!registerRail) throw new Error("Overlay placement=\"rail\" requires CollectionWorkspaceRailProvider");
+    return registerRail();
+  }, [isRail, open, registerRail]);
 
   // Escape closes; Tab/Shift+Tab wrap at the ends of the currently-visible focusable set instead
   // of leaving the dialog.
@@ -108,7 +118,7 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
         onClose();
         return;
       }
-      if (event.key !== "Tab") return;
+      if (event.key !== "Tab" || isRail) return;
       const dialog = dialogRef.current;
       if (!dialog) return;
       const focusable = getFocusableElements(dialog);
@@ -128,7 +138,7 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
+  }, [isRail, open, onClose]);
 
   // Popover position: measured from the real rendered panel size, in a layout effect so the
   // corrected position lands before the browser ever paints the unpositioned frame — the panel
@@ -148,12 +158,12 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
   // Move focus only once the panel is visible. Popovers need one layout pass to calculate their
   // position, so focusing before `popoverStyle` exists would target a visibility:hidden control.
   useLayoutEffect(() => {
-    if (!open || (placement === "popover" && !popoverStyle)) return;
+    if (!open || isRail || (placement === "popover" && !popoverStyle)) return;
     const dialog = dialogRef.current;
     const closeButton = closeButtonRef.current;
     if (closeButton && isVisible(closeButton)) closeButton.focus();
     else if (dialog) getFocusableElements(dialog)[0]?.focus();
-  }, [open, placement, popoverStyle, hideCloseButton]);
+  }, [hideCloseButton, isRail, open, placement, popoverStyle]);
 
   // Restore the caller-provided trigger when an open panel closes or unmounts. This is separate
   // from initial focus so the popover's positioning rerender cannot restore focus prematurely.
@@ -168,11 +178,11 @@ export function Overlay({ open, placement, labelledBy, onClose, restoreFocusTo, 
 
   return createPortal(
     <>
-      <div className={`overlay-backdrop overlay-backdrop--${placement}`} onClick={onClose} aria-hidden="true" />
+      {isRail ? null : <div className={`overlay-backdrop overlay-backdrop--${placement}`} onClick={onClose} aria-hidden="true" />}
       <div
         ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
+        role={isRail ? "complementary" : "dialog"}
+        aria-modal={isRail ? undefined : "true"}
         aria-labelledby={labelledBy}
         data-placement={placement}
         className={`overlay overlay--${placement}`}
