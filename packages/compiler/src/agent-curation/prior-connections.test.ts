@@ -6,7 +6,6 @@ import { MAX_CONNECTION_RETRIEVAL_UTF8_BYTES } from "@bkg/schema";
 import { loadRelevantPriorConnections } from "./prior-connections.js";
 
 const ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
-const SHA = `sha256:${"b".repeat(64)}`;
 
 function collection(bookKeys: readonly string[]) {
   return {
@@ -140,7 +139,7 @@ describe("loadRelevantPriorConnections", () => {
     try {
       await writeRoute(root, "route-a--a00001", ["alpha", "beta"], connections());
       await writeRoute(root, "route-b--b00002", ["alpha", "beta"], connections());
-      let result = await loadRelevantPriorConnections(root, ["alpha", "beta"]);
+      const result = await loadRelevantPriorConnections(root, ["alpha", "beta"]);
       expect(result.priorConnections.map((entry) => entry.ref.routeKey)).toEqual(["route-a--a00001", "route-b--b00002"]);
       expect(new Set(result.priorConnections.map((entry) => `${entry.ref.routeKey}/${entry.ref.connectionKey}`)).size).toBe(2);
 

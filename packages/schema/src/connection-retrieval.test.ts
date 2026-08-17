@@ -49,5 +49,17 @@ describe("connection retrieval contract", () => {
       ...catalog,
       documents: [{ ...document, searchText: OVERSIZED_UTF8 }],
     }).success).toBe(false);
+    expect(themeDocumentCatalogSchema.safeParse({
+      ...catalog,
+      documents: [{ ...document, itemRefs: ["beta/item"] }],
+    }).success).toBe(false);
+    expect(themeDocumentCatalogSchema.safeParse({
+      ...catalog,
+      documents: [{ ...document, sourceRefs: ["beta/source"] }],
+    }).success).toBe(false);
+    expect(themeDocumentCatalogSchema.safeParse({
+      ...catalog,
+      documents: [{ ...document, themeRef: { bookKey: "beta", themeKey: "shared" } }],
+    }).success).toBe(false);
   });
 });

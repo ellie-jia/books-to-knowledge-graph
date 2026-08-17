@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { connectionSchema } from "./collection-curation.js";
 import { MAX_CURATION_STAGE_INPUT_BYTES } from "./curation-transfer.js";
-import { scopedNodeRefSchema, scopedSourceRefSchema } from "./refs.js";
+import { parseScopedRef, scopedNodeRefSchema, scopedSourceRefSchema } from "./refs.js";
 import { semanticKeySchema, sha256Schema } from "./primitives.js";
 import { routeKeySchema } from "./runtime.js";
 import { utf8ByteLengthV1 } from "./unicode-scalar-contract.js";
@@ -82,8 +82,31 @@ export const themeDocumentCatalogSchema = z
   .strict()
   .superRefine((value, ctx) => {
     const keys = value.documents.map((document) => scopedThemeKey(document.themeRef));
+    const collectionBooks = new Set(value.collectionBookKeys);
     if (new Set(keys).size !== keys.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "每个主题必须恰好物化一份文档，不得重复" });
+    }
+    for (const [documentIndex, document] of value.documents.entries()) {
+      const themeBook = document.themeRef.bookKey;
+      if (!collectionBooks.has(themeBook)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `themeRef 的 bookKey 不属于当前 collection：${themeBook}`, path: ["documents", documentIndex, "themeRef", "bookKey"] });
+      }
+      for (const [field, refs] of [["itemRefs", document.itemRefs], ["sourceRefs", document.sourceRefs]] as const) {
+        for (const [refIndex, ref] of refs.entries()) {
+          const scope = parseScopedRef(ref).scope;
+          if (!collectionBooks.has(scope) || scope !== themeBook) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${field} 的 book scope 必须匹配 themeRef：${ref}`, path: ["documents", documentIndex, field, refIndex] });
+          }
+        }
+      }
+    }
+    for (const [connectionIndex, entry] of value.priorConnections.entries()) {
+      for (const ref of [entry.connection.from, entry.connection.to, ...entry.connection.evidenceSourceRefs]) {
+        const scope = parseScopedRef(ref).scope;
+        if (!collectionBooks.has(scope)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: `prior connection ref 不属于当前 collection：${ref}`, path: ["priorConnections", connectionIndex] });
+        }
+      }
     }
     const bytes = utf8ByteLengthV1(JSON.stringify(value));
     if (bytes > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {

@@ -1,5 +1,6 @@
-import { lstat, readdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { constants as fsConstants } from "node:fs";
+import { lstat, open, readdir, realpath } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
   collectionCurationSchema,
@@ -15,6 +16,7 @@ import {
 import { hashCanonical } from "../fingerprint.js";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { withPublicationReadLock } from "../publication/publication-lock.js";
+import { assertNoSymlinkAncestors } from "../workflow/run-store.js";
 
 export type PriorConnection = {
   readonly ref: ScopedPriorRef;
@@ -27,14 +29,6 @@ export type PriorConnectionsResult = {
   readonly priorAuthoritySnapshotHash: string;
 };
 
-function assertRegularAuthorityFile(path: string, label: string): Promise<Awaited<ReturnType<typeof lstat>>> {
-  return lstat(path).then((info) => {
-    if (info.isSymbolicLink()) throw new Error(`${label} 不得是 symbolic link：${path}`);
-    if (!info.isFile()) throw new Error(`${label} 必须是普通文件：${path}`);
-    return info;
-  });
-}
-
 function compare(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
@@ -46,6 +40,85 @@ function assertUtf8ByteBudget(value: string, label: string): void {
   }
 }
 
+function assertContained(rootReal: string, candidateReal: string, label: string): void {
+  if (candidateReal !== rootReal && !candidateReal.startsWith(`${rootReal}${sep}`)) {
+    throw new Error(`${label} 逃出 workspace：${candidateReal}`);
+  }
+}
+
+function assertSameFileIdentity(
+  expected: Awaited<ReturnType<typeof lstat>>,
+  actual: Awaited<ReturnType<typeof lstat>>,
+  label: string,
+): void {
+  if (
+    expected.dev !== actual.dev
+    || expected.ino !== actual.ino
+    || expected.size !== actual.size
+    || expected.mtimeMs !== actual.mtimeMs
+    || expected.ctimeMs !== actual.ctimeMs
+  ) {
+    throw new Error(`${label} 在读取期间发生替换或变化`);
+  }
+}
+
+async function readBounded(
+  handle: Awaited<ReturnType<typeof open>>,
+  maxBytes: number,
+  label: string,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, maxBytes + 1));
+  let total = 0;
+  while (total <= maxBytes) {
+    const remaining = maxBytes + 1 - total;
+    const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, remaining), null);
+    if (bytesRead === 0) break;
+    chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+    total += bytesRead;
+    if (total > maxBytes) throw new RangeError(`${label} exceeds ${maxBytes} UTF-8 bytes (actual ${total})`);
+  }
+  return Buffer.concat(chunks, total);
+}
+
+async function readAuthorityText(workspaceRoot: string, relativePath: string, label: string): Promise<string> {
+  const root = resolve(workspaceRoot);
+  const path = resolve(root, relativePath);
+  await assertNoSymlinkAncestors(root, relativePath);
+  const rootReal = await realpath(root);
+  const initialReal = await realpath(path);
+  assertContained(rootReal, initialReal, label);
+  const initial = await lstat(path);
+  if (initial.isSymbolicLink() || !initial.isFile()) throw new Error(`${label} 必须是普通文件：${path}`);
+  if (initial.size > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+    throw new RangeError(`${label} exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${initial.size})`);
+  }
+
+  const handle = await open(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new Error(`${label} 必须是普通文件：${path}`);
+    assertSameFileIdentity(initial, opened, label);
+    const bytes = await readBounded(handle, MAX_CONNECTION_RETRIEVAL_UTF8_BYTES, label);
+    const afterHandle = await handle.stat();
+    const afterPath = await lstat(path);
+    assertSameFileIdentity(opened, afterHandle, label);
+    assertSameFileIdentity(initial, afterPath, label);
+    await assertNoSymlinkAncestors(root, relativePath);
+    const afterReal = await realpath(path);
+    assertContained(rootReal, afterReal, label);
+    if (afterReal !== initialReal) throw new Error(`${label} 在读取期间发生路径替换：${path}`);
+    if (bytes.length > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+      throw new RangeError(`${label} exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${bytes.length})`);
+    }
+    const text = bytes.toString("utf8");
+    assertUtf8ByteBudget(text, label);
+    return text;
+  } finally {
+    await handle.close();
+  }
+}
+
 async function readCollection(root: string, routeKey: string): Promise<{
   readonly collection: ReturnType<typeof collectionCurationSchema.parse>;
   readonly raw: string;
@@ -53,15 +126,11 @@ async function readCollection(root: string, routeKey: string): Promise<{
   const routeDir = join(root, CURATION_COLLECTIONS_DIR, routeKey);
   const routeInfo = await lstat(routeDir);
   if (routeInfo.isSymbolicLink() || !routeInfo.isDirectory()) throw new Error(`route authority 非普通目录：${routeDir}`);
-  const collectionPath = join(routeDir, "collection.yaml");
-  const info = await assertRegularAuthorityFile(collectionPath, "collection.yaml");
-  if (info.size > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
-    throw new RangeError(
-      `${routeKey}/collection.yaml exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${info.size})`,
-    );
-  }
-  const raw = await readFile(collectionPath, "utf8");
-  assertUtf8ByteBudget(raw, `${routeKey}/collection.yaml`);
+  const raw = await readAuthorityText(
+    root,
+    `${CURATION_COLLECTIONS_DIR}/${routeKey}/collection.yaml`,
+    `${routeKey}/collection.yaml`,
+  );
   return { collection: collectionCurationSchema.parse(parseYaml(raw)), raw };
 }
 
@@ -69,15 +138,11 @@ async function readConnections(root: string, routeKey: string): Promise<{
   readonly connections: ReturnType<typeof connectionsSchema.parse>;
   readonly raw: string;
 }> {
-  const path = join(resolve(root), CURATION_COLLECTIONS_DIR, routeKey, "connections.yaml");
-  const info = await assertRegularAuthorityFile(path, "connections.yaml");
-  if (info.size > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
-    throw new RangeError(
-      `${routeKey}/connections.yaml exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${info.size})`,
-    );
-  }
-  const raw = await readFile(path, "utf8");
-  assertUtf8ByteBudget(raw, `${routeKey}/connections.yaml`);
+  const raw = await readAuthorityText(
+    root,
+    `${CURATION_COLLECTIONS_DIR}/${routeKey}/connections.yaml`,
+    `${routeKey}/connections.yaml`,
+  );
   return { connections: connectionsSchema.parse(parseYaml(raw)), raw };
 }
 

@@ -1,8 +1,11 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
+import { link, lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import {
   derivedThemeDocumentSchema,
   MAX_CONNECTION_RETRIEVAL_UTF8_BYTES,
+  runIdSchema,
   scopedThemeKey,
   themeDocumentCatalogSchema,
   type BookMap,
@@ -11,6 +14,7 @@ import {
 } from "@bkg/schema";
 import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
+import { assertNoSymlinkAncestors } from "../workflow/run-store.js";
 
 const DERIVED_THEME_DOCUMENTS_RELATIVE_PATH =
   ".work/collections/{runId}/agent-curation/connections/requests/derived-theme-documents.json";
@@ -24,6 +28,111 @@ function assertUtf8ByteBudget(value: string, label: string): void {
 
 function assertCanonicalByteBudget(value: unknown, label: string): void {
   assertUtf8ByteBudget(canonicalJson(value), label);
+}
+
+function assertContained(rootReal: string, candidateReal: string): void {
+  if (candidateReal !== rootReal && !candidateReal.startsWith(`${rootReal}${sep}`)) {
+    throw new Error(`derived theme document path escapes workspace: ${candidateReal}`);
+  }
+}
+
+async function fsyncDirectory(path: string): Promise<void> {
+  const handle = await open(path, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+async function readExistingOutput(path: string): Promise<Buffer | null> {
+  let info;
+  try {
+    info = await lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+  if (info.isSymbolicLink()) throw new Error(`derived theme document target is a symlink: ${path}`);
+  if (!info.isFile()) throw new Error(`derived theme document target is not a file: ${path}`);
+  if (info.size > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+    throw new RangeError(`derived theme document target exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} bytes`);
+  }
+  const handle = await open(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  try {
+    const opened = await handle.stat();
+    if (opened.dev !== info.dev || opened.ino !== info.ino || opened.size !== info.size) {
+      throw new Error(`derived theme document target changed during read: ${path}`);
+    }
+    const bytes = await handle.readFile();
+    const after = await handle.stat();
+    if (after.dev !== opened.dev || after.ino !== opened.ino || after.size !== opened.size) {
+      throw new Error(`derived theme document target changed during read: ${path}`);
+    }
+    return bytes;
+  } finally {
+    await handle.close();
+  }
+}
+
+async function writeDerivedThemeDocumentsAtomically(
+  workspaceRoot: string,
+  relativePath: string,
+  contents: string,
+): Promise<string> {
+  const root = resolve(workspaceRoot);
+  const path = resolve(root, relativePath);
+  if (path !== root && !path.startsWith(`${root}${sep}`)) throw new Error("派生主题文档路径逃出 workspace");
+  await assertNoSymlinkAncestors(root, relativePath);
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await assertNoSymlinkAncestors(root, relativePath);
+  const rootReal = await realpath(root);
+  const parentReal = await realpath(dirname(path));
+  assertContained(rootReal, parentReal);
+
+  const existing = await readExistingOutput(path);
+  const expected = Buffer.from(contents, "utf8");
+  if (existing) {
+    await assertNoSymlinkAncestors(root, relativePath);
+    const existingReal = await realpath(path).catch((error: unknown) => {
+      throw new Error(`derived theme document target disappeared during validation: ${path}`, { cause: error });
+    });
+    assertContained(rootReal, existingReal);
+    if (Buffer.compare(existing, expected) === 0) return path;
+    throw new Error(`derived theme document target already exists with different bytes: ${path}`);
+  }
+
+  const tempPath = resolve(dirname(path), `.${relativePath.split("/").pop()!}.${randomBytes(8).toString("hex")}.tmp`);
+  await assertNoSymlinkAncestors(root, `${relativePath.split("/").slice(0, -1).join("/")}/${tempPath.split(sep).pop()!}`);
+  const handle = await open(tempPath, "wx", 0o600);
+  try {
+    await handle.writeFile(expected);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  try {
+    await link(tempPath, path);
+  } catch (error) {
+    await unlink(tempPath).catch(() => undefined);
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      const raced = await readExistingOutput(path);
+      if (raced && Buffer.compare(raced, expected) === 0) return path;
+      throw new Error(`derived theme document target raced with different bytes: ${path}`, { cause: error });
+    }
+    throw error;
+  }
+  try {
+    await assertNoSymlinkAncestors(root, relativePath);
+    const finalInfo = await lstat(path);
+    if (finalInfo.isSymbolicLink() || !finalInfo.isFile()) throw new Error(`derived theme document target changed: ${path}`);
+    const finalReal = await realpath(path);
+    assertContained(rootReal, finalReal);
+    await fsyncDirectory(dirname(path));
+  } finally {
+    await unlink(tempPath).catch(() => undefined);
+  }
+  return path;
 }
 
 function compareCodePoints(left: string, right: string): number {
@@ -51,6 +160,13 @@ function itemSearchFields(item: BookMap["items"][number]): string[] {
     item.limitations,
     ...(item.steps ?? []),
   ].filter((value): value is string => value !== undefined && value.length > 0);
+}
+
+function sortThemeDocuments(documents: readonly DerivedThemeDocument[]): DerivedThemeDocument[] {
+  return [...documents].sort((left, right) =>
+    compareCodePoints(left.themeRef.bookKey, right.themeRef.bookKey)
+    || compareCodePoints(left.themeRef.themeKey, right.themeRef.themeKey),
+  );
 }
 
 function deriveOneThemeDocument(bookMap: BookMap, theme: BookMap["themes"][number]): DerivedThemeDocument {
@@ -104,16 +220,26 @@ export function buildThemeDocumentCatalog(input: {
   readonly curationRequestHash: string;
   readonly collectionBookKeys: readonly string[];
   readonly documents: readonly DerivedThemeDocument[];
-  readonly priorConnections: ThemeDocumentCatalog["priorConnections"];
+  readonly priorConnections: ReadonlyArray<ThemeDocumentCatalog["priorConnections"][number]>;
   readonly priorAuthoritySnapshotHash: string;
 }): ThemeDocumentCatalog {
+  const sortedCollectionBookKeys = [...input.collectionBookKeys].sort(compareCodePoints);
+  if (new Set(sortedCollectionBookKeys).size !== sortedCollectionBookKeys.length) {
+    throw new Error("collectionBookKeys 不得重复");
+  }
+  const sortedDocuments = sortThemeDocuments(input.documents);
+  const sortedPriorConnections = [...input.priorConnections].sort((left, right) =>
+    compareCodePoints(left.ref.routeKey, right.ref.routeKey)
+    || compareCodePoints(left.ref.connectionKey, right.ref.connectionKey)
+    || compareCodePoints(left.ref.connectionHash, right.ref.connectionHash),
+  );
   const content = {
     schemaVersion: 1 as const,
     runId: input.runId,
     curationRequestHash: input.curationRequestHash,
-    collectionBookKeys: [...input.collectionBookKeys],
-    documents: [...input.documents],
-    priorConnections: [...input.priorConnections],
+    collectionBookKeys: sortedCollectionBookKeys,
+    documents: sortedDocuments,
+    priorConnections: sortedPriorConnections,
     priorAuthoritySnapshotHash: input.priorAuthoritySnapshotHash,
   };
   assertCanonicalByteBudget(content, "theme document catalog");
@@ -126,16 +252,13 @@ export async function writeDerivedThemeDocuments(
   documents: readonly DerivedThemeDocument[],
 ): Promise<{ readonly path: string; readonly bytes: number; readonly sha256: string }> {
   const root = resolve(workspaceRoot);
-  const relativePath = DERIVED_THEME_DOCUMENTS_RELATIVE_PATH.replace("{runId}", runId);
-  const path = resolve(root, relativePath);
-  if (path !== root && !path.startsWith(`${root}${sep}`)) throw new Error("派生主题文档路径逃出 workspace");
-  const parsed = documents.map((document) => derivedThemeDocumentSchema.parse(document));
+  const relativePath = derivedThemeDocumentsRelativePath(runId);
+  const parsed = sortThemeDocuments(documents).map((document) => derivedThemeDocumentSchema.parse(document));
   const contents = canonicalJsonFile(parsed);
   assertUtf8ByteBudget(contents, "derived theme documents output");
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  await writeFile(path, contents, { encoding: "utf8", mode: 0o600 });
+  const path = await writeDerivedThemeDocumentsAtomically(root, relativePath, contents);
   return { path, bytes: Buffer.byteLength(contents, "utf8"), sha256: hashCanonical(parsed) };
 }
 
 export const derivedThemeDocumentsRelativePath = (runId: string): string =>
-  DERIVED_THEME_DOCUMENTS_RELATIVE_PATH.replace("{runId}", runId);
+  DERIVED_THEME_DOCUMENTS_RELATIVE_PATH.replace("{runId}", runIdSchema.parse(runId));

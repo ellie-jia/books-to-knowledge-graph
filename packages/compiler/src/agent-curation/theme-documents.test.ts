@@ -1,8 +1,13 @@
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAX_CONNECTION_RETRIEVAL_UTF8_BYTES, bookMapSchema, scopedThemeKey } from "@bkg/schema";
-import { deriveThemeDocuments } from "./theme-documents.js";
+import { hashCanonical } from "../fingerprint.js";
+import { buildThemeDocumentCatalog, deriveThemeDocuments, writeDerivedThemeDocuments } from "./theme-documents.js";
 
 const summary = "这是一个足够长的主题摘要，用来说明主题边界与实际使用条件。它保留原始语义并服务于稳定检索。";
+const SHA = `sha256:${"a".repeat(64)}`;
+const RUN_ID = `run_${"a".repeat(32)}`;
 
 function bookMap(book: string, themes: readonly { key: string; title: string; itemRefs: readonly string[] }[]) {
   return bookMapSchema.parse({
@@ -74,5 +79,43 @@ describe("deriveThemeDocuments", () => {
     const oversized = bookMap("alpha", [{ key: "theme", title: "Theme", itemRefs: ["item"] }]);
     (oversized as { focus_summary: string }).focus_summary = "界".repeat(Math.floor(MAX_CONNECTION_RETRIEVAL_UTF8_BYTES / 3) + 1);
     expect(() => deriveThemeDocuments([oversized])).toThrow(/UTF-8|bytes|budget/i);
+  });
+
+  it("sorts catalog inputs before hashing and serializing", () => {
+    const documents = deriveThemeDocuments([
+      bookMap("beta", [{ key: "shared", title: "Beta", itemRefs: ["beta-item"] }]),
+      bookMap("alpha", [{ key: "shared", title: "Alpha", itemRefs: ["alpha-item"] }]),
+    ]);
+    const common = { runId: RUN_ID, curationRequestHash: SHA, priorConnections: [], priorAuthoritySnapshotHash: SHA } as const;
+    const first = buildThemeDocumentCatalog({ ...common, collectionBookKeys: ["beta", "alpha"], documents: [...documents].reverse() });
+    const second = buildThemeDocumentCatalog({ ...common, collectionBookKeys: ["alpha", "beta"], documents });
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+    expect(first.catalogHash).toBe(second.catalogHash);
+  });
+
+  it("writes a verified output and rejects symlink ancestors and final targets", async () => {
+    const root = await mkdtemp(join(process.cwd(), ".tmp-theme-documents-"));
+    const outside = await mkdtemp(join(process.cwd(), ".tmp-theme-documents-outside-"));
+    const documents = deriveThemeDocuments([bookMap("alpha", [{ key: "theme", title: "Theme", itemRefs: ["item"] }])]);
+    const output = join(root, `.work/collections/${RUN_ID}/agent-curation/connections/requests/derived-theme-documents.json`);
+    try {
+      const written = await writeDerivedThemeDocuments(root, RUN_ID, documents);
+      expect(written.path).toBe(output);
+      expect(JSON.parse(await readFile(output, "utf8"))).toEqual(documents);
+      expect(written.sha256).toBe(hashCanonical(documents));
+
+      await rm(output);
+      await writeFile(join(outside, "target.json"), "outside", "utf8");
+      await symlink(join(outside, "target.json"), output);
+      await expect(writeDerivedThemeDocuments(root, RUN_ID, documents)).rejects.toThrow(/symlink|target|exist/i);
+
+      await rm(output);
+      await rm(join(root, ".work"), { recursive: true, force: true });
+      await symlink(outside, join(root, ".work"), "dir");
+      await expect(writeDerivedThemeDocuments(root, RUN_ID, documents)).rejects.toThrow(/symlink|ancestor|workspace/i);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });
