@@ -1,5 +1,5 @@
 import { lstat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { APPROVED_SKILL_ROOTS } from "../skill/manifest.js";
 
 export type SkillDestinationChoice = {
@@ -58,13 +58,14 @@ export async function discoverSkillDestinations(
   if (workspaceRoot.length === 0 || !workspaceRoot.startsWith(sep)) {
     throw new SkillDestinationError("workspaceRoot 必须是绝对路径");
   }
-  await inspectWorkspaceRoot(workspaceRoot);
+  const normalizedWorkspaceRoot = resolve(workspaceRoot);
+  await inspectWorkspaceRoot(normalizedWorkspaceRoot);
   const collected: SkillDestinationChoice[] = [];
   const failures: string[] = [];
   for (const root of APPROVED_SKILL_ROOTS) {
     let rootState: "existing" | "creatable";
     try {
-      rootState = await inspectRoot(workspaceRoot, root);
+      rootState = await inspectRoot(normalizedWorkspaceRoot, root);
     } catch (error) {
       failures.push(error instanceof Error ? error.message : String(error));
       continue;
