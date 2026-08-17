@@ -112,7 +112,7 @@ describe("GraphAliasPage", () => {
 
     expect(await screen.findByText("book map")).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/advantage`);
-    expect(router.state.location.search).toBe("?view=graph");
+    expect(router.state.location.search).toBe("");
   });
 
   it("replaces to the full-graph preset for a multi-book collection, even though defaultCanvasPresetKey points elsewhere", async () => {

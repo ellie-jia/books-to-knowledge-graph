@@ -41,7 +41,8 @@ describe("KnowledgePanorama", () => {
   it("renders a two-book comparison without React Flow and opens relation details", async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} activeNodeId={null} onClearNode={vi.fn()} onOpenNode={onOpenNode} /></MemoryRouter>);
+    const onOpenRelation = vi.fn();
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={2} activeNodeId={null} onClearNode={vi.fn()} onOpenNode={onOpenNode} onOpenRelation={onOpenRelation} /></MemoryRouter>);
 
     expect(screen.getByTestId("knowledge-panorama")).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
@@ -53,6 +54,8 @@ describe("KnowledgePanorama", () => {
     expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("识别真正问题 → 形成行动方案");
     expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("supports");
     expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("n-a");
+    await user.click(screen.getByTestId("panorama-relation-details").querySelector("button") as HTMLButtonElement);
+    expect(onOpenRelation).toHaveBeenCalledWith("edge-1", ["book-a", "book-b"]);
   });
 
   it("shows the prompt when only one book is selected and opens theme nodes", async () => {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter, type LoaderFunctionArgs } from "react-router-dom";
@@ -124,7 +124,7 @@ describe("ExploreIndexPage", () => {
     const user = userEvent.setup();
     const search = screen.getByPlaceholderText("搜索问题、概念或书名，例如「僵局」「流程」「ICAP」");
     await user.clear(search);
-    await user.type(search, "跨书主题 1");
+    fireEvent.change(search, { target: { value: "跨书主题 1" } });
     await waitFor(() => expect(screen.getByTestId("explore-index-view-count")).toHaveTextContent("1"));
     expect(screen.getByTestId("explore-index-covered-count")).toHaveTextContent("1 / 6");
     await user.click(screen.getByRole("button", { name: "重置全部筛选" }));

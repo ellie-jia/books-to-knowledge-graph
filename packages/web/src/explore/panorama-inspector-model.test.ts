@@ -24,8 +24,19 @@ describe("panorama inspector model", () => {
   it("derives authored theme and relation details with readable endpoints and topic links", () => {
     const theme = buildPanoramaInspectorModel({ ...base, selection: { kind: "theme", themeId: "theme:alpha:focus" } });
     expect(theme).toMatchObject({ kind: "theme", theme: { title: "聚焦问题" }, nodes: [expect.objectContaining({ title: "识别问题" })] });
-    const relation = buildPanoramaInspectorModel({ ...base, selection: { kind: "relation", cell: { rowThemeId: "theme:alpha:focus", columnThemeId: "theme:beta:method", edgeIds: ["e_supports"], relationTypes: ["supports"] } } });
-    expect(relation).toMatchObject({ kind: "relation", edges: [{ fromTitle: "识别问题", toTitle: "形成行动" }], viewReferences: [expect.objectContaining({ title: "共同问题" })] });
+    const relation = buildPanoramaInspectorModel({ ...base, selection: { kind: "cell", cell: { rowThemeId: "theme:alpha:focus", columnThemeId: "theme:beta:method", edgeIds: ["e_supports"], relationTypes: ["supports"] } } });
+    expect(relation).toMatchObject({ kind: "cell", edges: [{ fromTitle: "识别问题", toTitle: "形成行动" }], viewReferences: [expect.objectContaining({ title: "共同问题" })] });
+  });
+
+  it("resolves an exact relation by edge identity and canonical book pair", () => {
+    const exact = buildPanoramaInspectorModel({
+      ...base,
+      booksByKey: new Map([["alpha", { title: "优势谈判", displayIndex: 1 }], ["beta", { title: "哈佛谈判术", displayIndex: 2 }]]),
+      viewIndex: { ...viewIndex, entries: [{ viewKey: "knowledge-canvas", presetKey: "full-graph", type: "canvas", kind: "full-graph", title: "完整全景", priority: 0, requiredForRelease: true, quickAccess: true, conclusion: null, reason: "全量关系", bookKeys: ["alpha", "beta"], nodeIds: ["n_a", "n_b"], nodeCount: 2, relationTypes: ["supports"] }] } as unknown as ViewIndex,
+      selection: { kind: "exact-relation", edgeId: "e_supports", bookKeys: ["alpha", "beta"] },
+    });
+    expect(exact).toMatchObject({ kind: "exact-relation", edges: [{ edge: { id: "e_supports" }, fromTitle: "识别问题", toTitle: "形成行动" }], bookKeys: ["alpha", "beta"] });
+    expect(buildPanoramaInspectorModel({ ...base, selection: { kind: "exact-relation", edgeId: "e_supports", bookKeys: ["beta", "alpha"] } })).toEqual({ kind: "empty" });
   });
 
   it("derives followed_by position, semantic relations, sources, and hard-fails missing sources", () => {

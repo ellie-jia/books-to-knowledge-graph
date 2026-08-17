@@ -31,6 +31,12 @@ function compareBook(left: BookRuntime, right: BookRuntime): number {
   return left.displayIndex - right.displayIndex || left.key.localeCompare(right.key);
 }
 
+function isFullGraphThemeNode(book: BookRuntime | undefined, nodeId: string, fullGraphEntry: ViewIndex["entries"][number]): boolean {
+  return book !== undefined
+    && fullGraphEntry.nodeIds.includes(nodeId)
+    && book.themes.some((theme) => theme.nodeIds.includes(nodeId));
+}
+
 function toSearchParams(search: string | URLSearchParams): URLSearchParams {
   return search instanceof URLSearchParams
     ? new URLSearchParams(search)
@@ -87,6 +93,10 @@ export function resolvePanoramaRoute(input: PanoramaRouteResolutionInput): Panor
     if (!fullGraphBookKeys.has(fromNode.bookKey) || !fullGraphBookKeys.has(toNode.bookKey)) {
       throw new Error(`panorama relation book 不属于 full-graph：${relation.id}`);
     }
+    if (!isFullGraphThemeNode(booksByKey.get(fromNode.bookKey), relation.from, input.fullGraphEntry)
+      || !isFullGraphThemeNode(booksByKey.get(toNode.bookKey), relation.to, input.fullGraphEntry)) {
+      throw new Error(`panorama relation endpoint 不属于 full-graph theme：${relation.id}`);
+    }
     const endpointBooks = [booksByKey.get(fromNode.bookKey)!, booksByKey.get(toNode.bookKey)!].sort(compareBook).map((book) => book.key);
     if (selectedBooks.length !== 2 || selectedBooks.some((book, index) => book.key !== endpointBooks[index])) {
       throw new Error(`panorama relation 与 book 参数不一致：${relation.id}`);
@@ -115,6 +125,10 @@ export function buildPanoramaRelationUrl(input: PanoramaRelationUrlInput): strin
     || !input.fullGraphEntry.nodeIds.includes(input.edge.from) || !input.fullGraphEntry.nodeIds.includes(input.edge.to)
     || !input.fullGraphEntry.bookKeys.includes(fromNode.bookKey) || !input.fullGraphEntry.bookKeys.includes(toNode.bookKey)) {
     throw new Error(`relation ${input.edge.id} 的 endpoint 不属于 full-graph entry`);
+  }
+  if (!isFullGraphThemeNode(fromBook, input.edge.from, input.fullGraphEntry)
+    || !isFullGraphThemeNode(toBook, input.edge.to, input.fullGraphEntry)) {
+    throw new Error(`relation ${input.edge.id} 的 endpoint 不属于 full-graph theme`);
   }
   const orderedBooks = [fromBook, toBook].sort(compareBook);
   const base = `/collections/${encodeURIComponent(input.routeKey)}/explore/knowledge-canvas?preset=full-graph`;

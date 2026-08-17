@@ -353,6 +353,80 @@ describe("ExplorePage — canvas", () => {
     expect(router.state.location.search).toBe("?preset=full-graph");
   });
 
+  it("restores URL-selected books without requiring a relation", async () => {
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=harvard`);
+    await screen.findByTestId("knowledge-panorama");
+    expect(router.state.location.search).toBe("?preset=full-graph&book=harvard");
+    expect(screen.getByRole("button", { name: "优势谈判" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "哈佛谈判术" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("clears panorama parameters when the active preset is not full-graph", async () => {
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority&book=advantage&book=harvard&relation=e_1&keep=1`);
+    await screen.findByRole("article");
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority&keep=1"));
+  });
+
+  it.each([
+    ["stale relation", "?preset=full-graph&book=advantage&book=harvard&relation=missing", undefined],
+    ["non-cross-book relation", "?preset=full-graph&book=advantage&book=harvard&relation=e_internal", [
+      { ...EDGES[0], id: "e_internal", crossBook: false },
+    ]],
+    ["wrong book pair", "?preset=full-graph&book=advantage&relation=e_1", undefined],
+  ])("replaces an invalid %s panorama relation without guessing another edge", async (_label, search, edges) => {
+    stubFetch(edges ? { [`/data/collections/${ROUTE_KEY}/edges.json`]: [...EDGES, ...edges] } : {});
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas${search}&keep=1`);
+
+    await screen.findByTestId("knowledge-panorama");
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&keep=1");
+      expect(router.state.historyAction).toBe("REPLACE");
+    });
+    expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
+    expect(screen.queryByTestId("panorama-relation-details")).toBeNull();
+  });
+
+  it("restores an exact relation by repeated canonical books and clears only relation", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=harvard&book=advantage&relation=e_1`);
+    await screen.findByTestId("panorama-relation-details");
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard&relation=e_1"));
+    expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("识别谈判僵局");
+    await user.click(screen.getByRole("button", { name: "返回主题" }));
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard");
+      expect(screen.getByTestId("panorama-relation-details")).toBeTruthy();
+    });
+  });
+
+  it("clears relation when exact browsing switches to a theme or matrix cell", async () => {
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=advantage&book=harvard&relation=e_1`);
+    await screen.findByTestId("panorama-relation-details");
+
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-panorama-theme-id="theme:advantage:theme-a"]')!);
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard");
+      expect(screen.getByTestId("panorama-theme-details")).toBeTruthy();
+    });
+
+    router.navigate(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=advantage&book=harvard&relation=e_1`);
+    await screen.findByTestId("panorama-relation-details");
+    fireEvent.click(screen.getByRole("button", { name: /主题 A × 主题 B/ }));
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard");
+      expect(screen.getByTestId("panorama-relation-details")).toBeTruthy();
+    });
+
+    router.navigate(-1);
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard"));
+    router.navigate(1);
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard"));
+  });
+
   it("renders a guided cross-book reading surface for an authored bridge", async () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
@@ -561,6 +635,6 @@ describe("ExplorePage — routing edge cases", () => {
 
     expect(await screen.findByText("book map")).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/advantage`);
-    expect(router.state.location.search).toBe("?view=graph");
+    expect(router.state.location.search).toBe("");
   });
 });

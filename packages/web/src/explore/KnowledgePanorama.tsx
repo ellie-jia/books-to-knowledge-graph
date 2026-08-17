@@ -24,6 +24,11 @@ export function KnowledgePanorama({
   onOpenNode,
   activeNodeId,
   onClearNode,
+  activeBookKeys = null,
+  activeRelationId = null,
+  activeRelationBookKeys = null,
+  onOpenRelation,
+  onClearRelation,
 }: {
   readonly routeKey: string;
   readonly collectionTitle: string;
@@ -40,17 +45,59 @@ export function KnowledgePanorama({
   readonly onOpenNode: (nodeId: string) => void;
   readonly activeNodeId: string | null;
   readonly onClearNode: () => void;
+  readonly activeBookKeys?: readonly string[] | null;
+  readonly activeRelationId?: string | null;
+  readonly activeRelationBookKeys?: readonly [string, string] | null;
+  readonly onOpenRelation?: (edgeId: string, bookKeys: readonly [string, string]) => void;
+  readonly onClearRelation?: () => void;
 }) {
   const { t } = useTranslation();
-  const [selectedBookKeys, setSelectedBookKeys] = useState<readonly string[]>(() => defaultPanoramaSelection(books));
-  const [selection, setSelection] = useState<PanoramaInspectorSelection>(() => activeNodeId ? { kind: "node", nodeId: activeNodeId, returnThemeId: null } : { kind: "empty" });
+  const [selectedBookKeys, setSelectedBookKeys] = useState<readonly string[]>(() => activeBookKeys && activeBookKeys.length > 0
+    ? [...activeBookKeys]
+    : activeRelationBookKeys ? [...activeRelationBookKeys] : defaultPanoramaSelection(books));
+  const [selection, setSelection] = useState<PanoramaInspectorSelection>(() => activeRelationId && activeRelationBookKeys
+    ? { kind: "exact-relation", edgeId: activeRelationId, bookKeys: activeRelationBookKeys }
+    : activeNodeId ? { kind: "node", nodeId: activeNodeId, returnThemeId: null } : { kind: "empty" });
+  const appliedRelationRef = useRef<string | null>(null);
   const restoreFocusRef = useRef<{ element: HTMLElement | null; themeId: string | null }>({ element: null, themeId: null });
   const model = useMemo(() => buildPanoramaModel({ books, nodes, edges, preset, selectedBookKeys }), [books, edges, nodes, preset, selectedBookKeys]);
 
   const clearInspector = () => {
     setSelection({ kind: "empty" });
     onClearNode();
+    onClearRelation?.();
   };
+
+  const selectBrowsingTheme = (themeId: string): void => {
+    if (selection.kind === "exact-relation") onClearRelation?.();
+    setSelection({ kind: "theme", themeId });
+  };
+
+  const selectBrowsingCell = (cell: NonNullable<typeof model.matrix>["cells"][number]): void => {
+    if (selection.kind === "exact-relation") onClearRelation?.();
+    setSelection({ kind: "cell", cell });
+  };
+
+  useEffect(() => {
+    if (activeBookKeys !== null) setSelectedBookKeys(activeBookKeys.length > 0 ? [...activeBookKeys] : defaultPanoramaSelection(books));
+  }, [activeBookKeys, books]);
+
+  useEffect(() => {
+    if (activeRelationId && activeRelationBookKeys) {
+      const relationKey = `${activeRelationId}:${activeRelationBookKeys.join(",")}`;
+      if (appliedRelationRef.current !== relationKey) {
+        appliedRelationRef.current = relationKey;
+        setSelection({ kind: "exact-relation", edgeId: activeRelationId, bookKeys: activeRelationBookKeys });
+      }
+      return;
+    }
+    appliedRelationRef.current = null;
+    setSelection((current) => {
+      if (current.kind !== "exact-relation") return current;
+      const cell = model.matrix?.cells.find((candidate) => candidate.edgeIds.includes(current.edgeId));
+      return cell ? { kind: "cell", cell } : { kind: "empty" };
+    });
+  }, [activeRelationBookKeys, activeRelationId, model.matrix]);
 
   useEffect(() => {
     if (activeNodeId !== null) {
@@ -91,11 +138,17 @@ export function KnowledgePanorama({
 
   const activeThemeId = selection.kind === "theme"
     ? selection.themeId
-    : selection.kind === "relation"
+    : selection.kind === "cell"
       ? selection.cell.rowThemeId
-      : selection.kind === "node"
-        ? selection.returnThemeId
-        : null;
+      : selection.kind === "exact-relation"
+        ? (() => {
+          const edge = edges.find((candidate) => candidate.id === selection.edgeId);
+          const fromTheme = edge ? Object.values(model.themesByBook).flat().find((theme) => theme.nodeIds.includes(edge.from)) : undefined;
+          return fromTheme?.id ?? null;
+        })()
+        : selection.kind === "node"
+          ? selection.returnThemeId
+          : null;
   const inspectorModel = useMemo(() => buildPanoramaInspectorModel({
     routeKey,
     selection,
@@ -132,7 +185,7 @@ export function KnowledgePanorama({
               clearInspector();
             }}
             onSelectTheme={(themeId) => {
-              setSelection({ kind: "theme", themeId });
+              selectBrowsingTheme(themeId);
               if (activeNodeId !== null) onClearNode();
             }}
           />
@@ -143,7 +196,7 @@ export function KnowledgePanorama({
               <p>{t("common:panorama.comparisonPromptDescription")}</p>
             </section>
           ) : (
-            <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={(themeId) => setSelection({ kind: "theme", themeId })} onSelectCell={(cell) => setSelection({ kind: "relation", cell })} />
+            <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={selectBrowsingTheme} onSelectCell={selectBrowsingCell} />
           )}
         </div>
       <PanoramaInspector
@@ -161,6 +214,16 @@ export function KnowledgePanorama({
             const returnThemeId = selection.kind === "node" ? selection.returnThemeId : null;
             setSelection(returnThemeId ? { kind: "theme", themeId: returnThemeId } : { kind: "empty" });
             onClearNode();
+          }}
+          onOpenRelation={(edgeId, bookKeys) => {
+            setSelection({ kind: "exact-relation", edgeId, bookKeys });
+            onOpenRelation?.(edgeId, bookKeys);
+          }}
+          onClearRelation={() => {
+            const edgeId = selection.kind === "exact-relation" ? selection.edgeId : null;
+            const cell = edgeId ? model.matrix?.cells.find((candidate) => candidate.edgeIds.includes(edgeId)) : undefined;
+            setSelection(cell ? { kind: "cell", cell } : { kind: "empty" });
+            onClearRelation?.();
           }}
         />
       </div>

@@ -3,14 +3,14 @@ import type { Collection } from "@bkg/schema/src/runtime.js";
 
 /**
  * 单书 Collection 没有第二套 Collection 级探索入口（规格 §4.3）：任何 `/graph` 或
- * `/explore/*` 深链都用 replace 规范化到这本书自己的图形化 Book Map。多书 Collection 返回
+ * `/explore/*` 深链都用 replace 规范化到这本书自己的 query-free Book Map。多书 Collection 返回
  * null——调用方各自决定去处（GraphAliasPage 固定去 full-graph；ExplorePage 按请求的
  * viewKey/preset 渲染）。
  */
 export function singleBookRedirectTarget(collection: Collection): string | null {
   if (collection.bookKeys.length > 1) return null;
   const base = `/collections/${encodeURIComponent(collection.routeKey)}`;
-  return `${base}/books/${encodeURIComponent(collection.bookKeys[0]!)}?view=graph`;
+  return `${base}/books/${encodeURIComponent(collection.bookKeys[0]!)}`;
 }
 
 export const KNOWLEDGE_PANORAMA_PRESET_KEY = "full-graph";

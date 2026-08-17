@@ -3,7 +3,11 @@ import type { BookRuntime, KnowledgeEdge, KnowledgeNode, ViewIndex } from "@bkg/
 import { describe, expect, it } from "vitest";
 import { buildPanoramaRelationUrl, parsePanoramaRouteSearch, resolvePanoramaRoute } from "./panorama-routing.js";
 
-const book = (key: string, displayIndex: number): BookRuntime => ({ key, displayIndex } as BookRuntime);
+const book = (key: string, displayIndex: number): BookRuntime => ({
+  key,
+  displayIndex,
+  themes: [{ key: `theme-${key}`, title: key, summary: key, nodeIds: [`n_${key}`] }],
+} as BookRuntime);
 const node = (id: string, bookKey: string): KnowledgeNode => ({ id, bookKey } as KnowledgeNode);
 const fullGraphEntry = (bookKeys: readonly string[], nodeIds: readonly string[]): ViewIndex["entries"][number] => ({
   viewKey: "knowledge-canvas",
@@ -90,5 +94,36 @@ describe("buildPanoramaRelationUrl", () => {
     expect(() => resolvePanoramaRoute({ search: "?book=alpha&book=beta&relation=e_reverse", books: [book("alpha", 1), book("beta", 2)], nodes: [node("n_alpha", "alpha"), node("n_beta", "beta")], edges: [edge], fullGraphEntry: fullGraphEntry(["alpha"], ["n_alpha", "n_beta"]) })).toThrow();
     expect(() => parsePanoramaRouteSearch("?book=alpha&relation=e_reverse&relation=e_reverse")).toThrow();
     expect(() => parsePanoramaRouteSearch("?preset=authored-view")).toThrow();
+  });
+
+  it("rejects relation endpoints that are in the entry but not in their book themes", () => {
+    const edge: KnowledgeEdge = {
+      id: "e_ineligible",
+      from: "n_beta",
+      to: "n_alpha",
+      type: "supports",
+      explanation: "x",
+      evidenceSourceKeys: [],
+      provenance: "agent_curated",
+      crossBook: true,
+    };
+    const alphaWithoutEndpoint = { ...book("alpha", 1), themes: [{ key: "other", title: "Other", summary: "Other", nodeIds: ["n_other"] }] } as BookRuntime;
+    expect(() => resolvePanoramaRoute({
+      search: "?preset=full-graph&book=alpha&book=beta&relation=e_ineligible",
+      books: [alphaWithoutEndpoint, book("beta", 2)],
+      nodes: [node("n_alpha", "alpha"), node("n_beta", "beta")],
+      edges: [edge],
+      fullGraphEntry: fullGraphEntry(["alpha", "beta"], ["n_alpha", "n_beta"]),
+    })).toThrow(/full-graph theme/);
+  });
+
+  it("keeps a validated selected book pair when no relation is present", () => {
+    expect(resolvePanoramaRoute({
+      search: "?preset=full-graph&book=beta&book=alpha",
+      books: [book("beta", 2), book("alpha", 1)],
+      nodes: [node("n_alpha", "alpha"), node("n_beta", "beta")],
+      edges: [],
+      fullGraphEntry: fullGraphEntry(["alpha", "beta"], ["n_alpha", "n_beta"]),
+    })).toEqual({ bookKeys: ["alpha", "beta"], relationId: null });
   });
 });

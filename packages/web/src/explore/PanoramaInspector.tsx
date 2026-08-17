@@ -35,11 +35,13 @@ function NodeInspector({ model, routeKey, onOpenNode, onBackToTheme }: { readonl
   </>;
 }
 
-export function PanoramaInspector({ model, routeKey, onOpenNode, onBackToTheme }: {
+export function PanoramaInspector({ model, routeKey, onOpenNode, onBackToTheme, onOpenRelation, onClearRelation }: {
   readonly model: PanoramaInspectorModel;
   readonly routeKey: string;
   readonly onOpenNode: (nodeId: string) => void;
   readonly onBackToTheme: () => void;
+  readonly onOpenRelation?: (edgeId: string, bookKeys: readonly [string, string]) => void;
+  readonly onClearRelation?: () => void;
 }) {
   const { t } = useTranslation();
   return <aside className="panorama-inspector" aria-labelledby="panorama-inspector-heading" data-testid="panorama-inspector">
@@ -60,7 +62,7 @@ export function PanoramaInspector({ model, routeKey, onOpenNode, onBackToTheme }
       </li>)}</ul>
       <ViewLinks model={model} />
     </section> : null}
-    {model.kind === "relation" ? <section data-testid="panorama-relation-details"><p className="panorama-kicker">{t("common:panorama.crossBookRelation")}</p>{model.edges.map(({ edge, fromTitle, toTitle }) => <article className="panorama-inspector-relation" key={edge.id}><h2 id="panorama-inspector-heading">{relationTypeLabel(edge.type, t)}</h2><p><strong>{fromTitle}</strong> → <strong>{toTitle}</strong></p><p>{edge.explanation}</p></article>)}<ViewLinks model={model} /></section> : null}
+    {model.kind === "cell" || model.kind === "exact-relation" ? <section data-testid="panorama-relation-details"><p className="panorama-kicker">{t("common:panorama.crossBookRelation")}</p>{model.edges.map(({ edge, fromTitle, toTitle }) => <article className="panorama-inspector-relation" key={edge.id}><h2 id="panorama-inspector-heading">{relationTypeLabel(edge.type, t)}</h2><p><strong>{fromTitle}</strong> → <strong>{toTitle}</strong></p><p>{edge.explanation}</p>{model.kind === "cell" ? <button type="button" onClick={() => onOpenRelation?.(edge.id, model.bookKeys)} aria-label={t("common:panorama.edgeAccessibleName", { from: fromTitle, to: toTitle, relation: relationTypeLabel(edge.type, t) })}>{t("common:panorama.relationDetailsHeading")}</button> : <button type="button" onClick={onClearRelation}>{t("common:panorama.backToTheme")}</button>}</article>)}<ViewLinks model={model} /></section> : null}
     {model.kind === "node" ? <NodeInspector model={model} routeKey={routeKey} onOpenNode={onOpenNode} onBackToTheme={onBackToTheme} /> : null}
   </aside>;
 }

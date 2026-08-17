@@ -32,7 +32,7 @@ describe("singleBookRedirectTarget", () => {
 
   it("targets the lone book's graph view for a single-book collection", () => {
     expect(singleBookRedirectTarget(collection({ bookKeys: ["advantage"] }))).toBe(
-      "/collections/negotiation-strategy--a13f2c/books/advantage?view=graph",
+      "/collections/negotiation-strategy--a13f2c/books/advantage",
     );
   });
 
@@ -41,7 +41,7 @@ describe("singleBookRedirectTarget", () => {
       singleBookRedirectTarget(
         collection({ routeKey: "a b--a13f2c", bookKeys: ["book one"] }),
       ),
-    ).toBe("/collections/a%20b--a13f2c/books/book%20one?view=graph");
+    ).toBe("/collections/a%20b--a13f2c/books/book%20one");
   });
 });
 
