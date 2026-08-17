@@ -11,9 +11,27 @@ type LoadState =
   | { readonly status: "unavailable" }
   | { readonly status: "error" };
 
-function SourceKeys({ keys, hrefFor }: { readonly keys: readonly string[]; readonly hrefFor: (key: string) => string }) {
+export type ChapterDigestSourceLabel = {
+  readonly chapterLabel: string;
+  readonly paragraphStart: number;
+  readonly paragraphEnd: number;
+};
+
+function SourceKeys({
+  keys,
+  hrefFor,
+  labels,
+  formatLabel,
+  fallbackLabel,
+}: {
+  readonly keys: readonly string[];
+  readonly hrefFor: (key: string) => string;
+  readonly labels?: ReadonlyMap<string, ChapterDigestSourceLabel>;
+  readonly formatLabel: (label: ChapterDigestSourceLabel) => string;
+  readonly fallbackLabel: string;
+}) {
   return <span className="chapter-digest-sources">{keys.map((key, index) => (
-    <span key={key}>{index > 0 ? ", " : null}<Link to={hrefFor(key)}>{key}</Link></span>
+    <span key={key}>{index > 0 ? ", " : null}<Link to={hrefFor(key)}>{labels?.get(key) ? formatLabel(labels.get(key)!) : fallbackLabel}</Link></span>
   ))}</span>;
 }
 
@@ -22,12 +40,16 @@ export function ChapterDigest({
   chapter,
   routeKey,
   availableSourceKeys,
+  sourceLabels,
+  nodeLabels,
   onOpenNode,
 }: {
   readonly bookKey: string;
   readonly chapter: BookRuntime["outline"][number];
   readonly routeKey: string;
   readonly availableSourceKeys: ReadonlySet<string>;
+  readonly sourceLabels?: ReadonlyMap<string, ChapterDigestSourceLabel>;
+  readonly nodeLabels?: ReadonlyMap<string, string>;
   readonly onOpenNode?: (nodeId: string) => void;
 }) {
   const { t } = useTranslation();
@@ -75,6 +97,21 @@ export function ChapterDigest({
   if (missingSourceKey) throw new Error(`Chapter Digest references unknown source: ${missingSourceKey}`);
   const sourceHref = (sourceKey: string) =>
     `/collections/${encodeURIComponent(routeKey)}/sources?book=${encodeURIComponent(bookKey)}&chapter=${encodeURIComponent(chapter.chapterKey)}&source=${encodeURIComponent(sourceKey)}`;
+  const sourceLabel = (label: ChapterDigestSourceLabel) => t("common:chapterDigest.sourceLocation", {
+    chapter: label.chapterLabel,
+    start: label.paragraphStart,
+    end: label.paragraphEnd,
+  });
+  const fallbackSourceLabel = t("common:chapterDigest.sourceLocationUnavailable");
+  const sourceKeys = (keys: readonly string[]) => (
+    <SourceKeys
+      keys={keys}
+      hrefFor={sourceHref}
+      {...(sourceLabels ? { labels: sourceLabels } : {})}
+      formatLabel={(label) => sourceLabel(label) || fallbackSourceLabel}
+      fallbackLabel={fallbackSourceLabel}
+    />
+  );
   const semanticItems = [
     ...digest.concepts.map((item) => ({ key: item.key, title: item.term, body: item.definition, sourceKeys: item.sourceKeys, promotedNodeIds: item.promotedNodeIds })),
     ...digest.mechanisms.map((item) => ({ key: item.key, title: item.title, body: item.explanation, sourceKeys: item.sourceKeys, promotedNodeIds: item.promotedNodeIds })),
@@ -92,10 +129,10 @@ export function ChapterDigest({
     <section className="chapter-digest" data-testid="chapter-digest">
       <h3>{t("common:chapterDigest.title")}</h3>
       <p data-testid="chapter-digest-summary">{digest.summary.text}</p>
-      <p><strong>{t("common:chapterDigest.sources")}</strong> <SourceKeys keys={digest.summary.sourceKeys} hrefFor={sourceHref} /></p>
-      {semanticItems.length > 0 ? <section><h4>{t("common:chapterDigest.semanticUnits")}</h4><ul>{semanticItems.map((item) => <li key={item.key}><strong>{item.title}</strong>: {item.body} <SourceKeys keys={item.sourceKeys} hrefFor={sourceHref} /></li>)}</ul></section> : null}
-      {digest.methods.length > 0 ? <section><h4>{t("common:chapterDigest.methods")}</h4>{digest.methods.map((method) => <article key={method.key}><h5>{method.title}</h5><p><strong>{t("common:chapterDigest.when")}</strong> {method.whenToUse}</p><ol>{method.how.map((step, index) => <li key={`${method.key}-${index}`}>{step}</li>)}</ol><p><strong>{t("common:chapterDigest.why")}</strong> {method.whyItWorks}</p><p><strong>{t("common:chapterDigest.sources")}</strong> <SourceKeys keys={method.sourceKeys} hrefFor={sourceHref} /></p>{method.limitations.length > 0 ? <ul>{method.limitations.map((limitation) => <li key={limitation.key}>{limitation.text} <SourceKeys keys={limitation.sourceKeys} hrefFor={sourceHref} /></li>)}</ul> : null}</article>)}</section> : null}
-      <section><h4>{t("common:chapterDigest.promotedNodes")}</h4>{promotedNodeIds.length > 0 ? promotedNodeIds.map((nodeId) => <button type="button" key={nodeId} onClick={() => onOpenNode?.(nodeId)}>{nodeId}</button>) : <p>{t("common:chapterDigest.noPromotedNodes")}</p>}</section>
+      <p><strong>{t("common:chapterDigest.sources")}</strong> {sourceKeys(digest.summary.sourceKeys)}</p>
+      {semanticItems.length > 0 ? <section><h4>{t("common:chapterDigest.semanticUnits")}</h4><ul>{semanticItems.map((item) => <li key={item.key}><strong>{item.title}</strong>: {item.body} {sourceKeys(item.sourceKeys)}</li>)}</ul></section> : null}
+      {digest.methods.length > 0 ? <section><h4>{t("common:chapterDigest.methods")}</h4>{digest.methods.map((method) => <article key={method.key}><h5>{method.title}</h5><p><strong>{t("common:chapterDigest.when")}</strong> {method.whenToUse}</p><ol>{method.how.map((step, index) => <li key={`${method.key}-${index}`}>{step}</li>)}</ol><p><strong>{t("common:chapterDigest.why")}</strong> {method.whyItWorks}</p><p><strong>{t("common:chapterDigest.sources")}</strong> {sourceKeys(method.sourceKeys)}</p>{method.limitations.length > 0 ? <ul>{method.limitations.map((limitation) => <li key={limitation.key}>{limitation.text} {sourceKeys(limitation.sourceKeys)}</li>)}</ul> : null}</article>)}</section> : null}
+      <section><h4>{t("common:chapterDigest.promotedNodes")}</h4>{promotedNodeIds.length > 0 ? promotedNodeIds.map((nodeId) => <button type="button" key={nodeId} onClick={() => onOpenNode?.(nodeId)}>{nodeLabels?.get(nodeId) ?? t("common:chapterDigest.knowledgePoint")}</button>) : <p>{t("common:chapterDigest.noPromotedNodes")}</p>}</section>
     </section>
   );
 }
