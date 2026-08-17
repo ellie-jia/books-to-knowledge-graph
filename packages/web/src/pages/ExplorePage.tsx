@@ -22,6 +22,7 @@ import {
 import { graphAliasTarget, singleBookRedirectTarget } from "../explore/explore-routing.js";
 import { KnowledgePanorama } from "../explore/KnowledgePanorama.js";
 import { buildNodeViewReferences } from "../explore/node-view-references.js";
+import { resolvePanoramaRoute } from "../explore/panorama-routing.js";
 import { buildMethodChainModel } from "../explore/method-chain-model.js";
 import { GuidedPathView } from "../explore/GuidedPathView.js";
 import { QuestionReadingView } from "../explore/QuestionReadingView.js";
@@ -158,6 +159,47 @@ export function ExplorePage() {
   const activePreset = isCanvasView
     ? data.knowledgePresentation.presets.find((preset) => preset.key === effectivePresetKey)
     : undefined;
+
+  const fullGraphEntry = data.kind === "dataset"
+    ? data.viewIndex.entries.find((entry) => entry.type === "canvas" && entry.presetKey === "full-graph")
+    : undefined;
+  const panoramaRoute = useMemo(() => {
+    if (!isCanvasView || activePreset?.kind !== "full-graph" || !fullGraphEntry || data.kind !== "dataset") return null;
+    try {
+      return { kind: "valid" as const, value: resolvePanoramaRoute({ search: searchParams, books: data.books, nodes: data.nodes, edges: data.edges, fullGraphEntry }) };
+    } catch (error) {
+      return { kind: "invalid" as const, message: error instanceof Error ? error.message : "invalid panorama route" };
+    }
+  }, [activePreset?.kind, data, fullGraphEntry, isCanvasView, searchParams]);
+
+  useEffect(() => {
+    if (panoramaRoute === null) return;
+    const rawBookKeys = searchParams.getAll("book");
+    const rawRelationId = searchParams.get("relation");
+    if (panoramaRoute.kind === "invalid") {
+      if (rawBookKeys.length === 0 && rawRelationId === null) return;
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("book");
+        next.delete("relation");
+        return next;
+      }, { replace: true });
+      return;
+    }
+    if (rawBookKeys.length === 0 && rawRelationId === null) return;
+    const canonicalBooks = panoramaRoute.value.bookKeys;
+    const booksMatch = rawBookKeys.length === canonicalBooks.length && rawBookKeys.every((bookKey, index) => bookKey === canonicalBooks[index]);
+    if (booksMatch && rawRelationId === panoramaRoute.value.relationId) return;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete("book");
+      canonicalBooks.forEach((bookKey) => next.append("book", bookKey));
+      next.delete("relation");
+      if (panoramaRoute.value.relationId !== null) next.set("relation", panoramaRoute.value.relationId);
+      return next;
+    }, { replace: true });
+  }, [panoramaRoute, searchParams, setSearchParams]);
+
   const requestedNodeId = searchParams.get("node");
   const openNode = requestedNodeId !== null ? nodeById.get(requestedNodeId) : undefined;
   const isInvalidNode = requestedNodeId !== null && openNode === undefined;
