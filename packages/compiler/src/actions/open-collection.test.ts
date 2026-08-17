@@ -21,7 +21,7 @@ afterEach(async () => {
 
 function publishedRun(overrides: Partial<Extract<WorkflowRun, { status: "published" }>> = {}): Extract<WorkflowRun, { status: "published" }> {
   return {
-    schemaVersion: 4, runId: RUN_ID, operation: "build", revision: 0, previousHash: null,
+    schemaVersion: 5, runId: RUN_ID, operation: "build", revision: 0, previousHash: null,
     createdAt: "2026-08-10T00:00:00Z", updatedAt: "2026-08-10T00:00:00Z",
     targetCollectionId: COLLECTION_ID, targetRouteKey: ROUTE_KEY,
     candidateRoot: `.work/collections/${RUN_ID}/compiled`, changeSetHash: SHA,
@@ -34,6 +34,7 @@ function publishedRun(overrides: Partial<Extract<WorkflowRun, { status: "publish
       skillOutputPath: ".agents/skills/curation-fixture", purpose: "synthesis", depth: "study",
       executionMode: "local", provider: null, remoteContentConsent: null,
       chapterTransferEstimate: null, curationTransferEstimate: null, requestHash: SHA,
+      presentationHash: SHA, presentationRevision: 0,
     },
     ...overrides,
   };

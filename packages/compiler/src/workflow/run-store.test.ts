@@ -37,7 +37,7 @@ const TIMESTAMP = "2026-08-05T00:00:00+08:00";
 
 function awaitingConfirmationFixture(runId: string): WorkflowRun {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     runId,
     operation: "build",
     revision: 0,
@@ -66,6 +66,9 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
     nextAction: "confirm_generation",
     requestPath: `.work/collections/${runId}/generation-request.json`,
     generationRequestHash: SHA,
+    presentationHash: SHA,
+    presentationRevision: 0,
+    presentationRelativePath: `.work/collections/${runId}/confirmations/generation-presentation-0000.json`,
     bookKeyAssignment: null,
     removalDecision: null,
     skillConflictChoice: null,
@@ -76,7 +79,7 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
 /** Deliberately packs Chinese text, emoji, ints, null, nested objects and a sorted array. */
 function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: number; hash: string }): WorkflowRun {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     runId,
     operation: "build",
     revision: previous.revision + 1,
@@ -127,6 +130,8 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
       remoteContentConsent: null,
       chapterTransferEstimate: null, curationTransferEstimate: null,
       requestHash: SHA,
+      presentationHash: SHA,
+      presentationRevision: 0,
     },
   };
 }
@@ -134,7 +139,13 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
 function noChangesFixture(runId: string): WorkflowRun {
   const awaiting = awaitingConfirmationFixture(runId);
   if (awaiting.status !== "awaiting_confirmation") throw new Error("unreachable");
-  const { generationRequestHash: _generationRequestHash, ...confirmed } = awaiting;
+  const {
+    generationRequestHash: _generationRequestHash,
+    presentationHash: _presentationHash,
+    presentationRevision: _presentationRevision,
+    presentationRelativePath: _presentationRelativePath,
+    ...confirmed
+  } = awaiting;
   return {
     ...confirmed,
     status: "no_changes",
@@ -190,6 +201,15 @@ describe("createRun", () => {
     await expect(createRun(workspaceRoot, awaitingConfirmationFixture(runId))).rejects.toThrow(
       RunConcurrencyError,
     );
+  });
+});
+
+describe("run path validation", () => {
+  it("rejects traversal, absolute, and malformed run ids before deriving a path", () => {
+    expect(() => runDirectoryRelativePath("../escape")).toThrow();
+    expect(() => runDirectoryRelativePath("/tmp/escape")).toThrow();
+    expect(() => runDirectoryRelativePath("run_abc")).toThrow();
+    expect(() => runFileRelativePath("../../outside")).toThrow();
   });
 });
 
@@ -301,7 +321,7 @@ describe("corruption and tampering", () => {
     const runId = generateRunId();
     const elsewhere = await mkdtemp(join(tmpdir(), "bkg-run-store-elsewhere-"));
     const dirPath = join(workspaceRoot, runDirectoryRelativePath(runId));
-    await mkdir(join(workspaceRoot, runDirectoryRelativePath("")), { recursive: true });
+    await mkdir(join(workspaceRoot, ".work/collections"), { recursive: true });
     await symlink(elsewhere, dirPath);
 
     await expect(readRun(workspaceRoot, runId)).rejects.toThrow(RunCorruptedError);

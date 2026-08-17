@@ -40,6 +40,7 @@ const INPUT_SNAPSHOT: WorkflowInputSnapshot = {
 function baseInput(candidateBooks: readonly CandidateBookSummary[]): GenerationRequestInput {
   return {
     candidateBooks: [...candidateBooks],
+    recurationContext: null,
     anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
     inputSnapshot: INPUT_SNAPSHOT,
     confirmationDefaults: {

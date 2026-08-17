@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { TERMINAL_WORKFLOW_STATUSES, WORKFLOW_RUN_SCHEMA_VERSION, workflowRunSchema, type WorkflowRun } from "@bkg/schema";
+import { TERMINAL_WORKFLOW_STATUSES, WORKFLOW_RUN_SCHEMA_VERSION, runIdSchema, workflowRunSchema, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 
@@ -53,6 +53,7 @@ export function generateRunId(): string {
 
 /** Workspace-relative run directory, e.g. `.work/collections/run_...`. */
 export function runDirectoryRelativePath(runId: string): string {
+  runIdSchema.parse(runId);
   return `${COLLECTIONS_RUN_ROOT}/${runId}`;
 }
 
@@ -66,7 +67,7 @@ export function computeRunHash(run: WorkflowRun): string {
   return hashCanonical(run);
 }
 
-async function assertNoSymlinkInPath(workspaceRoot: string, relativePath: string, subject: string): Promise<void> {
+export async function assertNoSymlinkAncestors(workspaceRoot: string, relativePath: string): Promise<void> {
   let current = resolve(workspaceRoot);
   for (const segment of relativePath.split("/")) {
     current = join(current, segment);
@@ -78,7 +79,7 @@ async function assertNoSymlinkInPath(workspaceRoot: string, relativePath: string
       throw error;
     }
     if (info.isSymbolicLink()) {
-      throw new RunCorruptedError(`${subject} 路径中不得包含 symbolic link：${current}`);
+      throw new RunCorruptedError(`路径中不得包含 symlink：${current}`);
     }
   }
 }
@@ -138,7 +139,7 @@ async function readRunOrAbsent(
   runId: string,
 ): Promise<{ readonly run: WorkflowRun; readonly hash: string } | undefined> {
   const relativePath = runFileRelativePath(runId);
-  await assertNoSymlinkInPath(workspaceRoot, relativePath, "workflow-run.json");
+  await assertNoSymlinkAncestors(workspaceRoot, relativePath);
   const absolutePath = join(resolve(workspaceRoot), relativePath);
   let bytes: string;
   try {
@@ -183,7 +184,7 @@ export async function createRun(
   }
   const validated = workflowRunSchema.parse(run);
   const relativePath = runFileRelativePath(validated.runId);
-  await assertNoSymlinkInPath(workspaceRoot, runDirectoryRelativePath(validated.runId), "run 目录");
+  await assertNoSymlinkAncestors(workspaceRoot, runDirectoryRelativePath(validated.runId));
   const existing = await readRunOrAbsent(workspaceRoot, validated.runId);
   if (existing) {
     throw new RunConcurrencyError(`run 已存在，不能重复创建：${runFileRelativePath(validated.runId)}`);

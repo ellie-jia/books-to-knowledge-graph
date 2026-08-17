@@ -31,6 +31,7 @@ import { resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
 import { readRun } from "./run-store.js";
 import { resolveGenerationConfirmation, resolveUpdateSkillConflictChoice } from "./update-coordinator.js";
+import { presentConfirmation } from "./generation-request-cli.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "./workflow-publication.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
 import { canonicalJsonFile } from "../canonical-json.js";
@@ -481,6 +482,7 @@ export async function confirmCurationAndAdvanceToReadyToPublish(
 
   await writeJsonFile(join(root, `.work/collections/${run.runId}/curation-complete.json`), {
     requestHash: request.requestHash,
+    presentationHash: request.requestHash, presentationRevision: 0,
     executionMode: "local",
     provider: null,
     candidateCurationHash: hashCurationTreeSnapshot(after),
@@ -555,11 +557,11 @@ export type DriveUpdateToPublishOptions = {
 };
 
 /**
- * Every real `update` run reaches `awaiting_skill_conflict_choice` before `awaiting_confirmation`
+ * Every real `update` run reaches `awaiting_skill_conflict_choice` before `awaiting_generation_review`
  * (it always self-conflicts on its own already-declared Skill destination — see product-spec §8.1
  * "同名 Skill 处理"). This drives that universal tail: resolve Update/Fold-in (the choice that
  * never changes the run's operation, unlike a `build`'s handoff), build a minimal schema-valid
- * `GenerationDecision` referencing the persisted request's real hash, confirm it, advance through
+ * `GenerationDecision` referencing the persisted request's real hash, present and confirm it, advance through
  * `awaiting_curation` when the change-set actually affects a bookKey (skipped entirely for a pure
  * rename, whose `affectedBookKeys` is empty), and finally promote the result to a real publish via
  * `finalizeReadyRun`. Exists to keep individual Gate 4 matrix tests focused on the *classification*
@@ -583,11 +585,13 @@ export async function resolveUpdateRunToReadyToPublish(
     choice: { kind: "update_fold_in", renamedSkillName: null },
     getAnchorResolverFingerprint: options.deps.getAnchorResolverFingerprint,
   });
-  if (afterSkillChoice.run.status !== "awaiting_confirmation") {
-    throw new Error(`resolveUpdateRunToReadyToPublish: 内部错误，期望 awaiting_confirmation，实际 ${afterSkillChoice.run.status}`);
+  if (afterSkillChoice.run.status !== "awaiting_generation_review") {
+    throw new Error(`resolveUpdateRunToReadyToPublish: 内部错误，期望 awaiting_generation_review，实际 ${afterSkillChoice.run.status}`);
   }
 
-  const requestRaw = await readFile(join(resolve(workspaceRoot), afterSkillChoice.run.requestPath), "utf8");
+  const presented = await presentConfirmation({ workspaceRoot, runId, executionMode: "local" });
+  if (presented.run.status !== "awaiting_confirmation") throw new Error("resolveUpdateRunToReadyToPublish: presentation 未推进到 awaiting_confirmation");
+  const requestRaw = await readFile(join(resolve(workspaceRoot), presented.run.requestPath), "utf8");
   const request = generationRequestSchema.parse(JSON.parse(requestRaw));
   const generationDecision: GenerationDecision = {
     bookKeys: request.candidateBooks.map((book) => book.bookKey),
@@ -601,6 +605,7 @@ export async function resolveUpdateRunToReadyToPublish(
     remoteContentConsent: null,
     chapterTransferEstimate: null, curationTransferEstimate: null,
     requestHash: request.requestHash,
+    presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
   };
 
   const afterConfirmation = await resolveGenerationConfirmation({ workspaceRoot, runId, generationDecision });
@@ -689,11 +694,13 @@ export async function driveUpdateRenameToPublish(
     choice: { kind: "rename", renamedSkillName: options.newSkillName },
     getAnchorResolverFingerprint: options.deps.getAnchorResolverFingerprint,
   });
-  if (afterSkillChoice.run.status !== "awaiting_confirmation") {
-    throw new Error(`driveUpdateRenameToPublish: 内部错误，期望 awaiting_confirmation，实际 ${afterSkillChoice.run.status}`);
+  if (afterSkillChoice.run.status !== "awaiting_generation_review") {
+    throw new Error(`driveUpdateRenameToPublish: 内部错误，期望 awaiting_generation_review，实际 ${afterSkillChoice.run.status}`);
   }
 
-  const requestRaw = await readFile(join(resolve(workspaceRoot), afterSkillChoice.run.requestPath), "utf8");
+  const presented = await presentConfirmation({ workspaceRoot, runId, executionMode: "local" });
+  if (presented.run.status !== "awaiting_confirmation") throw new Error("driveUpdateRenameToPublish: presentation 未推进到 awaiting_confirmation");
+  const requestRaw = await readFile(join(resolve(workspaceRoot), presented.run.requestPath), "utf8");
   const request = generationRequestSchema.parse(JSON.parse(requestRaw));
   const generationDecision: GenerationDecision = {
     bookKeys: request.candidateBooks.map((book) => book.bookKey),
@@ -707,6 +714,7 @@ export async function driveUpdateRenameToPublish(
     remoteContentConsent: null,
     chapterTransferEstimate: null, curationTransferEstimate: null,
     requestHash: request.requestHash,
+    presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
   };
 
   const afterConfirmation = await resolveGenerationConfirmation({ workspaceRoot, runId, generationDecision });

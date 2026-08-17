@@ -25,7 +25,7 @@ afterEach(async () => {
 
 function awaitingCurationRun(): Extract<WorkflowRun, { status: "awaiting_curation" }> {
   return {
-    schemaVersion: 4, runId: RUN_ID, operation: "build", revision: 0, previousHash: null,
+    schemaVersion: 5, runId: RUN_ID, operation: "build", revision: 0, previousHash: null,
     createdAt: TIMESTAMP, updatedAt: TIMESTAMP, targetCollectionId: COLLECTION_ID, targetRouteKey: ROUTE_KEY,
     candidateRoot: `.work/collections/${RUN_ID}/compiled`, changeSetHash: SHA,
     curationScope: "source_changes", guideRecurationAuthoritySnapshotHash: null,
@@ -37,6 +37,7 @@ function awaitingCurationRun(): Extract<WorkflowRun, { status: "awaiting_curatio
       bookKeys: ["book-a"], collectionName: "Security Fixture", skillName: "security-fixture",
       skillOutputPath: ".agents/skills/security-fixture", purpose: "synthesis", depth: "study",
       executionMode: "local", provider: null, remoteContentConsent: null, chapterTransferEstimate: null, curationTransferEstimate: null, requestHash: SHA,
+      presentationHash: SHA, presentationRevision: 0,
     },
     affectedBookKeys: ["book-a"], affectedChapters: [{ bookKey: "book-a", chapterKeys: ["ch01"] }],
     chapterAnalysisRoot: `.work/collections/${RUN_ID}/chapter-analysis`, curationRoot: `.work/collections/${RUN_ID}/curation`,

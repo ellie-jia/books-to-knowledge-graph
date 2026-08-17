@@ -25,7 +25,7 @@ const OTHER_SHA = `sha256:${"b".repeat(64)}`;
 const TIMESTAMP = "2026-08-05T00:00:00+08:00";
 
 const baseIdentity = {
-  schemaVersion: 4 as const,
+  schemaVersion: 5 as const,
   runId: RUN_ID,
   operation: "build" as const,
   revision: 0,
@@ -388,6 +388,8 @@ describe("generationDecisionSchema", () => {
     purpose: "synthesis" as const,
     depth: "study" as const,
     requestHash: SHA,
+    presentationHash: SHA,
+    presentationRevision: 0,
   };
 
   const local = { executionMode: "local" as const, provider: null, remoteContentConsent: null, chapterTransferEstimate: null, curationTransferEstimate: null };
@@ -563,20 +565,16 @@ describe("handoff schemas", () => {
 });
 
 describe("workflowRunSchema discriminated union", () => {
-  it("accepts an explicit semantic recuration confirmation request", () => {
+  it("accepts a generation review carrying semantic recuration context", () => {
     const { precommitIntent: _precommitIntent, ...recurationBase } = validReadyToPublish;
     const result = workflowRunSchema.safeParse({
       ...recurationBase,
-      status: "awaiting_recuration_confirmation",
-      nextAction: "confirm_recuration",
-      requestPath: ".work/collections/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/recuration-request.json",
+      status: "awaiting_generation_review",
+      nextAction: "present_generation_confirmation",
+      requestPath: ".work/collections/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/generation-request.json",
       curationScope: "semantic_recuration",
-      reason: { kind: "recuration-required", causes: ["profile_changed"], affectedBookKeys: ["alpha"], affectedChapters: [], affectedViewKeys: [] },
-      targetDescriptorFingerprint: SHA,
-      previousDescriptorFingerprint: null,
-      profileTransition: { from: "standard", to: "quick" },
-      recurationRequestHash: SHA,
-      recurationDecision: null,
+      generationRequestHash: SHA,
+      nextRevision: 0,
     });
     expect(result.success).toBe(true);
   });
@@ -613,7 +611,7 @@ describe("workflowRunSchema discriminated union", () => {
         "awaiting_confirmation",
         "awaiting_curation",
         "awaiting_handoff_activation",
-        "awaiting_recuration_confirmation",
+        "awaiting_generation_review",
         "awaiting_removal_confirmation",
         "awaiting_skill_conflict_choice",
         "blocked",

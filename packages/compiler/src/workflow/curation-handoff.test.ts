@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { WorkflowRun } from "@bkg/schema";
+import { WORKFLOW_RUN_SCHEMA_VERSION, type WorkflowRun } from "@bkg/schema";
 import { ROUTE_KEY, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
 import { hashCanonical } from "../fingerprint.js";
 import {
@@ -23,6 +23,12 @@ import {
 } from "./curation-handoff.js";
 
 let tempRoot = "";
+
+describe("workflow v5 cutover", () => {
+  it("keeps curation handoff fixtures on the active run schema", () => {
+    expect(WORKFLOW_RUN_SCHEMA_VERSION).toBe(5);
+  });
+});
 
 afterEach(async () => {
   if (tempRoot) await rm(tempRoot, { recursive: true, force: true });

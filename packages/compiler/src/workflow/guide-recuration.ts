@@ -17,6 +17,7 @@ import { resolveSkillDestination } from "../skill/manifest.js";
 import { persistCurationHandoff, seedCandidateCurationForUpdate } from "./curation-handoff.js";
 import { locateCollection, readAuthoritativeSourceManifest } from "./locate-collection.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
+import { resolveRunBoundGenerationDecision } from "./generation-decision-resolution.js";
 import { parseCurationLock } from "../agent-curation/descriptor.js";
 import { assertGenerationDecisionBookKeys, assertGenerationDecisionMatchesRequest, buildGenerationRequest, parseAndVerifyGenerationRequest, summarizeCandidateBooks } from "./generation-request.js";
 import { computeCurationTransferManifest } from "./curation-transfer.js";
@@ -110,7 +111,7 @@ export async function prepareGuideRecuration(options: {
   readonly workspaceRoot: string;
   readonly target: string;
   readonly clock?: () => string;
-}): Promise<Extract<WorkflowRun, { status: "awaiting_confirmation" }>> {
+}): Promise<Extract<WorkflowRun, { status: "awaiting_generation_review" }>> {
   const located = await locateCollection(options.workspaceRoot, options.target);
   const runId = generateRunId();
   const createdAt = (options.clock ?? (() => new Date().toISOString()))();
@@ -127,6 +128,7 @@ export async function prepareGuideRecuration(options: {
   await rename(temporarySnapshotPath, snapshotPath);
   const generationRequest = buildGenerationRequest({
     candidateBooks: [...await summarizeCandidateBooks(located.collection.bookKeys.map((bookKey) => join(resolve(options.workspaceRoot), "compiled/books", bookKey)))],
+    recurationContext: null,
     anchorResolverFingerprint: authorityManifest.anchorResolverFingerprint,
     inputSnapshot: {
       sourceInputs: authorityManifest.sourceInputs,
@@ -181,12 +183,13 @@ export async function prepareGuideRecuration(options: {
     removalDecision: null,
     skillConflictChoice: null,
     generationDecision: null,
-    status: "awaiting_confirmation",
-    nextAction: "confirm_generation",
+    status: "awaiting_generation_review",
+    nextAction: "present_generation_confirmation",
     requestPath: generationRequestPath,
     generationRequestHash: generationRequest.requestHash,
+    nextRevision: 0,
   });
-  return run.run as Extract<WorkflowRun, { status: "awaiting_confirmation" }>;
+  return run.run as Extract<WorkflowRun, { status: "awaiting_generation_review" }>;
 }
 
 export async function resolveGuideGenerationConfirmation(options: {
@@ -194,12 +197,19 @@ export async function resolveGuideGenerationConfirmation(options: {
   readonly runId: string;
   readonly generationDecision: GenerationDecision;
   readonly clock?: () => string;
-}): Promise<{ readonly outcome: "awaiting_curation"; readonly run: Extract<WorkflowRun, { status: "awaiting_curation" }> }> {
+}): Promise<
+  | { readonly outcome: "awaiting_curation"; readonly run: Extract<WorkflowRun, { status: "awaiting_curation" }> }
+  | { readonly outcome: "awaiting_confirmation"; readonly run: Extract<WorkflowRun, { status: "awaiting_confirmation" }> }
+  | { readonly outcome: "filesystem_safety_unavailable"; readonly run: Extract<WorkflowRun, { status: "awaiting_confirmation" }> }
+> {
   const root = resolve(options.workspaceRoot);
   const { run, hash } = await readRun(root, options.runId);
   if (run.status !== "awaiting_confirmation" || run.curationScope !== "view_guides") {
     throw new Error(`run 不是 awaiting_confirmation/view_guides：${run.status}/${run.curationScope}`);
   }
+  const binding = await resolveRunBoundGenerationDecision({ workspaceRoot: root, runId: options.runId, generationDecision: options.generationDecision });
+  if (binding.status === "filesystem_safety_unavailable") return { outcome: "filesystem_safety_unavailable", run: binding.run };
+  if (binding.status === "awaiting_confirmation") return { outcome: "awaiting_confirmation", run: binding.run };
   const request = parseAndVerifyGenerationRequest(
     await readFile(join(root, run.requestPath), "utf8"),
     run.generationRequestHash,

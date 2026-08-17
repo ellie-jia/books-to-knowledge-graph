@@ -14,6 +14,9 @@ import {
   type WorkspaceOptions,
 } from "../curation/formal-workspace.test-support.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
+import { canonicalJsonFile } from "../canonical-json.js";
+import { buildGenerationRequest } from "../workflow/generation-request.js";
+import { createRun, generateRunId, runDirectoryRelativePath } from "../workflow/run-store.js";
 import { withPublicationWriteLock } from "../publication/publication-lock.js";
 import { deriveRewrittenBookKeys, main, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
 
@@ -879,5 +882,114 @@ describe("compile open-collection", () => {
     const duplicate = await run(["open-collection", "--workspace", workspaceRoot, "--run-id", RUN_ID, "--run-id", RUN_ID, "--view", "full_graph"], deps);
     expect(duplicate.code).toBe(1);
     expect(duplicate.stderr).toContain("不得重复");
+  });
+});
+
+describe("build/update resume at awaiting_confirmation", () => {
+  async function setupAwaitingConfirmation(workspaceRoot: string, decisionBytes?: string, operation: "build" | "update" = "build") {
+    const runId = generateRunId();
+    const request = buildGenerationRequest({
+      candidateBooks: [{
+        bookKey: "advantage",
+        title: "优势谈判",
+        chapterCount: 1,
+        paragraphCount: 1,
+        sourceGranularity: "paragraph",
+        traceabilityStatus: "ready",
+        parserFingerprint: "parser_test000001",
+      }],
+      recurationContext: null,
+      anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
+      inputSnapshot: {
+        sourceInputs: ["data/books/advantage.epub"],
+        files: [{ relativePath: "data/books/advantage.epub", sha256: `sha256:${"a".repeat(64)}`, size: 1, mtimeMs: 0, bookKey: "advantage" }],
+      },
+      confirmationDefaults: {
+        bookKeys: ["advantage"],
+        collectionName: "谈判策略",
+        skillName: "negotiation-strategy",
+        skillOutputPath: ".agents/skills/negotiation-strategy",
+        purpose: "synthesis",
+        depth: "study",
+        curationProfile: "standard",
+      },
+      chapterTransferManifest: null,
+      curationTransferManifest: null,
+      skillConflict: null,
+      skillConflictChoice: null,
+    });
+    const runRelative = runDirectoryRelativePath(runId);
+    await mkdir(join(workspaceRoot, runRelative, "decisions"), { recursive: true });
+    const requestPath = `${runRelative}/generation-request.json`;
+    await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
+    await createRun(workspaceRoot, {
+      schemaVersion: 5,
+      runId,
+      operation,
+      revision: 0,
+      previousHash: null,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      targetCollectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+      targetRouteKey: "negotiation-strategy--a13f2c",
+      candidateRoot: `${runRelative}/compiled`,
+      changeSetHash: `sha256:${"b".repeat(64)}`,
+      curationScope: "source_changes",
+      guideRecurationAuthoritySnapshotHash: null,
+      inputSnapshot: request.inputSnapshot,
+      status: "awaiting_confirmation",
+      nextAction: "confirm_generation",
+      requestPath,
+      generationRequestHash: request.requestHash,
+      presentationHash: `sha256:${"c".repeat(64)}`,
+      presentationRevision: 0,
+      presentationRelativePath: `${runRelative}/confirmations/generation-presentation-0000.json`,
+      bookKeyAssignment: null,
+      removalDecision: null,
+      skillConflictChoice: null,
+      generationDecision: null,
+    });
+    if (decisionBytes !== undefined) await writeFile(join(workspaceRoot, runRelative, "decisions/generation-decision.json"), decisionBytes, "utf8");
+    return { runId, request };
+  }
+
+  it("returns the structured confirmation wait when the decision file is missing", async () => {
+    const workspaceRoot = await freshRoot();
+    const { runId } = await setupAwaitingConfirmation(workspaceRoot);
+    const result = await run(["build", "--resume", runId, "--workspace", workspaceRoot, "--json"], compileDeps(workspaceRoot));
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ status: "awaiting_confirmation", nextAction: "confirm_generation" });
+  });
+
+  it("returns the structured confirmation wait when the decision file is invalid", async () => {
+    const workspaceRoot = await freshRoot();
+    const { runId } = await setupAwaitingConfirmation(workspaceRoot, "not-json", "update");
+    const result = await run(["update", "--resume", runId, "--workspace", workspaceRoot, "--json"], compileDeps(workspaceRoot));
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ status: "awaiting_confirmation", nextAction: "confirm_generation" });
+  });
+
+  it("returns the structured confirmation wait when a valid decision points to a missing presentation", async () => {
+    const workspaceRoot = await freshRoot();
+    const { runId, request } = await setupAwaitingConfirmation(workspaceRoot);
+    await writeFile(join(workspaceRoot, runDirectoryRelativePath(runId), "decisions/generation-decision.json"), canonicalJsonFile({
+      bookKeys: ["advantage"],
+      collectionName: "谈判策略",
+      skillName: "negotiation-strategy",
+      skillOutputPath: ".agents/skills/negotiation-strategy",
+      purpose: "synthesis",
+      depth: "study",
+      executionMode: "local",
+      provider: null,
+      remoteContentConsent: null,
+      chapterTransferEstimate: null,
+      curationTransferEstimate: null,
+      requestHash: request.requestHash,
+      presentationHash: `sha256:${"c".repeat(64)}`,
+      presentationRevision: 0,
+    }), "utf8");
+    const result = await run(["build", "--resume", runId, "--workspace", workspaceRoot, "--json"], compileDeps(workspaceRoot));
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ status: "awaiting_confirmation", nextAction: "confirm_generation" });
   });
 });

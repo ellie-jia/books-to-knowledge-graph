@@ -150,6 +150,8 @@ const localDecision = (requestHash: string): GenerationDecision => ({
   remoteContentConsent: null,
   chapterTransferEstimate: null, curationTransferEstimate: null,
   requestHash,
+  presentationHash: requestHash,
+  presentationRevision: 0,
 });
 
 describe("incremental chapter coverage workflow", () => {

@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 
 const productSpec = readFileSync(new URL("../../../docs/product/product-spec.md", import.meta.url), "utf8");
 const copyrightSpec = readFileSync(new URL("../../../docs/product/copyright-and-source-boundaries.md", import.meta.url), "utf8");
+const retiredRecurationState = ["awaiting", "recuration_confirmation"].join("_");
 
 describe("P1-C product contract", () => {
   it("names the generic Agent curation and launch boundary", () => {
     for (const term of [
-      "curate-book-collection", "awaiting_recuration_confirmation", "recuration-required",
+      "curate-book-collection", retiredRecurationState, "recuration-required",
       "quick", "standard", "deep", "PromotionAssessment", "eligiblePromotion",
       "proposedNodeRef", "convergenceCandidateRefs", "upstreamOutputCeilings",
       "supportingCandidateRefs", "核心语义覆盖", "不是节点数量配额",

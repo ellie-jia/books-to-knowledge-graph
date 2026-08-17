@@ -30,6 +30,21 @@ describe("curate-book-collection content contract", () => {
     ]) expect(skillText).toContain(required);
   });
 
+  it("documents separate first-display and revised-display confirmation turns", () => {
+    for (const required of [
+      "awaiting_generation_review",
+      "present-confirmation",
+      "candidateBooks",
+      "skillDestinationChoices",
+      "end the current turn",
+      "A folder request is never approval",
+      "revise-confirmation",
+      "new revision",
+    ]) expect(skillText).toContain(required);
+    expect(skillText.indexOf("present-confirmation")).toBeLessThan(skillText.indexOf("revise-confirmation"));
+    expect(skillText.lastIndexOf("end the current turn")).toBeGreaterThan(skillText.indexOf("revise-confirmation"));
+  });
+
   it("does not smuggle domain assumptions or implementation capabilities into the generic Skill", () => {
     for (const forbidden of ["优势谈判", "哈佛商学院谈判课", "negotiation", "Harvard", "bargaining", "confidence score", "probability"]) {
       expect(skillText.toLowerCase()).not.toContain(forbidden.toLowerCase());

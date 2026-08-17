@@ -4,8 +4,6 @@ import {
   collectionCurationSchema,
   curationCompleteSubmissionSchema,
   curationProfileSchema,
-  generationDecisionSchema,
-  recurationDecisionSchema,
   removalDecisionSetSchema,
   skillConflictChoiceSchema,
   openCollectionViewSchema,
@@ -54,12 +52,12 @@ import { readRun } from "../workflow/run-store.js";
 import {
   prepareUpdate,
   resolveGenerationConfirmation,
-  resolveRecurationConfirmation,
   resolveRemovalConfirmation,
   resolveUpdateBookKeyAssignment,
   resolveUpdateSkillConflictChoice,
 } from "../workflow/update-coordinator.js";
 import { prepareGuideRecuration, resolveGuideGenerationConfirmation } from "../workflow/guide-recuration.js";
+import { resolveRunBoundGenerationDecision } from "../workflow/generation-decision-resolution.js";
 import { activateHandoffChild } from "../workflow/handoff.js";
 import { locateCollection } from "../workflow/locate-collection.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "../workflow/workflow-publication.js";
@@ -933,7 +931,20 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
       return workflowRunResponse("run" in result ? result.run : result.parentRun);
     }
     if (run.status === "awaiting_confirmation") {
-      const generationDecision = generationDecisionSchema.parse(await readDecision("generation-decision.json"));
+      const binding = await resolveRunBoundGenerationDecision({ workspaceRoot: invocation.workspaceRoot, runId: run.runId });
+      if (binding.status === "filesystem_safety_unavailable") {
+        return {
+          runId: binding.run.runId,
+          operation: binding.run.operation,
+          status: "filesystem_safety_unavailable",
+          nextAction: "confirm_generation",
+          requestPath: binding.run.requestPath,
+          revision: binding.run.revision,
+          reason: binding.reason,
+        };
+      }
+      if (binding.status === "awaiting_confirmation") return workflowRunResponse(binding.run);
+      const generationDecision = binding.decision;
       const result =
         run.operation === "build"
           ? await resolveBuildGenerationConfirmation({
@@ -955,17 +966,6 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
               generationDecision,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
-      return workflowRunResponse(result.run);
-    }
-    if (run.status === "awaiting_recuration_confirmation") {
-      const recurationDecision = recurationDecisionSchema.parse(await readDecision("recuration-decision.json"));
-      const result = await resolveRecurationConfirmation({
-        workspaceRoot: invocation.workspaceRoot,
-        runId: run.runId,
-        recurationDecision,
-        getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
-        ...(deps.clock ? { clock: deps.clock } : {}),
-      });
       return workflowRunResponse(result.run);
     }
     if (run.status === "awaiting_curation") {

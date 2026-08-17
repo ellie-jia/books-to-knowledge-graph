@@ -72,7 +72,7 @@ export const titleSourceSchema = z.enum(["author_term", "curated_label"]);
 
 export const sourceGranularitySchema = z.enum(["paragraph", "chapter", "document"]);
 
-export const traceabilityStatusSchema = z.enum(["ready", "degraded", "unsupported"]);
+export const traceabilityStatusSchema = z.enum(["ready", "complete", "degraded", "unsupported"]);
 
 export const anchorMigrationStatusSchema = z.enum([
   "unchanged",

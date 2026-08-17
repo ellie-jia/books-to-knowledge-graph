@@ -5,12 +5,17 @@ import {
   curationTransferEstimateSchema,
   curationTransferManifestSchema,
   generationConfirmationDefaultsSchema,
+  candidateBookSummarySchema,
+  recurationContextSchema,
+  runIdSchema,
   sha256Schema,
   type ChapterTransferEstimate,
   type ChapterTransferManifest,
   type CurationTransferEstimate,
   type CurationTransferManifest,
   type GenerationConfirmationDefaults,
+  type CandidateBookSummary,
+  type RecurationContext,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 
@@ -38,10 +43,23 @@ const transferDisclosureSchema = z
   })
   .strict();
 
+export const skillDestinationChoiceSchema = z
+  .object({
+    root: z.string().min(1),
+    skillOutputPath: z.string().min(1),
+    rootState: z.enum(["existing", "creatable"]),
+    recommended: z.boolean(),
+  })
+  .strict();
+
 const baseShape = {
   schemaVersion: z.literal(1),
-  runId: z.string().min(1),
+  runId: runIdSchema,
   requestHash: sha256Schema,
+  revision: z.number().int().nonnegative(),
+  candidateBooks: z.array(candidateBookSummarySchema).min(1),
+  skillDestinationChoices: z.array(skillDestinationChoiceSchema).min(1),
+  recurationContext: recurationContextSchema.nullable(),
   effectiveConfig: generationConfirmationDefaultsSchema,
 };
 
@@ -78,6 +96,20 @@ export const remoteGenerationConfirmationShownSchema = z
 export const generationConfirmationShownSchema = z
   .discriminatedUnion("executionMode", [localGenerationConfirmationShownSchema, remoteGenerationConfirmationShownSchema])
   .superRefine((value, ctx) => {
+    if (!value.skillDestinationChoices.some((choice) => choice.skillOutputPath === value.effectiveConfig.skillOutputPath)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "effectiveConfig.skillOutputPath 必须是 skillDestinationChoices 之一",
+        path: ["effectiveConfig", "skillOutputPath"],
+      });
+    }
+    if (value.skillDestinationChoices.filter((choice) => choice.recommended).length !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "skillDestinationChoices 必须恰好有一个 recommended",
+        path: ["skillDestinationChoices"],
+      });
+    }
     if (value.executionMode !== "remote") return;
     if (value.chapterTransferManifest === null && value.curationTransferManifest === null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "remote confirmation 至少需要一个 transfer manifest" });
@@ -132,6 +164,10 @@ function computeShownHash(value: Record<string, unknown>): string {
 export function buildLocalConfirmationShown(input: {
   readonly runId: string;
   readonly requestHash: string;
+  readonly revision: number;
+  readonly candidateBooks: readonly CandidateBookSummary[];
+  readonly skillDestinationChoices: readonly z.infer<typeof skillDestinationChoiceSchema>[];
+  readonly recurationContext: RecurationContext | null;
   readonly effectiveConfig: GenerationConfirmationDefaults;
   readonly chapterTransferManifest: ChapterTransferManifest | null;
   readonly curationTransferManifest?: CurationTransferManifest | null;
@@ -140,6 +176,10 @@ export function buildLocalConfirmationShown(input: {
     schemaVersion: 1 as const,
     runId: input.runId,
     requestHash: input.requestHash,
+    revision: input.revision,
+    candidateBooks: input.candidateBooks,
+    skillDestinationChoices: input.skillDestinationChoices,
+    recurationContext: input.recurationContext,
     effectiveConfig: input.effectiveConfig,
     executionMode: "local" as const,
     provider: null,
@@ -157,6 +197,10 @@ export function buildLocalConfirmationShown(input: {
 export function buildRemoteConfirmationShown(input: {
   readonly runId: string;
   readonly requestHash: string;
+  readonly revision: number;
+  readonly candidateBooks: readonly CandidateBookSummary[];
+  readonly skillDestinationChoices: readonly z.infer<typeof skillDestinationChoiceSchema>[];
+  readonly recurationContext: RecurationContext | null;
   readonly effectiveConfig: GenerationConfirmationDefaults;
   readonly chapterTransferManifest: ChapterTransferManifest | null;
   readonly curationTransferManifest?: CurationTransferManifest | null;
@@ -168,6 +212,10 @@ export function buildRemoteConfirmationShown(input: {
     schemaVersion: 1 as const,
     runId: input.runId,
     requestHash: input.requestHash,
+    revision: input.revision,
+    candidateBooks: input.candidateBooks,
+    skillDestinationChoices: input.skillDestinationChoices,
+    recurationContext: input.recurationContext,
     effectiveConfig: input.effectiveConfig,
     executionMode: "remote" as const,
     provider: input.provider,

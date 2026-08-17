@@ -92,6 +92,7 @@ export async function seedAgentCurationTestWorkspace(
   });
   const generationRequest = buildGenerationRequest({
     candidateBooks: bookKeys.map((bookKey) => ({ bookKey, title: bookKey, chapterCount: 1, paragraphCount: 1, sourceGranularity: "paragraph", traceabilityStatus: "ready", parserFingerprint: "test-parser" })),
+    recurationContext: null,
     anchorResolverFingerprint: "test-resolver",
     inputSnapshot: run.inputSnapshot,
     confirmationDefaults: { bookKeys, collectionName: collection.name, skillName: collection.skill_name, skillOutputPath: collection.skillOutputPath, purpose: collection.purpose, depth: collection.depth, curationProfile: collection.curationProfile },

@@ -12,6 +12,7 @@ import {
 } from "./curation-handoff.js";
 import { finalizeWorkflowRun } from "./finalize-run.js";
 import { prepareGuideRecuration, resolveGuideGenerationConfirmation } from "./guide-recuration.js";
+import { presentConfirmation } from "./generation-request-cli.js";
 
 const ROUTE = "negotiation-strategy--a13f2c";
 const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
@@ -78,7 +79,9 @@ async function confirm(runId: string) {
     requestHash: string;
     confirmationDefaults: { bookKeys: string[]; collectionName: string; skillName: string; skillOutputPath: string; purpose: string; depth: "reference" | "study" };
   };
-  return (await resolveGuideGenerationConfirmation({
+  const presented = await presentConfirmation({ workspaceRoot, runId, executionMode: "local" });
+  if (presented.run.status !== "awaiting_confirmation") throw new Error("guide presentation did not enter awaiting_confirmation");
+  const result = await resolveGuideGenerationConfirmation({
     workspaceRoot,
     runId,
     generationDecision: {
@@ -93,8 +96,12 @@ async function confirm(runId: string) {
       remoteContentConsent: null,
       chapterTransferEstimate: null, curationTransferEstimate: null,
       requestHash: request.requestHash,
+      presentationHash: presented.shown.shownHash,
+      presentationRevision: presented.shown.revision,
     },
-  })).run;
+  });
+  if (result.outcome !== "awaiting_curation") throw new Error("guide confirmation unexpectedly remained pending");
+  return result.run;
 }
 
 async function changeCandidateSummary(runId: string, suffix: string): Promise<string> {
@@ -133,7 +140,7 @@ describe("guide-only workflow integration", () => {
     await freshFormalWorkspace();
     const prepared = await prepareGuideRecuration({ workspaceRoot, target: ROUTE, clock: () => "2026-08-06T00:00:00.000Z" });
     expect(prepared.curationScope).toBe("view_guides");
-    expect(prepared.status).toBe("awaiting_confirmation");
+    expect(prepared.status).toBe("awaiting_generation_review");
     const snapshotPath = join(workspaceRoot, `.work/collections/${prepared.runId}/guide-recuration-authority-snapshot.json`);
     const snapshot = JSON.parse(await readFile(snapshotPath, "utf8")) as { snapshotHash: string; viewFiles: unknown[] };
     expect(snapshot.snapshotHash).toBe(prepared.guideRecurationAuthoritySnapshotHash);

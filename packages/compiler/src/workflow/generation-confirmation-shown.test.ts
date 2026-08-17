@@ -72,9 +72,32 @@ const estimate = {
   estimateMethod: "actual host tokenizer count",
 };
 
+const candidateBooks = [{
+  bookKey: "advantage",
+  title: "优势谈判",
+  chapterCount: 10,
+  paragraphCount: 200,
+  sourceGranularity: "paragraph" as const,
+  traceabilityStatus: "ready" as const,
+  parserFingerprint: "parser_test000001",
+}];
+const skillDestinationChoices = [{
+  root: ".agents/skills",
+  skillOutputPath: effectiveConfig.skillOutputPath,
+  rootState: "existing" as const,
+  recommended: true,
+}];
+type BuilderInput = Parameters<typeof buildLocalConfirmationShown>[0];
+function buildLocal(input: Omit<BuilderInput, "revision" | "candidateBooks" | "skillDestinationChoices" | "recurationContext">) {
+  return buildLocalConfirmationShown({ ...input, revision: 0, candidateBooks, skillDestinationChoices, recurationContext: null });
+}
+function buildRemote(input: Omit<Parameters<typeof buildRemoteConfirmationShown>[0], "revision" | "candidateBooks" | "skillDestinationChoices" | "recurationContext">) {
+  return buildRemoteConfirmationShown({ ...input, revision: 0, candidateBooks, skillDestinationChoices, recurationContext: null });
+}
+
 describe("buildLocalConfirmationShown", () => {
   it("builds a valid local shown object with a null estimate/disclosure", () => {
-    const shown = buildLocalConfirmationShown({ runId: "run_x", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
+    const shown = buildLocal({ runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
     expect(shown.executionMode).toBe("local");
     expect(shown.requiredConfirmation).toBe("LOCAL");
     expect(shown.chapterTransferEstimate).toBeNull();
@@ -83,15 +106,15 @@ describe("buildLocalConfirmationShown", () => {
   });
 
   it("allows a local shown object to still carry a manifest (no chapter analysis was requested is a separate null case)", () => {
-    const shown = buildLocalConfirmationShown({ runId: "run_x", requestHash: SHA, effectiveConfig, chapterTransferManifest: manifest });
+    const shown = buildLocal({ runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", requestHash: SHA, effectiveConfig, chapterTransferManifest: manifest });
     expect(generationConfirmationShownSchema.safeParse(shown).success).toBe(true);
   });
 });
 
 describe("buildRemoteConfirmationShown", () => {
   it("builds a valid remote shown object with the fixed disclosure tuple", () => {
-    const shown = buildRemoteConfirmationShown({
-      runId: "run_x",
+    const shown = buildRemote({
+      runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       requestHash: SHA,
       effectiveConfig,
       chapterTransferManifest: manifest,
@@ -105,8 +128,8 @@ describe("buildRemoteConfirmationShown", () => {
 
   it("rejects a mismatched chapterTransferEstimate.requestHash", () => {
     expect(() =>
-      buildRemoteConfirmationShown({
-        runId: "run_x",
+      buildRemote({
+        runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         requestHash: SHA,
         effectiveConfig,
         chapterTransferManifest: manifest,
@@ -118,8 +141,8 @@ describe("buildRemoteConfirmationShown", () => {
 
   it("rejects a mismatched chapterTransferEstimate.provider", () => {
     expect(() =>
-      buildRemoteConfirmationShown({
-        runId: "run_x",
+      buildRemote({
+        runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         requestHash: SHA,
         effectiveConfig,
         chapterTransferManifest: manifest,
@@ -132,14 +155,14 @@ describe("buildRemoteConfirmationShown", () => {
 
 describe("generationConfirmationShownSchema (discriminated union)", () => {
   it("rejects a local-shaped object claiming executionMode remote", () => {
-    const shown = buildLocalConfirmationShown({ runId: "run_x", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
+    const shown = buildLocal({ runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
     const tampered = { ...shown, executionMode: "remote" as const };
     expect(generationConfirmationShownSchema.safeParse(tampered).success).toBe(false);
   });
 
   it("rejects wrong fixed disclosure values on a remote object", () => {
-    const shown = buildRemoteConfirmationShown({
-      runId: "run_x",
+    const shown = buildRemote({
+      runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       requestHash: SHA,
       effectiveConfig,
       chapterTransferManifest: manifest,
@@ -154,20 +177,34 @@ describe("generationConfirmationShownSchema (discriminated union)", () => {
   });
 
   it("rejects a missing required field", () => {
-    const shown = buildLocalConfirmationShown({ runId: "run_x", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
+    const shown = buildLocal({ runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
     const { runId: _omitted, ...withoutRunId } = shown;
     expect(generationConfirmationShownSchema.safeParse(withoutRunId).success).toBe(false);
   });
 
   it("rejects an extra unrecognized field (strict)", () => {
-    const shown = buildLocalConfirmationShown({ runId: "run_x", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
+    const shown = buildLocal({ runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
     expect(generationConfirmationShownSchema.safeParse({ ...shown, extra: true }).success).toBe(false);
+  });
+
+  it("requires the selected destination to be displayed and exactly one choice to be recommended", () => {
+    const shown = buildLocal({ runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
+    const missingSelectedPath = {
+      ...shown,
+      skillDestinationChoices: [{ ...shown.skillDestinationChoices[0]!, skillOutputPath: ".agents/skills/other" }],
+    };
+    expect(generationConfirmationShownSchema.safeParse(missingSelectedPath).success).toBe(false);
+    const noRecommendation = {
+      ...shown,
+      skillDestinationChoices: shown.skillDestinationChoices.map((choice) => ({ ...choice, recommended: false })),
+    };
+    expect(generationConfirmationShownSchema.safeParse(noRecommendation).success).toBe(false);
   });
 });
 
 describe("assertShownHashValid / parseAndVerifyGenerationConfirmationShown", () => {
   it("throws GenerationConfirmationShownError when a displayed field is edited after hashing", () => {
-    const shown = buildLocalConfirmationShown({ runId: "run_x", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
+    const shown = buildLocal({ runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", requestHash: SHA, effectiveConfig, chapterTransferManifest: null });
     const tampered = { ...shown, effectiveConfig: { ...shown.effectiveConfig, collectionName: "改过的名字" } };
     expect(() => assertShownHashValid(tampered)).toThrow(GenerationConfirmationShownError);
   });
@@ -177,8 +214,8 @@ describe("assertShownHashValid / parseAndVerifyGenerationConfirmationShown", () 
   });
 
   it("parseAndVerifyGenerationConfirmationShown accepts a genuinely untampered object round-tripped through JSON", () => {
-    const shown = buildRemoteConfirmationShown({
-      runId: "run_x",
+    const shown = buildRemote({
+      runId: "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       requestHash: SHA,
       effectiveConfig,
       chapterTransferManifest: manifest,

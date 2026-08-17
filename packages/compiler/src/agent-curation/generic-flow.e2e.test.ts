@@ -35,7 +35,7 @@ function makeRun(
 ): Extract<WorkflowRun, { status: "awaiting_curation" }> {
   const sortedBookKeys = [...bookKeys].sort();
   return {
-    schemaVersion: 4, runId, operation: "build", revision: 0, previousHash: null,
+    schemaVersion: 5, runId, operation: "build", revision: 0, previousHash: null,
     createdAt: "2026-08-10T00:00:00Z", updatedAt: "2026-08-10T00:00:00Z",
     targetCollectionId: COLLECTION_ID, targetRouteKey: `recorded-${bookKeys.length}--a13f2c`,
     candidateRoot: `.work/collections/${runId}/compiled`, changeSetHash: SHA,
@@ -55,6 +55,7 @@ function makeRun(
         ? { provider: "test-provider", model: "test-model", method: "test tokenizer", estimatedInputTokens: 1, estimatedOutputTokens: 1 }
         : null,
       requestHash: SHA,
+      presentationHash: SHA, presentationRevision: 0,
     },
     affectedBookKeys: sortedBookKeys,
     affectedChapters: [],

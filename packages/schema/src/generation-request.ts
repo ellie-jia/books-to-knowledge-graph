@@ -9,6 +9,7 @@ import {
   generationPurposeSchema,
   skillConflictChoiceSchema,
   skillConflictRequestSchema,
+  recurationContextSchema,
   sortedUniqueArray,
   workflowInputSnapshotSchema,
   workspaceRelativePathSchema,
@@ -48,6 +49,7 @@ export const generationConfirmationDefaultsSchema = z
 export const generationRequestInputSchema = z
   .object({
     candidateBooks: z.array(candidateBookSummarySchema).min(1),
+    recurationContext: recurationContextSchema.nullable(),
     anchorResolverFingerprint: z.string().min(1),
     inputSnapshot: workflowInputSnapshotSchema,
     confirmationDefaults: generationConfirmationDefaultsSchema,
@@ -61,6 +63,7 @@ export const generationRequestInputSchema = z
 export const generationRequestSchema = z
   .object({
     candidateBooks: z.array(candidateBookSummarySchema).min(1),
+    recurationContext: recurationContextSchema.nullable(),
     anchorResolverFingerprint: z.string().min(1),
     inputSnapshot: workflowInputSnapshotSchema,
     confirmationDefaults: generationConfirmationDefaultsSchema,

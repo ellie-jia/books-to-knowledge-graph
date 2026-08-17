@@ -35,6 +35,7 @@ function confirmationDefaults(bookKeys = ["advantage"]) {
 function requestInput() {
   return {
     candidateBooks: [candidateBook()],
+    recurationContext: null,
     anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
     inputSnapshot: {
       sourceInputs: ["data/books/advantage.epub"],

@@ -282,7 +282,7 @@ describe("withPublicationWriteLock: a real higher-level consumer (finalizeWorkfl
 
   async function createReadyToPublishRun(workspaceRoot: string, runId: string): Promise<void> {
     const run: WorkflowRun = {
-      schemaVersion: 4,
+      schemaVersion: 5,
       runId,
       operation: "update",
       revision: 0,

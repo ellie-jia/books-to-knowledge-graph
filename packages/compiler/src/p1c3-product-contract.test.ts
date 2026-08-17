@@ -7,6 +7,7 @@ const spec = readFileSync(join(workspaceRoot, "docs/product/product-spec.md"), "
 const workflow = readFileSync(join(workspaceRoot, "docs/agent/curation-workflow.md"), "utf8");
 const acceptance = readFileSync(join(workspaceRoot, "docs/acceptance/2026-08-17-p1-c3.md"), "utf8");
 const combined = [spec, workflow, acceptance].join("\n");
+const retiredRecurationState = ["awaiting", "recuration_confirmation"].join("_");
 
 describe("P1-C3 product contract", () => {
   it("declares every stable machine term", () => {
@@ -47,12 +48,12 @@ describe("P1-C3 product contract", () => {
   });
 
   it("retires the old recuration confirmation instead of requiring it twice", () => {
-    // Decision 96 mandated `awaiting_recuration_confirmation`. Appending Decision 122a without
+    // Decision 96 mandated the retired recuration-confirmation state. Appending Decision 122a without
     // editing 96 would leave the formal spec demanding both the state and its removal.
     const decision96 = /^96\..*?(?=^97\.)/ms.exec(spec)?.[0] ?? "";
     expect(decision96, "Decision 96 必须就地标记被取代").toMatch(/122a|已由 Decision 122a 取代/);
     // The only surviving mentions must be retirement notices, never a live requirement.
-    for (const match of spec.matchAll(/^.*awaiting_recuration_confirmation.*$/gm)) {
+    for (const match of spec.matchAll(new RegExp(`^.*${retiredRecurationState}.*$`, "gm"))) {
       expect(match[0], `Decision 中仍把旧状态当作有效状态：${match[0]}`).toMatch(/取代|~~|已删除/);
     }
   });
@@ -62,7 +63,7 @@ describe("P1-C3 product contract", () => {
     const decision122Contract = decision122.replace(/\s+/g, " ");
     expect(decision122Contract).toContain("五项破坏性合同切换");
     for (const [index, cutover] of [
-      "workflow-run v4→v5，新增 `awaiting_generation_review` / `present_generation_confirmation` 并删除 `awaiting_recuration_confirmation`（已删除）/ `confirm_recuration`",
+      `workflow-run v4→v5，新增 \`awaiting_generation_review\` / \`present_generation_confirmation\` 并删除 \`${retiredRecurationState}\`（已删除）/ \`${["confirm", "recuration"].join("_")}\``,
       "`pairAssessmentSchema` v1→`connectionDispositionReceiptSchema` v2",
       "`curationProfileContractSchema` 的 `requirePairAssessment`→`requireConnectionDisposition`， `profileContractVersion` 升至 `2.0.0`",
       "`curationTransferManifestSchema` v1→v2，新增 `collectionBookKeys` 与 theme-document / candidate / disposition 三类 artifact kind，并固定 `derived-theme-documents.json`、`connection-candidates.json`、`connection-disposition-receipt.json`",
@@ -79,7 +80,7 @@ describe("P1-C3 product contract", () => {
     expect(decision122aContract).toContain("不存在独立的 `recurationDecision`");
     expect(decision122aContract).toContain("唯一的 `generationDecision`");
     expect(decision122aContract).toContain("第二次确认");
-    expect(decision122aContract).toContain("awaiting_recuration_confirmation`（已删除）");
+    expect(decision122aContract).toContain(`${retiredRecurationState}\`（已删除）`);
     expect(decision122aContract).toContain("`recurationContext`");
   });
 

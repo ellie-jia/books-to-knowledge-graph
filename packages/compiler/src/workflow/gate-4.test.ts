@@ -37,6 +37,7 @@ import {
   resolveUpdateBookKeyAssignment,
   resolveUpdateSkillConflictChoice,
 } from "./update-coordinator.js";
+import { presentConfirmation } from "./generation-request-cli.js";
 import {
   prepareBuild,
   resolveBookKeyAssignment as resolveBuildBookKeyAssignment,
@@ -618,7 +619,7 @@ describe("build-coordinator's owner-less vs owner-exists branch", () => {
       });
       // No prior owner of this Skill name anywhere in the workspace -> straight to confirmation,
       // never a conflict choice.
-      expect(resolved.outcome).toBe("awaiting_confirmation");
+      expect(resolved.outcome).toBe("awaiting_generation_review");
     },
     30_000,
   );
@@ -712,7 +713,7 @@ describe("active-identity toolchain matrix", () => {
         getCurrentParserFingerprint: async () => sharedManifestBefore.parserFingerprint,
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
-      expect(resolvedB.outcome).toBe("awaiting_confirmation");
+      expect(resolvedB.outcome).toBe("awaiting_generation_review");
       // reuse_active copies straight from authority; the source file being long gone didn't matter.
       const sharedViaReuseActive = JSON.parse(
         await readFile(
@@ -746,7 +747,7 @@ describe("active-identity toolchain matrix", () => {
         getCurrentParserFingerprint: neverCalledParserFingerprintForBuild,
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
-      expect(resolvedC.outcome).toBe("awaiting_confirmation");
+      expect(resolvedC.outcome).toBe("awaiting_generation_review");
       // A real analyze ran again (parse-report.json only exists when runAnalyzeForBook actually
       // spawned the subprocess) and the bookKey is exactly what was requested — never renamed.
       const parseReportPath = join(
@@ -765,7 +766,7 @@ describe("active-identity toolchain matrix", () => {
       expect(sharedViaRebuild.sourceSha256).toBe(sharedManifestBefore.sourceSha256);
 
       // Never touched: Collection A's own authoritative "shared" is untouched by either B or C —
-      // neither ever reached a real publish (both stopped at awaiting_confirmation), and
+      // neither ever reached a real publish (both stopped at awaiting_generation_review), and
       // finalizeReadyRun is the only thing that ever promotes candidate content into authority.
       const sharedManifestRawAfter = await readFile(join(workspaceRoot, "compiled/books/shared/manifest.json"), "utf8");
       expect(sharedManifestRawAfter).toBe(sharedManifestRawBefore);
@@ -930,7 +931,7 @@ describe("Skill conflict choice matrix (Update/Fold-in, Overwrite, Rename) and o
         choice: { kind: "overwrite", renamedSkillName: null },
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
-      expect(resolved.outcome).toBe("awaiting_confirmation");
+      expect(resolved.outcome).toBe("awaiting_generation_review");
     },
     30_000,
   );
@@ -975,7 +976,7 @@ describe("Skill conflict choice matrix (Update/Fold-in, Overwrite, Rename) and o
         choice: { kind: "overwrite", renamedSkillName: null },
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
-      expect(resolved.outcome).toBe("awaiting_confirmation");
+      expect(resolved.outcome).toBe("awaiting_generation_review");
     },
     30_000,
   );
@@ -1032,7 +1033,7 @@ describe("Skill conflict choice matrix (Update/Fold-in, Overwrite, Rename) and o
         choice: { kind: "rename", renamedSkillName: "gate4-cross-owner-renamed" },
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
-      expect(renamed.outcome).toBe("awaiting_confirmation");
+      expect(renamed.outcome).toBe("awaiting_generation_review");
     },
     30_000,
   );
@@ -1637,9 +1638,10 @@ describe("combined added+removed+modified+Skill-conflict E2E", () => {
             remoteContentConsent: null,
             chapterTransferEstimate: null, curationTransferEstimate: null,
             requestHash: `sha256:${"0".repeat(64)}`,
+            presentationHash: `sha256:${"0".repeat(64)}`, presentationRevision: 0,
           },
         }),
-      ).rejects.toThrow(/awaiting_confirmation/);
+      ).rejects.toThrow(/awaiting_generation_review/);
 
       // The rest of the tail (Skill-choice -> confirmation -> curation -> ready_to_publish -> real
       // publish) is exactly driveUpdateRunToPublish's own job, already proven stage-by-stage above.
@@ -1936,10 +1938,12 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
         choice: { kind: "rename", renamedSkillName: "gate4-cli-rename-v2" },
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
-      expect(afterChoice.run.status).toBe("awaiting_confirmation");
-      if (afterChoice.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+      expect(afterChoice.run.status).toBe("awaiting_generation_review");
+      if (afterChoice.run.status !== "awaiting_generation_review") throw new Error("unreachable");
 
-      const requestRaw = await readFile(join(workspaceRoot, afterChoice.run.requestPath), "utf8");
+      const presented = await presentConfirmation({ workspaceRoot, runId: afterChoice.run.runId, executionMode: "local" });
+      if (presented.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+      const requestRaw = await readFile(join(workspaceRoot, presented.run.requestPath), "utf8");
       const request = generationRequestSchema.parse(JSON.parse(requestRaw));
       const generationDecision: GenerationDecision = {
         bookKeys: request.candidateBooks.map((book) => book.bookKey),
@@ -1953,6 +1957,7 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
         remoteContentConsent: null,
         chapterTransferEstimate: null, curationTransferEstimate: null,
         requestHash: request.requestHash,
+        presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
       };
       const afterConfirmation = await resolveGenerationConfirmation({
         workspaceRoot,
@@ -2020,9 +2025,11 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
         choice: { kind: "update_fold_in", renamedSkillName: null },
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
-      if (afterChoice.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+      if (afterChoice.run.status !== "awaiting_generation_review") throw new Error("unreachable");
 
-      const requestRaw = await readFile(join(workspaceRoot, afterChoice.run.requestPath), "utf8");
+      const presented = await presentConfirmation({ workspaceRoot, runId: afterChoice.run.runId, executionMode: "local" });
+      if (presented.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+      const requestRaw = await readFile(join(workspaceRoot, presented.run.requestPath), "utf8");
       const request = generationRequestSchema.parse(JSON.parse(requestRaw));
       const afterConfirmation = await resolveGenerationConfirmation({
         workspaceRoot,
@@ -2039,6 +2046,7 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
           remoteContentConsent: null,
           chapterTransferEstimate: null, curationTransferEstimate: null,
           requestHash: request.requestHash,
+          presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
         },
       });
       expect(afterConfirmation.outcome).toBe("awaiting_curation");

@@ -489,7 +489,7 @@ describe("resolveBookKeyAssignment — validation rejects before any processing"
 });
 
 describe("resolveBookKeyAssignment — real per-mode processing", () => {
-  it("new_key runs analyze and reaches awaiting_confirmation with a real generation request", async () => {
+  it("new_key runs analyze and reaches awaiting_generation_review with a real generation request", async () => {
     const workspaceRoot = await freshWorkspace();
     await buildReadyEpub(join(workspaceRoot, "data/books/a.epub"));
     const { run } = await prepareBuild({ workspaceRoot, inputExpressions: ["data/books"], proposedSkillName: "negotiation-strategy" });
@@ -504,9 +504,9 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
     });
 
-    expect(result.outcome).toBe("awaiting_confirmation");
-    expect(result.run.status).toBe("awaiting_confirmation");
-    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.outcome).toBe("awaiting_generation_review");
+    expect(result.run.status).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     const requestBytes = await readFile(join(workspaceRoot, result.run.requestPath!), "utf8");
     const request = JSON.parse(requestBytes);
     expect(request.candidateBooks).toEqual([expect.objectContaining({ bookKey: "advantage", traceabilityStatus: "ready" })]);
@@ -547,7 +547,7 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
     });
 
-    expect(result.outcome).toBe("awaiting_confirmation");
+    expect(result.outcome).toBe("awaiting_generation_review");
   }, 30_000);
 
   it("reuse_identity_rebuild runs analyze when the parser fingerprint has drifted, keeping the same bookKey", async () => {
@@ -567,7 +567,7 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
     });
 
-    expect(result.outcome).toBe("awaiting_confirmation");
+    expect(result.outcome).toBe("awaiting_generation_review");
     const candidateManifestPath = join(workspaceRoot, run.candidateRoot, "books/advantage/manifest.json");
     const candidateManifest = JSON.parse(await readFile(candidateManifestPath, "utf8"));
     expect(candidateManifest.bookKey).toBe("advantage");
@@ -592,7 +592,7 @@ describe("resolveBookKeyAssignment — the four Skill-conflict branches", () => 
   it("no_conflict when the Skill path is neither owned nor present on disk", async () => {
     const workspaceRoot = await freshWorkspace();
     const result = await preparedWithOneNewBook(workspaceRoot, "brand-new-skill");
-    expect(result.outcome).toBe("awaiting_confirmation");
+    expect(result.outcome).toBe("awaiting_generation_review");
   }, 30_000);
 
   it("unowned_legacy when the Skill directory exists on disk but no Collection declares it", async () => {
@@ -647,7 +647,7 @@ describe("resolveSkillConflictChoice", () => {
     return assigned.run;
   }
 
-  it("Overwrite on an unowned legacy directory reaches awaiting_confirmation", async () => {
+  it("Overwrite on an unowned legacy directory reaches awaiting_generation_review", async () => {
     const workspaceRoot = await freshWorkspace();
     const run = await conflictedRun(workspaceRoot, "legacy-thing");
 
@@ -658,7 +658,7 @@ describe("resolveSkillConflictChoice", () => {
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
     });
 
-    expect(result.outcome).toBe("awaiting_confirmation");
+    expect(result.outcome).toBe("awaiting_generation_review");
   }, 30_000);
 
   it("Overwrite is rejected outright for cross_owner — cross-Collection Overwrite is never legal", async () => {
@@ -675,7 +675,7 @@ describe("resolveSkillConflictChoice", () => {
     ).rejects.toThrow();
   }, 30_000);
 
-  it("Rename reaches awaiting_confirmation under a fresh, validated Skill name", async () => {
+  it("Rename reaches awaiting_generation_review under a fresh, validated Skill name", async () => {
     const workspaceRoot = await freshWorkspace();
     const run = await conflictedRun(workspaceRoot, "legacy-thing");
 
@@ -686,10 +686,10 @@ describe("resolveSkillConflictChoice", () => {
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
     });
 
-    expect(result.outcome).toBe("awaiting_confirmation");
+    expect(result.outcome).toBe("awaiting_generation_review");
   }, 30_000);
 
-  it("Update/Fold-in owner hands off to a new update run bound to the owner, and never reaches awaiting_confirmation on the parent", async () => {
+  it("Update/Fold-in owner hands off to a new update run bound to the owner, and never reaches awaiting_generation_review on the parent", async () => {
     const workspaceRoot = await freshWorkspace();
     const ownerId = "019c1e7a-4db2-7a68-bc37-12825b7b3c9b";
     const ownerRoute = "owner-route--b00002";
@@ -762,7 +762,7 @@ describe("resolveSkillConflictChoice", () => {
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
     });
 
-    if (overwriteResult.outcome !== "awaiting_confirmation" || renameResult.outcome !== "awaiting_confirmation") {
+    if (overwriteResult.outcome !== "awaiting_generation_review" || renameResult.outcome !== "awaiting_generation_review") {
       throw new Error("unreachable");
     }
     const overwriteRequest = JSON.parse(await readFile(join(workspaceRootA, overwriteResult.run.requestPath!), "utf8"));

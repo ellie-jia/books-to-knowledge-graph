@@ -10,10 +10,19 @@ does not contain a model SDK, Parser implementation, Compiler implementation, or
 
 ## Entry branches
 
-For a folder request, resolve the folder to an absolute path, ask the user to confirm the kebab-case
-Collection Skill name, then invoke the documented high-level `build` or `update` command. Follow only
-the structured JSON fields `status`, `nextAction`, `runId`, `requestPath`, and `targetRouteKey` until
-the workflow pauses or reaches `awaiting_curation`.
+For a folder request, resolve the folder to an absolute path and invoke the documented high-level
+`build` or `update` command. When the structured status is `awaiting_generation_review`, call
+`present-confirmation`, show the user the exact `candidateBooks`, the selected `skillOutputPath`
+and every other entry in `skillDestinationChoices`, then **end the current turn**.
+A folder request is never approval. Call an approve action only while processing a later user message,
+and pass that message's answer as the destination and configuration choice.
+
+After a later answer requests a change, call `revise-confirmation`, then present the new revision
+with `present-confirmation` and **end the current turn** again. Approval is valid only for the exact
+presentation revision and destination shown in that later turn.
+
+Follow only the structured JSON fields `status`, `nextAction`, `runId`, `requestPath`, and
+`targetRouteKey` until the workflow pauses or reaches `awaiting_curation`.
 
 For a pending run, inspect the run first. Verify the required confirmation and consent decisions,
 then read only the reference for the current stage. Prepare one stage, edit only its declared
@@ -37,4 +46,3 @@ Skill. When the terminal response is `published`, request the declarative `open_
 only then consume its effective route and publication fingerprint. Opening the published page does
 not authorize recuration, transfer source text, or expose private reasoning. The host serves the
 explicit workspace and verifies `/data/index.json` before navigation.
-

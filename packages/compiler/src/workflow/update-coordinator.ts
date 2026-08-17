@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, type CurationProfile } from "@bkg/schema";
+import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, recurationContextSchema, type CurationProfile } from "@bkg/schema";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type {
   BookKeyAssignment,
@@ -14,7 +14,7 @@ import type {
   SkillConflictRequest,
   WorkflowInputSnapshot,
   WorkflowRun,
-  RecurationDecision,
+  RecurationContext,
   AgentStage,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
@@ -39,6 +39,7 @@ import {
   summarizeCandidateBooks,
 } from "./generation-request.js";
 import { computeCurationTransferManifest } from "./curation-transfer.js";
+import { recurationRequiredStages } from "./recuration.js";
 import { locateCollection, readAuthoritativeSourceManifest, type LocatedCollection } from "./locate-collection.js";
 import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
@@ -50,6 +51,7 @@ import { buildCurationDescriptor, buildCurationLock, parseCurationLock } from ".
 import { planChapterReuse } from "../chapter-analysis/reuse.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
+import { resolveRunBoundGenerationDecision } from "./generation-decision-resolution.js";
 import {
   allowedSkillConflictChoices,
   assertConfirmedSkillDestinationAuthorized,
@@ -433,10 +435,11 @@ export async function pruneRemovedChapterDigests(
 
 export type ConditionalOutcome =
   | {
-      readonly kind: "awaiting_confirmation";
+      readonly kind: "awaiting_generation_review";
       readonly inputSnapshot: WorkflowInputSnapshot;
       readonly requestPath: string;
       readonly generationRequestHash: string;
+      readonly recurationContext: RecurationContext | null;
     }
   | {
       readonly kind: "awaiting_skill_conflict_choice";
@@ -515,10 +518,11 @@ export async function computeConditionalOutcome(params: {
     chapterTransferManifest: chapterAnalysis?.manifest ?? null,
   });
   return {
-    kind: "awaiting_confirmation",
+    kind: "awaiting_generation_review",
     inputSnapshot,
     requestPath,
     generationRequestHash: requestHash,
+    recurationContext: null,
   };
 }
 
@@ -550,6 +554,7 @@ async function writeGenerationRequest(params: {
   readonly confirmationDefaults: Parameters<typeof buildGenerationRequest>[0]["confirmationDefaults"];
   readonly chapterTransferManifest: ChapterTransferManifest | null;
   readonly requiredStages?: readonly AgentStage[];
+  readonly recurationContext?: RecurationContext | null;
 }): Promise<{ readonly requestPath: string; readonly requestHash: string }> {
   const bookKeys = params.inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null);
   const candidatePackageDirs = await Promise.all(
@@ -558,6 +563,7 @@ async function writeGenerationRequest(params: {
   const candidateBooks = await summarizeCandidateBooks(candidatePackageDirs);
   const request = buildGenerationRequest({
     candidateBooks: [...candidateBooks],
+    recurationContext: params.recurationContext ?? null,
     anchorResolverFingerprint: params.anchorResolverFingerprint,
     inputSnapshot: params.inputSnapshot,
     confirmationDefaults: params.confirmationDefaults,
@@ -582,102 +588,10 @@ async function writeGenerationRequest(params: {
 export type UpdateCoordinatorResult =
   | { readonly outcome: "awaiting_removal_confirmation"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_book_keys"; readonly run: WorkflowRun }
-  | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
-  | { readonly outcome: "awaiting_recuration_confirmation"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_generation_review"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_skill_conflict_choice"; readonly run: WorkflowRun }
   | { readonly outcome: "cancelled"; readonly run: WorkflowRun }
   | { readonly outcome: "blocked"; readonly run: WorkflowRun };
-
-export type ResolveRecurationConfirmationOptions = {
-  readonly workspaceRoot: string;
-  readonly runId: string;
-  readonly recurationDecision: RecurationDecision;
-  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
-  readonly clock?: () => string;
-};
-
-/**
- * Recuration acceptance is deliberately a two-step boundary: this function records the user's
- * decision and creates a fresh generation request, but it does not seed candidate curation. The
- * trusted authority copy is created only by resolveGenerationConfirmation after that request is
- * confirmed, so an accepted recuration can never mutate a candidate on its own.
- */
-export async function resolveRecurationConfirmation(
-  options: ResolveRecurationConfirmationOptions,
-): Promise<UpdateCoordinatorResult> {
-  const { workspaceRoot, runId, recurationDecision } = options;
-  const { run, hash } = await readRun(workspaceRoot, runId);
-  if (run.status !== "awaiting_recuration_confirmation") {
-    throw new UpdateCoordinatorError(`run 必须处于 awaiting_recuration_confirmation 状态，当前是 ${run.status}`);
-  }
-  if (recurationDecision.requestHash !== run.recurationRequestHash) {
-    throw new UpdateCoordinatorError("recurationDecision.requestHash 与 run 绑定的 recurationRequestHash 不一致");
-  }
-  const decisionPath = join(resolve(workspaceRoot), `.work/collections/${runId}/decisions/recuration-decision.json`);
-  await writeJsonFile(decisionPath, recurationDecision);
-  if (recurationDecision.decision === "decline") {
-    const cancelled = await casAdvanceRun(workspaceRoot, {
-      ...baseFields(run),
-      status: "cancelled",
-      nextAction: null,
-      requestPath: null,
-      revision: run.revision + 1,
-      previousHash: hash,
-      updatedAt: nowIso(options.clock),
-      cancelledReason: recurationDecision.reason ?? "用户拒绝 semantic recuration",
-    });
-    return { outcome: "cancelled", run: cancelled.run };
-  }
-
-  const located = await locateCollection(workspaceRoot, run.targetRouteKey);
-  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
-  if (changeSet.added.length > 0 || changeSet.modified.length > 0 || changeSet.removed.length > 0 || changeSet.renamed.length > 0 || changeSet.rebuildRequired.length > 0) {
-    throw new UpdateCoordinatorError("recuration 确认前来源已变化；必须重新走 source_changes 更新确认");
-  }
-  const bookKeys = [...located.collection.bookKeys].sort();
-  const candidateBooks = await summarizeCandidateBooks(bookKeys.map((bookKey) => join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey)));
-  const skillDestination = await resolveSkillDestination(
-    workspaceRoot,
-    located.collection.skillOutputPath,
-    located.collection.skill_name,
-  );
-  const request = buildGenerationRequest({
-    candidateBooks: [...candidateBooks],
-    anchorResolverFingerprint: await options.getAnchorResolverFingerprint(workspaceRoot),
-    inputSnapshot: run.inputSnapshot,
-    confirmationDefaults: {
-      bookKeys,
-      collectionName: located.collection.name,
-      skillName: located.collection.skill_name,
-      skillOutputPath: skillDestination.relativePath,
-      purpose: located.collection.purpose,
-      depth: located.collection.depth,
-      curationProfile: await readRunCurationProfile(workspaceRoot, runId),
-    },
-    chapterTransferManifest: null,
-    curationTransferManifest: computeCurationTransferManifest({
-      profile: await readRunCurationProfile(workspaceRoot, runId),
-      affectedBookKeys: bookKeys,
-      affectedChapterCount: 0,
-      requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"],
-    }),
-    skillConflict: null,
-    skillConflictChoice: null,
-  });
-  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${runId}/generation-request.json`), request);
-  const advanced = await casAdvanceRun(workspaceRoot, {
-    ...baseFields(run),
-    status: "awaiting_confirmation",
-    nextAction: "confirm_generation",
-    requestPath: `.work/collections/${runId}/generation-request.json`,
-    generationRequestHash: request.requestHash,
-    revision: run.revision + 1,
-    previousHash: hash,
-    updatedAt: nowIso(options.clock),
-    curationScope: "semantic_recuration",
-  });
-  return { outcome: "awaiting_confirmation", run: advanced.run };
-}
 
 // --- Step 1: prepare -----------------------------------------------------------------------------
 
@@ -770,23 +684,53 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
       profileTransition: { from: located.collection.curationProfile, to: targetProfile },
     };
     const recurationRequestHash = hashCanonical(recurationRequest);
-    const requestPath = `.work/collections/${runId}/recuration-request.json`;
-    await writeJsonFile(join(resolve(workspaceRoot), requestPath), { ...recurationRequest, recurationRequestHash });
+    const recurationRequestPath = `.work/collections/${runId}/recuration-request.json`;
+    await writeJsonFile(join(resolve(workspaceRoot), recurationRequestPath), { ...recurationRequest, recurationRequestHash });
+    const recurationContext = recurationContextSchema.parse({
+      reason: {
+        kind: "recuration-required",
+        causes: recurationRequest.causes,
+        affectedBookKeys: recurationRequest.affectedBookKeys,
+        affectedChapters: recurationRequest.affectedChapters,
+        affectedViewKeys: recurationRequest.affectedViewKeys,
+      },
+      targetDescriptorFingerprint: recurationRequest.targetDescriptorFingerprint,
+      previousDescriptorFingerprint: recurationRequest.previousDescriptorFingerprint,
+      profileTransition: recurationRequest.profileTransition,
+      recurationRequestHash,
+    });
+    const generation = await writeGenerationRequest({
+      workspaceRoot,
+      runId,
+      candidateRoot,
+      inputSnapshot: initialInputSnapshot,
+      anchorResolverFingerprint: await options.getAnchorResolverFingerprint(workspaceRoot),
+      skillConflict: null,
+      skillConflictChoice: null,
+      confirmationDefaults: {
+        bookKeys: [...located.collection.bookKeys].sort(),
+        collectionName: located.collection.name,
+        skillName: located.collection.skill_name,
+        skillOutputPath: located.collection.skillOutputPath.replace(/\/+$/, ""),
+        purpose: located.collection.purpose,
+        depth: located.collection.depth,
+        curationProfile: targetProfile,
+      },
+      chapterTransferManifest: null,
+      recurationContext,
+      requiredStages: recurationRequiredStages({ digestContractChanged: false }) as AgentStage[],
+    });
     const created = await createRun(workspaceRoot, {
       ...identity,
       curationScope: "semantic_recuration",
       inputSnapshot: initialInputSnapshot,
-      status: "awaiting_recuration_confirmation",
-      nextAction: "confirm_recuration",
-      requestPath,
-      reason: { kind: "recuration-required", causes: recurationRequest.causes, affectedBookKeys: recurationRequest.affectedBookKeys, affectedChapters: [], affectedViewKeys: [] },
-      targetDescriptorFingerprint: targetDescriptor.fingerprint,
-      previousDescriptorFingerprint,
-      profileTransition: recurationRequest.profileTransition,
-      recurationRequestHash,
-      recurationDecision: null,
+      status: "awaiting_generation_review",
+      nextAction: "present_generation_confirmation",
+      requestPath: generation.requestPath,
+      generationRequestHash: generation.requestHash,
+      nextRevision: 0,
     });
-    return { outcome: "awaiting_recuration_confirmation", run: created.run };
+    return { outcome: "awaiting_generation_review", run: created.run };
   }
 
   if (changeSet.removed.length > 0) {
@@ -850,12 +794,13 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   const created = await createRun(workspaceRoot, {
     ...identity,
     inputSnapshot: outcome.inputSnapshot,
-    status: "awaiting_confirmation",
-    nextAction: "confirm_generation",
+    status: "awaiting_generation_review",
+    nextAction: "present_generation_confirmation",
     requestPath: outcome.requestPath,
     generationRequestHash: outcome.generationRequestHash,
+    nextRevision: 0,
   });
-  return { outcome: "awaiting_confirmation", run: created.run };
+  return { outcome: "awaiting_generation_review", run: created.run };
 }
 
 // --- Step 2: resolve removal confirmation ---------------------------------------------------------
@@ -1064,12 +1009,13 @@ export async function persistConditionalOutcome(
   }
   const advanced = await casAdvanceRun(workspaceRoot, {
     ...common,
-    status: "awaiting_confirmation",
-    nextAction: "confirm_generation",
+    status: "awaiting_generation_review",
+    nextAction: "present_generation_confirmation",
     requestPath: outcome.requestPath,
     generationRequestHash: outcome.generationRequestHash,
+    nextRevision: 0,
   });
-  return { outcome: "awaiting_confirmation", run: advanced.run };
+  return { outcome: "awaiting_generation_review", run: advanced.run };
 }
 
 // --- Step 4: resolve Skill conflict choice --------------------------------------------------------
@@ -1089,7 +1035,7 @@ export type ResolveUpdateSkillConflictChoiceOptions = {
 
 export async function resolveUpdateSkillConflictChoice(
   options: ResolveUpdateSkillConflictChoiceOptions,
-): Promise<{ readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }> {
+): Promise<{ readonly outcome: "awaiting_generation_review"; readonly run: WorkflowRun }> {
   const { workspaceRoot, runId, choice } = options;
   const { run, hash } = await readRun(workspaceRoot, runId);
   if (run.status !== "awaiting_skill_conflict_choice") {
@@ -1147,16 +1093,17 @@ export async function resolveUpdateSkillConflictChoice(
   });
   const advanced = await casAdvanceRun(workspaceRoot, {
     ...baseFields(run),
-    status: "awaiting_confirmation",
-    nextAction: "confirm_generation",
+    status: "awaiting_generation_review",
+    nextAction: "present_generation_confirmation",
     requestPath,
     generationRequestHash: requestHash,
+    nextRevision: 0,
     revision: run.revision + 1,
     previousHash: hash,
     updatedAt: nowIso(options.clock),
     skillConflictChoice: choice,
   });
-  return { outcome: "awaiting_confirmation", run: advanced.run };
+  return { outcome: "awaiting_generation_review", run: advanced.run };
 }
 
 // --- Step 5: resolve generation confirmation -> awaiting_curation or ready_to_publish --------------
@@ -1175,7 +1122,9 @@ export type ResolveGenerationConfirmationOptions = {
 export type ResolveGenerationConfirmationResult =
   | { readonly outcome: "awaiting_curation"; readonly run: WorkflowRun }
   | { readonly outcome: "ready_to_publish"; readonly run: WorkflowRun }
-  | { readonly outcome: "blocked"; readonly run: WorkflowRun };
+  | { readonly outcome: "blocked"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
+  | { readonly outcome: "filesystem_safety_unavailable"; readonly run: WorkflowRun };
 
 export async function resolveGenerationConfirmation(
   options: ResolveGenerationConfirmationOptions,
@@ -1185,6 +1134,9 @@ export async function resolveGenerationConfirmation(
   if (run.status !== "awaiting_confirmation") {
     throw new UpdateCoordinatorError(`run 必须处于 awaiting_confirmation 状态，当前是 ${run.status}`);
   }
+  const binding = await resolveRunBoundGenerationDecision({ workspaceRoot, runId, generationDecision });
+  if (binding.status === "filesystem_safety_unavailable") return { outcome: "filesystem_safety_unavailable", run: binding.run };
+  if (binding.status === "awaiting_confirmation") return { outcome: "awaiting_confirmation", run: binding.run };
   const requestRaw = await readFile(join(resolve(workspaceRoot), run.requestPath), "utf8");
   const generationRequest = parseAndVerifyGenerationRequest(
     requestRaw,

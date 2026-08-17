@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,9 +8,11 @@ import { buildGenerationRequest, type GenerationRequestInput } from "./generatio
 import {
   decisionFileRelativePath,
   GenerationDecisionWriterError,
+  invalidateGenerationDecision,
   writeLocalDecision,
   writeRemoteDecision,
 } from "./generation-decision-writer.js";
+import { readPresentation, writePresentation, type StoredPresentation } from "./presentation-store.js";
 import { createRun, generateRunId, runDirectoryRelativePath } from "./run-store.js";
 
 let tempRoot = "";
@@ -53,9 +55,22 @@ function requestInput(): GenerationRequestInput {
       curationProfile: "standard",
     },
     chapterTransferManifest: null, curationTransferManifest: null,
+    recurationContext: null,
     skillConflict: null,
     skillConflictChoice: null,
   };
+}
+
+const DESTINATIONS = [{ root: ".agents/skills", skillOutputPath: ".agents/skills/negotiation-strategy", rootState: "existing" as const, recommended: true }];
+type LocalBuilderInput = Parameters<typeof buildLocalConfirmationShown>[0];
+function buildLocal(input: Omit<LocalBuilderInput, "revision" | "candidateBooks" | "skillDestinationChoices" | "recurationContext">) {
+  return buildLocalConfirmationShown({ ...input, revision: 0, candidateBooks: [CANDIDATE_BOOK], skillDestinationChoices: DESTINATIONS, recurationContext: null });
+}
+function buildRemote(input: Omit<Parameters<typeof buildRemoteConfirmationShown>[0], "revision" | "candidateBooks" | "skillDestinationChoices" | "recurationContext">) {
+  return buildRemoteConfirmationShown({ ...input, revision: 0, candidateBooks: [CANDIDATE_BOOK], skillDestinationChoices: DESTINATIONS, recurationContext: null });
+}
+function withValue(base: StoredPresentation, value: GenerationConfirmationShown): StoredPresentation {
+  return { ...base, value, shownHash: value.shownHash };
 }
 
 /** Sets up a real, on-disk `awaiting_confirmation` run with a matching generation-request.json. */
@@ -66,9 +81,16 @@ async function setUpAwaitingConfirmationRun(workspaceRoot: string) {
   await mkdir(runDir, { recursive: true });
   const requestPath = `${runDirectoryRelativePath(runId)}/generation-request.json`;
   await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
+  const shown = buildLocal({
+    runId,
+    requestHash: request.requestHash,
+    effectiveConfig: request.confirmationDefaults,
+    chapterTransferManifest: null,
+    curationTransferManifest: null,
+  });
 
   await createRun(workspaceRoot, {
-    schemaVersion: 4,
+    schemaVersion: 5,
     runId,
     operation: "build",
     revision: 0,
@@ -86,27 +108,32 @@ async function setUpAwaitingConfirmationRun(workspaceRoot: string) {
     nextAction: "confirm_generation",
     requestPath,
     generationRequestHash: request.requestHash,
+    presentationHash: shown.shownHash,
+    presentationRevision: shown.revision,
+    presentationRelativePath: `${runDirectoryRelativePath(runId)}/confirmations/generation-presentation-0000.json`,
     bookKeyAssignment: null,
     removalDecision: null,
     skillConflictChoice: null,
     generationDecision: null,
   });
 
-  return { runId, request };
+  await writePresentation(workspaceRoot, runId, shown);
+  const presentation = await readPresentation(workspaceRoot, runId, shown.revision);
+  return { runId, request, presentation };
 }
 
 describe("writeLocalDecision", () => {
   it("writes a valid local decision derived from the shown object's effectiveConfig", async () => {
     const workspaceRoot = await freshWorkspace();
-    const { runId, request } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocalConfirmationShown({
+    const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
       chapterTransferManifest: null, curationTransferManifest: null,
     });
 
-    const decision = await writeLocalDecision({ workspaceRoot, runId, shown });
+    const decision = await writeLocalDecision({ workspaceRoot, runId, presentation });
     expect(decision.executionMode).toBe("local");
     expect(decision.provider).toBeNull();
     expect(decision.chapterTransferEstimate).toBeNull();
@@ -117,33 +144,33 @@ describe("writeLocalDecision", () => {
 
   it("is idempotent — writing the same decision twice succeeds without overwriting", async () => {
     const workspaceRoot = await freshWorkspace();
-    const { runId, request } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocalConfirmationShown({
+    const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
       chapterTransferManifest: null, curationTransferManifest: null,
     });
-    await writeLocalDecision({ workspaceRoot, runId, shown });
-    await expect(writeLocalDecision({ workspaceRoot, runId, shown })).resolves.toBeDefined();
+    await writeLocalDecision({ workspaceRoot, runId, presentation });
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation })).resolves.toBeDefined();
   });
 
   it("rejects a shown object from a different run", async () => {
     const workspaceRoot = await freshWorkspace();
-    const { runId, request } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocalConfirmationShown({
+    const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const shown = buildLocal({
       runId: "run_ffffffffffffffffffffffffffffffff",
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
       chapterTransferManifest: null, curationTransferManifest: null,
     });
-    await expect(writeLocalDecision({ workspaceRoot, runId, shown })).rejects.toThrow(GenerationDecisionWriterError);
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation: withValue(presentation, shown) })).rejects.toThrow(GenerationDecisionWriterError);
   });
 
   it("rejects a shown object whose shownHash was tampered with after display", async () => {
     const workspaceRoot = await freshWorkspace();
-    const { runId, request } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocalConfirmationShown({
+    const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
@@ -153,20 +180,20 @@ describe("writeLocalDecision", () => {
       ...shown,
       effectiveConfig: { ...shown.effectiveConfig, collectionName: "篡改后的名字" },
     };
-    await expect(writeLocalDecision({ workspaceRoot, runId, shown: tampered })).rejects.toThrow();
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation: withValue(presentation, tampered) })).rejects.toThrow();
   });
 
   it("rejects a remote-shaped shown object passed to write-local-decision", async () => {
     const workspaceRoot = await freshWorkspace();
-    const { runId, request } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocalConfirmationShown({
+    const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
       chapterTransferManifest: null, curationTransferManifest: null,
     });
     const asRemote = { ...shown, executionMode: "remote" as const };
-    await expect(writeLocalDecision({ workspaceRoot, runId, shown: asRemote as never })).rejects.toThrow(
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation: withValue(presentation, asRemote as never) })).rejects.toThrow(
       GenerationDecisionWriterError,
     );
   });
@@ -180,7 +207,7 @@ describe("writeLocalDecision", () => {
     const requestPath = `${runDirectoryRelativePath(runId)}/generation-request.json`;
     await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
     await createRun(workspaceRoot, {
-      schemaVersion: 4,
+      schemaVersion: 5,
       runId,
       operation: "build",
       revision: 0,
@@ -207,29 +234,69 @@ describe("writeLocalDecision", () => {
       skillConflictChoice: null,
       generationDecision: null,
     });
-    const shown = buildLocalConfirmationShown({
+    const shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
       chapterTransferManifest: null, curationTransferManifest: null,
     });
-    await expect(writeLocalDecision({ workspaceRoot, runId, shown })).rejects.toThrow(/awaiting_confirmation/);
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation: {
+      relativePath: `${runDirectoryRelativePath(runId)}/confirmations/generation-presentation-0000.json`,
+      revision: 0,
+      shownHash: shown.shownHash,
+      value: shown,
+    } })).rejects.toThrow(/awaiting_confirmation/);
   });
 
   it("rejects when the decisions target is a symlink", async () => {
     const workspaceRoot = await freshWorkspace();
-    const { runId, request } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
     const runDir = join(workspaceRoot, runDirectoryRelativePath(runId));
     const evilTarget = join(workspaceRoot, "evil-decisions");
     await mkdir(evilTarget, { recursive: true });
     await symlink(evilTarget, join(runDir, "decisions"));
-    const shown = buildLocalConfirmationShown({
+    const shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
       chapterTransferManifest: null, curationTransferManifest: null,
     });
-    await expect(writeLocalDecision({ workspaceRoot, runId, shown })).rejects.toThrow(GenerationDecisionWriterError);
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation })).rejects.toThrow(/symlink/);
+  });
+
+  it("rejects a final decision-path symlink instead of accepting its target bytes", async () => {
+    const workspaceRoot = await freshWorkspace();
+    const { runId, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const first = await writeLocalDecision({ workspaceRoot, runId, presentation });
+    const target = join(workspaceRoot, "outside-decision.json");
+    await writeFile(target, await readFile(join(workspaceRoot, decisionFileRelativePath(runId)), "utf8"), "utf8");
+    await unlink(join(workspaceRoot, decisionFileRelativePath(runId)));
+    await symlink(target, join(workspaceRoot, decisionFileRelativePath(runId)));
+    expect(first.presentationHash).toBe(presentation.shownHash);
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation })).rejects.toThrow(GenerationDecisionWriterError);
+  });
+
+  it("rejects a symlinked run ancestor before reading or writing the decision", async () => {
+    const workspaceRoot = await freshWorkspace();
+    const { runId, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const outside = await mkdtemp(join(tmpdir(), "bkg-decision-outside-"));
+    await rm(join(workspaceRoot, ".work", "collections"), { recursive: true, force: true });
+    await symlink(outside, join(workspaceRoot, ".work", "collections"), "dir");
+    await expect(writeLocalDecision({ workspaceRoot, runId, presentation })).rejects.toThrow(/symlink/);
+    await rm(outside, { recursive: true, force: true });
+  });
+
+  it("never deletes a decision through a substituted parent directory", async () => {
+    const workspaceRoot = await freshWorkspace();
+    const { runId } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const outside = await mkdtemp(join(tmpdir(), "bkg-invalidate-outside-"));
+    const outsideDecision = join(outside, "generation-decision.json");
+    await writeFile(outsideDecision, "outside", "utf8");
+    const runDir = join(workspaceRoot, runDirectoryRelativePath(runId));
+    await symlink(outside, join(runDir, "decisions"), "dir");
+    await expect(invalidateGenerationDecision(workspaceRoot, runId)).rejects.toThrow(/symlink|不安全|普通目录/);
+    await expect(readFile(outsideDecision, "utf8")).resolves.toBe("outside");
+    await rm(outside, { recursive: true, force: true });
   });
 });
 
@@ -259,8 +326,23 @@ describe("writeRemoteDecision", () => {
     await mkdir(runDir, { recursive: true });
     const requestPath = `${runDirectoryRelativePath(runId)}/generation-request.json`;
     await writeFile(join(workspaceRoot, requestPath), canonicalJsonFile(request), "utf8");
+    const shown = buildRemote({
+      runId,
+      requestHash: request.requestHash,
+      effectiveConfig: request.confirmationDefaults,
+      chapterTransferManifest: manifest,
+      chapterTransferEstimate: {
+        requestHash: request.requestHash,
+        provider: "anthropic",
+        model: "claude-test",
+        estimatedInputTokens: 400,
+        estimatedOutputTokens: 2048,
+        estimateMethod: "actual host tokenizer count",
+      },
+      provider: "anthropic",
+    });
     await createRun(workspaceRoot, {
-      schemaVersion: 4,
+      schemaVersion: 5,
       runId,
       operation: "build",
       revision: 0,
@@ -277,30 +359,18 @@ describe("writeRemoteDecision", () => {
       status: "awaiting_confirmation",
       nextAction: "confirm_generation",
       requestPath,
-      generationRequestHash: request.requestHash,
+    generationRequestHash: request.requestHash,
+    presentationHash: shown.shownHash,
+    presentationRevision: shown.revision,
+    presentationRelativePath: `${runDirectoryRelativePath(runId)}/confirmations/generation-presentation-0000.json`,
       bookKeyAssignment: null,
       removalDecision: null,
       skillConflictChoice: null,
       generationDecision: null,
     });
-
-    const shown = buildRemoteConfirmationShown({
-      runId,
-      requestHash: request.requestHash,
-      effectiveConfig: request.confirmationDefaults,
-      chapterTransferManifest: manifest,
-      chapterTransferEstimate: {
-        requestHash: request.requestHash,
-        provider: "anthropic",
-        model: "claude-test",
-        estimatedInputTokens: 400,
-        estimatedOutputTokens: 2048,
-        estimateMethod: "actual host tokenizer count",
-      },
-      provider: "anthropic",
-    });
-
-    const decision = await writeRemoteDecision({ workspaceRoot, runId, shown });
+    await writePresentation(workspaceRoot, runId, shown);
+    const presentation = await readPresentation(workspaceRoot, runId, shown.revision);
+    const decision = await writeRemoteDecision({ workspaceRoot, runId, presentation });
     expect(decision.executionMode).toBe("remote");
     expect(decision.provider).toBe("anthropic");
     expect(decision.remoteContentConsent).toBe(true);
@@ -309,13 +379,13 @@ describe("writeRemoteDecision", () => {
 
   it("rejects a local-shaped shown object passed to write-remote-decision", async () => {
     const workspaceRoot = await freshWorkspace();
-    const { runId, request } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocalConfirmationShown({
+    const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
+    const shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
       chapterTransferManifest: null, curationTransferManifest: null,
     });
-    await expect(writeRemoteDecision({ workspaceRoot, runId, shown })).rejects.toThrow(GenerationDecisionWriterError);
+    await expect(writeRemoteDecision({ workspaceRoot, runId, presentation })).rejects.toThrow(GenerationDecisionWriterError);
   });
 });

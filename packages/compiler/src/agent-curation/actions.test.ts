@@ -24,7 +24,7 @@ afterEach(async () => {
 
 function awaitingCurationRun(): Extract<WorkflowRun, { status: "awaiting_curation" }> {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     runId: RUN_ID,
     operation: "build",
     revision: 0,
@@ -55,7 +55,7 @@ function awaitingCurationRun(): Extract<WorkflowRun, { status: "awaiting_curatio
       provider: null,
       remoteContentConsent: null,
       chapterTransferEstimate: null, curationTransferEstimate: null,
-      requestHash: SHA,
+      requestHash: SHA, presentationHash: SHA, presentationRevision: 0,
     },
     affectedBookKeys: ["book-a"],
     affectedChapters: [{ bookKey: "book-a", chapterKeys: ["ch01"] }],

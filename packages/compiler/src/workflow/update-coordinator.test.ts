@@ -18,6 +18,7 @@ import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/de
 import { canonicalJsonFile } from "../canonical-json.js";
 import { stringify as stringifyYaml } from "yaml";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
+import { presentConfirmation } from "./generation-request-cli.js";
 import { readRun } from "./run-store.js";
 import {
   UpdateCoordinatorError,
@@ -27,7 +28,6 @@ import {
   prepareUpdate,
   pruneRemovedChapterDigests,
   resolveGenerationConfirmation,
-  resolveRecurationConfirmation,
   resolveRemovalConfirmation,
   resolveUpdateBookKeyAssignment,
   resolveUpdateSkillConflictChoice,
@@ -336,7 +336,7 @@ const COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
 const ROUTE_KEY = "negotiation-strategy--a13f2c";
 const SKILL_NAME = "negotiation-strategy";
 
-describe("semantic recuration confirmation", () => {
+describe("semantic recuration generation review", () => {
   it("normalizes the authority Skill destination before binding generation confirmation", async () => {
     const workspaceRoot = await freshWorkspace();
     await setupPublishedCollection(workspaceRoot, {
@@ -351,21 +351,8 @@ describe("semantic recuration confirmation", () => {
       recurate: true,
       getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
     });
-    expect(prepared.outcome).toBe("awaiting_recuration_confirmation");
-    if (prepared.run.status !== "awaiting_recuration_confirmation") throw new Error("unreachable");
-
-    const confirmed = await resolveRecurationConfirmation({
-      workspaceRoot,
-      runId: prepared.run.runId,
-      recurationDecision: {
-        decision: "accept",
-        requestHash: prepared.run.recurationRequestHash,
-        confirmedAt: "2026-08-10T00:00:00.000Z",
-        reason: "验证路径规范化。",
-      },
-      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
-    });
-    expect(confirmed.outcome).toBe("awaiting_confirmation");
+    expect(prepared.outcome).toBe("awaiting_generation_review");
+    if (prepared.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     const request = JSON.parse(await readFile(join(workspaceRoot, `.work/collections/${prepared.run.runId}/generation-request.json`), "utf8")) as { confirmationDefaults: { skillOutputPath: string } };
     expect(request.confirmationDefaults.skillOutputPath).toBe(`.agents/skills/${SKILL_NAME}`);
   });
@@ -382,7 +369,7 @@ function submitRemoval(entries: RemovalDecisionSet["entries"]) {
 /**
  * `update` always checks its own already-declared Skill destination, which it already owns —
  * so every real run passes through `awaiting_skill_conflict_choice` with `conflictKind:
- * "same_owner"` before reaching `awaiting_confirmation`. `update_fold_in` is the natural default
+ * "same_owner"` before reaching `awaiting_generation_review`. `update_fold_in` is the natural default
  * (product-spec §8.1: "保留现有 Skill，只合并新增或修改书籍"), never a handoff for `update`.
  */
 async function resolveThroughOwnSkill(workspaceRoot: string, runId: string) {
@@ -413,7 +400,7 @@ describe("prepareUpdate — locate, expand/hash, change-set, first waiting state
     expect(result.run.skillConflictRequest.conflictKind).toBe("same_owner");
 
     const confirmed = await resolveThroughOwnSkill(workspaceRoot, result.run.runId);
-    expect(confirmed.outcome).toBe("awaiting_confirmation");
+    expect(confirmed.outcome).toBe("awaiting_generation_review");
   });
 
   it("reuses the Collection's last authoritative sourceInputs when inputExpressions is omitted", async () => {
@@ -529,7 +516,7 @@ describe("prepareUpdate — explicit --rebuild forces re-analyze even though not
     expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
     const result = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
 
-    expect(result.outcome).toBe("awaiting_confirmation");
+    expect(result.outcome).toBe("awaiting_generation_review");
     const candidateManifestPath = join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json");
     const candidateManifest = JSON.parse(await readFile(candidateManifestPath, "utf8"));
     expect(candidateManifest.bookKey).toBe("advantage");
@@ -556,8 +543,8 @@ describe("prepareUpdate — rename E2E: a.epub -> b.epub, same bytes, never touc
     expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
     const result = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
 
-    expect(result.outcome).toBe("awaiting_confirmation");
-    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     expect(result.run.inputSnapshot.files).toEqual([
       expect.objectContaining({ relativePath: "data/books/b.epub", bookKey: "advantage" }),
     ]);
@@ -675,7 +662,7 @@ describe("state-entry validation: each stage only accepts a run at its Schema-al
     ).rejects.toThrow(UpdateCoordinatorError);
   });
 
-  it("resolveGenerationConfirmation rejects a run not at awaiting_confirmation", async () => {
+  it("resolveGenerationConfirmation rejects a run not at awaiting_generation_review", async () => {
     const workspaceRoot = await freshWorkspace();
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
@@ -708,6 +695,7 @@ describe("state-entry validation: each stage only accepts a run at its Schema-al
           remoteContentConsent: null,
           chapterTransferEstimate: null, curationTransferEstimate: null,
           requestHash: `sha256:${"0".repeat(64)}`,
+          presentationHash: `sha256:${"0".repeat(64)}`, presentationRevision: 0,
         },
       }),
     ).rejects.toThrow(UpdateCoordinatorError);
@@ -773,8 +761,8 @@ describe("keep_previous re-verification (product-spec §11.2)", () => {
     expect(afterRemoval.outcome).toBe("awaiting_skill_conflict_choice");
     const result = await resolveThroughOwnSkill(workspaceRoot, afterRemoval.run.runId);
 
-    expect(result.outcome).toBe("awaiting_confirmation");
-    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     expect(result.run.inputSnapshot.files).toEqual([
       expect.objectContaining({ relativePath: "data/books/advantage.epub", bookKey: "advantage" }),
     ]);
@@ -840,8 +828,8 @@ describe("keep_previous re-verification (product-spec §11.2)", () => {
     expect(afterRemoval.outcome).toBe("awaiting_skill_conflict_choice");
     const result = await resolveThroughOwnSkill(workspaceRoot, afterRemoval.run.runId);
 
-    expect(result.outcome).toBe("awaiting_confirmation");
-    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     expect(result.run.inputSnapshot.files.map((file) => file.relativePath)).toEqual(["data/books/harvard.epub"]);
   });
 });
@@ -880,8 +868,8 @@ describe("added+reuse_active never invokes the Parser; added+new_key does", () =
     expect(afterAssignment.outcome).toBe("awaiting_skill_conflict_choice");
     const result = await resolveThroughOwnSkill(workspaceRoot, afterAssignment.run.runId);
 
-    expect(result.outcome).toBe("awaiting_confirmation");
-    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     const candidateManifest = JSON.parse(
       await readFile(join(workspaceRoot, result.run.candidateRoot, "books/harvard/manifest.json"), "utf8"),
     );
@@ -918,8 +906,8 @@ describe("added+reuse_active never invokes the Parser; added+new_key does", () =
     expect(afterAssignment.outcome).toBe("awaiting_skill_conflict_choice");
     const result = await resolveThroughOwnSkill(workspaceRoot, afterAssignment.run.runId);
 
-    expect(result.outcome).toBe("awaiting_confirmation");
-    if (result.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     const candidateManifest = JSON.parse(
       await readFile(join(workspaceRoot, result.run.candidateRoot, "books/harvard/manifest.json"), "utf8"),
     );
@@ -945,12 +933,14 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
     });
     expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
     const confirmed = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
-    if (confirmed.run.status !== "awaiting_confirmation") throw new Error("unreachable");
-    const request = JSON.parse(await readFile(join(workspaceRoot, confirmed.run.requestPath), "utf8"));
+    if (confirmed.run.status !== "awaiting_generation_review") throw new Error("unreachable");
+    const presented = await presentConfirmation({ workspaceRoot, runId: confirmed.run.runId, executionMode: "local" });
+    if (presented.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    const request = JSON.parse(await readFile(join(workspaceRoot, presented.run.requestPath), "utf8"));
 
     const result = await resolveGenerationConfirmation({
       workspaceRoot,
-      runId: confirmed.run.runId,
+      runId: presented.run.runId,
       generationDecision: {
         bookKeys: ["advantage"],
         collectionName: "Test Collection",
@@ -963,6 +953,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
         remoteContentConsent: null,
         chapterTransferEstimate: null, curationTransferEstimate: null,
         requestHash: request.requestHash,
+        presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
       },
     });
 
@@ -980,7 +971,8 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
     const prepared = await prepareUpdate({ workspaceRoot, target: COLLECTION_ID, getAnchorResolverFingerprint: getRealAnchorResolverFingerprint });
     expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
     const confirmed = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
-    expect(confirmed.outcome).toBe("awaiting_confirmation");
+    expect(confirmed.outcome).toBe("awaiting_generation_review");
+    const presented = await presentConfirmation({ workspaceRoot, runId: confirmed.run.runId, executionMode: "local" });
 
     await expect(
       resolveGenerationConfirmation({
@@ -998,6 +990,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
           remoteContentConsent: null,
           chapterTransferEstimate: null, curationTransferEstimate: null,
           requestHash: `sha256:${"0".repeat(64)}`,
+        presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
         },
       }),
     ).rejects.toThrow();
@@ -1070,8 +1063,8 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
     });
 
     // Stop 4: generation confirmation.
-    expect(afterSkillChoice.outcome).toBe("awaiting_confirmation");
-    if (afterSkillChoice.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    expect(afterSkillChoice.outcome).toBe("awaiting_generation_review");
+    if (afterSkillChoice.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     const finalSnapshotPaths = afterSkillChoice.run.inputSnapshot.files.map((file) => file.relativePath).sort();
     expect(finalSnapshotPaths).toEqual(["data/books/a.epub", "data/books/b.epub", "data/books/c.epub", "data/books/d.epub"]);
     // Each downstream decision recomputes the generation request hash from scratch.
@@ -1080,6 +1073,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
     expect(request.skillConflictChoice).toEqual({ kind: "update_fold_in", renamedSkillName: null });
 
     // Stop 5 (final): curation, since modified/added/kept-removed books all need semantic review.
+    const presented = await presentConfirmation({ workspaceRoot, runId: afterSkillChoice.run.runId, executionMode: "local" });
     const afterConfirmation = await resolveGenerationConfirmation({
       workspaceRoot,
       runId: afterSkillChoice.run.runId,
@@ -1095,6 +1089,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
         remoteContentConsent: null,
         chapterTransferEstimate: null, curationTransferEstimate: null,
         requestHash: request.requestHash,
+        presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
       },
     });
 

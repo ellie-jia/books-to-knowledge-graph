@@ -42,6 +42,7 @@ import { materializeChapterChunkRequests, prepareChapterAnalysis, type ChapterAn
 import { ChapterInputOversizeError } from "../chapter-analysis/types.js";
 import { requiredSelfChecks } from "../chapter-analysis/self-check-registry.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
+import { resolveRunBoundGenerationDecision } from "./generation-decision-resolution.js";
 import {
   allowedSkillConflictChoices,
   assertConfirmedSkillDestinationAuthorized,
@@ -266,6 +267,7 @@ async function advanceToAwaitingConfirmation(params: {
 
   const request = buildGenerationRequest({
     candidateBooks: [...candidateBooks],
+    recurationContext: null,
     anchorResolverFingerprint: params.anchorResolverFingerprint,
     inputSnapshot: params.inputSnapshot,
     confirmationDefaults: {
@@ -291,10 +293,11 @@ async function advanceToAwaitingConfirmation(params: {
 
   const advanced = await casAdvanceRun(workspaceRoot, {
     ...baseFields(run),
-    status: "awaiting_confirmation",
-    nextAction: "confirm_generation",
+    status: "awaiting_generation_review",
+    nextAction: "present_generation_confirmation",
     requestPath,
     generationRequestHash: request.requestHash,
+    nextRevision: 0,
     revision: run.revision + 1,
     previousHash: hash,
     updatedAt: nowIso(params.clock),
@@ -431,7 +434,7 @@ export type ResolveBookKeyAssignmentOptions = {
 };
 
 export type ResolveBookKeyAssignmentResult =
-  | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_generation_review"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_skill_conflict_choice"; readonly run: WorkflowRun };
 
 export async function resolveBookKeyAssignment(
@@ -482,7 +485,7 @@ export async function resolveBookKeyAssignment(
       skillConflictChoice: null,
       ...(options.clock ? { clock: options.clock } : {}),
     });
-    return { outcome: "awaiting_confirmation", run: advancedRun };
+    return { outcome: "awaiting_generation_review", run: advancedRun };
   }
 
   const skillConflictRequest = toSkillConflictRequest(assessment)!;
@@ -518,7 +521,7 @@ export type ResolveSkillConflictChoiceOptions = {
 };
 
 export type ResolveSkillConflictChoiceResult =
-  | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_generation_review"; readonly run: WorkflowRun }
   | { readonly outcome: "handed_off"; readonly parentRun: WorkflowRun; readonly childRun: WorkflowRun };
 
 export async function resolveSkillConflictChoice(
@@ -565,7 +568,7 @@ export async function resolveSkillConflictChoice(
     skillConflictChoice: choice,
     ...(options.clock ? { clock: options.clock } : {}),
   });
-  return { outcome: "awaiting_confirmation", run: advancedRun };
+  return { outcome: "awaiting_generation_review", run: advancedRun };
 }
 
 /** Build counterpart of update's generation confirmation: all first-version books require Agent curation. */
@@ -574,12 +577,15 @@ export async function resolveBuildGenerationConfirmation(options: {
   readonly runId: string;
   readonly generationDecision: GenerationDecision;
   readonly clock?: () => string;
-}): Promise<{ readonly outcome: "awaiting_curation" | "blocked"; readonly run: WorkflowRun }> {
+}): Promise<{ readonly outcome: "awaiting_curation" | "blocked" | "awaiting_confirmation" | "filesystem_safety_unavailable"; readonly run: WorkflowRun }> {
   const { workspaceRoot, runId, generationDecision } = options;
   const { run, hash } = await readRun(workspaceRoot, runId);
   if (run.operation !== "build" || run.status !== "awaiting_confirmation") {
     throw new BuildCoordinatorError(`build run 必须处于 awaiting_confirmation，当前是 ${run.status}`);
   }
+  const binding = await resolveRunBoundGenerationDecision({ workspaceRoot, runId, generationDecision });
+  if (binding.status === "filesystem_safety_unavailable") return { outcome: "filesystem_safety_unavailable", run: binding.run };
+  if (binding.status === "awaiting_confirmation") return { outcome: "awaiting_confirmation", run: binding.run };
   const requestRaw = await readFile(join(resolve(workspaceRoot), run.requestPath), "utf8");
   const generationRequest = parseAndVerifyGenerationRequest(
     requestRaw,

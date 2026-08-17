@@ -1,6 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { WORKFLOW_RUN_SCHEMA_VERSION } from "@bkg/schema";
 import type {
   HandoffFromParent,
   PublicationSourceManifest,
@@ -286,7 +285,8 @@ export async function createHandoffChild(
 
   const createdAt = nowIso(params.clock);
   const childRun: WorkflowRun = {
-    schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
+    // Handoff children are constructed directly here; v5 is the persisted review-state contract.
+    schemaVersion: 5,
     runId: handoff.childRunId,
     operation: "update",
     revision: 0,
