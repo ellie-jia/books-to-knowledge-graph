@@ -23,7 +23,7 @@ import { computeAnchorLockCandidate } from "../curation/lock-book.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { deriveThemeDocuments } from "./theme-documents.js";
-import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, connectionSupplementsRelativePath, generateConnectionCandidates } from "./connection-candidates.js";
+import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, connectionSupplementsRelativePath, encodeConnectionCandidateArtifact, generateConnectionCandidates } from "./connection-candidates.js";
 
 function stageRequestPath(workspaceRoot: string, runId: string, stage: AgentStage): string {
   return join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests/${stage}.json`);
@@ -277,15 +277,24 @@ async function prepareConnectionCandidateArtifact(
   });
   const relativePath = connectionCandidatesRelativePath(run.runId);
   const absolutePath = join(root, relativePath);
-  const contents = canonicalJsonFile(generated);
-  const fullStageInputBytes = priorInputBytes + Buffer.byteLength(contents, "utf8");
-  if (fullStageInputBytes > budgets.maxStageInputBytes || fullStageInputBytes > budgets.maxTotalInputBytes) {
+  const encoded = encodeConnectionCandidateArtifact({
+    mode: generated.mode,
+    documents: generated.documents,
+    candidates: generated.candidates,
+    crossBookThemePairCount: generated.receipt.crossBookThemePairCount,
+    priorInputBytes,
+    stageInputBudgetBytes: budgets.maxStageInputBytes,
+    totalInputBudgetBytes: budgets.maxTotalInputBytes,
+    agentSupplementCount: generated.receipt.agentSupplementCount,
+  });
+  const contents = encoded.contents!;
+  if (encoded.totalInputBytes > budgets.maxStageInputBytes || encoded.totalInputBytes > budgets.maxTotalInputBytes) {
     throw new ConnectionThemePairBudgetExceededError({
       mode: generated.mode,
       crossBookThemePairCount: generated.receipt.crossBookThemePairCount,
       candidateCount: generated.candidates.length,
-      encodedInputBytes: generated.receipt.encodedInputBytes,
-      totalInputBytes: fullStageInputBytes,
+      encodedInputBytes: encoded.encodedInputBytes,
+      totalInputBytes: encoded.totalInputBytes,
       stageInputBudgetBytes: budgets.maxStageInputBytes,
       totalInputBudgetBytes: budgets.maxTotalInputBytes,
     });
@@ -303,7 +312,7 @@ async function prepareConnectionCandidateArtifact(
   }
   if (existing === null) await writeFile(absolutePath, contents, { encoding: "utf8", mode: 0o600 });
   await assertNoSymlinkAncestors(root, relativePath);
-  return generated;
+  return encoded.artifact ?? generated;
 }
 
 function digestUnitRefs(bookKey: string, digest: ReturnType<typeof chapterDigestCurationSchema.parse>): string[] {

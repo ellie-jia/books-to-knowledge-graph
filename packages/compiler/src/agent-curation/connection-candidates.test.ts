@@ -5,6 +5,7 @@ import { hashCanonical } from "../fingerprint.js";
 import { validateConnectionRetrievalFixture } from "./validate-connection-retrieval-fixture.js";
 import {
   ConnectionThemePairBudgetExceededError,
+  encodeConnectionCandidateArtifact,
   generateConnectionCandidates,
 } from "./connection-candidates.js";
 
@@ -40,7 +41,17 @@ describe("generateConnectionCandidates", () => {
       { bookKey: "alpha", themeKey: "second" },
       { bookKey: "beta", themeKey: "first" },
     ]);
-    expect(result.receipt.totalInputBytes).toBe(result.receipt.encodedInputBytes);
+    const exact = encodeConnectionCandidateArtifact({
+      mode: result.mode,
+      documents: result.documents,
+      candidates: result.candidates,
+      crossBookThemePairCount: result.receipt.crossBookThemePairCount,
+      priorInputBytes: 0,
+      stageInputBudgetBytes: result.receipt.stageInputBudgetBytes,
+      totalInputBudgetBytes: result.receipt.totalInputBudgetBytes,
+      agentSupplementCount: result.receipt.agentSupplementCount,
+    });
+    expect(result.receipt.totalInputBytes).toBe(exact.bytes);
   });
 
   it("uses inverted lexical retrieval above the exhaustive threshold and preserves Agent supplements", () => {
@@ -113,14 +124,77 @@ describe("generateConnectionCandidates", () => {
       document("beta", "second", "betasolo"),
     ];
     const retrieval = generateConnectionCandidates({ documents, exhaustiveThemePairLimit: 0 });
+    const retrievalArtifact = encodeConnectionCandidateArtifact({
+      mode: retrieval.mode,
+      documents: retrieval.documents,
+      candidates: retrieval.candidates,
+      crossBookThemePairCount: retrieval.receipt.crossBookThemePairCount,
+      priorInputBytes: 0,
+      stageInputBudgetBytes: 10_000,
+      totalInputBudgetBytes: 10_000,
+      agentSupplementCount: retrieval.receipt.agentSupplementCount,
+    });
     const result = generateConnectionCandidates({
       documents,
       priorInputBytes: 1,
-      maxStageInputBytes: retrieval.receipt.encodedInputBytes + 1,
+      maxStageInputBytes: retrievalArtifact.bytes + 50,
     });
 
     expect(result.mode).toBe("retrieval");
-    expect(result.receipt.totalInputBytes).toBe(result.receipt.encodedInputBytes + 1);
+    const exact = encodeConnectionCandidateArtifact({
+      mode: result.mode,
+      documents: result.documents,
+      candidates: result.candidates,
+      crossBookThemePairCount: result.receipt.crossBookThemePairCount,
+      priorInputBytes: 1,
+      stageInputBudgetBytes: retrievalArtifact.bytes + 50,
+      totalInputBudgetBytes: result.receipt.totalInputBudgetBytes,
+      agentSupplementCount: result.receipt.agentSupplementCount,
+    });
+    expect(result.receipt.totalInputBytes).toBe(exact.totalInputBytes);
+  });
+
+  it("uses exact newline-terminated artifact bytes at the exhaustive boundary", () => {
+    const documents = [
+      document("alpha", "first", "alphaunique"),
+      document("beta", "second", "betasolo"),
+    ];
+    let boundary = 16_777_216;
+    for (let iteration = 0; iteration < 8; iteration += 1) {
+      const probe = generateConnectionCandidates({ documents, maxStageInputBytes: boundary, maxTotalInputBytes: boundary });
+      const encoded = encodeConnectionCandidateArtifact({
+        mode: probe.mode,
+        documents: probe.documents,
+        candidates: probe.candidates,
+        crossBookThemePairCount: probe.receipt.crossBookThemePairCount,
+        priorInputBytes: 0,
+        stageInputBudgetBytes: boundary,
+        totalInputBudgetBytes: boundary,
+        agentSupplementCount: probe.receipt.agentSupplementCount,
+      });
+      if (encoded.bytes === boundary) break;
+      boundary = encoded.bytes;
+    }
+
+    const atBoundary = generateConnectionCandidates({ documents, maxStageInputBytes: boundary, maxTotalInputBytes: boundary });
+    const exact = encodeConnectionCandidateArtifact({
+      mode: atBoundary.mode,
+      documents: atBoundary.documents,
+      candidates: atBoundary.candidates,
+      crossBookThemePairCount: atBoundary.receipt.crossBookThemePairCount,
+      priorInputBytes: 0,
+      stageInputBudgetBytes: boundary,
+      totalInputBudgetBytes: boundary,
+      agentSupplementCount: atBoundary.receipt.agentSupplementCount,
+    });
+    const belowBoundary = generateConnectionCandidates({ documents, maxStageInputBytes: boundary - 1, maxTotalInputBytes: boundary - 1 });
+
+    expect(atBoundary.mode).toBe("exhaustive");
+    expect(belowBoundary.mode).toBe("retrieval");
+    expect(exact.bytes).toBe(boundary);
+    expect(atBoundary.receipt.totalInputBytes).toBe(exact.bytes);
+    expect(exact.contents!.endsWith("\n")).toBe(true);
+    expect(Buffer.byteLength(exact.contents!, "utf8")).toBe(exact.bytes);
   });
 
   it("uses the frozen fixture as a deterministic retrieval oracle", async () => {
@@ -174,11 +248,31 @@ describe("generateConnectionCandidates", () => {
     ];
     const retrieval = generateConnectionCandidates({ documents, exhaustiveThemePairLimit: 0 });
     const exhaustive = generateConnectionCandidates({ documents });
-    expect(retrieval.receipt.encodedInputBytes).toBeLessThan(exhaustive.receipt.encodedInputBytes);
+    const retrievalArtifact = encodeConnectionCandidateArtifact({
+      mode: retrieval.mode,
+      documents: retrieval.documents,
+      candidates: retrieval.candidates,
+      crossBookThemePairCount: retrieval.receipt.crossBookThemePairCount,
+      priorInputBytes: 0,
+      stageInputBudgetBytes: 10_000,
+      totalInputBudgetBytes: 10_000,
+      agentSupplementCount: retrieval.receipt.agentSupplementCount,
+    });
+    const exhaustiveArtifact = encodeConnectionCandidateArtifact({
+      mode: exhaustive.mode,
+      documents: exhaustive.documents,
+      candidates: exhaustive.candidates,
+      crossBookThemePairCount: exhaustive.receipt.crossBookThemePairCount,
+      priorInputBytes: 0,
+      stageInputBudgetBytes: 10_000,
+      totalInputBudgetBytes: 10_000,
+      agentSupplementCount: exhaustive.receipt.agentSupplementCount,
+    });
+    expect(retrievalArtifact.bytes).toBeLessThan(exhaustiveArtifact.bytes);
 
     const result = generateConnectionCandidates({
       documents,
-      maxStageInputBytes: retrieval.receipt.encodedInputBytes,
+      maxStageInputBytes: retrievalArtifact.bytes + 50,
     });
     expect(result.mode).toBe("retrieval");
     expect(result.candidates).toHaveLength(0);

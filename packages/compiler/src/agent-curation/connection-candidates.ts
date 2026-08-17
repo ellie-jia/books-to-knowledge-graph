@@ -5,7 +5,6 @@ import {
   MAX_CURATION_TOTAL_INPUT_BYTES,
   connectionCandidateSchema,
   connectionCandidateSetSchema,
-  connectionCandidateGenerationReceiptSchema,
   derivedThemeDocumentSchema,
   scopedThemeKey,
   scopedThemeRefSchema,
@@ -14,7 +13,7 @@ import {
   type DerivedThemeDocument,
   type ScopedThemeRef,
 } from "@bkg/schema";
-import { canonicalJson } from "../canonical-json.js";
+import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 
 const ALGORITHM_VERSION = "1.0.0" as const;
@@ -279,51 +278,90 @@ function encodedInputBytes(documents: readonly DerivedThemeDocument[], candidate
 function encodedInputBytesForIterable(
   documents: readonly DerivedThemeDocument[],
   candidates: Iterable<ConnectionCandidate>,
-): number {
+): { readonly bytes: number; readonly candidateCount: number } {
   const documentsJson = canonicalJson(documents);
   let bytes = Buffer.byteLength('{"candidates":[', "utf8") + Buffer.byteLength(`],"documents":${documentsJson}}`, "utf8");
   let first = true;
+  let candidateCount = 0;
   for (const candidate of candidates) {
     if (!first) bytes += Buffer.byteLength(",", "utf8");
     first = false;
+    candidateCount += 1;
     bytes += Buffer.byteLength(canonicalJson(candidate), "utf8");
   }
-  return bytes;
+  return { bytes, candidateCount };
 }
 
-function candidateArtifactOverhead(input: {
-  readonly mode: "exhaustive" | "retrieval";
-  readonly documents: readonly DerivedThemeDocument[];
-  readonly crossBookThemePairCount: number;
-  readonly candidateCount: number;
+export type ConnectionCandidateArtifactEncoding = {
+  readonly artifact: ConnectionCandidateSet | null;
+  readonly contents: string | null;
+  readonly bytes: number;
   readonly encodedInputBytes: number;
   readonly totalInputBytes: number;
+};
+
+export function encodeConnectionCandidateArtifact(input: {
+  readonly mode: "exhaustive" | "retrieval";
+  readonly documents: readonly DerivedThemeDocument[];
+  readonly candidates: readonly ConnectionCandidate[] | Iterable<ConnectionCandidate>;
+  readonly crossBookThemePairCount: number;
+  readonly priorInputBytes: number;
   readonly stageInputBudgetBytes: number;
   readonly totalInputBudgetBytes: number;
   readonly agentSupplementCount: number;
-}): number {
-  const receiptContent = {
-    schemaVersion: 1 as const,
-    algorithmVersion: ALGORITHM_VERSION,
-    mode: input.mode,
-    themeDocumentRefs: input.documents.map((document) => document.themeRef),
-    crossBookThemePairCount: input.crossBookThemePairCount,
-    candidateCount: input.candidateCount,
-    encodedInputBytes: input.encodedInputBytes,
-    totalInputBytes: input.totalInputBytes,
-    stageInputBudgetBytes: input.stageInputBudgetBytes,
-    totalInputBudgetBytes: input.totalInputBudgetBytes,
-    agentSupplementCount: input.agentSupplementCount,
+}): ConnectionCandidateArtifactEncoding {
+  const materialized = Array.isArray(input.candidates);
+  const measured = materialized
+    ? { bytes: encodedInputBytes(input.documents, input.candidates), candidateCount: input.candidates.length }
+    : encodedInputBytesForIterable(input.documents, input.candidates);
+  const emptyCandidatesBytes = Buffer.byteLength(canonicalJson({ documents: input.documents, candidates: [] }), "utf8");
+  const candidatePayloadDelta = measured.bytes - emptyCandidatesBytes;
+  const build = (totalInputBytes: number): { readonly artifact: ConnectionCandidateSet | null; readonly contents: string; readonly bytes: number } => {
+    const receiptContent = {
+      schemaVersion: 1 as const,
+      algorithmVersion: ALGORITHM_VERSION,
+      mode: input.mode,
+      themeDocumentRefs: input.documents.map((document) => document.themeRef),
+      crossBookThemePairCount: input.crossBookThemePairCount,
+      candidateCount: measured.candidateCount,
+      encodedInputBytes: measured.bytes,
+      totalInputBytes,
+      stageInputBudgetBytes: input.stageInputBudgetBytes,
+      totalInputBudgetBytes: input.totalInputBudgetBytes,
+      agentSupplementCount: input.agentSupplementCount,
+    };
+    const artifactValue = {
+      schemaVersion: 1,
+      mode: input.mode,
+      documents: input.documents,
+      candidates: materialized ? input.candidates : [],
+      receipt: { ...receiptContent, receiptHash: hashCanonical(receiptContent) },
+    };
+    const artifact = materialized ? connectionCandidateSetSchema.parse(artifactValue) : null;
+    const contents = canonicalJsonFile(artifactValue);
+    const bytes = materialized
+      ? Buffer.byteLength(contents, "utf8")
+      : Buffer.byteLength(contents, "utf8") + candidatePayloadDelta;
+    return { artifact, contents, bytes };
   };
-  const emptyPayload = canonicalJson({ documents: [], candidates: [] });
-  const emptyArtifact = canonicalJson({
-    schemaVersion: 1 as const,
-    mode: input.mode,
-    documents: [],
-    candidates: [],
-    receipt: { ...receiptContent, receiptHash: `sha256:${"0".repeat(64)}` },
-  });
-  return Buffer.byteLength(emptyArtifact, "utf8") - Buffer.byteLength(emptyPayload, "utf8");
+
+  let totalInputBytes = input.priorInputBytes + measured.bytes + Math.max(0, candidatePayloadDelta);
+  for (let iteration = 0; iteration < 16; iteration += 1) {
+    const encoded = build(totalInputBytes);
+    const nextTotalInputBytes = input.priorInputBytes + encoded.bytes;
+    if (nextTotalInputBytes === totalInputBytes) {
+      if (materialized) return { ...encoded, encodedInputBytes: measured.bytes, totalInputBytes: nextTotalInputBytes };
+      return {
+        artifact: null,
+        contents: null,
+        bytes: encoded.bytes,
+        encodedInputBytes: measured.bytes,
+        totalInputBytes: nextTotalInputBytes,
+      };
+    }
+    totalInputBytes = nextTotalInputBytes;
+  }
+  throw new RangeError("connection candidate artifact byte size did not converge");
 }
 
 function throwBudgetError(input: {
@@ -363,25 +401,22 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
       });
     }
   })();
-  const exhaustiveBytes = themePairCount <= pairLimit && priorInputBytes <= stageInputBudgetBytes && priorInputBytes <= totalInputBudgetBytes
-    ? encodedInputBytesForIterable(documents, exhaustiveCandidates())
-    : Number.POSITIVE_INFINITY;
-  const exhaustiveArtifactBytes = Number.isFinite(exhaustiveBytes)
-    ? exhaustiveBytes + candidateArtifactOverhead({
+  const exhaustiveArtifact = themePairCount <= pairLimit && priorInputBytes <= stageInputBudgetBytes && priorInputBytes <= totalInputBudgetBytes
+    ? encodeConnectionCandidateArtifact({
       mode: "exhaustive",
       documents,
+      candidates: exhaustiveCandidates(),
       crossBookThemePairCount: themePairCount,
-      candidateCount: themePairCount,
-      encodedInputBytes: exhaustiveBytes,
-      totalInputBytes: priorInputBytes + exhaustiveBytes,
+      priorInputBytes,
       stageInputBudgetBytes,
       totalInputBudgetBytes,
       agentSupplementCount: supplements.length,
     })
-    : Number.POSITIVE_INFINITY;
+    : null;
   const useExhaustive = themePairCount <= pairLimit
-    && priorInputBytes + exhaustiveArtifactBytes <= stageInputBudgetBytes
-    && priorInputBytes + exhaustiveArtifactBytes <= totalInputBudgetBytes;
+    && exhaustiveArtifact !== null
+    && exhaustiveArtifact.totalInputBytes <= stageInputBudgetBytes
+    && exhaustiveArtifact.totalInputBytes <= totalInputBudgetBytes;
   const mode = useExhaustive ? "exhaustive" : "retrieval";
   const candidates = useExhaustive
     ? [...exhaustiveCandidates()]
@@ -393,38 +428,28 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
       supplements,
       documents,
     );
-  const encodedBytes = encodedInputBytes(documents, candidates);
-  const totalBytes = priorInputBytes + encodedBytes;
-  if (totalBytes > totalInputBudgetBytes || totalBytes > stageInputBudgetBytes) {
+  const encoded = encodeConnectionCandidateArtifact({
+    mode,
+    documents,
+    candidates,
+    crossBookThemePairCount: themePairCount,
+    priorInputBytes,
+    stageInputBudgetBytes,
+    totalInputBudgetBytes,
+    agentSupplementCount: supplements.length,
+  });
+  if (encoded.totalInputBytes > totalInputBudgetBytes || encoded.totalInputBytes > stageInputBudgetBytes) {
     return throwBudgetError({
       mode,
       crossBookThemePairCount: themePairCount,
       candidateCount: candidates.length,
-      encodedInputBytes: encodedBytes,
-      totalInputBytes: totalBytes,
+      encodedInputBytes: encoded.encodedInputBytes,
+      totalInputBytes: encoded.totalInputBytes,
       stageInputBudgetBytes,
       totalInputBudgetBytes,
     });
   }
-
-  const receiptContent = {
-    schemaVersion: 1 as const,
-    algorithmVersion: ALGORITHM_VERSION,
-    mode,
-    themeDocumentRefs: documents.map((document) => document.themeRef),
-    crossBookThemePairCount: themePairCount,
-    candidateCount: candidates.length,
-    encodedInputBytes: encodedBytes,
-    totalInputBytes: totalBytes,
-    stageInputBudgetBytes,
-    totalInputBudgetBytes,
-    agentSupplementCount: supplements.length,
-  };
-  const receipt = connectionCandidateGenerationReceiptSchema.parse({
-    ...receiptContent,
-    receiptHash: hashCanonical(receiptContent),
-  });
-  return connectionCandidateSetSchema.parse({ schemaVersion: 1, mode, documents, candidates, receipt });
+  return encoded.artifact!;
 }
 
 export { BUDGET_ERROR_CODE as CONNECTION_THEME_PAIR_BUDGET_EXCEEDED };
