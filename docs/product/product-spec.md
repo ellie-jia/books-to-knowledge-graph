@@ -5615,8 +5615,10 @@ Licensed under the MIT License
 95. 每个语义单元必须由一个私有 `PromotionAssessment` 恰好记账；`eligiblePromotion`、
     `proposedNodeRef`、`convergenceCandidateRefs` 与 `valueSignals` 是机器合同字段，私有判断不进入
     Web、Collection Skill 或发布数据。
-96. 语义合同漂移产生 `recuration-required`，工作流状态为 `awaiting_recuration_confirmation`；
-    `curationTransferManifest` 先绑定确认范围、`upstreamOutputCeilings` 和传输披露，再进入可恢复的 Agent stages。
+96. ~~语义合同漂移产生 `recuration-required`，工作流状态为 `awaiting_recuration_confirmation`~~；
+    **（状态部分已由 Decision 122a 取代：漂移原因与范围并入唯一的 generation presentation，
+    不再有第二次确认。）** `curationTransferManifest` 先绑定确认范围、`upstreamOutputCeilings`
+    和传输披露，再进入可恢复的 Agent stages。
 97. 通用策展 CLI 内不嵌入模型 SDK；Compiler 只负责严格 Schema、候选根、校验、恢复和发布边界。
     终态 `published` 后，Compiler 只发出声明式 `open_collection` action，宿主确认运行时路由后才打开页面。
 98. “完成后打开页面”默认打开 Collection 的 `full-graph`，且不把打开动作当作新的策展或发布授权。
@@ -5722,3 +5724,50 @@ Licensed under the MIT License
 119. Gate 8c 只有在所有 producer/reviewer isolation receipt 匹配、确定性检查通过、所有 reviewer 布尔项为 true，且重复 case 的
      outcome、book coverage 和 cited source-key set 稳定时通过。任一隔离不可用、机械校验失败、语义 reviewer 失败或私有产物进入 Git，
      Gate 8c 均失败。
+
+120. P1-C3 复用已有的 `GenerationConfirmationShown` / `shownHash` 绑定，只补三处缺失：Compiler 持久化
+     presentation、presentation 携带 `candidateBooks` 与 `skillDestinationChoices`、新增
+     `awaiting_generation_review` / `present_generation_confirmation` 使「尚未展示」可被机器识别。
+     保证等级明确记为 `workflow_order_only`：Compiler 证明绑定的 presentation 先于 decision，
+     但不声称能识别宿主的下一条用户消息。项目 Skill 展示后必须结束当前 turn。presentation 必须记录
+     `presentationHash` 与递增的 `presentationRevision`。
+121. Presentation 展示 `candidateBooks`（章节/段落计数、traceability、Parser 指纹）、Collection 与
+     Skill identity、选中的 `skillOutputPath` 以及全部合法 `skillDestinationChoices`、profile、
+     purpose/depth、执行与传输披露、expected outputs。初始文件夹请求不是批准。
+122. 项目仍处开发期，本计划包含五项破坏性合同切换，分两个原子 activation commit 完成，且**必须全部
+     如实声明**（这是本阶段的 development contract cutover）：(a) workflow-run v4→v5，新增
+     `awaiting_generation_review` / `present_generation_confirmation` 并删除 `awaiting_recuration_confirmation`（已删除）/
+     `confirm_recuration`；(b) `pairAssessmentSchema` v1→`connectionDispositionReceiptSchema` v2；
+     (c) `curationProfileContractSchema` 的 `requirePairAssessment`→`requireConnectionDisposition`，
+     `profileContractVersion` 升至 `2.0.0`；(d) `curationTransferManifestSchema` v1→v2，新增
+     `collectionBookKeys` 与 theme-document / candidate / disposition 三类 artifact kind，并固定
+     `derived-theme-documents.json`、`connection-candidates.json`、`connection-disposition-receipt.json`；
+     (e) `connections` 与 `qualityReview` contract 版本升至 `2.0.0`。旧 private runs、生成 Skill 与
+     descriptor 不迁移，不引入 legacy/new writable union。少报其中任何一项——尤其是 transfer
+     manifest——会让 remote confirmation 持续低报实际读取的 Book Map 范围。
+122a. **Decision 96 就此被取代。** 语义合同漂移仍产生 `recuration-required`（机器原因
+     `recuration_required`），但工作流状态**不再是** `awaiting_recuration_confirmation`（已删除）：漂移的原因与范围以
+     `recurationContext` 并入唯一的 generation presentation，由 `shownHash` 保护，用户只确认一次。
+     `curationTransferManifest` 仍先绑定确认范围、`upstreamOutputCeilings` 与传输披露，再进入可恢复的
+     Agent stages——Decision 96 的这一半保持有效，只有状态名与「第二次确认」被删除。不存在独立的
+     `recurationDecision`：唯一的 `generationDecision` 就是对该 `recurationContext` 的批准，保留第二个
+     决定对象会重新引入两个决定来源。
+123. 跨书发现复用现有 Book Map。Compiler 为每个主题确定性派生**恰好一份**全局文档；关系候选只携带
+     `scoped_theme_ref`，不在书对之间重复携带主题文档。不新增持久语义画像。
+124. 书对闭包永远基于候选 `collection.yaml.bookKeys`，而不是 `affectedBookKeys`。后者只是 Book Map
+     的可写子集。局部更新不得因为只影响一本书而判定该 Collection 不能有跨书关系。
+125. 候选生成有两种模式，共用同一份 disposition Schema、receipt 与闭包验证器：跨书主题对数量不超过
+     `EXHAUSTIVE_THEME_PAIR_LIMIT` 且编码后未超过现有 stage budget 时使用 `exhaustive` 全量枚举；
+     超过时改用倒排 `retrieval` 加 Agent supplement。阈值是算法切换点，不是书籍数量上限。超过现有
+     `MAX_CURATION_STAGE_INPUT_BYTES` / `MAX_CURATION_TOTAL_INPUT_BYTES` 时以
+     `connection_theme_pair_budget_exceeded` 诚实阻断，不静默截断。
+126. Book Map 质量先由 Compiler 产生主题分布、重复簇与泛化摘要风险事实；Agent 只复核异常内容。
+     重复阈值在本阶段只触发 review，不直接成为发布硬门禁。
+127. Agent 不生成 connection hash。每个候选 disposition 携带一份通过既有严格 `connectionSchema` 的完整
+     `proposedConnection`；Compiler 要求最终 YAML 与 accepted proposed/prior payload 精确相等，
+     再重算 hash 并验证闭包。零条 accepted relation 在覆盖完整时是合法结果。
+128. Published launcher 在 publication shared lock 内**全程持锁**纯复制目标 Collection 闭包，建立
+     不可变 session snapshot；manifest 对复制后的字节计算 SHA，投影文件额外记录 `sourceSha256`。
+     释放锁后再以 `serve-snapshots` 服务；四种 open view 所需 data、必要 assets 和至少一个绑定当前
+     run/hash 的 source URL（含 `local-sources`）全部 HTTP-ready 后才返回绝对 URL。自动孤儿清理必须
+     具备存活证据，否则改为显式维护命令。

@@ -1,6 +1,6 @@
 # Agent Curation 工作流
 
-> 状态：v4（P1-C）
+> 状态：v5（P1-C3 development contract cutover）
 >
 > 适用范围：从确认书单到 Gate 7 发布与页面动作的全过程。
 >
@@ -202,10 +202,40 @@ Compiler 自己生成 anchors、Digest、curation 与 identity 的 locks；Agent
 `quality-review` 必须把 `candidateHash` 绑定到该阶段 request 的 `inputHash`。审核完成后，Gate 7 在
 发布前再次计算同一候选快照；任何晚到的编辑都会使授权失败，必须重新准备并审核该阶段。
 
-同源重新策展使用 `update <route> --recurate` 或改变 `--profile`。它先进入 recuration confirmation，
-随后仍必须经过 generation confirmation，确认前不得 seed candidate。成功发布后，使用 terminal runId
-取得与 workflow receipt、build report 和 dist index 三方一致的页面动作：
+同源重新策展使用 `update <route> --recurate` 或改变 `--profile`。语义合同漂移的原因与范围进入
+`recurationContext`，随唯一的 generation presentation 一起展示并确认；确认前不得 seed candidate。
+成功发布后，使用 terminal runId 取得与 workflow receipt、build report 和 dist index 三方一致的页面动作：
 
 ```fish
 npm run compile -- open-collection --workspace (pwd) --run-id <RUN_ID> --view full_graph
 ```
+
+## 11. P1-C3 generation presentation 状态流
+
+Operator 只读取 CLI `--json` 返回的结构化字段 `status`、`nextAction`、`runId`、`requestPath`、
+`presentationHash` 和 `presentationRevision`，并只按以下状态分支推进：
+
+```text
+awaiting_generation_review / present_generation_confirmation
+  -> awaiting_confirmation / confirm_generation
+      -> awaiting_generation_review / present_generation_confirmation  (revision requested)
+          -> awaiting_confirmation / confirm_generation                (revised presentation shown)
+      -> awaiting_curation | ready_to_publish         (later-turn approval)
+      -> cancelled
+```
+
+展示 generation presentation 后必须结束当前 turn。Compiler 只能证明绑定的 presentation 先于
+decision，保证等级为 `workflow_order_only`；不得把宿主的下一条用户消息当作可验证的顺序证明。
+`recurationContext` 与 `shownHash` 必须属于同一个 generation presentation，不能另建
+`recurationDecision` 或第二次确认。
+
+每次推进都使用 fish 命令读取结构化结果并 resume；不得解析人类可读摘要、修改 workflow-run，或
+提前写后续状态：
+
+```fish
+npm run compile -- agent-curation inspect --workspace (pwd) --run-id <RUN_ID> --json
+npm run compile -- agent-curation resume --workspace (pwd) --run-id <RUN_ID> --decision <DECISION_JSON> --json
+```
+
+workflow-run v4 的 active run JSON 在切换后不受支持，不得手工改写成新形状；必须重新创建符合
+v5 合同的 run，或按 CLI 返回的 `requestPath` 完成当前可恢复动作。
