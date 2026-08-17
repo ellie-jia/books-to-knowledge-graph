@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { computeBookMapRetrievalQuality } from "./book-map-retrieval-quality.js";
+import type { BookMap } from "@bkg/schema";
+
+function item(key: string, overrides: Partial<BookMap["items"][number]> = {}): BookMap["items"][number] {
+  return {
+    key, type: "method", title: `方法 ${key}`, summary: `把第 ${key} 章的原则转化为可执行动作，并在对话中检验结果。`,
+    sourceRefs: [`src-${key}`], provenance: "author_explicit", titleSource: "author_verbatim", ...overrides,
+  } as BookMap["items"][number];
+}
+
+function map(themes: BookMap["themes"], items: BookMap["items"]): BookMap {
+  return {
+    book: "b", short_title: "b", focus_summary: "f", sources: {}, themes, items, relations: [],
+    retiredKeys: { items: [], relations: [], sources: [] },
+  } as BookMap;
+}
+
+describe("computeBookMapRetrievalQuality", () => {
+  it("flags one theme that swallows every node", () => {
+    const items = Array.from({ length: 12 }, (_, index) => item(`n${index}`));
+    const facts = computeBookMapRetrievalQuality(map(
+      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
+      items,
+    ));
+    expect(facts.status).toBe("review_required");
+    expect(facts.largestThemeNodeRatio).toBe(1);
+    expect(facts.themeCount).toBe(1);
+  });
+
+  it("clusters nodes that differ only by chapter number", () => {
+    const items = Array.from({ length: 12 }, (_, index) =>
+      item(`n${index}`, { title: `第 ${index + 1} 章的行动清单`, summary: `把第 ${index + 1} 章的原则转化为可执行动作。` }));
+    const facts = computeBookMapRetrievalQuality(map(
+      [{ key: "t1", title: "全部", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((i) => i.key) }],
+      items,
+    ));
+    expect(facts.repeatedNodeClusters).toHaveLength(1);
+    expect(facts.repeatedNodeClusters[0]!.itemRefs).toHaveLength(12);
+  });
+
+  it("flags a summary that only restates its own title", () => {
+    const items = [item("n0", { title: "开场锚定报价", summary: "开场锚定报价。开场锚定报价的做法。" })];
+    const facts = computeBookMapRetrievalQuality(map(
+      [{ key: "t1", title: "开场", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: ["n0"] }],
+      items,
+    ));
+    expect(facts.lowDistinctivenessSummaryItems[0]!.signalCodes).toContain("title_only_restatement");
+  });
+
+  it("passes a focused small single-theme book without forcing recuration", () => {
+    const items = [
+      item("n0", { title: "土壤团粒结构", summary: "描述团粒如何形成孔隙，并说明它对持水与通气的影响机制。" }),
+      item("n1", { title: "菌根共生", summary: "说明真菌菌丝如何扩展根系吸收面，以及交换碳与磷的条件与边界。" }),
+    ];
+    const facts = computeBookMapRetrievalQuality(map(
+      [{ key: "t1", title: "土壤", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: ["n0", "n1"] }],
+      items,
+    ));
+    expect(facts.status).toBe("pass");
+  });
+
+  it("passes a balanced multi-theme map", () => {
+    const items = Array.from({ length: 10 }, (_, index) =>
+      item(`n${index}`, { title: `主题${index}`, summary: `围绕议题${index}给出独立的判断依据、适用条件与失败信号。` }));
+    const facts = computeBookMapRetrievalQuality(map(
+      Array.from({ length: 5 }, (_, index) => ({
+        key: `t${index}`, title: `T${index}`, summary: "x".repeat(60),
+        sourceRefs: [`src-n${index * 2}`], itemRefs: [`n${index * 2}`, `n${index * 2 + 1}`],
+      })),
+      items,
+    ));
+    expect(facts.status).toBe("pass");
+    expect(facts.largestThemeNodeRatio).toBeCloseTo(0.2);
+  });
+});
