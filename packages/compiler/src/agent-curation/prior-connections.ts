@@ -27,10 +27,11 @@ export type PriorConnectionsResult = {
   readonly priorAuthoritySnapshotHash: string;
 };
 
-function assertRegularAuthorityFile(path: string, label: string): Promise<void> {
+function assertRegularAuthorityFile(path: string, label: string): Promise<Awaited<ReturnType<typeof lstat>>> {
   return lstat(path).then((info) => {
     if (info.isSymbolicLink()) throw new Error(`${label} 不得是 symbolic link：${path}`);
     if (!info.isFile()) throw new Error(`${label} 必须是普通文件：${path}`);
+    return info;
   });
 }
 
@@ -64,7 +65,12 @@ async function readConnections(root: string, routeKey: string): Promise<{
   readonly raw: string;
 }> {
   const path = join(resolve(root), CURATION_COLLECTIONS_DIR, routeKey, "connections.yaml");
-  await assertRegularAuthorityFile(path, "connections.yaml");
+  const info = await assertRegularAuthorityFile(path, "connections.yaml");
+  if (info.size > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+    throw new RangeError(
+      `${routeKey}/connections.yaml exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${info.size})`,
+    );
+  }
   const raw = await readFile(path, "utf8");
   assertUtf8ByteBudget(raw, `${routeKey}/connections.yaml`);
   return { connections: connectionsSchema.parse(parseYaml(raw)), raw };
@@ -135,10 +141,10 @@ export async function loadRelevantPriorConnections(
       const connections = connectionsRead.connections;
       const parsedConnections = [...connections.connections].sort((left, right) => compare(left.key, right.key));
       for (const connection of parsedConnections) {
-        assertConnectionMembers(routeKey, routeBookKeys, targetBooks, connection);
         const fromBook = parseScopedRef(connection.from).scope;
         const toBook = parseScopedRef(connection.to).scope;
         if (!targetBooks.has(fromBook) || !targetBooks.has(toBook)) continue;
+        assertConnectionMembers(routeKey, routeBookKeys, targetBooks, connection);
         priorConnections.push({
           ref: { routeKey, connectionKey: connection.key, connectionHash: hashCanonical(connection) },
           connection,

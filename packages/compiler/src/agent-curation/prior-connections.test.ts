@@ -52,7 +52,15 @@ describe("loadRelevantPriorConnections", () => {
   it("loads only relations whose two endpoint books are in the target collection", async () => {
     const root = await mkdtemp(join(tmpdir(), "prior-connections-"));
     try {
-      await writeRoute(root, "related--a00001", ["alpha", "beta", "gamma"], connections("kept"));
+      await writeRoute(root, "related--a00001", ["alpha", "beta", "gamma"], {
+        connections: [
+          ...connections("kept").connections,
+          {
+            ...connections("ignored", "alpha/a", "gamma/g").connections[0],
+            evidenceSourceRefs: ["alpha/source", "gamma/source"],
+          },
+        ],
+      });
       await writeRoute(root, "unrelated--b00002", ["delta", "epsilon"], "not yaml");
       const result = await loadRelevantPriorConnections(root, ["alpha", "beta"]);
       expect(result.collectionBookKeys).toEqual(["alpha", "beta"]);
