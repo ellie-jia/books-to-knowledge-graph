@@ -170,6 +170,15 @@ describe("computeBookMapRetrievalQuality", () => {
     }))).toThrow(BookMapRetrievalQualityInputLimitError);
   });
 
+  it("rejects a generated normalized signature that exceeds its schema budget", () => {
+    const largeSteps = Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_STEPS }, () => "执行".repeat(100));
+    const items = [
+      item("n0", { title: "长步骤方法", steps: largeSteps }),
+      item("n1", { title: "长步骤方法", steps: largeSteps }),
+    ];
+    expect(() => computeBookMapRetrievalQuality(map([], items))).toThrow(BookMapRetrievalQualityInputLimitError);
+  });
+
   it("rejects oversized semantic refs, aggregate refs, and normalized signatures before validation", () => {
     const { facts } = reviewFixture();
     const oversizedRef = "a".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1);

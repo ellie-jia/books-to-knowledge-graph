@@ -317,8 +317,13 @@ function itemFieldValues(item: BookMap["items"][number], removeChapterNoise: boo
   };
 }
 
-function signature(fields: Record<NormalizedField, string>): string {
-  return JSON.stringify(NORMALIZED_FIELDS.map((field) => [field, fields[field]]));
+function signature(fields: Record<NormalizedField, string>, itemRef: string): string {
+  const value = JSON.stringify(NORMALIZED_FIELDS.map((field) => [field, fields[field]]));
+  enforceByteField(
+    { value, path: ["items", itemRef, "normalizedSignature"] },
+    "normalized_signature_too_large",
+  );
+  return value;
 }
 
 function allHanRuns(value: string): string[] {
@@ -518,18 +523,26 @@ export function computeBookMapRetrievalQuality(
   }));
   const clustersBySignature = new Map<string, typeof normalizedEntries>();
   for (const entry of normalizedEntries) {
-    const key = signature(entry.normalizedFields);
+    const key = signature(entry.normalizedFields, entry.item.key);
     const cluster = clustersBySignature.get(key) ?? [];
     cluster.push(entry);
     clustersBySignature.set(key, cluster);
   }
+  const generatedSignatureBudget = new RunningUtf8Budget(
+    "normalized_signatures_total_too_large",
+    MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES,
+  );
   const repeatedNodeClusters = [...clustersBySignature.entries()]
     .filter(([, entries]) => entries.length >= 2)
-    .map(([normalizedSignature, entries]) => ({
-      itemRefs: entries.map((entry) => entry.item.key).sort(compareCodePoints),
-      normalizedSignature,
-      differingFields: differingFields(entries.map((entry) => entry.rawFields)),
-    }))
+    .map(([normalizedSignature, entries], clusterIndex) => {
+      const signatureField = { value: normalizedSignature, path: ["repeatedNodeClusters", clusterIndex, "normalizedSignature"] };
+      generatedSignatureBudget.add(utf8Bytes(signatureField.value), signatureField.path);
+      return {
+        itemRefs: entries.map((entry) => entry.item.key).sort(compareCodePoints),
+        normalizedSignature,
+        differingFields: differingFields(entries.map((entry) => entry.rawFields)),
+      };
+    })
     .sort((left, right) => compareCodePoints(left.itemRefs[0]!, right.itemRefs[0]!));
 
   const bookTitles = [normalized(bookMap.book), normalized(bookMap.short_title)];
