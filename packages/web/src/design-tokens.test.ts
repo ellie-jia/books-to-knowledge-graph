@@ -129,6 +129,23 @@ describe("book colours", () => {
   });
 });
 
+describe("Book Map and node detail visual tokens", () => {
+  it("names the editorial strand, rail, and semantic accents", () => {
+    expect(tokenValue("--book-map-strand-width")).toBe("19rem");
+    expect(tokenValue("--book-map-readable-min-width")).toBe("16rem");
+    expect(tokenValue("--node-detail-rail-width")).toBe("30rem");
+    expect(tokenValue("--book-progress-accent")).toBe("var(--book-1)");
+    expect(tokenValue("--source-accent")).toBe("var(--green-text)");
+    expect(tokenValue("--relation-accent")).toBe("var(--canvas-edge-cross-book)");
+  });
+
+  it("keeps the 51.9375rem boundary limited to shell density", () => {
+    const shellDensity = CSS.match(/@media\s*\(max-width:\s*51\.9375rem\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(shellDensity).toMatch(/appbar-inner|collection-workspace-nav|language-switcher/);
+    expect(shellDensity).not.toMatch(/book-map|node-detail|overlay--rail/);
+  });
+});
+
 describe("explore page adopts the scale", () => {
   const GUIDED_READING_REGION = rulesForSelectorPrefix(".guided-");
   const EXPLORE_INDEX_REGION = rulesForSelectorPrefix(".explore-index");
