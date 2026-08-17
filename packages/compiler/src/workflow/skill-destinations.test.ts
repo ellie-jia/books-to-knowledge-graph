@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { discoverSkillDestinations } from "./skill-destinations.js";
+import { discoverSkillDestinations, SkillDestinationError } from "./skill-destinations.js";
 
 const roots: string[] = [];
 async function workspace(): Promise<string> {
@@ -16,6 +16,11 @@ afterEach(async () => {
 });
 
 describe("discoverSkillDestinations", () => {
+  it.each(["../escape", "bad\\name", "bad\0name"])("rejects invalid skill name %j", async (skillName) => {
+    const root = await workspace();
+    await expect(discoverSkillDestinations(root, skillName)).rejects.toBeInstanceOf(SkillDestinationError);
+  });
+
   it("returns every safe approved root, existing and creatable alike", async () => {
     const root = await workspace();
     await mkdir(join(root, ".agents/skills"), { recursive: true });

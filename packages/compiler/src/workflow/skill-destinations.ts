@@ -1,5 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
+import { semanticKeySchema } from "@bkg/schema";
 import { APPROVED_SKILL_ROOTS } from "../skill/manifest.js";
 
 export type SkillDestinationChoice = {
@@ -57,6 +58,9 @@ export async function discoverSkillDestinations(
 ): Promise<readonly SkillDestinationChoice[]> {
   if (workspaceRoot.length === 0 || !workspaceRoot.startsWith(sep)) {
     throw new SkillDestinationError("workspaceRoot 必须是绝对路径");
+  }
+  if (!semanticKeySchema.safeParse(skillName).success) {
+    throw new SkillDestinationError("skillName 必须是合法的 semantic slug");
   }
   const normalizedWorkspaceRoot = resolve(workspaceRoot);
   await inspectWorkspaceRoot(normalizedWorkspaceRoot);
