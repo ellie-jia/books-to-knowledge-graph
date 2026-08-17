@@ -1,6 +1,7 @@
 import {
   CONNECTION_RETRIEVAL_FIXTURE_SCHEMA_VERSION,
   CONNECTION_RETRIEVAL_FIXTURE_VERSION,
+  RESERVED_COLLECTION_SCOPE,
   connectionRetrievalFixtureSchema,
   type ConnectionRetrievalFixture,
   type ConnectionRetrievalFixtureCase,
@@ -29,6 +30,32 @@ function outputHashPayload(cases: readonly ConnectionRetrievalFixtureCase[]) {
 function fixtureHashPayload(fixture: ConnectionRetrievalFixture) {
   const { fixtureHash: _fixtureHash, ...payload } = fixture;
   return payload;
+}
+
+function assertNoReservedCollectionScope(input: unknown): void {
+  if (typeof input !== "object" || input === null) return;
+  const record = input as Record<string, unknown>;
+  const books = Array.isArray(record.books) ? record.books : [];
+  if (books.some((book) => book === RESERVED_COLLECTION_SCOPE)) {
+    throw new ConnectionRetrievalFixtureValidationError(`黄金检索 fixture books 不能使用保留 scope：${RESERVED_COLLECTION_SCOPE}`);
+  }
+  const cases = Array.isArray(record.cases) ? record.cases : [];
+  for (const [index, candidate] of cases.entries()) {
+    if (typeof candidate !== "object" || candidate === null) continue;
+    for (const sideName of ["left", "right"] as const) {
+      const side = (candidate as Record<string, unknown>)[sideName];
+      if (typeof side !== "object" || side === null) continue;
+      const sideRecord = side as Record<string, unknown>;
+      const themeRef = sideRecord.themeRef;
+      if (typeof themeRef === "object" && themeRef !== null && (themeRef as Record<string, unknown>).bookKey === RESERVED_COLLECTION_SCOPE) {
+        throw new ConnectionRetrievalFixtureValidationError(`黄金检索 cases[${index}].${sideName}.themeRef 不能使用保留 scope：${RESERVED_COLLECTION_SCOPE}`);
+      }
+      const evidenceRef = sideRecord.evidenceRef;
+      if (typeof evidenceRef === "string" && evidenceRef.startsWith(`${RESERVED_COLLECTION_SCOPE}/`)) {
+        throw new ConnectionRetrievalFixtureValidationError(`黄金检索 cases[${index}].${sideName}.evidenceRef 不能使用保留 scope：${RESERVED_COLLECTION_SCOPE}`);
+      }
+    }
+  }
 }
 
 function assertGlobalReferenceUniqueness(fixture: ConnectionRetrievalFixture): void {
@@ -78,6 +105,7 @@ export function connectionRetrievalFixtureContentHash(fixture: ConnectionRetriev
  * not rank, retrieve, or otherwise generate candidates.
  */
 export function validateConnectionRetrievalFixture(input: unknown): ConnectionRetrievalFixture {
+  assertNoReservedCollectionScope(input);
   const fixture = connectionRetrievalFixtureSchema.parse(input);
   assertGlobalReferenceUniqueness(fixture);
   assertFrozenIdentity(fixture);

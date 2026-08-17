@@ -73,4 +73,20 @@ describe("connection retrieval golden fixture schema", () => {
       cases: [{ ...first, right: left }, ...cases.slice(1)],
     }).success).toBe(false);
   });
+
+  it("rejects reserved collection scope in books, theme bookKeys, and evidence refs", () => {
+    const cases = golden.cases as Array<Record<string, unknown>>;
+    const first = cases[0]!;
+    const left = first.left as Record<string, unknown>;
+    const themeRef = left.themeRef as Record<string, unknown>;
+    expect(connectionRetrievalFixtureSchema.safeParse({ ...golden, books: ["collection", "soil-ecosystems"] }).success).toBe(false);
+    expect(connectionRetrievalFixtureSchema.safeParse({
+      ...golden,
+      cases: [{ ...first, left: { ...left, themeRef: { ...themeRef, bookKey: "collection" } } }, ...cases.slice(1)],
+    }).success).toBe(false);
+    expect(connectionRetrievalFixtureSchema.safeParse({
+      ...golden,
+      cases: [{ ...first, left: { ...left, evidenceRef: "collection/source" } }, ...cases.slice(1)],
+    }).success).toBe(false);
+  });
 });

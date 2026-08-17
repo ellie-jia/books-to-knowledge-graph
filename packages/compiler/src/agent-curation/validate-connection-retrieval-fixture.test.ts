@@ -71,4 +71,19 @@ describe("connection retrieval golden fixture validator", () => {
     changed.cases[1]!.left = structuredClone(changed.cases[0]!.left);
     expect(() => validateConnectionRetrievalFixture(changed)).toThrow(/重复|duplicate/i);
   });
+
+  it("rejects reserved collection scope in book and source payloads", async () => {
+    const fixture = validateConnectionRetrievalFixture(await readGolden());
+    const collectionBook = structuredClone(fixture);
+    collectionBook.books[0] = "collection";
+    expect(() => validateConnectionRetrievalFixture(collectionBook)).toThrow(/collection|保留 scope/i);
+
+    const collectionTheme = structuredClone(fixture);
+    collectionTheme.cases[0]!.left.themeRef.bookKey = "collection";
+    expect(() => validateConnectionRetrievalFixture(collectionTheme)).toThrow(/collection|保留 scope/i);
+
+    const collectionEvidence = structuredClone(fixture);
+    collectionEvidence.cases[0]!.left.evidenceRef = "collection/source";
+    expect(() => validateConnectionRetrievalFixture(collectionEvidence)).toThrow(/collection|保留 scope/i);
+  });
 });

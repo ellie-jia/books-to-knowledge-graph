@@ -1,10 +1,19 @@
 import { z } from "zod";
 import { CONNECTIONS_CONTRACT_VERSION } from "./connection-retrieval.js";
-import { parseScopedRef, scopedSourceRefSchema } from "./refs.js";
+import { parseScopedRef, RESERVED_COLLECTION_SCOPE, scopedSourceRefSchema } from "./refs.js";
 import { semanticKeySchema, sha256Schema } from "./primitives.js";
 
 export const CONNECTION_RETRIEVAL_FIXTURE_SCHEMA_VERSION = 1 as const;
 export const CONNECTION_RETRIEVAL_FIXTURE_VERSION = "1.0.1" as const;
+
+export const connectionRetrievalFixtureBookKeySchema = semanticKeySchema.refine(
+  (value) => value !== RESERVED_COLLECTION_SCOPE,
+  { message: `bookKey 不能使用保留 scope：${RESERVED_COLLECTION_SCOPE}` },
+);
+export const connectionRetrievalFixtureEvidenceRefSchema = scopedSourceRefSchema.refine(
+  (value) => parseScopedRef(value).scope !== RESERVED_COLLECTION_SCOPE,
+  { message: `evidenceRef 不能使用保留 scope：${RESERVED_COLLECTION_SCOPE}` },
+);
 
 export const connectionRetrievalFixtureCaseKindSchema = z.enum([
   "positive_similar_wording",
@@ -25,8 +34,8 @@ export const connectionRetrievalFixturePolicySchema = z
 
 const fixtureSideSchema = z
   .object({
-    themeRef: z.object({ bookKey: semanticKeySchema, themeKey: semanticKeySchema }).strict(),
-    evidenceRef: scopedSourceRefSchema,
+    themeRef: z.object({ bookKey: connectionRetrievalFixtureBookKeySchema, themeKey: semanticKeySchema }).strict(),
+    evidenceRef: connectionRetrievalFixtureEvidenceRefSchema,
   })
   .strict()
   .superRefine((side, ctx) => {
@@ -74,7 +83,7 @@ export const connectionRetrievalFixtureSchema = z
     fixtureVersion: z.string().regex(/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/u),
     contractVersion: z.literal(CONNECTIONS_CONTRACT_VERSION),
     policy: connectionRetrievalFixturePolicySchema,
-    books: z.array(semanticKeySchema).min(2),
+    books: z.array(connectionRetrievalFixtureBookKeySchema).min(2),
     cases: z.array(connectionRetrievalFixtureCaseSchema).min(3),
     inputHash: sha256Schema,
     outputHash: sha256Schema,
