@@ -17,6 +17,8 @@ export const MIN_UNIQUE_FEATURES = 8;
 export const BOILERPLATE_JACCARD = 0.8;
 export const BOILERPLATE_MIN_PEERS = 3;
 export const TITLE_RESTATEMENT_RATIO = 0.8;
+export const MAX_BOILERPLATE_CANDIDATES = 64;
+export const MAX_BOILERPLATE_PEER_EXPANSION = 32;
 
 const NORMALIZED_FIELDS = ["type", "title", "summary", "steps", "when_to_use", "limitations"] as const;
 type NormalizedField = (typeof NORMALIZED_FIELDS)[number];
@@ -132,6 +134,12 @@ export type BookMapRetrievalQualityDecisionValidationInput = {
   readonly decision: unknown;
 };
 
+export type BookMapRetrievalQualityDiagnostics = {
+  summaryComparisons: number;
+  candidateRefsConsidered: number;
+  peerRefsExpanded: number;
+};
+
 function validateRefCoverage(label: string, expected: readonly string[], actual: readonly string[]): void {
   const expectedParsed = expected.map((ref) => semanticKeySchema.parse(ref));
   const actualParsed = actual.map((ref) => semanticKeySchema.parse(ref));
@@ -143,6 +151,16 @@ function validateRefCoverage(label: string, expected: readonly string[], actual:
   const extra = actualParsed.filter((ref) => !expectedSet.has(ref));
   if (missing.length > 0) throw new Error(`${label} reviewed refs missing coverage: ${missing.join(", ")}`);
   if (extra.length > 0) throw new Error(`${label} reviewed refs contain extra refs: ${extra.join(", ")}`);
+}
+
+function addSimilarItemRef(
+  refs: Set<string>,
+  itemRef: string,
+  diagnostics?: BookMapRetrievalQualityDiagnostics,
+): void {
+  if (refs.has(itemRef)) return;
+  refs.add(itemRef);
+  if (diagnostics) diagnostics.peerRefsExpanded += 1;
 }
 
 /** Validate the focused review response before any recuration transition can proceed. */
@@ -179,7 +197,10 @@ function differingFields(
 }
 
 /** Compute auditable, deterministic retrieval-risk facts for one Book Map. */
-export function computeBookMapRetrievalQuality(bookMap: BookMap): BookMapRetrievalQualityFacts {
+export function computeBookMapRetrievalQuality(
+  bookMap: BookMap,
+  diagnostics?: BookMapRetrievalQualityDiagnostics,
+): BookMapRetrievalQualityFacts {
   if (bookMap.items.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS) {
     throw new RangeError(`Book Map items exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS}`);
   }
@@ -280,36 +301,68 @@ export function computeBookMapRetrievalQuality(bookMap: BookMap): BookMapRetriev
       featureIndex.set(feature, refs);
     }
   }
-  for (const [summaryKey, refs] of exactSummaryGroups) exactSummaryGroupSets.set(summaryKey, new Set(refs));
+  const boilerplatePeersByItem = new Map<string, readonly string[]>();
+  for (const [summaryKey, refs] of exactSummaryGroups) {
+    const sortedRefs = [...refs].sort();
+    const refSet = new Set(sortedRefs);
+    exactSummaryGroupSets.set(summaryKey, refSet);
+    if (sortedRefs.length - 1 < BOILERPLATE_MIN_PEERS) continue;
+    const expansion = Math.min(MAX_BOILERPLATE_PEER_EXPANSION, sortedRefs.length - 1);
+    for (let index = 0; index < sortedRefs.length; index += 1) {
+      const peers: string[] = [];
+      for (let offset = 1; offset <= expansion; offset += 1) {
+        peers.push(sortedRefs[(index + offset) % sortedRefs.length]!);
+      }
+      boilerplatePeersByItem.set(sortedRefs[index]!, peers);
+    }
+  }
 
   for (const item of bookMap.items) {
     const itemSummary = summaryFeatures.get(item.key) ?? new Set<string>();
     const summaryKey = featureSignature(itemSummary);
-    const exactGroup = exactSummaryGroups.get(summaryKey) ?? [];
     const exactGroupSet = exactSummaryGroupSets.get(summaryKey) ?? new Set<string>();
-    const peers = new Set(exactGroup.filter((ref) => ref !== item.key));
-    const candidates = new Set<string>();
-    for (const feature of itemSummary) for (const ref of featureIndex.get(feature) ?? []) candidates.add(ref);
-    for (const otherKey of candidates) {
-      if (otherKey === item.key || exactGroupSet.has(otherKey)) continue;
-      const otherSummary = summaryFeatures.get(otherKey) ?? new Set<string>();
-      if (
-        jaccard(itemSummary, otherSummary) >= BOILERPLATE_JACCARD
-        && !differsOnlyByNumericIdentity(itemSummary, otherSummary)
-      ) peers.add(otherKey);
+    const peers = new Set(boilerplatePeersByItem.get(item.key) ?? []);
+    // Exact groups are already classified and expanded above; never walk their postings.
+    if (peers.size === 0) {
+      const candidates = new Set<string>();
+      const sortedFeatures = [...itemSummary].sort();
+      for (const feature of sortedFeatures) {
+        for (const ref of featureIndex.get(feature) ?? []) {
+          candidates.add(ref);
+          if (candidates.size >= MAX_BOILERPLATE_CANDIDATES) break;
+        }
+        if (candidates.size >= MAX_BOILERPLATE_CANDIDATES) break;
+      }
+      for (const otherKey of candidates) {
+        if (otherKey === item.key || exactGroupSet.has(otherKey)) continue;
+        diagnostics && (diagnostics.candidateRefsConsidered += 1);
+        const otherSummary = summaryFeatures.get(otherKey) ?? new Set<string>();
+        diagnostics && (diagnostics.summaryComparisons += 1);
+        if (
+          jaccard(itemSummary, otherSummary) >= BOILERPLATE_JACCARD
+          && !differsOnlyByNumericIdentity(itemSummary, otherSummary)
+        ) peers.add(otherKey);
+      }
     }
     if (peers.size >= BOILERPLATE_MIN_PEERS) {
       const entry = ensureLowDistinctiveness(item.key);
       entry.signalCodes.add("repeated_boilerplate");
-      for (const peer of peers) entry.similarItemRefs.add(peer);
+      for (const peer of peers) addSimilarItemRef(entry.similarItemRefs, peer, diagnostics);
     }
   }
 
   for (const cluster of repeatedNodeClusters) {
+    const sortedRefs = [...cluster.itemRefs].sort();
+    const indexByRef = new Map(sortedRefs.map((itemRef, index) => [itemRef, index]));
+    const expansion = Math.min(MAX_BOILERPLATE_PEER_EXPANSION, sortedRefs.length - 1);
     for (const itemRef of cluster.itemRefs) {
       const entry = lowDistinctiveness.get(itemRef);
       if (!entry) continue;
-      for (const peer of cluster.itemRefs) if (peer !== itemRef) entry.similarItemRefs.add(peer);
+      const index = indexByRef.get(itemRef);
+      if (index === undefined) continue;
+      for (let offset = 1; offset <= expansion; offset += 1) {
+        addSimilarItemRef(entry.similarItemRefs, sortedRefs[(index + offset) % sortedRefs.length]!, diagnostics);
+      }
     }
   }
 

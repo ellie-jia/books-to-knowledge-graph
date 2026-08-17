@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   computeBookMapRetrievalQuality,
+  MAX_BOILERPLATE_CANDIDATES,
+  MAX_BOILERPLATE_PEER_EXPANSION,
   validateBookMapRetrievalQualityDecision,
 } from "./book-map-retrieval-quality.js";
 import { MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS } from "@bkg/schema";
@@ -100,6 +102,26 @@ describe("computeBookMapRetrievalQuality", () => {
   it("rejects an oversized Book Map before retrieval comparisons", () => {
     const items = Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS + 1 }, (_, index) => item(`n${index}`));
     expect(() => computeBookMapRetrievalQuality(map([], items))).toThrow(/maximum|oversized|items/i);
+  });
+
+  it("bounds exact boilerplate group expansion and comparisons at scale", () => {
+    const itemCount = 512;
+    const summary = "围绕谈判准备给出独立的判断依据、适用条件与失败信号。";
+    const items = Array.from({ length: itemCount }, (_, index) => item(`n${index}`, {
+      title: `独立节点标题${index}`,
+      summary,
+    }));
+    const diagnostics = { summaryComparisons: 0, candidateRefsConsidered: 0, peerRefsExpanded: 0 };
+    const facts = computeBookMapRetrievalQuality(map([
+      { key: "t1", title: "主题", summary: "x".repeat(60), sourceRefs: ["src-n0"], itemRefs: items.map((entry) => entry.key) },
+    ], items), diagnostics);
+
+    expect(facts.status).toBe("review_required");
+    expect(diagnostics.summaryComparisons).toBe(0);
+    expect(diagnostics.candidateRefsConsidered).toBe(0);
+    expect(diagnostics.peerRefsExpanded).toBeLessThanOrEqual(itemCount * MAX_BOILERPLATE_PEER_EXPANSION);
+    expect(Math.max(...facts.lowDistinctivenessSummaryItems.map((entry) => entry.similarItemRefs.length))).toBeLessThanOrEqual(MAX_BOILERPLATE_PEER_EXPANSION);
+    expect(diagnostics.summaryComparisons).toBeLessThanOrEqual(itemCount * MAX_BOILERPLATE_CANDIDATES);
   });
 
   it("passes a focused small single-theme book without forcing recuration", () => {
