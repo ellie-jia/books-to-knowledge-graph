@@ -34,6 +34,7 @@ import { CanvasLegend } from "./CanvasLegend.js";
 import { CanvasNode, CANVAS_HANDLE_PORTS, CANVAS_HANDLE_SIZE_PX, type CanvasFlowNode } from "./CanvasNode.js";
 import { applyCanvasFocus, edgeMatchesRelation, type CanvasFocus } from "./focus-model.js";
 import { relationTypeLabel } from "../i18n/relation-label.js";
+import type { NodeDetailsOpenHandler } from "../components/NodeDetails.js";
 
 const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 const CANVAS_MIN_ZOOM = 0.1;
@@ -99,7 +100,7 @@ function RelationDetails({
   }
   return (
     <Overlay
-      placement={isDesktop ? "side" : "bottom-sheet"}
+      placement={isDesktop ? "rail" : "bottom-sheet"}
       open
       labelledBy="canvas-relation-details-heading"
       onClose={onClose}
@@ -341,7 +342,7 @@ export type KnowledgeCanvasProps = {
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
-  readonly onOpenNode: (nodeId: string) => void;
+  readonly onOpenNode: NodeDetailsOpenHandler;
   readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
   readonly ariaLabel?: string;
   readonly hidePresentationHeader?: boolean;
@@ -443,8 +444,8 @@ function KnowledgeCanvasInner({
   const openNode = useCallback((nodeId: string) => {
     setSelectedEdgeId(null);
     setEdgeTrigger(null);
-    onOpenNode(nodeId);
-  }, [onOpenNode]);
+    onOpenNode(nodeId, { sequence: model.nodes.map((entry) => entry.node.id) });
+  }, [model.nodes, onOpenNode]);
 
   const focusResult = useMemo(
     () => guideFocus

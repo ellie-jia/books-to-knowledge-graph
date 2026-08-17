@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { resetLocalSourceCache } from "../data/local-source-availability.js";
 import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
+import { CollectionWorkspaceRailProvider } from "./collection-workspace-rail-context.js";
 import { NodeDetails, type RelationView } from "./NodeDetails.js";
 
 type FakeResponse = { readonly ok: boolean; readonly status: number; readonly json: () => Promise<unknown> };
@@ -122,19 +123,21 @@ function renderNodeDetails(overrides: Partial<React.ComponentProps<typeof NodeDe
   const onClose = vi.fn();
   const onOpenNode = vi.fn();
   const view = render(
-    <MemoryRouter>
-      <NodeDetails
-        node={NODE}
-        bookTitle="优势谈判"
-        relations={[SEMANTIC_RELATION]}
-        sources={[SOURCE_1, SOURCE_2]}
-        localSourceFingerprint={FINGERPRINT}
-        routeKey={ROUTE_KEY}
-        onClose={onClose}
-        onOpenNode={onOpenNode}
-        {...overrides}
-      />
-    </MemoryRouter>,
+    <CollectionWorkspaceRailProvider>
+      <MemoryRouter>
+        <NodeDetails
+          node={NODE}
+          bookTitle="优势谈判"
+          relations={[SEMANTIC_RELATION]}
+          sources={[SOURCE_1, SOURCE_2]}
+          localSourceFingerprint={FINGERPRINT}
+          routeKey={ROUTE_KEY}
+          onClose={onClose}
+          onOpenNode={onOpenNode}
+          {...overrides}
+        />
+      </MemoryRouter>
+    </CollectionWorkspaceRailProvider>,
   );
   return { onClose, onOpenNode, ...view };
 }
@@ -345,13 +348,47 @@ describe("NodeDetails — topic-view backlinks", () => {
   });
 });
 
+describe("NodeDetails — approved detail composition", () => {
+  it("renders only the requested disclosure open and keeps sequence optional", async () => {
+    stubFetch(readyRouter);
+    renderNodeDetails({
+      initialDisclosure: "relations",
+      sequence: {
+        previous: [{ ...NODE, id: "n_0", title: "开场问候" }],
+        current: NODE,
+        next: [{ ...NODE, id: "n_2", title: "拒绝首次报价" }],
+      },
+      viewReferences: [{ key: "canvas:q", title: "如何推进？", category: "question", href: "/collections/fixture/explore/knowledge-canvas?preset=q" }],
+    });
+
+    expect(screen.getByTestId("node-details-disclosure-relations")).toHaveAttribute("open");
+    expect(screen.getByTestId("node-details-disclosure-sources")).not.toHaveAttribute("open");
+    expect(screen.getByTestId("node-details-disclosure-views")).not.toHaveAttribute("open");
+    expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "上一步：开场问候" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "下一步：拒绝首次报价" })).toBeVisible();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "查看完整主题说明" }));
+    expect(screen.getByTestId("relation-explanation-e_1")).toHaveAttribute("data-expanded", "true");
+  });
+
+  it("omits the structural position when the caller has no authored sequence", () => {
+    stubFetch(readyRouter);
+    renderNodeDetails();
+
+    expect(screen.queryByRole("heading", { name: "在书里的位置" })).toBeNull();
+  });
+});
+
 describe("NodeDetails — placement", () => {
-  it("uses side placement on desktop widths", () => {
+  it("uses non-modal rail placement on desktop widths", () => {
     stubMatchMedia(true);
     stubFetch(readyRouter);
     renderNodeDetails();
 
-    expect(screen.getByRole("dialog")).toHaveAttribute("data-placement", "side");
+    expect(screen.getByRole("complementary")).toHaveAttribute("data-placement", "rail");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("uses bottom-sheet placement on mobile widths", () => {

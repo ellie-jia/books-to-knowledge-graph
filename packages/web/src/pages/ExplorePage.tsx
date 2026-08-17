@@ -3,10 +3,10 @@ import type { KnowledgePresentation } from "@bkg/schema/src/canvas-runtime.js";
 import type { MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js";
 import type { Collection } from "@bkg/schema/src/runtime.js";
 import type { ViewIndex } from "@bkg/schema/src/view-index.js";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, type LoaderFunctionArgs, useLoaderData, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { NodeDetails } from "../components/NodeDetails.js";
+import { NodeDetails, type NodeDetailsOpenContext, type NodeDetailsSequence } from "../components/NodeDetails.js";
 import { buildRelations } from "../components/node-details-model.js";
 import { validateExplorationDataset, validateMethodChainContract } from "../data/exploration-contracts.js";
 import {
@@ -44,6 +44,21 @@ type ExploreDataset = {
 };
 
 export type ExplorePageLoaderData = { readonly kind: "redirect"; readonly targetPath: string } | ({ readonly kind: "dataset" } & ExploreDataset);
+
+function resolveNodeSequence(
+  nodeId: string,
+  orderedNodeIds: readonly string[] | null,
+  nodeById: ReadonlyMap<string, KnowledgeNode>,
+): NodeDetailsSequence | undefined {
+  if (orderedNodeIds === null) return undefined;
+  const index = orderedNodeIds.indexOf(nodeId);
+  if (index < 0) return undefined;
+  return {
+    previous: orderedNodeIds.slice(0, index).map((id) => nodeById.get(id)).filter((node): node is KnowledgeNode => node !== undefined),
+    current: nodeById.get(nodeId)!,
+    next: orderedNodeIds.slice(index + 1).map((id) => nodeById.get(id)).filter((node): node is KnowledgeNode => node !== undefined),
+  };
+}
 
 /**
  * 统一探索页（规格 §4.3/§6.6）。单书 Collection 没有第二套探索入口，任何 `/explore/*` 深链
@@ -101,6 +116,8 @@ export function ExplorePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);
+  const [nodeDetailsInitialDisclosure, setNodeDetailsInitialDisclosure] = useState<"sources" | "relations" | "views">("sources");
+  const [nodeDetailsSequenceIds, setNodeDetailsSequenceIds] = useState<readonly string[] | null>(null);
 
   const isCanvasView = data.kind === "dataset" && data.chain === null;
   const requestedPresetKey = searchParams.get("preset");
@@ -218,6 +235,10 @@ export function ExplorePage() {
   const openNodeViewReferences = openNode && data.kind === "dataset"
     ? buildNodeViewReferences(routeKey!, openNode.id, data.viewIndex)
     : undefined;
+  const openNodeSequence = useMemo(
+    () => openNode ? resolveNodeSequence(openNode.id, nodeDetailsSequenceIds, nodeById) : undefined,
+    [nodeById, nodeDetailsSequenceIds, openNode],
+  );
 
   useEffect(() => {
     if (!isInvalidNode) return;
@@ -231,13 +252,15 @@ export function ExplorePage() {
     );
   }, [isInvalidNode, setSearchParams]);
 
-  function handleOpenNode(nodeId: string): void {
+  function handleOpenNode(nodeId: string, context?: NodeDetailsOpenContext): void {
     // Keep the first external trigger for the whole Drawer session. Relation buttons inside an
     // already-open NodeDetails replace its content and then unmount, so they are never a valid
     // final focus-restoration target.
     if (requestedNodeId === null) {
       nodeDetailsTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
+    setNodeDetailsInitialDisclosure(context?.initialDisclosure ?? "sources");
+    setNodeDetailsSequenceIds(context?.sequence ?? null);
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -249,6 +272,8 @@ export function ExplorePage() {
   }
 
   function handleCloseNode(): void {
+    setNodeDetailsInitialDisclosure("sources");
+    setNodeDetailsSequenceIds(null);
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -330,6 +355,8 @@ export function ExplorePage() {
           onClose={handleCloseNode}
           onOpenNode={handleOpenNode}
           restoreFocusTo={nodeDetailsTriggerRef.current}
+          initialDisclosure={nodeDetailsInitialDisclosure}
+          {...(openNodeSequence ? { sequence: openNodeSequence } : {})}
           {...(openNodeViewReferences !== undefined ? { viewReferences: openNodeViewReferences } : {})}
         />
       ) : null}

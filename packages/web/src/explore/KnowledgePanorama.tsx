@@ -7,6 +7,7 @@ import { PanoramaBookThemeStage } from "./PanoramaBookThemeStage.js";
 import { PanoramaInspector } from "./PanoramaInspector.js";
 import { buildPanoramaInspectorModel, type PanoramaInspectorSelection } from "./panorama-inspector-model.js";
 import { ThemeRelationMatrix } from "./ThemeRelationMatrix.js";
+import type { NodeDetailsOpenHandler } from "../components/NodeDetails.js";
 
 export function KnowledgePanorama({
   routeKey,
@@ -42,7 +43,7 @@ export function KnowledgePanorama({
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
   readonly preset: CanvasRuntimePreset;
-  readonly onOpenNode: (nodeId: string) => void;
+  readonly onOpenNode: NodeDetailsOpenHandler;
   readonly activeNodeId: string | null;
   readonly onClearNode: () => void;
   readonly activeBookKeys?: readonly string[] | null;
@@ -149,16 +150,37 @@ export function KnowledgePanorama({
         : selection.kind === "node"
           ? selection.returnThemeId
           : null;
-  const inspectorModel = useMemo(() => buildPanoramaInspectorModel({
-    routeKey,
-    selection,
-    themesByBook: model.themesByBook,
-    nodes,
-    edges,
-    sources,
-    booksByKey: new Map(books.map((book) => [book.key, book])),
-    viewIndex,
-  }), [books, edges, model.themesByBook, nodes, routeKey, selection, sources, viewIndex]);
+  const authoredNodeSequence = useMemo(() => {
+    if (selection.kind !== "node") return null;
+    const theme = Object.values(model.themesByBook).flat().find((candidate) => candidate.nodeIds.includes(selection.nodeId));
+    if (!theme) return null;
+    const index = theme.nodeIds.indexOf(selection.nodeId);
+    if (index < 0) return null;
+    const nodeById = new Map(nodes.map((node) => [node.id, node]));
+    return {
+      previous: theme.nodeIds.slice(0, index).map((nodeId) => nodeById.get(nodeId)).filter((node): node is KnowledgeNode => node !== undefined),
+      next: theme.nodeIds.slice(index + 1).map((nodeId) => nodeById.get(nodeId)).filter((node): node is KnowledgeNode => node !== undefined),
+    };
+  }, [model.themesByBook, nodes, selection]);
+  const openPanoramaNode = (nodeId: string): void => {
+    const theme = Object.values(model.themesByBook).flat().find((candidate) => candidate.nodeIds.includes(nodeId));
+    if (theme) onOpenNode(nodeId, { initialDisclosure: "sources", sequence: theme.nodeIds });
+    else onOpenNode(nodeId, { initialDisclosure: "sources" });
+  };
+  const inspectorModel = useMemo(() => {
+    const base = buildPanoramaInspectorModel({
+      routeKey,
+      selection,
+      themesByBook: model.themesByBook,
+      nodes,
+      edges,
+      sources,
+      booksByKey: new Map(books.map((book) => [book.key, book])),
+      viewIndex,
+    });
+    if (base.kind !== "node" || authoredNodeSequence === null) return base;
+    return { ...base, previousNodes: authoredNodeSequence.previous, nextNodes: authoredNodeSequence.next };
+  }, [authoredNodeSequence, books, edges, model.themesByBook, nodes, routeKey, selection, sources, viewIndex]);
 
   return (
     <div className="knowledge-panorama" data-testid="knowledge-panorama">
@@ -208,7 +230,7 @@ export function KnowledgePanorama({
               themeId: activeThemeId,
             };
             setSelection({ kind: "node", nodeId, returnThemeId: activeThemeId });
-            onOpenNode(nodeId);
+            openPanoramaNode(nodeId);
           }}
           onBackToTheme={() => {
             const returnThemeId = selection.kind === "node" ? selection.returnThemeId : null;

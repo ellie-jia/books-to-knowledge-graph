@@ -2,7 +2,7 @@ import type { BookRuntime, Collection, KnowledgeEdge, KnowledgeNode, SourceSpan,
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
-import { NodeDetails } from "../components/NodeDetails.js";
+import { NodeDetails, type NodeDetailsSequence } from "../components/NodeDetails.js";
 import { buildRelations } from "../components/node-details-model.js";
 import { loadBook, loadCollection, loadEdges, loadNodes, loadSources, loadViewIndex } from "../data/runtime-data.js";
 import { BookMapHeader } from "../book-map/BookMapHeader.js";
@@ -140,6 +140,19 @@ export function BookMapPage() {
   const requestedNodeId = searchParams.get("node");
   const selectedNode = requestedNodeId === null ? undefined : nodeById.get(requestedNodeId);
   const isInvalidNode = requestedNodeId !== null && (!selectedNode || !book.nodeIds.includes(requestedNodeId));
+  const selectedNodeSequence = useMemo<NodeDetailsSequence | undefined>(() => {
+    if (!selectedNode || isInvalidNode) return undefined;
+    const theme = model.themes.find((candidate) => candidate.nodeIds.includes(selectedNode.id));
+    if (!theme) return undefined;
+    const orderedNodeIds = theme.rows.flatMap((row) => row.kind === "chapter" ? row.nodes.map((node) => node.nodeId) : []);
+    const index = orderedNodeIds.indexOf(selectedNode.id);
+    if (index < 0) return undefined;
+    return {
+      previous: orderedNodeIds.slice(0, index).map((nodeId) => nodeById.get(nodeId)).filter((node): node is KnowledgeNode => node !== undefined),
+      current: selectedNode,
+      next: orderedNodeIds.slice(index + 1).map((nodeId) => nodeById.get(nodeId)).filter((node): node is KnowledgeNode => node !== undefined),
+    };
+  }, [isInvalidNode, model.themes, nodeById, selectedNode]);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -185,7 +198,9 @@ export function BookMapPage() {
   }
 
   function openNode(nodeId: string): void {
-    setNodeDetailsTrigger(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    if (searchParams.get("node") === null) {
+      setNodeDetailsTrigger(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    }
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
       next.set("node", nodeId);
@@ -233,6 +248,8 @@ export function BookMapPage() {
           onClose={closeNode}
           onOpenNode={openNode}
           restoreFocusTo={nodeDetailsTrigger}
+          initialDisclosure="sources"
+          {...(selectedNodeSequence ? { sequence: selectedNodeSequence } : {})}
         />
       ) : null}
     </div>

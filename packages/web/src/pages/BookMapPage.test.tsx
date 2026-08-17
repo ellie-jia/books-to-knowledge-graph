@@ -129,6 +129,23 @@ describe("BookMapPage delivery-first reading view", () => {
     expect(screen.queryByTestId("node-details-title")).toBeNull();
   });
 
+  it("restores focus to the original full-node action after replacing the rail node", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /第一章/ }));
+    const trigger = await screen.findByRole("button", { name: "打开知识点：开局定价" });
+    trigger.focus();
+    await user.click(trigger);
+    expect(screen.getByTestId("node-details-title")).toHaveTextContent("开局定价");
+
+    await user.click(screen.getByTestId("node-details-disclosure-relations").querySelector("summary") as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "拒绝首次报价" }));
+    expect(screen.getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
+
+    await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("loads the complete roster, ViewIndex and collection evidence", async () => {
     renderPage();
     await screen.findByTestId("book-theme-reading");

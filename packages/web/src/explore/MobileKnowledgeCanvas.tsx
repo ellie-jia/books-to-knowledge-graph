@@ -8,6 +8,7 @@ import { relationTypeLabel } from "../i18n/relation-label.js";
 import { buildCanvasModel } from "./canvas-model.js";
 import { CanvasControls } from "./CanvasControls.js";
 import { applyCanvasFocus, type CanvasFocus } from "./focus-model.js";
+import type { NodeDetailsOpenHandler } from "../components/NodeDetails.js";
 
 const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 
@@ -45,7 +46,7 @@ export type MobileKnowledgeCanvasProps = {
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
-  readonly onOpenNode: (nodeId: string) => void;
+  readonly onOpenNode: NodeDetailsOpenHandler;
   readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
   readonly ariaLabel?: string;
   readonly hideFocusControls?: boolean;
@@ -70,6 +71,8 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode,
   const edgesById = useMemo(() => new Map(edges.map((e) => [e.id, e])), [edges]);
   const bookByKey = useMemo(() => new Map(books.map((b) => [b.key, b])), [books]);
   const model = useMemo(() => buildCanvasModel(preset, nodesById, edgesById), [preset, nodesById, edgesById]);
+  const authoredNodeIds = useMemo(() => model.nodes.map((entry) => entry.node.id), [model.nodes]);
+  const openNode = (nodeId: string): void => onOpenNode(nodeId, { sequence: authoredNodeIds });
   const relationTypes = useMemo(
     () => [
       ...new Set(
@@ -207,7 +210,7 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode,
         return (
           <div key={track.key} data-testid="mobile-knowledge-track">
             {isFlatFallback ? null : <h2 className="mobile-track-heading">{track.title}</h2>}
-            <ThemeNodeGrid variant="canvas" themes={track.themes} onOpenNode={onOpenNode} />
+            <ThemeNodeGrid variant="canvas" themes={track.themes} onOpenNode={openNode} />
           </div>
         );
       })}

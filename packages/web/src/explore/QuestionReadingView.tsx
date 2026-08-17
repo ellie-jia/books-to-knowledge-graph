@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BookRuntime, KnowledgeEdge, KnowledgeNode } from "@bkg/schema";
 import { CanvasLegend } from "./CanvasLegend.js";
@@ -10,13 +10,14 @@ import type { QuestionReadingModel } from "./guided-reading-model.js";
 import { KnowledgeCanvas } from "./KnowledgeCanvas.js";
 import { MobileKnowledgeCanvas } from "./MobileKnowledgeCanvas.js";
 import { useMediaQuery } from "../hooks/use-media-query.js";
+import type { NodeDetailsOpenHandler } from "../components/NodeDetails.js";
 
 export type QuestionReadingViewProps = {
   readonly model: QuestionReadingModel;
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
-  readonly onOpenNode: (nodeId: string) => void;
+  readonly onOpenNode: NodeDetailsOpenHandler;
 };
 
 export function QuestionReadingView({ model, nodes, edges, books, onOpenNode }: QuestionReadingViewProps) {
@@ -30,10 +31,11 @@ export function QuestionReadingView({ model, nodes, edges, books, onOpenNode }: 
   const active = activeIndex >= 0 ? model.steps[activeIndex] : undefined;
   const guideFocus = active ? { nodeIds: new Set(active.nodes.map((node) => node.id)), edgeIds: new Set(active.edgeIds) } : undefined;
   const figureNode = figureNodeId ? nodes.find((node) => node.id === figureNodeId) : undefined;
+  const authoredNodeIds = useMemo(() => (model.figurePreset.groups ?? []).flatMap((group) => group.nodeIds), [model.figurePreset.groups]);
   const openFigureNode = (nodeId: string) => setFigureNodeId((current) => current === nodeId ? null : nodeId);
   const canvasElement = isDesktop ? (
     <><KnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={openFigureNode} onOpenRelation={() => setFigureNodeId(null)} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hidePresentationHeader compactLegend hideLegendDisclaimer hideFocusControls inlineRelationDetails visuallyHideRelationList />
-    {figureNode ? <section className="guided-figure-node-detail" aria-live="polite"><strong>{figureNode.title}</strong><p>{figureNode.summary}</p><button type="button" onClick={() => onOpenNode(figureNode.id)}>{t("common:guided.openNodeDetails")}</button></section> : null}</>
+    {figureNode ? <section className="guided-figure-node-detail" aria-live="polite"><strong>{figureNode.title}</strong><p>{figureNode.summary}</p><button type="button" onClick={() => onOpenNode(figureNode.id, { initialDisclosure: "sources", sequence: authoredNodeIds })}>{t("common:guided.openNodeDetails")}</button></section> : null}</>
   ) : (
     <><MobileKnowledgeCanvas preset={model.figurePreset} nodes={nodes} edges={edges} books={books} onOpenNode={onOpenNode} {...(guideFocus ? { guideFocus } : {})} ariaLabel={t("common:guided.figureTitle")} hideFocusControls /><CanvasLegend books={books.map((book) => ({ bookKey: book.key, displayIndex: book.displayIndex, title: book.title, colorToken: book.colorToken }))} hideDisclaimer /></>
   );

@@ -7,6 +7,7 @@ import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
 import { RouteErrorPage } from "./RouteErrorPage.js";
 import { ExplorePage, loader } from "./ExplorePage.js";
+import { CollectionWorkspaceRailProvider } from "../components/collection-workspace-rail-context.js";
 
 beforeAll(async () => {
   await i18nReady;
@@ -285,7 +286,7 @@ function renderAt(initialPath: string) {
     ],
     { initialEntries: [initialPath] },
   );
-  render(<RouterProvider router={router} />);
+  render(<CollectionWorkspaceRailProvider><RouterProvider router={router} /></CollectionWorkspaceRailProvider>);
   return router;
 }
 

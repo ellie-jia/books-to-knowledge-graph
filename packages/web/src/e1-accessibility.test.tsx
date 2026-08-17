@@ -462,7 +462,8 @@ describe("E1 keyboard journey — delivery-first node entry", () => {
     const nodeButton = await screen.findByRole("button", { name: "打开知识点：示例知识点" });
     nodeButton.focus();
     await user.keyboard("{Enter}");
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("这是可携带的限长引用示例文本。")).toBeTruthy();
+    const rail = await screen.findByRole("complementary");
+    expect(rail).not.toHaveAttribute("aria-modal");
+    expect(within(rail).getByText("这是可携带的限长引用示例文本。")).toBeTruthy();
   });
 });

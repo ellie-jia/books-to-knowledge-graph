@@ -5,20 +5,21 @@ import { GuidedEvidenceDisclosure } from "./GuidedEvidence.js";
 import { GuidedReadingHeader } from "./GuidedReadingHeader.js";
 import type { GuidedNodeRef } from "./view-guide-model.js";
 import { relationTypeLabel } from "../i18n/relation-label.js";
+import type { NodeDetailsOpenHandler } from "../components/NodeDetails.js";
 
 export type GuidedPathViewProps = {
   readonly model: PathReadingModel;
-  readonly onOpenNode: (nodeId: string) => void;
+  readonly onOpenNode: NodeDetailsOpenHandler;
 };
 
-function NodeIdentity({ node, onOpenNode }: { readonly node: { id: string; title: string; book: { displayIndex: number; title: string } | null }; readonly onOpenNode: (id: string) => void }) {
+function NodeIdentity({ node, onOpenNode, initialDisclosure = "sources" }: { readonly node: { id: string; title: string; book: { displayIndex: number; title: string } | null }; readonly onOpenNode: NodeDetailsOpenHandler; readonly initialDisclosure?: "sources" | "relations" }) {
   const bookIndex = node.book?.displayIndex;
-  return <div className="guided-path-node-identity"><button type="button" className="guided-path-node-button" onClick={() => onOpenNode(node.id)}><span className={`guided-path-number${bookIndex === undefined ? "" : ` guided-path-number--book-${bookIndex}`}`}>{bookIndex ?? "—"}</span><span className="guided-path-node-copy"><strong>{node.title}</strong><span className="guided-path-node-separator" aria-hidden="true"> · </span><small className="guided-source-meta">{node.book?.title ?? "综合结论"}</small></span></button></div>;
+  return <div className="guided-path-node-identity"><button type="button" className="guided-path-node-button" onClick={() => onOpenNode(node.id, { initialDisclosure })}><span className={`guided-path-number${bookIndex === undefined ? "" : ` guided-path-number--book-${bookIndex}`}`}>{bookIndex ?? "—"}</span><span className="guided-path-node-copy"><strong>{node.title}</strong><span className="guided-path-node-separator" aria-hidden="true"> · </span><small className="guided-source-meta">{node.book?.title ?? "综合结论"}</small></span></button></div>;
 }
 
-function ContextNode({ node, onOpenNode }: { readonly node: GuidedNodeRef; readonly onOpenNode: (id: string) => void }) {
+function ContextNode({ node, onOpenNode }: { readonly node: GuidedNodeRef; readonly onOpenNode: NodeDetailsOpenHandler }) {
   const bookIndex = node.book?.displayIndex;
-  return <button type="button" className="guided-context-node-button" onClick={() => onOpenNode(node.id)}>
+  return <button type="button" className="guided-context-node-button" onClick={() => onOpenNode(node.id, { initialDisclosure: "sources" })}>
     <span className="guided-context-node-title">
       {bookIndex === undefined ? null : <span className={`guided-context-book guided-context-book--${bookIndex}`} aria-hidden="true">{bookIndex}</span>}
       <strong>{node.title}</strong>
@@ -40,19 +41,19 @@ function Transition({ item, bridge, t }: { readonly item: PathTransition; readon
   </aside>;
 }
 
-function Branch({ branch, onOpenNode, t }: { readonly branch: GuidedMethodBranch; readonly onOpenNode: (id: string) => void; readonly t: (key: string, options?: Record<string, unknown>) => string }) {
+function Branch({ branch, onOpenNode, t }: { readonly branch: GuidedMethodBranch; readonly onOpenNode: NodeDetailsOpenHandler; readonly t: (key: string, options?: Record<string, unknown>) => string }) {
   return <details className="guided-branch">
     <summary>{t("common:guided.branchWhen", { when: branch.when })}</summary>
     <div className="guided-branch-body"><p className="guided-source-meta">{branch.fromNode.title}</p><ol>
-      {branch.steps.map((step) => <li key={step.node.id} className="guided-branch-step"><NodeIdentity node={step.node} onOpenNode={onOpenNode} />{step.incomingTransition ? <Transition item={step.incomingTransition} bridge={false} t={t} /> : null}{step.branches.map((nested, index) => <Branch key={`${nested.when}-${index}`} branch={nested} onOpenNode={onOpenNode} t={t} />)}</li>)}
+      {branch.steps.map((step) => <li key={step.node.id} className="guided-branch-step"><NodeIdentity node={step.node} onOpenNode={onOpenNode} initialDisclosure={step.incomingTransition ? "relations" : "sources"} />{step.incomingTransition ? <Transition item={step.incomingTransition} bridge={false} t={t} /> : null}{step.branches.map((nested, index) => <Branch key={`${nested.when}-${index}`} branch={nested} onOpenNode={onOpenNode} t={t} />)}</li>)}
     </ol></div>
   </details>;
 }
 
-function MethodNode({ item, block, onOpenNode, t }: { readonly item: MethodPathNode; readonly block: PathReadingModel["blocks"][number]; readonly onOpenNode: (id: string) => void; readonly t: (key: string, options?: Record<string, unknown>) => string }) {
+function MethodNode({ item, block, onOpenNode, t }: { readonly item: MethodPathNode; readonly block: PathReadingModel["blocks"][number]; readonly onOpenNode: NodeDetailsOpenHandler; readonly t: (key: string, options?: Record<string, unknown>) => string }) {
   return <div className="guided-method-node">
     {item.phase ? <h3 className="guided-method-phase">{t("common:guided.phaseLabel", { title: item.phase.title })}</h3> : null}
-    <NodeIdentity node={item.node} onOpenNode={onOpenNode} />
+    <NodeIdentity node={item.node} onOpenNode={onOpenNode} initialDisclosure="sources" />
     {block.methodNodes[0] === item ? <div className="guided-path-explanation"><p className="guided-reading-prose">{block.explanation}</p><p className="guided-path-how-label">{t("common:guided.howLabel")}</p><ul className="guided-path-actions">{block.how.map((action) => <li key={action}>{action}</li>)}</ul><GuidedEvidenceDisclosure label={t("common:guided.pathEvidenceDisclosure")} why={block.why} sources={block.sources} /></div> : null}
     {item.branches.map((branch, index) => <Branch key={`${branch.when}-${index}`} branch={branch} onOpenNode={onOpenNode} t={t} />)}
     {item.transitionsAfter.map((transition) => <Transition key={transition.edgeId} item={transition} bridge={false} t={t} />)}
