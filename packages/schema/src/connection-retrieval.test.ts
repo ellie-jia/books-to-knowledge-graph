@@ -30,6 +30,8 @@ describe("connection retrieval contract", () => {
       documentHash: SHA,
     };
     expect(derivedThemeDocumentSchema.safeParse(document).success).toBe(true);
+    expect(derivedThemeDocumentSchema.safeParse({ ...document, itemRefs: ["beta/item"] }).success).toBe(false);
+    expect(derivedThemeDocumentSchema.safeParse({ ...document, sourceRefs: ["beta/source"] }).success).toBe(false);
     expect(derivedThemeDocumentSchema.safeParse({ ...document, searchText: OVERSIZED_UTF8 }).success).toBe(false);
     expect(scopedThemeKey(document.themeRef)).toBe("alpha/shared");
 

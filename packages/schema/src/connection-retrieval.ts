@@ -44,6 +44,18 @@ export const derivedThemeDocumentSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
+    const themeBook = value.themeRef.bookKey;
+    for (const [field, refs] of [["itemRefs", value.itemRefs], ["sourceRefs", value.sourceRefs]] as const) {
+      for (const [refIndex, ref] of refs.entries()) {
+        if (parseScopedRef(ref).scope !== themeBook) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${field} 的 book scope 必须匹配 themeRef：${ref}`,
+            path: [field, refIndex],
+          });
+        }
+      }
+    }
     const bytes = utf8ByteLengthV1(JSON.stringify(value));
     if (bytes > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
       ctx.addIssue({

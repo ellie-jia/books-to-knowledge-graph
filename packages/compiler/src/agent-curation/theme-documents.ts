@@ -169,6 +169,15 @@ function sortThemeDocuments(documents: readonly DerivedThemeDocument[]): Derived
   );
 }
 
+function assertUniqueThemeDocuments(documents: readonly DerivedThemeDocument[]): void {
+  const keys = new Set<string>();
+  for (const document of documents) {
+    const key = scopedThemeKey(document.themeRef);
+    if (keys.has(key)) throw new Error(`主题文档重复：${key}`);
+    keys.add(key);
+  }
+}
+
 function deriveOneThemeDocument(bookMap: BookMap, theme: BookMap["themes"][number]): DerivedThemeDocument {
   const itemByKey = new Map(bookMap.items.map((item) => [item.key, item] as const));
   const items = theme.itemRefs.map((itemKey) => {
@@ -254,6 +263,7 @@ export async function writeDerivedThemeDocuments(
   const root = resolve(workspaceRoot);
   const relativePath = derivedThemeDocumentsRelativePath(runId);
   const parsed = sortThemeDocuments(documents).map((document) => derivedThemeDocumentSchema.parse(document));
+  assertUniqueThemeDocuments(parsed);
   const contents = canonicalJsonFile(parsed);
   assertUtf8ByteBudget(contents, "derived theme documents output");
   const path = await writeDerivedThemeDocumentsAtomically(root, relativePath, contents);

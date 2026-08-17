@@ -104,6 +104,9 @@ describe("deriveThemeDocuments", () => {
       expect(JSON.parse(await readFile(output, "utf8"))).toEqual(documents);
       expect(written.sha256).toBe(hashCanonical(documents));
 
+      const duplicateRunId = `run_${"b".repeat(32)}`;
+      await expect(writeDerivedThemeDocuments(root, duplicateRunId, [...documents, ...documents])).rejects.toThrow(/重复|duplicate|theme/i);
+
       await rm(output);
       await writeFile(join(outside, "target.json"), "outside", "utf8");
       await symlink(join(outside, "target.json"), output);
