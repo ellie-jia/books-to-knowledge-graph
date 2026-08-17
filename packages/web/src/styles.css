@@ -3032,8 +3032,9 @@ main {
 }
 
 .skill-action-primary {
-  color: var(--surface);
-  background: var(--green-strong);
+  color: var(--text-on-dark);
+  background: var(--green-text);
+  border-color: var(--green-text);
 }
 
 .skill-capabilities {
