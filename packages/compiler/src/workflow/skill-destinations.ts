@@ -16,6 +16,19 @@ export class SkillDestinationError extends Error {
   }
 }
 
+/** Rejects a symlinked or non-directory workspace root without changing missing-root behavior. */
+async function inspectWorkspaceRoot(workspaceRoot: string): Promise<void> {
+  let stats;
+  try {
+    stats = await lstat(workspaceRoot);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  if (stats.isSymbolicLink()) throw new SkillDestinationError("workspaceRoot 是 symlink，拒绝使用");
+  if (!stats.isDirectory()) throw new SkillDestinationError("workspaceRoot 必须是目录");
+}
+
 /** Rejects a symlinked ancestor at any depth; returns false only for a genuinely absent path. */
 async function inspectRoot(workspaceRoot: string, root: string): Promise<"existing" | "creatable"> {
   const segments = root.split("/");
@@ -45,6 +58,7 @@ export async function discoverSkillDestinations(
   if (workspaceRoot.length === 0 || !workspaceRoot.startsWith(sep)) {
     throw new SkillDestinationError("workspaceRoot 必须是绝对路径");
   }
+  await inspectWorkspaceRoot(workspaceRoot);
   const collected: SkillDestinationChoice[] = [];
   const failures: string[] = [];
   for (const root of APPROVED_SKILL_ROOTS) {

@@ -42,6 +42,23 @@ describe("discoverSkillDestinations", () => {
     expect(choices).toEqual([...choices].sort((left, right) => left.skillOutputPath < right.skillOutputPath ? -1 : 1));
   });
 
+  it("rejects a symlinked or non-directory workspace root", async () => {
+    const target = await workspace();
+    const symlinkParent = await workspace();
+    const symlinkedRoot = join(symlinkParent, "workspace");
+    await symlink(target, symlinkedRoot, "dir");
+    await expect(discoverSkillDestinations(symlinkedRoot, "negotiation-collection")).rejects.toThrow(
+      "workspaceRoot 是 symlink，拒绝使用",
+    );
+
+    const fileParent = await workspace();
+    const fileRoot = join(fileParent, "workspace");
+    await writeFile(fileRoot, "not a directory", "utf8");
+    await expect(discoverSkillDestinations(fileRoot, "negotiation-collection")).rejects.toThrow(
+      "workspaceRoot 必须是目录",
+    );
+  });
+
   it("drops a symlinked root but keeps the remaining safe ones", async () => {
     const root = await workspace();
     await mkdir(join(root, "elsewhere"), { recursive: true });
