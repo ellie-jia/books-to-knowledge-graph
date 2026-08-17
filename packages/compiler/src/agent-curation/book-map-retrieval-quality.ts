@@ -1,8 +1,14 @@
 import {
   bookMapRetrievalQualityDecisionSchema,
   bookMapRetrievalQualityFactsSchema,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_CLUSTERS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_FIELDS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_REASONS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_SIGNAL_CODES,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_SOURCES,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_STEPS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_REASON_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES,
@@ -128,155 +134,175 @@ function enforceByteField(field: ByteField, code: BookMapRetrievalQualityInputLi
   return actualBytes;
 }
 
-function enforceByteAggregate(
-  fields: readonly ByteField[],
-  code: BookMapRetrievalQualityInputLimitCode,
-): number {
-  const totalBytes = fields.reduce((total, field) => total + utf8Bytes(field.value), 0);
-  if (totalBytes > MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES) {
-    throw new BookMapRetrievalQualityInputLimitError(
-      code,
-      [],
-      totalBytes,
-      MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES,
-    );
-  }
-  return totalBytes;
-}
+class RunningUtf8Budget {
+  private totalBytes = 0;
 
-function enforceSpecificAggregate(
-  fields: readonly ByteField[],
-  code: BookMapRetrievalQualityInputLimitCode,
-  limitBytes: number,
-): void {
-  const totalBytes = fields.reduce((total, field) => total + utf8Bytes(field.value), 0);
-  if (totalBytes > limitBytes) {
-    throw new BookMapRetrievalQualityInputLimitError(code, [], totalBytes, limitBytes);
+  constructor(
+    private readonly code: BookMapRetrievalQualityInputLimitCode,
+    private readonly limitBytes: number,
+  ) {}
+
+  add(bytes: number, path: readonly (string | number)[]): void {
+    this.totalBytes += bytes;
+    if (this.totalBytes > this.limitBytes) {
+      throw new BookMapRetrievalQualityInputLimitError(this.code, path, this.totalBytes, this.limitBytes);
+    }
   }
 }
 
-function addRawRefArray(value: unknown, path: readonly (string | number)[], refs: ByteField[]): void {
+function enforceArrayMax(value: unknown, path: readonly (string | number)[], maximum: number, label: string): void {
+  if (Array.isArray(value) && value.length > maximum) {
+    throw new RangeError(`${label} at ${path.join(".")} exceeds maximum of ${maximum}`);
+  }
+}
+
+function enforceRecordMax(value: unknown, path: readonly (string | number)[], maximum: number, label: string): void {
+  const record = recordValue(value);
+  if (!record) return;
+  let count = 0;
+  for (const key in record) {
+    if (!Object.prototype.propertyIsEnumerable.call(record, key)) continue;
+    count += 1;
+    if (count > maximum) throw new RangeError(`${label} at ${path.join(".")} exceeds maximum of ${maximum}`);
+  }
+}
+
+function addRawRef(value: unknown, path: readonly (string | number)[], budget: RunningUtf8Budget): void {
+  if (typeof value !== "string") return;
+  const field = { value, path };
+  const bytes = enforceByteField(field, "semantic_ref_too_large");
+  budget.add(bytes, path);
+}
+
+function addRawRefArray(value: unknown, path: readonly (string | number)[], budget: RunningUtf8Budget): void {
   if (!Array.isArray(value)) return;
   for (const [index, ref] of value.entries()) {
-    if (typeof ref !== "string") continue;
-    const field = { value: ref, path: [...path, index] };
-    enforceByteField(field, "semantic_ref_too_large");
-    refs.push(field);
+    addRawRef(ref, [...path, index], budget);
   }
 }
 
 function validateDecisionInputByteBudget(input: BookMapRetrievalQualityDecisionValidationInput): void {
-  const refs: ByteField[] = [];
+  const refs = new RunningUtf8Budget("semantic_refs_total_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES);
+  enforceArrayMax(input.flaggedThemeRefs, ["flaggedThemeRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "flaggedThemeRefs");
+  enforceArrayMax(input.flaggedItemRefs, ["flaggedItemRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "flaggedItemRefs");
   addRawRefArray(input.flaggedThemeRefs, ["flaggedThemeRefs"], refs);
   addRawRefArray(input.flaggedItemRefs, ["flaggedItemRefs"], refs);
 
   const decision = recordValue(input.decision);
+  enforceArrayMax(decision?.reviewedThemeRefs, ["decision", "reviewedThemeRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "reviewedThemeRefs");
+  enforceArrayMax(decision?.reviewedItemRefs, ["decision", "reviewedItemRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "reviewedItemRefs");
+  enforceArrayMax(decision?.reasons, ["decision", "reasons"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REASONS, "reasons");
   if (typeof decision?.bookKey === "string") {
-    const field = { value: decision.bookKey, path: ["decision", "bookKey"] };
-    enforceByteField(field, "semantic_ref_too_large");
-    refs.push(field);
+    addRawRef(decision.bookKey, ["decision", "bookKey"], refs);
   }
   addRawRefArray(decision?.reviewedThemeRefs, ["decision", "reviewedThemeRefs"], refs);
   addRawRefArray(decision?.reviewedItemRefs, ["decision", "reviewedItemRefs"], refs);
 
   const facts = recordValue(input.facts);
   if (typeof facts?.bookKey === "string") {
-    const field = { value: facts.bookKey, path: ["facts", "bookKey"] };
-    enforceByteField(field, "semantic_ref_too_large");
-    refs.push(field);
+    addRawRef(facts.bookKey, ["facts", "bookKey"], refs);
   }
+  enforceArrayMax(facts?.flaggedThemeRefs, ["facts", "flaggedThemeRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "flaggedThemeRefs");
+  enforceArrayMax(facts?.flaggedItemRefs, ["facts", "flaggedItemRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "flaggedItemRefs");
   addRawRefArray(facts?.flaggedThemeRefs, ["facts", "flaggedThemeRefs"], refs);
   addRawRefArray(facts?.flaggedItemRefs, ["facts", "flaggedItemRefs"], refs);
-  const signatures: ByteField[] = [];
+  enforceArrayMax(facts?.repeatedNodeClusters, ["facts", "repeatedNodeClusters"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_CLUSTERS, "repeatedNodeClusters");
+  enforceArrayMax(facts?.lowDistinctivenessSummaryItems, ["facts", "lowDistinctivenessSummaryItems"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS, "lowDistinctivenessSummaryItems");
+  const signatures = new RunningUtf8Budget("normalized_signatures_total_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES);
   if (Array.isArray(facts?.repeatedNodeClusters)) {
     for (const [clusterIndex, clusterValue] of facts.repeatedNodeClusters.entries()) {
       const cluster = recordValue(clusterValue);
+      enforceArrayMax(cluster?.itemRefs, ["facts", "repeatedNodeClusters", clusterIndex, "itemRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "cluster itemRefs");
+      enforceArrayMax(cluster?.differingFields, ["facts", "repeatedNodeClusters", clusterIndex, "differingFields"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_FIELDS, "differingFields");
       addRawRefArray(cluster?.itemRefs, ["facts", "repeatedNodeClusters", clusterIndex, "itemRefs"], refs);
       if (typeof cluster?.normalizedSignature === "string") {
         const field = { value: cluster.normalizedSignature, path: ["facts", "repeatedNodeClusters", clusterIndex, "normalizedSignature"] };
-        enforceByteField(field, "normalized_signature_too_large");
-        signatures.push(field);
+        const bytes = enforceByteField(field, "normalized_signature_too_large");
+        signatures.add(bytes, field.path);
       }
     }
   }
   if (Array.isArray(facts?.lowDistinctivenessSummaryItems)) {
     for (const [itemIndex, itemValue] of facts.lowDistinctivenessSummaryItems.entries()) {
       const item = recordValue(itemValue);
-      addRawRefArray(item?.itemRef === undefined ? [] : [item.itemRef], ["facts", "lowDistinctivenessSummaryItems", itemIndex, "itemRef"], refs);
+      enforceArrayMax(item?.signalCodes, ["facts", "lowDistinctivenessSummaryItems", itemIndex, "signalCodes"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_SIGNAL_CODES, "signalCodes");
+      enforceArrayMax(item?.similarItemRefs, ["facts", "lowDistinctivenessSummaryItems", itemIndex, "similarItemRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "similarItemRefs");
+      addRawRef(item?.itemRef, ["facts", "lowDistinctivenessSummaryItems", itemIndex, "itemRef"], refs);
       addRawRefArray(item?.similarItemRefs, ["facts", "lowDistinctivenessSummaryItems", itemIndex, "similarItemRefs"], refs);
     }
   }
-  enforceByteAggregate(refs, "semantic_refs_total_too_large");
-  enforceByteAggregate(signatures, "normalized_signatures_total_too_large");
 
-  const reasons: ByteField[] = [];
+  const reasons = new RunningUtf8Budget("review_reasons_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_REASON_BYTES);
   if (Array.isArray(decision?.reasons)) {
     for (const [index, reason] of decision.reasons.entries()) {
       if (typeof reason !== "string") continue;
       const field = { value: reason, path: ["decision", "reasons", index] };
-      enforceByteField(field, "review_reasons_too_large");
-      reasons.push(field);
+      const bytes = enforceByteField(field, "review_reasons_too_large");
+      reasons.add(bytes, field.path);
     }
   }
-  enforceSpecificAggregate(reasons, "review_reasons_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_REASON_BYTES);
 }
 
+function enforceBookMapStructuralLimits(bookMap: BookMap): void {
+  enforceArrayMax(bookMap.items, ["items"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS, "items");
+  enforceArrayMax(bookMap.themes, ["themes"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_THEMES, "themes");
+  enforceRecordMax(bookMap.sources, ["sources"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_SOURCES, "sources");
+  for (const [themeIndex, theme] of bookMap.themes.entries()) {
+    enforceArrayMax(theme.sourceRefs, ["themes", themeIndex, "sourceRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "theme sourceRefs");
+    enforceArrayMax(theme.itemRefs, ["themes", themeIndex, "itemRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "theme itemRefs");
+  }
+  for (const [itemIndex, item] of bookMap.items.entries()) {
+    enforceArrayMax(item.sourceRefs, ["items", itemIndex, "sourceRefs"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS, "item sourceRefs");
+    enforceArrayMax(item.steps, ["items", itemIndex, "steps"], MAX_BOOK_MAP_RETRIEVAL_QUALITY_STEPS, "steps");
+  }
+}
+
+type FieldCategories = {
+  readonly item?: boolean;
+  readonly ref?: boolean;
+  readonly summary?: boolean;
+};
+
 function validateBookMapInputByteBudget(bookMap: BookMap): void {
-  const allFields: ByteField[] = [];
-  const summaryFields: ByteField[] = [
-    { value: bookMap.focus_summary, path: ["focus_summary"] },
-    ...bookMap.themes.map((theme, index) => ({ value: theme.summary, path: ["themes", index, "summary"] })),
-    ...bookMap.items.map((item, index) => ({ value: item.summary, path: ["items", index, "summary"] })),
-  ];
-  const itemFields: ByteField[] = [];
-  const refFields: ByteField[] = [];
-  const addField = (field: ByteField, category: "all" | "item" | "ref" = "all") => {
-    enforceByteField(field, category === "ref" ? "semantic_ref_too_large" : "book_map_field_too_large");
-    allFields.push(field);
-    if (category === "item") itemFields.push(field);
-    if (category === "ref") refFields.push(field);
-  };
-  const addItemOnly = (field: ByteField) => {
-    enforceByteField(field, "book_map_field_too_large");
-    itemFields.push(field);
+  const allBudget = new RunningUtf8Budget("book_map_fields_total_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES);
+  const summaryBudget = new RunningUtf8Budget("book_map_summaries_total_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES);
+  const itemBudget = new RunningUtf8Budget("book_map_items_total_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES);
+  const refBudget = new RunningUtf8Budget("semantic_refs_total_too_large", MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES);
+  const addField = (field: ByteField, categories: FieldCategories = {}): void => {
+    const bytes = enforceByteField(field, categories.ref ? "semantic_ref_too_large" : "book_map_field_too_large");
+    if (categories.summary) summaryBudget.add(bytes, field.path);
+    if (categories.item) itemBudget.add(bytes, field.path);
+    if (categories.ref) refBudget.add(bytes, field.path);
+    allBudget.add(bytes, field.path);
   };
 
   addField({ value: bookMap.book, path: ["book"] });
   addField({ value: bookMap.short_title, path: ["short_title"] });
-  for (const field of summaryFields) addField(field);
+  addField({ value: bookMap.focus_summary, path: ["focus_summary"] }, { summary: true });
   for (const [sourceKey, source] of Object.entries(bookMap.sources)) {
-    addField({ value: sourceKey, path: ["sources", sourceKey] }, "ref");
+    addField({ value: sourceKey, path: ["sources", sourceKey] }, { ref: true });
     addField({ value: source.chapterHint, path: ["sources", sourceKey, "chapterHint"] });
     addField({ value: source.rangeHint, path: ["sources", sourceKey, "rangeHint"] });
     addField({ value: source.quoteHint, path: ["sources", sourceKey, "quoteHint"] });
   }
   for (const [themeIndex, theme] of bookMap.themes.entries()) {
-    addField({ value: theme.key, path: ["themes", themeIndex, "key"] }, "ref");
+    addField({ value: theme.key, path: ["themes", themeIndex, "key"] }, { ref: true });
     addField({ value: theme.title, path: ["themes", themeIndex, "title"] });
-    for (const [refIndex, ref] of theme.sourceRefs.entries()) addField({ value: ref, path: ["themes", themeIndex, "sourceRefs", refIndex] }, "ref");
-    for (const [refIndex, ref] of theme.itemRefs.entries()) addField({ value: ref, path: ["themes", themeIndex, "itemRefs", refIndex] }, "ref");
+    addField({ value: theme.summary, path: ["themes", themeIndex, "summary"] }, { summary: true });
+    for (const [refIndex, ref] of theme.sourceRefs.entries()) addField({ value: ref, path: ["themes", themeIndex, "sourceRefs", refIndex] }, { ref: true });
+    for (const [refIndex, ref] of theme.itemRefs.entries()) addField({ value: ref, path: ["themes", themeIndex, "itemRefs", refIndex] }, { ref: true });
   }
   for (const [itemIndex, item] of bookMap.items.entries()) {
-    addField({ value: item.key, path: ["items", itemIndex, "key"] }, "ref");
-    addField({ value: item.type, path: ["items", itemIndex, "type"] }, "item");
-    addField({ value: item.title, path: ["items", itemIndex, "title"] }, "item");
-    addItemOnly({ value: item.summary, path: ["items", itemIndex, "summary"] });
-    for (const [refIndex, ref] of item.sourceRefs.entries()) addField({ value: ref, path: ["items", itemIndex, "sourceRefs", refIndex] }, "ref");
-    if (item.details !== undefined) addField({ value: item.details, path: ["items", itemIndex, "details"] }, "item");
-    for (const [stepIndex, step] of (item.steps ?? []).entries()) addField({ value: step, path: ["items", itemIndex, "steps", stepIndex] }, "item");
-    if (item.when_to_use !== undefined) addField({ value: item.when_to_use, path: ["items", itemIndex, "when_to_use"] }, "item");
-    if (item.limitations !== undefined) addField({ value: item.limitations, path: ["items", itemIndex, "limitations"] }, "item");
+    addField({ value: item.key, path: ["items", itemIndex, "key"] }, { item: true, ref: true });
+    addField({ value: item.type, path: ["items", itemIndex, "type"] }, { item: true });
+    addField({ value: item.title, path: ["items", itemIndex, "title"] }, { item: true });
+    addField({ value: item.summary, path: ["items", itemIndex, "summary"] }, { item: true, summary: true });
+    for (const [refIndex, ref] of item.sourceRefs.entries()) addField({ value: ref, path: ["items", itemIndex, "sourceRefs", refIndex] }, { item: true, ref: true });
+    if (item.details !== undefined) addField({ value: item.details, path: ["items", itemIndex, "details"] }, { item: true });
+    for (const [stepIndex, step] of (item.steps ?? []).entries()) addField({ value: step, path: ["items", itemIndex, "steps", stepIndex] }, { item: true });
+    if (item.when_to_use !== undefined) addField({ value: item.when_to_use, path: ["items", itemIndex, "when_to_use"] }, { item: true });
+    if (item.limitations !== undefined) addField({ value: item.limitations, path: ["items", itemIndex, "limitations"] }, { item: true });
   }
-  enforceByteAggregate(allFields, "book_map_fields_total_too_large");
-  const summaryBytes = summaryFields.reduce((total, field) => total + utf8Bytes(field.value), 0);
-  if (summaryBytes > MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES) {
-    throw new BookMapRetrievalQualityInputLimitError("book_map_summaries_total_too_large", [], summaryBytes, MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES);
-  }
-  const itemBytes = itemFields.reduce((total, field) => total + utf8Bytes(field.value), 0);
-  if (itemBytes > MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES) {
-    throw new BookMapRetrievalQualityInputLimitError("book_map_items_total_too_large", [], itemBytes, MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES);
-  }
-  enforceByteAggregate(refFields, "semantic_refs_total_too_large");
 }
 
 function itemFieldValues(item: BookMap["items"][number], removeChapterNoise: boolean): Record<NormalizedField, string> {
@@ -453,7 +479,7 @@ function ratio(numerator: number, denominator: number): number {
 
 function differingFields(
   rawFields: readonly Record<NormalizedField, string>[],
-): string[] {
+): BookMapRetrievalQualityFacts["repeatedNodeClusters"][number]["differingFields"] {
   return NORMALIZED_FIELDS.filter((field) => new Set(rawFields.map((entry) => entry[field])).size > 1);
 }
 
@@ -462,33 +488,8 @@ export function computeBookMapRetrievalQuality(
   bookMap: BookMap,
   diagnostics?: BookMapRetrievalQualityDiagnostics,
 ): BookMapRetrievalQualityFacts {
-  if (bookMap.items.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS) {
-    throw new RangeError(`Book Map items exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS}`);
-  }
-  if (bookMap.themes.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_THEMES) {
-    throw new RangeError(`Book Map themes exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_THEMES}`);
-  }
-  if (
-    bookMap.themes.some((theme) => theme.itemRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS)
-    || bookMap.items.some((item) => item.sourceRefs.length > MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS)
-  ) {
-    throw new RangeError(`Book Map refs exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS}`);
-  }
+  enforceBookMapStructuralLimits(bookMap);
   validateBookMapInputByteBudget(bookMap);
-  const textEncoder = new TextEncoder();
-  const summaryValues = [
-    bookMap.focus_summary,
-    ...bookMap.themes.map((theme) => theme.summary),
-    ...bookMap.items.map((item) => item.summary),
-  ];
-  const totalSummaryBytes = summaryValues.reduce((total, summary) => total + textEncoder.encode(summary).byteLength, 0);
-  if (totalSummaryBytes > MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES) {
-    throw new RangeError(`Book Map summaries exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES} bytes`);
-  }
-  const totalItemBytes = bookMap.items.reduce((total, item) => total + textEncoder.encode(JSON.stringify(item)).byteLength, 0);
-  if (totalItemBytes > MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES) {
-    throw new RangeError(`Book Map items exceed retrieval-quality maximum of ${MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES} bytes`);
-  }
   const itemCount = bookMap.items.length;
   const themeCount = bookMap.themes.length;
   const itemByKey = new Map(bookMap.items.map((item) => [item.key, item]));

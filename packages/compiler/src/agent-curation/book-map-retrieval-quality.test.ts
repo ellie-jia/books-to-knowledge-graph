@@ -8,6 +8,9 @@ import {
 } from "./book-map-retrieval-quality.js";
 import {
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_SOURCES,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_STEPS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_ITEM_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES,
@@ -124,6 +127,27 @@ describe("computeBookMapRetrievalQuality", () => {
   it("rejects an oversized Book Map before retrieval comparisons", () => {
     const items = Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS + 1 }, (_, index) => item(`n${index}`));
     expect(() => computeBookMapRetrievalQuality(map([], items))).toThrow(/maximum|oversized|items/i);
+  });
+
+  it("rejects oversized source, step, and ref arrays before byte traversal", () => {
+    const oversizedSources = Object.fromEntries(
+      Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_SOURCES + 1 }, (_, index) => [
+        `src-${index}`, { chapterHint: "chapter", rangeHint: "range", quoteHint: "quote" },
+      ]),
+    );
+    expect(() => computeBookMapRetrievalQuality(map([], [item("n0", { sourceRefs: ["src-0"] })], {
+      sources: oversizedSources,
+    }))).toThrow(/sources|maximum/i);
+    expect(() => computeBookMapRetrievalQuality(map([], [item("n0", {
+      steps: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_STEPS + 1 }, () => "step"),
+    })]))).toThrow(/steps|maximum/i);
+    expect(() => computeBookMapRetrievalQuality(map([
+      {
+        key: "t1", title: "主题", summary: "x".repeat(60),
+        sourceRefs: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS + 1 }, (_, index) => `src-${index}`),
+        itemRefs: ["n0"],
+      },
+    ], [item("n0")]))).toThrow(/refs|maximum/i);
   });
 
   it("rejects oversized summary and item bytes before analysis", () => {

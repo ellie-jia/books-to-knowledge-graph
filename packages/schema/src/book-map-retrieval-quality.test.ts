@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_CLUSTERS,
+  MAX_BOOK_MAP_RETRIEVAL_QUALITY_FIELDS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_REASONS,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_REFS,
@@ -92,6 +93,17 @@ describe("book map retrieval quality schemas", () => {
     expect(bookMapRetrievalQualityFactsSchema.safeParse({
       ...facts,
       repeatedNodeClusters: [{ ...facts.repeatedNodeClusters[0], normalizedSignature: "s".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1) }],
+    }).success).toBe(false);
+    expect(bookMapRetrievalQualityFactsSchema.safeParse({
+      ...facts,
+      repeatedNodeClusters: [{
+        ...facts.repeatedNodeClusters[0],
+        differingFields: Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_FIELDS + 1 }, () => "title"),
+      }],
+    }).success).toBe(false);
+    expect(bookMapRetrievalQualityFactsSchema.safeParse({
+      ...facts,
+      repeatedNodeClusters: [{ ...facts.repeatedNodeClusters[0], differingFields: ["unknown-field"] }],
     }).success).toBe(false);
     expect(bookMapRetrievalQualityDecisionSchema.safeParse({
       bookKey: "negotiation", status: "pass", reviewedThemeRefs: ["r".repeat(MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE + 1)], reviewedItemRefs: [], reasons: [],
