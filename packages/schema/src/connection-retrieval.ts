@@ -65,6 +65,87 @@ export const derivedThemeDocumentSchema = z
     }
   });
 
+export const connectionCandidateOriginSchema = z.enum(["exhaustive", "retrieval", "agent_supplement"]);
+
+/** A candidate carries references only; the derived documents remain a single shared input. */
+export const connectionCandidateSchema = z
+  .object({
+    candidateKey: semanticKeySchema,
+    themeRefs: z.tuple([scopedThemeRefSchema, scopedThemeRefSchema]),
+    origin: connectionCandidateOriginSchema,
+    sharedTokens: z.array(z.string().min(1)).max(64),
+    supplementReason: z.string().min(1).nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const [left, right] = value.themeRefs;
+    if (left.bookKey === right.bookKey) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "candidate 必须连接不同书籍", path: ["themeRefs"] });
+    }
+    if (scopedThemeKey(left) >= scopedThemeKey(right)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "themeRefs 必须按 scoped ref code point 排序", path: ["themeRefs"] });
+    }
+    if (value.origin === "agent_supplement" && value.supplementReason === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Agent supplement candidate 必须带 reason", path: ["supplementReason"] });
+    }
+    if (value.origin !== "agent_supplement" && value.supplementReason !== null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "非 Agent supplement candidate 不得带 supplementReason", path: ["supplementReason"] });
+    }
+  });
+
+export const connectionCandidateGenerationReceiptSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    algorithmVersion: z.literal("1.0.0"),
+    mode: z.enum(["exhaustive", "retrieval"]),
+    themeDocumentRefs: z.array(scopedThemeRefSchema),
+    crossBookThemePairCount: z.number().int().nonnegative(),
+    candidateCount: z.number().int().nonnegative(),
+    encodedInputBytes: z.number().int().nonnegative(),
+    totalInputBytes: z.number().int().nonnegative(),
+    stageInputBudgetBytes: z.number().int().positive(),
+    totalInputBudgetBytes: z.number().int().positive(),
+    agentSupplementCount: z.number().int().nonnegative(),
+    receiptHash: sha256Schema,
+  })
+  .strict();
+
+export const connectionCandidateSetSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    mode: z.enum(["exhaustive", "retrieval"]),
+    documents: z.array(derivedThemeDocumentSchema),
+    candidates: z.array(connectionCandidateSchema),
+    receipt: connectionCandidateGenerationReceiptSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.receipt.mode !== value.mode) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "candidate mode 与 receipt.mode 不一致", path: ["receipt", "mode"] });
+    }
+    const documentRefs = value.documents.map((document) => scopedThemeKey(document.themeRef));
+    if (new Set(documentRefs).size !== documentRefs.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "每个主题文档必须恰好出现一次", path: ["documents"] });
+    }
+    if (new Set(value.candidates.map((candidate) => candidate.candidateKey)).size !== value.candidates.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "candidateKey 不得重复", path: ["candidates"] });
+    }
+    const documentRefSet = new Set(documentRefs);
+    for (const [index, candidate] of value.candidates.entries()) {
+      for (const [refIndex, ref] of candidate.themeRefs.entries()) {
+        if (!documentRefSet.has(scopedThemeKey(ref))) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "candidate 引用了不存在的主题文档", path: ["candidates", index, "themeRefs", refIndex] });
+        }
+      }
+    }
+    if (value.receipt.themeDocumentRefs.map(scopedThemeKey).join("|") !== documentRefs.join("|")) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "receipt 必须列出完整且不重复的主题文档 refs", path: ["receipt", "themeDocumentRefs"] });
+    }
+    if (value.receipt.candidateCount !== value.candidates.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "receipt.candidateCount 与 candidates 不一致", path: ["receipt", "candidateCount"] });
+    }
+  });
+
 export const priorConnectionSchema = z.object({
   ref: scopedPriorRefSchema,
   connection: connectionSchema,
@@ -133,3 +214,6 @@ export type DerivedThemeDocument = z.infer<typeof derivedThemeDocumentSchema>;
 export type ThemeDocumentCatalog = z.infer<typeof themeDocumentCatalogSchema>;
 export type ScopedThemeRef = z.infer<typeof scopedThemeRefSchema>;
 export type ScopedPriorRef = z.infer<typeof scopedPriorRefSchema>;
+export type ConnectionCandidate = z.infer<typeof connectionCandidateSchema>;
+export type ConnectionCandidateGenerationReceipt = z.infer<typeof connectionCandidateGenerationReceiptSchema>;
+export type ConnectionCandidateSet = z.infer<typeof connectionCandidateSetSchema>;

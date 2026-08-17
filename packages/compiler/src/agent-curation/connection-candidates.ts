@@ -1,0 +1,298 @@
+import {
+  EXHAUSTIVE_THEME_PAIR_LIMIT,
+  MAX_CURATION_STAGE_INPUT_BYTES,
+  MAX_CURATION_TOTAL_INPUT_BYTES,
+  connectionCandidateSchema,
+  connectionCandidateSetSchema,
+  connectionCandidateGenerationReceiptSchema,
+  derivedThemeDocumentSchema,
+  scopedThemeKey,
+  scopedThemeRefSchema,
+  type ConnectionCandidate,
+  type ConnectionCandidateSet,
+  type DerivedThemeDocument,
+  type ScopedThemeRef,
+} from "@bkg/schema";
+import { canonicalJson } from "../canonical-json.js";
+import { hashCanonical } from "../fingerprint.js";
+
+const ALGORITHM_VERSION = "1.0.0" as const;
+const BUDGET_ERROR_CODE = "connection_theme_pair_budget_exceeded" as const;
+
+export type AgentSupplementThemePair = {
+  readonly themeRefs: readonly [ScopedThemeRef, ScopedThemeRef];
+  readonly reason: string;
+};
+
+export type ConnectionCandidateGenerationInput = {
+  readonly documents: readonly DerivedThemeDocument[];
+  readonly agentSupplement?: readonly AgentSupplementThemePair[];
+  /** The caller may provide the already-consumed portion of the total curation input. */
+  readonly priorInputBytes?: number;
+  /** Test and offline callers may use a stricter budget; production defaults are the schema constants. */
+  readonly maxStageInputBytes?: number;
+  readonly maxTotalInputBytes?: number;
+  /** Kept injectable for boundary tests; the production default is EXHAUSTIVE_THEME_PAIR_LIMIT. */
+  readonly exhaustiveThemePairLimit?: number;
+};
+
+export type ConnectionThemePairBudgetExceededDetails = {
+  readonly code: typeof BUDGET_ERROR_CODE;
+  readonly stage: "connections";
+  readonly mode: "exhaustive" | "retrieval";
+  readonly crossBookThemePairCount: number;
+  readonly candidateCount: number;
+  readonly encodedInputBytes: number;
+  readonly totalInputBytes: number;
+  readonly stageInputBudgetBytes: number;
+  readonly totalInputBudgetBytes: number;
+};
+
+export class ConnectionThemePairBudgetExceededError extends Error {
+  readonly code = BUDGET_ERROR_CODE;
+  readonly stage = "connections" as const;
+  readonly details: ConnectionThemePairBudgetExceededDetails;
+
+  constructor(details: Omit<ConnectionThemePairBudgetExceededDetails, "code" | "stage">) {
+    super("connection_theme_pair_budget_exceeded");
+    this.name = "ConnectionThemePairBudgetExceededError";
+    this.details = { code: BUDGET_ERROR_CODE, stage: "connections", ...details };
+    Object.assign(this, this.details);
+  }
+}
+
+function compareCodePoints(left: string, right: string): number {
+  const leftPoints = [...left];
+  const rightPoints = [...right];
+  const sharedLength = Math.min(leftPoints.length, rightPoints.length);
+  for (let index = 0; index < sharedLength; index += 1) {
+    const leftPoint = leftPoints[index]!.codePointAt(0)!;
+    const rightPoint = rightPoints[index]!.codePointAt(0)!;
+    if (leftPoint !== rightPoint) return leftPoint - rightPoint;
+  }
+  return leftPoints.length - rightPoints.length;
+}
+
+function compareRefs(left: ScopedThemeRef, right: ScopedThemeRef): number {
+  return compareCodePoints(scopedThemeKey(left), scopedThemeKey(right));
+}
+
+function assertPositiveBudget(value: number, label: string): number {
+  if (!Number.isSafeInteger(value) || value <= 0) throw new RangeError(`${label} 必须是正整数`);
+  return value;
+}
+
+function assertNonNegativeBytes(value: number, label: string): number {
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`${label} 必须是非负整数`);
+  return value;
+}
+
+function sortedDocuments(input: readonly DerivedThemeDocument[]): DerivedThemeDocument[] {
+  const documents = input
+    .map((document) => derivedThemeDocumentSchema.parse(document))
+    .sort((left, right) => compareRefs(left.themeRef, right.themeRef));
+  const seen = new Set<string>();
+  for (const document of documents) {
+    const key = scopedThemeKey(document.themeRef);
+    if (seen.has(key)) throw new Error(`主题文档重复：${key}`);
+    seen.add(key);
+  }
+  return documents;
+}
+
+function sortUnique(values: Iterable<string>): string[] {
+  return [...new Set(values)].sort(compareCodePoints);
+}
+
+function lexicalTokens(document: DerivedThemeDocument): readonly string[] {
+  const text = `${document.title}\n${document.summary}\n${document.searchText}`.normalize("NFKC").toLocaleLowerCase();
+  const tokens = new Set<string>();
+  for (const match of text.matchAll(/[\p{L}\p{N}]+/gu)) {
+    const token = match[0]!;
+    if (/^\p{Script=Han}+$/u.test(token)) {
+      for (const character of token) tokens.add(character);
+    } else if (token.length > 1) {
+      tokens.add(token);
+    }
+  }
+  return sortUnique(tokens);
+}
+
+function pairKey(themeRefs: readonly [ScopedThemeRef, ScopedThemeRef]): string {
+  return themeRefs.map(scopedThemeKey).join("|");
+}
+
+function orderedPair(left: ScopedThemeRef, right: ScopedThemeRef): [ScopedThemeRef, ScopedThemeRef] {
+  return compareRefs(left, right) < 0 ? [left, right] : [right, left];
+}
+
+function candidateFor(input: {
+  readonly themeRefs: readonly [ScopedThemeRef, ScopedThemeRef];
+  readonly origin: ConnectionCandidate["origin"];
+  readonly sharedTokens: readonly string[];
+  readonly supplementReason: string | null;
+}): ConnectionCandidate {
+  const themeRefs = orderedPair(input.themeRefs[0], input.themeRefs[1]);
+  const content = { themeRefs };
+  return connectionCandidateSchema.parse({
+    candidateKey: `candidate-${hashCanonical(content).slice("sha256:".length, "sha256:".length + 16)}`,
+    themeRefs,
+    origin: input.origin,
+    sharedTokens: sortUnique(input.sharedTokens),
+    supplementReason: input.supplementReason,
+  });
+}
+
+function allCrossBookPairs(documents: readonly DerivedThemeDocument[]): Array<[DerivedThemeDocument, DerivedThemeDocument]> {
+  const byBook = new Map<string, DerivedThemeDocument[]>();
+  for (const document of documents) {
+    const book = byBook.get(document.themeRef.bookKey) ?? [];
+    book.push(document);
+    byBook.set(document.themeRef.bookKey, book);
+  }
+  const books = [...byBook.keys()].sort(compareCodePoints);
+  const pairs: Array<[DerivedThemeDocument, DerivedThemeDocument]> = [];
+  for (let leftBook = 0; leftBook < books.length; leftBook += 1) {
+    for (let rightBook = leftBook + 1; rightBook < books.length; rightBook += 1) {
+      for (const leftDocument of byBook.get(books[leftBook]!)!) {
+        for (const rightDocument of byBook.get(books[rightBook]!)!) pairs.push([leftDocument, rightDocument]);
+      }
+    }
+  }
+  return pairs;
+}
+
+function retrievalCandidates(
+  pairs: readonly [DerivedThemeDocument, DerivedThemeDocument][],
+  tokenByDocument: ReadonlyMap<string, readonly string[]>,
+): ConnectionCandidate[] {
+  const inverted = new Map<string, Set<string>>();
+  for (const [key, tokens] of tokenByDocument.entries()) {
+    for (const token of tokens) {
+      const entries = inverted.get(token) ?? new Set<string>();
+      entries.add(key);
+      inverted.set(token, entries);
+    }
+  }
+  const candidates: ConnectionCandidate[] = [];
+  for (const [left, right] of pairs) {
+    const leftKey = scopedThemeKey(left.themeRef);
+    const rightKey = scopedThemeKey(right.themeRef);
+    const rightKeys = new Set<string>();
+    for (const token of tokenByDocument.get(leftKey) ?? []) {
+      if (inverted.get(token)?.has(rightKey)) rightKeys.add(token);
+    }
+    if (rightKeys.size > 0) {
+      candidates.push(candidateFor({
+        themeRefs: [left.themeRef, right.themeRef],
+        origin: "retrieval",
+        sharedTokens: [...rightKeys],
+        supplementReason: null,
+      }));
+    }
+  }
+  return candidates;
+}
+
+function mergeSupplements(
+  candidates: readonly ConnectionCandidate[],
+  supplements: readonly AgentSupplementThemePair[],
+  documents: readonly DerivedThemeDocument[],
+): ConnectionCandidate[] {
+  const documentKeys = new Set(documents.map((document) => scopedThemeKey(document.themeRef)));
+  const byPair = new Map(candidates.map((candidate) => [pairKey(candidate.themeRefs), candidate] as const));
+  for (const supplement of supplements) {
+    const [left, right] = supplement.themeRefs.map((ref) => scopedThemeRefSchema.parse(ref)) as [ScopedThemeRef, ScopedThemeRef];
+    const leftKey = scopedThemeKey(left);
+    const rightKey = scopedThemeKey(right);
+    if (!documentKeys.has(leftKey) || !documentKeys.has(rightKey)) throw new Error("Agent supplement 引用了不存在的主题文档");
+    if (left.bookKey === right.bookKey) throw new Error("Agent supplement 必须连接不同书籍");
+    if (leftKey === rightKey) throw new Error("Agent supplement 不得重复主题");
+    const themeRefs = orderedPair(left, right) as [ScopedThemeRef, ScopedThemeRef];
+    byPair.set(pairKey(themeRefs), candidateFor({
+      themeRefs,
+      origin: "agent_supplement",
+      sharedTokens: byPair.get(pairKey(themeRefs))?.sharedTokens ?? [],
+      supplementReason: supplement.reason,
+    }));
+  }
+  return [...byPair.values()].sort((left, right) => pairKey(left.themeRefs).localeCompare(pairKey(right.themeRefs)));
+}
+
+function encodedInputBytes(documents: readonly DerivedThemeDocument[], candidates: readonly ConnectionCandidate[]): number {
+  return Buffer.byteLength(canonicalJson({ documents, candidates }), "utf8");
+}
+
+function throwBudgetError(input: {
+  readonly mode: "exhaustive" | "retrieval";
+  readonly crossBookThemePairCount: number;
+  readonly candidateCount: number;
+  readonly encodedInputBytes: number;
+  readonly totalInputBytes: number;
+  readonly stageInputBudgetBytes: number;
+  readonly totalInputBudgetBytes: number;
+}): never {
+  throw new ConnectionThemePairBudgetExceededError(input);
+}
+
+export function generateConnectionCandidates(input: ConnectionCandidateGenerationInput): ConnectionCandidateSet {
+  const stageInputBudgetBytes = input.maxStageInputBytes ?? MAX_CURATION_STAGE_INPUT_BYTES;
+  const totalInputBudgetBytes = input.maxTotalInputBytes ?? MAX_CURATION_TOTAL_INPUT_BYTES;
+  const priorInputBytes = input.priorInputBytes ?? 0;
+  const pairLimit = input.exhaustiveThemePairLimit ?? EXHAUSTIVE_THEME_PAIR_LIMIT;
+  assertPositiveBudget(stageInputBudgetBytes, "MAX_CURATION_STAGE_INPUT_BYTES");
+  assertPositiveBudget(totalInputBudgetBytes, "MAX_CURATION_TOTAL_INPUT_BYTES");
+  assertNonNegativeBytes(priorInputBytes, "priorInputBytes");
+  assertNonNegativeBytes(pairLimit, "EXHAUSTIVE_THEME_PAIR_LIMIT");
+
+  const documents = sortedDocuments(input.documents);
+  const pairs = allCrossBookPairs(documents);
+  const tokenByDocument = new Map(documents.map((document) => [scopedThemeKey(document.themeRef), lexicalTokens(document)] as const));
+  const supplements = input.agentSupplement ?? [];
+  const exhaustive = pairs.map(([left, right]) => candidateFor({
+    themeRefs: [left.themeRef, right.themeRef],
+    origin: "exhaustive",
+    sharedTokens: [],
+    supplementReason: null,
+  }));
+  const exhaustiveBytes = encodedInputBytes(documents, exhaustive);
+  const useExhaustive = pairs.length <= pairLimit && exhaustiveBytes <= stageInputBudgetBytes;
+  const mode = useExhaustive ? "exhaustive" : "retrieval";
+  const candidates = useExhaustive
+    ? exhaustive
+    : mergeSupplements(retrievalCandidates(pairs, tokenByDocument), supplements, documents);
+  const encodedBytes = encodedInputBytes(documents, candidates);
+  const totalBytes = priorInputBytes + encodedBytes;
+  if (totalBytes > totalInputBudgetBytes || encodedBytes > stageInputBudgetBytes) {
+    return throwBudgetError({
+      mode,
+      crossBookThemePairCount: pairs.length,
+      candidateCount: candidates.length,
+      encodedInputBytes: encodedBytes,
+      totalInputBytes: totalBytes,
+      stageInputBudgetBytes,
+      totalInputBudgetBytes,
+    });
+  }
+
+  const receiptContent = {
+    schemaVersion: 1 as const,
+    algorithmVersion: ALGORITHM_VERSION,
+    mode,
+    themeDocumentRefs: documents.map((document) => document.themeRef),
+    crossBookThemePairCount: pairs.length,
+    candidateCount: candidates.length,
+    encodedInputBytes: encodedBytes,
+    totalInputBytes: totalBytes,
+    stageInputBudgetBytes,
+    totalInputBudgetBytes,
+    agentSupplementCount: mode === "retrieval" ? supplements.length : 0,
+  };
+  const receipt = connectionCandidateGenerationReceiptSchema.parse({
+    ...receiptContent,
+    receiptHash: hashCanonical(receiptContent),
+  });
+  return connectionCandidateSetSchema.parse({ schemaVersion: 1, mode, documents, candidates, receipt });
+}
+
+export { BUDGET_ERROR_CODE as CONNECTION_THEME_PAIR_BUDGET_EXCEEDED };
