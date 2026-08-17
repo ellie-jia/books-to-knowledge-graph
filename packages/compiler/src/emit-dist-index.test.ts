@@ -97,7 +97,12 @@ describe("buildDistIndex", () => {
     const entry = await load();
     const index = buildDistIndex([entry]);
     expect(index.collections[0]!.books).toEqual(
-      entry.data.books.map((book) => ({ bookKey: book.key, title: book.title })),
+      entry.data.books.map((book) => ({
+        bookKey: book.key,
+        title: book.title,
+        displayIndex: book.displayIndex,
+        colorToken: book.colorToken,
+      })),
     );
     expect(index.collections[0]!.books.map((book) => book.bookKey)).toEqual([
       "fixture-alpha",

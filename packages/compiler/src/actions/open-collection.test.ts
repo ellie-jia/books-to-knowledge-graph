@@ -57,7 +57,7 @@ async function writePublishedWorkspace(run: WorkflowRun = publishedRun()): Promi
     securityScan: { rulesVersion: "test", blockingFindingCount: 0, findingCount: 0, findings: [] },
     versions: { node: "20", icu: "1", compiler: "test" },
   };
-  const index = { schemaVersion: 1, collections: [{ collectionId: COLLECTION_ID, routeKey: ROUTE_KEY, name: "Fixture", description: "Fixture", books: [{ bookKey: "book-a", title: "Book A" }], bookCount: 1, presentationCount: 1, crossBookEdgeCount: 0, hasSkill: true }] };
+  const index = { schemaVersion: 1, collections: [{ collectionId: COLLECTION_ID, routeKey: ROUTE_KEY, name: "Fixture", description: "Fixture", books: [{ bookKey: "book-a", title: "Book A", displayIndex: 1, colorToken: "book-1" }], bookCount: 1, presentationCount: 1, crossBookEdgeCount: 0, hasSkill: true }] };
   const descriptorBase = {
       schemaVersion: 1, collectionId: COLLECTION_ID, routeKey: ROUTE_KEY, profile: "standard",
       agentSkill: { name: "curate-book-collection", skillVersion: "1.0.0", treeHash: SHA },

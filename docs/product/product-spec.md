@@ -806,9 +806,10 @@ source.paragraphRange({start: 42, end: 44})
 
 - Collection 名称、说明和 route key 由 Compiler 在双出口编译阶段聚合进 `index.json` 本身；
   列表页只读取这一份 index，不逐个请求各 Collection 的 `collection.json`；
-- 书籍摘要使用最小 portable 结构（`bookKey` 与策展短名称 `title`），同样由 Compiler 按
-  Collection 的 `bookKeys` 顺序聚合进 `index.json`，用于卡片展示书名，不携带 Parser 原始
-  完整书名，也不代表完整 Book 详情；
+- 书籍摘要使用最小 portable 身份结构（`bookKey`、策展短名称 `title`、`displayIndex` 与
+  `colorToken`），同样由 Compiler 按 Collection 的 `bookKeys` / `displayIndex` 顺序聚合进
+  `index.json`；列表卡直接消费这些字段显示书名和非唯一颜色徽章，不自行推断书籍颜色，不携带
+  Parser 原始完整书名，也不代表完整 Book 详情；
 - 知识展示数量由 Compiler 汇总 Canvas 预设和方法链；
 - 来源可追溯关联数量由 Compiler 统计最终 `edges.json` 中的书间关系；
 - Collection Skill 状态来自对应 `CollectionSkillManifest`；

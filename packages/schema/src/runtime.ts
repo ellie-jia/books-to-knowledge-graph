@@ -57,6 +57,9 @@ const distIndexBookSummarySchema = z
   .object({
     bookKey: z.string().min(1),
     title: z.string().min(1),
+    // Same identity fields as BookRuntime / overview BookSheet — list cards must not invent colors.
+    displayIndex: z.number().int().positive(),
+    colorToken: colorTokenSchema,
   })
   .strict();
 
@@ -74,7 +77,7 @@ export const distIndexSchema = z
             name: z.string().min(1),
             description: z.string().min(1),
             // 最小 portable 书籍摘要，保持 Collection bookKeys/displayIndex 顺序，供列表卡直接
-            // 渲染书名，不代表完整 Book 详情（规格 §6.1）。
+            // 渲染书名与 colorToken 徽章，不代表完整 Book 详情（规格 §6.1）。
             books: z.array(distIndexBookSummarySchema).min(1),
             bookCount: z.number().int().positive(),
             presentationCount: z.number().int().nonnegative(),
