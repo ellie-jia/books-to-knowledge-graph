@@ -16,6 +16,7 @@ describe("published Gate 5 contract", () => {
     expect(config).toContain('"grounded-skill-sources-published.spec.ts"');
     expect(config).toContain('"collection-delivery-surfaces-published.spec.ts"');
     expect(config).toContain('"collection-overview-published.spec.ts"');
+    expect(config).toContain('"book-map-node-detail-published.spec.ts"');
     expect(config).toContain("npm run prepare:e2e:published && npm run serve:published");
     expect(config).toContain("reuseExistingServer: false");
     expect(developmentConfig).toContain('"gate-7-generic-curation.spec.ts"');
@@ -38,6 +39,7 @@ describe("published Gate 5 contract", () => {
       "guided-reading-surfaces-published.spec.ts",
       "collection-delivery-surfaces-published.spec.ts",
       "collection-overview-published.spec.ts",
+      "book-map-node-detail-published.spec.ts",
     ]) {
       expect(developmentConfig).toContain(`"${publishedSpec}"`);
     }
@@ -103,5 +105,16 @@ describe("published Gate 5 contract", () => {
     const prepare = config.indexOf("npm run prepare:e2e:published && npm run serve:published");
     expect(prepare).toBeGreaterThanOrEqual(0);
     expect(config.indexOf("prepare:e2e:published")).toBeLessThan(config.indexOf("serve:published"));
+  });
+
+  it("keeps the published Book Map journey free of runtime and network interception", async () => {
+    const config = await readFile("packages/web/playwright.published.config.ts", "utf8");
+    const developmentConfig = await readFile("packages/web/playwright.config.ts", "utf8");
+    const spec = await readFile("packages/web/e2e/book-map-node-detail-published.spec.ts", "utf8");
+    expect(config).toContain('"book-map-node-detail-published.spec.ts"');
+    expect(developmentConfig).toContain('"book-map-node-detail-published.spec.ts"');
+    for (const forbidden of ["page.route(", "route.fulfill(", "runtime-fixtures", "/data/", "/skills/", "/local-sources/"]) {
+      expect(spec).not.toContain(forbidden);
+    }
   });
 });

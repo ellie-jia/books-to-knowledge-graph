@@ -24,6 +24,7 @@ export default defineConfig({
     "guided-reading-surfaces-published.spec.ts",
     "collection-delivery-surfaces-published.spec.ts",
     "collection-overview-published.spec.ts",
+    "book-map-node-detail-published.spec.ts",
   ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
