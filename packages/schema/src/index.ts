@@ -56,3 +56,4 @@ export * from "./curation-quality-review.js";
 export * from "./theme-summary-assessment.js";
 export * from "./skill-evaluation.js";
 export * from "./book-map-retrieval-quality.js";
+export * from "./connection-retrieval.js";
