@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { lstat, readFile, writeFile, mkdir, readdir } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { lstat, open, readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionAgentSupplementArtifactSchema, connectionCandidateSetSchema, connectionDispositionArtifactSchema, connectionsSchema, curationCompleteSubmissionSchema, parseBoundedConnectionDispositionArtifactJson, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
@@ -44,6 +45,44 @@ function outputDeclarationMatches(declaredPath: string, outputPath: string): boo
   return outputPath === declaration || outputPath.startsWith(declaration.endsWith("/") ? declaration : `${declaration}/`);
 }
 
+async function writeNewRegularFile(workspaceRoot: string, relativePath: string, contents: string): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const absolutePath = resolve(root, relativePath);
+  await assertNoSymlinkAncestors(root, relativePath);
+  await mkdir(dirname(absolutePath), { recursive: true, mode: 0o700 });
+  await assertNoSymlinkAncestors(root, relativePath);
+  const handle = await open(
+    absolutePath,
+    fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW,
+    0o600,
+  );
+  try {
+    await handle.writeFile(contents, "utf8");
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await assertNoSymlinkAncestors(root, relativePath);
+}
+
+async function rewriteRegularFile(workspaceRoot: string, relativePath: string, contents: string): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const absolutePath = resolve(root, relativePath);
+  await assertNoSymlinkAncestors(root, relativePath);
+  const info = await lstat(absolutePath);
+  if (info.isSymbolicLink() || !info.isFile()) throw new Error(`Compiler 写入目标必须是普通文件：${relativePath}`);
+  const handle = await open(absolutePath, fsConstants.O_WRONLY | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW);
+  try {
+    await handle.writeFile(contents, "utf8");
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await assertNoSymlinkAncestors(root, relativePath);
+  const finalInfo = await lstat(absolutePath);
+  if (finalInfo.isSymbolicLink() || !finalInfo.isFile()) throw new Error(`Compiler 写入目标发生变化：${relativePath}`);
+}
+
 async function sha256File(path: string): Promise<{ readonly sha256: string; readonly bytes: number }> {
   const info = await lstat(path);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error(`Agent stage output 必须是普通文件：${path}`);
@@ -56,23 +95,35 @@ async function assertCompletionOutputs(
   run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
   request: AgentStageRequest,
   completion: import("@bkg/schema").AgentStageCompletion,
+  maxOutputBytes: number,
 ): Promise<void> {
   const candidateRoot = resolve(workspaceRoot, `.work/collections/${run.runId}`);
   const outputRoot = resolve(workspaceRoot, `.work/collections/${run.runId}/agent-curation/completions`);
   const seen = new Set<string>();
+  const coveredDeclarations = new Set<string>();
+  let outputBytes = 0;
   for (const output of completion.outputFiles) {
     if (seen.has(output.path)) throw new Error(`stage completion output 重复：${output.path}`);
     seen.add(output.path);
     if (isCompilerOwnedLock(output.path)) throw new Error(`Agent stage 不得写入 Compiler-owned lock：${output.path}`);
+    await assertNoSymlinkAncestors(workspaceRoot, output.path);
     const absolute = resolve(workspaceRoot, output.path);
     if (!pathInside(candidateRoot, absolute)) throw new Error(`Agent stage output 路径逃出 candidate root：${output.path}`);
-    if (!request.declaredOutputs.some((declared) => outputDeclarationMatches(declared, output.path))) {
+    const matchingDeclarations = request.declaredOutputs.filter((declared) => outputDeclarationMatches(declared, output.path));
+    if (matchingDeclarations.length === 0) {
       throw new Error(`stage completion output 未在 declaredOutputs 中声明：${output.path}`);
     }
+    for (const declaration of matchingDeclarations) coveredDeclarations.add(declaration);
     const actual = await sha256File(absolute);
     if (actual.sha256 !== output.sha256 || actual.bytes !== output.bytes) {
       throw new Error(`stage completion output 哈希或字节数不匹配：${output.path}`);
     }
+    outputBytes += output.bytes;
+  }
+  if (outputBytes > maxOutputBytes) throw new Error(`stage completion 输出 ${outputBytes} bytes 超过已确认上限 ${maxOutputBytes}`);
+  if (completion.stage === "connections") {
+    const missing = request.declaredOutputs.filter((declared) => !coveredDeclarations.has(declared));
+    if (missing.length > 0) throw new Error(`connections completion 缺少声明输出：${missing.join(", ")}`);
   }
   if (completion.stage === "quality-review" && completion.outputFiles.length === 0) {
     throw new Error("quality-review completion 必须包含实际输出文件");
@@ -154,7 +205,7 @@ function stageRoots(run: AgentStageRootContext, stage: AgentStage): { inputs: st
         ...run.affectedBookKeys.map((bookKey) => `${run.curationRoot}/books/${bookKey}/book-map.yaml`),
       ],
     };
-    case "connections": return { inputs: [`${run.curationRoot}/books`, `${privateRoot}/promotion-finalizations`, "curation/collections", connectionCandidatesRelativePath(run.runId), connectionSupplementsRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, connectionDispositionRelativePath(run.runId)] };
+    case "connections": return { inputs: [`${run.curationRoot}/books`, `${run.curationRoot}/collections/${run.targetRouteKey}/collection.yaml`, `${privateRoot}/promotion-finalizations`, "curation/collections", connectionCandidatesRelativePath(run.runId), connectionSupplementsRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, connectionDispositionRelativePath(run.runId)] };
     case "presentations": return { inputs: [`${run.curationRoot}/books`, `${collectionRoot}/connections.yaml`], outputs: [`${collectionRoot}/views`] };
     case "guides": return { inputs: [`${collectionRoot}/views`, `${run.curationRoot}/books`], outputs: [`${collectionRoot}/views`] };
     case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, connectionDispositionRelativePath(run.runId), `${privateRoot}/theme-summary-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
@@ -249,7 +300,7 @@ async function readConnectionSupplements(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     contents = canonicalJsonFile({ schemaVersion: 1, runId: run.runId, requestHash, supplements: [] });
-    await writeFile(absolutePath, contents, { encoding: "utf8", mode: 0o600 });
+    await writeNewRegularFile(root, relativePath, contents);
   }
   await assertNoSymlinkAncestors(root, relativePath);
   const artifact = connectionAgentSupplementArtifactSchema.parse(JSON.parse(contents));
@@ -326,7 +377,16 @@ async function prepareConnectionCandidateArtifact(
   if (existing !== null && existing !== contents) {
     throw new Error(`connection-candidates.json 已存在且内容不同：${relativePath}`);
   }
-  if (existing === null) await writeFile(absolutePath, contents, { encoding: "utf8", mode: 0o600 });
+  if (existing === null) {
+    try {
+      await writeNewRegularFile(root, relativePath, contents);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      await assertNoSymlinkAncestors(root, relativePath);
+      existing = await readFile(absolutePath, "utf8");
+      if (existing !== contents) throw new Error(`connection-candidates.json 已存在且内容不同：${relativePath}`);
+    }
+  }
   await assertNoSymlinkAncestors(root, relativePath);
   return encoded.artifact ?? generated;
 }
@@ -357,6 +417,7 @@ async function validateStageSemantics(
   profile: "quick" | "standard" | "deep",
   stages: readonly AgentStage[],
   expectedCandidateHash?: string,
+  maxOutputBytes = Number.POSITIVE_INFINITY,
 ): Promise<void> {
   const root = resolve(workspaceRoot);
   const privateRoot = join(root, `.work/collections/${run.runId}/agent-curation/candidates`);
@@ -435,7 +496,13 @@ async function validateStageSemantics(
       dispositions: artifact.dispositions,
       acceptedConnections: connections.connections,
     });
-    await writeFile(artifactPath, canonicalJsonFile(receipt), { encoding: "utf8", mode: 0o600 });
+    const receiptContents = canonicalJsonFile(receipt);
+    const connectionsPath = join(root, run.curationRoot, "collections", run.targetRouteKey, "connections.yaml");
+    const connectionsInfo = await lstat(connectionsPath);
+    if (connectionsInfo.isSymbolicLink() || !connectionsInfo.isFile()) throw new Error("connections.yaml 必须是普通文件");
+    const finalOutputBytes = Buffer.byteLength(receiptContents, "utf8") + connectionsInfo.size;
+    if (finalOutputBytes > maxOutputBytes) throw new Error(`connections 最终输出 ${finalOutputBytes} bytes 超过已确认上限 ${maxOutputBytes}`);
+    await rewriteRegularFile(root, connectionDispositionRelativePath(run.runId), receiptContents);
     return;
   }
   if (stage === "presentations" || stage === "guides") {
@@ -560,8 +627,8 @@ export async function validateAgentStage(workspaceRoot: string, runId: string, s
   if (input.bytes !== request.inputBytes || input.hash !== request.inputHash || completion.actualInputBytes !== input.bytes || completion.actualInputHash !== input.hash) {
     throw new Error("stage input 在 prepare 与 completion 之间发生变化或 completion 未绑定真实输入");
   }
-  await assertCompletionOutputs(workspaceRoot, run, request, completion);
-  await validateStageSemantics(workspaceRoot, run, stage, progress.profile, progress.requiredStages, request.inputHash);
+  await assertCompletionOutputs(workspaceRoot, run, request, completion, stageBudget?.maxOutputBytes ?? Number.POSITIVE_INFINITY);
+  await validateStageSemantics(workspaceRoot, run, stage, progress.profile, progress.requiredStages, request.inputHash, stageBudget?.maxOutputBytes);
   const completionHash = hashCanonical(completion);
   const next: AgentCurationProgress = { ...progress, currentStageIndex: progress.currentStageIndex + 1, completedStageHashes: [...progress.completedStageHashes, { stage, completionHash }], revision: progress.revision + 1, previousHash: hashAgentProgress(progress) };
   await writeAgentProgress(workspaceRoot, next, { expectedRevision: progress.revision, expectedPreviousHash: hashAgentProgress(progress) });

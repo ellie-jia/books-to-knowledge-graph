@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -184,6 +184,8 @@ async function driveRecordedRun(
       root: string,
       run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
     ) => Promise<void>;
+    readonly omitConnectionOutput?: boolean;
+    readonly symlinkConnectionOutput?: boolean;
   } = {},
 ): Promise<{ root: string; pairCount: number; run: WorkflowRun }> {
   bookKeys = [...bookKeys].sort();
@@ -209,6 +211,14 @@ async function driveRecordedRun(
       expect(candidateArtifact.documents).toHaveLength(bookKeys.length);
     }
     const outputFiles = await writeStageOutputs(root, run, stageRequest, bookKeys);
+    if (stage === "connections" && options.symlinkConnectionOutput) {
+      const outputPath = join(root, `${run.curationRoot}/collections/${run.targetRouteKey}/connections.yaml`);
+      const outsidePath = join(root, "outside-connections.yaml");
+      await writeFile(outsidePath, "connections: []\n", "utf8");
+      await rm(outputPath);
+      await symlink(outsidePath, outputPath);
+    }
+    if (stage === "connections" && options.omitConnectionOutput) outputFiles.pop();
     const completion = {
       schemaVersion: 1, runId, requestHash: stageRequest.requestHash, stage, stageIndex: stageRequest.stageIndex,
       execution: stageRequest.execution, actualInputBytes: stageRequest.inputBytes, actualInputHash: stageRequest.inputHash,
@@ -232,6 +242,16 @@ async function driveRecordedRun(
 }
 
 describe("recorded generic curation protocol", () => {
+  it("requires a connections completion to cover every declared output", async () => {
+    await expect(driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"], { omitConnectionOutput: true }))
+      .rejects.toThrow(/connections completion 缺少声明输出/);
+  });
+
+  it("rejects a connections completion that points at a symlinked output", async () => {
+    await expect(driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"], { symlinkConnectionOutput: true }))
+      .rejects.toThrow(/symlink/);
+  });
+
   it("replays the one-book branch without pair assessments and without model/provider data", async () => {
     const first = await driveRecordedRun(["urban-balcony-gardening"]);
     expect(first.pairCount).toBe(0);
