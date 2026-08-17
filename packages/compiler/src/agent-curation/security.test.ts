@@ -121,6 +121,17 @@ describe("Agent curation security boundaries", () => {
     await expect(validateAgentStage(workspaceRoot, RUN_ID, "chapter-digests")).rejects.toThrow(/symlink/);
   });
 
+  it("keeps final output hashing on an O_NOFOLLOW handle with metadata rechecks", async () => {
+    const source = await readFile(new URL("./actions.ts", import.meta.url), "utf8");
+
+    expect(source).toContain("fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW");
+    expect(source).toContain("const openedInfo = await handle.stat();");
+    expect(source).toContain("const afterInfo = await handle.stat();");
+    expect(source).toContain("const bytes = await handle.readFile();");
+    expect(source).toContain("Node on macOS does not expose openat(2) here");
+    expect(source).toContain("best-effort containment");
+  });
+
   it("rewrites a hard-linked receipt without mutating the linked inode", async () => {
     await freshWorkspace();
     const receipt = join(workspaceRoot, "receipt.json");

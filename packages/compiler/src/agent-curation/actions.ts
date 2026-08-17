@@ -146,8 +146,24 @@ export async function rewriteRegularFile(workspaceRoot: string, relativePath: st
 async function sha256File(path: string): Promise<{ readonly sha256: string; readonly bytes: number }> {
   const info = await lstat(path);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error(`Agent stage output 必须是普通文件：${path}`);
-  const bytes = await readFile(path);
-  return { sha256: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, bytes: bytes.byteLength };
+
+  // Node on macOS does not expose openat(2) here, so this is best-effort containment, not fully
+  // race-proof: O_NOFOLLOW and identity checks narrow the path-swap window without closing it.
+  const handle = await open(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  try {
+    const openedInfo = await handle.stat();
+    if (!openedInfo.isFile() || openedInfo.dev !== info.dev || openedInfo.ino !== info.ino || openedInfo.size !== info.size) {
+      throw new Error(`Agent stage output 在读取期间发生替换或变化：${path}`);
+    }
+    const bytes = await handle.readFile();
+    const afterInfo = await handle.stat();
+    if (afterInfo.dev !== openedInfo.dev || afterInfo.ino !== openedInfo.ino || afterInfo.size !== openedInfo.size) {
+      throw new Error(`Agent stage output 在读取期间发生变化：${path}`);
+    }
+    return { sha256: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, bytes: bytes.byteLength };
+  } finally {
+    await handle.close();
+  }
 }
 
 async function assertCompletionOutputs(
@@ -444,7 +460,7 @@ async function prepareConnectionCandidateArtifact(
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       await assertNoSymlinkAncestors(root, relativePath);
       existing = await readFile(absolutePath, "utf8");
-      if (existing !== contents) throw new Error(`connection-candidates.json 已存在且内容不同：${relativePath}`);
+      if (existing !== contents) throw new Error(`connection-candidates.json 已存在且内容不同：${relativePath}`, { cause: error });
     }
   }
   await assertNoSymlinkAncestors(root, relativePath);
