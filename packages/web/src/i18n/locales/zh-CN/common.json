@@ -40,8 +40,7 @@
     "crossBookEdgeCount_one": "{{count}} 个来源可追溯关联",
     "crossBookEdgeCount_other": "{{count}} 个来源可追溯关联",
     "skillAvailable": "已生成 Collection Skill",
-    "skillUnavailable": "暂无 Collection Skill",
-    "bookSeparator": "、"
+    "skillUnavailable": "暂无 Collection Skill"
   },
   "collection": {
     "sourceChanged_one": "{{count}} 个知识点因原文来源变化暂时不可用，正在等待重新核对。",
@@ -51,6 +50,10 @@
     "booksHeading": "书籍 · {{count}} 本",
     "themeCoverageHeading": "知识主题 · {{count}} 个",
     "nodesHeading": "核心知识点 · {{count}} 个",
+    "tallyBooks": "{{count}} 本书",
+    "tallyThemes": "{{count}} 个主题",
+    "tallyNodes": "{{count}} 个知识点",
+    "tallyConnections": "{{count}} 条跨书连接",
     "themeCoverageDescription": "主题将书中讨论同一问题的知识点归在一起，帮助你快速了解这组书覆盖了哪些问题与方法。",
     "viewAllThemes": "在知识全景中查看全部 {{count}} 个主题",
     "connectionsHeading": "书间关联 · {{count}} 条",
@@ -70,6 +73,7 @@
   },
   "overviewBookShelf": {
     "heading": "书架",
+    "description": "每本书下面是它自己的主题脉络。<strong>实心点</strong>表示这个主题和别的书接上了，<strong>空心点</strong>表示这一块目前只有这一本书讲。点主题看它讲什么，点「打开单书地图」进这本书的完整脉络。",
     "themesLabel": "主题",
     "themeCount_one": "{{count}} 个主题",
     "themeCount_other": "{{count}} 个主题",
@@ -81,13 +85,13 @@
     "themeNodeCount_other": "{{count}} 个知识点",
     "connected": "已连接",
     "unconnected": "未连接",
-    "openBookMap": "打开单书地图",
+    "openBookMap": "打开《{{title}}》单书地图 →",
     "expandThemeSummary": "展开主题摘要",
     "collapseThemeSummary": "收起主题摘要"
   },
   "overviewConnectionList": {
     "empty": "暂无可靠的书间关联。",
-    "viewExplore": "查看专题视图",
+    "viewExplore": "查看专题视图 →",
     "noExploreView": "没有已策展探索视图",
     "nodePairLabel": "{{nodeA}} 与 {{nodeB}}",
     "bookPairLabel": "{{bookA}} 与 {{bookB}}",

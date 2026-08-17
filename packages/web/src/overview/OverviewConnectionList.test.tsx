@@ -99,7 +99,10 @@ describe("OverviewConnectionList", () => {
 
     expect(within(row).getByText(connection.title)).toBeTruthy();
     expect(within(row).getByText("互补搭配")).toBeTruthy();
-    expect(within(row).getByTestId("overview-connection-books")).toHaveTextContent(`${connection.bookTitles[0]} × ${connection.bookTitles[1]}`);
+    expect(within(row).getByTestId("overview-connection-relation")).toHaveClass(
+      "overview-connection-relation--complementary_combination",
+    );
+    expect(within(row).queryByTestId("overview-connection-books")).toBeNull();
     expect(within(row).getByText(connection.nodeTitles[0]!)).toBeTruthy();
     expect(within(row).getByText(connection.nodeTitles[1]!)).toBeTruthy();
     expect(within(row).getByText(connection.explanation)).toBeTruthy();
@@ -107,11 +110,8 @@ describe("OverviewConnectionList", () => {
       "aria-label",
       `${connection.nodeTitles[0]} 与 ${connection.nodeTitles[1]}`,
     );
-    expect(within(row).getByTestId("overview-connection-books")).toHaveAttribute(
-      "aria-label",
-      `${connection.bookTitles[0]} 与 ${connection.bookTitles[1]}`,
-    );
     expect(within(row).getByRole("link", { name: /关系标题 1.*互补搭配/ })).toHaveAttribute("href", connection.href!);
+    expect(within(row).getByRole("link", { name: /关系标题 1.*互补搭配/ })).toHaveTextContent("查看专题视图 →");
   });
 
   it("does not invent an anchor or disabled button when the target is null", () => {

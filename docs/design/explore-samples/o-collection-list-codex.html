@@ -145,6 +145,7 @@ h1{font-family:var(--serif);font-size:40px;line-height:1.22;font-weight:600;marg
 <script>
 const D = {"collections": [{"routeKey": "negotiation-strategy--a13f2c", "name": "谈判策略", "description": "比较两本谈判经典在策略节奏、利益分析、信息获取与决策结构上的互补方法。", "bookCount": 2, "books": [{"key": "advantage", "title": "优势谈判", "colorToken": "book-1", "displayIndex": 1}, {"key": "harvard", "title": "哈佛商学院谈判课", "colorToken": "book-2", "displayIndex": 2}], "crossBookEdges": 12, "views": 8, "hasSkill": true, "unnamed": false, "noDescription": false}, {"routeKey": "negotiation-collection--f3dc36", "name": "negotiation-collection", "description": "negotiation-collection", "bookCount": 3, "books": [{"key": "advantage", "title": "优势谈判", "colorToken": "book-1", "displayIndex": 1}, {"key": "harvard", "title": "哈佛商学院谈判课", "colorToken": "book-2", "displayIndex": 2}, {"key": "negotiation", "title": "谈判", "colorToken": "book-3", "displayIndex": 3}], "crossBookEdges": 3, "views": 2, "hasSkill": true, "unnamed": true, "noDescription": true}, {"routeKey": "regenerative-growing--477e79", "name": "再生种植知识", "description": "再生种植知识", "bookCount": 2, "books": [{"key": "soil-ecosystems", "title": "土壤生态的观察循环", "colorToken": "book-1", "displayIndex": 1}, {"key": "urban-balcony-gardening", "title": "阳台种植的循环工作法", "colorToken": "book-2", "displayIndex": 2}], "crossBookEdges": 1, "views": 2, "hasSkill": true, "unnamed": false, "noDescription": true}], "totals": {"n": 3, "books": 7, "edges": 16}};
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bookAccent = { "book-1": "var(--bk1)", "book-2": "var(--bk2)", "book-3": "var(--bk3)" };
 
 let query = "", sortBy = "name";
 function render() {
@@ -158,7 +159,7 @@ function render() {
       <div>
         <p class="rname">${esc(c.name)}${c.unnamed ? `<span class="unnamed">未命名</span>` : ""}</p>
         ${c.noDescription ? "" : `<p class="rdesc">${esc(c.description)}</p>`}
-        <p class="rbooks">${c.books.map((b) => `<span>${esc(b.title)}</span>`).join("")}</p>
+        <p class="rbooks">${c.books.map((b) => `<span style="--bkc:${bookAccent[b.colorToken] || "var(--bk1)"}"><i>${b.displayIndex}</i>${esc(b.title)}</span>`).join("")}</p>
       </div>
       <div class="rstats">
         <span class="edges"><b class="${c.crossBookEdges < 5 ? "thin" : ""}">${c.crossBookEdges}</b> 条跨书关系</span>

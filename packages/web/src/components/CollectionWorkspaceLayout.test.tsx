@@ -25,8 +25,8 @@ const MULTI_BOOK_ENTRY = {
   name: "谈判策略",
   description: "d",
   books: [
-    { bookKey: "advantage", title: "优势谈判" },
-    { bookKey: "harvard", title: "哈佛商学院谈判课" },
+    { bookKey: "advantage", title: "优势谈判", displayIndex: 1, colorToken: "book-1" },
+    { bookKey: "harvard", title: "哈佛商学院谈判课", displayIndex: 2, colorToken: "book-2" },
   ],
   bookCount: 2,
   presentationCount: 8,
@@ -37,7 +37,7 @@ const MULTI_BOOK_ENTRY = {
 const SINGLE_BOOK_ENTRY = {
   ...MULTI_BOOK_ENTRY,
   routeKey: SINGLE_BOOK_ROUTE,
-  books: [{ bookKey: "advantage", title: "优势谈判" }],
+  books: [{ bookKey: "advantage", title: "优势谈判", displayIndex: 1, colorToken: "book-1" }],
   bookCount: 1,
   crossBookEdgeCount: 0,
   hasSkill: false,

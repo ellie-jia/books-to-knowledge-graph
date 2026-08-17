@@ -48,13 +48,13 @@ export function CollectionOverviewPage() {
         <h1>{model.name}</h1>
         <p className="collection-overview-description" data-testid="collection-description">{model.description}</p>
         <p className="collection-overview-tally" data-testid="collection-overview-tally">
-          {t("common:collectionOverview.booksHeading", { count: model.tally.bookCount })}
+          {t("common:collectionOverview.tallyBooks", { count: model.tally.bookCount })}
           {" · "}
-          {t("common:collectionOverview.themeCoverageHeading", { count: model.tally.themeCount })}
+          {t("common:collectionOverview.tallyThemes", { count: model.tally.themeCount })}
           {" · "}
-          {t("common:collectionOverview.nodesHeading", { count: model.tally.nodeCount })}
+          {t("common:collectionOverview.tallyNodes", { count: model.tally.nodeCount })}
           {" · "}
-          {t("common:collectionOverview.connectionsHeading", { count: model.tally.connectionCount })}
+          {t("common:collectionOverview.tallyConnections", { count: model.tally.connectionCount })}
         </p>
       </header>
 

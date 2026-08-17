@@ -131,6 +131,7 @@
   --ink-2: var(--text);
   --green: var(--green-text);
   --rule: var(--border);
+  --rule-strong: var(--border-strong);
 
   color-scheme: light;
 }
@@ -1278,7 +1279,7 @@ main {
   margin: 0 0 var(--space-2);
   color: var(--text-strong);
   font-family: var(--font-serif);
-  font-size: var(--font-size-item);
+  font-size: var(--font-size-lede);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -1293,11 +1294,43 @@ main {
 }
 
 .collection-directory-books {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
   color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: var(--font-size-meta);
   line-height: var(--line-height-ui);
+}
+
+.collection-directory-book {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.collection-directory-book--book-1 { --book-accent: var(--book-1); }
+.collection-directory-book--book-2 { --book-accent: var(--book-2); }
+.collection-directory-book--book-3 { --book-accent: var(--book-3); }
+.collection-directory-book--book-4 { --book-accent: var(--book-4); }
+.collection-directory-book--book-5 { --book-accent: var(--book-5); }
+.collection-directory-book--book-6 { --book-accent: var(--book-6); }
+
+/* Same color source as overview-book-display-index: Book.colorToken → --book-accent. */
+.collection-directory-book-index {
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-sheet);
+  background: var(--book-accent);
+  color: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-nano);
+  font-style: normal;
+  line-height: 1;
 }
 
 .collection-directory-facts {
@@ -1403,7 +1436,7 @@ main {
 
 .collection-overview-tally {
   margin: 0;
-  color: var(--ink-2);
+  color: var(--ink-3);
   font-family: var(--font-mono);
   font-size: var(--font-size-micro);
   letter-spacing: 0.04em;
@@ -1433,6 +1466,14 @@ main {
   padding-bottom: var(--space-3);
   border-bottom: 2px solid var(--ink);
   margin-bottom: var(--space-3);
+}
+
+.overview-book-shelf-description {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-5);
+  color: var(--ink-2);
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-prose);
 }
 
 .overview-book-shelf__list {
@@ -1586,20 +1627,20 @@ main {
   width: 5px;
   height: 5px;
   flex: none;
+  box-sizing: content-box;
   border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
 }
 
 .overview-book-theme-chip[data-connected="true"]::before {
+  border-color: var(--green);
   background: var(--green);
 }
 
 .overview-book-theme-chip[data-connected="false"]::before {
-  border: 1px solid var(--rule-strong);
+  border-color: var(--rule-strong);
   background: transparent;
-}
-
-.overview-book-theme-chip > span[aria-hidden="true"] {
-  display: none;
 }
 
 .overview-book-theme-chip:hover,
@@ -1609,8 +1650,7 @@ main {
   color: var(--ink);
 }
 
-.overview-book-theme-chip > span:nth-child(3),
-.overview-book-theme-state {
+.overview-book-theme-chip > span:nth-child(2) {
   color: var(--ink-2);
   font-family: var(--font-mono);
   font-size: var(--font-size-nano);
@@ -1632,11 +1672,10 @@ main {
   min-inline-size: var(--touch-target-min);
   min-block-size: var(--touch-target-min);
   align-items: center;
-  gap: var(--space-2);
   color: var(--ink-2);
-  font-size: var(--font-size-ui);
+  font-size: var(--font-size-meta);
   text-decoration: none;
-  text-underline-offset: 0.25em;
+  border-bottom: 1px solid var(--rule-strong);
 }
 
 .overview-section-link,
@@ -1645,15 +1684,9 @@ main {
   min-inline-size: var(--touch-target-min);
   min-block-size: var(--touch-target-min);
   align-items: center;
-  gap: var(--space-2);
   color: var(--ink-2);
-  font-size: var(--font-size-ui);
+  font-size: var(--font-size-meta);
   text-decoration: none;
-  text-underline-offset: 0.25em;
-}
-
-.overview-book-map-link,
-.overview-connection-link {
   border-bottom: 1px solid var(--rule-strong);
 }
 
@@ -1661,8 +1694,8 @@ main {
 .overview-section-link:hover,
 .overview-connection-link:hover {
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--ink);
+  border-bottom-color: var(--ink);
+  text-decoration: none;
 }
 
 .collection-overview-page > section[aria-labelledby="overview-connections-heading"] {
@@ -1726,31 +1759,64 @@ main {
 
 .overview-connection-relation {
   flex: none;
+  padding: 2px 6px;
+  border-radius: var(--radius-sheet);
+  background: var(--surface-sunk);
   color: var(--ink-2);
   font-family: var(--font-mono);
   font-size: var(--font-size-nano);
   letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
-.overview-connection-nodes,
-.overview-connection-row [data-testid="overview-connection-books"] {
+.overview-connection-relation--diverges,
+.overview-connection-relation--contradicts {
+  background: #fbe9e7;
+  color: #8c2f26;
+}
+
+.overview-connection-relation--convergent_conclusion,
+.overview-connection-relation--different_methods_same_goal {
+  background: #e4f1e6;
+  color: #1f5c34;
+}
+
+.overview-connection-relation--complementary_combination,
+.overview-connection-relation--common_question,
+.overview-connection-relation--shared_domain,
+.overview-connection-relation--supports,
+.overview-connection-relation--partial_overlap {
+  background: #e8eef6;
+  color: #284b70;
+}
+
+.overview-connection-relation--knowledge_to_action {
+  background: #f2ecdc;
+  color: #6b5320;
+}
+
+.overview-connection-relation--different_levels,
+.overview-connection-relation--multiple_perspectives,
+.overview-connection-relation--different_contexts,
+.overview-connection-relation--condition_limits {
+  background: #ece9f2;
+  color: #4a3b6b;
+}
+
+.overview-connection-nodes {
   margin: 0 0 var(--space-2);
-  color: var(--ink-2);
+  color: var(--ink-3);
   font-family: var(--font-mono);
-  font-size: var(--font-size-nano);
+  font-size: var(--font-size-micro);
   letter-spacing: 0.04em;
   line-height: var(--line-height-ui);
 }
 
-.overview-connection-row [data-testid="overview-connection-books"] {
-  color: var(--ink-2);
-}
-
 .overview-connection-row [data-testid="overview-connection-explanation"] {
-  max-width: var(--measure-wide);
+  max-width: var(--measure);
   margin: 0 0 var(--space-2);
   color: var(--ink-2);
-  font-size: var(--font-size-ui);
+  font-size: var(--font-size-meta);
   line-height: var(--line-height-prose);
 }
 
@@ -1763,7 +1829,8 @@ main {
   display: inline-flex;
   min-block-size: var(--touch-target-min);
   align-items: center;
-  color: var(--ink-2);
+  color: var(--ink-3);
+  border-bottom: 0;
 }
 
 .overview-connection-toggle {
@@ -1833,6 +1900,7 @@ main {
   }
 
   .overview-book-theme-chip[data-connected="false"]::before {
+    border-color: CanvasText;
     background: Canvas;
   }
 

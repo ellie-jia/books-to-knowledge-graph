@@ -51,6 +51,7 @@ describe("OverviewBookShelf", () => {
     expect(container.querySelector('[aria-orientation="horizontal"]')).toBeNull();
     expect(screen.queryByRole("button", { name: /previous|next|上一本|下一本/i })).toBeNull();
     expect(screen.getByRole("heading", { name: "书架" })).toBeTruthy();
+    expect(screen.getByText(/每本书下面是它自己的主题脉络/)).toHaveClass("overview-book-shelf-description");
   });
 
   it("renders the required book facts and keeps the full title in an accessible tooltip", async () => {
@@ -64,7 +65,7 @@ describe("OverviewBookShelf", () => {
     expect(within(sheet).getByText("2 个主题")).toBeTruthy();
     expect(within(sheet).getByText("2 个章节")).toBeTruthy();
     expect(within(sheet).getByText("3 个知识点")).toBeTruthy();
-    expect(within(sheet).getByRole("link", { name: "打开单书地图" })).toHaveAttribute("href", BOOKS[0]!.href);
+    expect(within(sheet).getByRole("link", { name: "打开《短标题 1》单书地图 →" })).toHaveAttribute("href", BOOKS[0]!.href);
 
     const shortTitle = within(sheet).getByRole("heading", { name: "短标题 1" });
     const tooltip = within(sheet).getByRole("tooltip");
@@ -82,7 +83,7 @@ describe("OverviewBookShelf", () => {
 
   it("keeps the Book Map link as a real 44 by 44 touch target", () => {
     const { container } = renderShelf([BOOKS[0]!]);
-    const link = screen.getByRole("link", { name: "打开单书地图" });
+    const link = screen.getByRole("link", { name: "打开《短标题 1》单书地图 →" });
 
     expect(link).toHaveClass("overview-book-map-link");
     expect(link).not.toHaveAttribute("style");
@@ -97,7 +98,7 @@ describe("OverviewBookShelf", () => {
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 
-  it("keeps themes in source order and exposes connected state beyond marker styling", () => {
+  it("keeps themes in source order and exposes connected state through accessible labels", () => {
     renderShelf([BOOKS[0]!]);
     const sheet = screen.getByTestId("overview-book-sheet");
     const chips = within(sheet).getAllByRole("button");
@@ -108,12 +109,12 @@ describe("OverviewBookShelf", () => {
     ]);
     expect(chips[0]).toHaveTextContent("2 个知识点");
     expect(chips[1]).toHaveTextContent("1 个知识点");
-    expect(chips[0]).toHaveTextContent("已连接");
-    expect(chips[1]).toHaveTextContent("未连接");
+    expect(chips[0]).not.toHaveTextContent("已连接");
+    expect(chips[1]).not.toHaveTextContent("未连接");
     expect(chips[0]).toHaveAttribute("data-connected", "true");
     expect(chips[1]).toHaveAttribute("data-connected", "false");
-    expect(chips[0]).toHaveTextContent("●");
-    expect(chips[1]).toHaveTextContent("○");
+    expect(chips[0]).toHaveAccessibleName(/已连接/);
+    expect(chips[1]).toHaveAccessibleName(/未连接/);
     expect(within(sheet).getByRole("group", { name: "主题" })).toContainElement(chips[0]!);
   });
 

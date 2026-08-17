@@ -9,8 +9,8 @@ const COLLECTION: CollectionCardModel = {
   name: "谈判策略",
   description: "比较两本谈判经典在策略节奏、利益分析、信息获取与决策结构上的互补方法。",
   books: [
-    { bookKey: "advantage", title: "优势谈判" },
-    { bookKey: "harvard", title: "哈佛商学院谈判课" },
+    { bookKey: "advantage", title: "优势谈判", displayIndex: 1, colorToken: "book-1" },
+    { bookKey: "harvard", title: "哈佛商学院谈判课", displayIndex: 2, colorToken: "book-2" },
   ],
   bookCount: 2,
   presentationCount: 5,
@@ -66,10 +66,20 @@ describe("CollectionCard", () => {
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("article")).toBeNull();
     expect(screen.queryByTestId("collection-card")).toBeNull();
+
+    const books = screen.getByTestId("collection-card-books");
+    expect(books.querySelectorAll(".collection-directory-book")).toHaveLength(2);
+    expect(books.querySelector(".collection-directory-book--book-1")).toHaveTextContent("1优势谈判");
+    expect(books.querySelector(".collection-directory-book--book-2")).toHaveTextContent("2哈佛商学院谈判课");
   });
 
   it("keeps the direct single-book destination", () => {
-    const singleBook = { ...COLLECTION, routeKey: "solo-book--b00001", bookCount: 1, books: [{ bookKey: "solo", title: "孤本" }] };
+    const singleBook = {
+      ...COLLECTION,
+      routeKey: "solo-book--b00001",
+      bookCount: 1,
+      books: [{ bookKey: "solo", title: "孤本", displayIndex: 1, colorToken: "book-1" }],
+    };
     render(
       <MemoryRouter>
         <ul>

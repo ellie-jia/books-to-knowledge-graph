@@ -1,11 +1,18 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+export type CollectionCardBook = {
+  readonly bookKey: string;
+  readonly title: string;
+  readonly displayIndex: number;
+  readonly colorToken: string;
+};
+
 export type CollectionCardModel = {
   readonly routeKey: string;
   readonly name: string;
   readonly description: string;
-  readonly books: readonly { readonly bookKey: string; readonly title: string }[];
+  readonly books: readonly CollectionCardBook[];
   readonly bookCount: number;
   readonly presentationCount: number;
   readonly crossBookEdgeCount: number;
@@ -43,7 +50,17 @@ export function CollectionCard({ collection }: { collection: CollectionCardModel
             {collection.description}
           </p>
           <p className="collection-directory-books" data-testid="collection-card-books">
-            {collection.books.map((book) => book.title).join(t("common:collectionCard.bookSeparator"))}
+            {collection.books.map((book) => (
+              <span
+                key={book.bookKey}
+                className={`collection-directory-book collection-directory-book--${book.colorToken}`}
+              >
+                <span className="collection-directory-book-index" aria-hidden="true">
+                  {book.displayIndex}
+                </span>
+                {book.title}
+              </span>
+            ))}
           </p>
         </div>
         <div className="collection-directory-facts" data-testid="collection-card-stats">

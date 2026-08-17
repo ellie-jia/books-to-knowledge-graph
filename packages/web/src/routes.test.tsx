@@ -210,7 +210,10 @@ describe("routes", () => {
             routeKey,
             name: "Fixture",
             description: "d",
-            books: [{ bookKey: "alpha", title: "Alpha" }, { bookKey: "beta", title: "Beta" }],
+            books: [
+              { bookKey: "alpha", title: "Alpha", displayIndex: 1, colorToken: "book-1" },
+              { bookKey: "beta", title: "Beta", displayIndex: 2, colorToken: "book-2" },
+            ],
             bookCount: 2,
             presentationCount: 1,
             crossBookEdgeCount: 1,
@@ -289,7 +292,10 @@ describe("routes", () => {
           routeKey: "test-collection--abc123",
           name: "Test Collection",
           description: "d",
-          books: [{ bookKey: "book-a", title: "Book A" }, { bookKey: "book-b", title: "Book B" }],
+          books: [
+            { bookKey: "book-a", title: "Book A", displayIndex: 1, colorToken: "book-1" },
+            { bookKey: "book-b", title: "Book B", displayIndex: 2, colorToken: "book-2" },
+          ],
           bookCount: 2,
           presentationCount: 0,
           crossBookEdgeCount: 0,

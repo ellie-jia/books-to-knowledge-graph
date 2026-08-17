@@ -331,7 +331,9 @@ describe("Collection overview visual contract", () => {
     expect(chip).toMatch(/border:\s*1px solid var\(--rule\)/);
     expect(chip).toMatch(/border-radius:\s*var\(--radius-sheet\)/);
     expect(rule(".overview-book-theme-chip[data-connected=\"true\"]::before").body).toMatch(/background:\s*var\(--green\)/);
-    expect(rule(".overview-book-theme-chip[data-connected=\"false\"]::before").body).toMatch(/border:\s*1px solid var\(--rule-strong\)/);
+    expect(rule(".overview-book-theme-chip[data-connected=\"false\"]::before").body).toMatch(/border-color:\s*var\(--rule-strong\)/);
+    expect(rule(".overview-book-theme-chip[data-connected=\"false\"]::before").body).toMatch(/background:\s*transparent/);
+    expect(rule(".overview-book-theme-chip::before").body).toMatch(/box-sizing:\s*content-box/);
   });
 
   it("keeps touch targets, focus states, and 320px content safe", () => {

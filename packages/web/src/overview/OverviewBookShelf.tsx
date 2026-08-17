@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { OverviewBookModel, OverviewThemeModel } from "./collection-overview-model.js";
 
@@ -58,16 +58,14 @@ function ThemeChip({
       <button
         type="button"
         className="overview-book-theme-chip"
-        data-connected={theme.isConnected}
+        data-connected={theme.isConnected ? "true" : "false"}
         aria-controls={summaryId}
         aria-expanded={expanded}
         aria-label={`${theme.title} · ${nodeCountLabel} · ${stateLabel} · ${actionLabel}`}
         onClick={onToggle}
       >
-        <span aria-hidden="true">{theme.isConnected ? "●" : "○"}</span>
         <span>{theme.title}</span>
         <span>{nodeCountLabel}</span>
-        <span className="overview-book-theme-state">{stateLabel}</span>
       </button>
       <p id={summaryId} className="overview-book-theme-summary" hidden={!expanded}>
         {theme.summary}
@@ -125,7 +123,7 @@ function BookSheet({ book }: { readonly book: OverviewBookModel }) {
         className="overview-book-map-link"
         to={book.href}
       >
-        {t("common:overviewBookShelf.openBookMap")}
+        {t("common:overviewBookShelf.openBookMap", { title: book.title })}
       </Link>
     </section>
   );
@@ -138,6 +136,12 @@ export function OverviewBookShelf({ books }: OverviewBookShelfProps) {
   return (
     <section className="overview-book-shelf" data-testid="overview-book-shelf" aria-labelledby={shelfId}>
       <h2 id={shelfId}>{t("common:overviewBookShelf.heading")}</h2>
+      <p className="overview-book-shelf-description">
+        <Trans
+          i18nKey="common:overviewBookShelf.description"
+          components={{ strong: <strong /> }}
+        />
+      </p>
       <div
         className="overview-book-shelf__list"
         data-testid="overview-book-shelf-list"

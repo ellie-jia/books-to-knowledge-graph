@@ -40,8 +40,7 @@
     "crossBookEdgeCount_one": "{{count}} traceable connection",
     "crossBookEdgeCount_other": "{{count}} traceable connections",
     "skillAvailable": "Collection Skill available",
-    "skillUnavailable": "No Collection Skill yet",
-    "bookSeparator": ", "
+    "skillUnavailable": "No Collection Skill yet"
   },
   "collection": {
     "sourceChanged_one": "{{count}} knowledge item is temporarily unavailable because its source changed and is awaiting review.",
@@ -51,6 +50,10 @@
     "booksHeading": "Books · {{count}}",
     "themeCoverageHeading": "Knowledge themes · {{count}}",
     "nodesHeading": "Core knowledge items · {{count}}",
+    "tallyBooks": "{{count}} books",
+    "tallyThemes": "{{count}} themes",
+    "tallyNodes": "{{count}} knowledge items",
+    "tallyConnections": "{{count}} cross-book connections",
     "themeCoverageDescription": "Themes group knowledge points that discuss the same question, helping you quickly see which questions and methods this collection covers.",
     "viewAllThemes": "View all {{count}} themes in Knowledge overview",
     "connectionsHeading": "Connections between books · {{count}}",
@@ -70,6 +73,7 @@
   },
   "overviewBookShelf": {
     "heading": "Bookshelf",
+    "description": "Each book has its own thematic thread below. A <strong>solid dot</strong> means that theme connects to another book; a <strong>hollow dot</strong> means this is currently covered only by this book. Select a theme to see what it covers, or select “Open book map” for the book’s full thread.",
     "themesLabel": "Themes",
     "themeCount_one": "{{count}} theme",
     "themeCount_other": "{{count}} themes",
@@ -81,13 +85,13 @@
     "themeNodeCount_other": "{{count}} knowledge points",
     "connected": "Connected",
     "unconnected": "Unconnected",
-    "openBookMap": "Open book map",
+    "openBookMap": "Open the {{title}} book map →",
     "expandThemeSummary": "Expand theme summary",
     "collapseThemeSummary": "Collapse theme summary"
   },
   "overviewConnectionList": {
     "empty": "No reliable connections between books yet.",
-    "viewExplore": "View topic view",
+    "viewExplore": "View topic view →",
     "noExploreView": "No curated exploration view yet",
     "nodePairLabel": "{{nodeA}} and {{nodeB}}",
     "bookPairLabel": "{{bookA}} and {{bookB}}",

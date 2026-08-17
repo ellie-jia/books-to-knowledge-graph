@@ -239,7 +239,7 @@ describe("collection delivery surfaces use the approved selector contract", () =
     expect(fontSizeOf(".collection-list-header h1")).toBe("var(--font-size-display)");
     expect(fontSizeOf(".collection-list-eyebrow")).toBe("var(--font-size-micro)");
     expect(fontSizeOf(".collection-list-lede")).toBe("var(--font-size-item)");
-    expect(fontSizeOf(".collection-directory-title")).toBe("var(--font-size-item)");
+    expect(fontSizeOf(".collection-directory-title")).toBe("var(--font-size-lede)");
     expect(fontSizeOf(".collection-directory-description")).toBe("var(--font-size-meta)");
     expect(fontSizeOf(".collection-directory-facts")).toBe("var(--font-size-micro)");
     expect(fontSizeOf(".skill-delivery-header h1")).toBe("var(--font-size-display)");

@@ -21,13 +21,17 @@ function ConnectionRow({ connection }: { readonly connection: OverviewConnection
   return (
     <li className="connection-summary-card overview-connection-row" data-testid="overview-connection-row" data-connection-key={connection.key}>
       <div className="overview-connection-heading">
-        <span className="overview-connection-relation" data-testid="overview-connection-relation">{label}</span>
+        <span
+          className={`overview-connection-relation overview-connection-relation--${connection.type}`}
+          data-testid="overview-connection-relation"
+        >
+          {label}
+        </span>
         <h3 className="connection-summary-title">{connection.title}</h3>
       </div>
-      <div
+      <p
         className="overview-connection-nodes"
         data-testid="overview-connection-nodes"
-        role="group"
         aria-label={t("common:overviewConnectionList.nodePairLabel", {
           nodeA: connection.nodeTitles[0],
           nodeB: connection.nodeTitles[1],
@@ -36,20 +40,7 @@ function ConnectionRow({ connection }: { readonly connection: OverviewConnection
         <span>{connection.nodeTitles[0]}</span>
         <span aria-hidden="true"> ↔ </span>
         <span>{connection.nodeTitles[1]}</span>
-      </div>
-      <div
-        className="connection-summary-meta"
-        data-testid="overview-connection-books"
-        role="group"
-        aria-label={t("common:overviewConnectionList.bookPairLabel", {
-          bookA: connection.bookTitles[0],
-          bookB: connection.bookTitles[1],
-        })}
-      >
-        <span>{connection.bookTitles[0]}</span>
-        <span aria-hidden="true"> × </span>
-        <span>{connection.bookTitles[1]}</span>
-      </div>
+      </p>
       <p className="connection-summary-explanation" data-testid="overview-connection-explanation">{connection.explanation}</p>
       {connection.href !== null ? (
         <Link
