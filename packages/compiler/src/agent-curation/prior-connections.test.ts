@@ -86,6 +86,21 @@ describe("loadRelevantPriorConnections", () => {
     }
   });
 
+  it("fails closed when a relation endpoint escapes the route collection membership", async () => {
+    const root = await mkdtemp(join(tmpdir(), "prior-connections-"));
+    try {
+      await writeRoute(root, "route-a--a00001", ["alpha", "beta"], {
+        connections: [{
+          ...connections("route-escape", "alpha/a", "delta/d").connections[0],
+          evidenceSourceRefs: ["alpha/source", "delta/source"],
+        }],
+      });
+      await expect(loadRelevantPriorConnections(root, ["alpha", "beta"])).rejects.toThrow(/delta|route/i);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("rejects an oversized relevant connections authority before returning", async () => {
     const root = await mkdtemp(join(tmpdir(), "prior-connections-"));
     try {
@@ -97,6 +112,23 @@ describe("loadRelevantPriorConnections", () => {
         `${JSON.stringify(connections())}${" ".repeat(MAX_CONNECTION_RETRIEVAL_UTF8_BYTES)}`,
         "utf8",
       );
+      await expect(loadRelevantPriorConnections(root, ["alpha", "beta"])).rejects.toThrow(/UTF-8|bytes|budget/i);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects an oversized collection authority before reading its full contents", async () => {
+    const root = await mkdtemp(join(tmpdir(), "prior-connections-"));
+    try {
+      const route = join(root, "curation", "collections", "route-a--a00001");
+      await mkdir(route, { recursive: true });
+      await writeFile(
+        join(route, "collection.yaml"),
+        `${JSON.stringify(collection(["alpha", "beta"]))}${" ".repeat(MAX_CONNECTION_RETRIEVAL_UTF8_BYTES)}`,
+        "utf8",
+      );
+      await writeFile(join(route, "connections.yaml"), JSON.stringify(connections()), "utf8");
       await expect(loadRelevantPriorConnections(root, ["alpha", "beta"])).rejects.toThrow(/UTF-8|bytes|budget/i);
     } finally {
       await rm(root, { recursive: true, force: true });

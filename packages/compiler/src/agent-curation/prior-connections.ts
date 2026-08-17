@@ -54,7 +54,12 @@ async function readCollection(root: string, routeKey: string): Promise<{
   const routeInfo = await lstat(routeDir);
   if (routeInfo.isSymbolicLink() || !routeInfo.isDirectory()) throw new Error(`route authority 非普通目录：${routeDir}`);
   const collectionPath = join(routeDir, "collection.yaml");
-  await assertRegularAuthorityFile(collectionPath, "collection.yaml");
+  const info = await assertRegularAuthorityFile(collectionPath, "collection.yaml");
+  if (info.size > MAX_CONNECTION_RETRIEVAL_UTF8_BYTES) {
+    throw new RangeError(
+      `${routeKey}/collection.yaml exceeds ${MAX_CONNECTION_RETRIEVAL_UTF8_BYTES} UTF-8 bytes (actual ${info.size})`,
+    );
+  }
   const raw = await readFile(collectionPath, "utf8");
   assertUtf8ByteBudget(raw, `${routeKey}/collection.yaml`);
   return { collection: collectionCurationSchema.parse(parseYaml(raw)), raw };
@@ -76,7 +81,14 @@ async function readConnections(root: string, routeKey: string): Promise<{
   return { connections: connectionsSchema.parse(parseYaml(raw)), raw };
 }
 
-function assertConnectionMembers(
+function assertEndpointRouteMembers(routeKey: string, routeBookKeys: ReadonlySet<string>, connection: Connection): void {
+  for (const ref of [connection.from, connection.to]) {
+    const { scope } = parseScopedRef(ref);
+    if (!routeBookKeys.has(scope)) throw new Error(`${routeKey}/connections.yaml 引用了 route 外书籍：${scope}`);
+  }
+}
+
+function assertRetainedConnectionMembers(
   routeKey: string,
   routeBookKeys: ReadonlySet<string>,
   collectionBookKeys: ReadonlySet<string>,
@@ -141,10 +153,11 @@ export async function loadRelevantPriorConnections(
       const connections = connectionsRead.connections;
       const parsedConnections = [...connections.connections].sort((left, right) => compare(left.key, right.key));
       for (const connection of parsedConnections) {
+        assertEndpointRouteMembers(routeKey, routeBookKeys, connection);
         const fromBook = parseScopedRef(connection.from).scope;
         const toBook = parseScopedRef(connection.to).scope;
         if (!targetBooks.has(fromBook) || !targetBooks.has(toBook)) continue;
-        assertConnectionMembers(routeKey, routeBookKeys, targetBooks, connection);
+        assertRetainedConnectionMembers(routeKey, routeBookKeys, targetBooks, connection);
         priorConnections.push({
           ref: { routeKey, connectionKey: connection.key, connectionHash: hashCanonical(connection) },
           connection,
