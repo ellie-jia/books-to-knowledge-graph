@@ -271,6 +271,7 @@ async function main(): Promise<void> {
       publicationFingerprint: prepared.options.publicationFingerprint,
       origin: served.origin,
       url: new URL(prepared.actionPath, served.origin).toString(),
+      snapshotPath,
       snapshotId: manifest.sessionId,
     };
     console.log(JSON.stringify(ready));
