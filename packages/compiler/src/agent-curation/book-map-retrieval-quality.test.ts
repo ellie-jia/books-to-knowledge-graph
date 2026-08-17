@@ -15,6 +15,7 @@ import {
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_SUMMARY_BYTES,
   MAX_BOOK_MAP_RETRIEVAL_QUALITY_UTF8_BYTES_PER_VALUE,
+  bookMapRetrievalQualityFactsSchema,
 } from "@bkg/schema";
 import type { BookMap, BookMapRetrievalQualityDecision } from "@bkg/schema";
 
@@ -221,6 +222,17 @@ describe("computeBookMapRetrievalQuality", () => {
     expect(diagnostics.peerRefsExpanded).toBeLessThanOrEqual(itemCount * MAX_BOILERPLATE_PEER_EXPANSION);
     expect(Math.max(...facts.lowDistinctivenessSummaryItems.map((entry) => entry.similarItemRefs.length))).toBeLessThanOrEqual(MAX_BOILERPLATE_PEER_EXPANSION);
     expect(diagnostics.summaryComparisons).toBeLessThanOrEqual(itemCount * (itemCount - 1));
+    expect(bookMapRetrievalQualityFactsSchema.safeParse(facts).success).toBe(true);
+  });
+
+  it("rejects 512-item output refs that exceed the shared facts budget", () => {
+    const keyPrefix = "k".repeat(1_900);
+    const items = Array.from({ length: MAX_BOOK_MAP_RETRIEVAL_QUALITY_ITEMS }, (_, index) => item(`${keyPrefix}${index}`, {
+      title: "相同方法",
+      summary: "围绕同一方法给出独立的判断依据、适用条件与失败信号。",
+      sourceRefs: ["src"],
+    }));
+    expect(() => computeBookMapRetrievalQuality(map([], items))).toThrow(BookMapRetrievalQualityInputLimitError);
   });
 
   it("does not miss three matching peers after distractors in shared postings", () => {

@@ -497,6 +497,15 @@ export function computeBookMapRetrievalQuality(
   validateBookMapInputByteBudget(bookMap);
   const itemCount = bookMap.items.length;
   const themeCount = bookMap.themes.length;
+  const outputRefBudget = new RunningUtf8Budget(
+    "semantic_refs_total_too_large",
+    MAX_BOOK_MAP_RETRIEVAL_QUALITY_TOTAL_UTF8_BYTES,
+  );
+  const addOutputRef = (value: string, path: readonly (string | number)[]): void => {
+    const bytes = enforceByteField({ value, path }, "semantic_ref_too_large");
+    outputRefBudget.add(bytes, path);
+  };
+  addOutputRef(bookMap.book, ["bookKey"]);
   const itemByKey = new Map(bookMap.items.map((item) => [item.key, item]));
   const themeItemKeys = bookMap.themes.map((theme) => theme.itemRefs.filter((key) => itemByKey.has(key)));
   const largestThemeSize = Math.max(0, ...themeItemKeys.map((keys) => keys.length));
@@ -537,8 +546,12 @@ export function computeBookMapRetrievalQuality(
     .map(([normalizedSignature, entries], clusterIndex) => {
       const signatureField = { value: normalizedSignature, path: ["repeatedNodeClusters", clusterIndex, "normalizedSignature"] };
       generatedSignatureBudget.add(utf8Bytes(signatureField.value), signatureField.path);
+      const itemRefs = entries.map((entry) => entry.item.key).sort(compareCodePoints);
+      for (const [itemIndex, itemRef] of itemRefs.entries()) {
+        addOutputRef(itemRef, ["repeatedNodeClusters", clusterIndex, "itemRefs", itemIndex]);
+      }
       return {
-        itemRefs: entries.map((entry) => entry.item.key).sort(compareCodePoints),
+        itemRefs,
         normalizedSignature,
         differingFields: differingFields(entries.map((entry) => entry.rawFields)),
       };
@@ -661,11 +674,18 @@ export function computeBookMapRetrievalQuality(
   }
 
   const lowDistinctivenessSummaryItems = [...lowDistinctiveness.entries()]
-    .map(([itemRef, entry]) => ({
-      itemRef,
-      signalCodes: [...entry.signalCodes],
-      similarItemRefs: [...entry.similarItemRefs].sort(compareCodePoints),
-    }))
+    .map(([itemRef, entry], itemIndex) => {
+      const similarItemRefs = [...entry.similarItemRefs].sort(compareCodePoints);
+      addOutputRef(itemRef, ["lowDistinctivenessSummaryItems", itemIndex, "itemRef"]);
+      for (const [similarIndex, similarItemRef] of similarItemRefs.entries()) {
+        addOutputRef(similarItemRef, ["lowDistinctivenessSummaryItems", itemIndex, "similarItemRefs", similarIndex]);
+      }
+      return {
+        itemRef,
+        signalCodes: [...entry.signalCodes],
+        similarItemRefs,
+      };
+    })
     .sort((left, right) => compareCodePoints(left.itemRef, right.itemRef));
   const overbroad = itemCount >= OVERBROAD_MIN_ITEM_COUNT && largestThemeNodeRatio > LARGEST_THEME_NODE_RATIO_LIMIT;
   const flaggedItemRefSet = new Set(lowDistinctiveness.keys());
@@ -677,12 +697,16 @@ export function computeBookMapRetrievalQuality(
     const themeHasFlaggedItem = itemRefs.some((itemRef) => flaggedItemRefSet.has(itemRef));
     if (themeIsOverbroad || themeHasFlaggedItem) flaggedThemeRefSet.add(bookMap.themes[themeIndex]!.key);
   }
-  return {
+  const flaggedThemeRefs = [...flaggedThemeRefSet].sort(compareCodePoints);
+  const flaggedItemRefs = [...flaggedItemRefSet].sort(compareCodePoints);
+  for (const [index, itemRef] of flaggedThemeRefs.entries()) addOutputRef(itemRef, ["flaggedThemeRefs", index]);
+  for (const [index, itemRef] of flaggedItemRefs.entries()) addOutputRef(itemRef, ["flaggedItemRefs", index]);
+  const facts = {
     bookKey: bookMap.book,
     themeCount,
     itemCount,
-    flaggedThemeRefs: [...flaggedThemeRefSet].sort(compareCodePoints),
-    flaggedItemRefs: [...flaggedItemRefSet].sort(compareCodePoints),
+    flaggedThemeRefs,
+    flaggedItemRefs,
     largestThemeNodeRatio,
     largestThemeChapterRatio,
     repeatedNodeClusters,
@@ -691,4 +715,5 @@ export function computeBookMapRetrievalQuality(
       ? "review_required"
       : "pass",
   };
+  return bookMapRetrievalQualityFactsSchema.parse(facts);
 }
