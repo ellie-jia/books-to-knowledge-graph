@@ -980,6 +980,31 @@ dist/data/collections/<routeKey>/
 
 ## 6.3 单书知识地图
 
+单书知识地图是主题分组、章节锚定的阅读列表，不是图谱，也不再提供 cards / graph toggle。
+它只投影当前书的 `BookRuntime`、portable nodes、sources、relations 与 ViewIndex，不创建新的
+知识或关系 authority。主题顺序来自 `BookRuntime.themes`，章节顺序来自 `BookRuntime.outline`，
+主题内节点顺序来自主题的 `nodeIds`。
+
+单书阅读的证据路径固定为：**主题摘要 → 节点摘要 → ChapterDigest → 段落定位**。
+Book Map 模型只携带 ChapterDigest descriptor（`chapterKey`、`digestState`、`digestPath`），不读取
+Digest 正文；只有 ready 行被展开时才调用现有可取消的 ChapterDigest lazy loader。节点按其来源
+首次出现的 outline 章节放置一次；跨多个章节的节点保留全部 chapter keys 并标记 `spansChapters`。
+非连续章节覆盖必须显式显示 gap，不能渲染成连续范围。source location 只显示章节标题和段落
+范围，不暴露本地文件路径。
+
+矩阵 cell 保持多关系选择状态，展示该 cell 的全部 authored edge；只有用户在 cell inspector 中
+选择某一条 exact relation action 后才写入 `relation=<edgeId>`。关系 URL 的 repeated `book`
+参数按 BookRuntime `displayIndex` 排列，失效 edge、错误端点或非跨书关系使用 `replace` 清理，
+不得猜测另一条关系。
+
+Loader 必须同时校验 `collection.bookKeys`、完整 BookRuntime roster 与 `ViewIndex.books` 的
+`bookKey`、标题和 `displayIndex` 身份；缺失、重复、额外或不匹配的 roster 成员直接拒绝渲染。
+
+桌面 NodeDetails 使用 workspace-owned `CollectionWorkspaceRailProvider` 注册的非模态 rail，
+以 reactive `railOpen` 推动工作区让位；provider 外打开 rail 必须抛出明确 invariant。低于
+48rem 内容断点时改用 modal bottom-sheet；51.9375rem shell density 断点不决定 NodeDetails
+placement。prototype 的说明文字不是产品内容，也不得进入 Web 文案。
+
 ### 目的
 
 在跨书综合之前，展示一本书自己的知识结构和独立声音。页面同时保留两层结构：
