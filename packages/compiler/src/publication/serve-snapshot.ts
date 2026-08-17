@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { extname } from "node:path";
+import { resolvePublishedRoute } from "@bkg/schema/src/published-route.js";
 import { loadVerifiedSnapshot, createSnapshotClosure, type SnapshotClosureOptions, type VerifiedSnapshot } from "./snapshot-closure.js";
 import { withPublicationReadLock } from "./publication-lock.js";
 
@@ -21,30 +22,6 @@ function contentType(path: string): string {
   }
 }
 
-function decodePath(requestUrl: string): string | null {
-  try {
-    const pathname = decodeURIComponent(requestUrl.split("?", 1)[0] ?? "/");
-    if (!pathname.startsWith("/") || pathname.includes("\\") || pathname.split("/").some((part) => part === ".." || part === ".")) return null;
-    return pathname;
-  } catch {
-    return null;
-  }
-}
-
-function requestedFile(snapshot: VerifiedSnapshot, pathname: string): { readonly key: string; readonly path: string } | null {
-  const local = pathname === "/local-sources" || pathname.startsWith("/local-sources/");
-  if (local) {
-    const path = pathname === "/local-sources" ? "index.json" : pathname.slice("/local-sources/".length);
-    return { key: `local-sources/${path}`, path };
-  }
-  const path = pathname === "/" ? "index.html" : pathname.slice(1);
-  return { key: `dist/${path}`, path };
-}
-
-function isStaticPrefix(pathname: string): boolean {
-  return ["/assets", "/data", "/skills", "/local-sources"].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
-
 function respondFile(snapshot: VerifiedSnapshot, requestMethod: string, response: import("node:http").ServerResponse, file: { readonly key: string; readonly path: string }): boolean {
   const bytes = snapshot.files.get(file.key);
   if (!bytes) return false;
@@ -58,20 +35,14 @@ function respondFile(snapshot: VerifiedSnapshot, requestMethod: string, response
 function createSnapshotHandler(snapshot: VerifiedSnapshot) {
   return (request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse): void => {
     const method = request.method ?? "GET";
-    if (method !== "GET" && method !== "HEAD") {
+    const route = resolvePublishedRoute(method, request.url ?? "/");
+    if (route.kind === "invalid") {
       response.statusCode = 404;
       response.end();
       return;
     }
-    const pathname = decodePath(request.url ?? "/");
-    if (!pathname) {
-      response.statusCode = 404;
-      response.end();
-      return;
-    }
-    const file = requestedFile(snapshot, pathname);
-    if (file && respondFile(snapshot, method, response, file)) return;
-    if (isStaticPrefix(pathname) || extname(pathname) !== "") {
+    if (route.kind === "static" && respondFile(snapshot, method, response, { key: `${route.root}/${route.path}`, path: route.path })) return;
+    if (route.kind === "static") {
       response.statusCode = 404;
       response.end();
       return;

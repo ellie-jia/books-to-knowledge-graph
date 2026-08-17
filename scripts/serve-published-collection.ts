@@ -1,11 +1,37 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { openCollectionPath, openCollectionViewSchema, type OpenCollectionView } from "@bkg/schema";
+import {
+  bookRuntimeSchema,
+  collectionOverviewSchema,
+  collectionSchema,
+  collectionSkillManifestSchema,
+  distIndexSchema,
+  knowledgeEdgeSchema,
+  knowledgeNodeSchema,
+  knowledgePresentationSchema,
+  localSourceBookIndexSchema,
+  localSourceChapterSchema,
+  localSourceRootIndexSchema,
+  openCollectionPath,
+  openCollectionViewSchema,
+  sourceSpanSchema,
+  viewIndexSchema,
+  type OpenCollectionView,
+} from "@bkg/schema";
 import { buildOpenCollectionAction } from "../packages/compiler/src/actions/open-collection.js";
+import { canonicalJsonFile } from "../packages/compiler/src/canonical-json.js";
 import { hashCanonical } from "../packages/compiler/src/fingerprint.js";
-import { loadVerifiedSnapshot, type SnapshotClosureOptions } from "../packages/compiler/src/publication/snapshot-closure.js";
-import { createVerifiedPublishedSnapshot, servePublishedSnapshot } from "../packages/compiler/src/publication/serve-snapshot.js";
+import {
+  createSnapshotClosure,
+  loadVerifiedSnapshot,
+  removeOwnedSnapshot,
+  SnapshotClosureError,
+  type SnapshotClosureOptions,
+  type SnapshotManifest,
+} from "../packages/compiler/src/publication/snapshot-closure.js";
+import { servePublishedSnapshot } from "../packages/compiler/src/publication/serve-snapshot.js";
+import { withPublicationReadLock } from "../packages/compiler/src/publication/publication-lock.js";
 import { captureWebAssetInventory } from "../packages/compiler/src/publication/web-assets.js";
 
 type LauncherArgs = { readonly workspaceRoot: string; readonly runId: string; readonly view: OpenCollectionView };
@@ -47,71 +73,214 @@ function bytesHash(bytes: Uint8Array): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
-async function buildClosureOptions(args: LauncherArgs): Promise<SnapshotClosureOptions> {
+function parseJsonBytes(path: string, bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(Buffer.from(bytes).toString("utf8"));
+  } catch (error) {
+    throw new Error(`JSON 无法解析：${path}`, { cause: error });
+  }
+}
+
+type PreparedClosure = {
+  readonly options: SnapshotClosureOptions;
+  readonly actionPath: string;
+  readonly assetPaths: readonly string[];
+  readonly sourceHashes: Readonly<Record<string, string>>;
+};
+
+async function buildClosureOptions(args: LauncherArgs): Promise<PreparedClosure> {
   const root = args.workspaceRoot;
   const action = await buildOpenCollectionAction({ workspaceRoot: root, runId: args.runId, view: args.view });
   const report = JSON.parse(await readFile(join(root, "build-report.json"), "utf8")) as { readonly outputManifestHash?: unknown };
   if (typeof report.outputManifestHash !== "string") throw new Error("build-report 缺少 outputManifestHash");
   const assetInventory = await captureWebAssetInventory(join(root, "dist"));
   const collectionRoot = `data/collections/${action.routeKey}`;
-  const collectionBytes = JSON.parse(await readFile(join(root, "dist", `${collectionRoot}/collection.json`), "utf8")) as { readonly bookKeys?: unknown };
-  const bookKeys = Array.isArray(collectionBytes.bookKeys) && collectionBytes.bookKeys.every((key) => typeof key === "string") ? [...collectionBytes.bookKeys] : [];
-  if (bookKeys.length === 0) throw new Error("published Collection 缺少 bookKeys");
-  const distFiles = ["index.html", "data/index.json", ...assetInventory.assets.map((asset) => asset.path), ...await collectFiles(join(root, "dist"), collectionRoot)];
-  for (const bookKey of bookKeys) {
-    const bookRoot = `data/books/${bookKey}`;
-    distFiles.push(...await collectFiles(join(root, "dist"), bookRoot));
+  const collectionBytes = await readFile(join(root, "dist", `${collectionRoot}/collection.json`));
+  const collection = collectionSchema.parse(parseJsonBytes(`${collectionRoot}/collection.json`, collectionBytes));
+  if (collection.routeKey !== action.routeKey || collection.skillBrowsePath !== `dist/skills/${action.routeKey}`) {
+    throw new Error("collection skillBrowsePath 或 routeKey 不符合 exact publication contract");
   }
-  const skillRoot = `skills/${action.routeKey}`;
-  distFiles.push(...await collectFiles(join(root, "dist"), skillRoot));
+  const originalDistIndexBytes = await readFile(join(root, "dist", "data/index.json"));
+  const distIndex = distIndexSchema.parse(parseJsonBytes("dist/data/index.json", originalDistIndexBytes));
+  const targetIndex = distIndex.collections.find((entry) => entry.routeKey === action.routeKey);
+  if (!targetIndex || JSON.stringify(targetIndex.books.map((book) => book.bookKey)) !== JSON.stringify(collection.bookKeys)) {
+    throw new Error("dist index 缺少目标 route 或 bookKeys 不匹配");
+  }
+  const originalLocalIndexBytes = await readFile(join(root, "local-sources/index.json"));
+  const localIndex = localSourceRootIndexSchema.parse(parseJsonBytes("local-sources/index.json", originalLocalIndexBytes));
+  const localByBookKey = new Map(localIndex.books.map((book) => [book.bookKey, book]));
+  if (collection.bookKeys.some((bookKey) => localByBookKey.get(bookKey)?.path !== `books/${bookKey}/index.json`)) {
+    throw new Error("local-sources index 缺少目标 collectionBookKeys");
+  }
+
+  const projectedDistIndexBytes = Buffer.from(canonicalJsonFile({ schemaVersion: distIndex.schemaVersion, collections: [targetIndex] }));
+  const projectedLocalIndexBytes = Buffer.from(canonicalJsonFile({
+    books: collection.bookKeys.map((bookKey) => localByBookKey.get(bookKey)!),
+  }));
+  const virtualFiles = {
+    "dist/data/index.json": { bytes: projectedDistIndexBytes, sourceSha256: bytesHash(originalDistIndexBytes) },
+    "local-sources/index.json": { bytes: projectedLocalIndexBytes, sourceSha256: bytesHash(originalLocalIndexBytes) },
+  } as const;
+  const distFiles = [
+    "index.html",
+    ".vite/manifest.json",
+    "data/index.json",
+    ...assetInventory.assets.map((asset) => asset.path),
+    ...await collectFiles(join(root, "dist"), collectionRoot),
+  ];
+  for (const bookKey of collection.bookKeys) distFiles.push(...await collectFiles(join(root, "dist"), `data/books/${bookKey}`));
+  distFiles.push(...await collectFiles(join(root, "dist"), `skills/${action.routeKey}`));
   const localSourceFiles = ["index.json"];
-  for (const bookKey of bookKeys) localSourceFiles.push(...await collectFiles(join(root, "local-sources"), `books/${bookKey}`));
+  for (const bookKey of collection.bookKeys) localSourceFiles.push(...await collectFiles(join(root, "local-sources"), `books/${bookKey}`));
+  const sourceHashes: Record<string, string> = {
+    "dist/data/index.json": bytesHash(originalDistIndexBytes),
+    "local-sources/index.json": bytesHash(originalLocalIndexBytes),
+  };
   return {
-    workspaceRoot: root,
-    sessionId: undefined,
-    runId: args.runId,
-    routeKey: action.routeKey,
-    publicationFingerprint: action.publicationFingerprint,
-    actionHash: hashCanonical(action),
-    outputManifestHash: report.outputManifestHash,
-    collectionBookKeys: bookKeys,
-    distFiles: [...new Set(distFiles)].sort(),
-    localSourceFiles: [...new Set(localSourceFiles)].sort(),
+    options: {
+      workspaceRoot: root,
+      runId: args.runId,
+      routeKey: action.routeKey,
+      publicationFingerprint: action.publicationFingerprint,
+      actionHash: hashCanonical(action),
+      outputManifestHash: report.outputManifestHash,
+      collectionBookKeys: collection.bookKeys,
+      distFiles: [...new Set(distFiles)].sort(),
+      localSourceFiles: [...new Set(localSourceFiles)].sort(),
+      virtualFiles,
+    },
+    actionPath: openCollectionPath(action.routeKey, args.view),
+    assetPaths: assetInventory.assets.map((asset) => asset.path),
+    sourceHashes,
   };
 }
 
-async function assertReady(origin: string, snapshotPath: string, args: LauncherArgs, options: SnapshotClosureOptions): Promise<void> {
-  const snapshot = await loadVerifiedSnapshot(snapshotPath);
-  if (snapshot.manifest.runId !== args.runId || snapshot.manifest.routeKey !== options.routeKey || snapshot.manifest.actionHash !== options.actionHash || snapshot.manifest.outputManifestHash !== options.outputManifestHash) throw new Error("snapshot manifest 未绑定当前 run/view/hash");
-  if (!snapshot.files.has("dist/index.html") || !snapshot.files.has("dist/data/index.json") || !snapshot.files.has("local-sources/index.json")) throw new Error("snapshot 缺少 shell/index/source");
-  for (const entry of snapshot.manifest.files) {
-    const bytes = snapshot.files.get(`${entry.root}/${entry.path}`);
-    if (!bytes || bytesHash(bytes) !== entry.sha256 || !/^sha256:[0-9a-f]{64}$/.test(entry.sourceSha256)) throw new Error(`snapshot hash 校验失败：${entry.root}/${entry.path}`);
+function snapshotBytes(snapshot: Awaited<ReturnType<typeof loadVerifiedSnapshot>>, path: string): Buffer {
+  const bytes = snapshot.files.get(path);
+  if (!bytes) throw new Error(`snapshot 缺少文件：${path}`);
+  return bytes;
+}
+
+function expectedViewPaths(routeKey: string, view: OpenCollectionView, bookKeys: readonly string[]): string[] {
+  const base = `/data/collections/${routeKey}`;
+  const common = [`${base}/collection.json`, ...bookKeys.map((bookKey) => `/data/books/${bookKey}.json`), `${base}/sources.json`];
+  switch (view) {
+    case "overview": return [...common, `${base}/views/overview.json`, `${base}/nodes.json`, `${base}/edges.json`];
+    case "full_graph": return [...common, `${base}/nodes.json`, `${base}/edges.json`, `${base}/knowledge-canvas.json`, `${base}/views/index.json`];
+    case "sources": return common;
+    case "skill": return [`${base}/skill.json`];
   }
-  const actionPath = openCollectionPath(options.routeKey, args.view);
-  for (const path of ["/", "/data/index.json", "/local-sources/index.json", actionPath]) {
+}
+
+async function assertReady(origin: string, snapshotPath: string, args: LauncherArgs, prepared: PreparedClosure): Promise<SnapshotManifest> {
+  const snapshot = await loadVerifiedSnapshot(snapshotPath);
+  const manifest = snapshot.manifest;
+  if (manifest.runId !== args.runId || manifest.routeKey !== prepared.options.routeKey || manifest.actionHash !== prepared.options.actionHash || manifest.outputManifestHash !== prepared.options.outputManifestHash || manifest.publicationFingerprint !== prepared.options.publicationFingerprint) {
+    throw new Error("snapshot manifest 未绑定当前 run/view/hash");
+  }
+  for (const entry of manifest.files) {
+    const bytes = snapshotBytes(snapshot, `${entry.root}/${entry.path}`);
+    if (bytesHash(bytes) !== entry.sha256 || !/^sha256:[0-9a-f]{64}$/.test(entry.sourceSha256)) throw new Error(`snapshot hash 校验失败：${entry.root}/${entry.path}`);
+    const expectedSourceHash = prepared.sourceHashes[`${entry.root}/${entry.path}`];
+    if (expectedSourceHash && entry.sourceSha256 !== expectedSourceHash) throw new Error(`snapshot source hash 校验失败：${entry.root}/${entry.path}`);
+  }
+  const shell = snapshotBytes(snapshot, "dist/index.html").toString("utf8");
+  if (!shell.includes('<div id="root"></div>')) throw new Error("dist/index.html 缺少 shell marker");
+  const viteManifest = parseJsonBytes("dist/.vite/manifest.json", snapshotBytes(snapshot, "dist/.vite/manifest.json"));
+  if (typeof viteManifest !== "object" || viteManifest === null || Array.isArray(viteManifest)) throw new Error("Vite manifest schema 无效");
+  const distIndex = distIndexSchema.parse(parseJsonBytes("dist/data/index.json", snapshotBytes(snapshot, "dist/data/index.json")));
+  if (distIndex.collections.length !== 1 || distIndex.collections[0]?.routeKey !== prepared.options.routeKey) throw new Error("projected dist index 不是单 route");
+  const collection = collectionSchema.parse(parseJsonBytes("collection.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/collection.json`)));
+  if (collection.skillBrowsePath !== `dist/skills/${prepared.options.routeKey}` || JSON.stringify(collection.bookKeys) !== JSON.stringify(prepared.options.collectionBookKeys)) throw new Error("collection projection binding 失败");
+  const localIndex = localSourceRootIndexSchema.parse(parseJsonBytes("local-sources/index.json", snapshotBytes(snapshot, "local-sources/index.json")));
+  if (JSON.stringify(localIndex.books.map((book) => book.bookKey)) !== JSON.stringify(prepared.options.collectionBookKeys)) throw new Error("projected local-source index 不是 exact collectionBookKeys");
+  for (const bookKey of prepared.options.collectionBookKeys) {
+    const runtime = bookRuntimeSchema.parse(parseJsonBytes(`books/${bookKey}.json`, snapshotBytes(snapshot, `dist/data/books/${bookKey}.json`)));
+    const localBook = localSourceBookIndexSchema.parse(parseJsonBytes(`local-sources/books/${bookKey}/index.json`, snapshotBytes(snapshot, `local-sources/books/${bookKey}/index.json`)));
+    if (localBook.bookKey !== bookKey || localBook.localSourceFingerprint !== runtime.localSourceFingerprint) throw new Error(`source fingerprint 不匹配：${bookKey}`);
+    for (const chapter of localBook.chapters) localSourceChapterSchema.parse(parseJsonBytes(chapter.path, snapshotBytes(snapshot, `local-sources/books/${bookKey}/${chapter.path}`)));
+  }
+  const viewPaths = expectedViewPaths(prepared.options.routeKey, args.view, prepared.options.collectionBookKeys);
+  for (const path of viewPaths) {
     const response = await fetch(`${origin}${path}`);
     if (!response.ok) throw new Error(`snapshot HTTP readiness 失败：${path} (${response.status})`);
   }
+  if (args.view === "overview") collectionOverviewSchema.parse(parseJsonBytes("overview.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/views/overview.json`)));
+  if (args.view === "overview" || args.view === "full_graph" || args.view === "sources") {
+    const values = parseJsonBytes("sources.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/sources.json`));
+    sourceSpanSchema.array().parse(values);
+  }
+  if (args.view === "overview" || args.view === "full_graph") {
+    knowledgeNodeSchema.array().parse(parseJsonBytes("nodes.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/nodes.json`)));
+    knowledgeEdgeSchema.array().parse(parseJsonBytes("edges.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/edges.json`)));
+  }
+  if (args.view === "full_graph") {
+    knowledgePresentationSchema.parse(parseJsonBytes("knowledge-canvas.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/knowledge-canvas.json`)));
+    viewIndexSchema.parse(parseJsonBytes("views/index.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/views/index.json`)));
+  }
+  if (args.view === "skill") {
+    const skill = collectionSkillManifestSchema.parse(parseJsonBytes("skill.json", snapshotBytes(snapshot, `dist/data/collections/${prepared.options.routeKey}/skill.json`)));
+    const entry = snapshotBytes(snapshot, `dist/skills/${prepared.options.routeKey}/${skill.entryFile}`);
+    if (entry.length === 0) throw new Error("Skill entry file 为空");
+  }
+  const sourcePath = `/local-sources/books/${encodeURIComponent(prepared.options.collectionBookKeys[0]!)}/index.json`;
+  if (!(await fetch(`${origin}/local-sources/index.json`)).ok || !(await fetch(`${origin}${sourcePath}`)).ok) throw new Error("source URL 未 ready");
+  for (const assetPath of prepared.assetPaths.filter((path) => /\.(js|css)$/i.test(path))) {
+    if (!/^assets\/[^/]+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/i.test(assetPath)) throw new Error(`资源不是 hashed JS/CSS：${assetPath}`);
+    const response = await fetch(`${origin}/${assetPath}`);
+    if (!response.ok) throw new Error(`hashed JS/CSS 未返回 200：${assetPath}`);
+    const servedBytes = Buffer.from(await response.arrayBuffer());
+    if (!servedBytes.equals(snapshotBytes(snapshot, `dist/${assetPath}`))) throw new Error(`HTTP 资源 bytes 不匹配：${assetPath}`);
+  }
+  return manifest;
 }
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const options = await buildClosureOptions(args);
-  const result = await createVerifiedPublishedSnapshot(options);
-  const served = await servePublishedSnapshot(result.snapshotPath);
+  let snapshotPath: string | undefined;
+  let served: Awaited<ReturnType<typeof servePublishedSnapshot>> | undefined;
   try {
-    await assertReady(served.origin, result.snapshotPath, args, options);
+    const { result, prepared } = await withPublicationReadLock(args.workspaceRoot, async () => {
+      const prepared = await buildClosureOptions(args);
+      const result = await createSnapshotClosure(prepared.options);
+      return { result, prepared };
+    });
+    snapshotPath = result.snapshotPath;
+    served = await servePublishedSnapshot(snapshotPath);
+    const manifest = await assertReady(served.origin, snapshotPath, args, prepared);
+    const ready = {
+      status: "ready" as const,
+      runId: args.runId,
+      routeKey: prepared.options.routeKey,
+      publicationFingerprint: prepared.options.publicationFingerprint,
+      origin: served.origin,
+      url: new URL(prepared.actionPath, served.origin).toString(),
+      snapshotId: manifest.sessionId,
+    };
+    console.log(JSON.stringify(ready));
+    let closing: Promise<void> | undefined;
+    const close = (): Promise<void> => closing ?? (closing = (async () => {
+      await new Promise<void>((resolveClose) => served?.server.close(() => resolveClose()));
+      if (snapshotPath) await removeOwnedSnapshot(snapshotPath, args.workspaceRoot);
+    })());
+    process.once("SIGINT", () => void close());
+    process.once("SIGTERM", () => void close());
   } catch (error) {
-    await new Promise<void>((resolveClose) => served.server.close(() => resolveClose()));
+    if (served) await new Promise<void>((resolveClose) => served?.server.close(() => resolveClose()));
+    if (snapshotPath) {
+      try {
+        await removeOwnedSnapshot(snapshotPath, args.workspaceRoot);
+      } catch (cleanupError) {
+        throw new SnapshotClosureError("ready failure 后 snapshot cleanup failed", {
+          cause: cleanupError,
+          code: "snapshot_cleanup_failed",
+          phase: "cleanup",
+          details: { snapshotPath },
+        });
+      }
+    }
     throw error;
   }
-  console.log(JSON.stringify({ status: "ready", origin: served.origin, runId: args.runId, view: args.view, snapshotPath: result.snapshotPath, manifest: served.manifest }));
-  const close = async () => {
-    await new Promise<void>((resolveClose) => served.server.close(() => resolveClose()));
-  };
-  process.once("SIGINT", () => void close());
-  process.once("SIGTERM", () => void close());
 }
 
 void main().catch((error: unknown) => {

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { extname } from "node:path";
 import sirv from "sirv";
+import { resolvePublishedRoute } from "@bkg/schema/src/published-route.js";
 
 export type PublishedDistServerOptions = {
   /** Repository-root `dist/` — the Web shell, `/data`, and `/skills` all live under here together. */
@@ -8,8 +8,6 @@ export type PublishedDistServerOptions = {
   /** Repository-root `local-sources/` — a sibling of `dist/`, never copied into it. */
   readonly localSourcesRoot: string;
 };
-
-const DIST_STATIC_PREFIXES = ["/assets", "/data", "/skills"] as const;
 
 /** `sirv` calls `next()` on a miss; wrap it so a miss under this root is a terminal 404 instead. */
 function terminalStaticRoot(root: string) {
@@ -45,27 +43,18 @@ export function createPublishedDistHandler({
     }
 
     const originalUrl = request.url ?? "/";
-    const pathname = originalUrl.split("?", 1)[0] ?? "/";
-
-    if (pathname === "/local-sources" || pathname.startsWith("/local-sources/")) {
-      request.url = originalUrl.slice("/local-sources".length) || "/";
+    const route = resolvePublishedRoute(method, originalUrl);
+    if (route.kind === "invalid") {
+      response.statusCode = 404;
+      response.end();
+      return;
+    }
+    if (route.kind === "static" && route.root === "local-sources") {
+      request.url = `/${route.path}`;
       serveLocalSources(request, response);
       return;
     }
-
-    const isDistStaticPrefix = DIST_STATIC_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-    );
-    if (isDistStaticPrefix) {
-      serveDist(request, response);
-      return;
-    }
-
-    // Not one of the four static prefixes: a real file at the dist root (e.g. /favicon.ico) still
-    // wins, but a miss only falls back to index.html when the path has no extension — a missing
-    // extensioned path (e.g. a broken /some/image.png) must 404, not silently become the shell.
-    const hasExtension = extname(pathname) !== "";
-    if (hasExtension) {
+    if (route.kind === "static") {
       serveDist(request, response);
       return;
     }

@@ -122,6 +122,30 @@ npm run compile -- publish --route negotiation-strategy--a13f2c
 
 修改策展数据、Schema 或 Compiler 后，也需要重新 build/publish 才能让页面读取到新的正式产物。
 
+### 2.4 启动不可变 Collection 快照
+
+验收需要把一个已经发布的 run/view 固定成只读快照时，使用根目录的 launcher：
+
+```fish
+npm run serve:snapshots -- \
+  --workspace /Users/yijing/projects/books-to-knowledge-graph \
+  --run <RUN_ID> \
+  --view full_graph
+```
+
+`--view` 只接受 `overview`、`full_graph`、`sources`、`skill`。launcher 会在 publication shared
+lock 内发现并复制目标 route、`collectionBookKeys`、Web hashed assets、Skill 与
+`local-sources` 闭包；两个根 index 会投影为当前 Collection 的精确子集。只有 shell marker、runtime
+Schema、真实 view loader/data/source URL 和所有 JS/CSS HTTP 资源都 ready 后，stdout 才输出一行 JSON：
+
+```json
+{"status":"ready","runId":"<RUN_ID>","routeKey":"<ROUTE_KEY>","publicationFingerprint":"<PUB>","origin":"http://127.0.0.1:<PORT>","url":"http://127.0.0.1:<PORT>/collections/<ROUTE_KEY>/explore/knowledge-canvas?preset=full-graph","snapshotId":"<SNAPSHOT_ID>"}
+```
+
+只把 JSON 中的 `url` 交给浏览器打开；不要改写 origin、端口或路径。按 `Ctrl+C` 停止时，launcher
+会先关闭 HTTP server，再安全删除自己的 final snapshot；其他 session 或无法证明 owner/dead-process
+的 partial 不会被自动删除。
+
 ## 4. 常用页面
 
 下表以正式产物服务器 `http://localhost:4173` 为例。
