@@ -77,7 +77,8 @@ export function ChapterDigest({
     return <section aria-live="polite" data-testid="chapter-digest-loading"><h3>{t("common:chapterDigest.title")}</h3><p>{t("common:chapterDigest.loading")}</p></section>;
   }
   if (state.status === "unavailable") {
-    return <section aria-live="polite" data-testid="chapter-digest-unavailable"><h3>{t("common:chapterDigest.title")}</h3><p>{t("common:chapterDigest.unavailable")}</p></section>;
+    const chapterHref = `/collections/${encodeURIComponent(routeKey)}/sources?book=${encodeURIComponent(bookKey)}&chapter=${encodeURIComponent(chapter.chapterKey)}`;
+    return <section aria-live="polite" data-testid="chapter-digest-unavailable"><h3>{t("common:chapterDigest.title")}</h3><p>{t("common:chapterDigest.unavailable")}</p><Link to={chapterHref}>{t("common:bookMap.viewFullChapter")}</Link></section>;
   }
   if (state.status === "error") {
     return <section role="alert" data-testid="chapter-digest-error"><h3>{t("common:chapterDigest.title")}</h3><p>{t("common:chapterDigest.error")}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>{t("common:chapterDigest.retry")}</button></section>;

@@ -94,6 +94,10 @@ describe("ChapterDigest", () => {
     </MemoryRouter>);
 
     expect(screen.getByTestId("chapter-digest-unavailable")).toHaveTextContent("暂无可发布的知识摘要");
+    expect(screen.getByRole("link", { name: "查看完整章节" })).toHaveAttribute(
+      "href",
+      "/collections/route-a/sources?book=advantage&chapter=ch01",
+    );
   });
 
   it("keeps the retry action after a transient loading failure", async () => {
