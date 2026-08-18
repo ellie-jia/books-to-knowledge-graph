@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -463,5 +464,63 @@ describe("shared application shell", () => {
       expect(rulesForExactSelectors([selector]))
         .toMatch(/outline-offset:\s*calc\(0px - var\(--focus-ring-width\)\)/);
     }
+  });
+});
+
+/**
+ * 自定义属性失效不会报错：整条声明变成 unset，于是 max-width 变 none、color 改成继承、
+ * outline 直接消失——全部无声。曾经一次漏掉 8 个（--measure / --ink-3 /
+ * --line-height-tight / --canvas-edge-support / --focus-ring / --color-*），
+ * 表现是行宽上限没了、文字层级塌了、筛选项的焦点圈画不出来。这条契约只做一件事：
+ * styles.css 里每个 var(--x) 都必须能找到定义。
+ */
+describe("custom property resolution", () => {
+  /** 组件用 inline style 下发的变量（如 --book-accent）不在 styles.css 里定义，属于合法来源。 */
+  function propertiesSetFromComponents(): Set<string> {
+    const dir = fileURLToPath(new URL(".", import.meta.url));
+    const out = new Set<string>();
+    const walk = (current: string): void => {
+      for (const entry of readdirSync(current, { withFileTypes: true })) {
+        const full = join(current, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.tsx?$/.test(entry.name) && !/\.test\./.test(entry.name)) {
+          for (const match of readFileSync(full, "utf8").matchAll(/["'`](--[a-zA-Z0-9-]+)["'`]/g)) {
+            out.add(match[1]!);
+          }
+        }
+      }
+    };
+    walk(dir);
+    return out;
+  }
+
+  it("resolves every var() referenced in styles.css", () => {
+    const withoutComments = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const referenced = new Set([...withoutComments.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)/g)].map((m) => m[1]!));
+    const declared = new Set([...withoutComments.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)].map((m) => m[1]!));
+    const fromComponents = propertiesSetFromComponents();
+
+    const unresolved = [...referenced]
+      .filter((name) => !declared.has(name) && !fromComponents.has(name))
+      .sort();
+
+    expect(
+      unresolved,
+      `以下自定义属性被引用但从未定义，声明会静默失效：\n  ${unresolved.join("\n  ")}`,
+    ).toEqual([]);
+  });
+
+  it("names the aliases that carry measure, ink, and heading leading", () => {
+    expect(tokenValue("--measure")).toBe("var(--content-max-width)");
+    expect(tokenValue("--ink-3")).toBe("var(--text-muted)");
+    expect(tokenValue("--line-height-tight")).toBe("1.35");
+    expect(tokenValue("--canvas-edge-support")).toBe("#7d8c81");
+  });
+
+  it("gives the explore search field a visible focus state", () => {
+    // 静置底线本来就是 --text-strong，所以只换 border-color 等于零变化。
+    const rule = rulesForExactSelectors([".explore-index-search:focus-within"]);
+    expect(rule).toMatch(/box-shadow:\s*0 1px 0 0 var\(--text-strong\)/);
+    expect(rule).not.toMatch(/box-shadow:\s*none/);
   });
 });

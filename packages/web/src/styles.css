@@ -20,6 +20,10 @@
   --green-soft: #a8dcb0;
   --green-line: #ddeedf;
   --canvas-edge-cross-book: #52665a;
+  /* 支撑边是三档连线里最轻的一档（1px + opacity .5），但同一个值还要当
+     .canvas-node--support-expanded 的边框用——那里要压过默认的 --border-strong (#c7d9c9)
+     才读得出状态变化。所以取中间调：比 cross-book 浅、比默认边框深，粗细和透明度负责收敛。 */
+  --canvas-edge-support: #7d8c81;
 
   /* AI 综合节点（不归属单书） */
   --synthesis-border: #8a908c;
@@ -105,6 +109,8 @@
 
   --line-height-prose: 1.85;
   --line-height-ui: 1.6;
+  /* 标题行高。1.35 是全站已经用了 18 次的事实标准，这里只是给它一个名字。 */
+  --line-height-tight: 1.35;
 
   /* CJK 上等宽字距别超过 .1em，再大会散开 */
   --tracking-label: 0.1em;
@@ -127,8 +133,10 @@
   /* Shared editorial aliases used by the approved Explore surfaces. */
   --page-gutter: var(--space-5);
   --measure-wide: var(--guided-content-max-width);
+  --measure: var(--content-max-width);
   --ink: var(--text-strong);
   --ink-2: var(--text);
+  --ink-3: var(--text-muted);
   --green: var(--green-text);
   --rule: var(--border);
   --rule-strong: var(--border-strong);
@@ -4582,10 +4590,10 @@ main {
   max-width: min(28rem, calc(100vw - 2rem));
   margin: 0;
   padding: 0.7rem 0.9rem;
-  border: 1px solid var(--color-border-strong, #b9b09f);
+  border: 1px solid var(--border-strong);
   border-radius: 0.35rem;
-  background: var(--color-surface-raised, #fffaf0);
-  color: var(--color-text, #25231f);
+  background: var(--surface);
+  color: var(--text-strong);
   box-shadow: 0 0.7rem 1.8rem rgb(37 35 31 / 16%);
   animation: app-language-toast-in 180ms ease-out;
 }
@@ -5207,9 +5215,19 @@ main {
   background: transparent;
 }
 
+/* 静置底线已经是 --text-strong 了，所以聚焦不能靠换色——那是零变化。
+   用第二条线加厚到 2px：下划线式输入框的克制感保留，但状态是看得见的。
+   input 自己 outline: 0，焦点合同由这里承担。 */
 .explore-index-search:focus-within {
   border-color: var(--text-strong);
-  box-shadow: none;
+  box-shadow: 0 1px 0 0 var(--text-strong);
+}
+
+@media (forced-colors: active) {
+  .explore-index-search:focus-within {
+    outline: var(--focus-ring-width) solid CanvasText;
+    outline-offset: var(--focus-ring-offset);
+  }
 }
 
 .explore-index-search-icon {
@@ -5320,8 +5338,8 @@ main {
 }
 
 .explore-index-chip:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .explore-index-reset {
