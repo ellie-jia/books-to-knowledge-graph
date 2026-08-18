@@ -529,7 +529,10 @@ describe("E2 keyboard journey — panorama, MethodChain, branch, phase, Skill tr
     await user.keyboard("{Escape}");
     await vi.waitFor(() => {
       expect(screen.getByTestId("panorama-theme-details")).toHaveTextContent("主题 A");
-      expect(document.activeElement).toBe(nodeButton);
+      // 全景页的知识点详情现在替换右侧面板（设计样张的形态），不再是盖在上面的浮层——
+      // 触发按钮会随主题列表一起卸载，返回后是重新挂载的新元素。契约因此从"同一个对象"
+      // 放宽为"同一个按钮"：焦点必须回到刚才那个知识点，而不是掉到 body。
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /识别谈判僵局/ }));
     });
 
     // MethodChain now has its own canonical route; entering that route keeps the surface

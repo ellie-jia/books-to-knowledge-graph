@@ -1,10 +1,10 @@
 import type { KnowledgeNode, SourceSpan } from "@bkg/schema";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMediaQuery } from "../hooks/use-media-query.js";
 import { relationTypeLabel } from "../i18n/relation-label.js";
-import { Overlay } from "./Overlay.js";
+import { Overlay, type OverlayPlacement } from "./Overlay.js";
 import { PROVENANCE_KEYS } from "./KnowledgeNodeCard.js";
 import { SourceQuoteItem } from "./SourceQuoteItem.js";
 import type { RelationView } from "./node-details-model.js";
@@ -13,7 +13,7 @@ import type { NodeViewReference } from "../explore/node-view-references.js";
 export type { RelationOtherNode, RelationLinkPolicy, RelationLinkTarget, RelationView } from "./node-details-model.js";
 export { buildRelations } from "./node-details-model.js";
 
-export type NodeDetailsPlacement = "rail" | "bottom-sheet";
+export type NodeDetailsPlacement = "rail" | "bottom-sheet" | "inline";
 export type NodeDetailsDisclosure = "sources" | "relations" | "views";
 export type NodeDetailsSequence = {
   readonly previous: readonly KnowledgeNode[];
@@ -124,6 +124,40 @@ function Sequence({ sequence, onOpenNode }: { readonly sequence: NodeDetailsSequ
   );
 }
 
+
+/**
+ * 内联形态没有 Overlay，但键盘契约不能跟着丢：详情替换掉主题列表后焦点会落到 body，
+ * 而 Escape 也不再有人接管——用户会被困在这一屏。这里补回两件事：
+ * 挂载时把焦点送进返回按钮，Escape 退回上一层并恢复触发器焦点。
+ * 不做焦点陷阱：它不是模态，Tab 应该能走出去。
+ */
+function InlineNodeDetails({ children, onClose, restoreFocusTo }: {
+  readonly children: ReactNode;
+  readonly onClose: () => void;
+  readonly restoreFocusTo?: HTMLElement | null;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>(".node-details-back")?.focus();
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+      // 焦点恢复不在这里做：这个组件正在卸载，而 rAF 在标签页隐藏时根本不触发。
+      // 由重新渲染列表的 PanoramaInspector 在渲染后接管（见 focusNodeIdOnReturn）。
+      restoreFocusTo?.focus();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose, restoreFocusTo]);
+
+  return <div ref={ref}>{children}</div>;
+}
+
 export function NodeDetails({
   node,
   bookTitle,
@@ -144,7 +178,10 @@ export function NodeDetails({
 }: NodeDetailsProps) {
   const { t } = useTranslation();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
-  const resolvedPlacement = placement ?? (isDesktop ? "rail" : "bottom-sheet");
+  // inline 不进 Overlay，所以这里只在两种 overlay 形态之间解析。
+  const resolvedPlacement: OverlayPlacement = placement === "inline" || placement === undefined
+    ? (isDesktop ? "rail" : "bottom-sheet")
+    : placement;
   const [expandedRelations, setExpandedRelations] = useState<ReadonlySet<string>>(new Set());
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -165,6 +202,99 @@ export function NodeDetails({
       return next;
     });
   }
+
+  const body = (
+      <div className="node-details-content" ref={contentRef}>
+        <button type="button" className="node-details-back" onClick={onClose}>
+          ← {themeTitle === null ? t("common:overlay.back") : t("common:nodeDetails.backToNamedTheme", { title: themeTitle })}
+        </button>
+        <p className="node-details-kicker">{t("common:nodeDetails.knowledgePointLabel")}</p>
+        <h2 id="node-details-heading" data-testid="node-details-title">{node.title}</h2>
+        <p className="node-details-meta">
+          <span>{t(`knowledge:nodeType.${node.type}`)}</span>
+          <span>{t(PROVENANCE_KEYS[node.provenance])}</span>
+          {bookTitle !== null ? <span>{bookTitle}</span> : null}
+          {themeTitle !== null ? <span>{themeTitle}</span> : null}
+        </p>
+        <p className="node-details-summary" data-testid="node-details-summary">{node.summary}</p>
+        <p className="node-details-title-source">
+          {node.titleSource === "curated_label" ? t("knowledge:nodeCard.aiNamed") : t("knowledge:nodeCard.titleSourceAuthorTerm")}
+        </p>
+        <p className="node-details-summary-disclaimer">{t("knowledge:nodeCard.summaryDisclaimer")}</p>
+
+        {sequence ? <Sequence sequence={sequence} onOpenNode={onOpenNode} /> : null}
+
+        <section className="node-details-section" data-testid="node-details-disclosure-relations">
+          <h3>{t("common:panorama.relatedKnowledgeLabel")} <b>{relations.length}</b></h3>
+          <div className="node-details-section-body">
+            {relations.length === 0 ? <p data-testid="node-details-no-relations">{t("common:nodeDetails.noRelations")}</p> : (
+              <ul data-testid="node-details-relations">
+                {relations.map((relation) => {
+                  const expanded = expandedRelations.has(relation.edgeId);
+                  return (
+                    <li key={relation.edgeId} className="relation-item">
+                      {/* 样张 .rel：类型 + 归属（跨书标《书名》、同书标「本书内」）一行，
+                          方向与标题一行，说明一段，末尾才是去处。 */}
+                      <p className="relation-meta">
+                        <span className="relation-type">{relationTypeLabel(relation.type, t)}</span>
+                        <span className="relation-scope">
+                          {relation.linkTarget.kind !== "book-page"
+                            ? t("common:nodeDetails.sameBookRelation")
+                            : relation.otherNode.bookKey !== null && bookTitleByKey?.get(relation.otherNode.bookKey) !== undefined
+                              // 拿不到对方书名时说「跨书」，不能因为查不到就说成「本书内」。
+                              ? `《${bookTitleByKey.get(relation.otherNode.bookKey)}》`
+                              : t("common:nodeDetails.crossBookNote")}
+                        </span>
+                      </p>
+                      <p className="relation-other">
+                        <span className="relation-direction" aria-hidden="true">{t(relation.direction === "outgoing" ? "common:nodeDetails.relationOutgoingMark" : "common:nodeDetails.relationIncomingMark")}</span>
+                        <span className="visually-hidden">{t(relation.direction === "outgoing" ? "common:nodeDetails.relationToward" : "common:nodeDetails.relationFrom")}</span>
+                        <RelationOtherNodeLink relation={relation} routeKey={routeKey} onOpenNode={onOpenNode} />
+                      </p>
+                      <p className="relation-explanation" data-testid={`relation-explanation-${relation.edgeId}`} data-expanded={expanded ? "true" : "false"}>{relation.explanation}</p>
+                      <button type="button" className="relation-explanation-toggle" aria-expanded={expanded} onClick={() => toggleRelation(relation.edgeId)}>
+                        {expanded ? t("common:themeCoverage.hideThemeSummary") : t("common:themeCoverage.viewThemeSummary")}
+                      </button>
+                      {(() => {
+                        const href = relationMatrixHref?.(relation) ?? null;
+                        return href === null ? null : <Link className="relation-matrix-link" to={href}>{t("common:nodeDetails.viewInMatrix")}</Link>;
+                      })()}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <section className="node-details-section" data-testid="node-details-disclosure-sources">
+          <h3>{t("common:panorama.sourcesSectionLabel")} <b>{sources.length}</b></h3>
+          <div className="node-details-section-body">
+            <ul data-testid="node-details-sources">
+              {sources.map((source) => <SourceQuoteItem key={source.key} source={source} localSourceFingerprint={localSourceFingerprint} routeKey={routeKey} />)}
+            </ul>
+          </div>
+        </section>
+
+        {viewReferences !== undefined ? (
+          <section className="node-details-section" data-testid="node-details-disclosure-views">
+            <h3>{t("common:nodeDetails.viewReferencesHeading")} <b>{viewReferences.length}</b></h3>
+            <div className="node-details-section-body" data-testid="node-details-view-references">
+              <span className="visually-hidden">{t("common:nodeDetails.viewReferencesHeading")}</span>
+              {viewReferences.length === 0 ? <p data-testid="node-details-no-view-references">{t("common:nodeDetails.noViewReferences")}</p> : (
+                <ul>
+                  {viewReferences.map((reference) => <li key={reference.key}><Link to={reference.href}>{reference.title}</Link><span>{t(`common:nodeDetails.viewReferenceCategory.${reference.category}`)}</span></li>)}
+                </ul>
+              )}
+            </div>
+          </section>
+        ) : null}
+      </div>
+  );
+
+  // 全景页把它直接放进右侧面板（样张的形态）；单书地图仍然需要 Overlay 的
+  // 焦点陷阱／Escape／焦点恢复。主体与容器分开，由调用方决定套哪个壳。
+  if (placement === "inline") return <InlineNodeDetails onClose={onClose} restoreFocusTo={restoreFocusTo}>{body}</InlineNodeDetails>;
 
   return (
     <Overlay
@@ -264,3 +394,4 @@ export function NodeDetails({
     </Overlay>
   );
 }
+

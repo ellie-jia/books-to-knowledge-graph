@@ -275,6 +275,14 @@ export function ExplorePage() {
     return resolveNodeSequence(openNode.id, authoredNodeIds, nodeById);
   }, [data, isPanorama, nodeById, nodeDetailsSequenceIds, openNode]);
 
+  // 返回按钮点名去处（「← 返回『主题名』」）。主题归属从 data.books[].themes 查，
+  // 和 openNodeSequence 用的是同一条线索。
+  const openNodeThemeTitle = useMemo(() => {
+    if (!openNode || data.kind !== "dataset") return null;
+    return data.books.flatMap((book) => book.themes).find((theme) => theme.nodeIds.includes(openNode.id))?.title ?? null;
+  }, [data, openNode]);
+
+
   useEffect(() => {
     if (!isInvalidNode) return;
     setSearchParams(
@@ -337,6 +345,27 @@ export function ExplorePage() {
 
   if (data.kind === "redirect") return <Navigate to={data.targetPath} replace />;
 
+  // props 只组装一次，两种壳共用：全景页把详情内联进右侧面板（设计样张的形态），
+  // 其余探索视图（问题导读、方法路径）没有那个面板，仍旧用浮层。
+  const nodeDetailProps = openNode === undefined ? null : {
+    node: openNode,
+    bookTitle: openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.title ?? null),
+    relations: buildRelations(openNode, data.edges, nodeById, "unified-canvas", null),
+    sources: openNode.sourceKeys.map((sourceKey) => sourceBySpanKey.get(sourceKey)!),
+    localSourceFingerprint:
+      openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.localSourceFingerprint ?? null),
+    routeKey: routeKey!,
+    onClose: handleCloseNode,
+    onOpenNode: handleOpenNode,
+    restoreFocusTo: nodeDetailsTriggerRef.current,
+    initialDisclosure: nodeDetailsInitialDisclosure,
+    bookTitleByKey,
+    relationMatrixHref,
+    themeTitle: openNodeThemeTitle,
+    ...(openNodeSequence ? { sequence: openNodeSequence } : {}),
+    ...(openNodeViewReferences !== undefined ? { viewReferences: openNodeViewReferences } : {}),
+  };
+
   const mainContent = isPanorama && activePreset ? (
     <KnowledgePanorama
       routeKey={routeKey!}
@@ -360,6 +389,7 @@ export function ExplorePage() {
         ? panoramaRoute.value.bookKeys as readonly [string, string]
         : null}
       onOpenRelation={handleOpenRelation}
+      {...(nodeDetailProps === null ? {} : { nodeDetail: <NodeDetails {...nodeDetailProps} placement="inline" />, nodeDetailNodeId: openNode?.id ?? null })}
       onClearRelation={handleClearRelation}
     />
   ) : isCanvasView && activePreset?.guide ? (() => {
@@ -379,26 +409,7 @@ export function ExplorePage() {
       <h1 className="visually-hidden">{t("navigation:page.explore")}</h1>
       {mainContent}
 
-      {openNode ? (
-        <NodeDetails
-          node={openNode}
-          bookTitle={openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.title ?? null)}
-          relations={buildRelations(openNode, data.edges, nodeById, "unified-canvas", null)}
-          sources={openNode.sourceKeys.map((sourceKey) => sourceBySpanKey.get(sourceKey)!)}
-          localSourceFingerprint={
-            openNode.bookKey === null ? null : (bookByKey.get(openNode.bookKey)?.localSourceFingerprint ?? null)
-          }
-          routeKey={routeKey!}
-          onClose={handleCloseNode}
-          onOpenNode={handleOpenNode}
-          restoreFocusTo={nodeDetailsTriggerRef.current}
-          initialDisclosure={nodeDetailsInitialDisclosure}
-          bookTitleByKey={bookTitleByKey}
-          relationMatrixHref={relationMatrixHref}
-          {...(openNodeSequence ? { sequence: openNodeSequence } : {})}
-          {...(openNodeViewReferences !== undefined ? { viewReferences: openNodeViewReferences } : {})}
-        />
-      ) : null}
+      {nodeDetailProps !== null && !isPanorama ? <NodeDetails {...nodeDetailProps} /> : null}
     </div>
   );
 }

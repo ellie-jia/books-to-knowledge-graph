@@ -1,4 +1,5 @@
 import type { BookRuntime, CanvasRuntimePreset, KnowledgeEdge, KnowledgeNode, SourceSpan, ViewIndex } from "@bkg/schema";
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExploreSurfaceHeader } from "../components/ExploreSurfaceHeader.js";
@@ -29,8 +30,13 @@ export function KnowledgePanorama({
   activeRelationBookKeys = null,
   onOpenRelation,
   onClearRelation,
+  nodeDetail,
+  nodeDetailNodeId = null,
 }: {
   readonly routeKey: string;
+  /** 选中知识点时替换右侧面板的详情内容，由 ExplorePage 组装好传入。 */
+  readonly nodeDetail?: ReactNode;
+  readonly nodeDetailNodeId?: string | null;
   readonly collectionTitle: string;
   readonly collectionDescription: string;
   readonly sources: readonly SourceSpan[];
@@ -177,6 +183,7 @@ export function KnowledgePanorama({
         </div>
       <PanoramaInspector
         model={inspectorModel}
+        {...(nodeDetail === undefined ? {} : { nodeDetail, nodeDetailNodeId })}
         routeKey={routeKey}
           onOpenNode={(nodeId) => {
             const theme = Object.values(model.themesByBook).flat().find((candidate) => candidate.nodeIds.includes(nodeId));
