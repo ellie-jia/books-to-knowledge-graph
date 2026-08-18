@@ -27,7 +27,7 @@ describe("QuestionReadingView", () => {
     render(<MemoryRouter><QuestionReadingView model={model} nodes={[]} edges={[]} books={[]} onOpenNode={vi.fn()} /></MemoryRouter>);
     expect(screen.getByRole("heading", { level: 1, name: "如何推进" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "步骤" })).toBeTruthy();
-    expect(screen.getByText("点任一步，图版高亮它引用的节点")).toBeTruthy();
+    expect(screen.getByText("点任一步，图版高亮它引用的知识点")).toBeTruthy();
     expect(screen.getAllByText("为什么／怎么做／依据")).toHaveLength(2);
     const first = screen.getByRole("button", { name: /第一步/ });
     expect(first).toHaveAttribute("aria-pressed", "false");

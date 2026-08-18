@@ -37,7 +37,7 @@ describe("ThemeRelationMatrix", () => {
     const onSelectCell = vi.fn();
     render(<ThemeRelationMatrix matrix={MATRIX} edges={[EDGE]} onSelectTheme={onSelectTheme} onSelectCell={onSelectCell} />);
 
-    expect(screen.getByRole("rowheader", { name: /聚焦问题\s*1 个节点/ })).toBeVisible();
+    expect(screen.getByRole("rowheader", { name: /聚焦问题\s*1 个知识点/ })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "聚焦问题 × 行动方法：提供佐证" }));
     expect(onSelectCell).toHaveBeenCalledWith(MATRIX.cells[0]);
     await user.click(screen.getByRole("columnheader", { name: /行动方法/ }).querySelector("button")!);
