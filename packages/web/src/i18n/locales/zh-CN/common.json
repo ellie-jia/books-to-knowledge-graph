@@ -227,7 +227,7 @@
   },
   "languageSwitcher": {
     "label": "界面语言",
-    "notice": "Book content is shown in its original language.",
+    "notice": "书籍内容按原文语言显示。",
     "options": {
       "zh-CN": "简体中文",
       "en-US": "English"
@@ -486,7 +486,7 @@
       "crossBookRelations": { "label": "跨书关系", "enabled": "可用", "unavailable": "不可用" },
       "crossBookComparison": { "label": "跨书比较", "enabled": "可用", "unavailable": "不可用" }
     },
-    "modulesEyebrow": "Authored modules",
+    "modulesEyebrow": "它包含什么",
     "modulesHeading": "可用模块",
     "modulesDescription": "每个模块都来自 Compiler 写入的 manifest；网页导读和模块文件是两个明确的入口。",
     "moduleCategories": {
