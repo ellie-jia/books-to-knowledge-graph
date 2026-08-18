@@ -9,7 +9,6 @@ connections:
       - advantage/chapter-ch29
       - harvard/chapter-ch08
       - harvard/control-the-process
-    recommendedPresetKey: full-graph
   - key: culture-validation-vs-empathy
     title: 跨文化假设需要同理心验证
     from: advantage/advantage-ch48-method
@@ -20,7 +19,6 @@ connections:
       - advantage/chapter-ch48
       - harvard/chapter-ch14
       - harvard/empathy-cuban-missile-crisis
-    recommendedPresetKey: full-graph
   - key: focus-problem-vs-separate-people
     title: 把注意力从对手转回问题
     from: advantage/advantage-ch33-method
@@ -30,7 +28,6 @@ connections:
     evidenceSourceRefs:
       - advantage/chapter-ch33
       - harvard/chapter-ch18
-    recommendedPresetKey: full-graph
   - key: impasse-third-party-vs-empathy
     title: 死胡同未必只能靠第三方
     from: advantage/impasse-third-party-item
@@ -64,7 +61,6 @@ connections:
     evidenceSourceRefs:
       - advantage/chapter-ch35
       - harvard/chapter-ch12
-    recommendedPresetKey: full-graph
   - key: opening-anchor-vs-early-framing
     title: 开局报价与先发架构共同设置参照点
     from: advantage/high-opening-item
@@ -76,7 +72,6 @@ connections:
       - advantage/high-opening
       - harvard/chapter-ch07
       - harvard/first-mover-framing
-    recommendedPresetKey: full-graph
   - key: power-inventory-vs-three-forces
     title: 从个人力量清单到谈判三力
     from: advantage/advantage-ch62-method
@@ -86,7 +81,6 @@ connections:
     evidenceSourceRefs:
       - advantage/chapter-ch62
       - harvard/chapter-ch01
-    recommendedPresetKey: full-graph
   - key: set-aside-and-audience-framing
     title: 积累动力与包装观感双管齐下
     from: advantage/deadlock-set-aside-item
@@ -120,7 +114,6 @@ connections:
     evidenceSourceRefs:
       - advantage/chapter-ch38
       - harvard/chapter-ch10
-    recommendedPresetKey: full-graph
   - key: wording-signals-vs-strategic-ambiguity
     title: 区分语言信号与战略性歧义
     from: advantage/advantage-ch50-method
@@ -131,4 +124,3 @@ connections:
       - advantage/chapter-ch50
       - harvard/chapter-ch05
       - harvard/strategic-ambiguity
-    recommendedPresetKey: full-graph
