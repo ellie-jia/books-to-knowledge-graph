@@ -30,7 +30,7 @@ test.describe("Explore visual convergence — published", () => {
     await page.getByRole("button", { name: "困境与动力重建" }).click();
     const inspector = page.getByTestId("panorama-inspector");
     await expect(inspector).toContainText("困境与动力重建");
-    await expect(inspector.getByRole("link", { name: /在来源页打开这一段|Open this passage/ }).first()).toBeVisible();
+    await expect(inspector.getByRole("link", { name: /查看本章|View full chapter/ }).first()).toBeVisible();
     await expect(page.getByTestId("node-details-view-references").getByRole("link").first()).toBeVisible();
 
     await page.goto(PANORAMA_PATH);

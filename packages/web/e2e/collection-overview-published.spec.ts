@@ -38,10 +38,11 @@ test("published formal negotiation overview keeps authored content and authority
   await expect(page.getByTestId("overview-book-sheet").first()).toContainText("优势谈判");
   await expect(page.getByTestId("overview-book-sheet").nth(1)).toContainText("哈佛商学院谈判课");
 
-  const themeButtons = page.getByRole("button", { name: /展开主题摘要/ });
-  await themeButtons.nth(0).click();
-  await themeButtons.nth(1).click();
-  for (const summary of NEGOTIATION_THEME_SUMMARIES) await expect(page.getByText(summary, { exact: true })).toBeVisible();
+  const bookSheets = page.getByTestId("overview-book-sheet");
+  for (const [index, summary] of NEGOTIATION_THEME_SUMMARIES.entries()) {
+    await bookSheets.nth(index).getByRole("button", { name: /展开主题摘要/ }).first().click();
+    await expect(bookSheets.nth(index).getByText(summary, { exact: true })).toBeVisible();
+  }
 
   await expect(page.getByTestId("overview-connection-row")).toHaveCount(4);
   await page.getByRole("button", { name: /展开其余 8 条/ }).click();
@@ -52,6 +53,7 @@ test("published formal negotiation overview keeps authored content and authority
 test("published authored relationship opens its available guided view", async ({ page }) => {
   await page.goto(`/collections/${ROUTE}`);
   await expect(page.getByTestId("page-overview")).toBeVisible();
+  await chooseChineseInterface(page);
 
   await page.getByRole("button", { name: /展开其余 8 条/ }).click();
   const relationship = page.getByTestId("overview-connection-row").filter({ hasText: "困境破局的具体抓手" });

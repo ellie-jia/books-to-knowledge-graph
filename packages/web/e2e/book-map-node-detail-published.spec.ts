@@ -46,7 +46,7 @@ test("published formal collection opens a source-backed Book Map and node detail
   await expect(page).toHaveURL(`/collections/${ROUTE}/explore/knowledge-canvas?preset=${AUTHORED_VIEW_PRESET}`);
   await expect(page.getByTestId("page-explore")).toBeVisible();
   await expect(page.locator(".guided-path")).toBeVisible();
-  await expect(page.getByText("从重建动力到掌控流程", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "从重建动力到掌控流程" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/collections/${ROUTE}/books/${BOOK}\\?theme=${THEME}$`));
   await expect(page.getByRole("heading", { level: 2, name: THEME_TITLE })).toBeVisible();
@@ -103,9 +103,9 @@ test("published formal collection opens a source-backed Book Map and node detail
   await expect(page.locator(".overlay-backdrop")).toHaveCount(0);
   await expect(rail.getByTestId("node-details-title")).toContainText(NODE);
   const sourcesDisclosure = rail.getByTestId("node-details-disclosure-sources");
-  await expect(sourcesDisclosure).toHaveAttribute("open", "");
+  await expect(sourcesDisclosure).toBeVisible();
   await expect(sourcesDisclosure.getByTestId("node-details-sources")).toBeVisible();
-  const railSourceLink = sourcesDisclosure.locator(".source-quote-view-chapter");
+  const railSourceLink = sourcesDisclosure.locator(".source-quote-view-chapter").first();
   await expect(railSourceLink).toBeVisible();
   await railSourceLink.click();
   await expect(page.getByTestId("page-sources")).toBeVisible();
@@ -116,9 +116,7 @@ test("published formal collection opens a source-backed Book Map and node detail
   await expect(page.getByRole("complementary")).toBeVisible();
 
   const relationsDisclosure = page.getByRole("complementary").getByTestId("node-details-disclosure-relations");
-  await expect(relationsDisclosure).not.toHaveAttribute("open");
-  await relationsDisclosure.locator("summary").click();
-  await expect(relationsDisclosure).toHaveAttribute("open", "");
+  await expect(relationsDisclosure).toBeVisible();
   await expect(relationsDisclosure.getByTestId("node-details-relations")).toBeVisible();
   const sameBookRelationAction = relationsDisclosure.getByRole("button", { name: "死胡同与第三方介入" });
   await expect(sameBookRelationAction).toBeVisible();

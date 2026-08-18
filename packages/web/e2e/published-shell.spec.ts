@@ -69,7 +69,7 @@ test("a deep collection route boots the real shell, loads more than one JS chunk
   await expect(page.locator(".appbar .app-wordmark")).toHaveAttribute("href", "/collections");
   await expect(page.locator(".appbar .collection-workspace-nav")).toBeVisible();
   await expect(page.locator(".app-nav")).toHaveCount(0);
-  await expect(page.locator(".collection-breadcrumb")).toHaveCount(0);
+  await expect(page.locator(".collection-breadcrumb")).toContainText(/谈判策略|Negotiation Strategy/);
 
   // 正式 collection runtime 可读：至少能看到一张真实书架条目。不断言具体书名/措辞——那些
   // 属于 Task 15 人工 Journey 记录，这里只证明数据管线通了。
@@ -82,8 +82,9 @@ test("a deep collection route boots the real shell, loads more than one JS chunk
   const bookTitle = (await page.getByTestId("page-book").locator("h1").textContent())?.trim();
   expect(bookTitle).toBeTruthy();
   await expect(page.locator(".collection-breadcrumb .here")).toHaveCount(1);
-  await expect(page.locator(".collection-breadcrumb .sep")).toHaveCount(1);
-  await expect(page.locator(".collection-breadcrumb a").first()).toHaveText(/概览|Overview/);
+  await expect(page.locator(".collection-breadcrumb .sep")).toHaveCount(2);
+  await expect(page.locator(".collection-breadcrumb a").first()).toHaveAttribute("href", "/collections");
+  await expect(page.locator(".collection-breadcrumb a").nth(1)).toHaveAttribute("href", `/collections/${ROUTE_KEY}`);
   await expect(page.locator(".collection-breadcrumb")).toContainText(bookTitle!);
 
   assertNoStaticPrefixMiss(statuses);

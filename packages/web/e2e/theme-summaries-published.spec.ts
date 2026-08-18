@@ -59,7 +59,7 @@ test("published regenerative overview keeps same-title book explanations distinc
 test("published single-book map and Skill preserve the same formal theme summary", async ({ page }) => {
   await page.goto(`/collections/${NEGOTIATION_ROUTE}/books/advantage`);
   await expect(page.getByTestId("page-book")).toBeVisible();
-  await expect(page.locator(".theme-node-summary").first()).toHaveText(NEGOTIATION_SUMMARIES[0]!);
+  await expect(page.locator(".book-theme-reading__summary")).toHaveText(NEGOTIATION_SUMMARIES[0]!);
 
   await page.goto(`/collections/${NEGOTIATION_ROUTE}/skill?file=books%2Fadvantage.md`);
   await expect(page.getByTestId("page-skill")).toBeVisible();

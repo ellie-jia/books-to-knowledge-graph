@@ -105,7 +105,7 @@ test("published panorama opens authored theme, relation, source, and topic-view 
   await page.locator(".panorama-theme-selector").filter({ hasText: "僵局处理与让步设计" }).first().click();
   await page.getByRole("button", { name: "困境与动力重建" }).click();
   await expect(page.getByTestId("panorama-inspector")).toContainText("困境与动力重建");
-  await expect(page.getByRole("link", { name: /在来源页打开这一段|Open this passage/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /查看本章|View full chapter/ }).first()).toBeVisible();
   await expect(page.getByTestId("node-details-view-references").getByRole("link", { name: "如何让停滞的谈判重新推进？" })).toBeVisible();
 });
 });

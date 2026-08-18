@@ -36,10 +36,11 @@ test("published delivery surfaces complete the real no-mock directory, Skill, an
   await page.goto(`/collections/${encodeURIComponent(routeKey)}/skill`);
   await expect(page.getByTestId("page-skill")).toBeVisible();
   await expect(page.locator(".skill-invocation")).toContainText(manifest.key);
-  await expect(page.locator(".skill-module-title")).toContainText(module.title);
-  await expect(page.locator(".skill-module-conclusion")).toContainText(module.conclusion);
-  await expect(page.locator(".skill-module-web-link")).toHaveAttribute("href", module.webPath);
-  await page.locator(".skill-module-web-link").click();
+  const moduleRow = page.locator(".skill-module-row").filter({ hasText: module.title });
+  await expect(moduleRow.locator(".skill-module-title")).toHaveText(module.title);
+  await expect(moduleRow.locator(".skill-module-conclusion")).toHaveText(module.conclusion);
+  await expect(moduleRow.locator(".skill-module-web-link")).toHaveAttribute("href", module.webPath);
+  await moduleRow.locator(".skill-module-web-link").click();
   await expect(page).toHaveURL(new RegExp(`${module.webPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
 
   await page.goto(`/collections/${encodeURIComponent(routeKey)}/skill?file=${encodeURIComponent("SKILL.md")}`);

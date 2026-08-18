@@ -6,17 +6,24 @@ const BOOKS = ["advantage", "harvard"] as const;
 test.describe("published chapter Digests", () => {
   for (const bookKey of BOOKS) {
     test(`opens every published chapter for ${bookKey}`, async ({ page }) => {
-      await page.goto(`/collections/${ROUTE}/books/${bookKey}`);
-      await expect(page.getByTestId("page-book")).toBeVisible();
+      const response = await page.request.get(`/data/books/${bookKey}.json`);
+      expect(response.ok()).toBe(true);
+      const book = await response.json() as {
+        readonly outline: readonly { readonly chapterKey: string; readonly title: string }[];
+      };
+      expect(book.outline.length).toBeGreaterThan(0);
 
-      const chapters = page.locator(".book-outline button");
-      const count = await chapters.count();
-      expect(count).toBeGreaterThan(0);
-      for (let index = 0; index < count; index += 1) {
-        await chapters.nth(index).click();
-        await expect(page.getByTestId("chapter-title")).toBeVisible();
-        await expect(page.getByTestId("chapter-digest")).toBeVisible();
-        await expect(page.getByRole("link", { name: /查看完整章节|View full chapter/ })).toBeVisible();
+      for (const chapter of book.outline) {
+        await page.goto(`/collections/${ROUTE}/books/${bookKey}?chapter=${chapter.chapterKey}`);
+        await expect(page.getByTestId("page-book")).toBeVisible();
+        const chapterItem = page.locator(".book-theme-reading__chapter").filter({ hasText: chapter.title });
+        await expect(chapterItem).toBeVisible();
+        const detail = page.getByTestId(`book-theme-reading-detail-${chapter.chapterKey}`);
+        await expect(detail).toBeVisible();
+        await expect(detail.getByTestId("chapter-digest")).toBeVisible();
+        const sourceLink = detail.getByTestId("chapter-digest").getByRole("link").first();
+        await expect(sourceLink).toBeVisible();
+        await expect(sourceLink).toHaveAttribute("href", /\/sources\?.*chapter=/);
       }
     });
   }
