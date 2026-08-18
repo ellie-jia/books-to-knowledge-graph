@@ -189,7 +189,7 @@ describe("CollectionWorkspaceLayout", () => {
     const workspaceNav = screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i });
     const labels = [...workspaceNav.querySelectorAll("a")].map((a) => a.textContent);
     // 单书地图只从概览书籍卡进入；工作区导航保留 Collection 级入口。
-    expect(labels).toEqual(["概览", "探索", "Collection Skill", "来源"]);
+    expect(labels).toEqual(["概览", "探索", "知识技能", "来源"]);
     expect(screen.getByRole("link", { name: /全部 Collections|all Collections/i })).toHaveAttribute(
       "href",
       "/collections",
@@ -227,7 +227,7 @@ describe("CollectionWorkspaceLayout", () => {
     renderAt(`/collections/${SINGLE_BOOK_ROUTE}`);
 
     await screen.findByTestId("child-overview");
-    expect(screen.queryByRole("link", { name: "Collection Skill" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "知识技能" })).toBeNull();
   });
 
   it("reports corruption rather than silently hiding Skill when hasSkill is true but skill.json fails to load", async () => {

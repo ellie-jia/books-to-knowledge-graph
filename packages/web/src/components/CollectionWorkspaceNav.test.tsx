@@ -29,7 +29,7 @@ describe("CollectionWorkspaceNav", () => {
     expect([...navigation.querySelectorAll("a")].map((link) => link.textContent)).toEqual([
       "概览",
       "探索",
-      "Collection Skill",
+      "知识技能",
       "来源",
     ]);
     expect(screen.queryByRole("link", { name: /书间关联|Connections/i })).toBeNull();
