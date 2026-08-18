@@ -502,8 +502,31 @@
 
 .panorama-stage-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-6); align-items: start; }
 .panorama-stage-main { display: grid; gap: var(--space-4); min-width: 0; }
-/* 矩阵行跨满两栏，不再被挤在左栏里横滚。 */
-.panorama-stage-wide { grid-column: 1 / -1; min-width: 0; }
+/* 矩阵占满页宽，不再被挤在左栏里横滚。它是 stage-layout 的兄弟，
+   所以 sticky 的检查器（包含块是 stage-layout）不可能压到它上面。 */
+.panorama-stage-wide { min-width: 0; margin-top: var(--space-6); }
+
+/* 检查器里的「关系说明」「回到主题」等是无 class 的裸 button，一直用着浏览器
+   默认样式（13.33px / 2px outset / #efefef）。用 :not([class]) 只挑这些，
+   有自己组件类的按钮不受影响。形态与站内其他次级操作一致。 */
+.panorama-inspector button:not([class]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--font-size-meta);
+  cursor: pointer;
+}
+
+.panorama-inspector button:not([class]):hover {
+  border-color: var(--text-strong);
+  color: var(--text-strong);
+}
 
 .panorama-section-heading h2 {
   margin: 0;

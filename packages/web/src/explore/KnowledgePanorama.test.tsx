@@ -72,6 +72,20 @@ describe("KnowledgePanorama", () => {
     expect(onOpenNode).toHaveBeenCalledWith("n-a", { initialDisclosure: "sources", sequence: ["n-a", "n-a2"] });
   });
 
+  it("keeps the matrix outside the sticky inspector's containing block", () => {
+    const { container } = render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={vi.fn()} /></MemoryRouter>);
+
+    const layout = container.querySelector(".panorama-stage-layout")!;
+    const wide = container.querySelector(".panorama-stage-wide")!;
+    expect(layout).toBeTruthy();
+    expect(wide).toBeTruthy();
+    // 检查器是 position: sticky，包含块是 .panorama-stage-layout。矩阵一旦被放进
+    // 那个栅格（哪怕跨满两栏），检查器展开到满内容高度时就会浮到矩阵上面。
+    // 兄弟关系是这条约束的唯一保证。
+    expect(layout.contains(wide)).toBe(false);
+    expect(wide.parentElement).toBe(layout.parentElement);
+  });
+
   it("uses authored current-theme order for the node sequence", () => {
     render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph&node=n-a2"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={3} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={vi.fn()} /></MemoryRouter>);
 

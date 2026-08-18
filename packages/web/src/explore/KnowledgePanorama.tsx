@@ -180,19 +180,21 @@ export function KnowledgePanorama({
             onClearRelation?.();
           }}
         />
-        {/* 矩阵跨满两栏：它此前被关在 minmax(0,1fr) 那一栏里，撑到 940px 就开始横滚，
-            而右边 21rem 的检查器在未选中任何东西时只有一张提示卡，白空着。 */}
-        <div className="panorama-stage-wide">
-          {model.matrix === null ? (
-            <section className="panorama-comparison-prompt" data-testid="panorama-comparison-prompt">
-              <span aria-hidden="true">{t("common:panorama.comparisonPromptMark")}</span>
-              <h2>{t("common:panorama.comparisonPromptTitle")}</h2>
-              <p>{t("common:panorama.comparisonPromptDescription")}</p>
-            </section>
-          ) : (
-            <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={selectBrowsingTheme} onSelectCell={selectBrowsingCell} />
-          )}
-        </div>
+      </div>
+      {/* 矩阵放在两栏栅格之外，占满页宽：它此前被关在 minmax(0,1fr) 那一栏里，
+          撑到 940px 就开始横滚，而右边 21rem 的检查器在空态只有一张提示卡。
+          必须是 stage-layout 的兄弟而不是它的第三个栅格项——检查器是 sticky，
+          包含块是 stage-layout，放在外面它就绝不可能浮到矩阵上面。 */}
+      <div className="panorama-stage-wide">
+        {model.matrix === null ? (
+          <section className="panorama-comparison-prompt" data-testid="panorama-comparison-prompt">
+            <span aria-hidden="true">{t("common:panorama.comparisonPromptMark")}</span>
+            <h2>{t("common:panorama.comparisonPromptTitle")}</h2>
+            <p>{t("common:panorama.comparisonPromptDescription")}</p>
+          </section>
+        ) : (
+          <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={selectBrowsingTheme} onSelectCell={selectBrowsingCell} />
+        )}
       </div>
     </div>
   );
