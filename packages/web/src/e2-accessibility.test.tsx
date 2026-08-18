@@ -454,7 +454,7 @@ describe("E2 accessibility — MethodChain and Skill browser", () => {
     stubFetch();
     renderApp(`/collections/${ROUTE_KEY}/skill`);
     // The SKILL.md fixture content is a single "# " heading, so it renders as an <h1> — a second
-    // one alongside the page's own "Collection Skill：..." <h1>, which axe permits (heading level
+    // one alongside the page's own "知识技能：..." <h1>, which axe permits (heading level
     // rules are about hierarchy/skips, not uniqueness of h1).
     await screen.findByRole("heading", { name: "E2 无障碍审计样例", level: 1 });
     await expectNoAxeViolations();

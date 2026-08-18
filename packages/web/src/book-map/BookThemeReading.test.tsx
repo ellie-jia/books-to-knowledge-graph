@@ -107,7 +107,7 @@ describe("BookThemeReading", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /展开先定目标/ }));
     expect(screen.getAllByRole("link", { name: /第 2–4 段/ })[0]).toHaveAttribute("href", "/collections/route-a/sources?book=advantage&chapter=ch01&source=advantage%2Fch01%2Fp2");
-    const crossBookCard = screen.getByText("跨书连接 · 提供佐证").closest(".book-theme-reading__cross-book")!;
+    const crossBookCard = screen.getByText("跨书关系 · 提供佐证").closest(".book-theme-reading__cross-book")!;
     expect(crossBookCard).toHaveTextContent("推进方案");
     expect(crossBookCard).toHaveTextContent("另一种谈判方法");
     expect(screen.getByText("目标框架为推进方案提供判断起点。")).toBeTruthy();
@@ -150,8 +150,8 @@ describe("BookThemeReading", () => {
     render(<MemoryRouter><BookThemeReading theme={THEME} bookKey="advantage" routeKey="route-a" /></MemoryRouter>);
     // ch01 的 n_anchor 有一条 href 非空的关系（跨书才会生成 panorama URL，见
     // book-map-model.ts 的 relationUrl 计算），ch03 没有任何节点。折叠状态下就要能看出差别。
-    expect(screen.getByRole("button", { name: /先定目标/ })).toHaveAccessibleName(/含跨书关联/);
-    expect(screen.getByRole("button", { name: /交换条件/ })).not.toHaveAccessibleName(/含跨书关联/);
+    expect(screen.getByRole("button", { name: /先定目标/ })).toHaveAccessibleName(/含跨书关系/);
+    expect(screen.getByRole("button", { name: /交换条件/ })).not.toHaveAccessibleName(/含跨书关系/);
   });
 
   it("renders multiple authored Canvas presets with unique identities", () => {

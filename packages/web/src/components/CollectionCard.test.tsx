@@ -59,10 +59,10 @@ describe("CollectionCard", () => {
 
     const facts = screen.getByTestId("collection-card-stats");
     expect(facts).toHaveClass("collection-directory-facts");
-    expect(facts).toHaveTextContent("8 个来源可追溯关联");
+    expect(facts).toHaveTextContent("8 条可追溯跨书关系");
     expect(facts).toHaveTextContent("2 本书");
     expect(facts).toHaveTextContent("5 个知识展示");
-    expect(facts).toHaveTextContent("已生成 Collection Skill");
+    expect(facts).toHaveTextContent("已生成知识技能");
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("article")).toBeNull();
     expect(screen.queryByTestId("collection-card")).toBeNull();

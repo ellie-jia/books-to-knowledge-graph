@@ -93,8 +93,8 @@ describe("CollectionListPage", () => {
     const stats = screen.getByTestId("collection-card-stats");
     expect(stats).toHaveTextContent("2 本书");
     expect(stats).toHaveTextContent("5 个知识展示");
-    expect(stats).toHaveTextContent("8 个来源可追溯关联");
-    expect(stats).toHaveTextContent("已生成 Collection Skill");
+    expect(stats).toHaveTextContent("8 条可追溯跨书关系");
+    expect(stats).toHaveTextContent("已生成知识技能");
   });
 
   it("shows the unavailable skill message and zero counts honestly, not hidden", async () => {
@@ -106,8 +106,8 @@ describe("CollectionListPage", () => {
 
     const stats = await screen.findByTestId("collection-card-stats");
     expect(stats).toHaveTextContent("0 个知识展示");
-    expect(stats).toHaveTextContent("0 个来源可追溯关联");
-    expect(stats).toHaveTextContent("暂无 Collection Skill");
+    expect(stats).toHaveTextContent("0 条可追溯跨书关系");
+    expect(stats).toHaveTextContent("暂无知识技能");
   });
 
   it("shows the description published in index.json without any extra fetch", async () => {

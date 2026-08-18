@@ -336,7 +336,7 @@ describe("CollectionOverviewPage", () => {
     });
     renderPage();
 
-    expect(await screen.findByTestId("overview-connection-empty")).toHaveTextContent("暂无可靠的书间关联。");
+    expect(await screen.findByTestId("overview-connection-empty")).toHaveTextContent("暂无可靠的跨书关系。");
     expect(screen.getAllByTestId("overview-book-sheet")).toHaveLength(9);
   });
 

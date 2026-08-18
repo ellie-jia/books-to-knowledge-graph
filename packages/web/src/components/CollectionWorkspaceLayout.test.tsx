@@ -363,6 +363,6 @@ describe("CollectionWorkspaceLayout", () => {
 
     await screen.findByTestId("child-overview");
     expect(screen.queryByRole("link", { name: "探索" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "书间关联" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "跨书关系" })).toBeNull();
   });
 });

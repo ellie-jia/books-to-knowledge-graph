@@ -52,7 +52,7 @@ describe("AppBar", () => {
 
     expect(brand.compareDocumentPosition(workspaceNav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(workspaceNav.compareDocumentPosition(localeGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(workspaceNav).queryByRole("link", { name: /书间关联|Connections/i })).toBeNull();
+    expect(within(workspaceNav).queryByRole("link", { name: /跨书关系|Cross-book connections/i })).toBeNull();
   });
 
   it.each([

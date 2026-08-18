@@ -622,7 +622,7 @@ describe("KnowledgeCanvas — focus controls", () => {
     const edgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;
     expect(edgePath.style.strokeWidth).toBe("1.5");
 
-    await chooseRelation("跨书关联");
+    await chooseRelation("跨书关系");
 
     expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "cross-book");
     const focusedEdgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;

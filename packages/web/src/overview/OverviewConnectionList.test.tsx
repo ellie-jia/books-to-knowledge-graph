@@ -33,7 +33,7 @@ beforeAll(async () => {
 
 describe("OverviewConnectionList", () => {
   it.each([
-    [0, "暂无可靠的书间关联。"],
+    [0, "暂无可靠的跨书关系。"],
   ])("renders an honest empty state for %i relationships", (count, emptyCopy) => {
     renderList(Array.from({ length: count }, (_, index) => makeConnection(index + 1)));
 

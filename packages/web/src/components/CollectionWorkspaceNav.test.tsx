@@ -32,7 +32,7 @@ describe("CollectionWorkspaceNav", () => {
       "知识技能",
       "来源",
     ]);
-    expect(screen.queryByRole("link", { name: /书间关联|Connections/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /跨书关系|Cross-book connections/i })).toBeNull();
     expect([...navigation.querySelectorAll("a")].map((link) => link.getAttribute("href"))).not.toContain(
       `/collections/${workspace.routeKey}/connections`,
     );

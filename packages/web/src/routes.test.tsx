@@ -253,7 +253,7 @@ describe("routes", () => {
     expect(await screen.findByTestId("knowledge-panorama")).toBeTruthy();
     // The workspace nav (parent layout) still renders around the real page.
     expect(screen.getByRole("link", { name: "探索" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "书间关联" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "跨书关系" })).toBeNull();
   });
 
   it("renders RouteErrorPage inside the AppShell chrome when a loader gets a 404", async () => {
