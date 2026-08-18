@@ -2690,6 +2690,8 @@ h1.page-status-title {
   margin-top: var(--space-2);
 }
 
+/* 这一对是并列操作（原地展开 / 跳到本章），有意做成同一个控件。
+   此前只有 <button> 少了 color，于是它取 UA 默认的纯黑，和旁边的链接对不上。 */
 .source-quote-actions button,
 .source-quote-view-chapter {
   display: inline-flex;
@@ -2699,6 +2701,7 @@ h1.page-status-title {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -3719,35 +3722,40 @@ h1.page-status-title {
 }
 .node-details-content button { font: inherit; }
 
-/* 文字链：与 .page-status-action a、.overview-book-map-link 同一套 */
-.node-details-content a {
+/* 链接只补真正缺的两项：颜色与下划线（此前是 UA 的 rgb(0,0,238) + 默认下划线）。
+   用 :where() 把特指度归零——面板里的链接大多已有自己的组件类
+   （.source-quote-view-chapter 的描边、.relation-other-node-link 的无边框加粗），
+   那些是有意的设计，不该被一条通用规则盖掉。 */
+:where(.node-details-content a) {
   display: inline-flex;
   align-items: center;
-  border-bottom: 1px solid var(--rule-strong);
   color: var(--ink-2);
   text-decoration: none;
 }
 
-.node-details-content a:hover,
-.node-details-content a:focus-visible {
-  border-bottom-color: var(--text-strong);
+:where(.node-details-content a):hover,
+:where(.node-details-content a):focus-visible {
   color: var(--text-strong);
 }
 
-/* 次级操作按钮：描边控件，与 .source-book-picker--strip button 同形 */
-.node-details-content .node-details-disclosure-body button,
+/* 只有这两个控件是真的没有任何视觉规则：分节内的"查看完整主题说明"，
+   以及上一步／下一步（连 class 都没有）。其余按钮都自带样式。
+   形态取 .source-quote-actions button，让同一面板里的次级操作长得一致。 */
+.node-details-content .relation-explanation-toggle,
 .node-details-content .node-details-sequence-flow button {
-  min-width: var(--touch-target-min);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sheet);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--text);
   font-size: var(--font-size-meta);
   cursor: pointer;
 }
 
-.node-details-content .node-details-disclosure-body button:hover,
+.node-details-content .relation-explanation-toggle:hover,
 .node-details-content .node-details-sequence-flow button:hover {
   border-color: var(--text-strong);
   color: var(--text-strong);
