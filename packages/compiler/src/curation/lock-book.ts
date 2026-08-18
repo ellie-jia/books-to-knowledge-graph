@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { anchorsLockSchema, bookMapSchema, semanticKeySchema, type AnchorsLock, type BookMap } from "@bkg/schema";
 import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
@@ -14,6 +15,7 @@ import { buildCanonicalSourceManifest } from "./source-manifest.js";
 
 const ABSENT = "absent";
 const ISOLATED_MIGRATION_STATUSES = new Set(["changed", "ambiguous", "missing"]);
+const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 
 export class LockWorkerError extends Error {
   constructor(
@@ -63,15 +65,11 @@ async function readBookMap(
 type WorkerInvocation = { readonly exitCode: number; readonly stdout: string; readonly stderr: string };
 
 /** 以参数数组方式拉起 Python worker；stdin 写入后立即关闭，绝不经过 shell。 */
-/**
- * 特意不显式传 cwd：`parser/` 与 `--directory parser` 的相对关系依赖于
- * `npm run curate` 一律从仓库根目录发起这一惯例（继承的 `process.cwd()`），
- * 与 `--workspace` 指向的 curation/compiled 根目录是两个独立的概念——后者已经
- * 以绝对路径传给 `--compiled-root`/`--previous-lock`，不依赖子进程的 cwd。
- */
 function runLockInternalWorker(args: readonly string[], stdinBytes: string): Promise<WorkerInvocation> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn("uv", args);
+    // `--directory parser` is repository-relative. Pin cwd to this source tree so callers may
+    // invoke the Compiler from a workspace package, a test runner, or another host directory.
+    const child = spawn("uv", args, { cwd: REPOSITORY_ROOT });
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
