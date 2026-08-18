@@ -481,7 +481,8 @@ describe("E2 accessibility — both locales", () => {
     renderApp(`/collections/${ROUTE_KEY}`);
     await screen.findByRole("heading", { level: 1, name: "E2 无障碍审计样例" });
     expect(screen.getAllByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toHaveLength(1);
-    expect(screen.queryAllByRole("navigation", { name: /当前位置|Breadcrumb/i })).toHaveLength(0);
+    // 书单名从顶栏移到了面包屑行，所以工作区每一页都有这一行。
+    expect(screen.queryAllByRole("navigation", { name: /当前位置|Breadcrumb/i })).toHaveLength(1);
     expect(document.querySelectorAll(".collection-workspace-nav")).toHaveLength(1);
     await expectNoAxeViolations();
   });

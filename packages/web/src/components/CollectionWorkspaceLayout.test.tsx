@@ -295,7 +295,8 @@ describe("CollectionWorkspaceLayout", () => {
 
     await screen.findByTestId("child-book");
     const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
-    expect(within(breadcrumb).getByRole("link", { name: "概览" })).toHaveAttribute(
+    // 第一级是地点（书单名），不再是页面名「概览」。
+    expect(within(breadcrumb).getByRole("link", { name: "谈判策略" })).toHaveAttribute(
       "href",
       `/collections/${MULTI_BOOK_ROUTE}`,
     );
@@ -330,7 +331,7 @@ describe("CollectionWorkspaceLayout", () => {
 
     await screen.findByTestId("child-explore");
     const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
-    expect(breadcrumb).toHaveTextContent("探索");
+    expect(breadcrumb).toHaveTextContent("谈判策略");
     expect(breadcrumb).toHaveTextContent("决策权专题");
     expect(within(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i }))
       .getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");

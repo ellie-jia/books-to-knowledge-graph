@@ -967,9 +967,15 @@
 }
 
 html,
-body,
-#root {
+body {
   height: 100%;
+}
+
+/* min-height 而不是 height：#root 是 sticky 元素的包含块，写死成一屏高的话，
+   顶栏和面包屑行滚过一屏就到了包含块底部、跟着被带走（实测 scrollY=1200 时
+   顶栏 y=-365）。它们需要在整个文档长度内都吸得住。 */
+#root {
+  min-height: 100%;
 }
 
 body {
@@ -1051,38 +1057,6 @@ svg {
 
 .app-wordmark-short,
 .locale-label-short { display: none; }
-
-.appbar-workspace {
-  display: flex;
-  min-width: 0;
-  align-items: stretch;
-}
-
-/* 吸顶栏里的"你在哪个书单"。窄屏隐藏——那里导航已经要横向滚动，再加一段只会更挤。 */
-.appbar-collection {
-  display: flex;
-  align-items: center;
-  flex: none;
-  min-height: var(--touch-target-min);
-  max-width: 16rem;
-  margin-inline-start: var(--space-4);
-  padding-inline-start: var(--space-4);
-  overflow: hidden;
-  border-inline-start: 1px solid var(--border);
-  color: var(--text-strong);
-  font-family: var(--font-serif);
-  font-size: var(--font-size-ui);
-  font-weight: 600;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.appbar-collection:hover {
-  color: var(--green-text);
-}
-
-/* 窄屏隐藏的规则合并在下面那个外壳密度块里，不另开同断点的第二个块。 */
 
 .collection-workspace-nav {
   display: flex;
@@ -1182,7 +1156,20 @@ svg {
 
 .language-switcher-divider { color: var(--border-strong); }
 
-.collection-trail { border-bottom: 1px solid var(--border); }
+/* 书单名住在这一行而不是顶栏：它是可变内容，排在导航前面会随长度推着 tab 左右移，
+   而这一行整行可用。吸顶紧贴在 appbar 下面，滚动后仍然回答"在哪个书单"。 */
+.collection-trail {
+  position: sticky;
+  inset-block-start: 64px;
+  z-index: 9;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+@media (max-width: 51.9375rem) {
+  /* 窄屏 appbar 收到 56px，吸顶位置跟着走。 */
+  .collection-trail { inset-block-start: 56px; }
+}
 .collection-trail-inner {
   max-width: var(--page-max-width);
   margin: 0 auto;
@@ -1257,7 +1244,6 @@ main {
   .appbar-inner { min-height: 56px; padding-inline: var(--space-3); }
   .app-wordmark-full, .locale-label-full { display: none; }
   .app-wordmark-short, .locale-label-short { display: inline; }
-  .appbar-collection { display: none; }
   .collection-workspace-nav { margin-inline-start: var(--space-2); padding-inline-start: var(--space-2); }
   .collection-workspace-nav a { padding-inline: var(--space-2); }
   .language-switcher { min-height: 56px; margin-inline-start: var(--space-2); }

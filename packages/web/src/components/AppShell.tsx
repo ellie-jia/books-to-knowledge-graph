@@ -74,8 +74,8 @@ export function AppShell() {
         pathname: location.pathname,
         bookTitle,
         exploreDetailTitle: exploreShellState.detailTitle,
-        overviewLabel: t("navigation:page.overview"),
-        exploreLabel: t("navigation:page.explore"),
+        collectionName: workspace.name,
+        collectionListLabel: t("navigation:page.collectionList"),
         bookFallbackLabel: t("navigation:page.book"),
       })
     : [];
