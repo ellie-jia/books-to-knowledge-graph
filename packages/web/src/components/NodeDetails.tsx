@@ -43,6 +43,15 @@ export type NodeDetailsProps = {
   readonly placement?: NodeDetailsPlacement;
   readonly initialDisclosure?: NodeDetailsDisclosure;
   readonly sequence?: NodeDetailsSequence;
+  /** 所属主题名。有它时返回按钮点名去处，元信息行也带上这一层。 */
+  readonly themeTitle?: string | null;
+  /** 关系条目里另一端所属书名，用于「· 《书名》」标注。 */
+  readonly bookTitleByKey?: ReadonlyMap<string, string>;
+  /**
+   * 关系对应的矩阵格链接。单书地图没有矩阵可跳，不传即隐藏这个入口——
+   * 与其给一个跳不到位的链接，不如不给。
+   */
+  readonly relationMatrixHref?: (relation: RelationView) => string | null;
 };
 
 function RelationOtherNodeLink({
@@ -76,23 +85,40 @@ function RelationOtherNodeLink({
 
 function Sequence({ sequence, onOpenNode }: { readonly sequence: NodeDetailsSequence; readonly onOpenNode: (nodeId: string) => void }) {
   const { t } = useTranslation();
-  // 调用方传的是整个主题的前驱与后继（BookMapPage 用 slice 切出全部），但这一节回答的是
-  // 「在书里的位置」——只有紧邻的一前一后属于位置，其余是主题清单，左栏的主题脉络已经有了。
-  // 全渲染会在 30rem 的 rail 里堆出一面按钮墙（实测 9 节点主题 = 8 个按钮、220px）。
+  // 调用方传的是整个主题的前驱与后继，但这一节回答的是「在书里的位置」——
+  // 只有紧邻的一前一后属于位置，其余是主题清单，左栏的主题脉络已经有了。
   const previous = sequence.previous[sequence.previous.length - 1];
   const next = sequence.next[0];
-  const total = sequence.previous.length + 1 + sequence.next.length;
+
+  // 样张 g-knowledge-panorama.html 的 .flow：↑ 上一个 / ● 当前 / ↓ 下一个，
+  // 每行都在，没有的那一端画一条「—」，位置关系一眼可读。
+  function Step({ mark, labelKey, node }: {
+    readonly mark: string;
+    readonly labelKey: string;
+    readonly node: { readonly id: string; readonly title: string } | undefined;
+  }) {
+    return (
+      <div>
+        <span className="node-details-flow-mark" aria-hidden="true">{mark}</span>
+        {node
+          // 视觉上只有标题（箭头在左列已经说明了方向），但可读名称仍带「上一步／下一步」——
+          // 箭头是 aria-hidden，屏幕阅读器读不到方向。
+          ? <button type="button" aria-label={t(labelKey, { title: node.title })} onClick={() => onOpenNode(node.id)}>{node.title}</button>
+          : <span className="node-details-flow-none">{t("common:nodeDetails.flowNone")}</span>}
+      </div>
+    );
+  }
 
   return (
     <section className="node-details-sequence node-details-section" aria-labelledby="node-details-sequence-heading">
       <h3 id="node-details-sequence-heading">{t("common:panorama.sequenceHeading")}</h3>
-      <p className="node-details-sequence-position">
-        {t("common:panorama.sequencePosition", { current: sequence.previous.length + 1, total })}
-      </p>
       <div className="node-details-sequence-flow">
-        {previous ? <button type="button" onClick={() => onOpenNode(previous.id)}>{t("common:panorama.previousNode", { title: previous.title })}</button> : null}
-        <strong>{sequence.current.title}</strong>
-        {next ? <button type="button" onClick={() => onOpenNode(next.id)}>{t("common:panorama.nextNode", { title: next.title })}</button> : null}
+        <Step mark={t("common:nodeDetails.flowPrevious")} labelKey="common:panorama.previousNode" node={previous} />
+        <div>
+          <span className="node-details-flow-mark" aria-hidden="true">{t("common:nodeDetails.flowCurrent")}</span>
+          <span className="node-details-flow-here">{sequence.current.title}</span>
+        </div>
+        <Step mark={t("common:nodeDetails.flowNext")} labelKey="common:panorama.nextNode" node={next} />
       </div>
     </section>
   );
@@ -112,6 +138,9 @@ export function NodeDetails({
   placement,
   initialDisclosure = "sources",
   sequence,
+  themeTitle = null,
+  bookTitleByKey,
+  relationMatrixHref,
 }: NodeDetailsProps) {
   const { t } = useTranslation();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
@@ -147,13 +176,16 @@ export function NodeDetails({
       hideCloseButton
     >
       <div className="node-details-content" ref={contentRef}>
-        <button type="button" className="node-details-back" onClick={onClose}>← {t("common:overlay.back")}</button>
+        <button type="button" className="node-details-back" onClick={onClose}>
+          ← {themeTitle === null ? t("common:overlay.back") : t("common:nodeDetails.backToNamedTheme", { title: themeTitle })}
+        </button>
         <p className="node-details-kicker">{t("common:nodeDetails.knowledgePointLabel")}</p>
         <h2 id="node-details-heading" data-testid="node-details-title">{node.title}</h2>
         <p className="node-details-meta">
           <span>{t(`knowledge:nodeType.${node.type}`)}</span>
           <span>{t(PROVENANCE_KEYS[node.provenance])}</span>
           {bookTitle !== null ? <span>{bookTitle}</span> : null}
+          {themeTitle !== null ? <span>{themeTitle}</span> : null}
         </p>
         <p className="node-details-summary" data-testid="node-details-summary">{node.summary}</p>
         <p className="node-details-title-source">
@@ -172,18 +204,32 @@ export function NodeDetails({
                   const expanded = expandedRelations.has(relation.edgeId);
                   return (
                     <li key={relation.edgeId} className="relation-item">
+                      {/* 样张 .rel：类型 + 归属（跨书标《书名》、同书标「本书内」）一行，
+                          方向与标题一行，说明一段，末尾才是去处。 */}
                       <p className="relation-meta">
-                        <span className="relation-direction">{t(relation.direction === "outgoing" ? "common:nodeDetails.relationToward" : "common:nodeDetails.relationFrom")}</span>
                         <span className="relation-type">{relationTypeLabel(relation.type, t)}</span>
+                        <span className="relation-scope">
+                          {relation.linkTarget.kind !== "book-page"
+                            ? t("common:nodeDetails.sameBookRelation")
+                            : relation.otherNode.bookKey !== null && bookTitleByKey?.get(relation.otherNode.bookKey) !== undefined
+                              // 拿不到对方书名时说「跨书」，不能因为查不到就说成「本书内」。
+                              ? `《${bookTitleByKey.get(relation.otherNode.bookKey)}》`
+                              : t("common:nodeDetails.crossBookNote")}
+                        </span>
                       </p>
                       <p className="relation-other">
+                        <span className="relation-direction" aria-hidden="true">{t(relation.direction === "outgoing" ? "common:nodeDetails.relationOutgoingMark" : "common:nodeDetails.relationIncomingMark")}</span>
+                        <span className="visually-hidden">{t(relation.direction === "outgoing" ? "common:nodeDetails.relationToward" : "common:nodeDetails.relationFrom")}</span>
                         <RelationOtherNodeLink relation={relation} routeKey={routeKey} onOpenNode={onOpenNode} />
-                        {relation.linkTarget.kind === "book-page" ? <span className="relation-other-book">{t("common:nodeDetails.crossBookNote")}</span> : null}
                       </p>
                       <p className="relation-explanation" data-testid={`relation-explanation-${relation.edgeId}`} data-expanded={expanded ? "true" : "false"}>{relation.explanation}</p>
                       <button type="button" className="relation-explanation-toggle" aria-expanded={expanded} onClick={() => toggleRelation(relation.edgeId)}>
                         {expanded ? t("common:themeCoverage.hideThemeSummary") : t("common:themeCoverage.viewThemeSummary")}
                       </button>
+                      {(() => {
+                        const href = relationMatrixHref?.(relation) ?? null;
+                        return href === null ? null : <Link className="relation-matrix-link" to={href}>{t("common:nodeDetails.viewInMatrix")}</Link>;
+                      })()}
                     </li>
                   );
                 })}

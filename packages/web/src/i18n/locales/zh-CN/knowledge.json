@@ -16,5 +16,6 @@
     "bookIndexNote": "，第 {{index}} 本",
     "bookIndexLabel": "第 {{index}} 本"
   },
-  "source": { "paragraphRange": "段落 {{start}}–{{end}}", "localOnly": "仅本地可用" }
+  "source": { "paragraphCount": "（{{count}} 段）",
+    "paragraphRange": "段落 {{start}}–{{end}}", "localOnly": "仅本地可用" }
 }

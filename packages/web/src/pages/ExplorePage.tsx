@@ -3,11 +3,11 @@ import type { KnowledgePresentation } from "@bkg/schema/src/canvas-runtime.js";
 import type { MethodChainRuntime } from "@bkg/schema/src/method-chain-runtime.js";
 import type { Collection } from "@bkg/schema/src/runtime.js";
 import type { ViewIndex } from "@bkg/schema/src/view-index.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, type LoaderFunctionArgs, useLoaderData, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { NodeDetails, type NodeDetailsOpenContext, type NodeDetailsSequence } from "../components/NodeDetails.js";
-import { buildRelations } from "../components/node-details-model.js";
+import { buildRelations, type RelationView } from "../components/node-details-model.js";
 import { validateExplorationDataset, validateMethodChainContract } from "../data/exploration-contracts.js";
 import {
   loadBook,
@@ -161,6 +161,10 @@ export function ExplorePage() {
     () => (data.kind === "dataset" ? new Map(data.books.map((book) => [book.key, book])) : new Map<string, BookRuntime>()),
     [data],
   );
+  const bookTitleByKey = useMemo(
+    () => new Map([...bookByKey].map(([key, book]) => [key, book.title])),
+    [bookByKey],
+  );
   const sourceBySpanKey = useMemo(
     () => (data.kind === "dataset" ? new Map(data.sources.map((source) => [source.key, source])) : new Map<string, SourceSpan>()),
     [data],
@@ -236,6 +240,21 @@ export function ExplorePage() {
   const requestedNodeId = searchParams.get("node");
   const openNode = requestedNodeId !== null ? nodeById.get(requestedNodeId) : undefined;
   const isInvalidNode = requestedNodeId !== null && openNode === undefined;
+  /**
+   * 关系条目末尾的「在矩阵里看这一格」。只有跨书关系在矩阵里才有对应的格；
+   * 同书关系没有，返回 null 就不渲染。单书地图整页不传这个函数。
+   */
+  const relationMatrixHref = useCallback((relation: RelationView): string | null => {
+    const currentBookKey = openNode?.bookKey ?? null;
+    const otherBookKey = relation.otherNode.bookKey;
+    if (currentBookKey === null || otherBookKey === null || otherBookKey === currentBookKey) return null;
+    const params = new URLSearchParams();
+    params.set("preset", "full-graph");
+    [currentBookKey, otherBookKey].sort().forEach((bookKey) => params.append("book", bookKey));
+    params.set("relation", relation.edgeId);
+    return `/collections/${routeKey!}/explore/knowledge-canvas?${params.toString()}`;
+  }, [openNode, routeKey]);
+
   const openNodeViewReferences = openNode && data.kind === "dataset"
     ? buildNodeViewReferences(routeKey!, openNode.id, data.viewIndex)
     : undefined;
@@ -374,6 +393,8 @@ export function ExplorePage() {
           onOpenNode={handleOpenNode}
           restoreFocusTo={nodeDetailsTriggerRef.current}
           initialDisclosure={nodeDetailsInitialDisclosure}
+          bookTitleByKey={bookTitleByKey}
+          relationMatrixHref={relationMatrixHref}
           {...(openNodeSequence ? { sequence: openNodeSequence } : {})}
           {...(openNodeViewReferences !== undefined ? { viewReferences: openNodeViewReferences } : {})}
         />

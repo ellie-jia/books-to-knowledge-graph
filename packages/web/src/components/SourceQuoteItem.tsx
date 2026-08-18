@@ -135,14 +135,21 @@ export function SourceQuoteItem({
 
   return (
     <li className="source-quote-item" data-testid="source-quote-item">
-      <blockquote className="source-quote">{source.quote}</blockquote>
+      {/* 样张 .src 的顺序是先定位、后引文：quote 是限长校验片段不是完整引用，
+          先说清它在哪一章第几段，读起来才知道自己在看什么。 */}
       <p className="source-quote-meta">
         {source.display.chapterLabel} ·{" "}
         {t("knowledge:source.paragraphRange", {
           start: source.display.paragraphStart,
           end: source.display.paragraphEnd,
-        })}
+        })}{" "}
+        <span className="source-quote-span">
+          {t("knowledge:source.paragraphCount", {
+            count: source.display.paragraphEnd - source.display.paragraphStart + 1,
+          })}
+        </span>
       </p>
+      <blockquote className="source-quote">{source.quote}</blockquote>
 
       {disabledReason ? (
         <p role="status" className="source-quote-disabled-reason" data-testid="source-quote-disabled-reason">

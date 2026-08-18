@@ -394,7 +394,7 @@ describe("NodeDetails — approved detail composition", () => {
     expect(screen.getByTestId("relation-explanation-e_1")).toHaveAttribute("data-expanded", "true");
   });
 
-  it("shows only the immediately adjacent nodes plus a position counter, not the whole theme", () => {
+  it("shows only the immediately adjacent nodes as an up/here/down flow, not the whole theme", () => {
     stubFetch(readyRouter);
     renderNodeDetails({
       sequence: {
@@ -416,7 +416,10 @@ describe("NodeDetails — approved detail composition", () => {
     expect(screen.getByRole("button", { name: "下一步：紧邻的后一个" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "上一步：第一个" })).toBeNull();
     expect(screen.queryByRole("button", { name: "下一步：更远的后一个" })).toBeNull();
-    expect(screen.getByText("本主题第 3 / 5 个")).toBeVisible();
+    // 位置计数「本主题第 3 / 5 个」按设计样张去掉了：↑ / ● / ↓ 三行本身就表达了位置，
+    // 当前节点标题排在中间那行。
+    expect(screen.queryByText(/本主题第/)).toBeNull();
+    expect(screen.getByText(NODE.title, { selector: ".node-details-flow-here" })).toBeVisible();
   });
 
   it("omits the structural position when the caller has no authored sequence", () => {

@@ -246,6 +246,9 @@ export function BookMapPage() {
           onOpenNode={openNode}
           restoreFocusTo={nodeDetailsTrigger}
           initialDisclosure="sources"
+          themeTitle={model.themes.find((candidate) => candidate.nodeIds.includes(selectedNode.id))?.title ?? null}
+          // 不传 bookTitleByKey / relationMatrixHref：这一页只加载一本书，拿不到对方书名，
+          // 也没有矩阵可跳——两者都退回到不声称自己不知道的形态。
           {...(selectedNodeSequence ? { sequence: selectedNodeSequence } : {})}
         />
       ) : null}

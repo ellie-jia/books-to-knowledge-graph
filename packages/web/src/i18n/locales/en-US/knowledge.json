@@ -16,5 +16,6 @@
     "bookIndexNote": ", book {{index}}",
     "bookIndexLabel": "Book {{index}}"
   },
-  "source": { "paragraphRange": "Paragraphs {{start}}–{{end}}", "localOnly": "Local only" }
+  "source": { "paragraphCount": "({{count}} paragraphs)",
+    "paragraphRange": "Paragraphs {{start}}–{{end}}", "localOnly": "Local only" }
 }

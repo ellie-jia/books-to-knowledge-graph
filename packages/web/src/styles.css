@@ -2643,6 +2643,33 @@ h1.page-status-title {
   color: var(--text);
 }
 
+/* 样张 .rel 的 .rt：类型 + 归属（《书名》或「本书内」）同一行小字。 */
+.relation-scope {
+  color: var(--text-muted);
+}
+
+.relation-direction {
+  flex: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* 单书地图不传 relationMatrixHref，这个入口就不渲染——没有矩阵可跳。 */
+.relation-matrix-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--ink-2);
+  font-size: var(--font-size-meta);
+  text-decoration: none;
+}
+
+.relation-matrix-link:hover {
+  border-bottom-color: var(--text-strong);
+  color: var(--text-strong);
+}
+
 .relation-other {
   margin-top: var(--space-1);
   display: flex;
@@ -2684,6 +2711,17 @@ h1.page-status-title {
   border-inline-start: 3px solid var(--green-soft);
   border-radius: 0;
   background: var(--surface-soft);
+}
+
+/* 段数用书色标出来，和「第 X–Y 段」区分开。 */
+.source-quote-span {
+  color: var(--book-1-text);
+}
+
+/* quote 是限长校验片段、会截在词中间，尾部补省略号说明它不是完整引文。 */
+.node-details-content .source-quote::after {
+  content: "…";
+  color: var(--text-muted);
 }
 
 .source-quote-item + .source-quote-item {
@@ -3811,11 +3849,45 @@ h1.page-status-title {
 /* 「本主题第 N / M 个」下面的上一/下一步：原本是裸 button，紧贴着当前知识点名，
    两者挤在一起看不出边界。 */
 .node-details-sequence-flow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-2);
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--font-size-meta);
+}
+
+/* 样张 .flow：1.2rem 的标记列 + 内容列，↑ / ● / ↓ 三行对齐成一条纵向路径。 */
+.node-details-sequence-flow > div {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.node-details-flow-mark {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+}
+
+.node-details-flow-here { font-weight: 600; color: var(--text-strong); }
+.node-details-flow-none { color: var(--text-muted); }
+
+.node-details-sequence-flow button {
+  justify-self: start;
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--font-size-meta);
+  text-align: start;
+  cursor: pointer;
+}
+
+.node-details-sequence-flow button:hover {
+  border-bottom-color: var(--text-strong);
+  color: var(--text-strong);
 }
 
 .node-details-sequence-position {
