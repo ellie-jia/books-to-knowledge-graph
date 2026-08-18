@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { semanticKeySchema } from "./primitives.js";
 import { collectionIdSchema } from "./runtime.js";
 import { skillCapabilitiesSchema, skillCollectionModeSchema } from "./collection-skill-catalog.js";
 
@@ -58,9 +59,21 @@ export const skillBrowseFileSchema = z
 
 export type SkillBrowseFile = z.infer<typeof skillBrowseFileSchema>;
 
+export const collectionSkillModuleSchema = z
+  .object({
+    moduleKey: semanticKeySchema,
+    title: z.string().min(1),
+    category: z.enum(["question", "cross_book", "method"]),
+    conclusion: z.string().min(1),
+    webPath: z.string().min(1).nullable(),
+  })
+  .strict();
+
+export type CollectionSkillModule = z.infer<typeof collectionSkillModuleSchema>;
+
 export const collectionSkillManifestSchema = z
   .object({
-    schemaVersion: z.literal(3),
+    schemaVersion: z.literal(4),
     key: z.string().min(1),
     name: z.string().min(1),
     collectionId: collectionIdSchema,
@@ -69,6 +82,7 @@ export const collectionSkillManifestSchema = z
     entryFile: z.literal("SKILL.md"),
     files: z.array(skillBrowseFileSchema).min(1),
     moduleKeys: z.array(z.string().min(1)),
+    modules: z.array(collectionSkillModuleSchema),
     mode: skillCollectionModeSchema,
     capabilities: skillCapabilitiesSchema,
     catalogPath: z.literal("catalog/index.json"),
@@ -87,6 +101,14 @@ export const collectionSkillManifestSchema = z
       if (values.some((value, index) => index > 0 && values[index - 1]! >= value)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${field} 必须排序且唯一`, path: [field] });
       }
+    }
+
+    const moduleKeys = manifest.modules.map((module) => module.moduleKey);
+    if (moduleKeys.some((value, index) => index > 0 && moduleKeys[index - 1]! >= value)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "modules 必须按 moduleKey 排序且唯一", path: ["modules"] });
+    }
+    if (JSON.stringify(moduleKeys) !== JSON.stringify(manifest.moduleKeys)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "modules.moduleKey 必须精确等于 moduleKeys", path: ["modules"] });
     }
 
     const paths = manifest.files.map((file) => file.path);
@@ -109,6 +131,13 @@ export const collectionSkillManifestSchema = z
     if (manifest.mode === "single_book" && (manifest.capabilities.crossBookRelations || manifest.capabilities.crossBookComparison)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "single_book 不得声明跨书能力", path: ["capabilities"] });
     }
+    if (manifest.capabilities.authoredReasoningModules !== (manifest.modules.length > 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "capabilities.authoredReasoningModules 必须等于 modules.length > 0",
+        path: ["capabilities", "authoredReasoningModules"],
+      });
+    }
     for (const path of ["agents/openai.yaml", manifest.catalogPath, manifest.moduleIndexPath, manifest.bookIndexPath, manifest.glossaryIndexPath, manifest.playbookIndexPath, manifest.sourceIndexPath]) {
       if (!pathSet.has(path)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `固定索引路径必须出现在 files 中：${path}`, path: ["files"] });
     }
@@ -126,6 +155,31 @@ export const collectionSkillManifestSchema = z
           message: `moduleKeys 中的 ${moduleKey} 必须精确映射到 files 中的 ${expectedPath}`,
           path: ["moduleKeys"],
         });
+      }
+    }
+
+    const routeKey = manifest.skillBrowsePath.slice("dist/skills/".length);
+    const routePrefix = `/collections/${encodeURIComponent(routeKey)}/explore/`;
+    const webPaths = manifest.modules.map((module) => module.webPath).filter((path): path is string => path !== null);
+    if (new Set(webPaths).size !== webPaths.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "modules.webPath 不得重复", path: ["modules"] });
+    }
+    for (const [index, module] of manifest.modules.entries()) {
+      if (manifest.mode === "single_book") {
+        if (module.category !== "method" || module.webPath !== null) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "single_book module 必须是 method 且 webPath 为 null", path: ["modules", index] });
+        }
+        continue;
+      }
+      if (module.webPath === null || !module.webPath.startsWith(routePrefix) || module.webPath.includes("\\") || module.webPath.includes("#") || module.webPath.includes("..") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(module.webPath)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "multi_book module.webPath 必须是当前 Collection 的安全路径", path: ["modules", index, "webPath"] });
+        continue;
+      }
+      const expected = module.category === "method"
+        ? `${routePrefix}${encodeURIComponent(module.moduleKey)}`
+        : `${routePrefix}knowledge-canvas?preset=${encodeURIComponent(module.moduleKey)}`;
+      if (module.webPath !== expected) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "module.webPath 与 category/moduleKey 不匹配", path: ["modules", index, "webPath"] });
       }
     }
   });

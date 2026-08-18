@@ -17,11 +17,11 @@
   "connectionAccessibleName": "{{title}}: {{relation}}, {{bookA}} and {{bookB}}. {{explanation}}",
   "structure": { "followedBy": "In-book order: followed by", "branchesTo": "In-book order: branches to" },
   "lineInternal": "Solid line · within-book relation",
-  "lineCrossBook": "Dashed line · cross-book relation",
+  "lineCrossBook": "Dashed line · cross-book connection",
   "lineSupport": "Neutral line · supports synthesis",
   "legendInternal": "Within-book relation",
   "legendCrossBook": "Cross-book relation",
   "legendSupport": "Supports synthesis",
   "legendRelationLabel": "Cross-book relation type",
-  "legendRelationLabelAccessible": "The empty pill represents a cross-book relation type label"
+  "legendRelationLabelAccessible": "The empty pill represents a cross-book connection type label"
 }

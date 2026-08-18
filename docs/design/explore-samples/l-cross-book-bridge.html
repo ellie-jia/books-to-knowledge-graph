@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方法路径 / 跨书主题 — 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:72rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+summary::-webkit-details-marker{display:none}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);
+  display:flex;align-items:center;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap;color:inherit;text-decoration:none;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.upnav{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:var(--tap);
+  font-size:13px;color:var(--ink-3);text-decoration:none}
+.upnav:hover{color:var(--ink)}
+.folio{border-bottom:1px solid var(--rule);background:var(--sheet)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6);flex-wrap:wrap}
+.folio-inner a{display:flex;align-items:center;min-height:var(--tap);font-size:14px;color:var(--ink-3);
+  text-decoration:none;border-bottom:2px solid transparent}
+.folio-inner a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.folio-inner a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.trail li{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong)}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{color:var(--ink);font-weight:600;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.switcher{margin-inline-start:auto}
+.switcher > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);padding:0 var(--s3);border:1px solid var(--rule-strong);border-radius:2px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3)}
+.switcher > summary:hover{color:var(--ink);border-color:var(--ink)}
+.switchpanel{margin-top:var(--s3);background:var(--sheet);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:var(--s4);width:100%}
+.vcat + .vcat{margin-top:var(--s4)}
+.vcat h3{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2);padding-bottom:var(--s1);border-bottom:1px solid var(--rule)}
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.vrow{border-bottom:1px solid var(--rule)}
+.vrow button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;padding:var(--s2)}
+.vrow button:hover{background:var(--sheet-sunk)}
+.vrow button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink)}
+.vmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.vt{font-family:var(--serif);font-size:15px;font-weight:600;flex:none;max-width:55%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc{font-size:12.5px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none}
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8);
+  display:grid;justify-items:center;gap:var(--s6)}
+.sheet > *{width:100%;max-width:var(--measure)}
+
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:34px;line-height:1.3;font-weight:600;margin:0 0 var(--s3)}
+.goal{font-family:var(--serif);font-size:18px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4)}
+.goal b{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;display:block;margin-bottom:var(--s1)}
+/* 路径形状：判断 → 方法 → 行动。角色不是标签，是这条路径从「想」到「做」的推进。 */
+.shape{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0 0 var(--s3);
+  font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.shape .sp{border:1px solid var(--rule-strong);border-radius:2px;padding:2px 7px}
+.shape .arrow{color:var(--rule-strong)}
+.byline{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);margin:0;font-size:13px;color:var(--ink-2)}
+.byline span{display:inline-flex;align-items:center;gap:var(--s2)}
+.byline i{font-family:var(--mono);font-size:11px;font-style:normal;color:#fff;background:var(--bkc);
+  width:18px;height:18px;border-radius:2px;display:grid;place-items:center}
+
+.verdict-label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s3);padding-inline-start:calc(var(--s5) + 2px)}
+.verdict-text{font-family:var(--serif);font-size:21px;line-height:1.85;margin:0;
+  padding-inline-start:var(--s5);border-inline-start:2px solid var(--ink)}
+.verdict-sub{font-size:14px;line-height:1.8;color:var(--ink-3);margin:var(--s3) 0 0;padding-inline-start:var(--s5)}
+
+/* ── 路径本体 ── */
+.path{list-style:none;margin:0;padding:0}
+.stepblock{position:relative;padding-inline-start:var(--s7)}
+/* 竖线连起整条路径；最后一步之后收住。 */
+.stepblock::before{content:"";position:absolute;inset-inline-start:15px;top:0;bottom:0;
+  width:2px;background:var(--rule)}
+.stepblock:last-child::before{bottom:auto;height:34px}
+.stepnum{position:absolute;inset-inline-start:0;top:0;width:32px;height:32px;border-radius:50%;
+  background:var(--sheet);border:2px solid var(--ink);display:grid;place-items:center;
+  font-family:var(--serif);font-size:14px;font-weight:600}
+.stephead{display:flex;align-items:baseline;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s2);min-height:32px}
+.stephead h2{font-family:var(--serif);font-size:20px;font-weight:600;margin:0}
+.role{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:2px 6px;border-radius:2px;flex:none}
+.role.judgment{background:#ece9f2;color:#4a3b6b}
+.role.method{background:#e8eef6;color:#284b70}
+.role.action{background:#e4f1e6;color:#1f5c34}
+.role.principle{background:#f2ecdc;color:#6b5320}
+.entrytag{font-family:var(--mono);font-size:10px;color:var(--bk1);border:1px solid var(--bk1);
+  border-radius:2px;padding:1px 5px;flex:none}
+.stepnode{font-size:13px;color:var(--ink-3);margin:0 0 var(--s3)}
+.stepnode i{font-family:var(--mono);font-size:10px;font-style:normal;color:#fff;background:var(--bkc);
+  width:15px;height:15px;border-radius:2px;display:inline-grid;place-items:center;
+  vertical-align:baseline;margin-inline-end:var(--s2)}
+.stepexp{font-size:14.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s3)}
+.howlabel{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 var(--s2)}
+.how{margin:0 0 var(--s3);padding-inline-start:1.1rem}
+.how li{font-size:14px;line-height:1.85;color:var(--ink);margin-bottom:var(--s1)}
+.stepmore{margin-bottom:var(--s4)}
+.stepmore > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink-3)}
+.stepmore > summary:hover{color:var(--ink)}
+.moreblock{display:grid;gap:var(--s3);padding-bottom:var(--s2)}
+.moreblock p{margin:0;font-size:13.5px;line-height:1.85;color:var(--ink-2)}
+.moreblock .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.src{border:1px solid var(--rule);border-radius:2px;padding:var(--s3)}
+.src .sl{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);display:block}
+.src .sq{font-size:12.5px;line-height:1.75;color:var(--ink-2);margin:var(--s2) 0 0;
+  padding-inline-start:var(--s3);border-inline-start:2px solid var(--rule-strong)}
+.src .sq::after{content:"…";color:var(--ink-3)}
+
+/* ── 转移：这条路径区别于「三个知识点列表」的唯一地方。 ── */
+.hop{position:relative;padding:var(--s4) 0 var(--s5);margin-inline-start:calc(var(--s7) * -1);
+  padding-inline-start:var(--s7)}
+.hop::before{content:"";position:absolute;inset-inline-start:15px;top:0;bottom:0;width:2px;background:var(--rule)}
+.hopcard{border-inline-start:2px solid var(--bk2);padding:var(--s2) 0 var(--s2) var(--s4);
+  background:var(--sheet-sunk);border-radius:0 2px 2px 0;padding-inline-end:var(--s4)}
+.hophead{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s2)}
+.hophead .hl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.hoptype{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:2px;background:#e8eef6;color:#284b70}
+.hopcross{font-family:var(--mono);font-size:10px;color:var(--bk1);border:1px solid var(--bk1);
+  border-radius:2px;padding:1px 5px}
+.hopwhy{font-size:13.5px;line-height:1.85;color:var(--ink-2);margin:0}
+
+.branch{margin:var(--s3) 0 0;padding:var(--s3);border:1px dashed var(--rule-strong);border-radius:2px;
+  font-size:13px;line-height:1.8;color:var(--ink-2)}
+.branch b{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--ink-3);
+  font-weight:400;display:block;margin-bottom:var(--s1)}
+/* 上下文节点：预设里有、但没有任何导读步骤引用它。是背景，不是路径的一站。 */
+.ctx{border:1px solid var(--rule);border-radius:2px;padding:var(--s3);margin-bottom:var(--s2)}
+.ctx .ct{font-family:var(--serif);font-size:15px;font-weight:600;display:block;margin-bottom:var(--s1)}
+.ctx .cb{font-family:var(--mono);font-size:10px;font-style:normal;color:#fff;background:var(--bkc);
+  width:15px;height:15px;border-radius:2px;display:inline-grid;place-items:center;margin-inline-end:var(--s2)}
+.ctx .cs{font-size:13px;line-height:1.8;color:var(--ink-3);margin:0}
+
+.caveats{display:grid;grid-template-columns:1fr 1fr;gap:var(--s6);padding-top:var(--s5);border-top:1px solid var(--rule)}
+@media (max-width:44rem){.caveats{grid-template-columns:1fr}}
+.caveats h3{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2)}
+.caveats p{font-size:13.5px;line-height:1.85;color:var(--ink-2);margin:0}
+
+.note{border-top:1px solid var(--rule-strong);padding-top:var(--s5);margin-top:var(--s6)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<header class="masthead"><div class="masthead-inner">
+  <a class="wordmark" href="j-collection-overview.html">Books to Knowledge Graph</a>
+  <a class="upnav" href="#">全部书单 ↗</a>
+</div></header>
+
+<nav class="folio" aria-label="工作区"><div class="folio-inner">
+  <a href="j-collection-overview.html">概览</a>
+  <a href="g-knowledge-panorama.html" aria-current="page">探索</a>
+  <a href="#">Collection Skill</a><a href="#">来源</a>
+</div></nav>
+
+<div class="trail"><div class="trail-inner">
+  <nav aria-label="位置"><ol>
+    <li><a href="j-collection-overview.html">谈判策略</a></li>
+    <li><a href="g-knowledge-panorama.html">探索</a></li>
+    <li><span aria-current="page" id="trailtitle"></span></li>
+  </ol></nav>
+  <details class="switcher" id="switcher">
+    <summary>切换视图 ▾</summary>
+    <div class="switchpanel" id="switchpanel"></div>
+  </details>
+</div></div>
+
+<main class="sheet">
+  <div>
+    <p class="eyebrow" id="eyebrow"></p>
+    <h1 id="ctitle"></h1>
+    <p class="goal" id="cgoal"></p>
+    <p class="shape" id="cshape"></p>
+    <p class="byline" id="byline"></p>
+  </div>
+
+  <section>
+    <p class="verdict-label">一句话结论</p>
+    <p class="verdict-text" id="conclusion"></p>
+    <p class="verdict-sub" id="summary"></p>
+  </section>
+
+  <ol class="path" id="path"></ol>
+
+  <section id="contextsec" hidden>
+    <p class="howlabel">顺带牵扯到</p>
+    <div id="contextlist"></div>
+  </section>
+
+  <section class="caveats">
+    <div><h3>什么时候适用</h3><p id="conds"></p></div>
+    <div><h3>局限</h3><p id="lims"></p></div>
+  </section>
+
+  <div class="note">
+    <h3>方法路径和其他视图差在哪</h3>
+    <p><b>转移理由是一等公民。</b>方法链的 <code>transitions</code> 每一条都带 <code>explanation</code> —— 「为什么第 1 步之后是第 2 步」是策展写出来的。这是它区别于「三个知识点的列表」的<b>唯一</b>地方，所以两步之间不是一个箭头，是一块带说明的转移卡，并标注关系类型和是否跨书。</p>
+    <p><b>角色是推进，不是标签。</b><code>judgment → method → action</code> 是从「判断」到「做法」到「行动」的推进。顶部先给出整条路径的形状，读者在进入第 1 步之前就知道这条路要走多远。</p>
+    <p><b>跨书发生在哪一步，要指出来。</b>这条链 3 步跨 2 本书，跨书恰好在第 1→2 之间——《优势谈判》说要「改变一个要素」但没说改哪个，《哈佛》的制宪会议案例给了答案。<b>这一跳就是这条路径的价值</b>，单看任何一本书都得不到。</p>
+    <p><b>不用画布。</b>3 个节点线性排列，和单书地图同理：没有网就不该画图。现有的 <code>MethodChainView</code> 已经不用画布，这一版沿用。</p>
+    <p><b>分支和阶段留了位置。</b><code>branches</code>（带 <code>when</code> 条件）和 <code>phases</code> schema 都支持，当前数据里是空的。版面为它们留了槽位——有分支时在对应步骤后插入条件分叉，有阶段时给步骤分段。空的时候不显示，但不能因为现在空就没有设计。</p>
+  </div>
+</main>
+
+<script>
+const D = {"collection": {"name": "谈判策略"}, "chain": {"title": "从重建动力到掌控流程", "goal": "将“改变一个要素”的建议落实为优先重设谈判流程。", "requiredForRelease": true, "conclusion": "选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。", "summary": "把“改变一个要素以重建动力”落实为优先重设谈判流程。", "conditions": ["双方仍愿继续，但当前流程无法产生新进展。"], "limitations": ["本视图只处理双方仍愿继续但失去动力的困境，不覆盖其他停滞层级。"], "phases": [], "branchCount": 0, "kind": "crossbook"}, "context": [{"title": "幕后听众问题", "summary": "谈判各方不仅关心自己得到了什么，还在意幕后的股东、老板、媒体或选民会如何评价这笔交易，因此协议的 \"观感\"往往和实质内容同样重要。帮助对方想清楚该如何向自己的幕后听众交差，常常是打破僵局的关键， 而不必额外让出实质利益。", "bookKey": "harvard"}], "steps": [{"index": 1, "nodeId": "n_1758dd", "role": null, "isEntry": true, "node": {"title": "困境与动力重建", "summary": "困境是介于僵局与死胡同之间的状态，双方反复重申立场却毫无进展，类似帆船顶风失去动力的\"稳态\"。 走出困境的办法不是死磕金额，而是更换谈判成员、调整场合氛围或财务安排等某个具体要素，重新为 谈判注入前进的动力。", "type": "condition", "bookKey": "advantage"}, "title": "先识别动力问题", "explanation": "困境需要改变一个具体要素以重建动力。", "why": "继续争论金额只会重复原有停滞。", "how": ["识别失去动力的时点", "列出可改变的人员、场合、安排和流程"], "sources": [{"label": "第11节 遇到困境时怎么办", "from": 1, "to": 19, "quote": "双方依旧各说各的理，但在解决问题上似乎无法取得丝毫进展", "bookKey": "advantage"}], "views": ["c:restart-stalled-negotiation", "m:stalemate-to-audience"], "branches": [], "transition": {"toNodeId": "n_821f1c", "toTitle": "掌控谈判流程本身", "type": "complementary_combination", "crossBook": true, "why": "《优势谈判》建议困境中改变团队成员、场合氛围或财务安排等某个要素来重建动力，但没有说明该优先 改变哪个要素、为什么有效。《哈佛商学院谈判课》记录的制宪会议案例给出了具体答案：主导起草最初 的提案、重新设定讨论的起点，往往是\"改变一个要素\"里杠杆最大的一种，能让困境应对从笼统建议变成 可执行的优先级。", "fromBook": "优势谈判", "toBook": "哈佛商学院谈判课"}}, {"index": 2, "nodeId": "n_821f1c", "role": null, "isEntry": false, "node": {"title": "掌控谈判流程本身", "summary": "谁掌握谈判的流程——包括由谁起草最初的提案、以什么问题作为讨论的起点——往往比谁更懂实质内容更能 决定结果，麦迪逊正是靠提前抵达费城、主导起草《弗吉尼亚计划》，把制宪会议的讨论起点从\"如何修改 邦联条例\"改成了\"什么是最佳政府体制\"。", "type": "method", "bookKey": "harvard"}, "title": "把动力重建落实为流程重设", "explanation": "掌控流程把“改变要素”收敛为讨论起点和提案形成方式。", "why": "流程调整杠杆大且不必先让出实质利益。", "how": ["重设讨论起点", "明确由谁起草首案及如何推进议题"], "sources": [{"label": "第11节 遇到困境时怎么办", "from": 1, "to": 19, "quote": "双方依旧各说各的理，但在解决问题上似乎无法取得丝毫进展", "bookKey": "advantage"}, {"label": "第七章 流程之力", "from": 36, "to": 50, "quote": "谈判的流程，是谈判各方如何从当下所处环境中得到想要的东西", "bookKey": "harvard"}], "views": ["c:restart-stalled-negotiation", "c:sources-of-negotiation-power", "c:set-aside-audience-bridge", "m:stalemate-to-audience"], "branches": []}], "shape": [], "books": [{"key": "advantage", "title": "优势谈判", "displayIndex": 1, "colorToken": "book-1"}, {"key": "harvard", "title": "哈佛商学院谈判课", "displayIndex": 2, "colorToken": "book-2"}], "views": [{"value": "c:full-graph", "category": "panorama", "title": "知识全景", "reason": "查看当前 Collection 中全部书内逻辑骨架与跨书关系。", "conclusion": null, "requiredForRelease": true, "nodeCount": 87, "books": ["advantage", "harvard"]}, {"value": "c:restart-stalled-negotiation", "category": "question", "title": "如何让停滞的谈判重新推进？", "reason": "两本书都直接处理僵局，但分别强调状态诊断、节奏调整、流程重构和同理心理解。", "conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "requiredForRelease": true, "nodeCount": 8, "books": ["advantage", "harvard"]}, {"value": "c:sources-of-negotiation-power", "category": "question", "title": "谈判力量来自哪里？", "reason": "两本书从个人所处位置、信息与情境，以及架构、流程和同理心三组并列视角解释谈判力量。", "conclusion": "力量不是单一资源，而是塑造位置、流程和对方信息模型的综合能力。", "requiredForRelease": false, "nodeCount": 9, "books": ["advantage", "harvard"]}, {"value": "c:stalemate-process-bridge", "category": "crossbook", "title": "从重建动力到掌控流程", "reason": "将“改变一个要素”的建议落实为优先重设谈判流程。", "conclusion": "选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:set-aside-audience-bridge", "category": "crossbook", "title": "从积累动力到照顾幕后听众", "reason": "把谈判节奏调整与协议观感重构组合起来。", "conclusion": "先积累实质动力，再让双方都能向各自听众解释结果，可以同时降低节奏和观感上的阻力。", "requiredForRelease": false, "nodeCount": 3, "books": ["advantage", "harvard"]}, {"value": "c:information-icap-bridge", "category": "crossbook", "title": "从情报意识到 ICAP 分析", "reason": "把主动搜集信息的原则落实为利益、约束、备选方案和角度四项分析。", "conclusion": "情报意识只有进入 ICAP 的持续更新，才会成为可执行的判断框架。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "c:impasse-empathy-bridge", "category": "crossbook", "title": "第三方介入与同理心反例", "reason": "对照死胡同必须引入第三方的断言与没有第三方也能化解极端危机的案例。", "conclusion": "第三方介入是一种升级路线；准确理解对方有时能在升级前发现新的选择。", "requiredForRelease": false, "nodeCount": 2, "books": ["advantage", "harvard"]}, {"value": "m:stalemate-to-audience", "category": "method", "title": "从困境诊断到双方体面收场", "reason": "让停滞的谈判恢复推进，并让双方都能向各自的幕后听众交差。", "conclusion": "先确认动力问题，再掌控流程变量，最后让结果能被双方的幕后听众接受。", "requiredForRelease": true, "nodeCount": 3, "books": ["advantage", "harvard"]}], "categoryLabel": {"panorama": "知识全景", "question": "问题探索", "crossbook": "跨书主题", "method": "方法路径"}, "current": "c:stalemate-process-bridge", "crossBookAt": [1]};
+const ROLE = {principle:"原理", judgment:"判断", method:"方法", action:"行动"};
+const TYPE_LABEL = {diverges:"分歧",contradicts:"矛盾",convergent_conclusion:"殊途同归",
+  complementary_combination:"互补",knowledge_to_action:"知识转行动",different_levels:"不同层面",
+  multiple_perspectives:"多视角",supports:"支持",followed_by:"顺序推进",branches_to:"分支"};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bookByKey = new Map(D.books.map((b) => [b.key, b]));
+const bkVar = (k) => { const b = bookByKey.get(k); return b ? `var(--bk${b.colorToken.split("-")[1]})` : "var(--ink-3)"; };
+const viewByValue = new Map(D.views.map((v) => [v.value, v]));
+
+function renderHead() {
+  // 同一套版式吃两种视图，标签页标题也得跟着数据走。
+  document.title = `${D.categoryLabel[D.chain.kind]} · ${D.chain.title} — 探索页样张`;
+  document.getElementById("trailtitle").textContent = D.chain.title;
+  document.getElementById("eyebrow").textContent =
+    `${D.categoryLabel[D.chain.kind]} · ${D.steps.length} 步 · ${D.books.length} 本书` +
+    (D.chain.requiredForRelease ? " · 核心视图" : "");
+  document.getElementById("ctitle").textContent = D.chain.title;
+  document.getElementById("cgoal").innerHTML = `<b>目标</b>${esc(D.chain.goal)}`;
+  // 桥梁没有 role，形状行整条不渲染——不为「没有」编一个默认值。
+  const shape = document.getElementById("cshape");
+  shape.innerHTML = D.shape
+    .map((s) => `<span class="sp">${esc(ROLE[s.role] || s.role)}${s.n > 1 ? ` ×${s.n}` : ""}</span>`)
+    .join('<span class="arrow">→</span>');
+  shape.hidden = D.shape.length === 0;
+  document.getElementById("byline").innerHTML = D.books.map((b) =>
+    `<span style="--bkc:${bkVar(b.key)}"><i>${b.displayIndex}</i>${esc(b.title)}</span>`).join("");
+  document.getElementById("conclusion").textContent = D.chain.conclusion;
+  document.getElementById("summary").textContent = D.chain.summary;
+  document.getElementById("conds").textContent = D.chain.conditions.join("　");
+  document.getElementById("lims").textContent = D.chain.limitations.join("　");
+}
+
+function sourcesHTML(list) {
+  if (!list.length) return "";
+  return list.map((s) => `<div class="src">
+    <span class="sl">${esc(bookByKey.get(s.bookKey)?.title || "")} · ${esc(s.label)} · 第 ${s.from}–${s.to} 段</span>
+    <p class="sq">${esc(s.quote)}</p></div>`).join("");
+}
+
+function hopHTML(t) {
+  if (!t) return "";
+  return `<div class="hop"><div class="hopcard">
+    <div class="hophead">
+      <span class="hl">为什么接下来是「${esc(t.toTitle)}」</span>
+      <span class="hoptype">${esc(TYPE_LABEL[t.type] || t.type)}</span>
+      ${t.crossBook ? `<span class="hopcross">跨书 · ${esc(t.fromBook)} → ${esc(t.toBook)}</span>` : ""}
+    </div>
+    <p class="hopwhy">${esc(t.why)}</p>
+  </div></div>`;
+}
+
+function renderPath() {
+  document.getElementById("path").innerHTML = D.steps.map((s) => `
+    <li class="stepblock">
+      <span class="stepnum">${s.index}</span>
+      <div class="stephead">
+        <h2>${esc(s.title)}</h2>
+        ${s.role ? `<span class="role ${esc(s.role)}">${esc(ROLE[s.role])}</span>` : ""}
+        ${s.isEntry ? `<span class="entrytag">入口</span>` : ""}
+      </div>
+      <p class="stepnode"><i style="--bkc:${bkVar(s.node.bookKey)}">${bookByKey.get(s.node.bookKey)?.displayIndex ?? ""}</i>${esc(s.node.title)} · ${esc(bookByKey.get(s.node.bookKey)?.title || "")}</p>
+      <p class="stepexp">${esc(s.explanation)}</p>
+      <p class="howlabel">怎么做</p>
+      <ul class="how">${s.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+      <details class="stepmore"><summary>为什么有效／这个知识点讲什么／依据</summary>
+        <div class="moreblock">
+          <div><p class="lbl">为什么有效</p><p>${esc(s.why)}</p></div>
+          <div><p class="lbl">这个知识点</p><p>${esc(s.node.summary)}</p></div>
+          <div><p class="lbl">依据</p>${sourcesHTML(s.sources) || "<p>未登记来源。</p>"}</div>
+        </div>
+      </details>
+      ${s.branches.map((br) => `<div class="branch"><b>如果 ${esc(br.when)}</b>${br.nodes.map(esc).join(" → ")}</div>`).join("")}
+      ${hopHTML(s.transition)}
+    </li>`).join("");
+}
+
+function renderSwitcher() {
+  const order = ["panorama", "question", "crossbook", "method"];
+  document.getElementById("switchpanel").innerHTML = order.map((cat) => {
+    const list = D.views.filter((v) => v.category === cat);
+    if (!list.length) return "";
+    return `<div class="vcat"><h3>${esc(D.categoryLabel[cat])}（${list.length}）</h3><ul class="vlist">` +
+      list.map((v) => `<li class="vrow"><button type="button" data-goto="${esc(v.value)}"
+        aria-current="${v.value === D.current}">
+        <span class="vmain"><span class="vt">${esc(v.title)}</span>
+        <span class="vc">${esc(v.conclusion || v.reason)}</span></span>
+        <span class="vnodes">${v.nodeCount} 节点</span></button></li>`).join("") + `</ul></div>`;
+  }).join("");
+}
+
+const BUILT = { "c:full-graph": "g-knowledge-panorama.html",
+                "c:restart-stalled-negotiation": "h-question-solving.html" };
+
+document.addEventListener("click", (event) => {
+  const goto = event.target.closest("[data-goto]");
+  if (!goto) return;
+  const value = goto.dataset.goto;
+  if (value === D.current) { document.getElementById("switcher").open = false; return; }
+  if (BUILT[value]) { window.location.href = BUILT[value]; return; }
+  const slot = goto.querySelector(".vc");
+  if (slot) slot.textContent = "（这个视图的样张还没做）";
+});
+
+function renderContext() {
+  const sec = document.getElementById("contextsec");
+  sec.hidden = D.context.length === 0;
+  document.getElementById("contextlist").innerHTML = D.context.map((c) => `<div class="ctx">
+    <span class="ct"><i class="cb" style="--bkc:${bkVar(c.bookKey)}">${bookByKey.get(c.bookKey)?.displayIndex ?? ""}</i>${esc(c.title)}</span>
+    <p class="cs">${esc(c.summary)}</p></div>`).join("");
+}
+
+renderHead();
+renderPath();
+renderContext();
+renderSwitcher();
+</script>
+</body>
+</html>

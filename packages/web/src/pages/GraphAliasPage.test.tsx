@@ -106,13 +106,13 @@ function renderAliasAt(initialEntries: string[], initialIndex = initialEntries.l
 }
 
 describe("GraphAliasPage", () => {
-  it("replaces to the lone book's graph view for a single-book collection", async () => {
+  it("replaces to the canonical Book Map for a single-book collection", async () => {
     stubFetch({ [`/data/collections/${ROUTE_KEY}/collection.json`]: SINGLE_BOOK_COLLECTION });
     const router = renderAliasAt([`/collections/${ROUTE_KEY}/graph`]);
 
     expect(await screen.findByText("book map")).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/advantage`);
-    expect(router.state.location.search).toBe("?view=graph");
+    expect(router.state.location.search).toBe("");
   });
 
   it("replaces to the full-graph preset for a multi-book collection, even though defaultCanvasPresetKey points elsewhere", async () => {

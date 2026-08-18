@@ -162,7 +162,7 @@ type CollectionConnectionState = 'no_reliable_connection';
 结构关系规则：
 
 - 只允许连接同一本非空 `bookKey` 的两个 KnowledgeNode；
-- 参与书内逻辑骨架和知识全景，但不进入跨书连接目录；
+- 参与书内逻辑骨架和知识全景，但不进入跨书关系呈现；
 - 不出现在具体语义关系类型聚焦控件中；选择“书内关系”时仍会被强调；
 - `followed_by` 渲染为书籍色有向实线，`branches_to` 渲染为书籍色分支箭头；
 - 不显示“互补搭配”“提供佐证”等语义关系标签；
@@ -220,7 +220,7 @@ V1 中，每本书必须先通过 `analyze` 入库资格预检，并达到
 - `edges.json` 可以为空；
 - 从 Collection 列表进入时直接打开单书知识地图；
 - Collection 概览路由自动重定向到单书知识地图；
-- 不显示“连接”导航和连接目录入口；
+- 不显示书间关系入口；
 - 后续加入新书时沿用原 Collection UUID 和已有单书产物。
 
 ## 3. 首个 Demo 范围
@@ -331,8 +331,8 @@ Demo 数据采用“完整解析、代表性策展”的方式生成：
 │       ├── 概览
 │       ├── 书籍
 │       │   └── 单书知识地图
-│       ├── 连接
-│       │   └── 连接详情
+│       ├── 概览内的书间关系
+│       │   └── 关系详情入口
 │       ├── 探索
 │       │   ├── KnowledgeCanvas
 │       │   │   ├── 知识全景（`full-graph`）
@@ -413,28 +413,36 @@ routeKey: negotiation-playbook--a13f2c
 | `/collections` | Collection 列表 |
 | `/collections/:collectionSlug--:shortId` | Collection 概览；单书 Collection 重定向到单书知识地图 |
 | `/collections/:collectionSlug--:shortId/books/:bookKey` | 单书知识地图 |
-| `/collections/:collectionSlug--:shortId/graph` | KnowledgeCanvas `full-graph`（UI“知识全景”）预设的便捷别名 |
-| `/collections/:collectionSlug--:shortId/connections` | 连接目录 |
+| `/collections/:collectionSlug--:shortId/explore` | 专题视图索引 |
+| `/collections/:collectionSlug--:shortId/graph` | `full-graph` 知识全景的便捷别名 |
 | `/collections/:collectionSlug--:shortId/explore/:viewKey` | 统一探索页 |
 | `/collections/:collectionSlug--:shortId/skill` | Collection Skill 内容浏览 |
 | `/collections/:collectionSlug--:shortId/sources` | 来源浏览 |
 
-Canvas 统一使用 `/explore/knowledge-canvas?preset=<presetKey>`。`viewKey` 只决定使用
-`canvas` 或 `method-chain` 渲染模式。
+旧 `/connections` 深链不重定向，统一显示找不到页面。
 
-单书 Collection 不建立第二套 Collection 探索入口：工作区隐藏“连接”和“探索”；直接访问其
-`/graph` 或 `/explore/*` 深链时使用 history replace 规范化到
-`/books/<bookKey>?view=graph`。多书 Collection 的 `/graph` 才 replace 到
-`/explore/knowledge-canvas?preset=full-graph`。replace 必须使用路由框架的 replace-state
+`/explore` 是可搜索的专题视图索引；`/graph` 仍是 canonical `full-graph` 的 alias。
+full-graph 使用书籍—主题矩阵和关系矩阵呈现知识全景；authored Canvas 预设继续使用节点
+图，MethodChain 继续使用独立阅读器。Canvas 统一使用
+`/explore/knowledge-canvas?preset=<presetKey>`，`viewKey` 只决定使用 `canvas` 或
+`method-chain` 渲染模式。
+
+专题索引的筛选在同一筛选维度内取并集，不同筛选维度之间取交集；搜索、书籍和类型筛选使用重复
+query key 保留在 URL 中。知识全景支持 1–N 本书的选择，但最多同时选择两本书进行比较。
+
+单书 Collection 不建立第二套 Collection 探索入口：工作区隐藏“书间关系”和“探索”；直接访问其
+`/graph` 或 `/explore/*` 深链时使用 history replace 规范化到 canonical
+`/books/<bookKey>` Book Map，且不保留已废弃的 graph 查询参数。多书 Collection 的 `/graph`
+才 replace 到 `/explore/knowledge-canvas?preset=full-graph`。replace 必须使用路由框架的 replace-state
 语义，不能用普通 302 redirect 冒充。
 
 全局品牌链接、Collection 工作区入口和语言选择器位于同一条 sticky application bar。
 品牌链接是返回 `/collections` 的全局入口，不再额外显示一个重复的 `Collections` 文本 tab。
-Collection 工作区入口仍只包含概览、书间关联、探索、Collection Skill 和来源；不可用入口继续按
+Collection 工作区入口仍只包含概览、探索、Collection Skill 和来源；书间关系在概览页内呈现，不作为独立入口；不可用入口继续按
 运行时合同隐藏。
 
 面包屑只表达工作区入口之下的层级，不重复 application bar 已经表达的信息：Collection 概览、
-书间关联、canonical `full-graph` 知识全景、Collection Skill 和来源不显示面包屑；多书
+canonical `full-graph` 知识全景、Collection Skill 和来源不显示面包屑；多书
 Collection 的单书地图显示“概览 › <策展短书名>”；除 `full-graph` 外的 Canvas 预设和
 MethodChain 显示“探索 › <视图标题>”。`defaultCanvasPresetKey` 只控制未指定 preset 时加载
 哪个视图，不决定 shell 层级。
@@ -454,7 +462,6 @@ flowchart TD
 
     OVERVIEW -->|查看某本书| BOOK["单书知识地图"]
     OVERVIEW -->|顶部导航：探索| CANVAS["KnowledgeCanvas<br/>知识全景预设"]
-    OVERVIEW -->|顶部导航：书间关联| CONNECTIONS["连接目录"]
     OVERVIEW -->|顶部导航：Collection Skill| SKILL["Collection Skill 内容浏览"]
     OVERVIEW -->|顶部导航：来源| SOURCES["来源浏览页"]
 
@@ -466,8 +473,6 @@ flowchart TD
     CANVAS -->|点击知识节点| DRAWER
     CANVAS -->|查看某本书| BOOK
 
-    CONNECTIONS -->|打开关联预设| CANVAS
-    CONNECTIONS -->|打开方法链路| METHOD
     METHOD -->|点击知识节点| DRAWER
 
     SKILL -->|打开关联模块| SKILL
@@ -521,7 +526,7 @@ Compiler 按 `displayIndex` 确定 `colorToken`：第 1–6 本依次使用 `boo
 
 #### 组件语言
 
-- 绿色圆形编号用于步骤、书籍轨道和推荐连接排序；
+- 绿色圆形编号用于步骤、书籍轨道和关系排序；
 - 画布上的主要知识块使用白色卡片，圆角 `16px`；
 - 引用和说明卡使用左侧 `4px` 浅绿竖线；
 - 卡片阴影使用 `0 8px 28px rgba(56, 96, 62, 0.08)`，避免厚重悬浮感；
@@ -588,7 +593,7 @@ CanvasNode 第一行左侧显示单行标题，右侧显示 provenance 标签；
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ BOOKS TO KNOWLEDGE GRAPH │ 概览 书间关联 探索 Collection Skill 来源 │ 中文 / EN │
+│ BOOKS TO KNOWLEDGE GRAPH │ 概览 探索 Collection Skill 来源 │ 中文 / EN │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 探索 › 从困境诊断到双方体面收场                                  （按需） │
 ├─────────────────────────────────────────────────────────────────────────────┤
@@ -792,8 +797,8 @@ source.paragraphRange({start: 42, end: 44})
 
 - 每张 Collection 卡整卡可点击、可键盘激活打开，不依赖某个角落的独立“打开”按钮作为唯一
   可交互区域；
-- 搜索框和状态筛选控件占满可用宽度；统计信息在窄屏自动换行，不横向裁切或省略；
-- 卡片、搜索框、筛选控件和其中的可交互元素，最小触控目标均不小于 44×44 CSS px。
+- 搜索框和排序控件占满可用宽度；统计信息在窄屏自动换行，不横向裁切或省略；
+- 卡片、搜索框、排序控件和其中的可交互元素，最小触控目标均不小于 44×44 CSS px。
 
 ### 数据来源与生成方式
 
@@ -801,23 +806,31 @@ source.paragraphRange({start: 42, end: 44})
 
 - Collection 名称、说明和 route key 由 Compiler 在双出口编译阶段聚合进 `index.json` 本身；
   列表页只读取这一份 index，不逐个请求各 Collection 的 `collection.json`；
-- 书籍摘要使用最小 portable 结构（`bookKey` 与策展短名称 `title`），同样由 Compiler 按
-  Collection 的 `bookKeys` 顺序聚合进 `index.json`，用于卡片展示书名，不携带 Parser 原始
-  完整书名，也不代表完整 Book 详情；
+- 书籍摘要使用最小 portable 身份结构（`bookKey`、策展短名称 `title`、`displayIndex` 与
+  `colorToken`），同样由 Compiler 按 Collection 的 `bookKeys` / `displayIndex` 顺序聚合进
+  `index.json`；列表卡直接消费这些字段显示书名和非唯一颜色徽章，不自行推断书籍颜色，不携带
+  Parser 原始完整书名，也不代表完整 Book 详情；
 - 知识展示数量由 Compiler 汇总 Canvas 预设和方法链；
 - 来源可追溯关联数量由 Compiler 统计最终 `edges.json` 中的书间关系；
 - Collection Skill 状态来自对应 `CollectionSkillManifest`；
 - `index.json` 是确定性 portable data，不写入“生成时间”等非确定性字段；构建诊断时间戳只保留
   在本地 build report；
 - `index.json` 在双出口编译结束时统一生成，页面加载时不调用 Agent 或 LLM；
-- 线框图中的搜索框与状态筛选控件是后续增强：E1 的 `index.json` 不提供搜索索引或状态字段，
-  Collection 列表页仅通过卡片浏览即完整可用，本阶段不渲染搜索或筛选控件。
+- Collection 列表搜索只匹配 index.json 已发布的名称、说明和策展短书名；搜索在浏览器内完成，
+  不为每个 Collection 追加请求。查询先做 NFKC 规范化并按空白拆分，所有非空 token 都必须在
+  合并后的可搜索文本中出现；因此 `哈佛 商学院` 可以匹配 `哈佛商学院谈判课`。
+- `q` 与 `sort` 是 URL 参数。排序值只有 `name`、`relations`、`books`；空查询会从 URL 移除，
+  无效排序值规范化为 `name`。默认按当前 UI locale 的名称排序，不以跨书关系数量作为价值排名；
+  关系数和书数排序只在用户明确选择时生效，并以名称和稳定 route key 作为并列顺序。
+- 搜索输入使用 history replace，用户主动切换排序使用 history push；默认 `name` 不写入 URL，
+  显式选择 Name 也删除 `sort`。空发布索引与有索引但无匹配结果是两个诚实的空状态。
 
 ## 6.2 Collection 概览
 
 ### 目的
 
-在不进入复杂图谱前，让用户看懂书单构成、各书贡献、书间关联和可探索入口。
+在不进入复杂图谱前，让用户看懂书单构成、各书贡献、书间关系和可探索入口。书间关系在本页
+内按策展顺序阅读，不另设独立关系页面。
 
 ### 线框图
 
@@ -828,41 +841,39 @@ source.paragraphRange({start: 42, end: 44})
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ [仅 degraded 时] 部分内容因原文变化暂不可用，已隐藏待核对内容。            │
 │                                                                             │
-│ 这个书单包含什么                                                            │
+│ 书架（书籍纵向排列，不使用横向轮播）                                        │
 │                                                                             │
-│ ┌────────────────────────────┐  ┌────────────────────────────────────────┐ │
-│ │ 《优势谈判》 · book1        │  │ 《哈佛商学院谈判课》 · book2            │ │
-│ │ 侧重：策略、节奏、让步      │  │ 侧重：利益、决策、关系和组织约束        │ │
-│ │ 12 个核心知识点             │  │ 11 个核心知识点                         │ │
-│ │          整卡进入单书地图   │  │                    整卡进入单书地图     │ │
-│ └────────────────────────────┘  └────────────────────────────────────────┘ │
-│                                                                             │
-│ 主题覆盖                                                                    │
-│ 策略技巧                                                                    │
-│ 先打开谈判空间，再用节奏与让步控制交换条件。                                 │
-│ book1  3 个知识点       book2  4 个知识点                                   │
-│ 利益分析                                                                    │
-│ 先识别双方真正关心什么，再决定议题、信息与决策路径。                         │
-│ book1  2 个知识点       book2  4 个知识点                                   │
-│                                                                             │
-│ 书间关联                                            [在知识全景中查看全部] │
-│                                                                             │
-│ ┌─ 打破谈判僵局 ─────────────────────────────────────────────────────────┐ │
-│ │ 《优势谈判》调整谈判节奏，《哈佛商学院谈判课》重构问题与利益。          │ │
-│ │ 关系：互补搭配 · 4 个核心知识点                    [查看完整主题说明]   │ │
+│ ┌─────────────────────────────────────────────────────────────────────────┐ │
+│ │ 01 《优势谈判》 · 作者 · 主题数量 · 章节数量 · 知识点数量                 │ │
+│ │    关注重点……                                                             │ │
+│ │    [主题 A 3] [主题 B 9] [主题 C 4]                                      │ │
+ │ │    [主题摘要展开]                                        [打开单书地图]   │ │
 │ └─────────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
-│ ┌─ 获取隐藏信息 ─────────────────────────────────────────────────────────┐ │
-│ │ 两本书目标接近，但分别强调行为试探与结构化提问。                        │ │
-│ │ 关系：殊途同归 · 5 个核心知识点                    [查看完整主题说明]   │ │
+│ ┌─────────────────────────────────────────────────────────────────────────┐ │
+│ │ 02 《哈佛商学院谈判课》 · 作者 · 主题数量 · 章节数量 · 知识点数量         │ │
+│ │    关注重点……                                                             │ │
+│ │    [主题 A 1] [主题 B 6] [主题 C 7]                                      │ │
+│ │    [主题摘要 disclosure]                                [打开单书地图]   │ │
 │ └─────────────────────────────────────────────────────────────────────────┘ │
+│                                                                             │
+│ 这些书为什么放在一起                              [在知识全景中查看全部] │
+│                                                                             │
+│ ┌─ 01 关系标题 ───────────────────────────────────────────────────────────┐ │
+│ │ 两端知识项 · 两本书 · 关系类型；策展人解释……              [打开专题视图] │ │
+│ └─────────────────────────────────────────────────────────────────────────┘ │
+│                                                                             │
+│ ┌─ 02 关系标题 ───────────────────────────────────────────────────────────┐ │
+│ │ 两端知识项 · 两本书 · 关系类型；策展人解释……              [打开专题视图] │ │
+│ └─────────────────────────────────────────────────────────────────────────┘ │
+│                              [展开其余 N 条关系]                            │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-概览不重复“浏览 Skill / 展示知识图谱 / 查看全部关联”页级操作；这些目的地由同一行顶部工作区
+概览不重复“浏览 Skill / 展示知识图谱”页级操作；这些目的地由同一行顶部工作区
 导航提供。窄屏纵向堆叠：书籍卡改单列，主题覆盖保持逐主题的纯文本书籍清单，
-推荐连接卡单列排列：
+关系行单列排列：
 
 ```text
 ┌────────────────────────────┐
@@ -870,7 +881,7 @@ source.paragraphRange({start: 42, end: 44})
 │ 用两本谈判书比较策略、利益、 │
 │ 信息与决策结构。            │
 ├────────────────────────────┤
-│ 这个书单包含什么            │
+│ 书架（按书籍纵向排列，不使用横向轮播） │
 │                            │
 │ ┌────────────────────────┐ │
 │ │ 《优势谈判》 · book1    │ │
@@ -886,7 +897,7 @@ source.paragraphRange({start: 42, end: 44})
 │ │       整卡进入单书地图  │ │
 │ └────────────────────────┘ │
 │                            │
-│ 主题覆盖                    │
+│ 每本书内联主题摘要          │
 │ 策略技巧                    │
 │ 先打开谈判空间，再用节奏…   │
 │ book1  3 个知识点           │
@@ -896,7 +907,7 @@ source.paragraphRange({start: 42, end: 44})
 │ book1  2 个知识点           │
 │ book2  4 个知识点           │
 │                            │
-│ 书间关联 [在知识全景中查看全部] │
+│ 这些书为什么放在一起 [在知识全景中查看全部] │
 │ ┌────────────────────────┐ │
 │ │ 打破谈判僵局            │ │
 │ │ 互补搭配 · 4 个知识点   │ │
@@ -908,7 +919,10 @@ source.paragraphRange({start: 42, end: 44})
 - 单书 Collection 不经过本页：loader 直接重定向到该书的单书知识地图；本页只处理多书 Collection；
 - 书籍卡标题后显示稳定的 `book<displayIndex>` 标签；每个主题下直接列出参与书籍和知识点数量，
   不使用容易被误解为百分比或完成度的条形图；窄屏下保持同一文本结构纵向排列；
-- 推荐连接卡窄屏单列纵向排列，不做二次压缩摘要或省略关系类型文案。
+- 书架按书籍纵向排列，不使用横向轮播；九本书也保持九张可读的纵向书籍 sheet；
+- 每本书的主题芯片按 BookRuntime 顺序展示；同一本书一次最多展开一个主题摘要，重复选择已展开主题
+  时收起它；主题交互不改变 URL；
+- 关系行按 `overview.connections` 的策展顺序展示，不显示“推荐”徽章；窄屏不压缩或省略作者、关系类型和解释。
 
 ### 数据来源与生成方式
 
@@ -928,40 +942,69 @@ dist/data/collections/<routeKey>/
 - `books/<bookKey>.json` 将 `short_title` 发布为页面统一使用的 `title`，并将 Parser 原始标题
   单独发布为 `fullTitle`；Web 只允许 Collection 概览书籍卡的标题提示读取 `fullTitle`；
 - 正式 Book Map 主题必须提供 `themes[].summary`；它是唯一允许发布到 Web、Collection Skill
-  和 overview preview selection 的主题说明真源；
-- `themes[].summary` 是必填的来源可追溯转述：2–3 句话、40–320 grapheme，且所有判断都必须落在
-  当前主题成员 `itemRefs` 与其 `sourceRefs` 构成的 source closure 内；
+   和 overview preview selection 的主题说明真源；
+- 概览书架默认显示每个主题摘要的首句 `lead`，点击“查看完整主题说明”后展开同一字段的
+  `disclosure` 句子；Web 不重新总结或拼接主题摘要；
+ - `themes[].summary` 是必填的来源可追溯转述：2–3 句话、40–320 grapheme，且所有判断都必须落在
+   当前主题成员 `itemRefs` 与其 `sourceRefs` 构成的 source closure 内；概览书架默认显示首句
+   `lead`，点击“查看完整主题说明”后展开同一字段的 `disclosure` 句子；
 - 主题名称来自 Book Map 和 Collection 策展数据，覆盖率由 Compiler 根据主题关联节点数计算；
 - 主题覆盖只用于概览索引，不生成独立 Canvas 预设或 KnowledgeNode；
-- Collection 概览只预览 `themes[].summary` 的首句作为 lead；其余句子保留给“查看完整主题说明”
-  disclosure，不得在 Web 或 Skill 端改写、续写或从标题/节点摘要重新拼接；
-- 推荐连接卡来自 `connections.yaml` 和 `views/overview.yaml`；
+- Collection 概览书架直接使用 BookRuntime 的 `themes[].summary`，不在 Web 端重新改写、续写或从标题/节点摘要拼接；
+- `connections.yaml` 仍是跨书关系的策展真源；Compiler 将其与 `views/overview.yaml`、`edges.json` 和
+  `nodes.json` 校验后投影为 `overview.connections`；
 - 连接类型、说明、参与书籍和节点数量由 Compiler 从 `edges.json` 聚合；
 - 每条连接的 `title` 原样投影自 `connections.yaml` 对应条目，不由 Compiler 或 Web 重新生成
   或截断；
 - 每条连接携带 nullable `target`：存在已校验的 `recommendedPresetKey` 时指向对应 Canvas
   预设或 MethodChain；`recommendedPresetKey` 缺失或指向已失效的预设/链路时 `target` 为
   `null`；
-- 卡片按钮只在 `target` 非空时可点击并跳转到 Compiler 提供的探索 URL；`target` 为空时卡片
-  仍显示关系类型、参与书籍和 explanation，但不渲染伪链接或看似可点击的禁用态按钮；
-- 概览推荐卡与连接目录卡（§6.5）对同一条连接使用同一个 Compiler `target`，不各自重新判断
-  跳转目的地；
-- 卡片展示的“N 个核心知识点”只统计该连接自身 `edgeId` 的两个端点，不借用推荐 Canvas 预设的
-  `focusNodeIds` 扩大关系涉及的节点范围；
+- 卡片按钮只在 `target` 非空时可点击并跳转到 Compiler 提供的探索 URL；target 为空时不得生成伪链接，
+  关系行仍显示关系类型、参与书籍、两端知识项和 explanation；
+- `recommendedConnectionKeys` 仍可存在于运行时 schema v2 以保持兼容，但概览不读取 recommendedConnectionKeys 决定概览呈现，
+  不用它选择、排序、标记或隐藏关系；
+- 关系行展示的节点范围只来自该连接自身的两个端点，不借用 Canvas 预设的 `focusNodeIds` 扩大范围；
 - 页面内容在 Agent 编译阶段生成，网页只做静态渲染。
 
 ### 交互
 
-- Collection 概览最多展示 3 条推荐连接卡；
+- Collection 概览首屏展示前 4 条关系；若超过 4 条，使用“展开其余 N 条关系”显示其余关系，展开后
+  改为“收起”，不改变 `overview.connections` 的顺序；
+- 概览关系不按 `recommendedConnectionKeys` 筛选或排序，也不显示推荐标记；
 - 点击“在知识全景中查看全部”进入当前 Collection 的 `/graph` alias，并落到 `full-graph`
-  预设，不绕回连接目录页；
-- 连接目录页展示全部连接卡，并支持按关系类型和参与书籍筛选；
-- 点击概览或连接目录中的“查看完整主题说明”，进入该连接对应的统一探索页，并展开完整的说明
-  disclosure。
+  预设；
+- `target` 非空时，关系行提供对应的探索 URL；target 为空时不得生成伪链接，不显示禁用态按钮，
+  改为诚实的无专题视图说明；
 - 多书 Collection 没有可靠关联时，显示“暂无关联”状态，并保留页面已有的书籍卡与“查看单书
   地图”入口，不新增额外的单书内容区块。
 
 ## 6.3 单书知识地图
+
+单书知识地图是主题分组、章节锚定的阅读列表，不是图谱，也不再提供 cards / graph toggle。
+它只投影当前书的 `BookRuntime`、portable nodes、sources、relations 与 ViewIndex，不创建新的
+知识或关系 authority。主题顺序来自 `BookRuntime.themes`，章节顺序来自 `BookRuntime.outline`，
+主题内节点顺序来自主题的 `nodeIds`。
+
+单书阅读的证据路径固定为：**主题摘要 → 节点摘要 → ChapterDigest → 段落定位**。
+Book Map 模型只携带 ChapterDigest descriptor（`chapterKey`、`digestState`、`digestPath`），不读取
+Digest 正文；只有 ready 行被展开时才调用现有可取消的 ChapterDigest lazy loader。节点按其来源
+首次出现的 outline 章节放置一次；跨多个章节的节点保留全部 chapter keys 并标记 `spansChapters`。
+非连续章节覆盖必须显式显示 gap，不能渲染成连续范围。source location 只显示章节标题和段落
+范围，不暴露本地文件路径。
+
+矩阵 cell 保持多关系选择状态，在 inspector 中直接展示该主题组合的全部 authored edge，
+不再为每条关系提供第二层“关系说明” action。`relation=<edgeId>` 仅作为其他页面进入全景的
+精确关系深链。关系 URL 的 repeated `book`
+参数按 BookRuntime `displayIndex` 排列，失效 edge、错误端点或非跨书关系使用 `replace` 清理，
+不得猜测另一条关系。
+
+Loader 必须同时校验 `collection.bookKeys`、完整 BookRuntime roster 与 `ViewIndex.books` 的
+`bookKey`、标题和 `displayIndex` 身份；缺失、重复、额外或不匹配的 roster 成员直接拒绝渲染。
+
+桌面 NodeDetails 使用 workspace-owned `CollectionWorkspaceRailProvider` 注册的非模态 rail，
+以 reactive `railOpen` 推动工作区让位；provider 外打开 rail 必须抛出明确 invariant。低于
+48rem 内容断点时改用 modal bottom-sheet；51.9375rem shell density 断点不决定 NodeDetails
+placement。prototype 的说明文字不是产品内容，也不得进入 Web 文案。
 
 ### 目的
 
@@ -1123,11 +1166,11 @@ N 个核心知识点
 
 - 点击章节，筛选并重组为与该章来源有关的主题分组卡片；
 - 点击知识项，打开右侧详情；
-- P0-E2 在没有 `chapter` 参数时提供“主题卡片 / 图形结构”切换，默认主题卡片；图形结构写入
-  `?view=graph`，只渲染 `BookRuntime.canvas` 与显式 `internalEdgeIds`；存在 `chapter` 时固定为
-  主题卡片并移除 `view=graph`，不把来源章节关联伪装成图布局；
-- 一本书没有任何 `internalEdgeIds` 时，图形结构仍完整显示该书全部节点，关系区显示诚实空态
-  “暂无显式书内关系”，不补线、不借助节点顺序或主题分组伪造连接；
+- 单书页面始终是主题分组、章节锚定的阅读列表；章节行展开 ChapterDigest，知识项打开统一
+  NodeDetails，不提供“主题卡片 / 图形结构”切换，也不接受 `?view=graph`；不把来源章节关联
+  伪装成图布局；
+- 一本书没有任何 `internalEdgeIds` 时，Book Map 仍完整显示该书全部主题、章节和知识项，
+  关系注释显示诚实空态，不补线、不借助节点顺序或主题分组伪造连接；
 - P0-E1 不显示尚无 Canvas 预设或方法链承接的书间关联入口，也不渲染禁用的假入口；
 - P0-E2 可以标记哪些核心知识点已参与书间关联，并从有效入口进入对应探索页。
 
@@ -1178,13 +1221,14 @@ E1 没有独立的“本章摘要”运行时数据来源，前端不得拼接�
 第一版不要求为每个节点额外生成独立长文。方法、条件或案例需要补充说明时，可以在
 `book-map.yaml` 中增加可选的 `details`、`steps`、`when_to_use` 或 `limitations`。
 
-## 6.4 统一知识画布
+## 6.4 统一知识画布与知识全景
 
 ### 目的
 
-Knowledge Canvas 是第一版唯一的通用图渲染器。知识全景、共答聚焦、分层、多视角和局部桥梁
-使用同一批 KnowledgeNode 与 KnowledgeEdge，只切换编译好的画布预设。方法链路因包含有序
-transition、条件分支和适用边界，继续使用专用渲染器。
+Knowledge Canvas 负责 authored Canvas 预设的节点图渲染。知识全景 `full-graph` 改由书籍—主题
+矩阵和 KnowledgeEdge 关系矩阵呈现；共答聚焦、分层、多视角和局部桥梁仍使用 KnowledgeCanvas，
+方法链路因包含有序 transition、条件分支和适用边界，继续使用专用渲染器。所有 renderer 仍
+消费同一套 KnowledgeNode、KnowledgeEdge 和 ViewIndex 数据，不创建第二套图谱真源。
 
 底层完整图始终是：
 
@@ -1286,8 +1330,8 @@ KnowledgeCanvas 退化为纵向阅读流，阅读顺序固定为：
   不进入关系类型筛选，也不作为语义关系文案出现在 NodeDetails 或关系列表中；
 - 上述轨道、关系卡和 support card 在 320 CSS px 视口宽度下不得产生横向滚动；卡片内容换行
   展示，不得横向压缩或截断书名/标题；
-- 点击知识卡打开节点 bottom sheet（§6.7），一次只允许一层覆盖：目录层（例如方法链跳转前的
-  连接目录筛选层）与节点详情不能同时展开，触发打开节点详情时先关闭目录层。
+- 点击知识卡打开节点 bottom sheet（§6.7），一次只允许一层覆盖：关系展开层或其他目录层与节点详情
+  不能同时展开，触发打开节点详情时先关闭当前目录层。
 
 ### 画布预设
 
@@ -1422,7 +1466,7 @@ accessible name 中。点击按钮打开草稿对话框：
 - 知识全景没有固定核心时，用户聚焦可以独立决定强调集合；
 - Canvas 下方关系列表随当前视图的 `layoutEdgeIds`/support links 切换，但不随三个聚焦条件
   删除条目；聚焦只改变画布和移动关系卡的明暗，完整文字关系列表继续承担无障碍核验；
-- 连接目录等真正移除列表项的页面仍然可以使用“筛选”。
+- 探索索引等真正移除列表项的页面仍然可以使用“筛选”。
 
 V1 不实现会移除节点的 Canvas 筛选、阶段折叠或聚合边；书籍多选只改变强调状态，不移除节点。
 
@@ -1443,7 +1487,7 @@ V1 不实现会移除节点的 Canvas 筛选、阶段折叠或聚合边；书籍
   `/explore/knowledge-canvas?preset=full-graph`，即使 `defaultCanvasPresetKey` 指向其他
   合法预设，也不借用它作为别名目标；
 - 单书 Collection 访问 `/graph` 或任意 `/explore/*` 深链同样使用 `replace()` 规范化到
-  `/books/<bookKey>?view=graph`（见 §4.3），Back 不会返回这些别名 URL；
+  `/books/<bookKey>`（见 §4.3），并清理废弃的 graph 查询参数；Back 不会返回这些别名 URL；
 - MethodChainView 复用相同的节点 push/replace 规则，但切换到 `/explore/<methodChainKey>`
   时移除 `preset` 参数，不保留上一个 Canvas 的预设查询串。
 
@@ -1528,6 +1572,12 @@ dist/data/
 
 ### P1-A 证据化视图导读
 
+Guided visual source of truth: h-question-solving-codex.html。question: one ruled step stack followed by the authored figure。cross-book and method: one shared vertical path template。guided pages do not render a local Explore mode switch。guided pages use normal reading density, not panorama expert density。prototype selector roles map one-to-one to guided production components；使用设计 token 不能替代对最终计算样式和原型构图的验证。
+
+问题探索使用 guide 步骤与 authored Canvas 图版；跨书主题按 guide.steps 的声明顺序阅读；方法路径的顺序、角色、阶段、转换与分支只来自 MethodChainRuntime。浏览器不得从位置、相似度或边方向生成新的阅读顺序。
+
+专题阅读页使用共享十级字阶：页面标题使用 display，结论使用 lede，正文使用 prose；控件、元数据和标签分别使用 ui、meta、micro/nano，不得新增页面局部字号。
+
 P0 的 Canvas `reason`、MethodChain `goal`、KnowledgeEdge `explanation` 和节点摘要已能说明
 “当前视图为什么存在”，但还不足以让用户只看视图就理解完整道理。P1-A 在现有
 Canvas 和 MethodChain 上增加统一 `guide`，不建立第二套节点、关系或方法顺序真源：
@@ -1578,7 +1628,7 @@ guide:
 - 前端不生成、补全或改写导读；策展 YAML 是唯一文字真源，Compiler 只解析 scoped
   refs、校验证据和投影运行时 ID；
 - 桌面端和移动端共用同一份运行时导读。页面默认显示 `summary` 和 `conclusion`，
-  “如何理解这张图”展开后显示步骤、条件和限制；
+  问题页按结论 → guide 步骤 → authored Canvas 图版 → 条件与限制阅读；跨书主题和方法路径使用共享的单列编号路径，证据披露保持原生折叠；
 - 选中导读步骤时仅高亮其声明的 `nodeIds` 和 `edgeIds`；关闭导读或选中另一步
   不改变 URL 中的当前视图，也不覆盖用户已确认的书籍、内容和关系聚焦条件。
 
@@ -1601,22 +1651,23 @@ P1-A 的第一批正式导读基于当前两书代表性策展切片生成，只
 这些能力不属于谈判 Demo 的 P0。是否启用由节点数、边数、布局面积和设备尺寸共同决定，不使用
 单一固定节点阈值。
 
-## 6.5 连接目录
+## 6.5 书间关系呈现边界（无独立页面）
 
 ### 目的
 
-以可阅读、可筛选的卡片目录逐条展示跨书关系。连接目录用于查找和核验关系；需要查看各书
-当前策展逻辑骨架及全部已编译跨书边时，进入 Collection 知识画布的“知识全景”预设。
+跨书关系由 Collection 概览内的关系行逐条呈现，用于阅读和核验策展关系；不创建独立关系页面，也不在
+工作区导航中提供“书间关系”入口。需要查看各书当前策展逻辑骨架及全部已编译跨书边时，
+进入 Collection 知识画布的“知识全景”预设。
 
 ### 线框图
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ 书间关联                                              [查看知识画布]       │
+│ 这些书为什么放在一起                                  [查看知识全景]       │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ [全部 8] [共答一问 3] [互补搭配 3] [层级有别 1] [观点分歧 1]             │
+│ 首屏显示前 4 条关系；其余关系通过本地展开，不提供独立筛选目录。          │
 │                                                                             │
-│ 全部关联                                                                    │
+│ 关系按 `overview.connections` 的策展顺序排列                              │
 │                                                                             │
 │ 01  如何打破谈判僵局？                         共答一问 · 互补搭配           │
 │     调整谈判节奏 + 重构利益问题          2 本书 · 4 个核心知识点   [打开]   │
@@ -1631,27 +1682,50 @@ P1-A 的第一批正式导读基于当前两书代表性策展切片生成，只
 
 ### 数据来源与生成方式
 
-页面读取：
+概览读取：
 
 ```text
 dist/data/collections/<routeKey>/
-├── edges.json
 ├── nodes.json
-└── views/index.json
+├── edges.json
+└── views/overview.json
 ```
 
-- 跨书关系由 Agent 写入 `curation/collections/<routeKey>/connections.yaml`；
-- Compiler 验证关系两端、来源锚点和 schema 后生成 `edges.json`；
-- 连接标题、解释、推荐预设或方法链和排序来自 `connections.yaml`；
-- 参与书籍和节点数量由 Compiler 从 `nodes.json`、`edges.json` 聚合；
-- 每张目录卡的 `title` 和 `target` 与 Collection 概览推荐卡共享同一份 Compiler 投影
-  （见 §6.2）：`target` 为空时不显示“打开”按钮，卡片仍完整展示关系类型、参与书籍和
-  explanation；
-- Agent 未选择的候选关系不进入 `edges.json`、UI 或 Collection Skill。
-- 点击“查看知识画布”进入当前 Collection 的 `/graph` 页面；
-- Collection 只有一本书时不生成跨书连接，UI 不显示连接目录入口。
+- 跨书关系由 Agent 写入 `curation/collections/<routeKey>/connections.yaml`；connections.yaml 仍是跨书关系的策展真源，
+  不因 Web 关系行的呈现方式改变；
+- Compiler 验证关系两端、来源锚点、semantic edge 类型和 schema 后生成 `edges.json`，并将已校验的
+  关系投影到 `views/overview.json` 的 `overview.connections`；
+- 连接标题、解释、排序和已校验的 Canvas 预设或 MethodChain 目标来自 `connections.yaml` 与 authored
+  views；Web 不重新判断语义关系，也不生成第二套关系真源；
+- 参与书籍和节点数量由 Compiler 从 `nodes.json`、`edges.json` 聚合；`target` 为空时不得生成伪链接，
+  关系行仍完整展示关系类型、参与书籍、两端知识项和 explanation；
+- Agent 未选择的候选关系不进入 `edges.json`、UI 或 Collection Skill；
+- 全量的书内骨架和跨书 semantic edges 仍进入知识全景；知识全景通过 `/graph` alias 进入
+  `/explore/knowledge-canvas?preset=full-graph`；
+- 同一批经 Compiler 校验的关系继续投影到 Collection Skill 的关系模块，Skill 与 Web 使用相同的
+  `connections.yaml`、semantic edges 和来源边界；
+- Collection 只有一本书时不生成跨书关系，概览不显示书间关系区块。
+
+旧 `/connections` 深链不重定向，统一显示找不到页面。
 
 ## 6.6 统一探索页
+
+### Explore visual source of truth
+
+Explore visual source of truth: g-knowledge-panorama-codex.html。生产页面必须保持该批准原型的
+阅读顺序、编辑式留白、层级、密度、响应式折叠和 inline detail 交互；原型对应的设计系统页面
+`docs/design/design-system.html` 是颜色、字体、间距、规则和表面 token 的来源。
+
+- topic index: editorial rows, not a card grid。专题索引使用扁平、可搜索、可筛选的分类行，保留五项展开/收起和 URL 筛选语义，不恢复 dashboard 卡片网格。
+- panorama: horizontal book/theme stage plus sticky inspector。知识全景把所有书籍和主题放进同一横向 stage，宽屏右侧 inspector sticky，小屏按顺序落到 stage 后方。
+- full-graph、Authored Canvas、MethodChain 和单书地图统一使用 NodeDetails。点击节点写入
+  `?node=<id>`；NodeDetails 在 `48rem` 以上使用 desktop non-modal rail，以下使用 modal
+  bottom-sheet，并保留来源、关系、序列与专题视图链接。PanoramaInspector 只负责主题和关系
+  inspector，不内嵌节点详情。
+- matrix viewport: max-height 68vh with sticky row and column headings。关系矩阵允许双轴滚动，空关系单元为非交互的斜线纹理，非空单元打开同一 inspector。
+
+该视觉合同不改变 ViewIndex v2、Compiler、Schema、发布产物、路由、筛选、KnowledgeEdge 或
+Authored Canvas/MethodChain 的运行时数据合同；它只规定 Explore 生产表面的呈现与详情位置。
 
 ### 目的
 
@@ -1888,8 +1962,8 @@ phases:
 - 每个 transition 的 `explanation` 以可见文字显示在相邻步骤之间，不只用箭头图形表达；
 - `branches` 默认折叠为一个可展开的 disclosure 按钮，展开后按 `nodeKeys`/`edgeKeys` 顺序
   纵向列出分支步骤，不并入主链；
-- 步骤是可键盘激活的按钮，点击打开节点 bottom sheet；若此时文件目录层（例如从连接目录或
-  Skill 页遗留的目录 overlay）处于打开状态，先关闭目录层再打开节点详情；phase 标题本身
+- 步骤是可键盘激活的按钮，点击打开节点 bottom sheet；若此时关系展开层或 Skill 页遗留的目录
+  overlay 处于打开状态，先关闭目录层再打开节点详情；phase 标题本身
   不是覆盖层，不占用该层级；
 - 全部内容在 320 CSS px 宽度下纵向排列，不出现横向滚动。
 
@@ -2186,7 +2260,7 @@ bridges:
                                       │                                      │
                                       │ “限长原文引用……”                    │
                                       │                                      │
-                                      │ [展开前后文] [查看本章]               │
+                                      │ [查看本章]                           │
                                       │                                      │
                                       │ 关系                                │
                                       │ → 下一步：先解决外围问题             │
@@ -2214,7 +2288,7 @@ bridges:
 │ 《优势谈判》· 第 7 章        │
 │ 段落 42–44                   │
 │ “限长原文引用……”             │
-│ [展开前后文] [查看本章]       │
+│ [查看本章]                     │
 │                              │
 │ 关系                        │
 │ → 下一步：先解决外围问题     │
@@ -2248,13 +2322,12 @@ dist/data/collections/<routeKey>/
 - 书内与跨书关系列表来自以该节点为端点的 `edges.json` 条目；
 - 书籍、章节、显示范围和限长引用来自 `sources.json`；
 - 来源数据由 Compiler 根据 node 的 `sourceKeys` 从 Book Package 中截取；
-- Drawer 不把前后文保存在 `SourceSpan`；“展开前后文”按 `anchorIds` 从匹配版本的
-  `local-sources/` 当前章节切片中读取；
-- “查看本章”跳转到来源浏览页，URL 携带 `book=<bookKey>&chapter=<chapterKey>&source=<sourceKey>`，
+- Drawer 只显示 `SourceSpan.quote` 的限长引文，不在详情面板内重复加载局部前后文；
+- “查看本章”是唯一完整原文入口，跳转到来源浏览页，URL 携带
+  `book=<bookKey>&chapter=<chapterKey>&source=<sourceKey>`，
   不再携带 `anchorIds`；来源浏览页只从已通过 Schema 校验的 `SourceSpan` 解析 `anchorIds` 用于
-  高亮，不信任 URL 中可被篡改的锚点列表；
-- 本地来源不可用时，Drawer 仍显示 `sources.json` 中的限长引用，并禁用“展开前后文”和
-  “查看本章”；
+  定位并高亮完整章节中的来源范围，不信任 URL 中可被篡改的锚点列表；
+- 本地来源不可用时，Drawer 仍显示 `sources.json` 中的限长引用，并禁用“查看本章”；
 - 本地来源存在但指纹不匹配时显示“本地原文版本不匹配，请重新生成”，不得尝试用章节 key
   或段落序号兜底定位。
 
@@ -2287,72 +2360,50 @@ dist/data/collections/<routeKey>/
 
 ### 目的
 
-浏览当前 Collection 生成的完整 Skill 文件。这个页面只读取和渲染 Markdown/JSON，不调用 LLM。Agent 使用同一份 Skill 文件处理任务，UI 用于帮助用户理解 Skill 包含了什么。
+以 delivery-first 的交付 Skill 为首要任务，帮助用户理解它能做什么、如何调用以及有哪些已编译的 authored
+modules。这个页面只读取和渲染严格 manifest 白名单内的 Markdown/JSON，不安装 Skill、不调用
+LLM，也不把文件树当作首屏主内容。
 
 ### 线框图
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ Collection Skill：谈判策略                                                │
-├──────────────────────┬──────────────────────────────────────────────────────┤
-│ Skill 文件           │ SKILL.md                                             │
-│                      │                                                      │
-│ ● SKILL.md           │ # Negotiation Collection Skill                       │
-│ ○ knowledge-map.md   │                                                      │
-│ ○ glossary.md        │ ## How to Use This Skill                             │
-│ ○ patterns.md        │                                                      │
-│ ○ cheatsheet.md      │ - 无参数：加载核心综合与 Task Router                 │
-│                      │ - 带场景：读取对应 module                            │
-│ books/               │ - 要求核验：按 Source References 读取原文            │
-│   优势谈判.md        │                                                      │
-│   哈佛谈判课.md      │ ## Source Corpus                                     │
-│                      │                                                      │
-│ modules/             │ 1. 《优势谈判》                                      │
-│   打破僵局.md        │ 2. 《哈佛商学院谈判课》                              │
-│   隐藏信息.md        │                                                      │
-│   谈判力量.md        │ ## Core Synthesis                                    │
-│                      │ ……                                                   │
-│ references/          │                                                      │
-│   [展开]             │                                                      │
-└──────────────────────┴──────────────────────────────────────────────────────┘
+│ 说明、调用方式与能力事实                                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 如何使用 Skill                 [复制调用] [下载 SKILL.md]                    │
+│ `展示谈判策略 Collection Skill…`                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 能力：来源核验 · 关系比较 · 方法链 · ……                                     │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ authored modules                                                            │
+│ 打破僵局       question       调用对应的正式导读                             │
+│ 隐藏信息       cross_book     调用对应的正式导读                             │
+│ 谈判力量       method         调用对应的正式导读                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 技术文件（展开）                                                           │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 移动呈现
+### 交付与交互边界
 
-窄屏把左侧文件树改为可关闭的目录层，正文保持单列：
-
-```text
-┌────────────────────────────┐
-│ Collection Skill      [目录]│ ← 目录按钮打开/关闭文件树覆盖层
-├────────────────────────────┤
-│ SKILL.md                    │
-│                            │
-│ # Negotiation Collection    │
-│ Skill                      │
-│ ## How to Use This Skill    │
-│ …                          │
-└────────────────────────────┘
-
-点击「目录」覆盖打开：
-
-┌────────────────────────────┐
-│ Skill 文件            [✕] │
-├────────────────────────────┤
-│ ● SKILL.md                 │
-│ ○ knowledge-map.md         │
-│ books/                     │
-│   优势谈判.md               │
-│ modules/                   │
-│   打破僵局.md               │
-└────────────────────────────┘
-```
-
-- 目录层通过顶部「目录」控件打开，覆盖正文；选择文件或点击关闭后回到正文单列视图；
-- 正文内部链接（解析到 `CollectionSkillManifest.files` 内的安全相对路径）直接切换当前文件
-  并关闭目录层，不需要用户先手动收起覆盖层；
-- 目录层展开时节点详情或其他 Drawer 不可同时打开，两者共享同一层覆盖优先级，一次只显示
-  一个；
-- 正文在 320 CSS px 宽度和 200% 文本缩放下保持单列可读，不横向滚动。
+- 页面固定顺序是：标题/说明 → invocation → capabilities → authored modules → 折叠的完整文件。
+  “如何使用” invocation 是唯一占主导的带边框面板；能力是紧凑的状态行，modules 是单列规则行，
+  不能改成卡片网格。
+- 主操作复制包含 `manifest.key` 的本地化调用示例；复制失败时保留可见文本并显示非阻塞提示，
+  下载 `SKILL.md` 是同一操作组中的次要操作。
+- Skill 模块标题、类别、结论和网页目标由 Compiler 写入严格 manifest。Web 不从文件名或 Markdown 标题猜测模块展示信息，
+  也不与 ViewIndex 拼接来补造展示字段。
+- 多书 Collection 的 Canvas 与 MethodChain module 只有在 manifest 提供已校验 `webPath` 时才显示
+  导读链接；单书 MethodChain 模块的 webPath 为 null，不生成会被重定向的虚假导读链接；单书
+  authored Canvas module 直接拒绝发布。
+- 能力状态全部来自 `manifest.capabilities`，`false` 仍然显示为事实；`authoredReasoningModules`
+  必须与 `modules.length > 0` 双向一致。
+- 完整安全文件浏览器保留在原生 `<details>` 折叠区内。文件树只能来自
+  `CollectionSkillManifest.files`，内部链接只能切换到白名单内安全相对路径；桌面保留树状浏览，
+  窄屏使用现有目录 Overlay，不能把文件探测、外部 URL 或清单外路径交给浏览器。
+- 窄屏保持单列，正文在 320 CSS px 与 200% 文本缩放下可读且不产生 document-level 横向溢出；
+  共享 shell 负责应用栏、工作区导航、语言切换和面包屑。
 
 ### 数据来源与生成方式
 
@@ -2381,7 +2432,41 @@ dist/skills/<collectionSlug>--<shortId>/
   完整章节；
 - Markdown 内部文件链接只有解析到 `CollectionSkillManifest.files` 内的安全相对路径时，才在当前
   Skill 浏览页中切换文件；raw HTML、外部 URL、绝对路径、`..` 越界和清单外目标不可执行；
-- UI 只读取文件，不调用 LLM。
+- UI 只读取文件，不调用 LLM；页面不显示生成日期，也不能从 wall-clock 虚构日期。
+
+### CollectionSkillManifest v4
+
+保持 Agent 使用的 `moduleKeys` 拓扑，同时增加给 Web 交付使用的严格 `modules` 投影。两个数组
+必须描述完全相同的、按 `moduleKey` 排序的模块键集合：
+
+```ts
+type CollectionSkillModule = {
+  moduleKey: string;
+  title: string;
+  category: "question" | "cross_book" | "method";
+  conclusion: string;
+  webPath: string | null;
+};
+
+type CollectionSkillManifestV4 = Omit<CollectionSkillManifestV3, "schemaVersion"> & {
+  schemaVersion: 4;
+  modules: readonly CollectionSkillModule[];
+};
+```
+
+Canvas full-graph 不生成 module；Canvas 的共答聚焦或多视角映射为 `question`，分层或局部桥梁映射
+为 `cross_book`，MethodChain 映射为 `method`。多书 Canvas 的 `webPath` 是
+`/collections/<routeKey>/explore/knowledge-canvas?preset=<presetKey>`，多书 MethodChain 是
+`/collections/<routeKey>/explore/<viewKey>`。单书时所有 module 都必须是 `method` 且 `webPath`
+为 `null`，以遵守单书 `/explore/*` 统一重定向到 Book Map 的合同。
+
+每个 `moduleKey` 必须同时存在于 `moduleKeys` 和 `modules/<moduleKey>.md` 文件名；`modules` 不得
+有重复键或重复非空目标，完整键列表必须与 `moduleKeys` 相等。多书目标必须以当前 Collection 的
+精确编码 route prefix 开始，不能包含 scheme、fragment、反斜杠或 `..`，并满足类别对应的精确
+路径形状。Compiler 使用权威 ViewIndex 重建完整 module projection，并深比较 `moduleKey`、
+`title`、`category`、`conclusion` 和 `webPath`；schema-valid 但展示字段漂移也必须拒绝。
+这是 public runtime contract 变更，`COMPILER_PUBLICATION_VERSION` 从 `1.8.0` 升为 `1.9.0`，
+`SKILL_TEMPLATE_VERSION` 保持 `skill-template-6`。
 
 ## 6.10 来源浏览页
 
@@ -2389,7 +2474,12 @@ dist/skills/<collectionSlug>--<shortId>/
 
 从知识网络返回完整章节，查看当前 Collection 使用了哪些原文。
 
-### 线框图
+来源页分为 URL 驱动的“原文阅读”和“证据索引”两个模式。页面固定顺序是：eyebrow → 标题 →
+说明 → 两段式模式切换 → 横向书籍选择 → 当前模式内容。原文阅读关注一章完整正文和定位，证据
+索引关注 portable runtime 中可审计的 SourceSpan；两者共享书籍、章节和 source 的身份语义，但
+不共享本地来源能力判断。
+
+### 原文阅读的线框图（正文细节）
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -2448,6 +2538,27 @@ dist/skills/<collectionSlug>--<shortId>/
 - 「返回节点」按钮固定在顶部操作区，不悬浮在正文内容之上，不遮挡任何段落；
 - 目录层展开时节点详情 Drawer 不可同时打开；若此时触发查看节点详情，先关闭目录层再打开。
 
+### 证据索引
+
+- 证据索引只读取 portable runtime，在本地原文不可用时仍可浏览；它不探测、不请求
+  `/local-sources`，也不把本地可用性投影为发布包的证据完整度。
+- 证据模式按书籍显示 `ready outline chapters / total outline chapters`、SourceSpan 数量和按
+  章节分组的来源列表。它不宣称 semantic-unit 或 promoted-node 数量，因为这些值不在 portable
+  runtime 中。
+- SourceSpan.quote 是限长定位片段，不冒充完整章节原文；来源行展示 location、quote 和解析到
+  `nodes.json` 的知识点标题，并链接到 `mode=reader&book=...&chapter=...&source=...`。
+- 证据模式从 portable model 独立解析 `book`、`chapter`、`source`；reader 模式才执行 local
+  availability resolution。切换书籍清除 source，切换章节也清除 source。
+
+### 原文阅读的可用性与响应式边界
+
+- 原文阅读受 ready / unavailable / mismatch 三态约束：只有本地来源存在且逐书 fingerprint 匹配
+  才能加载完整章节；unavailable 显示“完整原文仅在本地可用”，mismatch 显示“本地原文版本
+  不匹配，请重新生成”，两者都不得伪造正文或用章节 key 猜测原文。
+- `62rem` 以上使用 sticky chapter rail；`48rem` 到 `62rem` 之间只显示一个位于正文前的
+  `.source-chapter-select`；低于 `48rem` 隐藏该 select，使用现有移动 Overlay/context control。
+  三种宽度只能暴露一种章节导航，且都保留同一 URL-backed chapter identity。
+
 ### 数据来源与生成方式
 
 页面读取：
@@ -2481,12 +2592,71 @@ dist/data/collections/<routeKey>/
 
 | 状态 | 判断 | UI |
 |---|---|---|
-| `ready` | 本地来源存在且 `localSourceFingerprint` 匹配 | 允许展开前后文和浏览章节 |
+| `ready` | 本地来源存在且 `localSourceFingerprint` 匹配 | 允许浏览并定位完整章节 |
 | `unavailable` | 本地来源目录或该书不存在 | 显示“完整原文仅在本地可用”并禁用入口 |
 | `mismatch` | 本地来源存在但指纹不同 | 显示“本地原文版本不匹配，请重新生成”并禁用入口 |
 
 探测结果不写入 `localStorage`，避免用户切换部署环境后沿用旧状态。根索引只表示本地来源服务
 可访问，具体书籍是否可用仍以逐书指纹比对为准。
+
+### Collection delivery 页面实现合同
+
+以下设计文件是 Collection delivery 的视觉参考与 source of truth，必须按代码检查并保持其构图、
+阅读顺序、层级、密度、规则线和响应式折叠；它们不是可随意替换的灵感图：
+
+| 视觉表面 | 参考文件 | SHA-256 |
+|---|---|---|
+| Collection directory | `docs/design/explore-samples/o-collection-list-codex.html` | `c2175116f145b2212907a0f4948a5dbeaf300638e8cd668e4dd54636f64c6df9` |
+| Skill delivery | `docs/design/explore-samples/n-skill-codex.html` | `b929095f58e21aa1fd9833e937f0cdee8fc3fee5264501212575a5898042fc16` |
+| Sources | `docs/design/explore-samples/m-sources-codex.html` | `2620d572e67827af68f209c246badd26f10ad3a0fbc67712ef5c19972d7ead0e` |
+| Shared shell and typography | `docs/design/design-system.html` | `82cd3324472dc12e4f91ba3215cba933fea039a3e7cce8e21e101f4c02404492` |
+
+指定 searchable tokens：
+
+```text
+Collection delivery visual source: o-collection-list-codex.html。
+Collection directory: one full-width ruled list, never a card grid。
+Skill delivery: one invocation panel followed by capability grid and ruled modules。
+Sources: segmented mode, horizontal books, sticky chapter rail and one content column。
+delivery routes use normal reading density, not panorama expert density。
+prototype selector roles map one-to-one to delivery production components；使用共享 token 不能替代
+对最终计算样式、页面边界和原型构图的验证。
+```
+
+设计 token 角色必须复用 `packages/web/src/styles.css` 与共享 shell 的语义 token，不复制 prototype
+中的 `:root`：
+
+| 角色 | token |
+|---|---|
+| 页面标题 | `--font-size-display`, `--font-serif` |
+| Collection/module 标题 | `--font-size-item`, `--font-serif` |
+| 区块标题 | `--font-size-title`, `--font-serif` |
+| 长文阅读 | `--font-size-prose`, `--font-serif`, `--line-height-prose` |
+| 说明 | `--font-size-meta`, `--font-sans` |
+| count、path、category | `--font-size-micro` 或 `--font-size-nano`，monospace stack |
+| 控件 | `--font-size-ui`, `--font-sans` |
+
+所有间距使用 `--space-1..8`，颜色使用共享 semantic/book token，交互目标至少为
+`--touch-target-min`；页面使用 `--page-max-width`，引言和章节正文使用 `--content-max-width`，
+Collection 控件使用共享 `--delivery-control-max-width: 44rem`。`--radius-sheet: 2px` 是 route-owned
+bordered sheet 的唯一 radius。结构性 content breakpoint 是 `48rem`，shared-shell density breakpoint
+是 `51.9375rem`；Sources 只在 `62rem` 折叠宽章节工作区。`62rem` 以上为 20rem sticky chapter
+rail 加一列正文，`48rem` 到 `62rem` 改为 native chapter select，低于 `48rem` 使用 Overlay。
+
+三条 delivery route 的精确构图为：Collection directory 是 editorial header、search + sort、result
+tally 和 full-width ruled rows（never cards or tiles）；Collection Skill 是 editorial header + facts、
+one invocation panel、compact capability grid、ruled module list 和 collapsed technical files；Sources
+是 editorial header、two-part mode switch、horizontal book selector、evidence coverage rows（仅
+evidence mode）以及 sticky chapter rail + one content column。目录/module entry 必须是 ruled row，
+不能变成卡片；Skill invocation 是唯一 dominant bordered panel；reader/evidence 是一个 joined
+two-segment switch。delivery routes use normal reading density, not panorama expert density。
+
+生产 selector 与 prototype role 一一对应：目录使用 `.collection-list-tools`、
+`.collection-list-tally`、`.collection-directory-row`；Skill 使用 `.skill-usage`、
+`.skill-capability-list`、`.skill-module-row`、`.skill-technical`；Sources 使用
+`.source-mode-switch`、`.source-book-strip`、`.source-coverage`、`.source-chapter-rail`、
+`.source-workspace` 和 `.source-evidence-item`。使用共享 token 不能替代对最终计算样式、页面边界
+和原型构图的验证；不得添加 route padding、额外 wrapper、渐变、阴影或圆角 card family。
 
 ## 7. UI 数据模型
 
@@ -2975,6 +3145,39 @@ KnowledgePresentation 的 `fitPadding` 沿用 §6.4 的 CSS px 合同；Web 必�
   ]
 }
 ```
+
+发布使用 `CollectionSkillManifest v4`。它保留 Agent-facing `moduleKeys`，并增加严格的 Web
+delivery projection：
+
+```ts
+type CollectionSkillModule = {
+  moduleKey: string;
+  title: string;
+  category: "question" | "cross_book" | "method";
+  conclusion: string;
+  webPath: string | null;
+};
+
+type CollectionSkillManifestV4 = Omit<CollectionSkillManifestV3, "schemaVersion"> & {
+  schemaVersion: 4;
+  modules: readonly CollectionSkillModule[];
+};
+```
+
+`modules` 必须按 `moduleKey` 排序，且完整键列表与 `moduleKeys` 相等；每个 module key 必须匹配
+`modules/<moduleKey>.md`，不得有重复键或重复非空 `webPath`。Canvas full-graph 不生成 module；
+共答聚焦或多视角是 `question`，分层或局部桥梁是 `cross_book`，MethodChain 是 `method`。多书
+Canvas 目标为 `/collections/<routeKey>/explore/knowledge-canvas?preset=<presetKey>`，多书
+MethodChain 目标为 `/collections/<routeKey>/explore/<viewKey>`；单书所有模块必须为 `method`，
+并且单书 MethodChain 模块的 webPath 为 null，不生成会被重定向的虚假导读链接。单书 authored
+Canvas module 拒绝发布。
+
+多书 `webPath` 必须以当前 Collection 的精确编码 route prefix 开始，不能包含 scheme、fragment、
+反斜杠或 `..` segment，并满足 category 对应的精确路径形状。`capabilities.authoredReasoningModules`
+必须与 `modules.length > 0` 双向一致。Compiler 从权威 ViewIndex 重建完整 projection，并深比较
+`moduleKey`、`title`、`category`、`conclusion` 和 `webPath`，schema-valid 的展示字段漂移也必须
+拒绝。该 public runtime contract 令 `COMPILER_PUBLICATION_VERSION` 从 `1.8.0` 升至 `1.9.0`，
+`SKILL_TEMPLATE_VERSION` 保持 `skill-template-6`。
 
 可携带 `CollectionSkillManifest` 只保存浏览路径；实际 `skillOutputPath` 是本地构建配置，不写入
 `dist/data` 或 Skill 内容。
@@ -4079,7 +4282,7 @@ Agent 可以继续使用面向语义的 YAML 描述问题、层级、视角和�
 - KnowledgeEdge type 必须属于 `SemanticRelationType` 或 `StructuralRelationType`；
 - `no_reliable_connection` 只能出现在 Collection 状态，出现在 KnowledgeEdge 时编译失败；
 - `followed_by` 和 `branches_to` 只能连接同一本非空 `bookKey` 的节点；
-- 结构关系不得进入跨书连接目录、语义关系 badge 或具体语义关系聚焦选项；
+- 结构关系不得进入跨书关系呈现、语义关系 badge 或具体语义关系聚焦选项；
 - KnowledgeEdge provenance 只能是 `author_explicit` 或 `agent_curated`；
 - 只有两端属于同一本非空 `bookKey` 的边才允许使用 `author_explicit`；
 - 跨书边、连接综合节点的边和任意一端没有 `bookKey` 的边必须使用 `agent_curated`；
@@ -4292,7 +4495,7 @@ local-sources/                              # 与 dist 平级，仅本地使用
             └── ch07.json
 ```
 
-知识 UI 只读取 `dist/data`，Skill 浏览页只读取 `dist/skills`，来源浏览和前后文按需读取
+知识 UI 只读取 `dist/data`，Skill 浏览页只读取 `dist/skills`，来源浏览按需读取
 `local-sources`。前端不读取 `compiled/`、`curation/`、原始书籍或 Agent 中间产物。
 
 `dist/` 是唯一可发布目录，必须保证执行 `deploy dist/` 时不需要排除规则。`local-sources/`
@@ -5060,7 +5263,7 @@ Gate 2b 通过标准：
 - 每个运行时节点和边在所有预设中保持相同身份；
 - 所有 required Canvas 预设和 MethodChain 都可以解析且没有悬空引用。
 
-P0-E2 的 Canvas、连接目录和 MethodChain 部分依赖 Gate 2b。
+P0-E2 的 Canvas、书间关系呈现和 MethodChain 部分依赖 Gate 2b。
 
 #### P0-D3：Skill 双出口与发布安全
 
@@ -5117,7 +5320,7 @@ Gate 3a 通过标准：不依赖 KnowledgeCanvas，用户能够按主题理解�
 
 - KnowledgeCanvas 的知识全景、共答聚焦、分层、多视角和局部桥梁预设；
 - 单书知识地图的 KnowledgeCanvas 图形化增强，渲染显式书内关系和 Compiler 预计算布局；
-- 连接目录；
+- Collection 概览内的书间关系呈现；
 - MethodChainView；
 - 统一探索页和 `/graph` 知识全景便捷入口；
 - 预设切换动画、稳定书籍颜色与编号、图例和三类聚焦；
@@ -5156,7 +5359,9 @@ P1 以已通过 Gate 4 的 P0-F `build/update/resume` 、候选策展根和可�
 - 导读说清当前视图回答什么、每一步怎么做、为什么有效、适用条件和限制；
 - 每个步骤引用已策展节点、可选关系和已确认 SourceSpan；
 - Canvas 导读选中与节点/关系高亮联动，MethodChain 导读不重排方法真源；
-- UI 使用折叠的“如何理解这张图”区域，桌面和移动共用同一运行时数据；
+- 问题探索使用 guide 步骤与 authored Canvas 图版；跨书主题按 guide.steps 的声明顺序阅读；方法路径的顺序、角色、阶段、转换与分支只来自 MethodChainRuntime。浏览器不得从位置、相似度或边方向生成新的阅读顺序。
+- 专题阅读页使用共享十级字阶：页面标题使用 display，结论使用 lede，正文使用 prose；控件、元数据和标签分别使用 ui、meta、micro/nano，不得新增页面局部字号。
+- Guided visual source of truth: h-question-solving-codex.html。question: one ruled step stack followed by the authored figure。cross-book and method: one shared vertical path template。guided pages do not render a local Explore mode switch。guided pages use normal reading density, not panorama expert density。prototype selector roles map one-to-one to guided production components；使用设计 token 不能替代对最终计算样式和原型构图的验证。
 - 当前两书正式策展作为第一套黄金样本，验收范围限于现有代表性知识切片；
 - P1-A 不生成个人行动方案、执行状态或在线问答。
 
@@ -5281,7 +5486,7 @@ MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、�
 - Collection 首页无需查看图即可理解书单；
 - 单书 Collection 可以显示 Book Map、来源和 Skill；
 - 从列表打开单书 Collection 时直接进入单书知识地图；
-- 单书 Collection 不显示连接导航和连接目录入口；
+- 单书 Collection 不显示书间关系导航和关系区块；
 - P0-E1 的单书知识地图按 Book Map 主题显示知识卡片，不依赖 Canvas 预设或预计算坐标；
 - 主题和 `itemRefs` 的数组顺序只提供确定性展示顺序，不表示先后、因果或方法执行顺序；
 - P0-E1 不为缺少书内关系的节点自动连线；已有书内关系在节点 Drawer 中显示；
@@ -5396,7 +5601,7 @@ MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、�
 - Compiler 拒绝 provenance 不为 `agent_curated` 的跨书边、综合节点边或无书籍端点边；
 - Compiler 拒绝把 `no_reliable_connection` 写入 KnowledgeEdge；
 - Compiler 拒绝跨书 `followed_by` 或 `branches_to`，结构关系只进入书内骨架；
-- 结构关系不出现在跨书连接目录、语义 badge 或具体语义关系聚焦控件中；
+- 结构关系不出现在跨书关系呈现、语义 badge 或具体语义关系聚焦控件中；
 - Compiler 校验 Canvas 分组互斥、引用可解析、节点不重复归组、预设数量和全部节点坐标；
 - Compiler 为每个未进入预设语义分组的节点生成确定性的上下文分组和坐标；
 - `changed`、`ambiguous` 和 `missing` 会隔离完整依赖闭包，不把断开来源的内容写入 UI 或 Skill；
@@ -5497,8 +5702,8 @@ Licensed under the MIT License
 29. 每个 KnowledgeNode 必须包含短标题和 1–2 句概要，点击后从节点、关系和来源数据组合详情；
 30. 所有 Canvas 预设共享稳定的书籍颜色和编号映射，画布节点只显示颜色，不重复书名或编号；
     图例、聚焦对话框和详情统一使用策展短名称与编号；
-31. 多书 Collection 的知识全景、共答聚焦、分层、多视角和局部桥梁均为同一 KnowledgeCanvas
-    底图的预设，不复制底层 KnowledgeNode；
+31. 多书 Collection 的 `full-graph` 知识全景使用书籍—主题矩阵与 KnowledgeEdge 关系矩阵；共答
+    聚焦、分层、多视角和局部桥梁仍为 KnowledgeCanvas 预设，不复制底层 KnowledgeNode；
 32. 主题覆盖位于 Collection 概览；方法链保留独立 MethodChainView；
 33. Compiler 在 Node.js 中使用固定 ELK 版本为每个 Canvas 预设生成全量确定性坐标，客户端
     只执行位置过渡和 `fitView`；
@@ -5537,7 +5742,7 @@ Licensed under the MIT License
 53. 双出口编译后、启动发布事务前执行分级生成物安全扫描；
 54. P0 按 P0-A、P0-B、P0-C、P0-D1、P0-D2、P0-D3、P0-E1、P0-E2 和 P0-F 实施，依次经过
     Gate 0、Gate 1、Gate 2a、Gate 2b、Gate 2c、Gate 3a、Gate 3b 和 Gate 4；
-55. 搜索 UI 和 `search-index.json` 属于 P1；可发布索引只含知识与章节元数据，全文索引只能
+55. 知识搜索 UI 和 `search-index.json` 属于 P1（不含 Collection 列表的本地搜索）；可发布索引只含知识与章节元数据，全文索引只能
     位于 `local-sources/`；
 56. `dist/` 是唯一可发布目录且整目录部署安全；完整原文只进入与其平级、默认 gitignore 的
     `local-sources/`；

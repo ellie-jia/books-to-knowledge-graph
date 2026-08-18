@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>来源 — 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:72rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+summary::-webkit-details-marker{display:none}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);
+  display:flex;align-items:center;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap;color:inherit;text-decoration:none;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.upnav{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:var(--tap);
+  font-size:13px;color:var(--ink-3);text-decoration:none}
+.upnav:hover{color:var(--ink)}
+.folio{border-bottom:1px solid var(--rule);background:var(--sheet)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6);flex-wrap:wrap}
+.folio-inner a{display:flex;align-items:center;min-height:var(--tap);font-size:14px;color:var(--ink-3);
+  text-decoration:none;border-bottom:2px solid transparent}
+.folio-inner a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.folio-inner a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.trail li{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong)}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{color:var(--ink);font-weight:600;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.switcher{margin-inline-start:auto}
+.switcher > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);padding:0 var(--s3);border:1px solid var(--rule-strong);border-radius:2px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3)}
+.switcher > summary:hover{color:var(--ink);border-color:var(--ink)}
+.switchpanel{margin-top:var(--s3);background:var(--sheet);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:var(--s4);width:100%}
+.vcat + .vcat{margin-top:var(--s4)}
+.vcat h3{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2);padding-bottom:var(--s1);border-bottom:1px solid var(--rule)}
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.vrow{border-bottom:1px solid var(--rule)}
+.vrow button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;padding:var(--s2)}
+.vrow button:hover{background:var(--sheet-sunk)}
+.vrow button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink)}
+.vmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.vt{font-family:var(--serif);font-size:15px;font-weight:600;flex:none;max-width:55%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc{font-size:12.5px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none}
+
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:36px;line-height:1.25;font-weight:600;margin:0 0 var(--s3);max-width:var(--measure)}
+.lede{font-size:16px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s5);max-width:var(--measure)}
+/* 覆盖条：这本书被分析到什么程度。来源页的第二个职责，和「核对」并列。 */
+.cov{display:grid;gap:var(--s3);margin-bottom:var(--s6)}
+.covrow{background:var(--sheet);border:1px solid var(--rule);border-inline-start:3px solid var(--bkc);
+  border-radius:2px;padding:var(--s4)}
+.covhead{display:flex;align-items:baseline;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s3)}
+.covhead .idx{font-family:var(--mono);font-size:11px;color:#fff;background:var(--bkc);
+  width:18px;height:18px;border-radius:2px;display:grid;place-items:center;flex:none}
+.covhead b{font-family:var(--serif);font-size:18px;font-weight:600}
+.covhead .nums{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-inline-start:auto}
+.bar{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;margin-bottom:var(--s2)}
+.bar i{display:block;height:6px;background:var(--bkc)}
+.covnote{font-size:12.5px;color:var(--ink-3);margin:0}
+.layout{display:grid;grid-template-columns:20rem 1fr;gap:var(--s6);align-items:start}
+@media (max-width:62rem){.layout{grid-template-columns:1fr}}
+.chapnav{position:sticky;top:var(--s4);max-height:calc(100vh - 4rem);overflow:auto;
+  border:1px solid var(--rule);border-radius:2px;background:var(--sheet)}
+.chapnav h2{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0;padding:var(--s3);border-bottom:1px solid var(--rule);
+  position:sticky;top:0;background:var(--sheet)}
+.chapnav ol{list-style:none;margin:0;padding:0}
+.chapnav button{display:grid;grid-template-columns:3.2rem 1fr auto;gap:var(--s2);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;
+  border-bottom:1px solid var(--rule);padding:var(--s2) var(--s3);font-size:13px}
+.chapnav button:hover{background:var(--sheet-sunk)}
+.chapnav button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink);font-weight:600}
+.chapnav .ck{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.chapnav .cn{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.chaptitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srchead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);margin-bottom:var(--s4)}
+.srchead h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0}
+.srchead .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.srcitem{border:1px solid var(--rule);border-radius:2px;padding:var(--s4);margin-bottom:var(--s3)}
+.srcloc{font-family:var(--mono);font-size:11px;color:var(--ink-3);display:block;margin-bottom:var(--s2)}
+.srcloc .sp{color:var(--bk1)}
+/* quote 上限 36 字且会截在词中间——是校验片段，不是引文，所以不做大号引用块。 */
+.srcq{font-size:13.5px;line-height:1.8;color:var(--ink-2);margin:0 0 var(--s3);
+  padding-inline-start:var(--s4);border-inline-start:2px solid var(--rule-strong)}
+.srcq::after{content:"…";color:var(--ink-3)}
+.usedby{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+.usedby .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.usedby a{display:inline-flex;align-items:center;min-height:var(--tap);font-size:13px;color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.usedby a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+.empty{font-size:13.5px;color:var(--ink-3);line-height:1.8}
+.note{margin-top:var(--s8);border-top:1px solid var(--rule-strong);padding-top:var(--s5);max-width:var(--measure)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+
+</style>
+</head>
+<body>
+
+<header class="masthead"><div class="masthead-inner">
+  <a class="wordmark" href="j-collection-overview.html">Books to Knowledge Graph</a>
+  <a class="upnav" href="o-collection-list.html">全部书单 ↗</a>
+</div></header>
+
+<nav class="folio" aria-label="工作区"><div class="folio-inner"><a href="j-collection-overview.html">概览</a><a href="g-knowledge-panorama.html">探索</a><a href="n-skill.html">Collection Skill</a><a href="m-sources.html" aria-current="page">来源</a></div></nav>
+
+<div class="trail"><div class="trail-inner">
+  <nav aria-label="位置"><ol><li><a href="j-collection-overview.html">谈判策略</a></li><li><span aria-current="page">来源</span></li></ol></nav>
+</div></div>
+
+<main class="sheet">
+  <p class="eyebrow">来源</p>
+  <h1>原文出处与覆盖</h1>
+  <p class="lede" id="lede"></p>
+  <div class="cov" id="cov"></div>
+
+  <div class="layout">
+    <nav class="chapnav" aria-label="章节"><h2 id="navhead"></h2><ol id="chaps"></ol></nav>
+    <div id="detail"></div>
+  </div>
+
+  <div class="note">
+    <h3>来源页做两件事</h3>
+    <p><b>核对。</b>每条来源都反向指出「哪个知识点引用了它」——这是核对的闭环：从知识点能到原文，从原文也能回到知识点。111 条来源里 110 条恰好被 1 个知识点引用，1 条被 2 个。</p>
+    <p><b>覆盖。</b>这本书被分析到什么程度：解析了多少章、产出了多少知识点、有没有分析了却没产出的章（<code>zeroPromotionReason</code>）。当前两本书都是 100%，但这个字段存在就说明会有不是 100% 的时候，版面必须能诚实地显示它。</p>
+    <p><b>quote 是校验片段，不是引文。</b>上限 36 字且会截在词中间，作用是确认找对了段落。所以排成小字左边线，重量给定位（章 + 段号 + 跨几段）。一条来源跨 2 段是直接依据，跨 17 段是整节背景——段数显式标出来。</p>
+  </div>
+</main>
+
+<script>
+const D = /*__DATA__*/null;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const bkVar = (b) => `var(--bk${b.colorToken.split("-")[1]})`;
+let activeBook = D.books[0].key, activeChapter = D.books[0].chapters[0].chapterKey;
+const bookOf = (k) => D.books.find((b) => b.key === k);
+
+function renderTop() {
+  document.getElementById("lede").textContent =
+    `${D.totals.sources} 条来源，覆盖 ${D.totals.chapters} 章。每条都指出它被哪个知识点引用——从原文回到知识点，和从知识点回到原文一样重要。`;
+  document.getElementById("cov").innerHTML = D.books.map((b) => {
+    const c = b.coverage;
+    return `<div class="covrow" style="--bkc:${bkVar(b)}">
+      <div class="covhead"><i class="idx">${b.displayIndex}</i><b>${esc(b.title)}</b>
+        <span class="nums">${b.sourceCount} 条来源</span></div>
+      <div class="bar"><i style="width:${Math.round(c.ratio * 100)}%"></i></div>
+      <p class="covnote">解析 ${c.parsed} 章 · 分析 ${c.analyzed} 章（${Math.round(c.ratio * 100)}%）· ${c.units} 个语义单元 → ${c.promoted} 个知识点${c.unavailable ? ` · ${c.unavailable} 章不可用` : ""}</p>
+    </div>`;
+  }).join("");
+}
+
+function renderChapters() {
+  const b = bookOf(activeBook);
+  document.getElementById("navhead").textContent = `${b.title} · ${b.chapters.length} 章`;
+  document.getElementById("chaps").innerHTML = b.chapters.map((c) => `<li>
+    <button type="button" data-chap="${esc(c.chapterKey)}" aria-current="${c.chapterKey === activeChapter}">
+      <span class="ck">${esc(c.chapterKey)}</span>
+      <span class="chaptitle">${esc(c.title)}</span>
+      <span class="cn">${c.sources.length}</span>
+    </button></li>`).join("");
+}
+
+function renderDetail() {
+  const b = bookOf(activeBook);
+  const c = b.chapters.find((x) => x.chapterKey === activeChapter) || b.chapters[0];
+  document.getElementById("detail").innerHTML = `
+    <div class="srchead"><h2>${esc(c.title)}</h2>
+      <span class="meta">${esc(c.chapterKey)} · ${c.units} 个语义单元 → ${c.promoted} 个知识点 · ${c.sources.length} 条来源</span></div>
+    ${c.zeroReason ? `<p class="empty">这一章分析后没有产出知识点：${esc(c.zeroReason)}</p>` : ""}
+    ${c.sources.length ? c.sources.map((s) => `<div class="srcitem">
+      <span class="srcloc">第 ${s.from}–${s.to} 段 <span class="sp">（跨 ${s.span} 段）</span> · ${esc(s.key)}</span>
+      <p class="srcq">${esc(s.quote)}</p>
+      <div class="usedby"><span class="lbl">被引用于</span>
+        ${s.usedBy.length ? s.usedBy.map((n) => `<a href="i-book-map.html">${esc(n.title)} →</a>`).join("")
+          : `<span class="empty">没有知识点引用这一条。</span>`}
+      </div></div>`).join("")
+      : `<p class="empty">这一章没有登记来源。</p>`}`;
+}
+
+function renderAll() { renderChapters(); renderDetail(); }
+
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-chap]");
+  if (c) { activeChapter = c.dataset.chap; renderAll(); return; }
+  const b = e.target.closest("[data-book]");
+  if (b) { activeBook = b.dataset.book; activeChapter = bookOf(activeBook).chapters[0].chapterKey; renderAll(); }
+});
+
+renderTop(); renderAll();
+
+</script>
+</body>
+</html>

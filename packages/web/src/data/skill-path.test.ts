@@ -30,7 +30,7 @@ const FILES = [
 ];
 
 const MANIFEST = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   key: "negotiation-strategy",
   name: "谈判策略",
   collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
@@ -39,6 +39,13 @@ const MANIFEST = {
   entryFile: "SKILL.md",
   files: FILES,
   moduleKeys: ["breaking-deadlock"],
+  modules: [{
+    moduleKey: "breaking-deadlock",
+    title: "打破僵局",
+    category: "method",
+    conclusion: "先识别僵局，再恢复谈判动力。",
+    webPath: null,
+  }],
   mode: "single_book" as const,
   capabilities: {
     fullChapterKnowledge: true, authoredReasoningModules: true, portableSourceQuotes: true,

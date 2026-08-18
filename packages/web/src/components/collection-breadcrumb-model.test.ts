@@ -10,53 +10,66 @@ const workspace = {
   isMultiBook: true,
 };
 
+const ROOT = { label: "书单", to: "/collections" };
+const BASE = `/collections/${workspace.routeKey}`;
+
+function build(overrides: Record<string, unknown>) {
+  return buildCollectionBreadcrumbItems({
+    ...workspace,
+    bookTitle: null,
+    exploreDetailTitle: null,
+    collectionName: "谈判策略",
+    collectionListLabel: "书单",
+    bookFallbackLabel: "单书知识地图",
+    ...overrides,
+  } as Parameters<typeof buildCollectionBreadcrumbItems>[0]);
+}
+
+/**
+ * 每一级都是「地点」。区段（概览／探索／知识技能／来源）由顶栏 tab 的 aria-current
+ * 表达，面包屑不再重复——两处都标当前位置会互相打架。
+ */
 describe("buildCollectionBreadcrumbItems", () => {
-  it.each(["", "/connections", "/skill", "/sources"])(
-    "omits the trail on the top-level suffix %s",
+  it("marks the collection as current on its overview", () => {
+    expect(build({ pathname: BASE })).toEqual([ROOT, { label: "谈判策略", to: null }]);
+  });
+
+  it.each(["/skill", "/sources", "/explore"])(
+    "keeps the collection linkable on the top-level page %s — the tab says which section",
     (suffix) => {
-      expect(buildCollectionBreadcrumbItems({
-        ...workspace,
-        pathname: `/collections/${workspace.routeKey}${suffix}`,
-        bookTitle: null,
-        exploreDetailTitle: null,
-        overviewLabel: "概览",
-        exploreLabel: "探索",
-        bookFallbackLabel: "单书知识地图",
-      })).toEqual([]);
+      expect(build({ pathname: `${BASE}${suffix}` })).toEqual([ROOT, { label: "谈判策略", to: BASE }]);
     },
   );
 
-  it("returns Overview and the curated short book title for a multi-book Book Map", () => {
-    expect(buildCollectionBreadcrumbItems({
-      ...workspace,
-      pathname: `/collections/${workspace.routeKey}/books/advantage`,
-      bookTitle: "优势谈判",
-      exploreDetailTitle: null,
-      overviewLabel: "概览",
-      exploreLabel: "探索",
-      bookFallbackLabel: "单书知识地图",
-    })).toEqual([
-      { label: "概览", to: `/collections/${workspace.routeKey}` },
+  it("names the book, not the page, on a multi-book Book Map", () => {
+    expect(build({ pathname: `${BASE}/books/advantage`, bookTitle: "优势谈判" })).toEqual([
+      ROOT,
+      { label: "谈判策略", to: BASE },
       { label: "优势谈判", to: null },
     ]);
   });
 
-  it("returns Explore and the authored view title for a guided detail", () => {
-    expect(buildCollectionBreadcrumbItems({
-      ...workspace,
-      pathname: `/collections/${workspace.routeKey}/explore/knowledge-canvas`,
-      bookTitle: null,
+  it("falls back to a generic book label when the title is missing", () => {
+    expect(build({ pathname: `${BASE}/books/advantage` })).toEqual([
+      ROOT,
+      { label: "谈判策略", to: BASE },
+      { label: "单书知识地图", to: null },
+    ]);
+  });
+
+  it("names the authored view on a guided detail", () => {
+    expect(build({
+      pathname: `${BASE}/explore/knowledge-canvas`,
       exploreDetailTitle: "如何让停滞的谈判重新推进？",
-      overviewLabel: "概览",
-      exploreLabel: "探索",
-      bookFallbackLabel: "单书知识地图",
     })).toEqual([
-      { label: "探索", to: `/collections/${workspace.routeKey}/graph` },
+      ROOT,
+      { label: "谈判策略", to: BASE },
       { label: "如何让停滞的谈判重新推进？", to: null },
     ]);
   });
 
-  it("omits a breadcrumb for the single-book canonical Book Map", () => {
+  it("does not add a level for the single-book canonical Book Map", () => {
+    // 那一页本身就是这个 Collection 的位置，再分一级等于把同一个地方说两遍。
     expect(buildCollectionBreadcrumbItems({
       routeKey: "single-book--f00009",
       singleBookKey: "advantage",
@@ -64,10 +77,17 @@ describe("buildCollectionBreadcrumbItems", () => {
       pathname: "/collections/single-book--f00009/books/advantage",
       bookTitle: "优势谈判",
       exploreDetailTitle: null,
-      overviewLabel: "概览",
-      exploreLabel: "探索",
+      collectionName: "土壤生态",
+      collectionListLabel: "书单",
       bookFallbackLabel: "单书知识地图",
-    })).toEqual([]);
+    })).toEqual([
+      { label: "书单", to: "/collections" },
+      { label: "土壤生态", to: null },
+    ]);
+  });
+
+  it("treats the removed connections path as a plain top-level page", () => {
+    expect(build({ pathname: `${BASE}/connections` })).toEqual([ROOT, { label: "谈判策略", to: BASE }]);
   });
 });
 
@@ -94,7 +114,7 @@ describe("resolveExploreShellState", () => {
 
   it("treats canonical full-graph as the Explore top level even when the collection default differs", () => {
     expect(resolveExploreShellState(data, "knowledge-canvas", "?preset=full-graph"))
-      .toEqual({ isNested: false, detailTitle: null });
+      .toEqual({ isNested: true, detailTitle: null });
   });
 
   it.each(["", "?preset=decision-authority", "?preset=missing"])(

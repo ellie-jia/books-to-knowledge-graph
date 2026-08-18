@@ -45,7 +45,7 @@ export async function createSourceResolutionTestWorkspace(): Promise<SourceResol
       routeKey: TEST_ROUTE_KEY,
       name: "Resolver Test",
       description: "Resolver test collection",
-      books: [{ bookKey: TEST_BOOK_KEY, title: "Book A" }],
+      books: [{ bookKey: TEST_BOOK_KEY, displayIndex: 1, title: "Book A", colorToken: "book-1" }],
       bookCount: 1,
       presentationCount: 0,
       crossBookEdgeCount: 0,

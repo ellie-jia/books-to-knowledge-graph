@@ -11,8 +11,10 @@ import {
   type ChapterDigestRuntime,
   type KnowledgeNode,
   type SkillCatalogEntry,
+  type ViewIndex,
 } from "@bkg/schema";
 import type { OutputFile } from "../write-outputs.js";
+import { buildSkillModuleManifestEntries } from "./build-module-manifest.js";
 
 const LEGACY_PATHS = new Set([
   "knowledge-map.md",
@@ -202,6 +204,7 @@ export type SkillStructureAuthority = {
   readonly books: readonly BookRuntime[];
   readonly chapterDigests: readonly { readonly bookKey: string; readonly digest: ChapterDigestRuntime }[];
   readonly nodes: readonly KnowledgeNode[];
+  readonly viewIndex: ViewIndex;
   readonly portableQuoteTexts: readonly string[];
   readonly portableQuoteOverlap: string;
 };
@@ -224,6 +227,14 @@ export function validateSkillStructure(
   authority: SkillStructureAuthority,
 ): void {
   const manifest = collectionSkillManifestSchema.parse(manifestInput);
+  const canonicalModules = buildSkillModuleManifestEntries({
+    routeKey: manifest.skillBrowsePath.slice("dist/skills/".length),
+    viewIndex: authority.viewIndex,
+    sourceBookCount: authority.books.length,
+  });
+  if (JSON.stringify(manifest.modules) !== JSON.stringify(canonicalModules)) {
+    throw new Error("CollectionSkillManifest.modules 与权威 ViewIndex 的 canonical projection 不一致");
+  }
   const byPath = new Map(files.map((file) => [file.path, file]));
   if (byPath.size !== files.length) throw new Error("Skill output paths must be unique");
   const actual = sortedCodePoint([...byPath.keys()]);

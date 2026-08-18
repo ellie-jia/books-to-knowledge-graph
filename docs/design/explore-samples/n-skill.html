@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collection Skill — 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:72rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+summary::-webkit-details-marker{display:none}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);
+  display:flex;align-items:center;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap;color:inherit;text-decoration:none;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.upnav{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:var(--tap);
+  font-size:13px;color:var(--ink-3);text-decoration:none}
+.upnav:hover{color:var(--ink)}
+.folio{border-bottom:1px solid var(--rule);background:var(--sheet)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6);flex-wrap:wrap}
+.folio-inner a{display:flex;align-items:center;min-height:var(--tap);font-size:14px;color:var(--ink-3);
+  text-decoration:none;border-bottom:2px solid transparent}
+.folio-inner a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.folio-inner a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.trail li{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong)}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{color:var(--ink);font-weight:600;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.switcher{margin-inline-start:auto}
+.switcher > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);padding:0 var(--s3);border:1px solid var(--rule-strong);border-radius:2px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3)}
+.switcher > summary:hover{color:var(--ink);border-color:var(--ink)}
+.switchpanel{margin-top:var(--s3);background:var(--sheet);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:var(--s4);width:100%}
+.vcat + .vcat{margin-top:var(--s4)}
+.vcat h3{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2);padding-bottom:var(--s1);border-bottom:1px solid var(--rule)}
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.vrow{border-bottom:1px solid var(--rule)}
+.vrow button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;padding:var(--s2)}
+.vrow button:hover{background:var(--sheet-sunk)}
+.vrow button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink)}
+.vmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.vt{font-family:var(--serif);font-size:15px;font-weight:600;flex:none;max-width:55%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc{font-size:12.5px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none}
+
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:36px;line-height:1.25;font-weight:600;margin:0 0 var(--s3);max-width:var(--measure)}
+.lede{font-size:16px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.facts{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);font-family:var(--mono);font-size:11px;
+  color:var(--ink-3);margin:0 0 var(--s7)}
+.facts b{color:var(--ink);font-weight:600}
+.sec{margin-bottom:var(--s7)}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);margin-bottom:var(--s3)}
+.sechead h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0}
+.sechead .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.seclede{font-size:14.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:var(--s2)}
+.cap{display:flex;align-items:baseline;gap:var(--s3);border:1px solid var(--rule);border-radius:2px;
+  padding:var(--s3);font-size:13.5px;line-height:1.6}
+.cap i{font-style:normal;font-family:var(--mono);font-size:11px;flex:none}
+.cap.on i{color:var(--bk2)}
+.cap.off{opacity:.55}
+.cap.off i{color:var(--ink-3)}
+/* Skill 模块就是策展视图的导出，不是另一套东西——所以每条都能跳回它对应的视图。 */
+.mods{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.mod{border-bottom:1px solid var(--rule)}
+.mod a,.mod span.norow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);
+  align-items:baseline;min-height:var(--tap);padding:var(--s3) var(--s2);text-decoration:none;color:inherit}
+.mod a:hover{background:var(--sheet)}
+.modmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.modt{font-family:var(--serif);font-size:16px;font-weight:600;flex:none;max-width:52%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modc{font-size:13px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modcat{font-family:var(--mono);font-size:10px;color:var(--ink-3);flex:none}
+.tree{display:grid;gap:var(--s2)}
+.treerow{display:grid;grid-template-columns:10rem 1fr 3.5rem;gap:var(--s3);align-items:center;font-size:13px}
+.treerow .tb{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.treerow .tb i{display:block;height:8px;background:var(--rule-strong)}
+.treerow .tn{font-family:var(--mono);font-size:11px;color:var(--ink-3);text-align:end}
+.treerow code{font-family:var(--mono);font-size:12px}
+.idx{display:grid;gap:var(--s2);font-family:var(--mono);font-size:12px;color:var(--ink-3)}
+.idx div{display:grid;grid-template-columns:9rem 1fr;gap:var(--s3)}
+.idx b{color:var(--ink-2);font-weight:400}
+.note{margin-top:var(--s8);border-top:1px solid var(--rule-strong);padding-top:var(--s5);max-width:var(--measure)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+
+</style>
+</head>
+<body>
+
+<header class="masthead"><div class="masthead-inner">
+  <a class="wordmark" href="j-collection-overview.html">Books to Knowledge Graph</a>
+  <a class="upnav" href="o-collection-list.html">全部书单 ↗</a>
+</div></header>
+
+<nav class="folio" aria-label="工作区"><div class="folio-inner"><a href="j-collection-overview.html">概览</a><a href="g-knowledge-panorama.html">探索</a><a href="n-skill.html" aria-current="page">Collection Skill</a><a href="m-sources.html">来源</a></div></nav>
+
+<div class="trail"><div class="trail-inner">
+  <nav aria-label="位置"><ol><li><a href="j-collection-overview.html">谈判策略</a></li><li><span aria-current="page">Collection Skill</span></li></ol></nav>
+</div></div>
+
+<main class="sheet">
+  <p class="eyebrow">Collection Skill</p>
+  <h1 id="sname"></h1>
+  <p class="lede">这个书单导出给 Agent 用的那一份。它不是网站的附属品——网站和 Skill 消费的是同一批策展数据，<b>7 个模块就是探索页里那 7 个作者视图</b>。</p>
+  <p class="facts" id="facts"></p>
+
+  <section class="sec">
+    <div class="sechead"><h2>能力</h2><span class="meta" id="capmeta"></span></div>
+    <p class="seclede">这些开关由策展数据决定，不是配置项：有跨书关系才有 <code>crossBookRelations</code>，有作者视图才有 <code>authoredReasoningModules</code>。</p>
+    <div class="caps" id="caps"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sechead"><h2>模块</h2><span class="meta" id="modmeta"></span></div>
+    <p class="seclede">每个模块对应一个策展视图。点任一条回到网站上的那个视图——同一份推理，两种消费方式。</p>
+    <ul class="mods" id="mods"></ul>
+  </section>
+
+  <section class="sec">
+    <div class="sechead"><h2>文件</h2><span class="meta" id="treemeta"></span></div>
+    <p class="seclede">Skill 包的目录构成。<code>references</code> 和 <code>books</code> 占了大头——它们是让 Agent 能引用到原文的那部分。</p>
+    <div class="tree" id="tree"></div>
+    <div class="idx" id="idx" style="margin-top:var(--s5)"></div>
+  </section>
+
+  <div class="note">
+    <h3>这一页放什么、不放什么</h3>
+    <p><b>不做文件浏览器。</b>311 个文件在网页上逐个点开没有意义——Skill 是给 Agent 读的，人来这一页是想知道「导出了什么、够不够用」。所以给能力清单、模块清单和目录构成，不给文件树。</p>
+    <p><b>模块清单是这一页的重点。</b><code>moduleKeys</code> 恰好等于 7 个非全景视图，说明 Skill 模块就是策展视图的另一种形态。把它们连起来，读者才明白网站和 Skill 不是两套东西。</p>
+    <p><b>能力是数据的结果，不是勾选项。</b>8 项全为 true 是因为这个书单策展齐全；书单不完整时这里会出现 false，那正是它该说的话。</p>
+  </div>
+</main>
+
+<script>
+const D = {"collection": {"name": "谈判策略"}, "skill": {"name": "谈判策略", "key": "negotiation-strategy", "mode": "multi_book", "entryFile": "SKILL.md", "browsePath": "dist/skills/negotiation-strategy--a13f2c", "fileCount": 311, "capabilities": {"authoredReasoningModules": true, "crossBookComparison": true, "crossBookRelations": true, "evidenceInsufficiency": true, "fullChapterKnowledge": true, "groundedQuestionAnswering": true, "localSourceResolution": true, "portableSourceQuotes": true}, "indexes": {"bookIndexPath": "books/index.md", "moduleIndexPath": "modules/index.md", "glossaryIndexPath": "glossary/index.md", "playbookIndexPath": "playbooks/index.md", "sourceIndexPath": "references/index.json", "catalogPath": "catalog/index.json"}}, "modules": [{"key": "impasse-empathy-bridge", "title": "第三方介入与同理心反例", "category": "crossbook", "conclusion": "第三方介入是一种升级路线；准确理解对方有时能在升级前发现新的选择。", "value": "c:impasse-empathy-bridge"}, {"key": "information-icap-bridge", "title": "从情报意识到 ICAP 分析", "category": "crossbook", "conclusion": "情报意识只有进入 ICAP 的持续更新，才会成为可执行的判断框架。", "value": "c:information-icap-bridge"}, {"key": "restart-stalled-negotiation", "title": "如何让停滞的谈判重新推进？", "category": "question", "conclusion": "重新推进不是一味让步：先诊断停滞程度，再重建动力与流程、扩大选项并照顾各方观感；只有真正的死胡同才把第三方介入作为升级选项。", "value": "c:restart-stalled-negotiation"}, {"key": "set-aside-audience-bridge", "title": "从积累动力到照顾幕后听众", "category": "crossbook", "conclusion": "先积累实质动力，再让双方都能向各自听众解释结果，可以同时降低节奏和观感上的阻力。", "value": "c:set-aside-audience-bridge"}, {"key": "sources-of-negotiation-power", "title": "谈判力量来自哪里？", "category": "question", "conclusion": "力量不是单一资源，而是塑造位置、流程和对方信息模型的综合能力。", "value": "c:sources-of-negotiation-power"}, {"key": "stalemate-process-bridge", "title": "从重建动力到掌控流程", "category": "crossbook", "conclusion": "选择讨论起点、提案起草者和推进方式，使抽象的动力重建成为可执行的流程调整。", "value": "c:stalemate-process-bridge"}, {"key": "stalemate-to-audience", "title": "从困境诊断到双方体面收场", "category": "method", "conclusion": "先确认动力问题，再掌控流程变量，最后让结果能被双方的幕后听众接受。", "value": "m:stalemate-to-audience"}], "tree": [{"dir": "references", "n": 112}, {"dir": "books", "n": 92}, {"dir": "catalog", "n": 90}, {"dir": "modules", "n": 8}, {"dir": "glossary", "n": 3}, {"dir": "playbooks", "n": 3}, {"dir": "（根目录）", "n": 2}, {"dir": "agents", "n": 1}], "books": [{"key": "advantage", "title": "优势谈判", "author": "罗杰·道森", "displayIndex": 1, "colorToken": "book-1", "outline": [{"chapterKey": "ch01", "digestPath": "books/advantage/chapter-digests/ch01.json", "digestState": "ready", "order": 1, "title": "引言 何谓优势谈判？"}, {"chapterKey": "ch02", "digestPath": "books/advantage/chapter-digests/ch02.json", "digestState": "ready", "order": 2, "title": "第1节 狮子大开口"}, {"chapterKey": "ch03", "digestPath": "books/advantage/chapter-digests/ch03.json", "digestState": "ready", "order": 3, "title": "第2节 永远不要接受首次报价"}, {"chapterKey": "ch04", "digestPath": "books/advantage/chapter-digests/ch04.json", "digestState": "ready", "order": 4, "title": "第3节 做出退缩的样子"}, {"chapterKey": "ch05", "digestPath": "books/advantage/chapter-digests/ch05.json", "digestState": "ready", "order": 5, "title": "第4节 避免对抗性谈判"}, {"chapterKey": "ch06", "digestPath": "books/advantage/chapter-digests/ch06.json", "digestState": "ready", "order": 6, "title": "第5节 不情愿的卖家和不情愿的买家"}, {"chapterKey": "ch07", "digestPath": "books/advantage/chapter-digests/ch07.json", "digestState": "ready", "order": 7, "title": "第6节 钳子策略"}, {"chapterKey": "ch08", "digestPath": "books/advantage/chapter-digests/ch08.json", "digestState": "ready", "order": 8, "title": "第7节 如何对付无决策权的人"}, {"chapterKey": "ch09", "digestPath": "books/advantage/chapter-digests/ch09.json", "digestState": "ready", "order": 9, "title": "第8节 持续衰减的服务价值"}, {"chapterKey": "ch10", "digestPath": "books/advantage/chapter-digests/ch10.json", "digestState": "ready", "order": 10, "title": "第9节 永远不要主动提议分摊差额"}, {"chapterKey": "ch11", "digestPath": "books/advantage/chapter-digests/ch11.json", "digestState": "ready", "order": 11, "title": "第10节 遇到僵局时怎么办"}, {"chapterKey": "ch12", "digestPath": "books/advantage/chapter-digests/ch12.json", "digestState": "ready", "order": 12, "title": "第11节 遇到困境时怎么办"}, {"chapterKey": "ch13", "digestPath": "books/advantage/chapter-digests/ch13.json", "digestState": "ready", "order": 13, "title": "第12节 遇到死胡同时怎么办"}, {"chapterKey": "ch14", "digestPath": "books/advantage/chapter-digests/ch14.json", "digestState": "ready", "order": 14, "title": "第13节 一定要索取回报"}, {"chapterKey": "ch15", "digestPath": "books/advantage/chapter-digests/ch15.json", "digestState": "ready", "order": 15, "title": "第14节 好人／坏人法"}, {"chapterKey": "ch16", "digestPath": "books/advantage/chapter-digests/ch16.json", "digestState": "ready", "order": 16, "title": "第15节 蚕食法"}, {"chapterKey": "ch17", "digestPath": "books/advantage/chapter-digests/ch17.json", "digestState": "ready", "order": 17, "title": "第16节 如何缩减让步幅度"}, {"chapterKey": "ch18", "digestPath": "books/advantage/chapter-digests/ch18.json", "digestState": "ready", "order": 18, "title": "第17节 撤销提议法"}, {"chapterKey": "ch19", "digestPath": "books/advantage/chapter-digests/ch19.json", "digestState": "ready", "order": 19, "title": "第18节 易于接受处境法"}, {"chapterKey": "ch20", "digestPath": "books/advantage/chapter-digests/ch20.json", "digestState": "ready", "order": 20, "title": "第19节 诱饵法"}, {"chapterKey": "ch21", "digestPath": "books/advantage/chapter-digests/ch21.json", "digestState": "ready", "order": 21, "title": "第20节 红鲱鱼法"}, {"chapterKey": "ch22", "digestPath": "books/advantage/chapter-digests/ch22.json", "digestState": "ready", "order": 22, "title": "第21节 摘樱桃法"}, {"chapterKey": "ch23", "digestPath": "books/advantage/chapter-digests/ch23.json", "digestState": "ready", "order": 23, "title": "第22节 蓄意犯错法"}, {"chapterKey": "ch24", "digestPath": "books/advantage/chapter-digests/ch24.json", "digestState": "ready", "order": 24, "title": "第23节 先斩后奏法"}, {"chapterKey": "ch25", "digestPath": "books/advantage/chapter-digests/ch25.json", "digestState": "ready", "order": 25, "title": "第24节 得寸进尺法"}, {"chapterKey": "ch26", "digestPath": "books/advantage/chapter-digests/ch26.json", "digestState": "ready", "order": 26, "title": "第25节 暗布信息法"}, {"chapterKey": "ch27", "digestPath": "books/advantage/chapter-digests/ch27.json", "digestState": "ready", "order": 27, "title": "第26节 让对方先表态"}, {"chapterKey": "ch28", "digestPath": "books/advantage/chapter-digests/ch28.json", "digestState": "ready", "order": 28, "title": "第27节 装傻是聪明"}, {"chapterKey": "ch29", "digestPath": "books/advantage/chapter-digests/ch29.json", "digestState": "ready", "order": 29, "title": "第28节 别让对方起草合同"}, {"chapterKey": "ch30", "digestPath": "books/advantage/chapter-digests/ch30.json", "digestState": "ready", "order": 30, "title": "第29节 每次都要读合同"}, {"chapterKey": "ch31", "digestPath": "books/advantage/chapter-digests/ch31.json", "digestState": "ready", "order": 31, "title": "第30节 大钱变小钱"}, {"chapterKey": "ch32", "digestPath": "books/advantage/chapter-digests/ch32.json", "digestState": "ready", "order": 32, "title": "第31节 白纸黑字令人信服"}, {"chapterKey": "ch33", "digestPath": "books/advantage/chapter-digests/ch33.json", "digestState": "ready", "order": 33, "title": "第32节 专注于问题"}, {"chapterKey": "ch34", "digestPath": "books/advantage/chapter-digests/ch34.json", "digestState": "ready", "order": 34, "title": "第33节 总是祝贺对方"}, {"chapterKey": "ch35", "digestPath": "books/advantage/chapter-digests/ch35.json", "digestState": "ready", "order": 35, "title": "第34节 调解的艺术"}, {"chapterKey": "ch36", "digestPath": "books/advantage/chapter-digests/ch36.json", "digestState": "ready", "order": 36, "title": "第35节 仲裁的艺术"}, {"chapterKey": "ch37", "digestPath": "books/advantage/chapter-digests/ch37.json", "digestState": "ready", "order": 37, "title": "第36节 解决冲突的艺术"}, {"chapterKey": "ch38", "digestPath": "books/advantage/chapter-digests/ch38.json", "digestState": "ready", "order": 38, "title": "第37节 时间压力"}, {"chapterKey": "ch39", "digestPath": "books/advantage/chapter-digests/ch39.json", "digestState": "ready", "order": 39, "title": "第38节 情报的重要性"}, {"chapterKey": "ch40", "digestPath": "books/advantage/chapter-digests/ch40.json", "digestState": "ready", "order": 40, "title": "第39节 随时准备退出谈判"}, {"chapterKey": "ch41", "digestPath": "books/advantage/chapter-digests/ch41.json", "digestState": "ready", "order": 41, "title": "第40节 接受或者放弃"}, {"chapterKey": "ch42", "digestPath": "books/advantage/chapter-digests/ch42.json", "digestState": "ready", "order": 42, "title": "第41节 既成事实"}, {"chapterKey": "ch43", "digestPath": "books/advantage/chapter-digests/ch43.json", "digestState": "ready", "order": 43, "title": "第42节 烫手山芋"}, {"chapterKey": "ch44", "digestPath": "books/advantage/chapter-digests/ch44.json", "digestState": "ready", "order": 44, "title": "第43节 最后通牒"}, {"chapterKey": "ch45", "digestPath": "books/advantage/chapter-digests/ch45.json", "digestState": "ready", "order": 45, "title": "第44节 怎样与美国人谈判"}, {"chapterKey": "ch46", "digestPath": "books/advantage/chapter-digests/ch46.json", "digestState": "ready", "order": 46, "title": "第45节 怎样与美国人谈判（给非美国人的指南）"}, {"chapterKey": "ch47", "digestPath": "books/advantage/chapter-digests/ch47.json", "digestState": "ready", "order": 47, "title": "第46节 美国人谈判的特点"}, {"chapterKey": "ch48", "digestPath": "books/advantage/chapter-digests/ch48.json", "digestState": "ready", "order": 48, "title": "第47节 非美国人谈判的特点"}, {"chapterKey": "ch49", "digestPath": "books/advantage/chapter-digests/ch49.json", "digestState": "ready", "order": 49, "title": "第48节 肢体语言的潜台词"}, {"chapterKey": "ch50", "digestPath": "books/advantage/chapter-digests/ch50.json", "digestState": "ready", "order": 50, "title": "第49节 会话中的隐含意义"}, {"chapterKey": "ch51", "digestPath": "books/advantage/chapter-digests/ch51.json", "digestState": "ready", "order": 51, "title": "第50节 优势谈判者的性格"}, {"chapterKey": "ch52", "digestPath": "books/advantage/chapter-digests/ch52.json", "digestState": "ready", "order": 52, "title": "第51节 优势谈判者的态度"}, {"chapterKey": "ch53", "digestPath": "books/advantage/chapter-digests/ch53.json", "digestState": "ready", "order": 53, "title": "第52节 优势谈判者的信念"}, {"chapterKey": "ch54", "digestPath": "books/advantage/chapter-digests/ch54.json", "digestState": "ready", "order": 54, "title": "第53节 合法力"}, {"chapterKey": "ch55", "digestPath": "books/advantage/chapter-digests/ch55.json", "digestState": "ready", "order": 55, "title": "第54节 奖赏力"}, {"chapterKey": "ch56", "digestPath": "books/advantage/chapter-digests/ch56.json", "digestState": "ready", "order": 56, "title": "第55节 强制力"}, {"chapterKey": "ch57", "digestPath": "books/advantage/chapter-digests/ch57.json", "digestState": "ready", "order": 57, "title": "第56节 感召力"}, {"chapterKey": "ch58", "digestPath": "books/advantage/chapter-digests/ch58.json", "digestState": "ready", "order": 58, "title": "第57节 领袖力"}, {"chapterKey": "ch59", "digestPath": "books/advantage/chapter-digests/ch59.json", "digestState": "ready", "order": 59, "title": "第58节 专长力"}, {"chapterKey": "ch60", "digestPath": "books/advantage/chapter-digests/ch60.json", "digestState": "ready", "order": 60, "title": "第59节 情境力"}, {"chapterKey": "ch61", "digestPath": "books/advantage/chapter-digests/ch61.json", "digestState": "ready", "order": 61, "title": "第60节 信息力"}, {"chapterKey": "ch62", "digestPath": "books/advantage/chapter-digests/ch62.json", "digestState": "ready", "order": 62, "title": "第61节 混合力"}, {"chapterKey": "ch63", "digestPath": "books/advantage/chapter-digests/ch63.json", "digestState": "ready", "order": 63, "title": "第62节 其他形式的力量"}, {"chapterKey": "ch64", "digestPath": "books/advantage/chapter-digests/ch64.json", "digestState": "ready", "order": 64, "title": "第63节 谈判驱动力"}, {"chapterKey": "ch65", "digestPath": "books/advantage/chapter-digests/ch65.json", "digestState": "ready", "order": 65, "title": "第64节 双赢谈判"}, {"chapterKey": "ch66", "digestPath": "books/advantage/chapter-digests/ch66.json", "digestState": "ready", "order": 66, "title": "结论 最后的一些想法"}]}, {"key": "harvard", "title": "哈佛商学院谈判课", "author": "(美)迪帕克·马哈拉", "displayIndex": 2, "colorToken": "book-2", "outline": [{"chapterKey": "ch01", "digestPath": "books/harvard/chapter-digests/ch01.json", "digestState": "ready", "order": 1, "title": "引言 最古老的和平谈判课"}, {"chapterKey": "ch02", "digestPath": "books/harvard/chapter-digests/ch02.json", "digestState": "ready", "order": 2, "title": "第一章 架构之力"}, {"chapterKey": "ch03", "digestPath": "books/harvard/chapter-digests/ch03.json", "digestState": "ready", "order": 3, "title": "第二章 利用架构之力"}, {"chapterKey": "ch04", "digestPath": "books/harvard/chapter-digests/ch04.json", "digestState": "ready", "order": 4, "title": "第三章 适恰性逻辑"}, {"chapterKey": "ch05", "digestPath": "books/harvard/chapter-digests/ch05.json", "digestState": "ready", "order": 5, "title": "第四章 战略性歧义"}, {"chapterKey": "ch06", "digestPath": "books/harvard/chapter-digests/ch06.json", "digestState": "ready", "order": 6, "title": "第五章 架构的局限"}, {"chapterKey": "ch07", "digestPath": "books/harvard/chapter-digests/ch07.json", "digestState": "ready", "order": 7, "title": "第六章 先发制人的优势"}, {"chapterKey": "ch08", "digestPath": "books/harvard/chapter-digests/ch08.json", "digestState": "ready", "order": 8, "title": "第七章 流程之力"}, {"chapterKey": "ch09", "digestPath": "books/harvard/chapter-digests/ch09.json", "digestState": "ready", "order": 9, "title": "第八章 巧用流程之力"}, {"chapterKey": "ch10", "digestPath": "books/harvard/chapter-digests/ch10.json", "digestState": "ready", "order": 10, "title": "第九章 保持前行动力"}, {"chapterKey": "ch11", "digestPath": "books/harvard/chapter-digests/ch11.json", "digestState": "ready", "order": 11, "title": "第十章 保持前行动力"}, {"chapterKey": "ch12", "digestPath": "books/harvard/chapter-digests/ch12.json", "digestState": "ready", "order": 12, "title": "第十一章 流程的局限"}, {"chapterKey": "ch13", "digestPath": "books/harvard/chapter-digests/ch13.json", "digestState": "ready", "order": 13, "title": "第十二章 改变交往规则"}, {"chapterKey": "ch14", "digestPath": "books/harvard/chapter-digests/ch14.json", "digestState": "ready", "order": 14, "title": "第十三章 同理心之力"}, {"chapterKey": "ch15", "digestPath": "books/harvard/chapter-digests/ch15.json", "digestState": "ready", "order": 15, "title": "第十四章 利用同理心之力"}, {"chapterKey": "ch16", "digestPath": "books/harvard/chapter-digests/ch16.json", "digestState": "ready", "order": 16, "title": "第十五章 以退为进"}, {"chapterKey": "ch17", "digestPath": "books/harvard/chapter-digests/ch17.json", "digestState": "ready", "order": 17, "title": "第十六章 勾画谈判空间"}, {"chapterKey": "ch18", "digestPath": "books/harvard/chapter-digests/ch18.json", "digestState": "ready", "order": 18, "title": "第十七章 是合作伙伴，而非敌对方"}, {"chapterKey": "ch19", "digestPath": "books/harvard/chapter-digests/ch19.json", "digestState": "ready", "order": 19, "title": "第十八章 对比地图"}, {"chapterKey": "ch20", "digestPath": "books/harvard/chapter-digests/ch20.json", "digestState": "ready", "order": 20, "title": "第十九章 未来之路"}, {"chapterKey": "ch21", "digestPath": "books/harvard/chapter-digests/ch21.json", "digestState": "ready", "order": 21, "title": "关于作者"}]}], "categoryLabel": {"panorama": "知识全景", "question": "问题探索", "crossbook": "跨书主题", "method": "方法路径"}};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const CAP_LABEL = {
+  authoredReasoningModules:"作者策展的推理模块", crossBookComparison:"跨书对照",
+  crossBookRelations:"跨书关系", evidenceInsufficiency:"证据不足时会说明",
+  fullChapterKnowledge:"全章知识覆盖", groundedQuestionAnswering:"有据可查的问答",
+  localSourceResolution:"本地原文定位", portableSourceQuotes:"可携带的原文引用"};
+const BUILT = {"c:restart-stalled-negotiation":"h-question-solving.html",
+               "c:stalemate-process-bridge":"l-cross-book-bridge.html",
+               "m:stalemate-to-audience":"k-method-chain.html"};
+
+function render() {
+  const s = D.skill;
+  document.getElementById("sname").textContent = s.name;
+  document.getElementById("facts").innerHTML =
+    `<span>模式 <b>${esc(s.mode)}</b></span><span>入口 <b>${esc(s.entryFile)}</b></span>` +
+    `<span>模块 <b>${D.modules.length}</b></span><span>文件 <b>${s.fileCount}</b></span>` +
+    `<span>来源书 <b>${D.books.length}</b></span>`;
+
+  const caps = Object.entries(s.capabilities);
+  document.getElementById("capmeta").textContent =
+    `${caps.filter(([, v]) => v).length} / ${caps.length} 项具备`;
+  document.getElementById("caps").innerHTML = caps.map(([k, v]) =>
+    `<div class="cap ${v ? "on" : "off"}"><i>${v ? "✓" : "—"}</i>${esc(CAP_LABEL[k] || k)}</div>`).join("");
+
+  document.getElementById("modmeta").textContent = `${D.modules.length} 个模块`;
+  document.getElementById("mods").innerHTML = D.modules.map((m) => {
+    const href = BUILT[m.value];
+    const inner = `<span class="modmain"><span class="modt">${esc(m.title)}</span>
+      <span class="modc">${esc(m.conclusion)}</span></span>
+      <span class="modcat">${esc(D.categoryLabel[m.category] || "")}</span>`;
+    return `<li class="mod">${href ? `<a href="${href}">${inner}</a>` : `<span class="norow">${inner}</span>`}</li>`;
+  }).join("");
+
+  const max = Math.max(...D.tree.map((t) => t.n));
+  document.getElementById("treemeta").textContent = `${s.fileCount} 个文件 · ${D.tree.length} 个目录`;
+  document.getElementById("tree").innerHTML = D.tree.map((t) =>
+    `<div class="treerow"><code>${esc(t.dir)}</code>
+      <span class="tb"><i style="width:${(t.n / max * 100).toFixed(1)}%"></i></span>
+      <span class="tn">${t.n}</span></div>`).join("");
+  document.getElementById("idx").innerHTML = Object.entries(s.indexes)
+    .map(([k, v]) => `<div><b>${esc(k)}</b><code>${esc(v)}</code></div>`).join("");
+}
+render();
+
+</script>
+</body>
+</html>

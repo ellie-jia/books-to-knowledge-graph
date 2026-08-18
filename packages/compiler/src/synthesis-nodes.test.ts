@@ -6,6 +6,9 @@ import { deriveNodeId } from "./ids.js";
 import { loadFixture } from "./load-fixture.js";
 import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
 import { buildSupportLinks, buildSynthesisNodes } from "./synthesis-nodes.js";
+import { buildCanvas } from "./views/emit-canvas.js";
+import { buildMethodChains } from "./views/emit-method-chain.js";
+import { buildViewIndex } from "./views/emit-view-index.js";
 
 const FIXTURE = "fixtures/ui/views";
 
@@ -100,7 +103,10 @@ describe("theme coverage once a synthesis node is compiled", () => {
     const input = await load();
     const data = build(input);
     expect(data.nodes.some((node) => node.provenance === "ai_synthesis")).toBe(true);
-    const overview = buildOverview(input, data);
+    const canvas = await buildCanvas(input, data);
+    const methodChains = buildMethodChains(input, data);
+    const viewIndex = buildViewIndex(data, canvas, methodChains);
+    const overview = buildOverview(input, data, viewIndex);
     const covered = overview.themeCoverage.reduce((total, theme) => total + theme.nodeCount, 0);
     expect(covered).toBe(data.nodes.filter((node) => node.bookKey !== null).length);
   });

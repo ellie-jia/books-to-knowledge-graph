@@ -103,7 +103,12 @@ describe("routes", () => {
       colorToken: key === "alpha" ? "book-1" : "book-2",
       localSourceFingerprint: "lsrc_7f21a9",
       outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
-      themes: [],
+      themes: [{
+        key: key === "alpha" ? "theme-a" : "theme-b",
+        title: key === "alpha" ? "主题 A" : "主题 B",
+        summary: key === "alpha" ? "主题 A 摘要。" : "主题 B 摘要。",
+        nodeIds: [nodeId],
+      }],
       nodeIds: [nodeId],
       internalEdgeIds: [],
       canvas: {
@@ -170,10 +175,30 @@ describe("routes", () => {
       ],
     };
     const viewIndex = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       routeKey,
+      books: [
+        { bookKey: "alpha", title: "Alpha", displayIndex: 1 },
+        { bookKey: "beta", title: "Beta", displayIndex: 2 },
+      ],
+      totalNodeCount: 2,
       entries: [
-        { viewKey: "knowledge-canvas", presetKey: "full-graph", type: "canvas" as const, kind: "full-graph" as const, title: "完整全景", priority: 0, requiredForRelease: true, quickAccess: true },
+        {
+          viewKey: "knowledge-canvas",
+          presetKey: "full-graph",
+          type: "canvas" as const,
+          kind: "full-graph" as const,
+          title: "完整全景",
+          priority: 0,
+          requiredForRelease: true,
+          quickAccess: true,
+          conclusion: null,
+          reason: "r",
+          bookKeys: ["alpha", "beta"],
+          nodeIds: ["n_1", "n_2"],
+          nodeCount: 2,
+          relationTypes: [],
+        },
       ],
     };
     const fetchRouter: Record<string, unknown> = {
@@ -185,7 +210,10 @@ describe("routes", () => {
             routeKey,
             name: "Fixture",
             description: "d",
-            books: [{ bookKey: "alpha", title: "Alpha" }, { bookKey: "beta", title: "Beta" }],
+            books: [
+              { bookKey: "alpha", title: "Alpha", displayIndex: 1, colorToken: "book-1" },
+              { bookKey: "beta", title: "Beta", displayIndex: 2, colorToken: "book-2" },
+            ],
             bookCount: 2,
             presentationCount: 1,
             crossBookEdgeCount: 1,
@@ -222,9 +250,10 @@ describe("routes", () => {
 
     renderAt(`/collections/${routeKey}/explore/knowledge-canvas?preset=full-graph`);
     expect(await screen.findByTestId("page-explore")).toBeTruthy();
-    expect(await screen.findByTestId("knowledge-canvas")).toBeTruthy();
+    expect(await screen.findByTestId("knowledge-panorama")).toBeTruthy();
     // The workspace nav (parent layout) still renders around the real page.
-    expect(screen.getByRole("link", { name: "书间关联" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "探索" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "跨书关系" })).toBeNull();
   });
 
   it("renders RouteErrorPage inside the AppShell chrome when a loader gets a 404", async () => {
@@ -253,6 +282,47 @@ describe("routes", () => {
     expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
   });
 
+  it("renders Not Found in the workspace AppShell for the removed collection connections URL", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => okResponse({
+        schemaVersion: 1,
+        collections: [{
+          collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
+          routeKey: "test-collection--abc123",
+          name: "Test Collection",
+          description: "d",
+          books: [
+            { bookKey: "book-a", title: "Book A", displayIndex: 1, colorToken: "book-1" },
+            { bookKey: "book-b", title: "Book B", displayIndex: 2, colorToken: "book-2" },
+          ],
+          bookCount: 2,
+          presentationCount: 0,
+          crossBookEdgeCount: 0,
+          hasSkill: false,
+        }],
+      })),
+    );
+    renderAt("/collections/test-collection--abc123/connections");
+
+    expect(await screen.findByText("找不到这个页面")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "返回全部 Collections" })).toHaveAttribute("href", "/collections");
+    expect(screen.queryByTestId("page-collection-overview")).toBeNull();
+    expect(screen.queryByTestId("knowledge-panorama")).toBeNull();
+    expect(screen.queryByTestId("page-explore")).toBeNull();
+    expect(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toBeTruthy();
+  });
+
+  it("renders Not Found in the AppShell for the removed top-level connections URL", async () => {
+    renderAt("/connections?type=supports&book=book-a");
+
+    expect(await screen.findByText("找不到这个页面")).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "返回全部 Collections" })).toHaveAttribute("href", "/collections");
+    expect(screen.queryByRole("navigation", { name: /Collection 导航|Collection navigation/i })).toBeNull();
+  });
+
   it("exposes every spec route", () => {
     const topLevel = routes[0]!.children ?? [];
     const workspace = topLevel.find((route) => route.path === "collections/:routeKey");
@@ -270,12 +340,16 @@ describe("routes", () => {
         "collections/:routeKey",
         "collections/:routeKey/books/:bookKey",
         "collections/:routeKey/graph",
-        "collections/:routeKey/connections",
+        "collections/:routeKey/explore",
         "collections/:routeKey/explore/:viewKey",
         "collections/:routeKey/skill",
         "collections/:routeKey/sources",
       ]),
     );
+    expect(paths).not.toContain("collections/:routeKey/connections");
+    expect(topLevel.some((route) => route.path === "skill" || route.path === "sources")).toBe(false);
+    expect(workspace?.children?.some((route) => route.path === "skill")).toBe(true);
+    expect(workspace?.children?.some((route) => route.path === "sources")).toBe(true);
   });
 
   it("nests the workspace's overview index route under collections/:routeKey", () => {

@@ -18,6 +18,7 @@ import {
   type SkillBuild,
   type SkillBuildInput,
 } from "./build-skill.js";
+import { buildSkillModuleManifestEntries } from "./build-module-manifest.js";
 import { renderEntry } from "./render-indexes.js";
 
 const FIXTURE = "fixtures/ui/views";
@@ -34,7 +35,7 @@ async function prepare(): Promise<SkillBuildInput> {
   const books = await buildBookRuntimes(input, data);
   const canvas = await buildCanvas(input, data);
   const methodChains = buildMethodChains(input, data);
-  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const viewIndex = buildViewIndex(data, canvas, methodChains);
   return { input, data, books, canvas, methodChains, viewIndex };
 }
 
@@ -140,7 +141,7 @@ async function withCommonQuestion(
     ...prepared,
     input,
     canvas,
-    viewIndex: buildViewIndex(input, canvas, prepared.methodChains),
+    viewIndex: buildViewIndex(prepared.data, canvas, prepared.methodChains),
   };
 }
 
@@ -227,6 +228,15 @@ describe("buildCollectionSkill", () => {
       "power-layers",
       "stalemate-chain",
     ]);
+    const prepared = await prepare();
+    expect(skill.collectionSkillManifest.modules).toEqual(buildSkillModuleManifestEntries({
+      routeKey: prepared.input.routeKey,
+      viewIndex: prepared.viewIndex,
+      sourceBookCount: prepared.input.collection.bookKeys.length,
+    }));
+    expect(skill.collectionSkillManifest.modules.map((module) => `modules/${module.moduleKey}.md`)).toEqual(
+      skill.files.filter((file) => file.path.startsWith("modules/") && file.path !== "modules/index.md").map((file) => file.path),
+    );
     expect(skill.manifest.files.map((file) => file.path)).toEqual(
       skill.files.map((file) => file.path),
     );

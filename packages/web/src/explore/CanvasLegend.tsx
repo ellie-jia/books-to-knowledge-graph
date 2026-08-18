@@ -21,17 +21,20 @@ const LEGEND_RELATIONS: readonly LegendRelation[] = [
 ];
 
 /** Colour is never the only signal (规格 §5.1): every book swatch carries its number and title too. */
-export function CanvasLegend({ books }: { books: readonly CanvasLegendBook[] }) {
+export function CanvasLegend({
+  books,
+  compact = false,
+  hideDisclaimer = false,
+}: {
+  books: readonly CanvasLegendBook[];
+  compact?: boolean;
+  hideDisclaimer?: boolean;
+}) {
   const { t } = useTranslation();
-
-  return (
-    <details className="canvas-legend" open>
-      <summary>
-        <h2>{t("common:canvas.legendHeading")}</h2>
-      </summary>
+  const body = <>
       <div className="canvas-legend-grid">
         <div className="canvas-legend-column">
-          <h3>{t("common:canvas.legendBooksHeading")}</h3>
+          {!compact ? <h3>{t("common:canvas.legendBooksHeading")}</h3> : null}
           <ul className="canvas-legend-books">
             {books.map((book) => (
               <li
@@ -46,7 +49,7 @@ export function CanvasLegend({ books }: { books: readonly CanvasLegendBook[] }) 
           </ul>
         </div>
         <div className="canvas-legend-column">
-          <h3>{t("common:canvas.legendRelationsHeading")}</h3>
+          {!compact ? <h3>{t("common:canvas.legendRelationsHeading")}</h3> : null}
           <ul className="canvas-legend-relations">
             {LEGEND_RELATIONS.map((relation) => (
               <li
@@ -73,7 +76,14 @@ export function CanvasLegend({ books }: { books: readonly CanvasLegendBook[] }) 
           </ul>
         </div>
       </div>
-      <p className="canvas-legend-disclaimer">{t("common:canvas.legendSummaryDisclaimer")}</p>
+      {hideDisclaimer ? null : <p className="canvas-legend-disclaimer">{t("common:canvas.legendSummaryDisclaimer")}</p>}
+  </>;
+
+  if (compact) return <div className="canvas-legend canvas-legend--compact">{body}</div>;
+  return (
+    <details className="canvas-legend" open>
+      <summary><h2>{t("common:canvas.legendHeading")}</h2></summary>
+      {body}
     </details>
   );
 }

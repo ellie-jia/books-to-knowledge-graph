@@ -109,27 +109,6 @@ describe("buildMethodChainModel", () => {
     expect(entryFlags.get("n_interests")).toBe(false);
   });
 
-  it("groups a section's steps into role columns in the canonical 原理→判断→方法→行动 order", () => {
-    const model = buildMethodChainModel(chain(), nodeById, edgeById);
-    expect(model.sections).toHaveLength(1);
-    const roles = model.sections[0]!.roleColumns.map((column) => column.role);
-    expect(roles).toEqual(["principle", "judgment", "method", "action"]);
-    // every column present here has exactly one step in this fixture
-    for (const column of model.sections[0]!.roleColumns) expect(column.steps).toHaveLength(1);
-  });
-
-  it("omits role columns with zero steps rather than rendering empty ones", () => {
-    const judgmentAndActionOnly = chain({
-      steps: [
-        { nodeId: "n_diagnose", role: "judgment" },
-        { nodeId: "n_options", role: "action" },
-      ],
-      transitions: [],
-    });
-    const model = buildMethodChainModel(judgmentAndActionOnly, nodeById, edgeById);
-    expect(model.sections[0]!.roleColumns.map((column) => column.role)).toEqual(["judgment", "action"]);
-  });
-
   it("resolves every transition to its real from/to nodes and edge object (with explanation)", () => {
     const model = buildMethodChainModel(chain(), nodeById, edgeById);
     expect(model.transitions).toEqual([

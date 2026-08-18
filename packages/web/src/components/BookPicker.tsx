@@ -9,6 +9,7 @@ type BookPickerProps = {
   readonly label: string;
   readonly searchPlaceholder: string;
   readonly placement: "desktop" | "mobile";
+  readonly variant?: "adaptive" | "strip";
   readonly onSelectBook: (bookKey: string) => void;
 };
 
@@ -18,6 +19,7 @@ export function BookPicker({
   label,
   searchPlaceholder,
   placement,
+  variant = "adaptive",
   onSelectBook,
 }: BookPickerProps) {
   const activeBook = books.find((book) => book.key === activeBookKey) ?? books[0];
@@ -29,6 +31,26 @@ export function BookPicker({
   useEffect(() => {
     setQuery(activeBook ? optionLabel(activeBook) : "");
   }, [activeBook?.key, activeBook?.title, activeBook?.displayIndex]);
+
+  const orderedBooks = [...books].sort((left, right) => left.displayIndex - right.displayIndex);
+
+  if (variant === "strip") {
+    return (
+      <div className="source-book-picker source-book-picker--strip" role="group" aria-label={label}>
+        {orderedBooks.map((book) => (
+          <button
+            key={book.key}
+            type="button"
+            aria-label={book.title}
+            aria-pressed={book.key === activeBookKey}
+            onClick={() => onSelectBook(book.key)}
+          >
+            <span>{book.displayIndex}.</span> {book.title}
+          </button>
+        ))}
+      </div>
+    );
+  }
 
   if (placement === "mobile") {
     return (

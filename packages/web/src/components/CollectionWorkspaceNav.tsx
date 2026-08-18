@@ -36,7 +36,7 @@ export function CollectionWorkspaceNav({
   const pathname = location.pathname.replace(/\/+$/, "");
   const base = `/collections/${encodeURIComponent(routeKey)}`;
   const homePath = workspaceHomePath({ routeKey, singleBookKey, isMultiBook });
-  // 多书 Collection 的 Book Map（`/books/:bookKey`）不是 5 个 tab 之一，只能从概览的书籍卡
+  // 多书 Collection 的 Book Map（`/books/:bookKey`）不是 4 个 tab 之一，只能从概览的书籍卡
   // 进入——但它仍然是概览下的一个具体书籍详情页，不是独立的第六个目的地。嵌套面包屑
   // 表达这个层级，这里让“概览”保持所属区域的视觉高亮，但用 location 而不是 page 表达层级。
   // 单书 Collection 的主页就是这唯一一本书自己的地图，本来就精确匹配 homePath。
@@ -47,7 +47,8 @@ export function CollectionWorkspaceNav({
     : bookMapBelongsToOverview
       ? "location"
       : undefined;
-  const explorationIsCurrent = pathname.startsWith(`${base}/explore/`)
+  const explorationIsCurrent = pathname === `${base}/explore`
+    || pathname.startsWith(`${base}/explore/`)
     || pathname === `${base}/graph`;
 
   return (
@@ -62,11 +63,10 @@ export function CollectionWorkspaceNav({
       >
         {t(isMultiBook ? "navigation:page.overview" : "navigation:page.book")}
       </Link>
-      {isMultiBook ? <NavLink to={`${base}/connections`}>{t("navigation:page.connections")}</NavLink> : null}
       {hasExploration ? (
         <Link
-          to={`${base}/graph`}
-          aria-current={explorationIsCurrent ? (exploreIsNested ? "location" : "page") : undefined}
+          to={`${base}/explore`}
+          aria-current={explorationIsCurrent ? (exploreIsNested || pathname !== `${base}/explore` ? "location" : "page") : undefined}
           className={explorationIsCurrent ? "active" : undefined}
         >
           {t("navigation:page.explore")}

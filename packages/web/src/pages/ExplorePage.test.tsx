@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
@@ -7,6 +7,7 @@ import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
 import { RouteErrorPage } from "./RouteErrorPage.js";
 import { ExplorePage, loader } from "./ExplorePage.js";
+import { CollectionWorkspaceRailProvider } from "../components/collection-workspace-rail-context.js";
 
 beforeAll(async () => {
   await i18nReady;
@@ -97,7 +98,14 @@ function makeBook(key: string, title: string, nodeId: string) {
     colorToken: key === "advantage" ? "book-1" : "book-2",
     localSourceFingerprint: "lsrc_7f21a9",
     outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
-    themes: [],
+    themes: [
+      {
+        key: key === "advantage" ? "theme-a" : "theme-b",
+        title: key === "advantage" ? "主题 A" : "主题 B",
+        summary: key === "advantage" ? "主题 A 摘要。" : "主题 B 摘要。",
+        nodeIds: [nodeId],
+      },
+    ],
     nodeIds: [nodeId],
     internalEdgeIds: [],
     canvas: {
@@ -162,12 +170,59 @@ const KNOWLEDGE_PRESENTATION = {
 };
 
 const VIEW_INDEX = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   routeKey: ROUTE_KEY,
+  books: BOOKS.map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex })),
+  totalNodeCount: NODES.length,
   entries: [
-    { viewKey: "knowledge-canvas", presetKey: "full-graph", type: "canvas" as const, kind: "full-graph" as const, title: "完整全景", priority: 0, requiredForRelease: true, quickAccess: true },
-    { viewKey: "knowledge-canvas", presetKey: "decision-authority", type: "canvas" as const, kind: "local-bridge" as const, title: "决策权限", priority: 1, requiredForRelease: false, quickAccess: true },
-    { viewKey: "opening-moves", presetKey: null, type: "method-chain" as const, kind: null, title: "开局步骤", priority: 2, requiredForRelease: false, quickAccess: false },
+    {
+      viewKey: "knowledge-canvas",
+      presetKey: "full-graph",
+      type: "canvas" as const,
+      kind: "full-graph" as const,
+      title: "完整全景",
+      priority: 0,
+      requiredForRelease: true,
+      quickAccess: true,
+      conclusion: null,
+      reason: "r",
+      bookKeys: ["advantage", "harvard"],
+      nodeIds: ["n_1", "n_2", "n_9"],
+      nodeCount: 3,
+      relationTypes: ["supports"],
+    },
+    {
+      viewKey: "knowledge-canvas",
+      presetKey: "decision-authority",
+      type: "canvas" as const,
+      kind: "local-bridge" as const,
+      title: "决策权限",
+      priority: 1,
+      requiredForRelease: true,
+      quickAccess: true,
+      conclusion: "按步骤理解。",
+      reason: "r",
+      bookKeys: ["advantage", "harvard"],
+      nodeIds: ["n_1", "n_2", "n_9"],
+      nodeCount: 3,
+      relationTypes: ["supports"],
+    },
+    {
+      viewKey: "opening-moves",
+      presetKey: null,
+      type: "method-chain" as const,
+      kind: null,
+      title: "开局步骤",
+      priority: 2,
+      requiredForRelease: false,
+      quickAccess: false,
+      conclusion: "先识别，再行动。",
+      reason: "先识别僵局，再回到共同利益。",
+      bookKeys: ["advantage", "harvard"],
+      nodeIds: ["n_1", "n_2"],
+      nodeCount: 2,
+      relationTypes: ["supports"],
+    },
   ],
 };
 
@@ -231,7 +286,7 @@ function renderAt(initialPath: string) {
     ],
     { initialEntries: [initialPath] },
   );
-  render(<RouterProvider router={router} />);
+  render(<CollectionWorkspaceRailProvider><RouterProvider router={router} /></CollectionWorkspaceRailProvider>);
   return router;
 }
 
@@ -284,9 +339,9 @@ describe("ExplorePage — canvas", () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas`);
 
-    const canvas = await screen.findByTestId("knowledge-canvas");
+    const reading = await screen.findByRole("article");
     expect(screen.getByRole("heading", { name: "探索", level: 1 })).toBeTruthy();
-    expect(canvas).toHaveAttribute("data-preset", "decision-authority");
+    expect(reading).toHaveClass("guided-reading--cross-book");
     await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority"));
   });
 
@@ -294,36 +349,109 @@ describe("ExplorePage — canvas", () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
 
-    const canvas = await screen.findByTestId("knowledge-canvas");
-    expect(canvas).toHaveAttribute("data-preset", "full-graph");
+    expect(await screen.findByTestId("knowledge-panorama")).toBeTruthy();
+    expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
     expect(router.state.location.search).toBe("?preset=full-graph");
   });
 
-  it("places the guide and canvas side by side on desktop when the active preset has a guide", async () => {
+  it("restores URL-selected books without requiring a relation", async () => {
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=harvard`);
+    await screen.findByTestId("knowledge-panorama");
+    expect(router.state.location.search).toBe("?preset=full-graph&book=harvard");
+    expect(screen.getByRole("button", { name: "优势谈判" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "哈佛谈判术" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("clears panorama parameters when the active preset is not full-graph", async () => {
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority&book=advantage&book=harvard&relation=e_1&keep=1`);
+    await screen.findByRole("article");
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority&keep=1"));
+  });
+
+  it.each([
+    ["stale relation", "?preset=full-graph&book=advantage&book=harvard&relation=missing", undefined],
+    ["non-cross-book relation", "?preset=full-graph&book=advantage&book=harvard&relation=e_internal", [
+      { ...EDGES[0], id: "e_internal", crossBook: false },
+    ]],
+    ["wrong book pair", "?preset=full-graph&book=advantage&relation=e_1", undefined],
+  ])("replaces an invalid %s panorama relation without guessing another edge", async (_label, search, edges) => {
+    stubFetch(edges ? { [`/data/collections/${ROUTE_KEY}/edges.json`]: [...EDGES, ...edges] } : {});
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas${search}&keep=1`);
+
+    await screen.findByTestId("knowledge-panorama");
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&keep=1");
+      expect(router.state.historyAction).toBe("REPLACE");
+    });
+    expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
+    expect(screen.queryByTestId("panorama-relation-details")).toBeNull();
+  });
+
+  it("restores an exact relation by repeated canonical books and clears only relation", async () => {
+    const user = userEvent.setup();
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=harvard&book=advantage&relation=e_1`);
+    await screen.findByTestId("panorama-relation-details");
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard&relation=e_1"));
+    expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("识别谈判僵局");
+    await user.click(screen.getByRole("button", { name: "返回主题" }));
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard");
+      expect(screen.getByTestId("panorama-relation-details")).toBeTruthy();
+    });
+  });
+
+  it("clears relation when exact browsing switches to a theme or matrix cell", async () => {
+    stubFetch();
+    const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=advantage&book=harvard&relation=e_1`);
+    await screen.findByTestId("panorama-relation-details");
+
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-panorama-theme-id="theme:advantage:theme-a"]')!);
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard");
+      expect(screen.getByTestId("panorama-theme-details")).toBeTruthy();
+    });
+
+    router.navigate(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&book=advantage&book=harvard&relation=e_1`);
+    await screen.findByTestId("panorama-relation-details");
+    fireEvent.click(screen.getByRole("button", { name: /主题 A × 主题 B/ }));
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard");
+      expect(screen.getByTestId("panorama-relation-details")).toBeTruthy();
+    });
+
+    router.navigate(-1);
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard"));
+    router.navigate(1);
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&book=advantage&book=harvard"));
+  });
+
+  it("renders a guided cross-book reading surface for an authored bridge", async () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
-    await screen.findByTestId("knowledge-canvas");
-
-    const grid = document.querySelector(".explore-guide-canvas-grid");
-    expect(grid).not.toBeNull();
-    expect(within(grid as HTMLElement).getByTestId("knowledge-canvas")).toBeTruthy();
-    expect(within(grid as HTMLElement).getByText("说明视图。")).toBeTruthy();
+    const reading = await screen.findByRole("article");
+    expect(reading).toHaveClass("guided-reading--cross-book");
+    expect(screen.getByText("说明视图。")).toBeTruthy();
+    expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
   });
 
   it("does not split into columns when the active preset has no guide", async () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
-    await screen.findByTestId("knowledge-canvas");
+    await screen.findByTestId("knowledge-panorama");
 
     expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
   });
 
-  it("keeps the guide stacked above the canvas on narrow viewports instead of splitting into columns", async () => {
+  it("keeps the guided bridge as one reading column on narrow viewports", async () => {
     stubMatchMedia(false);
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
 
-    expect(await screen.findByTestId("mobile-knowledge-canvas")).toBeTruthy();
+    expect(await screen.findByRole("article")).toHaveClass("guided-reading--cross-book");
+    expect(screen.queryByTestId("mobile-knowledge-canvas")).toBeNull();
     expect(document.querySelector(".explore-guide-canvas-grid")).toBeNull();
   });
 
@@ -331,22 +459,18 @@ describe("ExplorePage — canvas", () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=does-not-exist`);
 
-    const canvas = await screen.findByTestId("knowledge-canvas");
-    expect(canvas).toHaveAttribute("data-preset", "decision-authority");
+    expect(await screen.findByRole("article")).toHaveClass("guided-reading--cross-book");
     await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=decision-authority"));
   });
 
-  it("switches preset via its intent selector using push, so Back restores the previous preset", async () => {
-    const user = userEvent.setup();
+  it("switches from the full panorama to an authored preset via its canonical route", async () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
-    await screen.findByTestId("knowledge-canvas");
-
-    await user.click(screen.getByRole("button", { name: "决策权限" }));
-    await vi.waitFor(() => expect(screen.getByTestId("knowledge-canvas")).toHaveAttribute("data-preset", "decision-authority"));
-
+    await screen.findByTestId("knowledge-panorama");
+    router.navigate(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
+    await screen.findByRole("article");
     router.navigate(-1);
-    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph"));
+    await screen.findByTestId("knowledge-panorama");
   });
 
   it("degrades to MobileKnowledgeCanvas on narrow viewports instead of mounting .react-flow", async () => {
@@ -354,27 +478,20 @@ describe("ExplorePage — canvas", () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
 
-    expect(await screen.findByTestId("mobile-knowledge-canvas")).toBeTruthy();
+    expect(await screen.findByTestId("knowledge-panorama")).toBeTruthy();
     expect(document.querySelector(".react-flow")).toBeNull();
   });
 
-  it("opens node details via push for a node in another book and for an ai_synthesis node, both by full-collection id", async () => {
+  it("opens full-graph node details in the shared responsive surface via push", async () => {
     const user = userEvent.setup();
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
-    await screen.findByTestId("knowledge-canvas");
+    await screen.findByTestId("knowledge-panorama");
 
-    // A plain click event, not the full userEvent pointer/mouse sequence — see
-    // KnowledgeCanvas.test.tsx for why clicking inside a mounted React Flow pane needs this.
-    // findByText (not getByText): the canvas container can mount before React Flow's internal
-    // node-measurement effects finish, so the node's own text isn't queryable synchronously yet.
-    const originalTrigger = await screen.findByRole("button", { name: /识别谈判僵局/ });
+    const originalTrigger = document.querySelector<HTMLButtonElement>('[data-panorama-theme-id="theme:advantage:theme-a"]')!;
     originalTrigger.focus();
-    fireEvent.click(within(originalTrigger).getByText("识别谈判僵局"));
-    // setSearchParams() re-runs the route's loader before committing the new location, and this
-    // first open also mounts the whole Overlay subtree (portal, focus trap, scroll lock) — under
-    // load that can outrun vi.waitFor's 1000ms default, so both the DOM and the URL are asserted
-    // together with more headroom.
+    fireEvent.click(originalTrigger);
+    fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
     await vi.waitFor(
       () => {
         expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
@@ -383,27 +500,44 @@ describe("ExplorePage — canvas", () => {
       { timeout: 3000 },
     );
 
-    await user.click(within(screen.getByTestId("node-details-relations")).getByRole("button", { name: "聚焦利益而非立场" }));
+    await user.click(screen.getByTestId("node-details-disclosure-relations").querySelector("summary") as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "聚焦利益而非立场" }));
     await vi.waitFor(() => {
       expect(screen.getByTestId("node-details-title")).toHaveTextContent("聚焦利益而非立场");
       expect(router.state.location.search).toContain("node=n_2");
     });
 
-    await user.click(screen.getByRole("button", { name: "关闭" }));
+    await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
     await vi.waitFor(() => {
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
-      expect(document.activeElement).toBe(originalTrigger);
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent(/主题 [AB]/);
+      expect(router.state.location.search).not.toContain("node=");
     });
+  });
+
+  it("reconstructs an authored Panorama sequence from a deep link and browser history", async () => {
+    stubFetch();
+    const basePath = `/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
+    const router = renderAt(`${basePath}&node=n_1`);
+
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+    expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
+
+    await router.navigate(basePath);
+    await vi.waitFor(() => expect(screen.queryByTestId("node-details-title")).toBeNull());
+    await router.navigate(-1);
+
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+    expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
   });
 
   it("removes an invalid ?node value via replace instead of rendering a broken details panel", async () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&node=does-not-exist`);
-    await screen.findByTestId("knowledge-canvas");
+    await screen.findByTestId("knowledge-panorama");
 
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
     });
   });
 
@@ -413,14 +547,16 @@ describe("ExplorePage — canvas", () => {
     // Open via push (a fresh history entry) rather than starting deep-linked on ?node= — otherwise
     // there is no prior entry for Back to test against, and the assertion below is vacuous.
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
-    await screen.findByTestId("knowledge-canvas");
-    fireEvent.click(await screen.findByRole("button", { name: /识别谈判僵局/ }));
-    await screen.findByTestId("node-details-title");
+    await screen.findByTestId("knowledge-panorama");
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-panorama-theme-id="theme:advantage:theme-a"]')!);
+    fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&node=n_1"));
 
-    await user.click(screen.getByRole("button", { name: "关闭" }));
+    await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("主题 A");
     });
 
     // Close replaced the "node=n_1" entry in place rather than pushing a new one, so Back must
@@ -428,20 +564,18 @@ describe("ExplorePage — canvas", () => {
     router.navigate(-1);
     await vi.waitFor(() => {
       expect(router.state.location.search).toBe("?preset=full-graph");
-      expect(screen.queryByTestId("node-details-title")).toBeNull();
+      expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("主题 A");
     });
   });
 
-  it("switching from a canvas preset to the method chain via ViewPicker removes ?preset", async () => {
-    const user = userEvent.setup();
+  it("switches from the full panorama to an authored preset via its canonical route", async () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
-    await screen.findAllByText(/知识全景|决策权限/);
-
-    await user.click(screen.getByRole("button", { name: "开局步骤" }));
-
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/explore/opening-moves`));
-    expect(router.state.location.search).toBe("");
+    await screen.findByTestId("knowledge-panorama");
+    router.navigate(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=decision-authority`);
+    await screen.findByRole("article");
+    router.navigate(-1);
+    await screen.findByTestId("knowledge-panorama");
   });
 
   it("normalizes a completely unknown viewKey to the full-graph alias target via replace", async () => {
@@ -454,7 +588,7 @@ describe("ExplorePage — canvas", () => {
       expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/explore/knowledge-canvas`),
     );
     expect(router.state.location.search).toBe("?preset=full-graph");
-    expect(await screen.findByTestId("knowledge-canvas")).toBeTruthy();
+    expect(await screen.findByTestId("knowledge-panorama")).toBeTruthy();
   });
 });
 
@@ -468,8 +602,6 @@ describe("ExplorePage — method chain", () => {
     stubFetch();
     renderAt(`/collections/${ROUTE_KEY}/explore/opening-moves`);
 
-    // "开局步骤" also appears as an <option> in ViewPicker's method-path select — assert the
-    // heading specifically rather than risk an ambiguous text match.
     expect(await screen.findByRole("heading", { name: "探索", level: 1 })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "开局步骤" })).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
@@ -502,7 +634,7 @@ describe("ExplorePage — method chain", () => {
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/opening-moves`);
     await screen.findByRole("heading", { name: "开局步骤" });
 
-    await user.click(screen.getByRole("button", { name: /识别谈判僵局/ }));
+    await user.click(document.querySelector<HTMLButtonElement>(".guided-path-node-button")!);
 
     await vi.waitFor(() => {
       expect(screen.getByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
@@ -516,12 +648,12 @@ describe("ExplorePage — routing edge cases", () => {
     stubMatchMedia(true);
   });
 
-  it("replaces to the book's own graph view for a single-book collection, for any /explore/* deep link", async () => {
+  it("replaces to the canonical Book Map for a single-book collection, for any /explore/* deep link", async () => {
     stubFetch({ [`/data/collections/${ROUTE_KEY}/collection.json`]: SINGLE_BOOK_COLLECTION });
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
 
     expect(await screen.findByText("book map")).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/collections/${ROUTE_KEY}/books/advantage`);
-    expect(router.state.location.search).toBe("?view=graph");
+    expect(router.state.location.search).toBe("");
   });
 });

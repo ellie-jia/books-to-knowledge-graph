@@ -2,18 +2,32 @@ import { expect, test } from "@playwright/test";
 import axe from "axe-core";
 
 const ROUTE = "regenerative-growing--477e79";
+const AUTHORED_RELATIONSHIP_TITLE = "浇水反馈要落到根区孔隙状态";
+const AUTHORED_GUIDED_TARGET = `/collections/${ROUTE}/explore/knowledge-canvas?preset=water-soil-bridge`;
 
 test("published generic Collection exposes graph, guide, relation, and all chapter Digests", async ({ page }) => {
   test.setTimeout(60_000);
-  const response = await page.goto(`/collections/${ROUTE}/explore/knowledge-canvas?preset=water-soil-bridge`);
+  const response = await page.goto(`/collections/${ROUTE}`);
   expect(response?.status()).toBe(200);
-  await expect(page.getByTestId("page-explore")).toBeVisible();
-  await expect(page.locator(".canvas-node")).toHaveCount(2);
-  await page.getByRole("button", { name: /如何理解这张图|How to understand this view/ }).click();
-  await expect(page.locator(".view-guide-summary")).toContainText("浇水");
+  await expect(page.getByTestId("page-overview")).toBeVisible();
 
-  await page.goto(`/collections/${ROUTE}/connections`);
-  await expect(page.getByTestId("page-connections")).toContainText("浇水反馈要落到根区孔隙状态");
+  const relationship = page.getByTestId("overview-connection-row").filter({
+    hasText: AUTHORED_RELATIONSHIP_TITLE,
+  });
+  await expect(relationship).toBeVisible();
+  const guidedView = relationship.getByRole("link");
+  await expect(guidedView).toHaveAttribute(
+    "href",
+    AUTHORED_GUIDED_TARGET,
+  );
+  await guidedView.click();
+  await expect(page).toHaveURL(AUTHORED_GUIDED_TARGET);
+  await expect(page.getByTestId("page-explore")).toBeVisible();
+  await expect(page.locator("article.guided-reading--cross-book")).toBeVisible();
+  await expect(page.locator(".guided-path")).toBeVisible();
+  await expect(page.locator(".guided-path-node-button")).not.toHaveCount(0);
+  await expect(page.locator(".react-flow")).toHaveCount(0);
+  await expect(page.locator(".guided-verdict-summary")).toContainText("浇水");
 
   for (const bookKey of ["soil-ecosystems", "urban-balcony-gardening"]) {
     for (const chapterKey of ["ch01", "ch02", "ch03", "ch04"]) {

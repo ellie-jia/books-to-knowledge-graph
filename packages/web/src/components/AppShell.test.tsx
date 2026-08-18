@@ -136,12 +136,15 @@ describe("AppShell", () => {
     result.toHaveNoViolations();
   });
 
-  it("omits the breadcrumb on canonical full-graph", async () => {
+  it("stops the breadcrumb at the collection on canonical full-graph", async () => {
     renderAppShell(`/collections/${workspace.routeKey}/explore/knowledge-canvas?preset=full-graph`);
 
     expect(await screen.findByText("content")).toBeTruthy();
-    expect(screen.queryByRole("navigation", { name: /当前位置|Breadcrumb/i })).toBeNull();
-    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "page");
+    // 顶层探索页没有第三级，但书单那一级始终在——面包屑答"在哪个书单"，tab 答"哪一部分"。
+    const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
+    expect(breadcrumb).toHaveTextContent("谈判策略");
+    expect(breadcrumb).not.toHaveTextContent("探索");
+    expect(screen.getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
   });
 
   it.each(["", "?preset=missing"])(
@@ -151,8 +154,10 @@ describe("AppShell", () => {
 
       expect(await screen.findByText("content")).toBeTruthy();
       const breadcrumb = screen.getByRole("navigation", { name: /当前位置|Breadcrumb/i });
-      expect(breadcrumb).toHaveTextContent("探索");
+      expect(breadcrumb).toHaveTextContent("谈判策略");
       expect(breadcrumb).toHaveTextContent("决策权专题");
+      // 「探索」是区段不是地点，由 tab 的 aria-current 表达，面包屑不再重复。
+      expect(breadcrumb).not.toHaveTextContent("探索");
       expect(within(screen.getByRole("navigation", { name: /Collection 导航|Collection navigation/i }))
         .getByRole("link", { name: "探索" })).toHaveAttribute("aria-current", "location");
     },

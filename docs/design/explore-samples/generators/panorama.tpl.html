@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方向 G · 知识全景（书 × 主题，两步选书）— 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288; --bk4:#a8453f; --bk5:#1c6f6c; --bk6:#5f4a86;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:80rem; --measure:46rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);
+  display:flex;align-items:center;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap;color:inherit;text-decoration:none;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.upnav{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:var(--tap);
+  font-size:13px;color:var(--ink-3);text-decoration:none}
+.upnav:hover{color:var(--ink)}
+.folio{border-bottom:1px solid var(--rule);background:var(--sheet)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6);flex-wrap:wrap}
+.folio-inner a{display:flex;align-items:center;min-height:var(--tap);font-size:14px;color:var(--ink-3);
+  text-decoration:none;border-bottom:2px solid transparent}
+.folio-inner a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+/* 所属区域：视觉上高亮，但语义上不是当前页面。 */
+.folio-inner a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.trail li{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong)}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{color:var(--ink);font-weight:600;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:38px;line-height:1.25;font-weight:600;margin:0 0 var(--s4);max-width:var(--measure)}
+.standfirst{font-family:var(--serif);font-size:19px;line-height:1.8;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.tally{font-family:var(--mono);font-size:12px;color:var(--ink-3);letter-spacing:.04em;margin:0 0 var(--s6)}
+
+/* ── 连接带：纯装饰，不可点。细线负责"看出形状"，交互全部走列头。 ── */
+.band{margin-bottom:var(--s2);position:relative}
+.band svg{display:block;width:100%;height:74px;overflow:visible}
+.band path{fill:none;stroke:var(--ink-3);opacity:.28}
+.band path.lit{stroke:var(--bk2);opacity:.85}
+.band-note{position:absolute;inset-inline-start:50%;top:8px;transform:translateX(-50%);
+  font-family:var(--mono);font-size:11px;color:var(--ink-3);background:var(--paper);padding:0 var(--s3)}
+
+.hint{font-size:13px;color:var(--ink-3);margin:0 0 var(--s4);min-height:20px}
+.hint b{color:var(--ink);font-weight:600}
+
+.stage{display:grid;grid-template-columns:1fr 21rem;gap:var(--s6);align-items:start}
+@media (max-width:60rem){.stage{grid-template-columns:1fr}}
+
+.cols{display:grid;grid-template-columns:repeat(var(--bookcount),1fr);gap:var(--s5);align-items:start}
+.col{display:grid;gap:var(--s1);align-content:start}
+.bookbtn{display:grid;gap:2px;text-align:start;width:100%;min-height:var(--tap);
+  background:var(--sheet);border:1px solid var(--rule-strong);border-top:3px solid var(--bkc);
+  border-radius:2px;padding:var(--s3);cursor:pointer}
+.bookbtn:hover{background:var(--sheet-sunk)}
+.bookbtn[aria-pressed="true"]{background:var(--sheet);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.bookbtn .bt{font-family:var(--serif);font-size:17px;font-weight:600;display:flex;align-items:center;gap:var(--s2)}
+.bookbtn .idx{font-family:var(--mono);font-size:11px;color:#fff;background:var(--bkc);
+  width:18px;height:18px;border-radius:2px;display:grid;place-items:center;flex:none}
+.bookbtn .bmeta{font-size:12px;color:var(--ink-3)}
+.bookbtn .rel{font-family:var(--mono);font-size:11px;letter-spacing:.04em;margin-top:2px}
+.bookbtn .rel.has{color:var(--bk2);font-weight:600}
+.bookbtn .rel.none{color:var(--ink-3)}
+.bookbtn.dim{opacity:.5}
+
+.grp{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;
+  background:var(--sheet);border:1px solid var(--rule);border-inline-start:3px solid var(--bkc);
+  border-radius:2px;padding:var(--s2) var(--s3)}
+.grp:hover{background:var(--sheet-sunk);border-color:var(--rule-strong)}
+.grp[aria-pressed="true"]{background:var(--sunk);border-color:var(--ink)}
+.grp .gt{font-size:13.5px;line-height:1.45;min-width:0}
+.grp .gn{font-family:var(--mono);font-size:11px;color:var(--ink-3);flex:none}
+.grp.linked .gt::after{content:"·";color:var(--bk2);font-weight:700;margin-inline-start:6px}
+
+.aside{position:sticky;top:var(--s4);background:var(--sheet);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:var(--s5);min-height:16rem}
+.aside h2{font-family:var(--serif);font-size:19px;font-weight:600;margin:0 0 var(--s2)}
+.aside .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s2)}
+.aside p.sum{font-size:14px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4)}
+.aside .empty{font-size:13.5px;color:var(--ink-3);line-height:1.8}
+.nodelist{list-style:none;margin:0;padding:0;display:grid;gap:1px;background:var(--rule)}
+.nodelist li{background:var(--sheet)}
+.nodelist button{display:grid;gap:2px;width:100%;text-align:start;min-height:var(--tap);
+  cursor:pointer;background:transparent;border:0;padding:var(--s3) var(--s2)}
+.nodelist button:hover{background:var(--sheet-sunk)}
+.nodelist .nt{font-size:14px;font-weight:600;display:block}
+.nodelist .ns{font-size:12.5px;color:var(--ink-3);line-height:1.7;display:block;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nodelist .ntype{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+
+/* ── 节点详情 ── */
+.detail-back{display:inline-flex;align-items:center;min-height:var(--tap);cursor:pointer;
+  background:transparent;border:0;padding:0;font-size:12.5px;color:var(--ink-3)}
+.detail-back:hover{color:var(--ink)}
+.detail-meta{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0 0 var(--s4);
+  font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.detail-meta span::after{content:" ·";color:var(--rule-strong)}
+.detail-meta span:last-child::after{content:""}
+.dsec{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--rule)}
+.dsec h3{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s3)}
+.dsec h3 b{color:var(--ink);font-weight:600}
+.dsec .empty{font-size:12.5px;line-height:1.8;color:var(--ink-3);margin:0}
+
+/* 书内顺序：这本书接下来讲什么。和跨书关系分开，因为它们不是同一种东西。 */
+.flow{display:grid;gap:var(--s1);font-size:13px}
+.flow div{display:grid;grid-template-columns:1.2rem 1fr;gap:var(--s2);align-items:baseline}
+.flow .ar{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.flow .here{font-weight:600}
+.flow button{text-align:start;background:transparent;border:0;cursor:pointer;padding:0;
+  min-height:var(--tap);font-size:13px;color:var(--ink-2);
+  border-bottom:1px solid var(--rule-strong);justify-self:start}
+.flow button:hover{color:var(--ink);border-bottom-color:var(--ink)}
+.flow .none{color:var(--ink-3)}
+
+.rel{border-inline-start:2px solid var(--bk2);padding-inline-start:var(--s3);margin-bottom:var(--s4)}
+.rel .rt{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--bk2)}
+.rel .rn{display:block;font-size:14px;font-weight:600;margin:2px 0}
+.rel .rw{font-size:12.5px;line-height:1.8;color:var(--ink-3);margin:0 0 var(--s2)}
+.rel a,.rel button{display:inline-flex;align-items:center;min-height:var(--tap);font-size:12.5px;
+  color:var(--ink-2);text-decoration:none;background:transparent;border:0;cursor:pointer;padding:0;
+  border-bottom:1px solid var(--rule-strong)}
+.rel a:hover,.rel button:hover{color:var(--ink);border-bottom-color:var(--ink)}
+
+/* 来源：quote 上限 36 字且会截在词中间，所以它是校验片段不是引文——
+   用小字排，不做大号引用块，重量给定位和「打开原文」。 */
+.src{border:1px solid var(--rule);border-radius:2px;padding:var(--s3);margin-bottom:var(--s2)}
+.src .sl{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);line-height:1.6;display:block}
+.src .span{color:var(--bk1)}
+.src .sq{font-size:12.5px;line-height:1.75;color:var(--ink-2);margin:var(--s2) 0;
+  padding-inline-start:var(--s3);border-inline-start:2px solid var(--rule-strong)}
+.src .sq::after{content:"…";color:var(--ink-3)}
+.src a{display:inline-flex;align-items:center;min-height:var(--tap);font-size:12.5px;
+  color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.src a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+
+.matrixwrap{margin-top:var(--s7);border-top:2px solid var(--ink);padding-top:var(--s4)}
+.mhead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;margin-bottom:var(--s2)}
+.mhead h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0}
+.mhead .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+.mlede{font-size:14.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s5);max-width:var(--measure)}
+/* 表头必须吸住：10 行的矩阵滚到下半部分时，行头和列头都已经出屏，
+   点中一格却不知道是哪一对主题。给 .mscroll 一个有界高度，
+   它就成为滚动容器，thead/tbody th 的 sticky 才有参照。 */
+.mscroll{overflow:auto;max-height:68vh;border:1px solid var(--rule)}
+table.mx{border-collapse:separate;border-spacing:0;width:100%}
+.mx th,.mx td{border-inline-end:1px solid var(--rule);border-block-end:1px solid var(--rule);
+  vertical-align:top;padding:0}
+.mx thead th{position:sticky;top:0;z-index:2;background:var(--sunk);font-size:12px;font-weight:600;
+  text-align:start;padding:var(--s2);line-height:1.4;min-width:7rem}
+.mx thead th.corner{position:sticky;left:0;top:0;z-index:3;background:var(--paper)}
+.mx tbody th{position:sticky;left:0;z-index:1;background:var(--sheet);font-size:13px;font-weight:600;
+  text-align:start;padding:var(--s2);width:13rem;min-width:13rem;line-height:1.45;
+  box-shadow:1px 0 0 var(--rule)}
+.mx tbody th .tn{display:block;font-family:var(--mono);font-size:10px;color:var(--ink-3);font-weight:400;margin-top:2px}
+.mx td.on{padding:0}
+.mx td.off{background:repeating-linear-gradient(135deg,transparent,transparent 5px,var(--sunk) 5px,var(--sunk) 6px)}
+.cellbtn{width:100%;min-height:var(--tap);display:grid;place-items:center;gap:2px;padding:var(--s2);
+  background:var(--sheet);border:0;cursor:pointer}
+.cellbtn:hover{background:var(--sheet-sunk)}
+.cellbtn[aria-pressed="true"]{background:var(--sunk);box-shadow:inset 0 0 0 2px var(--ink)}
+.tag{font-family:var(--mono);font-size:10px;letter-spacing:.05em;padding:2px 6px;border-radius:2px;white-space:nowrap}
+.tag.diverges{background:#fbe9e7;color:#8c2f26}
+.tag.convergent_conclusion{background:#e4f1e6;color:#1f5c34}
+.tag.complementary_combination{background:#e8eef6;color:#284b70}
+.tag.knowledge_to_action{background:#f2ecdc;color:#6b5320}
+.tag.different_levels,.tag.multiple_perspectives{background:#ece9f2;color:#4a3b6b}
+.mrow-empty th{color:var(--ink-3)}
+.axisnote{display:block;margin-top:var(--s2);font-size:12.5px;color:var(--ink-3)}
+.mcaption{font-size:12.5px;color:var(--ink-3);line-height:1.85;margin:var(--s4) 0 0;max-width:var(--measure)}
+.mcaption b{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink);margin-inline-end:var(--s2)}
+.isolated{margin-top:var(--s5);font-size:13px;color:var(--ink-3);line-height:1.9}
+.isolated b{color:var(--ink);font-weight:600;display:block;margin-bottom:2px;font-size:12px;
+  font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+
+/* ── 全部视图：原本设想的「索引页」，其实就是全景页上的一个区块。 ── */
+.allviews{margin-top:var(--s8);border-top:2px solid var(--ink);padding-top:var(--s4)}
+.vcat{margin-top:var(--s5)}
+.vcat h3{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s3);padding-bottom:var(--s2);
+  border-bottom:1px solid var(--rule)}
+/* 行式列表而不是卡片网格。纵向占用其实卡片更省（1280px 下 3 列，200 个视图
+   7638px vs 11800px），但量大时任务从「选择」变成「检索」：单轴才能扫，
+   四列对齐才能比「涉及哪几本书 / 多少节点」，筛选结果也天然是列表。
+   理由被截断可以接受——点开必然是新页面，行只需要够选，不需要完整。 */
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.vrow{border-bottom:1px solid var(--rule)}
+.vrow button{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--s4);
+  align-items:baseline;width:100%;min-height:var(--tap);text-align:start;cursor:pointer;
+  background:transparent;border:0;padding:var(--s3) var(--s2)}
+.vrow button:hover{background:var(--sheet)}
+.vmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.vt{font-family:var(--serif);font-size:16px;font-weight:600;line-height:1.45;color:var(--ink);
+  flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc{font-size:13px;line-height:1.6;color:var(--ink-3);flex:1;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbooks{display:flex;gap:3px;flex:none}
+.vbooks i{font-family:var(--mono);font-size:10px;font-style:normal;color:#fff;background:var(--bkc);
+  width:16px;height:16px;border-radius:2px;display:grid;place-items:center}
+.vnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none;
+  letter-spacing:.04em;min-width:4.6rem;text-align:end}
+.vreq{color:var(--bk2)}
+@media (max-width:52rem){
+  .vrow button{grid-template-columns:minmax(0,1fr) auto}
+  .vmain{flex-direction:column;gap:2px}
+  .vt,.vc{max-width:none;white-space:normal}
+  .vnodes{display:none}
+}
+.viewlinks{margin-top:var(--s4);padding-top:var(--s3);border-top:1px solid var(--rule)}
+.viewlinks p.kicker{margin-bottom:var(--s2)}
+.viewlinks ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.viewlinks button{width:100%;text-align:start;min-height:var(--tap);cursor:pointer;
+  background:var(--sheet);border:1px solid var(--rule);border-radius:2px;padding:var(--s2) var(--s3);
+  font-size:13px;line-height:1.5}
+.viewlinks button:hover{background:var(--sheet-sunk);border-color:var(--ink)}
+.viewlinks .none{font-size:13px;line-height:1.8;color:var(--ink-3)}
+
+.note{margin-top:var(--s8);border-top:1px solid var(--rule-strong);padding-top:var(--s5);max-width:var(--measure)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<header class="masthead"><div class="masthead-inner">
+  <a class="wordmark" href="j-collection-overview.html">Books to Knowledge Graph</a>
+  <a class="upnav" href="#">全部书单 ↗</a>
+</div></header>
+
+<nav class="folio" aria-label="工作区"><div class="folio-inner"><a href="j-collection-overview.html">概览</a><a href="g-knowledge-panorama.html" aria-current="page">探索</a><a href="#">Collection Skill</a><a href="#">来源</a></div></nav>
+
+<div class="trail"><div class="trail-inner">
+  <nav aria-label="位置"><ol><li><a href="j-collection-overview.html">谈判策略</a></li><li><span aria-current="page">探索</span></li></ol></nav>
+</div></div>
+
+<main class="sheet">
+  <p class="eyebrow">探索 · 知识全景</p>
+  <h1 id="ptitle"></h1>
+  <p class="standfirst" id="pdesc"></p>
+  <p class="tally" id="ptally"></p>
+
+  <div class="band" id="band" aria-hidden="true"></div>
+
+  <p class="hint" id="hint"></p>
+
+  <div class="stage">
+    <div>
+      <div class="cols" id="cols"></div>
+      <div id="matrix"></div>
+    </div>
+    <aside class="aside" id="aside" aria-live="polite"></aside>
+  </div>
+
+  <section class="allviews" id="allviews"></section>
+
+  <div class="note">
+    <h3>这一版改了什么</h3>
+    <p><b>弧线不可点。</b>方向 E 用书对弧线当入口，但弧线描边只有 0.6–3.2px，10 本书时 45 条弧从 10 个 x 位置扇出，列头附近几十像素内挤着 9 条——加粗到能点就不再密集可读，保持可读就点不准，而且过不了 44×44 的触控门禁。这里弧线降为装饰，只负责让人一眼看出形状；选中一本书时它高亮，变成反馈通道。</p>
+    <p><b>交互全部走列头，两步选书。</b>点第一本书 → 其余各书的列头显示与它的连接数（0 条显式写"无连接"）→ 点第二本 → 出现这一对的主题映射矩阵。所有目标都是规整的大块，键盘左右箭头就能走完，屏幕阅读器能念出"优势谈判，10 个主题，65 节点，与 1 本书有连接"。第二步显示的那排连接数，本身就是 N×N 密度矩阵的一行，所以不必再单独画一张矩阵。</p>
+    <p><b>主题格最小 44px，并直接写节点数。</b>E 用格高编码节点数（<code>MINH=34</code>、<code>3.4px/节点</code>），但真实数据里 15 个主题有 13 个落在钳位区内，比例编码传递不了多少信息，反而让小主题小到点不了。这里视觉给量级、数字给精确值。</p>
+    <p><b>主题说明来自 <code>book-map.yaml</code>。</b>每个主题的 <code>summary</code> 是策展必填的 2–3 句，但编译到画布运行时被丢掉了——<code>buildCustomGroups</code> 带了 <code>summary</code>，<code>buildBookStructureGroups</code> 没带。这一版直接读策展源展示，说明数据本来就在。</p>
+  </div>
+</main>
+
+<script>
+const D = /*__DATA__*/null;
+const TYPE_LABEL = {
+  diverges:"分歧", contradicts:"矛盾", convergent_conclusion:"殊途同归",
+  complementary_combination:"互补", knowledge_to_action:"知识转行动",
+  different_levels:"不同层面", multiple_perspectives:"多视角",
+  different_methods_same_goal:"殊途同归", supports:"支持",
+  different_contexts:"不同情境", partial_overlap:"部分重叠",
+  condition_limits:"条件限制", common_question:"共答一问", shared_domain:"同域"
+};
+const NODE_TYPE = {question:"问题",claim:"主张",principle:"原理",method:"方法",step:"步骤",
+  condition:"条件",case:"案例",limitation:"限制",objection:"反驳",open_question:"开放问题"};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bookOf = (k) => D.books.find((b) => b.key === k);
+const themesOf = (k) => D.themes.filter((t) => t.book === k);
+const bkVar = (b) => "var(--bk" + b.colorToken.split("-")[1] + ")";
+
+let selA = null, selB = null, selTheme = null, selCell = null, selNode = null;
+
+/* 书对之间的连接数 */
+function linkCount(a, b) {
+  return D.links.filter((l) => (l.fromBook === a && l.toBook === b) || (l.fromBook === b && l.toBook === a)).length;
+}
+
+function renderHead() {
+  document.getElementById("ptitle").textContent = D.collection.name;
+  document.getElementById("pdesc").textContent = D.collection.description;
+  document.getElementById("ptally").textContent =
+    `${D.books.length} 本书 · ${D.totals.themes} 个主题 · ${D.totals.nodes} 个知识点 · ${D.totals.links} 条跨书关系`;
+}
+
+/* 装饰弧线：书数 < 3 时退化成一条，仍然画，但只作形状提示 */
+function renderBand() {
+  const n = D.books.length, W = 1000, H = 74;
+  const cx = (i) => (W / n) * (i + 0.5);
+  let paths = "";
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const c = linkCount(D.books[i].key, D.books[j].key);
+      if (!c) continue;
+      const x1 = cx(i), x2 = cx(j), dx = Math.abs(x2 - x1);
+      const peak = H - Math.min(H - 8, 14 + dx * 0.16);
+      const w = (0.8 + c * 0.22).toFixed(2);
+      const lit = (selA && selB) && ((D.books[i].key === selA && D.books[j].key === selB) || (D.books[i].key === selB && D.books[j].key === selA));
+      paths += `<path d="M${x1},${H} C${x1},${peak} ${x2},${peak} ${x2},${H}" stroke-width="${w}"${lit ? ' class="lit"' : ""}></path>`;
+    }
+  }
+  document.getElementById("band").innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${paths}</svg>` +
+    `<span class="band-note">${D.totals.links} 条跨书关系</span>`;
+}
+
+function renderCols() {
+  const host = document.getElementById("cols");
+  host.style.setProperty("--bookcount", D.books.length);
+  host.innerHTML = D.books.map((b) => {
+    const ts = themesOf(b.key);
+    const total = ts.reduce((s, t) => s + t.n, 0);
+    let rel = "";
+    if (selA && b.key !== selA) {
+      const c = linkCount(selA, b.key);
+      rel = c
+        ? `<span class="rel has">与《${esc(bookOf(selA).title)}》有 ${c} 条连接 →</span>`
+        : `<span class="rel none">与《${esc(bookOf(selA).title)}》无连接</span>`;
+    }
+    const pressed = (b.key === selA || b.key === selB);
+    const dim = selA && b.key !== selA && !linkCount(selA, b.key);
+    const cells = ts.map((t) => {
+      const linked = D.links.some((l) => l.a === t.id || l.b === t.id);
+      return `<button class="grp${linked ? " linked" : ""}" type="button" data-theme="${esc(t.id)}"
+        aria-pressed="${selTheme === t.id}" style="--bkc:${bkVar(b)}">
+        <span class="gt">${esc(t.title)}</span><span class="gn">${t.n}</span></button>`;
+    }).join("");
+    return `<div class="col">
+      <button class="bookbtn${dim ? " dim" : ""}" type="button" data-book="${esc(b.key)}"
+        aria-pressed="${pressed}" style="--bkc:${bkVar(b)}">
+        <span class="bt"><i class="idx">${b.displayIndex}</i>${esc(b.title)}</span>
+        <span class="bmeta">${esc(b.author)} · ${ts.length} 个主题 · ${total} 节点</span>
+        ${rel}
+      </button>${cells}</div>`;
+  }).join("");
+}
+
+function renderHint() {
+  const h = document.getElementById("hint");
+  if (!selA) h.innerHTML = "点任意一本书，看它和哪些书有连接；点主题格，看这个主题讲什么。";
+  else if (!selB) h.innerHTML = `已选 <b>《${esc(bookOf(selA).title)}》</b>。再点一本有连接的书，看两本书在主题层怎么对应。`;
+  else h.innerHTML = `<b>《${esc(bookOf(selA).title)}》× 《${esc(bookOf(selB).title)}》</b> —— 下方矩阵的每一格是一对主题之间的跨书关系。`;
+}
+
+const nodeIndex = new Map(D.themes.flatMap((t) => t.nodes.map((n) => [n.id, { node: n, theme: t }])));
+
+/** 源站的来源页深链。段号是定位，anchor 由来源页自己解析。 */
+function sourceHref(s) {
+  const params = new URLSearchParams({ book: D.themes.find((t) => t.nodes.some((n) => n.sources.includes(s)))?.book || "", chapter: s.chapterKey });
+  return `../../../#sources?${params}`;
+}
+
+function renderNodeDetails(id) {
+  const found = nodeIndex.get(id);
+  if (!found) return "";
+  const { node, theme } = found;
+  const book = bookOf(theme.book);
+
+  // 书内顺序和跨书关系分开：前者是「这本书接下来讲什么」，后者是「另一本书怎么说」。
+  const step = (label, list) => list.length
+    ? list.map((x) => `<div><span class="ar">${label}</span><button type="button" data-node="${esc(x.id)}">${esc(x.title)}</button></div>`).join("")
+    : `<div><span class="ar">${label}</span><span class="none">—</span></div>`;
+
+  const relations = node.relations.length
+    ? node.relations.map((r) => `<div class="rel">
+        <span class="rt">${esc(TYPE_LABEL[r.type] || r.type)}${r.crossBook ? ` · 《${esc(r.bookTitle)}》` : " · 本书内"}</span>
+        <button class="rn" type="button" data-node="${esc(r.id)}">${r.direction} ${esc(r.title)}</button>
+        <p class="rw">${esc(r.why)}</p>
+        ${r.crossBook && r.themeB
+          ? `<a href="?a=${esc(theme.book)}&b=${esc(r.bookKey)}&cell=${encodeURIComponent(`${r.themeA}|${r.themeB}`)}">在矩阵里看这一格 →</a>`
+          : ""}
+      </div>`).join("")
+    : `<p class="empty">这个知识点目前只在本书内出现，还没有被策展出跨书关系。87 个节点里有 22 个有。</p>`;
+
+  const sources = node.sources.length
+    ? node.sources.map((s) => `<div class="src">
+        <span class="sl">《${esc(book.title)}》· ${esc(s.chapterLabel)} · 第 ${s.from}–${s.to} 段
+          <span class="span">（${s.span + 1} 段）</span></span>
+        <p class="sq">${esc(s.quote)}</p>
+        <a href="${esc(sourceHref(s))}">在来源页打开这一段 →</a>
+      </div>`).join("")
+    : `<p class="empty">这个节点没有登记来源。</p>`;
+
+  return `<button class="detail-back" type="button" data-back="${esc(theme.id)}">← 返回「${esc(theme.title)}」</button>
+    <p class="kicker">知识点</p>
+    <h2>${esc(node.title)}</h2>
+    <p class="detail-meta"><span>${esc(NODE_TYPE[node.type] || node.type)}</span><span>${esc(book.title)}</span><span>${esc(theme.title)}</span></p>
+    <p class="sum">${esc(node.summary)}</p>
+
+    <section class="dsec"><h3>在书里的位置</h3>
+      <div class="flow">
+        ${step("↑", node.prev)}
+        <div><span class="ar">●</span><span class="here">${esc(node.title)}</span></div>
+        ${step("↓", node.next)}
+      </div></section>
+
+    <section class="dsec"><h3>与其他知识点的关系 <b>${node.relations.length}</b></h3>${relations}</section>
+
+    <section class="dsec"><h3>来源与原文 <b>${node.sources.length}</b></h3>${sources}</section>
+
+    ${viewLinks(node.views, "还没有视图用到这个知识点。")}`;
+}
+
+function renderAside() {
+  const el = document.getElementById("aside");
+  if (selNode) { el.innerHTML = renderNodeDetails(selNode); return; }
+  if (selCell) {
+    const ls = selCell;
+    const reachable = [...new Set(ls.flatMap((l) => l.views))];
+    el.innerHTML = `<p class="kicker">跨书关系</p>` + ls.map((l) => `
+      <h2>${esc(TYPE_LABEL[l.type] || l.type)}</h2>
+      <p class="sum"><b>${esc(l.from)}</b> → <b>${esc(l.to)}</b></p>
+      <p class="sum">${esc(l.why)}</p>`).join("<hr>") +
+      viewLinks(reachable, "还没有视图展开这条关系——它目前只存在于全景里。");
+    return;
+  }
+  if (selTheme) {
+    const t = D.themes.find((x) => x.id === selTheme);
+    const b = bookOf(t.book);
+    el.innerHTML = `<p class="kicker">${esc(b.title)} · 主题</p>
+      <h2>${esc(t.title)}</h2>
+      <p class="sum">${esc(t.summary)}</p>
+      <p class="kicker">${t.n} 个知识点</p>
+      <ul class="nodelist">${t.nodes.map((n) => `<li>
+        <button type="button" data-node="${esc(n.id)}">
+          <span class="nt">${esc(n.title)}</span>
+          <span class="ntype">${NODE_TYPE[n.type] || n.type}${n.relations.length ? " · 有关系" : ""}${n.sources.length ? ` · ${n.sources.length} 来源` : ""}</span>
+          <span class="ns">${esc(n.summary)}</span>
+        </button></li>`).join("")}</ul>` +
+      viewLinks(D.themeViews[t.id] || [],
+        "还没有视图用到这个主题的节点——这里只有原始知识点，没有被组织进任何论证。");
+    return;
+  }
+  el.innerHTML = `<p class="kicker">还没有选择</p>
+    <p class="empty">左边每一列是一本书，每一格是这本书的一个主题，右侧数字是它的知识点数。带 · 的主题在另一本书里有对应内容。<br><br>
+    点主题格看它讲什么；点书名两次（先一本再一本）看两本书怎么咬合。</p>`;
+}
+
+function renderMatrix() {
+  const host = document.getElementById("matrix");
+  if (!selA || !selB) { host.innerHTML = ""; return; }
+  /* 主题多的那本书永远放纵轴。纵向滚动是免费的，横向不是——
+     10 个主题当列头意味着 14rem + 10×7.5rem ≈ 89rem，必然横向溢出。
+     所以矩阵的形状由主题数决定，不由点击顺序决定。 */
+  const [rowBook, colBook] = themesOf(selA).length >= themesOf(selB).length
+    ? [selA, selB] : [selB, selA];
+  const rows = themesOf(rowBook), colsT = themesOf(colBook);
+  const cellLinks = (r, c) => D.links.filter((l) =>
+    (l.a === r.id && l.b === c.id) || (l.a === c.id && l.b === r.id));
+  let filled = 0;
+  const body = rows.map((r) => {
+    const tds = colsT.map((c) => {
+      const ls = cellLinks(r, c);
+      if (!ls.length) return `<td class="off"></td>`;
+      filled++;
+      const key = r.id + "|" + c.id;
+      return `<td class="on"><button class="cellbtn" type="button" data-cell="${esc(key)}"
+        aria-pressed="${selCell && selCell.key === key}"
+        aria-label="${esc(r.title)} 与 ${esc(c.title)}：${esc(TYPE_LABEL[ls[0].type] || ls[0].type)}">
+        ${ls.map((l) => `<span class="tag ${esc(l.type)}">${esc(TYPE_LABEL[l.type] || l.type)}</span>`).join("")}
+        </button></td>`;
+    }).join("");
+    const empty = colsT.every((c) => !cellLinks(r, c).length);
+    return `<tr${empty ? ' class="mrow-empty"' : ""}><th scope="row">${esc(r.title)}<span class="tn">${r.n} 节点</span></th>${tds}</tr>`;
+  }).join("");
+  const isoRow = rows.filter((r) => colsT.every((c) => !cellLinks(r, c).length));
+  const isoCol = colsT.filter((c) => rows.every((r) => !cellLinks(r, c).length));
+  host.innerHTML = `<section class="matrixwrap">
+    <div class="mhead"><h2>《${esc(bookOf(rowBook).title)}》× 《${esc(bookOf(colBook).title)}》</h2>
+      <span class="meta">${rows.length} × ${colsT.length} 个主题对 · ${filled} 对有连接</span></div>
+    <p class="mlede">《${esc(bookOf(rowBook).title)}》按<b>场景阶段</b>组织，《${esc(bookOf(colBook).title)}》按<b>三种力量</b>组织。
+      两本书的连接几乎全部是「某个场景 → 该调用哪种力量」——它们不在同一维度上竞争，而是正交的。
+      <span class="axisnote">主题多的一本固定放纵轴，所以先点哪本书都得到同一张矩阵。</span></p>
+    <div class="mscroll"><table class="mx">
+      <thead><tr><th class="corner"></th>${colsT.map((c) => `<th scope="col">${esc(c.title)}<span class="tn">${c.n} 节点</span></th>`).join("")}</tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>
+    <p class="mcaption"><b>图 1</b>每一格是一对主题之间的跨书关系，标签是关系类型。斜线格表示这两个主题之间还没有被建立连接——空格和满格一样是信息：它告诉读者哪里只有单一来源，也告诉策展者哪些主题对还没有被检查过。</p>
+    <p class="isolated"><b>没有任何跨书连接的主题</b>
+      ${[...isoRow.map((t) => `《${bookOf(rowBook).title}》${t.title}（${t.n} 节点）`),
+         ...isoCol.map((t) => `《${bookOf(colBook).title}》${t.title}（${t.n} 节点）`)].map(esc).join(" · ") || "无"}</p>
+  </section>`;
+}
+
+const viewByValue = new Map(D.views.map((v) => [v.value, v]));
+/* 这一版只做了「如何让停滞的谈判重新推进？」这一个视图的样张（方向 H）。
+   其余卡片是真实条目，但还没有对应页面，点了给出说明而不是假装跳转。 */
+const BUILT_SAMPLE = { "c:restart-stalled-negotiation": "h-question-solving.html" };
+
+/** 主题 / 关系详情里的「通向哪些视图」。空集也要说话——它说明这块还没被策展组织过。 */
+function viewLinks(values, emptyText) {
+  if (!values.length) return `<div class="viewlinks"><p class="kicker">通向的视图</p>
+    <p class="none">${esc(emptyText)}</p></div>`;
+  return `<div class="viewlinks"><p class="kicker">通向的视图（${values.length}）</p><ul>` +
+    values.map((value) => {
+      const v = viewByValue.get(value);
+      return `<li><button type="button" data-goto="${esc(value)}">
+        ${esc(D.categoryLabel[v.category])} · ${esc(v.title)}</button></li>`;
+    }).join("") + "</ul></div>";
+}
+
+function bookChips(keys) {
+  return `<span class="vbooks">${keys.map((k) => {
+    const b = bookOf(k);
+    return `<i style="--bkc:${bkVar(b)}" title="${esc(b.title)}">${b.displayIndex}</i>`;
+  }).join("")}</span>`;
+}
+
+function renderAllViews() {
+  // 知识全景不进列表：它是单例，而且就是当前这一页——列进去等于给自己一个链接。
+  const order = ["question", "crossbook", "method"];
+  const listed = D.views.filter((v) => v.category !== "panorama");
+  document.getElementById("allviews").innerHTML = `
+    <div class="mhead"><h2>全部视图</h2>
+      <span class="meta">${listed.length} 个视图 · 覆盖 ${D.totals.curated} / ${D.totals.nodes} 个知识点</span></div>
+    <p class="mlede">这些是作者策展好的解读，每一个回答一个具体问题。它们只用到 ${D.totals.curated} 个知识点——
+      上面全景里其余 ${D.totals.nodes - D.totals.curated} 个还只有原始条目，没有被组织进任何一个论证。</p>
+    ${order.map((cat) => {
+      const list = listed.filter((v) => v.category === cat);
+      if (!list.length) return "";
+      return `<div class="vcat"><h3>${esc(D.categoryLabel[cat])}（${list.length}）</h3><ul class="vlist">` +
+        list.map((v) => `<li class="vrow"><button type="button" data-goto="${esc(v.value)}">
+          <span class="vmain">
+            <span class="vt">${esc(v.title)}</span>
+            <span class="vc">${esc(v.conclusion || v.reason)}</span>
+          </span>
+          ${bookChips(v.books)}
+          <span class="vnodes">${v.nodeCount} 节点${v.requiredForRelease ? ' <b class="vreq">·核心</b>' : ""}</span>
+        </button></li>`).join("") + `</ul></div>`;
+    }).join("")}
+    <p class="mcaption" id="gotohint"><b>提示</b>行里的结论是截断的——点开是完整的视图页，行只需要够你决定点不点。这一版只做了「如何让停滞的谈判重新推进？」的视图页样张（方向 H）。</p>`;
+}
+
+function renderAll() {
+  renderBand(); renderCols(); renderHint(); renderAside(); renderMatrix();
+  if (typeof syncUrl === "function") syncUrl();
+}
+
+document.addEventListener("click", (event) => {
+  const goto = event.target.closest("[data-goto]");
+  if (goto) {
+    const value = goto.dataset.goto;
+    const built = BUILT_SAMPLE[value];
+    if (built) { window.location.href = built; return; }
+    const hint = document.getElementById("gotohint");
+    hint.innerHTML = `<b>提示</b>「${esc(viewByValue.get(value).title)}」的视图页样张还没做——` +
+      `这一版只做了「如何让停滞的谈判重新推进？」（方向 H）。`;
+    hint.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  const bookBtn = event.target.closest("[data-book]");
+  if (bookBtn) {
+    const key = bookBtn.dataset.book;
+    if (!selA || (selA && selB)) { selA = key; selB = null; selCell = null; }
+    else if (key === selA) { selA = null; selB = null; selCell = null; }
+    else if (linkCount(selA, key)) { selB = key; selCell = null; }
+    renderAll();
+    return;
+  }
+  const backBtn = event.target.closest("[data-back]");
+  if (backBtn) { selNode = null; selTheme = backBtn.dataset.back; renderAll(); return; }
+
+  // 节点详情里点相关知识点会横跳到那个节点——跳过去时把所属主题也切过去，
+  // 否则返回按钮会指向一个和当前内容无关的主题。
+  const nodeBtn = event.target.closest("[data-node]");
+  if (nodeBtn) {
+    const id = nodeBtn.dataset.node;
+    const found = nodeIndex.get(id);
+    if (found) { selNode = id; selTheme = found.theme.id; selCell = null; renderAll(); revealAside(); }
+    return;
+  }
+
+  const grpBtn = event.target.closest("[data-theme]");
+  if (grpBtn) {
+    selTheme = selTheme === grpBtn.dataset.theme ? null : grpBtn.dataset.theme;
+    selCell = null;
+    selNode = null;
+    renderAll();
+    return;
+  }
+  const cellBtn = event.target.closest("[data-cell]");
+  if (cellBtn) {
+    const [a, b] = cellBtn.dataset.cell.split("|");
+    const ls = D.links.filter((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+    selCell = (selCell && selCell.key === cellBtn.dataset.cell) ? null : Object.assign(ls, { key: cellBtn.dataset.cell });
+    selTheme = null;
+    selNode = null;
+    renderAll();
+    // 窄屏时详情面板堆到矩阵下方，点格子后它可能整个在屏外——那就等于没反馈。
+    if (selCell) revealAside();
+  }
+});
+
+/** 详情面板不在视口内时把它带进来；已经可见就不动，避免无谓的跳动。 */
+function revealAside() {
+  const box = document.getElementById("aside").getBoundingClientRect();
+  const visible = box.top >= 0 && box.bottom <= window.innerHeight;
+  if (!visible) document.getElementById("aside").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+/* ── URL 状态 ──
+   单书地图里的跨书连接要能直接落到「那一对书的矩阵、那一格」，光跳首页
+   等于让读者重新点两本书、再从 12 格里找回来。静态站没有后端，状态就放
+   search params（这个项目的既有约定：除 locale 外全部视图状态都在 URL 里）。 */
+const nodeIndexHas = (id) => D.themes.some((t) => t.nodes.some((n) => n.id === id));
+
+function applyUrlState(search = window.location.search) {
+  const params = new URLSearchParams(search);
+  const a = params.get("a"), b = params.get("b");
+  if (a && D.books.some((x) => x.key === a)) selA = a;
+  if (selA && b && b !== selA && linkCount(selA, b)) selB = b;
+
+  const theme = params.get("theme");
+  if (theme && D.themes.some((t) => t.id === theme)) selTheme = theme;
+
+  const node = params.get("node");
+  if (node && nodeIndexHas(node)) { selNode = node; }
+
+  const cell = params.get("cell");
+  if (cell && selA && selB) {
+    const [x, y] = cell.split("|");
+    const ls = D.links.filter((l) => (l.a === x && l.b === y) || (l.a === y && l.b === x));
+    if (ls.length) selCell = Object.assign(ls, { key: cell });
+  }
+}
+
+/** 反过来也要写回：读者选到某一格后复制地址栏，别人打开看到的是同一格。 */
+function syncUrl() {
+  const params = new URLSearchParams();
+  if (selA) params.set("a", selA);
+  if (selB) params.set("b", selB);
+  if (selCell) params.set("cell", selCell.key);
+  if (selTheme) params.set("theme", selTheme);
+  if (selNode) params.set("node", selNode);
+  const search = params.toString();
+  try {
+    history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
+  } catch {
+    // 沙箱 iframe 或 data: 源下 History API 被禁。地址栏同步是增强，
+    // 不是功能前提——静态页不该因为宿主不给写地址栏就整个挂掉。
+  }
+}
+
+applyUrlState();
+renderHead();
+renderAllViews();
+renderAll();
+if (selCell || selTheme) revealAside();
+</script>
+</body>
+</html>

@@ -95,7 +95,7 @@ describe("publication schemas", () => {
     ).toBe(true);
     expect(
       collectionSkillManifestSchema.safeParse({
-        schemaVersion: 3,
+        schemaVersion: 4,
         key: "publication-fixture", name: "Publication Fixture",
         collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa", sourceBookKeys: ["book-a", "book-b"],
         skillBrowsePath: "dist/skills/publication-fixture--f00003", entryFile: "SKILL.md",
@@ -113,6 +113,10 @@ describe("publication schemas", () => {
           { path: "references/index.json", mediaType: "application/json" },
         ],
         moduleKeys: ["first", "second"],
+        modules: [
+          { moduleKey: "first", title: "First", category: "question", conclusion: "First conclusion.", webPath: "/collections/publication-fixture--f00003/explore/knowledge-canvas?preset=first" },
+          { moduleKey: "second", title: "Second", category: "method", conclusion: "Second conclusion.", webPath: "/collections/publication-fixture--f00003/explore/second" },
+        ],
         mode: "multi_book",
         capabilities: {
           fullChapterKnowledge: true, authoredReasoningModules: true, portableSourceQuotes: true,

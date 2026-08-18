@@ -11,12 +11,14 @@ import { buildViewIndex } from "./views/emit-view-index.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 
-async function load(): Promise<{ input: CompileInput; data: DistData }> {
+async function load(): Promise<{ input: CompileInput; data: DistData; viewIndex: ViewIndex }> {
   const input = fixtureToCompileInput(await loadFixture(FIXTURE));
   const data = buildDistData(input, {
     localSourceFingerprints: localSourceFingerprintsFor(input),
   });
-  return { input, data };
+  const canvas = await buildCanvas(input, data);
+  const methodChains = buildMethodChains(input, data);
+  return { input, data, viewIndex: buildViewIndex(data, canvas, methodChains) };
 }
 
 /** `fixtures/ui/views` 有真实的 canvas preset（power-layers）和 method chain
@@ -32,26 +34,26 @@ async function loadViewsFixture(): Promise<{
   });
   const canvas = await buildCanvas(input, data);
   const methodChains = buildMethodChains(input, data);
-  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const viewIndex = buildViewIndex(data, canvas, methodChains);
   return { input, data, viewIndex };
 }
 
 describe("buildOverview", () => {
   it("satisfies its own runtime schema", async () => {
-    const { input, data } = await load();
-    expect(() => collectionOverviewSchema.parse(buildOverview(input, data))).not.toThrow();
+    const { input, data, viewIndex } = await load();
+    expect(() => collectionOverviewSchema.parse(buildOverview(input, data, viewIndex))).not.toThrow();
   });
 
   it("orders connection summaries by connection key, not by perceived value", async () => {
-    const { input, data } = await load();
-    const overview = buildOverview(input, data);
+    const { input, data, viewIndex } = await load();
+    const overview = buildOverview(input, data, viewIndex);
     const keys = overview.connections.map((summary) => summary.connectionKey);
     expect(keys).toEqual(keys.slice().sort());
   });
 
   it("aggregates participating books and endpoint node ids from edges.json", async () => {
-    const { input, data } = await load();
-    const overview = buildOverview(input, data);
+    const { input, data, viewIndex } = await load();
+    const overview = buildOverview(input, data, viewIndex);
     expect(overview.connections.length).toBeGreaterThan(0);
     for (const summary of overview.connections) {
       expect(summary.bookKeys).toHaveLength(2);
@@ -61,8 +63,8 @@ describe("buildOverview", () => {
   });
 
   it("projects the curation title verbatim onto every connection summary", async () => {
-    const { input, data } = await load();
-    const overview = buildOverview(input, data);
+    const { input, data, viewIndex } = await load();
+    const overview = buildOverview(input, data, viewIndex);
     const titleByKey = new Map(input.connections.connections.map((c) => [c.key, c.title]));
     for (const summary of overview.connections) {
       expect(summary.title).toBe(titleByKey.get(summary.connectionKey));
@@ -143,8 +145,8 @@ describe("buildOverview", () => {
   it("counts theme coverage across every book in the collection", async () => {
     /** 只统计书内节点：综合节点不属于任何 Book Map 主题（P0-D2）。minimal 目前没有综合节点，
         这条公式与 data.nodes.length 在数值上等价，但后者一旦出现综合节点就会假失败。 */
-    const { input, data } = await load();
-    const overview = buildOverview(input, data);
+    const { input, data, viewIndex } = await load();
+    const overview = buildOverview(input, data, viewIndex);
     const covered = overview.themeCoverage.reduce((total, theme) => total + theme.nodeCount, 0);
     expect(covered).toBe(data.nodes.filter((node) => node.bookKey !== null).length);
   });
@@ -152,12 +154,12 @@ describe("buildOverview", () => {
   it("reports an explicit empty state instead of omitting the field", async () => {
     /** 规格 §6.2：多书 Collection 没有可靠关联时显示"暂无关联"。
         缺字段和空数组在 UI 里是两回事——前者是 bug，后者是状态。 */
-    const { input, data } = await load();
+    const { input, data, viewIndex } = await load();
     const inputWithoutConnections: CompileInput = { ...input, connections: { connections: [] } };
     const dataWithoutCrossBookEdges = buildDistData(inputWithoutConnections, {
       localSourceFingerprints: localSourceFingerprintsFor(inputWithoutConnections),
     });
-    const overview = buildOverview(inputWithoutConnections, dataWithoutCrossBookEdges);
+    const overview = buildOverview(inputWithoutConnections, dataWithoutCrossBookEdges, viewIndex);
     expect(overview.connections).toEqual([]);
     // 主题覆盖不依赖跨书连接，去掉 connections 之后节点总数应保持不变
     const covered = overview.themeCoverage.reduce((total, theme) => total + theme.nodeCount, 0);
@@ -165,9 +167,9 @@ describe("buildOverview", () => {
   });
 
   it("is deterministic and canonically ordered across runs", async () => {
-    const { input, data } = await load();
-    expect(JSON.stringify(buildOverview(input, data))).toBe(
-      JSON.stringify(buildOverview(input, data)),
+    const { input, data, viewIndex } = await load();
+    expect(JSON.stringify(buildOverview(input, data, viewIndex))).toBe(
+      JSON.stringify(buildOverview(input, data, viewIndex)),
     );
   });
 
@@ -176,7 +178,10 @@ describe("buildOverview", () => {
     const data = buildDistData(input, {
       localSourceFingerprints: localSourceFingerprintsFor(input),
     });
-    const overview = buildOverview(input, data);
+    const canvas = await buildCanvas(input, data);
+    const methodChains = buildMethodChains(input, data);
+    const viewIndex = buildViewIndex(data, canvas, methodChains);
+    const overview = buildOverview(input, data, viewIndex);
     expect(overview.recommendedConnectionKeys).toEqual(
       input.views.overview!.recommendedConnectionKeys,
     );
@@ -186,7 +191,7 @@ describe("buildOverview", () => {
   });
 
   it("rejects duplicate and unknown recommendation keys", async () => {
-    const { input, data } = await load();
+    const { input, data, viewIndex } = await load();
     const connectionKey = input.connections.connections[0]!.key;
     const duplicate = {
       ...input,
@@ -198,7 +203,7 @@ describe("buildOverview", () => {
         },
       },
     };
-    expect(() => buildOverview(duplicate, data)).toThrow(/重复/);
+    expect(() => buildOverview(duplicate, data, viewIndex)).toThrow(/重复/);
     const unknown = {
       ...input,
       views: {
@@ -209,6 +214,6 @@ describe("buildOverview", () => {
         },
       },
     };
-    expect(() => buildOverview(unknown, data)).toThrow(/不存在/);
+    expect(() => buildOverview(unknown, data, viewIndex)).toThrow(/不存在/);
   });
 });

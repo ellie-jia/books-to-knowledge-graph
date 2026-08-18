@@ -8,6 +8,7 @@ import { relationTypeLabel } from "../i18n/relation-label.js";
 import { buildCanvasModel } from "./canvas-model.js";
 import { CanvasControls } from "./CanvasControls.js";
 import { applyCanvasFocus, type CanvasFocus } from "./focus-model.js";
+import type { NodeDetailsOpenHandler } from "../components/NodeDetails.js";
 
 const ALL_FOCUS: CanvasFocus = { bookKey: null, bookKeys: null, provenance: null, relation: null };
 
@@ -45,7 +46,10 @@ export type MobileKnowledgeCanvasProps = {
   readonly nodes: readonly KnowledgeNode[];
   readonly edges: readonly KnowledgeEdge[];
   readonly books: readonly BookRuntime[];
-  readonly onOpenNode: (nodeId: string) => void;
+  readonly onOpenNode: NodeDetailsOpenHandler;
+  readonly guideFocus?: { readonly nodeIds: ReadonlySet<string>; readonly edgeIds: ReadonlySet<string> };
+  readonly ariaLabel?: string;
+  readonly hideFocusControls?: boolean;
 };
 
 /**
@@ -55,7 +59,7 @@ export type MobileKnowledgeCanvasProps = {
  * semantic tracks (all cards, non-matching ones reordered after but never removed) → explicit
  * relation cards → a common-question support-synthesis card section.
  */
-export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode }: MobileKnowledgeCanvasProps) {
+export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode, guideFocus, ariaLabel, hideFocusControls = false }: MobileKnowledgeCanvasProps) {
   const { t } = useTranslation();
   const [focus, setFocus] = useState<CanvasFocus>(ALL_FOCUS);
 
@@ -67,6 +71,8 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
   const edgesById = useMemo(() => new Map(edges.map((e) => [e.id, e])), [edges]);
   const bookByKey = useMemo(() => new Map(books.map((b) => [b.key, b])), [books]);
   const model = useMemo(() => buildCanvasModel(preset, nodesById, edgesById), [preset, nodesById, edgesById]);
+  const authoredNodeIds = useMemo(() => model.nodes.map((entry) => entry.node.id), [model.nodes]);
+  const openNode = (nodeId: string): void => onOpenNode(nodeId, { sequence: authoredNodeIds });
   const relationTypes = useMemo(
     () => [
       ...new Set(
@@ -78,8 +84,9 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
     [model.edges],
   );
   const focusResult = useMemo(
-    () =>
-      applyCanvasFocus(
+    () => guideFocus
+      ? { emphasizedNodeIds: new Set(guideFocus.nodeIds), emphasizedEdgeIds: new Set(guideFocus.edgeIds) }
+      : applyCanvasFocus(
         nodes,
         edges,
         {
@@ -89,7 +96,7 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
         },
         focus,
       ),
-    [nodes, edges, model, focus],
+    [nodes, edges, model, focus, guideFocus],
   );
 
   const groupById = useMemo(() => new Map(model.groups.map((entry) => [entry.group.id, entry.group])), [model]);
@@ -173,24 +180,26 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
   const hasActiveFocus = focus.bookKeys !== null || focus.provenance !== null || focus.relation !== null;
 
   return (
-    <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas">
-      {/* F-06: the ViewPicker overview button right above already shows this exact label on full-graph. */}
+    <div className="mobile-knowledge-canvas" data-testid="mobile-knowledge-canvas" {...(ariaLabel ? { role: "region", "aria-label": ariaLabel } : {})}>
+      {/* F-06: the panorama surface already shows this exact label on full-graph. */}
       <p className={preset.kind === "full-graph" ? "mobile-knowledge-canvas-title visually-hidden" : "mobile-knowledge-canvas-title"}>
         {preset.kind === "full-graph" ? t("common:explore.knowledgeOverviewLabel") : preset.title}
       </p>
       <p className="mobile-knowledge-canvas-reason">{preset.reason}</p>
       {preset.subject ? <p className="mobile-knowledge-canvas-subject">{preset.subject}</p> : null}
-      <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
-      <div className="knowledge-canvas-status-row">
-        <p className="knowledge-canvas-node-count">
-          {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
-        </p>
-        {hasActiveFocus ? (
-          <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
-            {t("common:canvas.resetFocus")}
-          </button>
-        ) : null}
-      </div>
+      {!hideFocusControls ? <>
+        <CanvasControls key={preset.key} focus={focus} onChange={setFocus} books={canvasBooks} relationTypes={relationTypes} />
+        <div className="knowledge-canvas-status-row">
+          <p className="knowledge-canvas-node-count">
+            {t("common:canvas.nodeCountStat", { visible: visibleNodeCount, total: totalNodeCount })}
+          </p>
+          {hasActiveFocus ? (
+            <button type="button" className="knowledge-canvas-reset-focus" onClick={() => setFocus(ALL_FOCUS)}>
+              {t("common:canvas.resetFocus")}
+            </button>
+          ) : null}
+        </div>
+      </> : null}
 
       {tracks.map((track) => {
         // The fallback single-theme case already carries the track's own title as its one
@@ -201,7 +210,7 @@ export function MobileKnowledgeCanvas({ preset, nodes, edges, books, onOpenNode 
         return (
           <div key={track.key} data-testid="mobile-knowledge-track">
             {isFlatFallback ? null : <h2 className="mobile-track-heading">{track.title}</h2>}
-            <ThemeNodeGrid variant="canvas" themes={track.themes} onOpenNode={onOpenNode} />
+            <ThemeNodeGrid variant="canvas" themes={track.themes} onOpenNode={openNode} />
           </div>
         );
       })}

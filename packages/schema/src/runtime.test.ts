@@ -112,8 +112,8 @@ describe("distIndexSchema", () => {
     name: "Fixture Collection",
     description: "两本虚构样书的互补方法比较，仅用于测试。",
     books: [
-      { bookKey: "fixture-alpha", title: "Fixture Alpha" },
-      { bookKey: "fixture-beta", title: "Fixture Beta" },
+      { bookKey: "fixture-alpha", title: "Fixture Alpha", displayIndex: 1, colorToken: "book-1" },
+      { bookKey: "fixture-beta", title: "Fixture Beta", displayIndex: 2, colorToken: "book-2" },
     ],
     bookCount: 2,
     presentationCount: 1,

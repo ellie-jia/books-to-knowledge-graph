@@ -33,6 +33,7 @@ import type { LocalSources } from "./emit-local-sources.js";
 import type { IdentityCandidates } from "./identity-ledger.js";
 import type { SkillBuild } from "./skill/build-skill.js";
 import { validateSkillStructure } from "./skill/validate-skill-structure.js";
+import { buildViewIndex } from "./views/emit-view-index.js";
 
 /**
  * Optional publish-only payload: `compile staging` never has these (no Skill scan, no build
@@ -67,9 +68,9 @@ export function validateOutputs(
   overview: unknown,
   distIndex: unknown,
   identityCandidates: IdentityCandidates,
-  canvas?: KnowledgePresentation,
-  methodChains: readonly MethodChainRuntime[] = [],
-  viewIndex?: ViewIndex,
+  canvas: KnowledgePresentation,
+  methodChains: readonly MethodChainRuntime[],
+  viewIndex: ViewIndex,
   publicationExtras?: PublicationValidationExtras,
 ): void {
   collectionSchema.parse(data.collection);
@@ -103,9 +104,13 @@ export function validateOutputs(
   distIndexSchema.parse(distIndex);
   for (const ledger of Object.values(identityCandidates.books)) identityLockSchema.parse(ledger);
   identityLockSchema.parse(identityCandidates.collection);
-  if (canvas) knowledgePresentationSchema.parse(canvas);
+  knowledgePresentationSchema.parse(canvas);
   for (const chain of methodChains) methodChainRuntimeSchema.parse(chain);
-  if (viewIndex) viewIndexSchema.parse(viewIndex);
+  viewIndexSchema.parse(viewIndex);
+  const canonicalViewIndex = buildViewIndex(data, canvas, methodChains);
+  if (JSON.stringify(canonicalViewIndex) !== JSON.stringify(viewIndex)) {
+    throw new Error("views/index.json：ViewIndex 与 Canvas、MethodChain、nodes.json、edges.json 的规范重建结果不一致");
+  }
   const digestEntries = publicationExtras?.chapterDigests ?? [];
   const digestKeys = new Set<string>();
   const parsedDigestEntries: Array<{ readonly bookKey: string; readonly digest: import("@bkg/schema").ChapterDigestRuntime }> = [];
@@ -154,6 +159,7 @@ export function validateOutputs(
       books: bookRuntimes,
       chapterDigests: parsedDigestEntries,
       nodes: data.nodes,
+      viewIndex,
       portableQuoteTexts: data.sources.map((source) => source.quote),
       portableQuoteOverlap: data.collection.contentLocale === "zh-CN"
         ? "［此处摘要与可携带引用重合，请按 source key 核验］"

@@ -6,6 +6,7 @@ import type { CanvasRuntimeGroup, CanvasRuntimePreset } from "@bkg/schema/src/ca
 import type { KnowledgeEdge, KnowledgeNode } from "@bkg/schema/src/knowledge.js";
 import { stubMatchMedia } from "../hooks/match-media.test-support.js";
 import { i18nReady } from "../i18n/index.js";
+import { CollectionWorkspaceRailProvider } from "../components/collection-workspace-rail-context.js";
 import { KnowledgeCanvas } from "./KnowledgeCanvas.js";
 
 const { fitViewMock, zoomInMock, zoomOutMock, reactFlowPropsMock } = vi.hoisted(() => ({
@@ -280,14 +281,16 @@ function renderCanvas(
   const onOpenNode = vi.fn();
   const { edges = EDGES, ...canvasProps } = overrides;
   render(
-    <KnowledgeCanvas
-      preset={preset}
-      nodes={NODES}
-      edges={edges}
-      books={BOOKS}
-      onOpenNode={onOpenNode}
-      {...canvasProps}
-    />,
+    <CollectionWorkspaceRailProvider>
+      <KnowledgeCanvas
+        preset={preset}
+        nodes={NODES}
+        edges={edges}
+        books={BOOKS}
+        onOpenNode={onOpenNode}
+        {...canvasProps}
+      />
+    </CollectionWorkspaceRailProvider>,
   );
   return { onOpenNode };
 }
@@ -364,6 +367,28 @@ describe("KnowledgeCanvas — React Flow is fully controlled", () => {
   it("does not set a legacy numeric fitView duration when reduced motion is requested", () => {
     renderCanvas(FULL_GRAPH_PRESET, { reducedMotion: true });
     expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({ duration: 0 }));
+  });
+
+  it("re-fits from current geometry after two layout frames", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    }));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    renderCanvas(FULL_GRAPH_PRESET);
+    fitViewMock.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "适应画布" }));
+    expect(fitViewMock).not.toHaveBeenCalled();
+    frames.shift()?.(0);
+    expect(fitViewMock).not.toHaveBeenCalled();
+    frames.shift()?.(16);
+
+    expect(fitViewMock).toHaveBeenCalledWith(expect.objectContaining({
+      nodes: FULL_GRAPH_PRESET.fitNodeIds.map((id) => ({ id })),
+      padding: "48px",
+    }));
   });
 
   it("re-fits when switching to a different preset", () => {
@@ -525,7 +550,7 @@ describe("KnowledgeCanvas — relation details", () => {
     renderCanvas(COMMON_QUESTION_PRESET);
 
     fireEvent.click(document.querySelector('[data-testid="rf__edge-e_ab"]')!);
-    expect(await screen.findByRole("dialog", { name: "关系说明" })).toBeTruthy();
+    expect(await screen.findByRole("complementary", { name: "关系说明" })).toBeTruthy();
     expect(screen.getByTestId("canvas-relation-details-explanation")).toHaveTextContent("解释-e_ab");
     expect(screen.getByText("标题-n_a", { selector: "strong" })).toBeTruthy();
     expect(screen.getByText("标题-n_b", { selector: "strong" })).toBeTruthy();
@@ -537,7 +562,7 @@ describe("KnowledgeCanvas — relation details", () => {
     fireEvent.click(document.querySelector('[data-id="n_c"] button')!);
     fireEvent.click(document.querySelector('[data-testid="rf__edge-support-0"]')!);
 
-    const dialog = await screen.findByRole("dialog", { name: "关系说明" });
+    const dialog = await screen.findByRole("complementary", { name: "关系说明" });
     expect(within(dialog).getByText("支持综合")).toBeTruthy();
     expect(within(dialog).getByText("知识依据")).toBeTruthy();
     expect(within(dialog).getByText("综合结论")).toBeTruthy();
@@ -552,7 +577,7 @@ describe("KnowledgeCanvas — relation details", () => {
 
     fireEvent.keyDown(edgeElement, { key: "Enter" });
 
-    expect(await screen.findByRole("dialog", { name: "关系说明" })).toBeTruthy();
+    expect(await screen.findByRole("complementary", { name: "关系说明" })).toBeTruthy();
     expect(screen.getByTestId("canvas-relation-details-explanation")).toHaveTextContent("解释-e_ab");
   });
 });
@@ -588,7 +613,7 @@ describe("KnowledgeCanvas — focus controls", () => {
     // pointer/mouse events leave unset and d3 doesn't guard against; this is a jsdom/d3
     // interaction quirk, not a real-browser one, and orthogonal to what this test verifies.
     fireEvent.click(otherBookNode);
-    expect(onOpenNode).toHaveBeenCalledWith("n_b");
+    expect(onOpenNode).toHaveBeenCalledWith("n_b", { sequence: ["n_a", "n_b"] });
   });
 
   it("strengthens a cross-book edge when cross-book relation focus is active", async () => {
@@ -597,7 +622,7 @@ describe("KnowledgeCanvas — focus controls", () => {
     const edgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;
     expect(edgePath.style.strokeWidth).toBe("1.5");
 
-    await chooseRelation("跨书关联");
+    await chooseRelation("跨书关系");
 
     expect(document.querySelector(".knowledge-canvas-flow")).toHaveAttribute("data-relation-focus", "cross-book");
     const focusedEdgePath = document.querySelector('[data-testid="rf__edge-e_ab"] path') as SVGPathElement;

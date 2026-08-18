@@ -1,5 +1,5 @@
-import type { BookRuntime, Collection, LocalSourceChapter, SourceSpan } from "@bkg/schema";
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { BookRuntime, Collection, KnowledgeNode, LocalSourceChapter, SourceSpan } from "@bkg/schema";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, type LoaderFunctionArgs, useLoaderData, useSearchParams } from "react-router-dom";
 import { ChapterReader } from "../components/ChapterReader.js";
@@ -13,13 +13,19 @@ import {
   loadLocalChapter,
   type LocalSourceAvailability,
 } from "../data/local-source-availability.js";
-import { loadBook, loadCollection, loadSources } from "../data/runtime-data.js";
+import { loadBook, loadCollection, loadNodes, loadSources } from "../data/runtime-data.js";
+import {
+  buildSourceEvidenceModel,
+  resolveSourceEvidenceSelection,
+  type SourceEvidenceModel,
+} from "../sources/source-evidence-model.js";
 import { useMediaQuery } from "../hooks/use-media-query.js";
 
 export type SourceBrowserLoaderData = {
   readonly routeKey: string;
   readonly collection: Collection;
   readonly books: readonly BookRuntime[];
+  readonly nodes: readonly KnowledgeNode[];
   readonly sources: readonly SourceSpan[];
 };
 
@@ -27,12 +33,15 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<S
   const routeKey = params.routeKey!;
   const signal = request.signal;
   const collection = await loadCollection(routeKey, signal);
-  const [books, sources] = await Promise.all([
+  const [books, sources, nodes] = await Promise.all([
     Promise.all(collection.bookKeys.map((bookKey) => loadBook(bookKey, signal))),
     loadSources(routeKey, signal),
+    loadNodes(routeKey, signal),
   ]);
-  return { routeKey, collection, books, sources };
+  return { routeKey, collection, books, nodes, sources };
 }
+
+type SourceMode = "reader" | "evidence";
 
 type BookResolution =
   | { readonly status: "resolving" }
@@ -46,29 +55,90 @@ type ChapterState =
   | { readonly status: "loaded"; readonly chapter: LocalSourceChapter }
   | { readonly status: "error" };
 
+function readerHref(routeKey: string, bookKey: string, chapterKey: string, sourceKey: string | null = null): string {
+  const params = new URLSearchParams({ mode: "reader", book: bookKey, chapter: chapterKey });
+  if (sourceKey !== null) params.set("source", sourceKey);
+  return `/collections/${encodeURIComponent(routeKey)}/sources?${params.toString()}`;
+}
+
+function bookMapHref(routeKey: string, bookKey: string, chapterKey: string, nodeId: string): string {
+  const search = new URLSearchParams({ chapter: chapterKey, node: nodeId });
+  return `/collections/${encodeURIComponent(routeKey)}/books/${encodeURIComponent(bookKey)}?${search.toString()}`;
+}
+
+function portableChapters(book: SourceEvidenceModel["books"][number] | null) {
+  return book?.chapters ?? [];
+}
+
 /**
- * P0-E1 按章浏览来源正文。loader 只取 portable collection/books/sources，从不预取章节
- * 正文——正文只在用户实际选定 book+chapter 后按需请求一份（规格 §8.7/§6.10）。
+ * Sources has two deliberately separate data boundaries. Reader mode may resolve local full text
+ * after a portable selection; evidence mode renders only BookRuntime, SourceSpan, and KnowledgeNode
+ * projections and never probes local availability or requests a local chapter.
  */
 export function SourceBrowserPage() {
   const { t } = useTranslation();
-  const { routeKey, collection, books, sources } = useLoaderData() as SourceBrowserLoaderData;
+  const { routeKey, collection, books, nodes, sources } = useLoaderData() as SourceBrowserLoaderData;
   const [searchParams, setSearchParams] = useSearchParams();
   const [outlineOpen, setOutlineOpen] = useState(false);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const chapterTitleRef = useRef<HTMLHeadingElement>(null);
 
   const bookByKey = useMemo(() => new Map(books.map((book) => [book.key, book])), [books]);
+  const evidenceModel = useMemo(() => buildSourceEvidenceModel({ books, nodes, sources }), [books, nodes, sources]);
+  const evidenceBookByKey = useMemo(
+    () => new Map(evidenceModel.books.map((book) => [book.bookKey, book])),
+    [evidenceModel.books],
+  );
+  const sourceByKey = useMemo(() => new Map(sources.map((source) => [source.key, source])), [sources]);
+
+  const requestedMode = searchParams.get("mode");
+  const mode: SourceMode = requestedMode === "evidence" ? "evidence" : "reader";
   const requestedBookKey = searchParams.get("book");
   const requestedChapterKey = searchParams.get("chapter");
   const requestedSourceKey = searchParams.get("source");
+  const requestedBookExists = requestedBookKey !== null && bookByKey.has(requestedBookKey);
+  const bookCatalogSignature = collection.bookKeys
+    .map((bookKey) => `${bookKey}:${bookByKey.get(bookKey)?.localSourceFingerprint ?? ""}`)
+    .join("|");
+
+  const portableSelection = useMemo(
+    () =>
+      resolveSourceEvidenceSelection(evidenceModel, {
+        bookKey: requestedBookKey,
+        chapterKey: requestedChapterKey,
+        sourceKey: requestedSourceKey,
+      }),
+    [evidenceModel, requestedBookKey, requestedChapterKey, requestedSourceKey],
+  );
+  const portableBook = evidenceBookByKey.get(portableSelection.bookKey) ?? evidenceModel.books[0] ?? null;
+  const portableChapter = portableBook?.chapters.find((chapter) => chapter.chapterKey === portableSelection.chapterKey) ?? null;
 
   const [bookResolution, setBookResolution] = useState<BookResolution>({ status: "resolving" });
 
-  // 有 ?book= 且是 Collection 成员：只探测这一本，尊重用户的显式选择（哪怕它不是 ready）。
-  // 没有或无效：按 collection.bookKeys 顺序逐本探测，命中第一个 ready 就停，不必探测全部。
+  useEffect(() => {
+    if (mode !== "evidence" || !portableSelection.needsReplace) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        const source = portableSelection.sourceKey;
+        next.delete("book");
+        next.delete("chapter");
+        next.delete("source");
+        next.set("book", portableSelection.bookKey);
+        next.set("chapter", portableSelection.chapterKey);
+        if (source !== null) next.set("source", source);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [mode, portableSelection, setSearchParams]);
+
+  // Reader resolution remains ordered and availability-aware. Evidence mode never enters this
+  // effect, so a portable audit is usable even when every local source probe would fail.
   useEffect(() => {
     let cancelled = false;
+    if (mode !== "reader") return () => { cancelled = true; };
+
     setBookResolution({ status: "resolving" });
 
     async function resolve(): Promise<void> {
@@ -99,76 +169,105 @@ export function SourceBrowserPage() {
     return () => {
       cancelled = true;
     };
-  }, [requestedBookKey, bookByKey, collection.bookKeys]);
+  }, [bookCatalogSignature, mode, requestedBookKey]);
 
-  const activeBook = bookResolution.status === "resolved" ? (bookByKey.get(bookResolution.bookKey) ?? null) : null;
-  const ready =
+  const readerResolvedBookKey = bookResolution.status === "resolved" ? bookResolution.bookKey : null;
+  const readerReadyAvailability =
     bookResolution.status === "resolved" && bookResolution.availability.state === "ready"
       ? bookResolution.availability
       : null;
-
-  const chapters = ready?.index.chapters ?? [];
-  const validChapterKeys = useMemo(() => new Set(chapters.map((chapter) => chapter.chapterKey)), [chapters]);
-  const isInvalidChapter = ready !== null && requestedChapterKey !== null && !validChapterKeys.has(requestedChapterKey);
-  const activeChapterKey =
-    ready === null
+  const readerReadyIdentity =
+    readerReadyAvailability === null
       ? null
-      : requestedChapterKey !== null && !isInvalidChapter
+      : `${readerReadyAvailability.index.bookKey}:${readerReadyAvailability.index.localSourceFingerprint}`;
+  const readerDisplayBookKey =
+    readerResolvedBookKey ??
+    (requestedBookExists ? requestedBookKey : null) ??
+    evidenceModel.books[0]?.bookKey ??
+    books[0]?.key ??
+    "";
+  const activeReaderBook = readerResolvedBookKey === null ? null : bookByKey.get(readerResolvedBookKey) ?? null;
+  const readerChapters = readerReadyAvailability?.index.chapters ?? [];
+  const readerChapterKeys = useMemo(() => new Set(readerChapters.map((chapter) => chapter.chapterKey)), [readerChapters]);
+  const isInvalidReaderChapter =
+    mode === "reader" && readerReadyAvailability !== null && requestedChapterKey !== null && !readerChapterKeys.has(requestedChapterKey);
+  const activeReaderChapterKey =
+    readerReadyAvailability === null
+      ? null
+      : requestedChapterKey !== null && !isInvalidReaderChapter
         ? requestedChapterKey
-        : (chapters[0]?.chapterKey ?? null);
-  const activeChapter = chapters.find((chapter) => chapter.chapterKey === activeChapterKey) ?? null;
+        : (readerChapters[0]?.chapterKey ?? null);
+  const activeChapterKey = mode === "evidence" ? portableSelection.chapterKey : activeReaderChapterKey;
+  const activeChapters = mode === "evidence" ? portableChapters(portableBook) : readerChapters;
+  const activeBookTitle = mode === "evidence" ? portableBook?.title ?? "" : activeReaderBook?.title ?? "";
 
-  // 规范化 book/chapter：只有当解析结果和 URL 已声明的不一致时才 replace，避免每次渲染都写
-  // history；没有任何 ready 书时不写 book，保留“暂无可用本地原文”这一诚实状态。
+  // Normalization is replace-only. Deliberate mode/book/chapter selection uses push so Back returns
+  // to the previous mode identity, including the reader URL that preceded an evidence audit.
   useEffect(() => {
-    if (bookResolution.status !== "resolved") return;
-    const needsBookFix = requestedBookKey !== bookResolution.bookKey;
-    const needsChapterFix = ready !== null && requestedChapterKey !== activeChapterKey;
-    if (!needsBookFix && !needsChapterFix) return;
+    if (mode !== "reader" || bookResolution.status !== "resolved") return;
+    const needsModeFix = requestedMode !== "reader";
+    const needsBookFix = requestedBookKey !== readerResolvedBookKey;
+    const needsChapterFix = readerReadyAvailability !== null && requestedChapterKey !== activeReaderChapterKey;
+    if (!needsModeFix && !needsBookFix && !needsChapterFix) return;
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
-        next.set("book", bookResolution.bookKey);
-        if (activeChapterKey !== null) next.set("chapter", activeChapterKey);
+        const source = next.get("source");
+        next.delete("mode");
+        next.delete("book");
+        next.delete("chapter");
+        next.delete("source");
+        next.set("mode", "reader");
+        next.set("book", readerResolvedBookKey!);
+        if (activeReaderChapterKey !== null) next.set("chapter", activeReaderChapterKey);
         else next.delete("chapter");
+        if (source !== null) next.set("source", source);
         return next;
       },
       { replace: true },
     );
-  }, [bookResolution, requestedBookKey, requestedChapterKey, activeChapterKey, ready, setSearchParams]);
+  }, [activeReaderChapterKey, mode, readerReadyAvailability, readerResolvedBookKey, requestedBookKey, requestedChapterKey, requestedMode, bookResolution.status, setSearchParams]);
+
+  useEffect(() => {
+    if (mode !== "reader" || requestedMode === "reader" || bookResolution.status === "resolving" || bookResolution.status === "resolved") return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("mode", "reader");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [bookResolution.status, mode, requestedMode, setSearchParams]);
 
   const [chapterState, setChapterState] = useState<ChapterState>({ status: "idle" });
 
-  // 只有选定 book/chapter 之后才请求一份 chapter JSON；effect cleanup abort 上一个请求，
-  // 章节切换时不会预取旧章节的残留响应，AbortError 不写错误 state。
   useEffect(() => {
-    if (ready === null || activeChapterKey === null) {
+    if (mode !== "reader" || readerReadyAvailability === null || activeReaderChapterKey === null) {
       setChapterState({ status: "idle" });
       return;
     }
     const controller = new AbortController();
     setChapterState({ status: "loading" });
-    loadLocalChapter(ready, activeChapterKey, controller.signal)
+    loadLocalChapter(readerReadyAvailability, activeReaderChapterKey, controller.signal)
       .then((chapter) => setChapterState({ status: "loaded", chapter }))
       .catch((error: unknown) => {
         if (isAbortError(error)) return;
         setChapterState({ status: "error" });
       });
     return () => controller.abort();
-  }, [ready, activeChapterKey]);
+  }, [activeReaderChapterKey, mode, readerReadyIdentity]);
 
   const activeSource = useMemo(() => {
-    if (chapterState.status !== "loaded" || activeChapterKey === null || activeBook === null) return null;
+    if (mode !== "reader" || chapterState.status !== "loaded" || activeReaderChapterKey === null || activeReaderBook === null) return null;
     if (requestedSourceKey === null) return null;
     const span = sources.find((candidate) => candidate.key === requestedSourceKey);
-    if (!span || span.bookKey !== activeBook.key || span.chapterKey !== activeChapterKey) return null;
+    if (!span || span.bookKey !== activeReaderBook.key || span.chapterKey !== activeReaderChapterKey) return null;
     return span;
-  }, [chapterState.status, activeChapterKey, activeBook, requestedSourceKey, sources]);
+  }, [activeReaderBook, activeReaderChapterKey, chapterState.status, mode, requestedSourceKey, sources]);
 
-  // 无效/不一致的 source（不存在，或引用了当前 book/chapter 之外的内容）只清掉这一个参数，
-  // 不影响已经选定的 book/chapter。
   useEffect(() => {
-    if (chapterState.status !== "loaded" || requestedSourceKey === null || activeSource !== null) return;
+    if (mode !== "reader" || chapterState.status !== "loaded" || requestedSourceKey === null || activeSource !== null) return;
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -177,7 +276,7 @@ export function SourceBrowserPage() {
       },
       { replace: true },
     );
-  }, [chapterState.status, requestedSourceKey, activeSource, setSearchParams]);
+  }, [activeSource, chapterState.status, mode, requestedSourceKey, setSearchParams]);
 
   useEffect(() => {
     if (activeSource === null) return;
@@ -187,7 +286,6 @@ export function SourceBrowserPage() {
     chapterTitleRef.current?.focus();
   }, [activeSource, prefersReducedMotion]);
 
-  // 多个 portable source span 命中同一 anchor 时对 node id 去重，不能把重叠证据的知识点算两次。
   const referencingNodeIds = useMemo(() => {
     if (activeSource === null) return [];
     const anchorSet = new Set(activeSource.anchorIds);
@@ -200,6 +298,18 @@ export function SourceBrowserPage() {
     return [...nodeIds].sort();
   }, [activeSource, sources]);
 
+  function handleSelectMode(nextMode: SourceMode): void {
+    if (nextMode === mode) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("mode", nextMode);
+        return next;
+      },
+      { replace: false },
+    );
+  }
+
   function handleSelectChapter(chapterKey: string): void {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -211,181 +321,257 @@ export function SourceBrowserPage() {
   }
 
   function handleSelectBook(bookKey: string): void {
-    if (activeBook?.key === bookKey) return;
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous);
-      next.set("book", bookKey);
-      next.delete("chapter");
-      next.delete("source");
-      return next;
-    });
+    if (mode === "evidence") {
+      const nextBook = evidenceBookByKey.get(bookKey);
+      if (!nextBook) return;
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("book", bookKey);
+        next.set("chapter", nextBook.chapters[0]!.chapterKey);
+        next.delete("source");
+        return next;
+      });
+    } else {
+      if (readerDisplayBookKey === bookKey && requestedBookKey === bookKey) return;
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("book", bookKey);
+        next.delete("chapter");
+        next.delete("source");
+        return next;
+      });
+    }
     setOutlineOpen(false);
   }
 
-  if (bookResolution.status === "resolving") {
+  function renderModeSwitch() {
     return (
-      <div data-testid="page-sources">
-        <h1>{t("navigation:page.sources")}</h1>
-        <p role="status">{t("common:loading")}</p>
+      <div className="source-mode-switch" role="group" aria-label={t("common:sources.modeLabel")}>
+        <button type="button" aria-pressed={mode === "reader"} onClick={() => handleSelectMode("reader")}>
+          <b>{t("common:sources.readerTitle")}</b>
+          <span>{t("common:sources.readerDescription")}</span>
+        </button>
+        <button type="button" aria-pressed={mode === "evidence"} onClick={() => handleSelectMode("evidence")}>
+          <b>{t("common:sources.evidenceTitle")}</b>
+          <span>{t("common:sources.evidenceDescription")}</span>
+        </button>
       </div>
     );
   }
 
-  if (bookResolution.status === "error") {
+  function renderMobileContext(): ReactNode {
     return (
-      <div data-testid="page-sources">
-        <h1>{t("navigation:page.sources")}</h1>
+      <div className="source-mobile-context" data-testid="source-mobile-context">
+        <strong>{activeBookTitle}</strong>
+        <button type="button" className="book-outline-toggle" aria-label={t("common:sourceBrowser.viewOutline")} onClick={() => setOutlineOpen(true)}>
+          <span className="source-mobile-context-chapter">{activeChapters.find((chapter) => chapter.chapterKey === activeChapterKey)?.title ?? ""}</span>
+          <span className="source-mobile-context-action">{t("common:sourceBrowser.viewOutline")}</span>
+        </button>
+      </div>
+    );
+  }
+
+  function renderChapterWorkspace(content: ReactNode): ReactNode {
+    return (
+      <>
+        {renderMobileContext()}
+        <Overlay
+          placement="side"
+          open={outlineOpen}
+          labelledBy="source-outline-heading"
+          onClose={() => setOutlineOpen(false)}
+        >
+          <h2 id="source-outline-heading">{t("common:sourceBrowser.outlineLabel")}</h2>
+          <SourceOutline
+            bookTitle={activeBookTitle}
+            chapters={activeChapters}
+            activeChapterKey={activeChapterKey}
+            onSelectChapter={handleSelectChapter}
+          />
+        </Overlay>
+
+        <div className="source-workspace">
+          <SourceOutline
+            bookTitle={activeBookTitle}
+            chapters={activeChapters}
+            activeChapterKey={activeChapterKey}
+            onSelectChapter={handleSelectChapter}
+            className="source-chapter-rail"
+          />
+          <div className="source-workspace-content">
+            <label className="source-chapter-select">
+              <span>{t("common:sourceBrowser.outlineLabel")}</span>
+              <select aria-label={t("common:sourceBrowser.outlineLabel")} value={activeChapterKey ?? ""} onChange={(event) => handleSelectChapter(event.target.value)}>
+                {activeChapters.map((chapter) => (
+                  <option key={chapter.chapterKey} value={chapter.chapterKey}>{chapter.title}</option>
+                ))}
+              </select>
+            </label>
+            {content}
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  function renderEvidenceCoverage(): ReactNode {
+    return (
+      <section className="source-coverage" aria-labelledby="source-coverage-heading" data-testid="source-coverage">
+        <h2 id="source-coverage-heading">{t("common:sources.coverageHeading")}</h2>
+        {evidenceModel.books.map((book) => (
+          <div className="source-coverage-row" data-testid="source-coverage-row" data-color-token={book.colorToken} key={book.bookKey}>
+            <div className="source-coverage-head">
+              <span className="source-coverage-index">{book.displayIndex}</span>
+              <strong>{book.title}</strong>
+              <span className="source-coverage-counts">
+                {t("common:sources.coverageCounts", { ready: book.readyChapterCount, total: book.totalChapterCount, sources: book.sourceCount })}
+              </span>
+            </div>
+            <div className="source-coverage-bar" aria-hidden="true">
+              <i style={{ width: `${book.totalChapterCount === 0 ? 0 : (book.readyChapterCount / book.totalChapterCount) * 100}%` }} />
+            </div>
+            <p>{t("common:sources.coverageNote", { chapters: book.readyChapterCount, sources: book.sourceCount })}</p>
+          </div>
+        ))}
+      </section>
+    );
+  }
+
+  function renderEvidenceBody(): ReactNode {
+    const chapterSources = portableChapter?.sources ?? [];
+    return renderChapterWorkspace(
+      <div className="source-evidence-content">
+        <div className="source-content-heading">
+          <h2>{portableChapter?.title ?? ""}</h2>
+          <span>{t("common:sources.coverageCounts", { ready: portableBook?.readyChapterCount ?? 0, total: portableBook?.totalChapterCount ?? 0, sources: chapterSources.length })}</span>
+        </div>
+        {chapterSources.length === 0 ? (
+          <p className="source-evidence-empty" data-testid="source-evidence-empty" role="status">{t("common:sources.noEvidence")}</p>
+        ) : (
+          <div className="source-evidence-list">
+            {chapterSources.map((source) => {
+              const span = sourceByKey.get(source.sourceKey);
+              if (!span) return null;
+              const location = t("common:sources.location", {
+                chapterLabel: span.display.chapterLabel,
+                start: span.display.paragraphStart,
+                end: span.display.paragraphEnd,
+              });
+              const target = readerHref(routeKey, span.bookKey, span.chapterKey, span.key);
+              return (
+                <article className="source-evidence-item" data-testid="source-evidence-item" key={source.sourceKey}>
+                  <Link className="source-evidence-location" to={target}>{location}</Link>
+                  <span className="source-evidence-anchor-count">{t("common:sources.anchorCount", { count: source.anchorIds.length })}</span>
+                  <p className="source-evidence-quote">{source.quote}</p>
+                  <div className="source-evidence-nodes">
+                    <span>{t("common:sourceBrowser.referencedByCount", { count: source.referencedNodes.length })}</span>
+                    {source.referencedNodes.map((node) => (
+                      <Link key={node.nodeId} to={bookMapHref(routeKey, span.bookKey, span.chapterKey, node.nodeId)}>{node.title}</Link>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>,
+    );
+  }
+
+  function renderReaderBody(): ReactNode {
+    if (bookResolution.status === "resolving") {
+      return <p className="source-reader-state" role="status">{t("common:loading")}</p>;
+    }
+    if (bookResolution.status === "error") {
+      return (
         <PageStatus
           variant="error"
           title={t("common:nodeDetails.sourceCorrupted")}
           action={<Link to={`/collections/${routeKey}`}>{t("common:sourceBrowser.backToOverview")}</Link>}
         />
-      </div>
-    );
-  }
-
-  if (bookResolution.status === "none-ready") {
-    return (
-      <div data-testid="page-sources">
-        <h1>{t("navigation:page.sources")}</h1>
+      );
+    }
+    if (bookResolution.status === "none-ready") {
+      return (
         <PageStatus
           variant="empty"
           title={t("common:sourceBrowser.noReadyBook")}
           action={<Link to={`/collections/${routeKey}`}>{t("common:sourceBrowser.backToOverview")}</Link>}
         />
-      </div>
-    );
-  }
-
-  if (ready === null || activeBook === null) {
-    const messageKey =
-      bookResolution.availability.state === "mismatch" ? "common:nodeDetails.sourceMismatch" : "common:nodeDetails.sourceUnavailable";
-    return (
-      <div data-testid="page-sources">
-        <h1>{t("navigation:page.sources")}</h1>
-        <div className="source-unavailable-book-picker">
-          <BookPicker
-            books={books}
-            activeBookKey={bookResolution.bookKey}
-            label={t("common:sourceBrowser.bookSwitcherLabel")}
-            searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
-            placement="desktop"
-            onSelectBook={handleSelectBook}
-          />
-          <BookPicker
-            books={books}
-            activeBookKey={bookResolution.bookKey}
-            label={t("common:sourceBrowser.bookSwitcherLabel")}
-            searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
-            placement="mobile"
-            onSelectBook={handleSelectBook}
-          />
-        </div>
+      );
+    }
+    if (readerReadyAvailability === null || activeReaderBook === null) {
+      const messageKey =
+        bookResolution.availability.state === "mismatch" ? "common:nodeDetails.sourceMismatch" : "common:nodeDetails.sourceUnavailable";
+      return (
         <PageStatus
           variant="empty"
           title={t(messageKey)}
-          action={
-            <Link to={`/collections/${routeKey}/books/${encodeURIComponent(bookResolution.bookKey)}`}>
-              {t("common:sourceBrowser.backToBookMap")}
-            </Link>
-          }
+          description={t("common:sources.readerUnavailable")}
+          action={<Link to={`/collections/${routeKey}/books/${encodeURIComponent(bookResolution.bookKey)}`}>{t("common:sourceBrowser.backToBookMap")}</Link>}
         />
-      </div>
+      );
+    }
+
+    return renderChapterWorkspace(
+      <div className="source-reader-content">
+        {chapterState.status === "loading" ? <p role="status">{t("common:loading")}</p> : null}
+        {chapterState.status === "error" ? <PageStatus variant="error" title={t("common:sourceBrowser.chapterLoadFailed")} /> : null}
+        {chapterState.status === "loaded" ? (
+          <>
+            <ChapterReader
+              chapter={chapterState.chapter}
+              highlightedAnchorIds={activeSource?.anchorIds ?? []}
+              titleRef={chapterTitleRef}
+            />
+            {activeSource ? (
+              <div className="source-reference-info" data-testid="source-reference-info">
+                <p role="status">{t("common:sourceBrowser.referencedByCount", { count: referencingNodeIds.length })}</p>
+                {referencingNodeIds.length === 1 && activeReaderChapterKey ? (
+                  <Link to={bookMapHref(routeKey, activeReaderBook.key, activeReaderChapterKey, referencingNodeIds[0]!)}>{t("common:sourceBrowser.viewReferencingNode")}</Link>
+                ) : referencingNodeIds.length > 1 && activeReaderChapterKey ? (
+                  <ul data-testid="referencing-node-list">
+                    {referencingNodeIds.map((nodeId, index) => (
+                      <li key={nodeId}><Link to={bookMapHref(routeKey, activeReaderBook.key, activeReaderChapterKey, nodeId)}>{t("common:sourceBrowser.viewReferencingNodeOrdinal", { index: index + 1 })}</Link></li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>,
     );
   }
 
   return (
-    <div data-testid="page-sources">
-      <h1>{t("navigation:page.sources")}</h1>
-
-      <div className="source-mobile-context" data-testid="source-mobile-context">
+    <div className="source-browser-page" data-testid="page-sources">
+      <header className="source-browser-header">
+        <p className="source-browser-eyebrow">{t("navigation:page.sources")}</p>
+        <h1>{t("navigation:page.sources")}</h1>
+        <p className="source-browser-lede">{t("common:sources.readerDescription")}</p>
+      </header>
+      {renderModeSwitch()}
+      <div className="source-book-strip">
         <BookPicker
           books={books}
-          activeBookKey={activeBook.key}
+          activeBookKey={mode === "evidence" ? portableSelection.bookKey : readerDisplayBookKey}
           label={t("common:sourceBrowser.bookSwitcherLabel")}
           searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
-          placement="mobile"
+          placement="desktop"
+          variant="strip"
           onSelectBook={handleSelectBook}
         />
-        <button
-          type="button"
-          className="book-outline-toggle"
-          aria-label={t("common:sourceBrowser.viewOutline")}
-          onClick={() => setOutlineOpen(true)}
-        >
-          <span className="source-mobile-context-chapter">{activeChapter?.title ?? ""}</span>
-          <span className="source-mobile-context-action">{t("common:sourceBrowser.viewOutline")}</span>
-        </button>
       </div>
-
-      <Overlay
-        placement="side"
-        open={outlineOpen}
-        labelledBy="source-outline-heading"
-        onClose={() => setOutlineOpen(false)}
-      >
-        <h2 id="source-outline-heading">{t("common:sourceBrowser.outlineLabel")}</h2>
-        <SourceOutline
-          bookTitle={activeBook.title}
-          chapters={chapters}
-          activeChapterKey={activeChapterKey}
-          onSelectChapter={handleSelectChapter}
-        />
-      </Overlay>
-
-      <div className="book-map-layout">
-        <div className="book-outline-desktop">
-          <BookPicker
-            books={books}
-            activeBookKey={activeBook.key}
-            label={t("common:sourceBrowser.bookSwitcherLabel")}
-            searchPlaceholder={t("common:sourceBrowser.bookSwitcherPlaceholder")}
-            placement="desktop"
-            onSelectBook={handleSelectBook}
-          />
-          <SourceOutline
-            bookTitle={activeBook.title}
-            chapters={chapters}
-            activeChapterKey={activeChapterKey}
-            onSelectChapter={handleSelectChapter}
-          />
-        </div>
-
-        <div className="book-map-content">
-          {chapterState.status === "loading" ? <p role="status">{t("common:loading")}</p> : null}
-          {chapterState.status === "error" ? (
-            <PageStatus variant="error" title={t("common:nodeDetails.contextLoadFailed")} />
-          ) : null}
-          {chapterState.status === "loaded" ? (
-            <>
-              <ChapterReader
-                chapter={chapterState.chapter}
-                highlightedAnchorIds={activeSource?.anchorIds ?? []}
-                titleRef={chapterTitleRef}
-              />
-              {activeSource ? (
-                <div className="source-reference-info" data-testid="source-reference-info">
-                  <p role="status">{t("common:sourceBrowser.referencedByCount", { count: referencingNodeIds.length })}</p>
-                  {referencingNodeIds.length === 1 ? (
-                    <Link to={`/collections/${routeKey}/books/${encodeURIComponent(activeBook.key)}?node=${encodeURIComponent(referencingNodeIds[0]!)}`}>
-                      {t("common:sourceBrowser.viewReferencingNode")}
-                    </Link>
-                  ) : referencingNodeIds.length > 1 ? (
-                    <ul data-testid="referencing-node-list">
-                      {referencingNodeIds.map((nodeId, index) => (
-                        <li key={nodeId}>
-                          <Link to={`/collections/${routeKey}/books/${encodeURIComponent(activeBook.key)}?node=${encodeURIComponent(nodeId)}`}>
-                            {t("common:sourceBrowser.viewReferencingNodeOrdinal", { index: index + 1 })}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </div>
+      <div className="source-mode-body">
+        {mode === "evidence" ? (
+          <>
+            {renderEvidenceCoverage()}
+            {renderEvidenceBody()}
+          </>
+        ) : (
+          renderReaderBody()
+        )}
       </div>
     </div>
   );

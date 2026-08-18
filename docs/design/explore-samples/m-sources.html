@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>来源 — 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:72rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+summary::-webkit-details-marker{display:none}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);
+  display:flex;align-items:center;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap;color:inherit;text-decoration:none;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.upnav{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:var(--tap);
+  font-size:13px;color:var(--ink-3);text-decoration:none}
+.upnav:hover{color:var(--ink)}
+.folio{border-bottom:1px solid var(--rule);background:var(--sheet)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6);flex-wrap:wrap}
+.folio-inner a{display:flex;align-items:center;min-height:var(--tap);font-size:14px;color:var(--ink-3);
+  text-decoration:none;border-bottom:2px solid transparent}
+.folio-inner a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.folio-inner a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.trail li{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong)}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{color:var(--ink);font-weight:600;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.switcher{margin-inline-start:auto}
+.switcher > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);padding:0 var(--s3);border:1px solid var(--rule-strong);border-radius:2px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3)}
+.switcher > summary:hover{color:var(--ink);border-color:var(--ink)}
+.switchpanel{margin-top:var(--s3);background:var(--sheet);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:var(--s4);width:100%}
+.vcat + .vcat{margin-top:var(--s4)}
+.vcat h3{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2);padding-bottom:var(--s1);border-bottom:1px solid var(--rule)}
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.vrow{border-bottom:1px solid var(--rule)}
+.vrow button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;padding:var(--s2)}
+.vrow button:hover{background:var(--sheet-sunk)}
+.vrow button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink)}
+.vmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.vt{font-family:var(--serif);font-size:15px;font-weight:600;flex:none;max-width:55%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc{font-size:12.5px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none}
+
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:36px;line-height:1.25;font-weight:600;margin:0 0 var(--s3);max-width:var(--measure)}
+.lede{font-size:16px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s5);max-width:var(--measure)}
+/* 覆盖条：这本书被分析到什么程度。来源页的第二个职责，和「核对」并列。 */
+.cov{display:grid;gap:var(--s3);margin-bottom:var(--s6)}
+.covrow{background:var(--sheet);border:1px solid var(--rule);border-inline-start:3px solid var(--bkc);
+  border-radius:2px;padding:var(--s4)}
+.covhead{display:flex;align-items:baseline;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s3)}
+.covhead .idx{font-family:var(--mono);font-size:11px;color:#fff;background:var(--bkc);
+  width:18px;height:18px;border-radius:2px;display:grid;place-items:center;flex:none}
+.covhead b{font-family:var(--serif);font-size:18px;font-weight:600}
+.covhead .nums{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-inline-start:auto}
+.bar{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;margin-bottom:var(--s2)}
+.bar i{display:block;height:6px;background:var(--bkc)}
+.covnote{font-size:12.5px;color:var(--ink-3);margin:0}
+.layout{display:grid;grid-template-columns:20rem 1fr;gap:var(--s6);align-items:start}
+@media (max-width:62rem){.layout{grid-template-columns:1fr}}
+.chapnav{position:sticky;top:var(--s4);max-height:calc(100vh - 4rem);overflow:auto;
+  border:1px solid var(--rule);border-radius:2px;background:var(--sheet)}
+.chapnav h2{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0;padding:var(--s3);border-bottom:1px solid var(--rule);
+  position:sticky;top:0;background:var(--sheet)}
+.chapnav ol{list-style:none;margin:0;padding:0}
+.chapnav button{display:grid;grid-template-columns:3.2rem 1fr auto;gap:var(--s2);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;
+  border-bottom:1px solid var(--rule);padding:var(--s2) var(--s3);font-size:13px}
+.chapnav button:hover{background:var(--sheet-sunk)}
+.chapnav button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink);font-weight:600}
+.chapnav .ck{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.chapnav .cn{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.chaptitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srchead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);margin-bottom:var(--s4)}
+.srchead h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0}
+.srchead .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.srcitem{border:1px solid var(--rule);border-radius:2px;padding:var(--s4);margin-bottom:var(--s3)}
+.srcloc{font-family:var(--mono);font-size:11px;color:var(--ink-3);display:block;margin-bottom:var(--s2)}
+.srcloc .sp{color:var(--bk1)}
+/* quote 上限 36 字且会截在词中间——是校验片段，不是引文，所以不做大号引用块。 */
+.srcq{font-size:13.5px;line-height:1.8;color:var(--ink-2);margin:0 0 var(--s3);
+  padding-inline-start:var(--s4);border-inline-start:2px solid var(--rule-strong)}
+.srcq::after{content:"…";color:var(--ink-3)}
+.usedby{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+.usedby .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.usedby a{display:inline-flex;align-items:center;min-height:var(--tap);font-size:13px;color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid var(--rule-strong)}
+.usedby a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+.empty{font-size:13.5px;color:var(--ink-3);line-height:1.8}
+.note{margin-top:var(--s8);border-top:1px solid var(--rule-strong);padding-top:var(--s5);max-width:var(--measure)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+
+</style>
+</head>
+<body>
+
+<header class="masthead"><div class="masthead-inner">
+  <a class="wordmark" href="j-collection-overview.html">Books to Knowledge Graph</a>
+  <a class="upnav" href="o-collection-list.html">全部书单 ↗</a>
+</div></header>
+
+<nav class="folio" aria-label="工作区"><div class="folio-inner"><a href="j-collection-overview.html">概览</a><a href="g-knowledge-panorama.html">探索</a><a href="n-skill.html">Collection Skill</a><a href="m-sources.html" aria-current="page">来源</a></div></nav>
+
+<div class="trail"><div class="trail-inner">
+  <nav aria-label="位置"><ol><li><a href="j-collection-overview.html">谈判策略</a></li><li><span aria-current="page">来源</span></li></ol></nav>
+</div></div>
+
+<main class="sheet">
+  <p class="eyebrow">来源</p>
+  <h1>原文出处与覆盖</h1>
+  <p class="lede" id="lede"></p>
+  <div class="cov" id="cov"></div>
+
+  <div class="layout">
+    <nav class="chapnav" aria-label="章节"><h2 id="navhead"></h2><ol id="chaps"></ol></nav>
+    <div id="detail"></div>
+  </div>
+
+  <div class="note">
+    <h3>来源页做两件事</h3>
+    <p><b>核对。</b>每条来源都反向指出「哪个知识点引用了它」——这是核对的闭环：从知识点能到原文，从原文也能回到知识点。111 条来源里 110 条恰好被 1 个知识点引用，1 条被 2 个。</p>
+    <p><b>覆盖。</b>这本书被分析到什么程度：解析了多少章、产出了多少知识点、有没有分析了却没产出的章（<code>zeroPromotionReason</code>）。当前两本书都是 100%，但这个字段存在就说明会有不是 100% 的时候，版面必须能诚实地显示它。</p>
+    <p><b>quote 是校验片段，不是引文。</b>上限 36 字且会截在词中间，作用是确认找对了段落。所以排成小字左边线，重量给定位（章 + 段号 + 跨几段）。一条来源跨 2 段是直接依据，跨 17 段是整节背景——段数显式标出来。</p>
+  </div>
+</main>
+
+<script>
+const D = {"collection": {"name": "谈判策略"}, "books": [{"key": "advantage", "title": "优势谈判", "author": "罗杰·道森", "displayIndex": 1, "colorToken": "book-1", "chapters": [{"chapterKey": "ch01", "title": "引言 何谓优势谈判？", "order": 1, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch01", "from": 2, "to": 9, "span": 8, "quote": "此次推出的第3版基本上如实体现了我们置身其间的美丽新世界(1)。该版新增", "usedBy": [{"id": "n_912243", "title": "建立谈判前检查框架"}]}]}, {"chapterKey": "ch02", "title": "第1节 狮子大开口", "order": 2, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/high-opening", "from": 9, "to": 28, "span": 20, "quote": "你向对方索取的应远多于你所期望得到的", "usedBy": [{"id": "n_8413aa", "title": "狮子大开口与夹叉法"}]}, {"key": "advantage/chapter-ch02", "from": 19, "to": 71, "span": 53, "quote": "你努力的目标应该是推进看似合理的极限要价。假如你的最初要价显得实在太过分", "usedBy": [{"id": "n_8413aa", "title": "狮子大开口与夹叉法"}]}]}, {"chapterKey": "ch03", "title": "第2节 永远不要接受首次报价", "order": 3, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/reject-first-offer", "from": 1, "to": 10, "span": 10, "quote": "它会自动在对方的脑海中触发两个想法", "usedBy": [{"id": "n_dc4c55", "title": "永远不要接受首次报价"}]}, {"key": "advantage/chapter-ch03", "from": 2, "to": 36, "span": 35, "quote": "我把报价的事托付给经纪人后就回了我在加州拉哈布拉海茨的家。坦率地说，我当", "usedBy": [{"id": "n_dc4c55", "title": "永远不要接受首次报价"}]}]}, {"chapterKey": "ch04", "title": "第3节 做出退缩的样子", "order": 4, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch04", "from": 2, "to": 18, "span": 17, "quote": "在上述每一种情形中，对方可能都没想到你会答应他们的要求，但如果你没有露出", "usedBy": [{"id": "n_315ce1", "title": "退缩反应"}]}]}, {"chapterKey": "ch05", "title": "第4节 避免对抗性谈判", "order": 5, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch05", "from": 2, "to": 11, "span": 10, "quote": "你在谈判开始的几分钟所说的话通常会决定谈判的气氛。这就是为什么我觉得律师", "usedBy": [{"id": "n_0a8f3c", "title": "“感觉—感受—发现”公式"}]}]}, {"chapterKey": "ch06", "title": "第5节 不情愿的卖家和不情愿的买家", "order": 6, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch06", "from": 6, "to": 22, "span": 17, "quote": "优势谈判者知道，通过运用“不情愿的卖家法”，你在谈判开始前就扩大了谈判范", "usedBy": [{"id": "n_19c4bb", "title": "不情愿的卖家法"}]}]}, {"chapterKey": "ch07", "title": "第6节 钳子策略", "order": 7, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/vise-technique", "from": 1, "to": 10, "span": 10, "quote": "十分抱歉，我想你应该给个更好的价格", "usedBy": [{"id": "n_1895fe", "title": "钳子策略"}]}, {"key": "advantage/chapter-ch07", "from": 9, "to": 20, "span": 12, "quote": "如果这还不够，请记住通过谈判获得的收入都是净利，与毛利不是一个概念。这意", "usedBy": [{"id": "n_1895fe", "title": "钳子策略"}]}]}, {"chapterKey": "ch08", "title": "第7节 如何对付无决策权的人", "order": 8, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch08", "from": 12, "to": 67, "span": 56, "quote": "如果你是做销售的，想想看，在你的生活中，你有没有做过一笔大买卖，对方从一", "usedBy": [{"id": "n_35d55c", "title": "更高权威法"}]}]}, {"chapterKey": "ch09", "title": "第8节 持续衰减的服务价值", "order": 9, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch09", "from": 2, "to": 4, "span": 3, "quote": "当你和另一个人打交道时，你该想到会发生如下这些事情：对方很快会忘记你所作", "usedBy": [{"id": "n_d438de", "title": "服务价值衰减"}]}]}, {"chapterKey": "ch10", "title": "第9节 永远不要主动提议分摊差额", "order": 10, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch10", "from": 2, "to": 19, "span": 18, "quote": "· 4．让对方提出平分差额，实际上你是在鼓励对方作出妥协，然后你可以假装", "usedBy": [{"id": "n_f2b1e9", "title": "诱导对方分摊差额"}]}]}, {"chapterKey": "ch11", "title": "第10节 遇到僵局时怎么办", "order": 11, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch11", "from": 13, "to": 14, "span": 2, "quote": "先解决小问题，为谈判制造一些动力，这使得大问题更容易得以解决。谈判新手似", "usedBy": [{"id": "n_1e434b", "title": "僵局与搁置术"}]}, {"key": "advantage/deadlock-set-aside", "from": 1, "to": 17, "span": 17, "quote": "你们关于同一议题的立场产生巨大分歧，而且分歧已经影响谈判的进展", "usedBy": [{"id": "n_1e434b", "title": "僵局与搁置术"}]}]}, {"chapterKey": "ch12", "title": "第11节 遇到困境时怎么办", "order": 12, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch12", "from": 2, "to": 18, "span": 17, "quote": "你有时会陷入困境，它介于僵局和死胡同之间，表现为双方依旧各说各的理，但在", "usedBy": [{"id": "n_1758dd", "title": "困境与动力重建"}]}, {"key": "advantage/stalemate-rebuild-momentum", "from": 1, "to": 19, "span": 19, "quote": "双方依旧各说各的理，但在解决问题上似乎无法取得丝毫进展", "usedBy": [{"id": "n_1758dd", "title": "困境与动力重建"}]}]}, {"chapterKey": "ch13", "title": "第12节 遇到死胡同时怎么办", "order": 13, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch13", "from": 3, "to": 5, "span": 3, "quote": "陷入死胡同的局面很少出现，但如果你真的深陷其中，唯一的解决办法是引入第三", "usedBy": [{"id": "n_35ec49", "title": "死胡同与第三方介入"}]}, {"key": "advantage/impasse-third-party", "from": 1, "to": 14, "span": 14, "quote": "唯一的解决办法是引入第三方——可以起到调解或仲裁作用的人", "usedBy": [{"id": "n_35ec49", "title": "死胡同与第三方介入"}]}]}, {"chapterKey": "ch14", "title": "第13节 一定要索取回报", "order": 14, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch14", "from": 5, "to": 11, "span": 7, "quote": "当你要求回报时，会发生以下情况：你可能会有所收获。你房子的买家可能愿意增", "usedBy": [{"id": "n_8dbea0", "title": "取舍法：让步必须索取回报"}]}, {"key": "advantage/trade-off-reciprocity", "from": 1, "to": 17, "span": 17, "quote": "在谈判中任何时候对方要求你让步，你都应该要求回报", "usedBy": [{"id": "n_8dbea0", "title": "取舍法：让步必须索取回报"}]}]}, {"chapterKey": "ch15", "title": "第14节 好人／坏人法", "order": 15, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/good-guy-bad-guy", "from": 2, "to": 10, "span": 9, "quote": "好人／坏人法”是最著名的谈判策略之一", "usedBy": [{"id": "n_027a75", "title": "好人／坏人法"}]}, {"key": "advantage/chapter-ch15", "from": 12, "to": 28, "span": 17, "quote": "假如你认为我在这一点上夸大其词，考虑一下这种情况：你是否曾在某个时候对一", "usedBy": [{"id": "n_027a75", "title": "好人／坏人法"}]}]}, {"chapterKey": "ch16", "title": "第15节 蚕食法", "order": 16, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/nibbling", "from": 1, "to": 10, "span": 10, "quote": "即使你在谈判中已经认可了全部条款，你仍旧可以得到更多", "usedBy": [{"id": "n_b3d1b5", "title": "蚕食法"}]}, {"key": "advantage/chapter-ch16", "from": 12, "to": 36, "span": 25, "quote": "你可以把优势谈判过程想象成推球上山——那是一个比你大得多的巨型橡皮球。你", "usedBy": [{"id": "n_b3d1b5", "title": "蚕食法"}]}]}, {"chapterKey": "ch17", "title": "第16节 如何缩减让步幅度", "order": 17, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch17", "from": 3, "to": 11, "span": 9, "quote": "另一个错误是在最后一次让利的幅度非常大。假设你的降价幅度是600美元，随", "usedBy": [{"id": "n_971327", "title": "递减让步"}]}]}, {"chapterKey": "ch18", "title": "第17节 撤销提议法", "order": 18, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch18", "from": 2, "to": 30, "span": 29, "quote": "· 2．为避免直接对抗，虚构一个模糊的“更高权威”充当坏人，持续将自己定", "usedBy": [{"id": "n_34f894", "title": "撤销提议法"}]}]}, {"chapterKey": "ch19", "title": "第18节 易于接受处境法", "order": 19, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch19", "from": 2, "to": 15, "span": 14, "quote": "你可以说：“我们不能在价格上再让一分钱，但我告诉你，如果你接受这个价格，", "usedBy": [{"id": "n_2a0ea0", "title": "易于接受处境法"}]}]}, {"chapterKey": "ch20", "title": "第19节 诱饵法", "order": 20, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch20", "from": 3, "to": 17, "span": 15, "quote": "你的朋友说：“我不相信那个采购员告诉你的是实话。我听着根本不像真的。那些", "usedBy": [{"id": "n_7a41a6", "title": "诱饵法（识别与反制）"}]}]}, {"chapterKey": "ch21", "title": "第20节 红鲱鱼法", "order": 21, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch21", "from": 2, "to": 3, "span": 2, "quote": "经烘干和腌制的鲱鱼肉会变成暗红色，就像烟熏鲑鱼一样。英国人称之为为“熏鲱", "usedBy": [{"id": "n_451054", "title": "红鲱鱼法（识别）"}]}]}, {"chapterKey": "ch22", "title": "第21节 摘樱桃法", "order": 22, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch22", "from": 3, "to": 8, "span": 6, "quote": "随后你找到最喜欢的那家，说：“我想买你们的设备，只是我希望你们提供更长的", "usedBy": [{"id": "n_223e7c", "title": "摘樱桃法（买方进攻）"}]}]}, {"chapterKey": "ch23", "title": "第22节 蓄意犯错法", "order": 23, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch23", "from": 2, "to": 4, "span": 3, "quote": "“蓄意犯错法”是一种极不道德的手段，可以用它来对付缺乏道德的人。当卖家准", "usedBy": [{"id": "n_49638c", "title": "蓄意犯错法（识别与反制）"}]}]}, {"chapterKey": "ch24", "title": "第23节 先斩后奏法", "order": 24, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch24", "from": 2, "to": 4, "span": 3, "quote": "“先斩后奏法”猎取的目标是工作繁忙或懒惰的人；它假定对方不会采取行动，而", "usedBy": [{"id": "n_2d7b98", "title": "先斩后奏法（识别与回应）"}]}]}, {"chapterKey": "ch25", "title": "第24节 得寸进尺法", "order": 25, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch25", "from": 9, "to": 16, "span": 8, "quote": "大企业的成长史充斥着这样的故事，一些人凭借着自己的影响力，抓住他人不愿放", "usedBy": [{"id": "n_397b42", "title": "得寸进尺（识别）"}]}]}, {"chapterKey": "ch26", "title": "第25节 暗布信息法", "order": 26, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch26", "from": 2, "to": 6, "span": 5, "quote": "这张字条的内容是真实的还是暗布的信息？尽管这张字条上的字迹潦草，内容也未", "usedBy": [{"id": "n_5c073e", "title": "暗布信息法（识别）"}]}]}, {"chapterKey": "ch27", "title": "第26节 让对方先表态", "order": 27, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch27", "from": 8, "to": 18, "span": 11, "quote": "刘易斯·克拉维茨是亚特兰大的一名高管教练，也是前再就业顾问，他给人的忠告", "usedBy": [{"id": "n_1778af", "title": "对方先表态原则"}]}]}, {"chapterKey": "ch28", "title": "第27节 装傻是聪明", "order": 28, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch28", "from": 3, "to": 19, "span": 17, "quote": "注意不要在你自己的专业领域里装傻。如果你是心脏外科医生，不要说：“我不清", "usedBy": [{"id": "n_b0bf8a", "title": "战略性装傻"}]}]}, {"chapterKey": "ch29", "title": "第28节 别让对方起草合同", "order": 29, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch29", "from": 2, "to": 20, "span": 19, "quote": "在谈判中，比较典型的做法是你们先口头协商细节，然后把它们写下来，供双方审", "usedBy": [{"id": "n_9b6348", "title": "主笔权原则"}]}]}, {"chapterKey": "ch30", "title": "第29节 每次都要读合同", "order": 30, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch30", "from": 3, "to": 4, "span": 2, "quote": "我本来以为这种现象并不常见，另一方怎么会以偷偷更改合同的方式伤害你呢？后", "usedBy": [{"id": "n_a8b6e5", "title": "全文复核协议"}]}]}, {"chapterKey": "ch31", "title": "第30节 大钱变小钱", "order": 31, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch31", "from": 2, "to": 17, "span": 16, "quote": "在现实生活中，人们会用各种方式描述一件东西的价格。如果你去波音飞机公司，", "usedBy": [{"id": "n_d2374f", "title": "大钱变小钱（攻防）"}]}]}, {"chapterKey": "ch32", "title": "第31节 白纸黑字令人信服", "order": 32, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch32", "from": 2, "to": 6, "span": 5, "quote": "人们相信白纸黑字的东西。这就是为什么我非常喜欢用演示活页夹。你和某人坐下", "usedBy": [{"id": "n_2e443f", "title": "书面说服原则"}]}]}, {"chapterKey": "ch33", "title": "第32节 专注于问题", "order": 33, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch33", "from": 7, "to": 14, "span": 8, "quote": "你看，人们是多么容易被他人的一些动作分心，从而不再专注于谈判中的实质性问", "usedBy": [{"id": "n_60a830", "title": "专注问题纪律"}]}]}, {"chapterKey": "ch34", "title": "第33节 总是祝贺对方", "order": 34, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch34", "from": 2, "to": 5, "span": 4, "quote": "优势谈判者总是想要对方认为他们自己是谈判的赢家。想做到这一点，你必须从谈", "usedBy": [{"id": "n_66279d", "title": "结束祝贺仪式"}]}]}, {"chapterKey": "ch35", "title": "第34节 调解的艺术", "order": 35, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch35", "from": 20, "to": 38, "span": 19, "quote": "当进行直接谈判时，你倾向于假设，如果对方试探性地透露一个想法，那恐怕预示", "usedBy": [{"id": "n_d6905c", "title": "调解 vs 仲裁（选择标准）"}]}]}, {"chapterKey": "ch36", "title": "第35节 仲裁的艺术", "order": 36, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch36", "from": 2, "to": 32, "span": 31, "quote": "一般来说，无论谁赢了，双方各自承担相关的法律费用，除非他们有约在先，输家", "usedBy": [{"id": "n_c480cb", "title": "仲裁庭组织与中立纪律"}]}]}, {"chapterKey": "ch37", "title": "第36节 解决冲突的艺术", "order": 37, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch37", "from": 24, "to": 51, "span": 28, "quote": "劫持人质的人或许会说：“如果州长不在中午12点前打电话，我就要杀一名人质", "usedBy": [{"id": "n_5dd161", "title": "五种危机反应与纽约警方案模型"}]}]}, {"chapterKey": "ch38", "title": "第37节 时间压力", "order": 38, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch38", "from": 11, "to": 44, "span": 34, "quote": "有些人心术不正，故意用这招对付你。有些问题本来可以很早就提出来并且能很快", "usedBy": [{"id": "n_ff98a3", "title": "时间压力与选项对比表"}]}]}, {"chapterKey": "ch39", "title": "第38节 情报的重要性", "order": 39, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/information-gathering", "from": 1, "to": 12, "span": 12, "quote": "一方能够搜集的关于另一方的情报越多，这一方获胜的机会也就越大", "usedBy": [{"id": "n_c8fa51", "title": "谈判前的情报搜集"}]}, {"key": "advantage/chapter-ch39", "from": 6, "to": 111, "span": 106, "quote": "等他们再也想不出还有什么可抱怨的，我就在最后一项下面画一条线，然后把记录", "usedBy": [{"id": "n_c8fa51", "title": "谈判前的情报搜集"}]}]}, {"chapterKey": "ch40", "title": "第39节 随时准备退出谈判", "order": 40, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch40", "from": 9, "to": 24, "span": 16, "quote": "在研讨会上，当人们告诉我他们在谈判中犯了错时，我发现这一点始终是犯错的原", "usedBy": [{"id": "n_82913b", "title": "退出能力与销售四步"}]}]}, {"chapterKey": "ch41", "title": "第40节 接受或者放弃", "order": 41, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch41", "from": 3, "to": 14, "span": 12, "quote": "如果你表述的方式过于生硬，对方或许会心生反感，千万要小心。不要用“要么接", "usedBy": [{"id": "n_756821", "title": "避免博尔韦尔主义，改用更高权威"}]}]}, {"chapterKey": "ch42", "title": "第41节 既成事实", "order": 42, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch42", "from": 2, "to": 11, "span": 10, "quote": "打个比方，如果你曾给某人寄过一张数额低于对方要求的支票，并在其背面注明“", "usedBy": [{"id": "n_1aeb45", "title": "既成事实法（使用边界）"}]}]}, {"chapterKey": "ch43", "title": "第42节 烫手山芋", "order": 43, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch43", "from": 4, "to": 23, "span": 20, "quote": "我需要在这里坦白。我对自己接下来的想法感到非常惭愧，但我想分享给你，因为", "usedBy": [{"id": "n_bac182", "title": "验证有效性（第一反应）"}]}]}, {"chapterKey": "ch44", "title": "第43节 最后通牒", "order": 44, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch44", "from": 3, "to": 8, "span": 6, "quote": "3．拖延时间。当一方用最后通牒威胁另一方时，时间是最重要的因素。他们发出", "usedBy": [{"id": "n_6725ff", "title": "使用纪律与四级回应"}]}]}, {"chapterKey": "ch45", "title": "第44节 怎样与美国人谈判", "order": 45, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch45", "from": 11, "to": 34, "span": 24, "quote": "大多数外国人完全排斥我们对交易的依赖。假如他们真的选择签署一份合同，那也", "usedBy": [{"id": "n_f19cbe", "title": "交易导向 vs 关系导向（适用边界）"}]}]}, {"chapterKey": "ch46", "title": "第45节 怎样与美国人谈判（给非美国人的指南）", "order": 46, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch46", "from": 18, "to": 51, "span": 34, "quote": "保罗·麦卡特尼创作的一首歌里的歌词提到，有太多的人伸手去拿一块蛋糕。每当", "usedBy": [{"id": "n_0c4148", "title": "沟通与社交表层规则"}]}]}, {"chapterKey": "ch47", "title": "第46节 美国人谈判的特点", "order": 47, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch47", "from": 4, "to": 27, "span": 24, "quote": "我们常会听到人们上来就问，不时还掺杂着一些习语：“你的底线是什么？”我们", "usedBy": [{"id": "n_2f8d3a", "title": "美式谈判外显特征（核对用）"}]}]}, {"chapterKey": "ch48", "title": "第47节 非美国人谈判的特点", "order": 48, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch48", "from": 2, "to": 54, "span": 53, "quote": "有一个古老的笑话，说的是天堂里的餐厅有一个德国经理、一个法国领班，一群英", "usedBy": [{"id": "n_6a55c2", "title": "分国族倾向速查（须当面验证）"}]}]}, {"chapterKey": "ch49", "title": "第48节 肢体语言的潜台词", "order": 49, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch49", "from": 9, "to": 120, "span": 112, "quote": "还有一件非常重要且需牢记的事，人们倾向于相信眼见为实，耳听为虚。举个例子", "usedBy": [{"id": "n_006dab", "title": "变化触发法（读取可靠信号的判据）"}]}]}, {"chapterKey": "ch50", "title": "第49节 会话中的隐含意义", "order": 50, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch50", "from": 9, "to": 46, "span": 38, "quote": "这说明两件事。首先，它告诉你这个人会接受别人提出的建议，哪怕他声称自己没", "usedBy": [{"id": "n_1e6b7d", "title": "措辞信号分类速查"}]}]}, {"chapterKey": "ch51", "title": "第50节 优势谈判者的性格", "order": 51, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch51", "from": 2, "to": 31, "span": 30, "quote": "水平欠佳的谈判者总是不愿质疑对方说的任何话，所以他们只会基于对方选择性告", "usedBy": [{"id": "n_337ec6", "title": "五特质自检清单"}]}]}, {"chapterKey": "ch52", "title": "第51节 优势谈判者的态度", "order": 52, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch52", "from": 3, "to": 51, "span": 49, "quote": "一个优势谈判者喜欢走进胜负不明的谈判场。正因为不知道自己会凯旋还是会败下", "usedBy": [{"id": "n_99385f", "title": "不确定性耐受自测与训练"}]}]}, {"chapterKey": "ch53", "title": "第52节 优势谈判者的信念", "order": 53, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch53", "from": 8, "to": 20, "span": 13, "quote": "· 1．双方通常都认为自己属于弱势方，因为每一方都知道自己受到的压力，但", "usedBy": [{"id": "n_6bbbc2", "title": "双向压力补偿法"}]}]}, {"chapterKey": "ch54", "title": "第53节 合法力", "order": 54, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/legitimate-power", "from": 10, "to": 20, "span": 11, "quote": "任何有头衔的人都拥有合法力", "usedBy": [{"id": "n_470ec0", "title": "合法力"}]}, {"key": "advantage/chapter-ch54", "from": 13, "to": 35, "span": 23, "quote": "既定程序是另一种形式的合法力。“我们一直都是这样做的”是一种有力的表述。", "usedBy": [{"id": "n_470ec0", "title": "合法力"}]}]}, {"chapterKey": "ch55", "title": "第54节 奖赏力", "order": 55, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch55", "from": 3, "to": 17, "span": 15, "quote": "奖赏力体现在多种形式中。钱是显而易见的一种，但还有很多，其中包括赞扬对方", "usedBy": [{"id": "n_51d2f4", "title": "“唯一解决者”定位法"}]}]}, {"chapterKey": "ch56", "title": "第55节 强制力", "order": 56, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch56", "from": 2, "to": 20, "span": 19, "quote": "这里有一些其他形式的强制权力：嘲笑他人或使人难堪；泄露秘密来影响他人名誉", "usedBy": [{"id": "n_d36cd5", "title": "胡萝卜加大棒组合式"}]}]}, {"chapterKey": "ch57", "title": "第56节 感召力", "order": 57, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch57", "from": 3, "to": 9, "span": 7, "quote": "例如，你可以运用强制力，通过威胁解雇一个人来激励他。然而，如果你长期依赖", "usedBy": [{"id": "n_66e406", "title": "立标准并死守"}]}]}, {"chapterKey": "ch58", "title": "第57节 领袖力", "order": 58, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch58", "from": 10, "to": 17, "span": 8, "quote": "在亚利桑那州图森市，我在和一个刚刚在政治事件中见过比尔·克林顿的人交谈。", "usedBy": [{"id": "n_82c7a4", "title": "魅力可培养清单与反向定义"}]}]}, {"chapterKey": "ch59", "title": "第58节 专长力", "order": 59, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch59", "from": 7, "to": 17, "span": 11, "quote": "如今，专业知识不再是你学习并获得之后便万事大吉了，因为你去年知道的不足以", "usedBy": [{"id": "n_6ca1eb", "title": "影响行为三大因素排序"}]}]}, {"chapterKey": "ch60", "title": "第59节 情境力", "order": 60, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch60", "from": 2, "to": 11, "span": 10, "quote": "个人力量的第七要素是情境力。我们都很熟悉这种权力。比如一个在邮局工作的人", "usedBy": [{"id": "n_bc5a45", "title": "情境力"}]}, {"key": "advantage/situational-power", "from": 1, "to": 10, "span": 10, "quote": "个人力量的第七要素是情境力", "usedBy": [{"id": "n_bc5a45", "title": "情境力"}]}]}, {"chapterKey": "ch61", "title": "第60节 信息力", "order": 61, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/information-power", "from": 1, "to": 10, "span": 10, "quote": "共享信息形成一种纽带", "usedBy": [{"id": "n_168d4a", "title": "信息力"}]}, {"key": "advantage/chapter-ch61", "from": 4, "to": 16, "span": 13, "quote": "当我们意识到他们这样做可能只是用来对付我们的谈判策略时，他们就不能再用它", "usedBy": [{"id": "n_168d4a", "title": "信息力"}]}]}, {"chapterKey": "ch62", "title": "第61节 混合力", "order": 62, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch62", "from": 11, "to": 14, "span": 4, "quote": "他令对方折服的力量是这样获得的：他在彰显自身感召力、领袖力和专长力方面做", "usedBy": [{"id": "n_6b6217", "title": "八力自评量表"}]}]}, {"chapterKey": "ch63", "title": "第62节 其他形式的力量", "order": 63, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch63", "from": 6, "to": 14, "span": 9, "quote": "从前述内容即可看出，力量的确存在于混乱中。只是你要保护好自己，别到最后被", "usedBy": [{"id": "n_54f176", "title": "四种补充力量"}]}]}, {"chapterKey": "ch64", "title": "第63节 谈判驱动力", "order": 64, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch64", "from": 3, "to": 15, "span": 13, "quote": "优势谈判者知道，我们想要的可能与他们想要的没有差别。我们需要深入了解对方", "usedBy": [{"id": "n_7eb69f", "title": "五种驱动力辨识与对策"}]}]}, {"chapterKey": "ch65", "title": "第64节 双赢谈判", "order": 65, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch65", "from": 34, "to": 40, "span": 7, "quote": "· 3．优势谈判的意思是从你谈判的方式来看，你可以得到你想要的，但仍然让", "usedBy": [{"id": "n_1dfcdf", "title": "双赢四规则"}]}]}, {"chapterKey": "ch66", "title": "结论 最后的一些想法", "order": 66, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "advantage/chapter-ch66", "from": 3, "to": 18, "span": 16, "quote": "我一直在设法强调我的理念，即在任何谈判中，目标都不是击败你的对手，而是创", "usedBy": [{"id": "n_1dfcdf", "title": "双赢四规则"}]}]}], "coverage": {"parsed": 66, "analyzed": 66, "ratio": 1, "units": 396, "promoted": 66, "unavailable": 0}, "sourceCount": 79}, {"key": "harvard", "title": "哈佛商学院谈判课", "author": "(美)迪帕克·马哈拉", "displayIndex": 2, "colorToken": "book-2", "chapters": [{"chapterKey": "ch01", "title": "引言 最古老的和平谈判课", "order": 1, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch01", "from": 3, "to": 28, "span": 26, "quote": "简言之，谈判并不是单向的。谈判，不论处于何种情境，亦不论关乎何种事件，在", "usedBy": [{"id": "n_b01a44", "title": "先诊断再介入"}]}]}, {"chapterKey": "ch02", "title": "第一章 架构之力", "order": 2, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch02", "from": 21, "to": 34, "span": 14, "quote": "谈判的“架构”就是一个心理镜头。它是个“意义生发器”，影响着人们如何看待", "usedBy": [{"id": "n_896fea", "title": "重构架构而非让步实质"}]}, {"key": "harvard/reframe-not-concede", "from": 5, "to": 25, "span": 21, "quote": "客观上完全相同的提议仅仅因表述不同就能使其增色或者失色", "usedBy": [{"id": "n_896fea", "title": "重构架构而非让步实质"}]}]}, {"chapterKey": "ch03", "title": "第二章 利用架构之力", "order": 3, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/audience-behind-the-table", "from": 1, "to": 22, "span": 22, "quote": "幕后听众可以是投票人、媒体、竞争对手、未来谈判伙伴、老板", "usedBy": [{"id": "n_bc0afa", "title": "幕后听众问题"}]}, {"key": "harvard/chapter-ch03", "from": 11, "to": 48, "span": 38, "quote": "每一年，我们不是采取单一税率，而是根据销售的数量规定一个幅度（最小值和最", "usedBy": [{"id": "n_bc0afa", "title": "幕后听众问题"}]}]}, {"chapterKey": "ch04", "title": "第三章 适恰性逻辑", "order": 4, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch04", "from": 12, "to": 37, "span": 26, "quote": "人们如何做出决策？人们如何确定他应该说“是”还是“不”，该选择“A”还是", "usedBy": [{"id": "n_1e05ba", "title": "激活共同身份与规范"}]}]}, {"chapterKey": "ch05", "title": "第四章 战略性歧义", "order": 5, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch05", "from": 18, "to": 25, "span": 8, "quote": "为了更好地鉴别战略性歧义在谈判者的工具箱中发挥什么作用——也为了有助于勾", "usedBy": [{"id": "n_623e67", "title": "战略性歧义"}]}, {"key": "harvard/strategic-ambiguity", "from": 1, "to": 23, "span": 23, "quote": "那么可以使用战略性歧义的战术——语言可以不那么严谨", "usedBy": [{"id": "n_623e67", "title": "战略性歧义"}]}]}, {"chapterKey": "ch06", "title": "第五章 架构的局限", "order": 6, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch06", "from": 3, "to": 26, "span": 24, "quote": "战略性歧义是在现在冲突最小化和未来冲突最小化之间做出权衡。如果你想减少未", "usedBy": [{"id": "n_4fe568", "title": "检验重构是否触及障碍"}]}]}, {"chapterKey": "ch07", "title": "第六章 先发制人的优势", "order": 7, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/first-mover-framing", "from": 1, "to": 16, "span": 16, "quote": "框架越早固定下来，就越能影响和塑造后续谈判", "usedBy": [{"id": "n_0abbd8", "title": "先发制人：尽早控制架构"}]}, {"key": "harvard/chapter-ch07", "from": 11, "to": 29, "span": 19, "quote": "我们之前也有一定了解，有关架构之力，先行者优势威力强大，不容小觑。框架越", "usedBy": [{"id": "n_0abbd8", "title": "先发制人：尽早控制架构"}]}]}, {"chapterKey": "ch08", "title": "第七章 流程之力", "order": 8, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/control-the-process", "from": 36, "to": 50, "span": 15, "quote": "谈判的流程，是谈判各方如何从当下所处环境中得到想要的东西", "usedBy": [{"id": "n_821f1c", "title": "掌控谈判流程本身"}]}, {"key": "harvard/chapter-ch08", "from": 39, "to": 77, "span": 39, "quote": "真正体现麦迪逊才情的不仅仅是他的准备程度，而且在于他所关注的重点。大多数", "usedBy": [{"id": "n_821f1c", "title": "掌控谈判流程本身"}]}]}, {"chapterKey": "ch09", "title": "第八章 巧用流程之力", "order": 9, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/process-before-substance", "from": 1, "to": 17, "span": 17, "quote": "在进行深度的实质性讨论或做出让步之前，先理解并影响谈判流程", "usedBy": [{"id": "n_a8c909", "title": "先谈流程，后谈实质"}]}, {"key": "harvard/chapter-ch09", "from": 23, "to": 45, "span": 23, "quote": "调解员的策略对于其他所有类型谈判都非常重要。对谈判者来说，尤其是在接下来", "usedBy": [{"id": "n_a8c909", "title": "先谈流程，后谈实质"}]}]}, {"chapterKey": "ch10", "title": "第九章 保持前行动力", "order": 10, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch10", "from": 13, "to": 33, "span": 21, "quote": "同时就多个项目进行谈判比单就一个问题谈判好处更多，之前我们已经就此进行了", "usedBy": [{"id": "n_e6ca22", "title": "把会议结束在下一步"}]}]}, {"chapterKey": "ch11", "title": "第十章 保持前行动力", "order": 11, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch11", "from": 16, "to": 29, "span": 14, "quote": "在所有类型的冲突中都有这样一个问题：谈判者没有为谈判继续而寻找办法。当和", "usedBy": [{"id": "n_9c37e1", "title": "在失速前重置节奏"}]}]}, {"chapterKey": "ch12", "title": "第十一章 流程的局限", "order": 12, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch12", "from": 33, "to": 41, "span": 9, "quote": "为什么我们同大公司谈判的方法，没有变成像越战时期那些谈判一样是在做无用功", "usedBy": [{"id": "n_1e53be", "title": "识别流程失效"}]}]}, {"chapterKey": "ch13", "title": "第十二章 改变交往规则", "order": 13, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch13", "from": 23, "to": 33, "span": 11, "quote": "正如我们刚才讨论过的，不是所有谈判中，都能轻易给你的让步贴上标签，都能轻", "usedBy": [{"id": "n_571a42", "title": "及早重塑交往条款"}]}, {"key": "harvard/reshape-terms-of-engagement-early", "from": 1, "to": 17, "span": 17, "quote": "早期阶段的互动，能够让你以相对较低的成本重塑未来合作的条款", "usedBy": [{"id": "n_571a42", "title": "及早重塑交往条款"}]}]}, {"chapterKey": "ch14", "title": "第十三章 同理心之力", "order": 14, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/empathy-cuban-missile-crisis", "from": 37, "to": 56, "span": 20, "quote": "换位思考能在解决冲突时为你提供更多选择", "usedBy": [{"id": "n_fe0ae8", "title": "同理心：理解而非认同"}]}, {"key": "harvard/chapter-ch14", "from": 55, "to": 85, "span": 31, "quote": "在所有类型的谈判中，你换位思考的能力越强——能够尽自己最大努力去了解各方", "usedBy": [{"id": "n_fe0ae8", "title": "同理心：理解而非认同"}]}]}, {"chapterKey": "ch15", "title": "第十四章 利用同理心之力", "order": 15, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch15", "from": 26, "to": 53, "span": 28, "quote": "谈判伊始就能理解对方的想法，站在他们的角度考虑问题，还是远远不够的；我们", "usedBy": [{"id": "n_50469a", "title": "以理解设计方案"}]}]}, {"chapterKey": "ch16", "title": "第十五章 以退为进", "order": 16, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch16", "from": 4, "to": 11, "span": 8, "quote": "大多情况下，让另一方改变或放弃他们的想法既困难又费时，而且重新构建谈判流", "usedBy": [{"id": "n_6a0bd0", "title": "以退为进"}]}, {"key": "harvard/give-ground-to-move-forward", "from": 1, "to": 12, "span": 12, "quote": "面对对方的固执，最好的方法就是以退为进", "usedBy": [{"id": "n_6a0bd0", "title": "以退为进"}]}]}, {"chapterKey": "ch17", "title": "第十六章 勾画谈判空间", "order": 17, "state": "ready", "units": 6, "promoted": 2, "zeroReason": null, "sources": [{"key": "harvard/icap-analysis", "from": 23, "to": 30, "span": 8, "quote": "利益所在，约束限制、备选方案、还有各种角度", "usedBy": [{"id": "n_38e612", "title": "ICAP分析法"}]}, {"key": "harvard/mapping-negotiation-space", "from": 1, "to": 22, "span": 22, "quote": "谈判空间包含了所有与谈判有关的谈判方", "usedBy": [{"id": "n_b8d614", "title": "勾画谈判空间"}]}, {"key": "harvard/chapter-ch17", "from": 9, "to": 51, "span": 43, "quote": "有的时候谈判空间很大，前路漫无边际，而且，达成共识的路也充满着艰难险阻。", "usedBy": [{"id": "n_38e612", "title": "ICAP分析法"}, {"id": "n_b8d614", "title": "勾画谈判空间"}]}]}, {"chapterKey": "ch18", "title": "第十七章 是合作伙伴，而非敌对方", "order": 18, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch18", "from": 4, "to": 32, "span": 29, "quote": "在这种情况下，有一个便捷的方法来帮助你找准目标并从众多备选方案中选择最佳", "usedBy": [{"id": "n_126afb", "title": "把人和问题重新分开"}]}]}, {"chapterKey": "ch19", "title": "第十八章 对比地图", "order": 19, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch19", "from": 18, "to": 33, "span": 16, "quote": "人与人之间的矛盾冲突是既自然又正常的现象，然而不同民族间的冲突矛盾特征的", "usedBy": [{"id": "n_be046b", "title": "绘制并验证认知差异"}]}]}, {"chapterKey": "ch20", "title": "第十九章 未来之路", "order": 20, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch20", "from": 39, "to": 62, "span": 24, "quote": "与此相对，我们更应该关注的是原则，因为原则往往数量相对较少，并且经常能够", "usedBy": [{"id": "n_512d8e", "title": "运行诊断反馈循环"}]}]}, {"chapterKey": "ch21", "title": "关于作者", "order": 21, "state": "ready", "units": 6, "promoted": 1, "zeroReason": null, "sources": [{"key": "harvard/chapter-ch21", "from": 11, "to": 107, "span": 97, "quote": "[49]1993—1994年，双方在“不罢赛，不停摆”的承诺下开始谈判新", "usedBy": [{"id": "n_512d8e", "title": "运行诊断反馈循环"}]}]}], "coverage": {"parsed": 21, "analyzed": 21, "ratio": 1, "units": 126, "promoted": 22, "unavailable": 0}, "sourceCount": 32}], "totals": {"sources": 111, "chapters": 87}};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const bkVar = (b) => `var(--bk${b.colorToken.split("-")[1]})`;
+let activeBook = D.books[0].key, activeChapter = D.books[0].chapters[0].chapterKey;
+const bookOf = (k) => D.books.find((b) => b.key === k);
+
+function renderTop() {
+  document.getElementById("lede").textContent =
+    `${D.totals.sources} 条来源，覆盖 ${D.totals.chapters} 章。每条都指出它被哪个知识点引用——从原文回到知识点，和从知识点回到原文一样重要。`;
+  document.getElementById("cov").innerHTML = D.books.map((b) => {
+    const c = b.coverage;
+    return `<div class="covrow" style="--bkc:${bkVar(b)}">
+      <div class="covhead"><i class="idx">${b.displayIndex}</i><b>${esc(b.title)}</b>
+        <span class="nums">${b.sourceCount} 条来源</span></div>
+      <div class="bar"><i style="width:${Math.round(c.ratio * 100)}%"></i></div>
+      <p class="covnote">解析 ${c.parsed} 章 · 分析 ${c.analyzed} 章（${Math.round(c.ratio * 100)}%）· ${c.units} 个语义单元 → ${c.promoted} 个知识点${c.unavailable ? ` · ${c.unavailable} 章不可用` : ""}</p>
+    </div>`;
+  }).join("");
+}
+
+function renderChapters() {
+  const b = bookOf(activeBook);
+  document.getElementById("navhead").textContent = `${b.title} · ${b.chapters.length} 章`;
+  document.getElementById("chaps").innerHTML = b.chapters.map((c) => `<li>
+    <button type="button" data-chap="${esc(c.chapterKey)}" aria-current="${c.chapterKey === activeChapter}">
+      <span class="ck">${esc(c.chapterKey)}</span>
+      <span class="chaptitle">${esc(c.title)}</span>
+      <span class="cn">${c.sources.length}</span>
+    </button></li>`).join("");
+}
+
+function renderDetail() {
+  const b = bookOf(activeBook);
+  const c = b.chapters.find((x) => x.chapterKey === activeChapter) || b.chapters[0];
+  document.getElementById("detail").innerHTML = `
+    <div class="srchead"><h2>${esc(c.title)}</h2>
+      <span class="meta">${esc(c.chapterKey)} · ${c.units} 个语义单元 → ${c.promoted} 个知识点 · ${c.sources.length} 条来源</span></div>
+    ${c.zeroReason ? `<p class="empty">这一章分析后没有产出知识点：${esc(c.zeroReason)}</p>` : ""}
+    ${c.sources.length ? c.sources.map((s) => `<div class="srcitem">
+      <span class="srcloc">第 ${s.from}–${s.to} 段 <span class="sp">（跨 ${s.span} 段）</span> · ${esc(s.key)}</span>
+      <p class="srcq">${esc(s.quote)}</p>
+      <div class="usedby"><span class="lbl">被引用于</span>
+        ${s.usedBy.length ? s.usedBy.map((n) => `<a href="i-book-map.html">${esc(n.title)} →</a>`).join("")
+          : `<span class="empty">没有知识点引用这一条。</span>`}
+      </div></div>`).join("")
+      : `<p class="empty">这一章没有登记来源。</p>`}`;
+}
+
+function renderAll() { renderChapters(); renderDetail(); }
+
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-chap]");
+  if (c) { activeChapter = c.dataset.chap; renderAll(); return; }
+  const b = e.target.closest("[data-book]");
+  if (b) { activeBook = b.dataset.book; activeChapter = bookOf(activeBook).chapters[0].chapterKey; renderAll(); }
+});
+
+renderTop(); renderAll();
+
+</script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 import { Outlet, type LoaderFunctionArgs } from "react-router-dom";
+import { type ReactElement } from "react";
 import { loadSkillManifest } from "../data/skill-path.js";
 import { loadDistIndex } from "../data/runtime-data.js";
+import { CollectionWorkspaceRailProvider, useCollectionWorkspaceRail } from "./collection-workspace-rail-context.js";
 import type { CollectionWorkspaceLoaderData } from "./CollectionWorkspaceNav.js";
 
 /**
@@ -32,19 +34,36 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
 
 /**
  * Fixed workspace shell around every `/collections/:routeKey/*` page (regulation §5.2/§4.3):
- * 多书 Collection 固定为概览、关联、探索、Skill、来源；Book Map 入口只在概览卡片中，
+ * 多书 Collection 固定为概览、探索、Skill、来源；Book Map 入口只在概览卡片中，
  * 不在导航重复。单书 Collection 用 canonical Book Map 取代没有独立页面的概览项，并隐藏
- * 关联/探索 (their graph structure belongs to the Book Map, not a second Collection-level entry
+ * 探索 (its graph structure belongs to the Book Map, not a second Collection-level entry
  * point — decision 10). Skill only appears when the publish actually produced one.
  *
  * The eager AppBar owns the workspace destinations. This layout only supplies the loader data that
  * AppBar consumes and the content Outlet; nested breadcrumb state remains an AppShell concern.
  */
-export function CollectionWorkspaceLayout() {
+export function CollectionWorkspaceLayout(): ReactElement {
   return (
-    <div className="collection-workspace">
-      <div className="collection-workspace-content">
-        <Outlet />
+    <CollectionWorkspaceRailProvider>
+      <CollectionWorkspaceFrame />
+    </CollectionWorkspaceRailProvider>
+  );
+}
+
+export function CollectionWorkspaceFrame(): ReactElement {
+  const rail = useCollectionWorkspaceRail();
+  if (rail === null) throw new Error("CollectionWorkspaceFrame requires CollectionWorkspaceRailProvider");
+
+  return (
+    <div className="collection-workspace-frame">
+      <div
+        className={`collection-workspace${rail.railOpen ? " collection-workspace--rail-open" : ""}`}
+        data-testid="collection-workspace"
+        {...(rail.railOpen ? { "data-rail-open": "true" } : {})}
+      >
+        <div className="collection-workspace-content">
+          <Outlet />
+        </div>
       </div>
     </div>
   );

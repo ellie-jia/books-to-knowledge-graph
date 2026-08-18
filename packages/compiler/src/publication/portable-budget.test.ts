@@ -34,7 +34,7 @@ async function artifacts(options: BuildOptions = {}): Promise<CollectionPortable
   const books = await buildBookRuntimes(input, data);
   const canvas = await buildCanvas(input, data);
   const methodChains = buildMethodChains(input, data);
-  const viewIndex = buildViewIndex(input, canvas, methodChains);
+  const viewIndex = buildViewIndex(data, canvas, methodChains);
   const skill = buildCollectionSkill({ input, data, books, canvas, methodChains, viewIndex });
   return {
     collectionId: input.collection.id,

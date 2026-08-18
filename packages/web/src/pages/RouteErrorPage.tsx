@@ -10,9 +10,10 @@ import { PageStatus } from "../components/PageStatus.js";
 export function RouteErrorPage() {
   const { t } = useTranslation();
   const error = useRouteError();
-  // Direct render (the catch-all "*" route, not an error boundary) has no error at all — that's
-  // still a "this page doesn't exist" situation, not a data-load failure.
-  const isNotFound = error === undefined || (isRouteErrorResponse(error) && error.status === 404);
+  // Direct render (the catch-all "*" route, not an error boundary) has no error at all — React
+  // Router may expose that as either undefined or null. Both are still a "this page doesn't
+  // exist" situation, not a data-load failure.
+  const isNotFound = error == null || (isRouteErrorResponse(error) && error.status === 404);
 
   const backLink = (
     <Link to="/collections">{t("common:routeError.backToCollections")}</Link>
@@ -22,6 +23,7 @@ export function RouteErrorPage() {
     return (
       <PageStatus
         variant="error"
+        headingLevel={1}
         title={t("common:routeError.notFoundTitle")}
         description={t("common:routeError.notFoundDescription")}
         action={backLink}
@@ -32,6 +34,7 @@ export function RouteErrorPage() {
   return (
     <PageStatus
       variant="error"
+      headingLevel={1}
       title={t("common:routeError.loadFailedTitle")}
       description={t("common:routeError.loadFailedDescription")}
       action={backLink}

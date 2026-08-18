@@ -11,6 +11,35 @@ const ROUTE_KEY = process.env.BKG_PUBLISHED_ROUTE ?? "negotiation-strategy--a13f
 const BOOK_KEYS = (process.env.BKG_PUBLISHED_BOOK_KEYS ?? "advantage,harvard").split(",").filter(Boolean);
 const STATIC_PREFIXES = ["/assets/", "/data/", "/skills/", "/local-sources/"];
 
+type PublishedViewEntry = {
+  readonly kind: string | null;
+  readonly presetKey: string | null;
+  readonly priority: number;
+};
+
+type PublishedViewIndex = { readonly entries: readonly PublishedViewEntry[] };
+
+async function loadPublishedViewIndex(page: import("@playwright/test").Page): Promise<PublishedViewIndex> {
+  const response = await page.request.get(`/data/collections/${ROUTE_KEY}/views/index.json`);
+  expect(response.ok()).toBe(true);
+  return (await response.json()) as PublishedViewIndex;
+}
+
+async function loadAuthoredCanvasPreset(page: import("@playwright/test").Page): Promise<{ readonly presetKey: string; readonly layoutEdgeIds: readonly string[] }> {
+  const index = await loadPublishedViewIndex(page);
+  const entry = [...index.entries]
+    .filter((candidate) => candidate.kind === "common-question" && candidate.presetKey !== null)
+    .sort((left, right) => left.priority - right.priority || left.presetKey!.localeCompare(right.presetKey!))[0];
+  expect(entry, "published ViewIndex must contain a common-question entry").toBeDefined();
+
+  const response = await page.request.get(`/data/collections/${ROUTE_KEY}/knowledge-canvas.json`);
+  expect(response.ok()).toBe(true);
+  const presentation = (await response.json()) as { readonly presets: readonly { readonly key: string; readonly layoutEdgeIds: readonly string[] }[] };
+  const preset = presentation.presets.find((candidate) => candidate.key === entry!.presetKey);
+  expect(preset, `published Canvas runtime must contain ${entry!.presetKey}`).toBeDefined();
+  return { presetKey: entry!.presetKey!, layoutEdgeIds: preset!.layoutEdgeIds };
+}
+
 function trackResponses(page: import("@playwright/test").Page): Map<string, number> {
   const statuses = new Map<string, number>();
   page.on("response", (response: Response) => statuses.set(response.url(), response.status()));
@@ -42,16 +71,18 @@ test("a deep collection route boots the real shell, loads more than one JS chunk
   await expect(page.locator(".app-nav")).toHaveCount(0);
   await expect(page.locator(".collection-breadcrumb")).toHaveCount(0);
 
-  // 正式 collection runtime 可读：至少能看到一张真实书籍摘要卡。不断言具体书名/措辞——那些
+  // 正式 collection runtime 可读：至少能看到一张真实书架条目。不断言具体书名/措辞——那些
   // 属于 Task 15 人工 Journey 记录，这里只证明数据管线通了。
-  await expect(page.locator(".book-summary-card").first()).toBeVisible();
+  await expect(page.getByTestId("overview-book-sheet").first()).toBeVisible();
+  await expect(page.getByTestId("overview-connection-list")).toBeVisible();
 
   const bookResponse = await page.goto(`/collections/${ROUTE_KEY}/books/${encodeURIComponent(BOOK_KEYS[0]!)}`);
   expect(bookResponse?.status()).toBe(200);
   await expect(page.getByTestId("page-book")).toBeVisible();
   const bookTitle = (await page.getByTestId("page-book").locator("h1").textContent())?.trim();
   expect(bookTitle).toBeTruthy();
-  await expect(page.locator(".collection-breadcrumb li")).toHaveCount(2);
+  await expect(page.locator(".collection-breadcrumb .here")).toHaveCount(1);
+  await expect(page.locator(".collection-breadcrumb .sep")).toHaveCount(1);
   await expect(page.locator(".collection-breadcrumb a").first()).toHaveText(/概览|Overview/);
   await expect(page.locator(".collection-breadcrumb")).toContainText(bookTitle!);
 
@@ -101,64 +132,18 @@ test("both formal books expose their map and a complete local chapter", async ({
   }
 });
 
-test("formal cross-book focus paints the real relationship layer above nodes", async ({ page }) => {
-  await page.goto(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`);
+test("published authored Canvas paints its declared edge geometry", async ({ page }) => {
+  const authored = await loadAuthoredCanvasPreset(page);
+  await page.goto(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=${encodeURIComponent(authored.presetKey)}`);
   await expect(page.getByTestId("knowledge-canvas")).toBeVisible();
-  await page.getByRole("button", { name: /聚焦关系：|Focus relations:/ }).click();
-  const dialog = page.getByRole("dialog", { name: /选择聚焦关系|Choose relations to focus/ });
-  await dialog.getByRole("radio", { name: /跨书关联|Cross-book relations/ }).click();
-  // Relation choices apply immediately and close the popover; there is no confirm action.
-  await expect(dialog).toBeHidden();
-
-  const layerOrder = await page.evaluate(() => ({
-    edges: getComputedStyle(document.querySelector(".react-flow__edges")!).zIndex,
-    nodes: getComputedStyle(document.querySelector(".react-flow__nodes")!).zIndex,
-  }));
-  expect(layerOrder).toEqual({ edges: "3", nodes: "2" });
-
-  const edgePaths = page.locator(".react-flow__edge .react-flow__edge-path");
-  const targetIndex = await edgePaths.evaluateAll((paths) =>
-    paths.findIndex((path) => {
-      const style = getComputedStyle(path);
-      return style.opacity === "1" && style.strokeDasharray !== "none";
-    }),
-  );
-  expect(targetIndex).toBeGreaterThanOrEqual(0);
-  const targetPath = edgePaths.nth(targetIndex);
-  await expect(targetPath).toHaveCSS("opacity", "1");
-  await expect(targetPath).not.toHaveCSS("stroke-dasharray", "none");
-  // The on-canvas label is intentionally zoom-gated; the accessible relation list below is the
-  // stable contract at the default fit zoom.
-  await expect(page.locator(".canvas-relation-list")).toContainText("制宪会议案例");
-  await expect(page.locator(".knowledge-canvas-reason")).not.toBeEmpty();
-  const pathBox = await targetPath.boundingBox();
-  expect(pathBox?.width).toBeGreaterThan(0);
-  expect(pathBox?.height).toBeGreaterThan(0);
-
-  // React Flow deliberately renders each edge inside an absolutely positioned, zero-sized
-  // parent layer. A generic `svg { max-width: 100% }` rule therefore collapses the child SVG
-  // to zero width even though the edge path remains in the DOM with valid geometry.
-  const paintContract = await targetPath.evaluate((path) => {
-    const svg = path.closest("svg");
-    const flow = path.closest(".react-flow");
-    if (!svg || !flow) return null;
-
-    const svgStyle = getComputedStyle(svg);
-    const renderedPath = path.getBoundingClientRect();
-    const canvas = flow.getBoundingClientRect();
-    return {
-      svgWidth: Number.parseFloat(svgStyle.width),
-      svgMaxWidth: svgStyle.maxWidth,
-      intersectsCanvas:
-        renderedPath.right > canvas.left &&
-        renderedPath.left < canvas.right &&
-        renderedPath.bottom > canvas.top &&
-        renderedPath.top < canvas.bottom,
-    };
-  });
-  expect(paintContract?.svgWidth).toBeGreaterThan(0);
-  expect(paintContract?.svgMaxWidth).toBe("none");
-  expect(paintContract?.intersectsCanvas).toBe(true);
+  expect(authored.layoutEdgeIds.length).toBeGreaterThan(0);
+  for (const edgeId of authored.layoutEdgeIds) {
+    const path = page.locator(`[data-testid="rf__edge-${edgeId}"] .react-flow__edge-path`);
+    await expect(path).toHaveCount(1);
+    await expect(path).toHaveAttribute("d", /\S/);
+    await expect(path).toHaveCSS("opacity", "1");
+  }
+  await expect(page.locator('.react-flow__node[data-id^="n_"]')).not.toHaveCount(0);
 
   await expect
     .poll(() =>

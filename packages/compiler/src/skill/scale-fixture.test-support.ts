@@ -28,7 +28,7 @@ function preparedInput(): Promise<SkillBuildInput> {
     const data = buildDistData(input, { localSourceFingerprints: Object.fromEntries(localSources.books.map((book) => [book.bookKey, book.fingerprint])) });
     const books = await buildBookRuntimes(input, data);
     const canvas = await buildCanvas(input, data);
-    const viewIndex = buildViewIndex(input, canvas, []);
+    const viewIndex = buildViewIndex(data, canvas, []);
     return { input, data, books, canvas, methodChains: [], viewIndex };
   })();
   return preparedInputPromise;
@@ -165,5 +165,5 @@ export async function buildRealScaleSkill(bookCount: 1 | 4 | 10): Promise<SkillB
   const booksRuntime = (await buildBookRuntimes(input, data)).map(readyBookRuntime);
   const canvas = await buildCanvas(input, data);
   const chapterDigests = books.flatMap((book) => Array.from({ length: CHAPTER_COUNT }, (_, index) => ({ bookKey: book.manifest.bookKey, digest: syntheticDigest(book.manifest.bookKey, index + 1) })));
-  return buildCollectionSkill({ input, data, books: booksRuntime, canvas, methodChains: [], viewIndex: buildViewIndex(input, canvas, []), chapterDigests });
+  return buildCollectionSkill({ input, data, books: booksRuntime, canvas, methodChains: [], viewIndex: buildViewIndex(data, canvas, []), chapterDigests });
 }

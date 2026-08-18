@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { WORKFLOW_RUN_SCHEMA_VERSION } from "@bkg/schema";
 
 export type PublishedE2ECommandRunner = (
   command: string,
@@ -46,7 +47,8 @@ export async function discoverAgentCurationRunIds(projectRoot: string, routeKeys
   for (const entry of entries) {
     if (!entry.isDirectory() || !entry.name.startsWith("run_")) continue;
     try {
-      const run = JSON.parse(await readFile(join(runsRoot, entry.name, "workflow-run.json"), "utf8")) as { status?: string; targetRouteKey?: string; updatedAt?: string };
+      const run = JSON.parse(await readFile(join(runsRoot, entry.name, "workflow-run.json"), "utf8")) as { schemaVersion?: number; status?: string; targetRouteKey?: string; updatedAt?: string };
+      if (run.schemaVersion !== WORKFLOW_RUN_SCHEMA_VERSION) continue;
       if (!routeKeys.includes(run.targetRouteKey ?? "") || (run.status !== "published" && run.status !== "ready_to_publish")) continue;
       if (typeof run.updatedAt !== "string") continue;
       if (!(await stat(join(runsRoot, entry.name, "agent-curation/progress.json"))).isFile()) continue;

@@ -1,4 +1,22 @@
-# Explore Index and Guided View Implementation Plan (Phase 3+4)
+# Explore Index and Guided View Implementation Plan (Phase 3+4) — SUPERSEDED
+
+> **SUPERSEDED:** Do not execute this file. Its remaining ViewIndex and Explore-index work is
+> replaced by `2026-08-12-explore-index-and-knowledge-panorama.md`; guided reading is Plan 3.
+
+> **This plan is superseded and must not be executed.** A review found eight defects; one
+> makes stage B unexecutable — re-ordering the guide contradicts `product-spec.md:1564-1565`
+> and breaks `gate-5-published-reasoning.spec.ts:16`, which clicks the very disclosure the
+> task removes.
+>
+> - Stage A is replaced by [`2026-08-12-view-index-data-contract.md`](2026-08-12-view-index-data-contract.md),
+>   with all 13 call sites and 5 fixtures enumerated, `positions` instead of `fitNodeIds`,
+>   and the `books` roster plus `reason` that the index page actually needs.
+> - Stage B is replaced by [`2026-08-12-guided-reading-view.md`](2026-08-12-guided-reading-view.md),
+>   which resolves the contradiction by changing the spec and both gates rather than
+>   working around them.
+> - Stage C (the index page) is planned separately, after the data contract lands.
+>
+> Kept for the reasoning it records, not as instructions.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

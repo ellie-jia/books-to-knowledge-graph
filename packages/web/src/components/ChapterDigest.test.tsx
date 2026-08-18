@@ -58,17 +58,27 @@ describe("ChapterDigest", () => {
     });
     vi.stubGlobal("fetch", fetchSpy);
 
-    render(<MemoryRouter><ChapterDigest bookKey="advantage" chapter={CHAPTER} routeKey="route-a" availableSourceKeys={new Set(["advantage/ch01/p1"])} onOpenNode={onOpenNode} /></MemoryRouter>);
+    render(<MemoryRouter><ChapterDigest
+      bookKey="advantage"
+      chapter={CHAPTER}
+      routeKey="route-a"
+      availableSourceKeys={new Set(["advantage/ch01/p1"])}
+      sourceLabels={new Map([["advantage/ch01/p1", { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }]])}
+      nodeLabels={new Map([["node-anchor", "锚定目标"]])}
+      onOpenNode={onOpenNode}
+    /></MemoryRouter>);
 
     expect(screen.getByTestId("chapter-digest-loading")).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("chapter-digest")).toBeTruthy());
     expect(screen.getByTestId("chapter-digest-summary")).toHaveTextContent("先建立判断框架。");
-    expect(screen.getAllByRole("link", { name: "advantage/ch01/p1" })[0]).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "第一章 · 第 1–1 段" })[0]).toHaveAttribute(
       "href",
       "/collections/route-a/sources?book=advantage&chapter=ch01&source=advantage%2Fch01%2Fp1",
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "node-anchor" }));
+    expect(screen.queryByText("advantage/ch01/p1")).toBeNull();
+    expect(screen.queryByText("node-anchor")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "锚定目标" }));
     expect(onOpenNode).toHaveBeenCalledWith("node-anchor");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
@@ -84,5 +94,43 @@ describe("ChapterDigest", () => {
     </MemoryRouter>);
 
     expect(screen.getByTestId("chapter-digest-unavailable")).toHaveTextContent("暂无可发布的知识摘要");
+    expect(screen.getByRole("link", { name: "查看完整章节" })).toHaveAttribute(
+      "href",
+      "/collections/route-a/sources?book=advantage&chapter=ch01",
+    );
+  });
+
+  it("keeps the retry action after a transient loading failure", async () => {
+    const fetchSpy = vi.fn()
+      .mockRejectedValueOnce(new Error("temporary failure"))
+      .mockResolvedValueOnce(okResponse(DIGEST));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    render(<MemoryRouter><ChapterDigest bookKey="advantage" chapter={CHAPTER} routeKey="route-a" availableSourceKeys={new Set(["advantage/ch01/p1"])} /></MemoryRouter>);
+
+    await waitFor(() => expect(screen.getByTestId("chapter-digest-error")).toBeTruthy());
+    await userEvent.click(screen.getByRole("button", { name: "重试" }));
+    await waitFor(() => expect(screen.getByTestId("chapter-digest")).toBeTruthy());
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses localized neutral labels when display inventory is absent", async () => {
+    const onOpenNode = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async () => okResponse(DIGEST)));
+
+    render(<MemoryRouter><ChapterDigest
+      bookKey="advantage"
+      chapter={CHAPTER}
+      routeKey="route-a"
+      availableSourceKeys={new Set(["advantage/ch01/p1"])}
+      onOpenNode={onOpenNode}
+    /></MemoryRouter>);
+
+    await waitFor(() => expect(screen.getByTestId("chapter-digest")).toBeTruthy());
+    expect(screen.queryByText("advantage/ch01/p1")).toBeNull();
+    expect(screen.queryByText("node-anchor")).toBeNull();
+    expect(screen.getAllByRole("link", { name: "来源位置" })).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "知识点" }));
+    expect(onOpenNode).toHaveBeenCalledWith("node-anchor");
   });
 });

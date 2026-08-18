@@ -157,7 +157,7 @@ Schema、真实 view loader/data/source URL 和所有 JS/CSS HTTP 资源都 read
 | 完整跨书知识网络 | `/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=full-graph` |
 | “如何让停滞的谈判重新推进”导读 | `/collections/negotiation-strategy--a13f2c/explore/knowledge-canvas?preset=restart-stalled-negotiation` |
 | 正式 MethodChain | `/collections/negotiation-strategy--a13f2c/explore/stalemate-to-audience` |
-| 书间关联目录 | `/collections/negotiation-strategy--a13f2c/connections` |
+| 书间关系呈现 | Collection 概览页中的“这些书为什么放在一起”区块 |
 | Collection Skill | `/collections/negotiation-strategy--a13f2c/skill` |
 | 来源阅读器 | `/collections/negotiation-strategy--a13f2c/sources` |
 | Gate 7 再生种植知识全景 | `/collections/regenerative-growing--477e79/explore/knowledge-canvas?preset=full-graph` |

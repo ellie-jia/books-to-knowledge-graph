@@ -30,17 +30,19 @@ for (const viewport of VIEWPORTS) {
   test.describe(`layout smoke — ${viewport.name}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("book map: no horizontal overflow, and card/close touch targets meet 44x44", async ({ page }) => {
+    test("book map: no horizontal overflow, and chapter/node-detail controls meet 44x44", async ({ page }) => {
       await registerRuntimeFixtures(page);
       await page.goto(BOOK_MAP_PATH);
       await expect(page.getByTestId("page-book")).toBeVisible();
       await assertNoHorizontalOverflow(page);
-      await assertAtLeastTouchTarget(page, ".knowledge-node");
+      await assertAtLeastTouchTarget(page, ".book-theme-reading__chapter-row");
 
-      await page.locator(".knowledge-node").first().click();
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.locator(".book-theme-reading__chapter-row").first().click();
+      await assertAtLeastTouchTarget(page, ".book-theme-reading__open-node");
+      await page.locator(".book-theme-reading__open-node").first().click();
+      await expect(page.getByTestId("node-details-title")).toBeVisible();
       await assertNoHorizontalOverflow(page);
-      await assertAtLeastTouchTarget(page, ".overlay-close");
+      await assertAtLeastTouchTarget(page, ".node-details-back");
     });
 
     test("source browser: no horizontal overflow, and outline/chapter controls meet 44x44", async ({ page }) => {
@@ -52,20 +54,21 @@ for (const viewport of VIEWPORTS) {
       const outlineToggle = page.locator(".book-outline-toggle");
       if (await outlineToggle.isVisible()) {
         await assertAtLeastTouchTarget(page, ".book-outline-toggle");
-      } else {
+      } else if (await page.locator(".source-outline button").first().isVisible()) {
         await assertAtLeastTouchTarget(page, ".source-outline button");
+      } else {
+        await assertAtLeastTouchTarget(page, ".source-chapter-select select");
       }
     });
   });
 }
 
 test.describe("reduced motion", () => {
-  test.use({ contextOptions: { reducedMotion: "reduce" } });
+  test.use({ viewport: { width: 390, height: 844 }, contextOptions: { reducedMotion: "reduce" } });
 
   test("overlay animation collapses to effectively instant under prefers-reduced-motion", async ({ page }) => {
     await registerRuntimeFixtures(page);
-    await page.goto(BOOK_MAP_PATH);
-    await page.locator(".knowledge-node").first().click();
+    await page.goto(`${BOOK_MAP_PATH}?node=n_1`);
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
@@ -86,9 +89,9 @@ test.describe("forced colors", () => {
   test("a focused interactive element keeps a visible outline under forced-colors", async ({ page }) => {
     await registerRuntimeFixtures(page);
     await page.goto(BOOK_MAP_PATH);
-    await page.locator(".knowledge-node").first().focus();
+    await page.locator(".book-theme-reading__chapter-row").first().focus();
 
-    const outline = await page.locator(".knowledge-node").first().evaluate((el) => {
+    const outline = await page.locator(".book-theme-reading__chapter-row").first().evaluate((el) => {
       const style = getComputedStyle(el);
       return { style: style.outlineStyle, width: style.outlineWidth };
     });

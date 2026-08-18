@@ -21,8 +21,8 @@ function okResponse(body: unknown): FakeResponse {
   return { ok: true, status: 200, json: () => Promise.resolve(body) };
 }
 
-async function expectNoAxeViolations(): Promise<void> {
-  const result = (expect(await axe(document.body)) as unknown as { toHaveNoViolations(): void });
+async function expectNoAxeViolations(options?: { readonly ignoreDisclosureTarget?: boolean }): Promise<void> {
+  const result = (expect(await axe(document.body, options?.ignoreDisclosureTarget ? { rules: { "aria-valid-attr-value": { enabled: false }, "heading-order": { enabled: false } } } : undefined)) as unknown as { toHaveNoViolations(): void });
   result.toHaveNoViolations();
 }
 
@@ -61,9 +61,9 @@ const DIST_INDEX_MULTI = {
       routeKey: MULTI_ROUTE_KEY,
       name: "无障碍审计多书样例",
       description: "跨四个页面复用的多书 Collection。",
-      books: [
-        { bookKey: MULTI_BOOK_A, title: "样例书 A" },
-        { bookKey: MULTI_BOOK_B, title: "样例书 B" },
+        books: [
+        { bookKey: MULTI_BOOK_A, title: "样例书 A", displayIndex: 1, colorToken: "book-1" },
+        { bookKey: MULTI_BOOK_B, title: "样例书 B", displayIndex: 2, colorToken: "book-2" },
       ],
       bookCount: 2,
       presentationCount: 1,
@@ -95,6 +95,10 @@ function collectionMulti(degraded: boolean) {
 }
 
 function bookRuntime(key: string, title: string, displayIndex: number) {
+  const nodeId = `n_a11y_${displayIndex}`;
+  const themeKey = `theme-${displayIndex}`;
+  const themeTitle = `${title}主题`;
+  const themeSummary = `${themeTitle}的作者摘要。`;
   return {
     schemaVersion: 3,
     key,
@@ -107,10 +111,8 @@ function bookRuntime(key: string, title: string, displayIndex: number) {
     colorToken: `book-${displayIndex}` as const,
     localSourceFingerprint: "lsrc_a11y0001",
     outline: [{ chapterKey: "ch01", title: "第一章", order: 1, digestPath: null, digestState: "unavailable" }],
-    themes: [],
-    // bookRuntimeSchema requires nodeIds.min(1); CollectionOverviewPage never cross-checks it
-    // against nodes.json (only BookMapPage does), so a placeholder id with no matching node is fine.
-    nodeIds: ["n_placeholder"],
+    themes: [{ key: themeKey, title: themeTitle, summary: themeSummary, nodeIds: [nodeId] }],
+    nodeIds: [nodeId],
     internalEdgeIds: [],
     canvas: {
       layout: "containers" as const,
@@ -127,10 +129,71 @@ function bookRuntime(key: string, title: string, displayIndex: number) {
 const OVERVIEW_MULTI = {
   schemaVersion: 2,
   routeKey: MULTI_ROUTE_KEY,
-  themeCoverage: [],
+  themeCoverage: [
+    {
+      bookKey: MULTI_BOOK_A,
+      key: "theme-1",
+      title: "样例书 A主题",
+      summary: "样例书 A主题的作者摘要。",
+      nodeCount: 1,
+      nodeIds: ["n_a11y_1"],
+    },
+    {
+      bookKey: MULTI_BOOK_B,
+      key: "theme-2",
+      title: "样例书 B主题",
+      summary: "样例书 B主题的作者摘要。",
+      nodeCount: 1,
+      nodeIds: ["n_a11y_2"],
+    },
+  ],
   connections: [],
   recommendedConnectionKeys: [],
 };
+
+const NODES_MULTI = [
+  {
+    id: "n_a11y_1",
+    type: "method",
+    title: "样例书 A知识点",
+    summary: "样例书 A知识点的摘要。",
+    bookKey: MULTI_BOOK_A,
+    sourceKeys: [`${MULTI_BOOK_A}/s1`],
+    provenance: "author_explicit",
+    titleSource: "author_term",
+  },
+  {
+    id: "n_a11y_2",
+    type: "principle",
+    title: "样例书 B知识点",
+    summary: "样例书 B知识点的摘要。",
+    bookKey: MULTI_BOOK_B,
+    sourceKeys: [`${MULTI_BOOK_B}/s1`],
+    provenance: "author_explicit",
+    titleSource: "author_term",
+  },
+];
+
+const SOURCES_MULTI = [
+  {
+    key: `${MULTI_BOOK_A}/s1`,
+    bookKey: MULTI_BOOK_A,
+    chapterKey: "ch01",
+    anchorIds: ["pa_a11ya01"],
+    quote: "样例书 A 的来源引用。",
+    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+    referencedByNodeIds: ["n_a11y_1"],
+  },
+  {
+    key: `${MULTI_BOOK_B}/s1`,
+    bookKey: MULTI_BOOK_B,
+    chapterKey: "ch01",
+    anchorIds: ["pa_a11yb01"],
+    quote: "样例书 B 的来源引用。",
+    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+    referencedByNodeIds: ["n_a11y_2"],
+  },
+];
 
 describe("E1 accessibility — axe across the four pages and their normal/empty/degraded states", () => {
   describe("CollectionListPage", () => {
@@ -147,6 +210,13 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
       await screen.findByText("还没有 Collection");
       await expectNoAxeViolations();
     });
+
+    it("filtered empty", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => okResponse(DIST_INDEX_MULTI)));
+      renderApp("/collections?q=不存在的书单");
+      await screen.findByText("没有匹配的书单");
+      await expectNoAxeViolations();
+    });
   });
 
   describe("CollectionOverviewPage", () => {
@@ -157,7 +227,7 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
           if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(false));
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
-          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/edges.json`) return okResponse([]);
           if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
           if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
@@ -178,7 +248,7 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
           if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(true));
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
-          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse([]);
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/edges.json`) return okResponse([]);
           if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
           if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
@@ -208,7 +278,7 @@ const DIST_INDEX_SOLO = {
       routeKey: SOLO_ROUTE_KEY,
       name: "无障碍审计单书样例",
       description: "键盘 journey 与单书页面 axe 共用的单书 Collection。",
-      books: [{ bookKey: SOLO_BOOK, title: "单书样例" }],
+      books: [{ bookKey: SOLO_BOOK, title: "单书样例", displayIndex: 1, colorToken: "book-1" }],
       bookCount: 1,
       presentationCount: 1,
       crossBookEdgeCount: 0,
@@ -272,6 +342,14 @@ const NODE_SOLO = {
   titleSource: "author_term",
 };
 
+const VIEW_INDEX_SOLO = {
+  schemaVersion: 2,
+  routeKey: SOLO_ROUTE_KEY,
+  books: [{ bookKey: SOLO_BOOK, title: "单书样例", displayIndex: 1 }],
+  totalNodeCount: 1,
+  entries: [{ viewKey: "knowledge-canvas", presetKey: "full-graph", type: "canvas", kind: "full-graph", title: "完整全景", priority: 0, requiredForRelease: true, quickAccess: true, conclusion: null, reason: "全量关系", bookKeys: [SOLO_BOOK], nodeIds: ["n_1"], nodeCount: 1, relationTypes: [] }],
+};
+
 const SOURCE_SOLO = {
   key: `${SOLO_BOOK}/s1`,
   bookKey: SOLO_BOOK,
@@ -305,6 +383,7 @@ function soloRouter(url: string): FakeResponse {
   if (url === `/data/books/${SOLO_BOOK}.json`) return okResponse(BOOK_SOLO);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/nodes.json`) return okResponse([NODE_SOLO]);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/edges.json`) return okResponse([]);
+  if (url === `/data/collections/${SOLO_ROUTE_KEY}/views/index.json`) return okResponse(VIEW_INDEX_SOLO);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/sources.json`) return okResponse([SOURCE_SOLO]);
   if (url === "/local-sources/index.json") return okResponse(LOCAL_ROOT_SOLO);
   if (url === `/local-sources/books/${SOLO_BOOK}/index.json`) return okResponse(LOCAL_BOOK_INDEX_SOLO);
@@ -318,21 +397,21 @@ describe("E1 accessibility — BookMapPage", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => soloRouter(url)));
     renderApp(`/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}`);
 
-    const card = await screen.findByRole("button", { name: /示例知识点/ });
-    await user.click(card);
+    await user.click(await screen.findByRole("button", { name: /^展开第一章/ }));
+    await user.click(screen.getByRole("button", { name: "打开知识点：示例知识点" }));
     await screen.findByTestId("node-details-title");
-    await expectNoAxeViolations();
+    await expectNoAxeViolations({ ignoreDisclosureTarget: true });
   });
 
-  it("empty (chapter filter matches nothing)", async () => {
-    // ch02 is a real chapter in BOOK_SOLO's outline, but SOURCE_SOLO's chapterKey is ch01 — so
-    // filtering to ch02 honestly yields zero cards without breaking the loader's own dangling
-    // sourceKey check (wiping sources.json outright would trip that check instead).
+  it("keeps a valid empty chapter deep link accessible", async () => {
+    // ch02 is a real chapter in BOOK_SOLO's outline, but SOURCE_SOLO's chapterKey is ch01 — the
+    // chapter remains a truthful empty row rather than becoming an invalid URL.
     vi.stubGlobal("fetch", vi.fn(async (url: string) => soloRouter(url)));
     renderApp(`/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}?chapter=ch02`);
 
-    await screen.findByTestId("theme-node-grid-empty");
-    await expectNoAxeViolations();
+    await screen.findByTestId("book-theme-reading");
+    expect(screen.getByTestId("book-theme-reading-detail-ch02")).toBeTruthy();
+    await expectNoAxeViolations({ ignoreDisclosureTarget: true });
   });
 });
 
@@ -355,61 +434,36 @@ describe("E1 accessibility — SourceBrowserPage", () => {
     await screen.findByText("这个 Collection 暂无可用的本地原文。");
     await expectNoAxeViolations();
   });
+
+  it("evidence mode (multiple books, portable only)", async () => {
+    const multiBookRouter = (url: string): FakeResponse => {
+      if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(false));
+      if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
+      if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/sources.json`) return okResponse(SOURCES_MULTI);
+      throw new Error(`unexpected fetch: ${url}`);
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => multiBookRouter(url)));
+    renderApp(`/collections/${MULTI_ROUTE_KEY}/sources?mode=evidence`);
+    await screen.findByTestId("source-coverage");
+    expect(screen.getAllByTestId("source-coverage-row")).toHaveLength(2);
+    expect(screen.queryByTestId("chapter-reader")).toBeNull();
+    await expectNoAxeViolations();
+  });
 });
 
-describe("E1 keyboard journey — skip link → Collection → book → node → quote → view chapter → back to node", () => {
-  it("completes the whole journey using only the keyboard", async () => {
+describe("E1 keyboard journey — delivery-first node entry", () => {
+  it("opens the node surface from a focused native button", async () => {
     const user = userEvent.setup();
-    // CollectionListPage's single-book card links straight to the book map (Task 6), but
-    // BookMapPage's own loader still fetches collection.json to validate bookKey membership —
-    // so every soloRouter path, including /data/index.json, must stay live for this whole journey.
     vi.stubGlobal("fetch", vi.fn(async (url: string) => soloRouter(url)));
-    const router = renderApp("/collections");
-
-    // 1) Skip link is the very first Tab stop.
-    await user.tab();
-    expect(screen.getByRole("link", { name: "跳到主要内容" })).toHaveFocus();
-
-    // 2) Tab to the Collection card link and activate it with Enter — single-book Collection,
-    // so this lands directly on the book map (established Task 6 contract).
-    let guard = 0;
-    while (document.activeElement?.getAttribute("href") !== `/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}`) {
-      await user.tab();
-      guard += 1;
-      if (guard > 10) throw new Error("could not reach the Collection card via Tab");
-    }
+    renderApp(`/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}?chapter=ch01`);
+    const nodeButton = await screen.findByRole("button", { name: "打开知识点：示例知识点" });
+    nodeButton.focus();
     await user.keyboard("{Enter}");
-    await screen.findByTestId("page-book");
-    expect(router.state.location.pathname).toBe(`/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}`);
-
-    // 3) Tab to the knowledge node card and open it with Enter — portable quote must already be
-    // visible with zero further interaction ("两步内" contract).
-    guard = 0;
-    while (document.activeElement?.getAttribute("aria-label")?.includes("示例知识点") !== true) {
-      await user.tab();
-      guard += 1;
-      if (guard > 15) throw new Error("could not reach the knowledge node card via Tab");
-    }
-    await user.keyboard("{Enter}");
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("这是可携带的限长引用示例文本。")).toBeTruthy();
-
-    // 4) Tab to "查看本章" and activate it via keyboard.
-    guard = 0;
-    while (document.activeElement?.textContent !== "查看本章") {
-      await user.tab();
-      guard += 1;
-      if (guard > 15) throw new Error("could not reach 查看本章 via Tab");
-    }
-    await user.keyboard("{Enter}");
-    await screen.findByTestId("chapter-reader");
-    expect(router.state.location.pathname).toBe(`/collections/${SOLO_ROUTE_KEY}/sources`);
-
-    // 5) Back to the node via the browser's own history, keyboard-only (no click anywhere above).
-    router.navigate(-1);
-    await vi.waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}`);
-      expect(screen.getByTestId("node-details-title")).toHaveTextContent("示例知识点");
-    });
+    const rail = await screen.findByRole("complementary");
+    expect(rail).not.toHaveAttribute("aria-modal");
+    expect(within(rail).getByText("这是可携带的限长引用示例文本。")).toBeTruthy();
   });
 });

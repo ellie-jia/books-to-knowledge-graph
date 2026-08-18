@@ -9,7 +9,7 @@ describe("i18n runtime", () => {
 
   it("returns translations rather than echoing keys", async () => {
     await i18nReady;
-    expect(i18next.t("navigation:page.collectionList")).toBe("Collections");
+    expect(i18next.t("navigation:page.collectionList")).toBe("书单");
     expect(i18next.t("navigation:page.overview")).toBe("概览");
     expect(i18next.t("navigation:page.overview")).not.toBe("page.overview");
   });

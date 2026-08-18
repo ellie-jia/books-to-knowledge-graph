@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { WORKFLOW_RUN_SCHEMA_VERSION } from "@bkg/schema";
 import { preparePublishedE2E, type PublishedE2ECommandRunner } from "../../scripts/prepare-published-e2e.js";
 
 let root = "";
@@ -51,7 +52,7 @@ describe("preparePublishedE2E", () => {
     const runId = `run_${"a".repeat(32)}`;
     await mkdir(join(projectRoot, `.work/collections/${runId}/agent-curation`), { recursive: true });
     await writeFile(join(projectRoot, `.work/collections/${runId}/agent-curation/progress.json`), "{}\n", "utf8");
-    await writeFile(join(projectRoot, `.work/collections/${runId}/workflow-run.json`), JSON.stringify({ status: "published", targetRouteKey: "agent-route", revision: 6, updatedAt: "2026-08-10T00:00:00.000Z" }), "utf8");
+    await writeFile(join(projectRoot, `.work/collections/${runId}/workflow-run.json`), JSON.stringify({ schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION, status: "published", targetRouteKey: "agent-route", revision: 6, updatedAt: "2026-08-10T00:00:00.000Z" }), "utf8");
     const calls: Array<readonly string[]> = [];
     await preparePublishedE2E(projectRoot, async (_command, args) => { calls.push(args); });
     expect(calls[1]).toEqual(["run", "compile", "--", "publish", "--route", "agent-route", "--agent-run", runId]);
@@ -68,11 +69,31 @@ describe("preparePublishedE2E", () => {
     ] as const) {
       await mkdir(join(projectRoot, `.work/collections/${runId}/agent-curation`), { recursive: true });
       await writeFile(join(projectRoot, `.work/collections/${runId}/agent-curation/progress.json`), "{}\n", "utf8");
-      await writeFile(join(projectRoot, `.work/collections/${runId}/workflow-run.json`), JSON.stringify({ status: "published", targetRouteKey: "agent-route", revision, updatedAt }), "utf8");
+      await writeFile(join(projectRoot, `.work/collections/${runId}/workflow-run.json`), JSON.stringify({ schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION, status: "published", targetRouteKey: "agent-route", revision, updatedAt }), "utf8");
     }
     const calls: Array<readonly string[]> = [];
     await preparePublishedE2E(projectRoot, async (_command, args) => { calls.push(args); });
     expect(calls[1]).toContain(newerLowRevision);
     expect(calls[1]).not.toContain(olderHighRevision);
+  });
+
+  it("ignores terminal runs from an obsolete workflow schema", async () => {
+    const projectRoot = await workspace(["agent-route"]);
+    const runId = `run_${"c".repeat(32)}`;
+    await mkdir(join(projectRoot, `.work/collections/${runId}/agent-curation`), { recursive: true });
+    await writeFile(join(projectRoot, `.work/collections/${runId}/agent-curation/progress.json`), "{}\n", "utf8");
+    await writeFile(
+      join(projectRoot, `.work/collections/${runId}/workflow-run.json`),
+      JSON.stringify({
+        schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION - 1,
+        status: "published",
+        targetRouteKey: "agent-route",
+        updatedAt: "2026-08-10T02:00:00.000Z",
+      }),
+      "utf8",
+    );
+    const calls: Array<readonly string[]> = [];
+    await preparePublishedE2E(projectRoot, async (_command, args) => { calls.push(args); });
+    expect(calls[1]).toEqual(["run", "compile", "--", "publish", "--route", "agent-route"]);
   });
 });

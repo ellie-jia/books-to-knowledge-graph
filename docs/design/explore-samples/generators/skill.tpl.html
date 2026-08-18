@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collection Skill — 探索页样张</title>
+<style>
+:root{
+  --paper:#f4faf3; --sheet:#ffffff; --sunk:#eaf2e8; --sheet-sunk:#e9f1e7;
+  --ink:#1b2620; --ink-2:#44544b; --ink-3:#627369;
+  --rule:#dbe7d9; --rule-strong:#bed0bc;
+  --focus:#1a56db;
+  --bk1:#9a5d18; --bk2:#2f6b4a; --bk3:#2f6288;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Georgia",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --page:72rem; --measure:44rem; --tap:44px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;font-family:inherit}
+summary::-webkit-details-marker{display:none}
+
+.masthead{border-bottom:1px solid var(--rule-strong);background:var(--sheet)}
+.masthead-inner{max-width:var(--page);margin:0 auto;padding:var(--s3) var(--s6);
+  display:flex;align-items:center;gap:var(--s5)}
+.wordmark{font-family:var(--serif);font-size:15px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;white-space:nowrap;color:inherit;text-decoration:none;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.upnav{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:var(--tap);
+  font-size:13px;color:var(--ink-3);text-decoration:none}
+.upnav:hover{color:var(--ink)}
+.folio{border-bottom:1px solid var(--rule);background:var(--sheet)}
+.folio-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);display:flex;gap:var(--s6);flex-wrap:wrap}
+.folio-inner a{display:flex;align-items:center;min-height:var(--tap);font-size:14px;color:var(--ink-3);
+  text-decoration:none;border-bottom:2px solid transparent}
+.folio-inner a[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.folio-inner a[aria-current="location"]{color:var(--ink-2);font-weight:600;border-bottom-color:var(--rule-strong)}
+.trail{background:var(--paper);border-bottom:1px solid var(--rule)}
+.trail-inner{max-width:var(--page);margin:0 auto;padding:0 var(--s6);
+  display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.trail ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.trail li{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--ink-3)}
+.trail li+li::before{content:"›";color:var(--rule-strong)}
+.trail a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--ink-2);
+  text-decoration:none;border-bottom:1px solid transparent}
+.trail a:hover{color:var(--ink);border-bottom-color:var(--rule-strong)}
+.trail [aria-current="page"]{color:var(--ink);font-weight:600;
+  display:inline-flex;align-items:center;min-height:var(--tap)}
+.switcher{margin-inline-start:auto}
+.switcher > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;
+  min-height:var(--tap);padding:0 var(--s3);border:1px solid var(--rule-strong);border-radius:2px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3)}
+.switcher > summary:hover{color:var(--ink);border-color:var(--ink)}
+.switchpanel{margin-top:var(--s3);background:var(--sheet);border:1px solid var(--rule-strong);
+  border-radius:2px;padding:var(--s4);width:100%}
+.vcat + .vcat{margin-top:var(--s4)}
+.vcat h3{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin:0 0 var(--s2);padding-bottom:var(--s1);border-bottom:1px solid var(--rule)}
+.vlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.vrow{border-bottom:1px solid var(--rule)}
+.vrow button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:baseline;
+  width:100%;min-height:var(--tap);text-align:start;cursor:pointer;background:transparent;border:0;padding:var(--s2)}
+.vrow button:hover{background:var(--sheet-sunk)}
+.vrow button[aria-current="true"]{background:var(--sunk);box-shadow:inset 3px 0 0 var(--ink)}
+.vmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.vt{font-family:var(--serif);font-size:15px;font-weight:600;flex:none;max-width:55%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc{font-size:12.5px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vnodes{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex:none}
+
+
+.sheet{max-width:var(--page);margin:0 auto;padding:var(--s7) var(--s6) var(--s8)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 var(--s3)}
+h1{font-family:var(--serif);font-size:36px;line-height:1.25;font-weight:600;margin:0 0 var(--s3);max-width:var(--measure)}
+.lede{font-size:16px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.facts{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);font-family:var(--mono);font-size:11px;
+  color:var(--ink-3);margin:0 0 var(--s7)}
+.facts b{color:var(--ink);font-weight:600}
+.sec{margin-bottom:var(--s7)}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;
+  padding-bottom:var(--s3);border-bottom:2px solid var(--ink);margin-bottom:var(--s3)}
+.sechead h2{font-family:var(--serif);font-size:24px;font-weight:600;margin:0}
+.sechead .meta{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.seclede{font-size:14.5px;line-height:1.85;color:var(--ink-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:var(--s2)}
+.cap{display:flex;align-items:baseline;gap:var(--s3);border:1px solid var(--rule);border-radius:2px;
+  padding:var(--s3);font-size:13.5px;line-height:1.6}
+.cap i{font-style:normal;font-family:var(--mono);font-size:11px;flex:none}
+.cap.on i{color:var(--bk2)}
+.cap.off{opacity:.55}
+.cap.off i{color:var(--ink-3)}
+/* Skill 模块就是策展视图的导出，不是另一套东西——所以每条都能跳回它对应的视图。 */
+.mods{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.mod{border-bottom:1px solid var(--rule)}
+.mod a,.mod span.norow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);
+  align-items:baseline;min-height:var(--tap);padding:var(--s3) var(--s2);text-decoration:none;color:inherit}
+.mod a:hover{background:var(--sheet)}
+.modmain{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
+.modt{font-family:var(--serif);font-size:16px;font-weight:600;flex:none;max-width:52%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modc{font-size:13px;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modcat{font-family:var(--mono);font-size:10px;color:var(--ink-3);flex:none}
+.tree{display:grid;gap:var(--s2)}
+.treerow{display:grid;grid-template-columns:10rem 1fr 3.5rem;gap:var(--s3);align-items:center;font-size:13px}
+.treerow .tb{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.treerow .tb i{display:block;height:8px;background:var(--rule-strong)}
+.treerow .tn{font-family:var(--mono);font-size:11px;color:var(--ink-3);text-align:end}
+.treerow code{font-family:var(--mono);font-size:12px}
+.idx{display:grid;gap:var(--s2);font-family:var(--mono);font-size:12px;color:var(--ink-3)}
+.idx div{display:grid;grid-template-columns:9rem 1fr;gap:var(--s3)}
+.idx b{color:var(--ink-2);font-weight:400}
+.note{margin-top:var(--s8);border-top:1px solid var(--rule-strong);padding-top:var(--s5);max-width:var(--measure)}
+.note h3{font-family:var(--serif);font-size:17px;margin:0 0 var(--s3)}
+.note p{font-size:14px;line-height:1.9;color:var(--ink-2);margin:0 0 var(--s3)}
+.note code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:1px 5px;border-radius:2px}
+
+</style>
+</head>
+<body>
+
+<header class="masthead"><div class="masthead-inner">
+  <a class="wordmark" href="j-collection-overview.html">Books to Knowledge Graph</a>
+  <a class="upnav" href="o-collection-list.html">全部书单 ↗</a>
+</div></header>
+
+<nav class="folio" aria-label="工作区"><div class="folio-inner"><a href="j-collection-overview.html">概览</a><a href="g-knowledge-panorama.html">探索</a><a href="n-skill.html" aria-current="page">Collection Skill</a><a href="m-sources.html">来源</a></div></nav>
+
+<div class="trail"><div class="trail-inner">
+  <nav aria-label="位置"><ol><li><a href="j-collection-overview.html">谈判策略</a></li><li><span aria-current="page">Collection Skill</span></li></ol></nav>
+</div></div>
+
+<main class="sheet">
+  <p class="eyebrow">Collection Skill</p>
+  <h1 id="sname"></h1>
+  <p class="lede">这个书单导出给 Agent 用的那一份。它不是网站的附属品——网站和 Skill 消费的是同一批策展数据，<b>7 个模块就是探索页里那 7 个作者视图</b>。</p>
+  <p class="facts" id="facts"></p>
+
+  <section class="sec">
+    <div class="sechead"><h2>能力</h2><span class="meta" id="capmeta"></span></div>
+    <p class="seclede">这些开关由策展数据决定，不是配置项：有跨书关系才有 <code>crossBookRelations</code>，有作者视图才有 <code>authoredReasoningModules</code>。</p>
+    <div class="caps" id="caps"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sechead"><h2>模块</h2><span class="meta" id="modmeta"></span></div>
+    <p class="seclede">每个模块对应一个策展视图。点任一条回到网站上的那个视图——同一份推理，两种消费方式。</p>
+    <ul class="mods" id="mods"></ul>
+  </section>
+
+  <section class="sec">
+    <div class="sechead"><h2>文件</h2><span class="meta" id="treemeta"></span></div>
+    <p class="seclede">Skill 包的目录构成。<code>references</code> 和 <code>books</code> 占了大头——它们是让 Agent 能引用到原文的那部分。</p>
+    <div class="tree" id="tree"></div>
+    <div class="idx" id="idx" style="margin-top:var(--s5)"></div>
+  </section>
+
+  <div class="note">
+    <h3>这一页放什么、不放什么</h3>
+    <p><b>不做文件浏览器。</b>311 个文件在网页上逐个点开没有意义——Skill 是给 Agent 读的，人来这一页是想知道「导出了什么、够不够用」。所以给能力清单、模块清单和目录构成，不给文件树。</p>
+    <p><b>模块清单是这一页的重点。</b><code>moduleKeys</code> 恰好等于 7 个非全景视图，说明 Skill 模块就是策展视图的另一种形态。把它们连起来，读者才明白网站和 Skill 不是两套东西。</p>
+    <p><b>能力是数据的结果，不是勾选项。</b>8 项全为 true 是因为这个书单策展齐全；书单不完整时这里会出现 false，那正是它该说的话。</p>
+  </div>
+</main>
+
+<script>
+const D = /*__DATA__*/null;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const CAP_LABEL = {
+  authoredReasoningModules:"作者策展的推理模块", crossBookComparison:"跨书对照",
+  crossBookRelations:"跨书关系", evidenceInsufficiency:"证据不足时会说明",
+  fullChapterKnowledge:"全章知识覆盖", groundedQuestionAnswering:"有据可查的问答",
+  localSourceResolution:"本地原文定位", portableSourceQuotes:"可携带的原文引用"};
+const BUILT = {"c:restart-stalled-negotiation":"h-question-solving.html",
+               "c:stalemate-process-bridge":"l-cross-book-bridge.html",
+               "m:stalemate-to-audience":"k-method-chain.html"};
+
+function render() {
+  const s = D.skill;
+  document.getElementById("sname").textContent = s.name;
+  document.getElementById("facts").innerHTML =
+    `<span>模式 <b>${esc(s.mode)}</b></span><span>入口 <b>${esc(s.entryFile)}</b></span>` +
+    `<span>模块 <b>${D.modules.length}</b></span><span>文件 <b>${s.fileCount}</b></span>` +
+    `<span>来源书 <b>${D.books.length}</b></span>`;
+
+  const caps = Object.entries(s.capabilities);
+  document.getElementById("capmeta").textContent =
+    `${caps.filter(([, v]) => v).length} / ${caps.length} 项具备`;
+  document.getElementById("caps").innerHTML = caps.map(([k, v]) =>
+    `<div class="cap ${v ? "on" : "off"}"><i>${v ? "✓" : "—"}</i>${esc(CAP_LABEL[k] || k)}</div>`).join("");
+
+  document.getElementById("modmeta").textContent = `${D.modules.length} 个模块`;
+  document.getElementById("mods").innerHTML = D.modules.map((m) => {
+    const href = BUILT[m.value];
+    const inner = `<span class="modmain"><span class="modt">${esc(m.title)}</span>
+      <span class="modc">${esc(m.conclusion)}</span></span>
+      <span class="modcat">${esc(D.categoryLabel[m.category] || "")}</span>`;
+    return `<li class="mod">${href ? `<a href="${href}">${inner}</a>` : `<span class="norow">${inner}</span>`}</li>`;
+  }).join("");
+
+  const max = Math.max(...D.tree.map((t) => t.n));
+  document.getElementById("treemeta").textContent = `${s.fileCount} 个文件 · ${D.tree.length} 个目录`;
+  document.getElementById("tree").innerHTML = D.tree.map((t) =>
+    `<div class="treerow"><code>${esc(t.dir)}</code>
+      <span class="tb"><i style="width:${(t.n / max * 100).toFixed(1)}%"></i></span>
+      <span class="tn">${t.n}</span></div>`).join("");
+  document.getElementById("idx").innerHTML = Object.entries(s.indexes)
+    .map(([k, v]) => `<div><b>${esc(k)}</b><code>${esc(v)}</code></div>`).join("");
+}
+render();
+
+</script>
+</body>
+</html>
