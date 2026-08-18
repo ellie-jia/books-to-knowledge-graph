@@ -27,7 +27,7 @@ describe("curate-book-collection content contract", () => {
       "published",
       "stale",
       "cancelled",
-    ]) expect(skillText).toContain(required);
+    ]) expect(normalizedSkillText).toContain(required);
   });
 
   it("documents separate first-display and revised-display confirmation turns", () => {
@@ -43,6 +43,21 @@ describe("curate-book-collection content contract", () => {
     ]) expect(skillText).toContain(required);
     expect(skillText.indexOf("present-confirmation")).toBeLessThan(skillText.indexOf("revise-confirmation"));
     expect(skillText.lastIndexOf("end the current turn")).toBeGreaterThan(skillText.indexOf("revise-confirmation"));
+  });
+
+  it("turns a bare folder request into explicit target and naming turns before build", () => {
+    for (const required of [
+      "make the books in this folder a Collection",
+      "inspect existing Collection ownership",
+      "whether to update or create",
+      "user-facing Collection name",
+      "kebab-case Skill name",
+      "Do not call `build`",
+      "explicitly accepts or changes the proposal",
+      "Use `standard`",
+      "do not ask about Parser versions, identity reuse",
+    ]) expect(normalizedSkillText).toContain(required);
+    expect(skillText.indexOf("Do not call `build`")).toBeLessThan(skillText.indexOf("invoke the documented high-level"));
   });
 
   it("does not smuggle domain assumptions or implementation capabilities into the generic Skill", () => {
@@ -76,7 +91,7 @@ describe("curate-book-collection content contract", () => {
       previous = position;
     }
     expect(loadSkillContract(skillRoot).name).toBe("curate-book-collection");
-    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.2.0");
+    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.2.1");
     expect(loadSkillContract(skillRoot).promptVersions.bookMap).toBe("1.2.0");
     expect(loadSkillContract(skillRoot).profileContractVersion).toBe("2.0.0");
     expect(loadSkillContract(skillRoot).promptVersions.connections).toBe("2.0.0");

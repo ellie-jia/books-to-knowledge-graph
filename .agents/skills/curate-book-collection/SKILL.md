@@ -10,7 +10,21 @@ does not contain a model SDK, Parser implementation, Compiler implementation, or
 
 ## Entry branches
 
-For a folder request, resolve the folder to an absolute path and invoke the documented high-level
+Treat a bare request such as "make the books in this folder a Collection" as a complete user entry;
+do not require the user to know profiles, Skill paths, identity reuse, or workflow commands. Resolve
+the folder to an absolute path and inspect existing Collection ownership before starting a run. If
+the books could update an existing Collection but the user did not say whether to update or create,
+show the matching Collection and ask which intent they mean, then **end the current turn**.
+
+For a new Collection, propose a user-facing Collection name and a kebab-case Skill name. Show both,
+state that the route slug will use the Skill name, and **end the current turn**. Do not call `build`
+or silently pass an inferred `--skill-name` until a later user message explicitly accepts or changes
+the proposal. A changed proposal requires another naming turn. For an update, keep the existing
+Collection and Skill identity unless the user explicitly requests a rename. Use `standard` when the
+user does not request a profile; do not ask about Parser versions, identity reuse, or other technical
+defaults. Exact-source reuse and incompatible rebuild behavior are automatic workflow decisions.
+
+After the target and, for a new Collection, its name are confirmed, invoke the documented high-level
 `build` or `update` command. When the structured status is `awaiting_generation_review`, call
 `present-confirmation`, show the user the exact `candidateBooks`, the selected `skillOutputPath`
 and every other entry in `skillDestinationChoices`, then **end the current turn**.

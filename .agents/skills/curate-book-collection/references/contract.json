@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "skillVersion": "1.2.0",
+  "skillVersion": "1.2.1",
   "profileContractVersion": "2.0.0",
   "promptVersions": {
     "chapterDigest": "1.0.0",
