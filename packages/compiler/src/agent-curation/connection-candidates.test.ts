@@ -7,6 +7,7 @@ import {
   ConnectionThemePairBudgetExceededError,
   encodeConnectionCandidateArtifact,
   generateConnectionCandidates,
+  mergeConnectionSupplements,
 } from "./connection-candidates.js";
 
 const FIXTURE_URL = new URL("../../../../fixtures/p1c/connection-retrieval-golden.json", import.meta.url);
@@ -54,7 +55,7 @@ describe("generateConnectionCandidates", () => {
     expect(result.receipt.totalInputBytes).toBe(exact.bytes);
   });
 
-  it("uses inverted lexical retrieval above the exhaustive threshold and preserves Agent supplements", () => {
+  it("uses inverted lexical retrieval above the exhaustive threshold, then merges Agent supplements", () => {
     const documents = Array.from({ length: 15 }, (_, index) => [
       document("alpha", `alpha-${index}`, `alpha ${index}`),
       document("beta", `beta-${index}`, `beta ${index}`),
@@ -67,55 +68,52 @@ describe("generateConnectionCandidates", () => {
       reason: "Agent identified a cross-book bridge",
     }];
 
-    const result = generateConnectionCandidates({ documents, agentSupplement: supplement });
+    const result = generateConnectionCandidates({ documents });
+    const merged = mergeConnectionSupplements(result.candidates, supplement, result.documents);
 
     expect(result.mode).toBe("retrieval");
     expect(result.receipt.crossBookThemePairCount).toBe(225);
-    expect(result.candidates.some((candidate) => candidate.origin === "agent_supplement")).toBe(true);
+    expect(result.receipt.agentSupplementCount).toBe(0);
+    expect(merged.some((candidate) => candidate.origin === "agent_supplement")).toBe(true);
     expect(result.documents).toHaveLength(30);
     expect(result.candidates.every((candidate) => candidate.themeRefs.every((ref) => scopedThemeKey(ref)))).toBe(true);
   });
 
-  it("keeps Compiler retrieval facts authoritative when a supplement repeats the same pair", () => {
+  it("rejects a supplement that repeats a deterministic retrieval pair", () => {
     const documents = [
-      document("alpha", "first", "shared bridge"),
-      document("beta", "second", "shared bridge"),
+      document("alpha", "first", "shared rare bridge"),
+      document("beta", "second", "shared rare bridge"),
     ];
-    const result = generateConnectionCandidates({
-      documents,
-      exhaustiveThemePairLimit: 0,
-      agentSupplement: [{
+    const generated = generateConnectionCandidates({ documents, exhaustiveThemePairLimit: 0 });
+    expect(() => mergeConnectionSupplements(generated.candidates, [{
         themeRefs: [
           { bookKey: "alpha", themeKey: "first" },
           { bookKey: "beta", themeKey: "second" },
         ],
         reason: "Agent confirms the already retrieved bridge",
-      }],
-    });
-
-    expect(result.receipt.agentSupplementCount).toBe(1);
-    expect(result.candidates).toHaveLength(1);
-    expect(result.candidates[0]).toMatchObject({ origin: "retrieval", supplementReason: null });
+      }], generated.documents)).toThrow(/确定性候选重复/);
   });
 
   it("fails closed for malformed or out-of-scope supplements", () => {
     const documents = [document("alpha", "first", "alphaunique"), document("beta", "second", "betasolo")];
-    expect(() => generateConnectionCandidates({
-      documents,
-      exhaustiveThemePairLimit: 0,
-      agentSupplement: [{
+    const generated = generateConnectionCandidates({ documents, exhaustiveThemePairLimit: 0 });
+    expect(() => mergeConnectionSupplements(generated.candidates, [{
         themeRefs: [{ bookKey: "gamma", themeKey: "missing" }, { bookKey: "beta", themeKey: "second" }],
         reason: "out of scope",
-      }],
-    })).toThrow(/不存在的主题文档/);
-    expect(() => generateConnectionCandidates({
-      documents,
-      exhaustiveThemePairLimit: 0,
-      agentSupplement: [{
+      }], generated.documents)).toThrow(/不存在的主题文档/);
+    expect(() => mergeConnectionSupplements(generated.candidates, [{
         themeRefs: [{ bookKey: "alpha", themeKey: "first" }, { bookKey: "beta", themeKey: "second" }],
         reason: "",
-      }],
-    })).toThrow();
+      }], generated.documents)).toThrow();
+  });
+
+  it("rejects a supplement when exhaustive candidates already cover the pair", () => {
+    const documents = [document("alpha", "first", "alpha unique"), document("beta", "second", "beta unique")];
+    const generated = generateConnectionCandidates({ documents });
+    expect(() => mergeConnectionSupplements(generated.candidates, [{
+        themeRefs: [{ bookKey: "alpha", themeKey: "first" }, { bookKey: "beta", themeKey: "second" }],
+        reason: "redundant exhaustive pair",
+      }], generated.documents)).toThrow(/确定性候选重复/);
   });
 
   it("sorts supplement candidates by code points, independent of locale", () => {
@@ -124,16 +122,13 @@ describe("generateConnectionCandidates", () => {
       document("zulu", "a", "r"),
       document("eclair", "b", "s"),
     ];
-    const result = generateConnectionCandidates({
-      documents,
-      exhaustiveThemePairLimit: 0,
-      agentSupplement: [
+    const result = generateConnectionCandidates({ documents, exhaustiveThemePairLimit: 0 });
+    const merged = mergeConnectionSupplements(result.candidates, [
         { themeRefs: [{ bookKey: "alpha", themeKey: "c" }, { bookKey: "eclair", themeKey: "b" }], reason: "plain bridge" },
         { themeRefs: [{ bookKey: "alpha", themeKey: "c" }, { bookKey: "zulu", themeKey: "a" }], reason: "plain bridge" },
-      ],
-    });
+      ], result.documents);
 
-    expect(result.candidates.map((candidate) => candidate.themeRefs.map(scopedThemeKey).join("|"))).toEqual([
+    expect(merged.map((candidate) => candidate.themeRefs.map(scopedThemeKey).join("|"))).toEqual([
       "alpha/c|eclair/b",
       "alpha/c|zulu/a",
     ]);
@@ -242,6 +237,24 @@ describe("generateConnectionCandidates", () => {
     expect(result.mode).toBe("retrieval");
     expect(candidatePairs).toEqual(expectedPairs);
     expect(candidatePairs).not.toContain(["urban-balcony-gardening/rotation-and-companion-planting", "soil-ecosystems/root-microbes"].sort().join("|"));
+  });
+
+  it("uses overlapping CJK bigrams and drops corpus-wide features before recall", () => {
+    const documents = [
+      document("alpha", "first", "观察反馈调整"),
+      document("beta", "second", "观察反馈循环"),
+      document("gamma", "third", "观察反馈记录"),
+      document("delta", "fourth", "完全无关内容"),
+      document("epsilon", "fifth", "另一独立主题"),
+      document("zeta", "sixth", "额外独立主题"),
+      document("eta", "seventh", "继续独立主题"),
+      document("theta", "eighth", "最后独立主题"),
+    ];
+    const result = generateConnectionCandidates({ documents, exhaustiveThemePairLimit: 0 });
+
+    expect(result.mode).toBe("retrieval");
+    // “观察/察反/反馈” occurs in three of eight documents and is therefore above max(2, floor(.3N)).
+    expect(result.candidates.some((candidate) => candidate.themeRefs.some((ref) => ref.bookKey === "alpha"))).toBe(false);
   });
 
   it("switches from exhaustive to retrieval for a stage-sized input, then blocks structurally without truncation", () => {

@@ -76,15 +76,6 @@ export const connectionAgentSupplementPairSchema = z
   })
   .strict();
 
-export const connectionAgentSupplementArtifactSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    runId: z.string().min(1),
-    requestHash: sha256Schema,
-    supplements: z.array(connectionAgentSupplementPairSchema).max(MAX_CONNECTION_AGENT_SUPPLEMENTS),
-  })
-  .strict();
-
 /** A candidate carries references only; the derived documents remain a single shared input. */
 export const connectionCandidateSchema = z
   .object({

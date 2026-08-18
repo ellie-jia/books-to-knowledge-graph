@@ -12,7 +12,7 @@ import { casAdvanceRun, createRun, readRun } from "../workflow/run-store.js";
 import { assertAgentCurationGatePassed, completeAgentCuration, prepareAgentStage, validateAgentStage } from "./actions.js";
 import { seedAgentCurationTestWorkspace } from "./test-support.js";
 import { requiredQualityChecks } from "./validate-quality.js";
-import { connectionCandidatesRelativePath, connectionSupplementsRelativePath } from "./connection-candidates.js";
+import { connectionCandidatesRelativePath, mergeConnectionSupplements, type AgentSupplementThemePair } from "./connection-candidates.js";
 import { connectionDispositionRelativePath } from "./connection-disposition.js";
 
 const STAGES: AgentStage[] = ["book-maps", "connections", "presentations", "guides", "quality-review"];
@@ -109,7 +109,7 @@ async function seedSemanticCuration(root: string, run: Extract<WorkflowRun, { st
   await writeYaml(join(root, run.curationRoot, "collections", run.targetRouteKey, "views/overview.yaml"), { type: "overview", recommendedConnectionKeys: [] });
 }
 
-async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>, request: AgentStageRequest, bookKeys: readonly string[]): Promise<Array<{ path: string; sha256: string; bytes: number }>> {
+async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>, request: AgentStageRequest, bookKeys: readonly string[], supplements: readonly AgentSupplementThemePair[] = []): Promise<Array<{ path: string; sha256: string; bytes: number }>> {
   const privateRoot = `.work/collections/${run.runId}/agent-curation/candidates`;
   const paths: string[] = [];
   if (request.stage === "chapter-digests") {
@@ -145,13 +145,18 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
     await writeFile(join(root, assessmentPath), canonicalJsonFile({ schemaVersion: 1, runId: run.runId, requestHash: request.requestHash, entries }), "utf8");
     paths.push(assessmentPath);
   } else if (request.stage === "connections") {
-    const candidateSet = JSON.parse(await readFile(join(root, connectionCandidatesRelativePath(run.runId)), "utf8")) as { candidates: Array<{ candidateKey: string }> };
+    const candidateSet = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(root, connectionCandidatesRelativePath(run.runId)), "utf8")));
+    const finalCandidates = mergeConnectionSupplements(candidateSet.candidates, supplements, candidateSet.documents);
     const path = connectionDispositionRelativePath(run.runId);
     await writeFile(join(root, path), canonicalJsonFile({
       schemaVersion: 2,
-      dispositions: candidateSet.candidates.map((candidate) => ({
-        candidateKey: candidate.candidateKey,
+      mode: candidateSet.mode,
+      deterministicCandidateSetHash: hashCanonical(candidateSet.candidates.map((candidate) => candidate.candidateKey)),
+      agentSupplementThemePairs: supplements,
+      dispositions: finalCandidates.map((candidate) => ({
+        candidateKey: candidate.origin === "agent_supplement" ? null : candidate.candidateKey,
         priorRef: null,
+        supplementThemeRefs: candidate.origin === "agent_supplement" ? candidate.themeRefs : null,
         disposition: "rejected",
         proposedConnection: null,
         reason: "合成协议 fixture 不虚构跨书关系。",
@@ -180,6 +185,7 @@ async function driveRecordedRun(
       run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
       requestHash: string,
     ) => Promise<void>;
+    readonly connectionSupplements?: readonly AgentSupplementThemePair[];
     readonly beforeQualityReview?: (
       root: string,
       run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
@@ -207,10 +213,10 @@ async function driveRecordedRun(
       const candidatePath = connectionCandidatesRelativePath(runId);
       const candidateArtifact = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(root, candidatePath), "utf8")));
       expect(stageRequest.declaredInputs).toContain(candidatePath);
-      expect(stageRequest.declaredInputs).toContain(connectionSupplementsRelativePath(runId));
+      expect(stageRequest.declaredInputs).not.toContain(expect.stringContaining("connection-supplements"));
       expect(candidateArtifact.documents).toHaveLength(bookKeys.length);
     }
-    const outputFiles = await writeStageOutputs(root, run, stageRequest, bookKeys);
+    const outputFiles = await writeStageOutputs(root, run, stageRequest, bookKeys, options.connectionSupplements);
     if (stage === "connections" && options.symlinkConnectionOutput) {
       const outputPath = join(root, `${run.curationRoot}/collections/${run.targetRouteKey}/connections.yaml`);
       const outsidePath = join(root, "outside-connections.yaml");
@@ -276,51 +282,34 @@ describe("recorded generic curation protocol", () => {
     expect(await snapshotFiles(join(second.root, ".work/collections"))).toEqual(firstSnapshot);
   });
 
-  it("passes a declared connection supplement through production retrieval preparation", async () => {
-    const first = await driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"], {
-      beforeConnections: async (root, run, requestHash) => {
-        await mkdir(dirname(join(root, connectionSupplementsRelativePath(run.runId))), { recursive: true });
-        await writeFile(join(root, connectionSupplementsRelativePath(run.runId)), canonicalJsonFile({
-          schemaVersion: 1,
-          runId: run.runId,
-          requestHash,
-          supplements: [{
-            themeRefs: [
-              { bookKey: "urban-balcony-gardening", themeKey: "practice" },
-              { bookKey: "soil-ecosystems", themeKey: "practice" },
-            ],
-            reason: "Agent supplied a bounded cross-book bridge.",
-          }],
-        }), "utf8");
-      },
-    });
-    const candidateArtifact = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(first.root, connectionCandidatesRelativePath(first.run.runId)), "utf8")));
-    expect(candidateArtifact.receipt.agentSupplementCount).toBe(1);
+  it("rejects a supplement that duplicates a deterministic candidate", async () => {
+    await expect(driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"], {
+      connectionSupplements: [{
+        themeRefs: [
+          { bookKey: "urban-balcony-gardening", themeKey: "practice" },
+          { bookKey: "soil-ecosystems", themeKey: "practice" },
+        ],
+        reason: "Agent supplied a bounded cross-book bridge.",
+      }],
+    })).rejects.toThrow(/确定性候选重复/);
   });
 
   it("passes a supplement through the production retrieval mode", async () => {
     const bookKeys = Array.from({ length: 21 }, (_, index) => `book-${String(index).padStart(2, "0")}`);
     const first = await driveRecordedRun(bookKeys, {
-      beforeConnections: async (root, run, requestHash) => {
-        await mkdir(dirname(join(root, connectionSupplementsRelativePath(run.runId))), { recursive: true });
-        await writeFile(join(root, connectionSupplementsRelativePath(run.runId)), canonicalJsonFile({
-          schemaVersion: 1,
-          runId: run.runId,
-          requestHash,
-          supplements: [{
-            themeRefs: [
-              { bookKey: "book-00", themeKey: "practice" },
-              { bookKey: "book-01", themeKey: "practice" },
-            ],
-            reason: "Agent supplied a bounded retrieval supplement.",
-          }],
-        }), "utf8");
-      },
+      connectionSupplements: [{
+        themeRefs: [
+          { bookKey: "book-00", themeKey: "practice" },
+          { bookKey: "book-01", themeKey: "practice" },
+        ],
+        reason: "Agent supplied a bounded retrieval supplement.",
+      }],
     });
     const candidateArtifact = connectionCandidateSetSchema.parse(JSON.parse(await readFile(join(first.root, connectionCandidatesRelativePath(first.run.runId)), "utf8")));
     expect(candidateArtifact.mode).toBe("retrieval");
-    expect(candidateArtifact.receipt.agentSupplementCount).toBe(1);
-    expect(candidateArtifact.candidates.find((candidate) => candidate.themeRefs[0]?.bookKey === "book-00" && candidate.themeRefs[1]?.bookKey === "book-01")).toMatchObject({ origin: "retrieval" });
+    expect(candidateArtifact.receipt.agentSupplementCount).toBe(0);
+    const receipt = JSON.parse(await readFile(join(first.root, connectionDispositionRelativePath(first.run.runId)), "utf8")) as { agentSupplementThemePairs: unknown[]; acceptedRelations: unknown[] };
+    expect(receipt.agentSupplementThemePairs).toHaveLength(1);
   });
 
   it("fails with the structured connection budget error before generating the candidate artifact", async () => {

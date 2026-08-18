@@ -39,6 +39,10 @@ describe("workflow publication connection receipt path", () => {
     });
     const receiptContent = {
       schemaVersion: 2 as const,
+      mode: "exhaustive" as const,
+      deterministicCandidateSetHash: sha,
+      finalCandidateSetHash: sha,
+      agentSupplementThemePairs: [],
       priorAuthoritySnapshotHash: hashCanonical([]),
       dispositions: [],
       acceptedRelations: [],

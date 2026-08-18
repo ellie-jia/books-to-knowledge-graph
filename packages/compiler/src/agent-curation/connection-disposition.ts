@@ -6,6 +6,7 @@ import {
   MAX_CONNECTION_DISPOSITION_RECEIPT_BYTES,
   connectionSchema,
   priorConnectionsSchema,
+  scopedThemeKey,
   type Connection,
   type ConnectionCandidate,
   type ConnectionDisposition,
@@ -15,12 +16,16 @@ import {
 import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import type { PriorConnection } from "./prior-connections.js";
+import type { AgentSupplementThemePair } from "./connection-candidates.js";
 
 const CONNECTION_DISPOSITION_RELATIVE_PATH =
   ".work/collections/{runId}/agent-curation/candidates/connection-disposition-receipt.json";
 
 export type ConnectionDispositionClosureInput = {
   readonly candidates: readonly ConnectionCandidate[];
+  readonly mode: "exhaustive" | "retrieval";
+  readonly deterministicCandidateSetHash: string;
+  readonly agentSupplementThemePairs: readonly AgentSupplementThemePair[];
   readonly priorConnections: readonly PriorConnection[];
   readonly priorAuthoritySnapshotHash: string;
   readonly dispositions: readonly ConnectionDisposition[];
@@ -57,7 +62,9 @@ function priorKey(prior: PriorConnection): string {
 function dispositionSubjectKey(disposition: ConnectionDisposition): string {
   return disposition.candidateKey !== null
     ? `candidate:${disposition.candidateKey}`
-    : `prior:${disposition.priorRef!.routeKey}/${disposition.priorRef!.connectionKey}`;
+    : disposition.priorRef !== null
+      ? `prior:${disposition.priorRef.routeKey}/${disposition.priorRef.connectionKey}`
+      : `supplement:${disposition.supplementThemeRefs!.map(scopedThemeKey).join("|")}`;
 }
 
 function connectionMap(connections: readonly Connection[], label: string): Map<string, Connection> {
@@ -87,9 +94,13 @@ export function validateConnectionDispositionClosure(input: ConnectionDispositio
   const priors = priorConnectionsSchema.parse(input.priorConnections);
   const acceptedConnections = [...input.acceptedConnections].map((connection) => connectionSchema.parse(connection));
   const candidateKeys = new Set<string>();
+  const supplementCandidateByPair = new Map<string, ConnectionCandidate>();
   for (const candidate of candidates) {
     if (candidateKeys.has(candidateKey(candidate))) throw new Error(`duplicate candidate: ${candidateKey(candidate)}`);
     candidateKeys.add(candidateKey(candidate));
+    if (candidate.origin === "agent_supplement") {
+      supplementCandidateByPair.set(candidate.themeRefs.map(scopedThemeKey).join("|"), candidate);
+    }
   }
   const priorByKey = new Map<string, PriorConnection>();
   for (const prior of priors) {
@@ -113,11 +124,20 @@ export function validateConnectionDispositionClosure(input: ConnectionDispositio
       const prior = priorByKey.get(key);
       if (!prior) throw new Error(`unknown prior: ${key}`);
     }
+    if (disposition.supplementThemeRefs !== null) {
+      const key = disposition.supplementThemeRefs.map(scopedThemeKey).join("|");
+      if (!supplementCandidateByPair.has(key)) throw new Error(`unknown supplement theme pair: ${key}`);
+    }
   }
-  for (const key of candidateKeys) if (!seen.has(`candidate:${key}`)) throw new Error(`missing disposition for candidate: ${key}`);
+  for (const candidate of candidates) {
+    const expectedKey = candidate.origin === "agent_supplement"
+      ? `supplement:${candidate.themeRefs.map(scopedThemeKey).join("|")}`
+      : `candidate:${candidate.candidateKey}`;
+    if (!seen.has(expectedKey)) throw new Error(`missing disposition for candidate: ${candidate.candidateKey}`);
+  }
   for (const key of priorByKey.keys()) if (!seen.has(`prior:${key}`)) throw new Error(`missing disposition for prior: ${key}`);
   for (const key of seen) {
-    if (!key.startsWith("candidate:") && !key.startsWith("prior:")) throw new Error(`extra disposition: ${key}`);
+    if (!key.startsWith("candidate:") && !key.startsWith("supplement:") && !key.startsWith("prior:")) throw new Error(`extra disposition: ${key}`);
   }
 
   const expectedAccepted = new Map<string, Connection>();
@@ -131,8 +151,11 @@ export function validateConnectionDispositionClosure(input: ConnectionDispositio
     }
     if (expectedAccepted.has(proposedConnection.key)) throw new Error(`duplicate accepted relation: ${proposedConnection.key}`);
     expectedAccepted.set(proposedConnection.key, proposedConnection);
+    const resolvedCandidateKey = disposition.candidateKey ?? (disposition.supplementThemeRefs === null
+      ? null
+      : supplementCandidateByPair.get(disposition.supplementThemeRefs.map(scopedThemeKey).join("|"))!.candidateKey);
     acceptedRelations.push({
-      candidateKey: disposition.candidateKey,
+      candidateKey: resolvedCandidateKey,
       priorRef: disposition.priorRef,
       connection: proposedConnection,
       connectionHash: hashCanonical(proposedConnection),
@@ -161,6 +184,10 @@ export function buildConnectionDispositionReceipt(input: ConnectionDispositionCl
   const closure = validateConnectionDispositionClosure(input);
   const content = {
     schemaVersion: 2 as const,
+    mode: input.mode,
+    deterministicCandidateSetHash: input.deterministicCandidateSetHash,
+    finalCandidateSetHash: hashCanonical(input.candidates.map((candidate) => candidate.candidateKey)),
+    agentSupplementThemePairs: input.agentSupplementThemePairs,
     priorAuthoritySnapshotHash: input.priorAuthoritySnapshotHash,
     dispositions: closure.dispositions,
     acceptedRelations: closure.acceptedRelations,
@@ -193,8 +220,8 @@ export function assertConnectionDispositionPriorAuthoritySnapshot(
   }
 }
 
-export function parseConnectionDispositionArtifact(value: unknown): ConnectionDisposition[] {
-  return connectionDispositionArtifactSchema.parse(value).dispositions;
+export function parseConnectionDispositionArtifact(value: unknown): ReturnType<typeof connectionDispositionArtifactSchema.parse> {
+  return connectionDispositionArtifactSchema.parse(value);
 }
 
 export const connectionDispositionRelativePath = (runId: string): string =>

@@ -20,8 +20,6 @@ const ALGORITHM_VERSION = "1.0.0" as const;
 const BUDGET_ERROR_CODE = "connection_theme_pair_budget_exceeded" as const;
 const CONNECTION_CANDIDATES_RELATIVE_PATH =
   ".work/collections/{runId}/agent-curation/connections/requests/connection-candidates.json";
-const CONNECTION_SUPPLEMENTS_RELATIVE_PATH =
-  ".work/collections/{runId}/agent-curation/connections/requests/connection-supplements.json";
 
 export type AgentSupplementThemePair = {
   readonly themeRefs: readonly [ScopedThemeRef, ScopedThemeRef];
@@ -30,7 +28,6 @@ export type AgentSupplementThemePair = {
 
 export type ConnectionCandidateGenerationInput = {
   readonly documents: readonly DerivedThemeDocument[];
-  readonly agentSupplement?: readonly AgentSupplementThemePair[];
   /** The caller may provide the already-consumed portion of the total curation input. */
   readonly priorInputBytes?: number;
   /** Test and offline callers may use a stricter budget; production defaults are the schema constants. */
@@ -108,18 +105,36 @@ function sortUnique(values: Iterable<string>): string[] {
   return [...new Set(values)].sort(compareCodePoints);
 }
 
-function lexicalTokens(document: DerivedThemeDocument): readonly string[] {
-  const text = `${document.title}\n${document.summary}\n${document.searchText}`.normalize("NFKC").toLocaleLowerCase();
+function lexicalTokensForText(text: string): readonly string[] {
+  const normalized = text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/gu, " ");
   const tokens = new Set<string>();
-  for (const match of text.matchAll(/[\p{L}\p{N}]+/gu)) {
+  for (const match of normalized.matchAll(/[\p{L}\p{N}]+/gu)) {
     const token = match[0]!;
     if (/^\p{Script=Han}+$/u.test(token)) {
-      for (const character of token) tokens.add(character);
+      const characters = [...token];
+      for (let index = 0; index + 1 < characters.length; index += 1) {
+        tokens.add(`${characters[index]}${characters[index + 1]}`);
+      }
     } else if (token.length > 1) {
       tokens.add(token);
     }
   }
   return sortUnique(tokens);
+}
+
+function lexicalTokens(document: DerivedThemeDocument): readonly string[] {
+  return lexicalTokensForText(`${document.title}\n${document.summary}\n${document.searchText}`);
+}
+
+function titleSummaryTokens(document: DerivedThemeDocument): readonly string[] {
+  return lexicalTokensForText(`${document.title}\n${document.summary}`);
+}
+
+function jaccard(left: ReadonlySet<string>, right: ReadonlySet<string>): number {
+  if (left.size === 0 && right.size === 0) return 0;
+  let intersection = 0;
+  for (const token of left) if (right.has(token)) intersection += 1;
+  return intersection / (left.size + right.size - intersection);
 }
 
 function pairKey(themeRefs: readonly [ScopedThemeRef, ScopedThemeRef]): string {
@@ -186,8 +201,21 @@ function retrievalCandidates(
   tokenByDocument: ReadonlyMap<string, readonly string[]>,
 ): ConnectionCandidate[] {
   const documentsByKey = new Map(documents.map((document) => [scopedThemeKey(document.themeRef), document] as const));
+  const maximumDocumentFrequency = Math.max(2, Math.floor(0.30 * documents.length));
+  const documentFrequency = new Map<string, number>();
+  for (const tokens of tokenByDocument.values()) {
+    for (const token of new Set(tokens)) documentFrequency.set(token, (documentFrequency.get(token) ?? 0) + 1);
+  }
+  const retainedTokens = new Map([...tokenByDocument].map(([key, tokens]) => [
+    key,
+    tokens.filter((token) => (documentFrequency.get(token) ?? 0) <= maximumDocumentFrequency),
+  ] as const));
+  const titleSummaryByDocument = new Map(documents.map((document) => [
+    scopedThemeKey(document.themeRef),
+    new Set(titleSummaryTokens(document).filter((token) => (documentFrequency.get(token) ?? 0) <= maximumDocumentFrequency)),
+  ] as const));
   const inverted = new Map<string, Set<string>>();
-  for (const [key, tokens] of tokenByDocument.entries()) {
+  for (const [key, tokens] of retainedTokens.entries()) {
     for (const token of tokens) {
       const entries = inverted.get(token) ?? new Set<string>();
       entries.add(key);
@@ -197,7 +225,7 @@ function retrievalCandidates(
   const retrieved = new Map<string, { readonly themeRefs: [ScopedThemeRef, ScopedThemeRef]; readonly sharedTokens: Set<string> }>();
   for (const document of documents) {
     const documentKey = scopedThemeKey(document.themeRef);
-    for (const token of tokenByDocument.get(documentKey) ?? []) {
+    for (const token of retainedTokens.get(documentKey) ?? []) {
       for (const otherKey of inverted.get(token) ?? []) {
         const other = documentsByKey.get(otherKey);
         if (!other || other.themeRef.bookKey === document.themeRef.bookKey) continue;
@@ -213,6 +241,11 @@ function retrievalCandidates(
     }
   }
   return [...retrieved.entries()]
+    .filter(([, entry]) => {
+      if (entry.sharedTokens.size >= 3) return true;
+      const [left, right] = entry.themeRefs.map(scopedThemeKey);
+      return jaccard(titleSummaryByDocument.get(left!) ?? new Set(), titleSummaryByDocument.get(right!) ?? new Set()) >= 0.12;
+    })
     .sort(([left], [right]) => compareCodePoints(left, right))
     .map(([, entry]) => candidateFor({
       themeRefs: entry.themeRefs,
@@ -222,27 +255,7 @@ function retrievalCandidates(
     }));
 }
 
-function validateSupplements(
-  supplements: readonly AgentSupplementThemePair[],
-  documents: readonly DerivedThemeDocument[],
-): void {
-  const documentKeys = new Set(documents.map((document) => scopedThemeKey(document.themeRef)));
-  const seen = new Set<string>();
-  for (const supplement of supplements) {
-    connectionAgentSupplementPairSchema.parse(supplement);
-    const [left, right] = supplement.themeRefs.map((ref) => scopedThemeRefSchema.parse(ref)) as [ScopedThemeRef, ScopedThemeRef];
-    const leftKey = scopedThemeKey(left);
-    const rightKey = scopedThemeKey(right);
-    if (!documentKeys.has(leftKey) || !documentKeys.has(rightKey)) throw new Error("Agent supplement 引用了不存在的主题文档");
-    if (left.bookKey === right.bookKey) throw new Error("Agent supplement 必须连接不同书籍");
-    if (leftKey === rightKey) throw new Error("Agent supplement 不得重复主题");
-    const key = pairKey(orderedPair(left, right));
-    if (seen.has(key)) throw new Error(`Agent supplement 不得重复主题对：${key}`);
-    seen.add(key);
-  }
-}
-
-function mergeSupplements(
+export function mergeConnectionSupplements(
   candidates: readonly ConnectionCandidate[],
   supplements: readonly AgentSupplementThemePair[],
   documents: readonly DerivedThemeDocument[],
@@ -259,14 +272,13 @@ function mergeSupplements(
     if (leftKey === rightKey) throw new Error("Agent supplement 不得重复主题");
     const themeRefs = orderedPair(left, right) as [ScopedThemeRef, ScopedThemeRef];
     const key = pairKey(themeRefs);
-    if (!byPair.has(key)) {
-      byPair.set(key, candidateFor({
-        themeRefs,
-        origin: "agent_supplement",
-        sharedTokens: [],
-        supplementReason: supplement.reason,
-      }));
-    }
+    if (byPair.has(key)) throw new Error(`Agent supplement 与确定性候选重复：${key}`);
+    byPair.set(key, candidateFor({
+      themeRefs,
+      origin: "agent_supplement",
+      sharedTokens: [],
+      supplementReason: supplement.reason,
+    }));
   }
   return [...byPair.values()].sort((left, right) => compareCodePoints(pairKey(left.themeRefs), pairKey(right.themeRefs)));
 }
@@ -389,8 +401,6 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
   const documents = sortedDocuments(input.documents);
   const byBook = documentsByBook(documents);
   const themePairCount = crossBookThemePairCount(byBook);
-  const supplements = input.agentSupplement ?? [];
-  validateSupplements(supplements, documents);
   const exhaustiveCandidates = () => (function* (): Generator<ConnectionCandidate> {
     for (const [left, right] of crossBookPairs(byBook)) {
       yield candidateFor({
@@ -410,7 +420,7 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
       priorInputBytes,
       stageInputBudgetBytes,
       totalInputBudgetBytes,
-      agentSupplementCount: supplements.length,
+      agentSupplementCount: 0,
     })
     : null;
   const useExhaustive = themePairCount <= pairLimit
@@ -420,13 +430,9 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
   const mode = useExhaustive ? "exhaustive" : "retrieval";
   const candidates = useExhaustive
     ? [...exhaustiveCandidates()]
-    : mergeSupplements(
-      retrievalCandidates(
-        documents,
-        new Map(documents.map((document) => [scopedThemeKey(document.themeRef), lexicalTokens(document)] as const)),
-      ),
-      supplements,
+    : retrievalCandidates(
       documents,
+      new Map(documents.map((document) => [scopedThemeKey(document.themeRef), lexicalTokens(document)] as const)),
     );
   const encoded = encodeConnectionCandidateArtifact({
     mode,
@@ -436,7 +442,7 @@ export function generateConnectionCandidates(input: ConnectionCandidateGeneratio
     priorInputBytes,
     stageInputBudgetBytes,
     totalInputBudgetBytes,
-    agentSupplementCount: supplements.length,
+    agentSupplementCount: 0,
   });
   if (encoded.totalInputBytes > totalInputBudgetBytes || encoded.totalInputBytes > stageInputBudgetBytes) {
     return throwBudgetError({
@@ -456,6 +462,3 @@ export { BUDGET_ERROR_CODE as CONNECTION_THEME_PAIR_BUDGET_EXCEEDED };
 
 export const connectionCandidatesRelativePath = (runId: string): string =>
   CONNECTION_CANDIDATES_RELATIVE_PATH.replace("{runId}", runId);
-
-export const connectionSupplementsRelativePath = (runId: string): string =>
-  CONNECTION_SUPPLEMENTS_RELATIVE_PATH.replace("{runId}", runId);

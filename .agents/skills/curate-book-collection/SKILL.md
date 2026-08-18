@@ -37,7 +37,11 @@ Do not create a Book Map node, relation, view, guide, or source identity without
 reference. Every Digest semantic unit receives exactly one private promotion assessment.
 The `connections` stage consumes Compiler-derived theme documents and connection candidates across
 the complete Collection book closure, then writes one disposition for every candidate and relevant
-prior relation. The Compiler seals the resulting `connection-disposition-receipt.json`; an update's
+prior relation. In `retrieval` mode, put any additional cross-book theme pairs in the same Agent
+artifact's `agentSupplementThemePairs` field and address each additional pair's disposition with
+`supplementThemeRefs`; the Compiler, not the Agent, derives its candidate key. Never submit
+supplements in `exhaustive` mode. The Compiler validates and merges
+those pairs before sealing `connection-disposition-receipt.json`; an update's
 `affectedBookKeys` is only the writable subset and never narrows the Collection connection closure.
 
 The Skill may write only allowlisted candidate and private work paths returned by `prepare-stage`.

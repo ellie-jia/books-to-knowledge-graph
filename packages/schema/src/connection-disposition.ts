@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { connectionSchema } from "./collection-curation.js";
+import { connectionAgentSupplementPairSchema, MAX_CONNECTION_AGENT_SUPPLEMENTS, scopedThemeRefSchema, scopedThemeKey } from "./connection-retrieval.js";
 import { MAX_CURATION_STAGE_INPUT_BYTES } from "./curation-transfer.js";
 import { type ScopedPriorRef } from "./connection-retrieval.js";
 import { routeKeySchema } from "./runtime.js";
@@ -18,14 +19,22 @@ export const connectionDispositionSchema = z
   .object({
     candidateKey: semanticKeySchema.nullable(),
     priorRef: connectionDispositionPriorRefSchema.nullable(),
+    /** Agent supplement candidates are addressed by the scoped theme pair; Compiler derives their candidateKey. */
+    supplementThemeRefs: z.tuple([scopedThemeRefSchema, scopedThemeRefSchema]).nullable().default(null),
     disposition: z.enum(["accepted", "rejected"]),
     proposedConnection: connectionSchema.nullable(),
     reason: z.string().trim().min(1),
   })
   .strict()
   .superRefine((value, ctx) => {
-    if ((value.candidateKey === null) === (value.priorRef === null)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "disposition 必须恰好绑定一个 candidate 或 prior" });
+    if ([value.candidateKey, value.priorRef, value.supplementThemeRefs].filter((entry) => entry !== null).length !== 1) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "disposition 必须恰好绑定一个 candidate、supplement theme pair 或 prior" });
+    }
+    if (value.supplementThemeRefs !== null) {
+      const [left, right] = value.supplementThemeRefs;
+      if (left.bookKey === right.bookKey || scopedThemeKey(left) >= scopedThemeKey(right)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "supplementThemeRefs 必须跨书且按 scoped ref 排序" });
+      }
     }
     if (value.disposition === "accepted" && value.proposedConnection === null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "accepted disposition 必须携带 proposedConnection" });
@@ -39,9 +48,17 @@ export const connectionDispositionSchema = z
 export const connectionDispositionArtifactSchema = z
   .object({
     schemaVersion: z.literal(CONNECTION_DISPOSITION_RECEIPT_SCHEMA_VERSION),
+    mode: z.enum(["exhaustive", "retrieval"]),
+    deterministicCandidateSetHash: sha256Schema,
+    agentSupplementThemePairs: z.array(connectionAgentSupplementPairSchema).max(MAX_CONNECTION_AGENT_SUPPLEMENTS),
     dispositions: z.array(connectionDispositionSchema),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.mode === "exhaustive" && value.agentSupplementThemePairs.length > 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "exhaustive 模式已枚举全部跨书主题对，不接受 supplement" });
+    }
+  });
 
 const acceptedRelationSchema = z
   .object({
@@ -61,6 +78,10 @@ const acceptedRelationSchema = z
 export const connectionDispositionReceiptSchema = z
   .object({
     schemaVersion: z.literal(CONNECTION_DISPOSITION_RECEIPT_SCHEMA_VERSION),
+    mode: z.enum(["exhaustive", "retrieval"]),
+    deterministicCandidateSetHash: sha256Schema,
+    finalCandidateSetHash: sha256Schema,
+    agentSupplementThemePairs: z.array(connectionAgentSupplementPairSchema).max(MAX_CONNECTION_AGENT_SUPPLEMENTS),
     priorAuthoritySnapshotHash: sha256Schema,
     dispositions: z.array(connectionDispositionSchema),
     acceptedRelations: z.array(acceptedRelationSchema),
@@ -99,10 +120,12 @@ export function parseBoundedConnectionDispositionArtifactJson(raw: string): unkn
   return JSON.parse(raw) as unknown;
 }
 
-export function dispositionKey(value: Pick<ConnectionDisposition, "candidateKey" | "priorRef">): string {
+export function dispositionKey(value: Pick<ConnectionDisposition, "candidateKey" | "priorRef" | "supplementThemeRefs">): string {
   return value.candidateKey !== null
     ? `candidate:${value.candidateKey}`
-    : `prior:${value.priorRef!.routeKey}/${value.priorRef!.connectionKey}`;
+    : value.priorRef !== null
+      ? `prior:${value.priorRef.routeKey}/${value.priorRef.connectionKey}`
+      : `supplement:${value.supplementThemeRefs!.map(scopedThemeKey).join("|")}`;
 }
 
 export function acceptedRelationKey(value: Pick<AcceptedConnectionRelation, "candidateKey" | "priorRef">): string {
