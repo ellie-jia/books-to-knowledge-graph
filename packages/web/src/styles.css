@@ -502,10 +502,12 @@
 
 .panorama-stage-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-6); align-items: start; }
 .panorama-stage-main { display: grid; gap: var(--space-4); min-width: 0; }
-/* 检查器里的「关系说明」「回到主题」等是无 class 的裸 button，一直用着浏览器
-   默认样式（13.33px / 2px outset / #efefef）。用 :not([class]) 只挑这些，
-   有自己组件类的按钮不受影响。形态与站内其他次级操作一致。 */
-.panorama-inspector button:not([class]) {
+/* 关系条目里的「关系说明」「回到主题」是无 class 的裸 button，一直用着浏览器
+   默认样式（13.33px / 2px outset / #efefef）。
+   定位到 .panorama-inspector-relation 而不是 .panorama-inspector button:not([class])：
+   主题详情里的知识点按钮同样没有 class，那条粗筛会把它们一起套成 inline-flex，
+   标题、类型、摘要三个 span 就横排，标题被挤成竖排单字。 */
+.panorama-inspector-relation button {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target-min);
@@ -519,7 +521,7 @@
   cursor: pointer;
 }
 
-.panorama-inspector button:not([class]):hover {
+.panorama-inspector-relation button:hover {
   border-color: var(--text-strong);
   color: var(--text-strong);
 }
