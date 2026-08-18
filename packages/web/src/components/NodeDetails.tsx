@@ -1,5 +1,5 @@
 import type { KnowledgeNode, SourceSpan } from "@bkg/schema";
-import { type SyntheticEvent, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMediaQuery } from "../hooks/use-media-query.js";
@@ -116,28 +116,17 @@ export function NodeDetails({
   const { t } = useTranslation();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const resolvedPlacement = placement ?? (isDesktop ? "rail" : "bottom-sheet");
-  /**
-   * 每一节各自开合，不是互斥手风琴。此前是单值状态，有两个后果：
-   * 想同时看"关系"和"来源"做不到；而且打开 B 会让 A 被程序性关闭，A 的 onToggle
-   * 又以 open=false 回调，把刚设好的 B 一起清掉——表现就是"必须点两次"。
-   */
-  const [openDisclosures, setOpenDisclosures] = useState<ReadonlySet<NodeDetailsDisclosure>>(
-    () => new Set([initialDisclosure]),
-  );
   const [expandedRelations, setExpandedRelations] = useState<ReadonlySet<string>>(new Set());
+  const contentRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setOpenDisclosures(new Set([initialDisclosure])), [initialDisclosure]);
-
-  function handleDisclosureToggle(section: NodeDetailsDisclosure, event: SyntheticEvent<HTMLDetailsElement>): void {
-    const open = event.currentTarget.open;
-    setOpenDisclosures((current) => {
-      if (current.has(section) === open) return current;
-      const next = new Set(current);
-      if (open) next.add(section);
-      else next.delete(section);
-      return next;
-    });
-  }
+  /**
+   * 各节常开，不再是 <details>。调用方仍然可以用 initialDisclosure 表达"打开时先看哪一节"，
+   * 但它现在只负责把那一节滚进视野，不再决定谁开谁关——展开与否不该是互斥的。
+   */
+  useEffect(() => {
+    const target = contentRef.current?.querySelector(`[data-testid="node-details-disclosure-${initialDisclosure}"]`);
+    target?.scrollIntoView({ block: "nearest" });
+  }, [initialDisclosure, node.id]);
 
   function toggleRelation(edgeId: string): void {
     setExpandedRelations((current) => {
@@ -157,7 +146,7 @@ export function NodeDetails({
       restoreFocusTo={restoreFocusTo}
       hideCloseButton
     >
-      <div className="node-details-content">
+      <div className="node-details-content" ref={contentRef}>
         <button type="button" className="node-details-back" onClick={onClose}>← {t("common:overlay.back")}</button>
         <p className="node-details-kicker">{t("common:nodeDetails.knowledgePointLabel")}</p>
         <h2 id="node-details-heading" data-testid="node-details-title">{node.title}</h2>
@@ -174,14 +163,9 @@ export function NodeDetails({
 
         {sequence ? <Sequence sequence={sequence} onOpenNode={onOpenNode} /> : null}
 
-        <details
-          className="node-details-disclosure node-details-section"
-          data-testid="node-details-disclosure-relations"
-          open={openDisclosures.has("relations")}
-          onToggle={(event) => handleDisclosureToggle("relations", event)}
-        >
-          <summary>{t("common:panorama.relatedKnowledge", { count: relations.length })}</summary>
-          <div className="node-details-disclosure-body">
+        <section className="node-details-section" data-testid="node-details-disclosure-relations">
+          <h3>{t("common:panorama.relatedKnowledgeLabel")} <b>{relations.length}</b></h3>
+          <div className="node-details-section-body">
             {relations.length === 0 ? <p data-testid="node-details-no-relations">{t("common:nodeDetails.noRelations")}</p> : (
               <ul data-testid="node-details-relations">
                 {relations.map((relation) => {
@@ -206,31 +190,21 @@ export function NodeDetails({
               </ul>
             )}
           </div>
-        </details>
+        </section>
 
-        <details
-          className="node-details-disclosure node-details-section"
-          data-testid="node-details-disclosure-sources"
-          open={openDisclosures.has("sources")}
-          onToggle={(event) => handleDisclosureToggle("sources", event)}
-        >
-          <summary>{t("common:panorama.sourcesWithCount", { count: sources.length })}</summary>
-          <div className="node-details-disclosure-body">
+        <section className="node-details-section" data-testid="node-details-disclosure-sources">
+          <h3>{t("common:panorama.sourcesSectionLabel")} <b>{sources.length}</b></h3>
+          <div className="node-details-section-body">
             <ul data-testid="node-details-sources">
               {sources.map((source) => <SourceQuoteItem key={source.key} source={source} localSourceFingerprint={localSourceFingerprint} routeKey={routeKey} />)}
             </ul>
           </div>
-        </details>
+        </section>
 
         {viewReferences !== undefined ? (
-          <details
-            className="node-details-disclosure node-details-section"
-            data-testid="node-details-disclosure-views"
-            open={openDisclosures.has("views")}
-            onToggle={(event) => handleDisclosureToggle("views", event)}
-          >
-            <summary>{t("common:nodeDetails.viewReferencesHeading")} · {viewReferences.length}</summary>
-            <div className="node-details-disclosure-body" data-testid="node-details-view-references">
+          <section className="node-details-section" data-testid="node-details-disclosure-views">
+            <h3>{t("common:nodeDetails.viewReferencesHeading")} <b>{viewReferences.length}</b></h3>
+            <div className="node-details-section-body" data-testid="node-details-view-references">
               <span className="visually-hidden">{t("common:nodeDetails.viewReferencesHeading")}</span>
               {viewReferences.length === 0 ? <p data-testid="node-details-no-view-references">{t("common:nodeDetails.noViewReferences")}</p> : (
                 <ul>
@@ -238,7 +212,7 @@ export function NodeDetails({
                 </ul>
               )}
             </div>
-          </details>
+          </section>
         ) : null}
       </div>
     </Overlay>

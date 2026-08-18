@@ -3780,39 +3780,26 @@ h1.page-status-title {
   color: var(--text-strong);
 }
 
-/* summary 是这一节的标题，排版跟 .node-details-section > h3 完全一致——
-   「在书里的位置」「与其他知识点的关系」「来源与原文」是同级分节，
-   不该一个 serif 17px、一个 sans 14px。只多一个展开标记和可点光标。 */
-.node-details-disclosure > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-target-min);
-  color: var(--text-strong);
-  font-family: var(--font-serif);
-  font-size: var(--font-size-item);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.node-details-disclosure > summary::-webkit-details-marker { display: none; }
-
-.node-details-disclosure > summary::before {
-  content: "＋";
-  flex: none;
-  width: 1em;
+/* 分节标题按样张 g-knowledge-panorama.html 的 .dsec h3：mono 小写标签体，
+   计数单独加粗。各节常开，不再有展开标记——样张里就没有折叠这回事。 */
+.node-details-content .node-details-section > h3 {
+  margin: 0 0 var(--space-3);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: var(--font-size-meta);
+  font-size: var(--font-size-nano);
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  line-height: var(--line-height-ui);
+  text-transform: uppercase;
 }
 
-.node-details-disclosure[open] > summary::before { content: "−"; }
-
-.node-details-disclosure > summary:hover { color: var(--green-text); }
+.node-details-content .node-details-section > h3 b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
 
 /* 列表去掉默认圆点——全站其余列表都不带标记 */
-.node-details-content .node-details-disclosure-body ul,
+.node-details-content .node-details-section-body ul,
 .node-details-content .node-details-sequence-flow ul {
   margin: 0;
   padding: 0;
@@ -3837,7 +3824,7 @@ h1.page-status-title {
 .node-details-content :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 .overlay--rail :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 .node-details-content .node-details-summary { max-width: var(--content-max-width); }
-.node-details-content .node-details-disclosure-body { min-width: 0; }
+.node-details-content .node-details-section-body { min-width: 0; }
 
 @keyframes node-detail-rail-in {
   from { transform: translateX(100%); }

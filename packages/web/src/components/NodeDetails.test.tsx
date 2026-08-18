@@ -349,29 +349,27 @@ describe("NodeDetails — topic-view backlinks", () => {
 });
 
 describe("NodeDetails — approved detail composition", () => {
-  it("opens each disclosure independently, one click each", async () => {
+  it("keeps every section open — the panel has no accordion at all", async () => {
     stubFetch(readyRouter);
-    renderNodeDetails({ initialDisclosure: "sources" });
+    renderNodeDetails({
+      initialDisclosure: "sources",
+      viewReferences: [{ key: "canvas:q", title: "如何推进？", category: "question", href: "/collections/fixture/explore/knowledge-canvas?preset=q" }],
+    });
 
-    const relations = screen.getByTestId("node-details-disclosure-relations");
-    const sources = screen.getByTestId("node-details-disclosure-sources");
-    expect(sources).toHaveAttribute("open");
-    expect(relations).not.toHaveAttribute("open");
-
-    const user = userEvent.setup();
-
-    // 单值状态时，打开"关系"会把"来源"程序性关掉，"来源"的 onToggle 再以 open=false
-    // 回调，连带清掉刚设好的状态——用户看到的就是"必须点两次"。两节应当各自开合。
-    await user.click(relations.querySelector("summary")!);
-    expect(relations).toHaveAttribute("open");
-    expect(sources).toHaveAttribute("open");
-
-    await user.click(sources.querySelector("summary")!);
-    expect(relations).toHaveAttribute("open");
-    expect(sources).not.toHaveAttribute("open");
+    // 曾经是三个互斥的 <details>：想同时看"关系"和"来源"做不到，而且打开 B 会让
+    // A 被程序性关闭、A 的 onToggle 再把状态清掉，表现为"必须点两次"。
+    // 设计样张 g-knowledge-panorama.html 里根本没有折叠——各节常开。
+    for (const section of ["relations", "sources", "views"]) {
+      const el = screen.getByTestId(`node-details-disclosure-${section}`);
+      expect(el.tagName).toBe("SECTION");
+      expect(el).not.toHaveAttribute("open");
+      expect(el.querySelector("summary")).toBeNull();
+    }
+    expect(screen.getByTestId("node-details-relations")).toBeVisible();
+    expect(screen.getByTestId("node-details-sources")).toBeVisible();
   });
 
-  it("renders only the requested disclosure open and keeps sequence optional", async () => {
+  it("renders every section and keeps sequence optional", async () => {
     stubFetch(readyRouter);
     renderNodeDetails({
       initialDisclosure: "relations",
@@ -383,9 +381,10 @@ describe("NodeDetails — approved detail composition", () => {
       viewReferences: [{ key: "canvas:q", title: "如何推进？", category: "question", href: "/collections/fixture/explore/knowledge-canvas?preset=q" }],
     });
 
-    expect(screen.getByTestId("node-details-disclosure-relations")).toHaveAttribute("open");
-    expect(screen.getByTestId("node-details-disclosure-sources")).not.toHaveAttribute("open");
-    expect(screen.getByTestId("node-details-disclosure-views")).not.toHaveAttribute("open");
+    // initialDisclosure 不再决定谁开谁关（各节常开），只把那一节滚进视野。
+    expect(screen.getByTestId("node-details-disclosure-relations")).toBeVisible();
+    expect(screen.getByTestId("node-details-disclosure-sources")).toBeVisible();
+    expect(screen.getByTestId("node-details-disclosure-views")).toBeVisible();
     expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
     expect(screen.getByRole("button", { name: "上一步：开场问候" })).toBeVisible();
     expect(screen.getByRole("button", { name: "下一步：拒绝首次报价" })).toBeVisible();
