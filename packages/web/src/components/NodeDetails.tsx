@@ -84,7 +84,7 @@ function Sequence({ sequence, onOpenNode }: { readonly sequence: NodeDetailsSequ
   const total = sequence.previous.length + 1 + sequence.next.length;
 
   return (
-    <section className="node-details-sequence" aria-labelledby="node-details-sequence-heading">
+    <section className="node-details-sequence node-details-section" aria-labelledby="node-details-sequence-heading">
       <h3 id="node-details-sequence-heading">{t("common:panorama.sequenceHeading")}</h3>
       <p className="node-details-sequence-position">
         {t("common:panorama.sequencePosition", { current: sequence.previous.length + 1, total })}
