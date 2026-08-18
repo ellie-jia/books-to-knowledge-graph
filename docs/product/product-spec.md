@@ -992,8 +992,9 @@ Digest 正文；只有 ready 行被展开时才调用现有可取消的 ChapterD
 非连续章节覆盖必须显式显示 gap，不能渲染成连续范围。source location 只显示章节标题和段落
 范围，不暴露本地文件路径。
 
-矩阵 cell 保持多关系选择状态，展示该 cell 的全部 authored edge；只有用户在 cell inspector 中
-选择某一条 exact relation action 后才写入 `relation=<edgeId>`。关系 URL 的 repeated `book`
+矩阵 cell 保持多关系选择状态，在 inspector 中直接展示该主题组合的全部 authored edge，
+不再为每条关系提供第二层“关系说明” action。`relation=<edgeId>` 仅作为其他页面进入全景的
+精确关系深链。关系 URL 的 repeated `book`
 参数按 BookRuntime `displayIndex` 排列，失效 edge、错误端点或非跨书关系使用 `replace` 清理，
 不得猜测另一条关系。
 

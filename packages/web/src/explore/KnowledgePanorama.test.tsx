@@ -39,11 +39,10 @@ const PRESET: CanvasRuntimePreset = {
 const VIEW_INDEX: ViewIndex = { schemaVersion: 2, routeKey: "negotiation", books: BOOKS.map((book) => ({ bookKey: book.key, title: book.title, displayIndex: book.displayIndex })), totalNodeCount: 3, entries: [] };
 
 describe("KnowledgePanorama", () => {
-  it("renders a two-book comparison without React Flow and opens relation details", async () => {
+  it("renders every relation in a selected theme pair without a second-level action", async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
-    const onOpenRelation = vi.fn();
-    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={onOpenNode} onOpenRelation={onOpenRelation} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={onOpenNode} /></MemoryRouter>);
 
     expect(screen.getByTestId("knowledge-panorama")).toBeTruthy();
     expect(screen.queryByTestId("knowledge-canvas")).toBeNull();
@@ -55,8 +54,9 @@ describe("KnowledgePanorama", () => {
     expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("识别真正问题 → 形成行动方案");
     expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("supports");
     expect(screen.getByTestId("panorama-relation-details")).not.toHaveTextContent("n-a");
-    await user.click(screen.getByTestId("panorama-relation-details").querySelector("button") as HTMLButtonElement);
-    expect(onOpenRelation).toHaveBeenCalledWith("edge-1", ["book-a", "book-b"]);
+    expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("聚焦问题 × 行动方法");
+    expect(screen.getByTestId("panorama-relation-details")).toHaveTextContent("这个主题组合下的 1 条跨书关系");
+    expect(screen.getByTestId("panorama-relation-details").querySelector("button")).toBeNull();
   });
 
   it("shows the prompt when only one book is selected and opens theme nodes", async () => {

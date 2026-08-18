@@ -5,7 +5,7 @@ import type { Collection } from "@bkg/schema/src/runtime.js";
 import type { ViewIndex } from "@bkg/schema/src/view-index.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, type LoaderFunctionArgs, useLoaderData, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, type LoaderFunctionArgs, useLoaderData, useParams, useSearchParams } from "react-router-dom";
 import { NodeDetails, type NodeDetailsOpenContext, type NodeDetailsSequence } from "../components/NodeDetails.js";
 import { buildRelations, type RelationView } from "../components/node-details-model.js";
 import { validateExplorationDataset, validateMethodChainContract } from "../data/exploration-contracts.js";
@@ -22,7 +22,7 @@ import {
 import { graphAliasTarget, singleBookRedirectTarget } from "../explore/explore-routing.js";
 import { KnowledgePanorama } from "../explore/KnowledgePanorama.js";
 import { buildNodeViewReferences } from "../explore/node-view-references.js";
-import { buildPanoramaRelationUrl, resolvePanoramaRoute } from "../explore/panorama-routing.js";
+import { resolvePanoramaRoute } from "../explore/panorama-routing.js";
 import { buildMethodChainModel } from "../explore/method-chain-model.js";
 import { GuidedPathView } from "../explore/GuidedPathView.js";
 import { QuestionReadingView } from "../explore/QuestionReadingView.js";
@@ -113,7 +113,6 @@ export function ExplorePage() {
   const { t } = useTranslation();
   const data = useLoaderData() as ExplorePageLoaderData;
   const { routeKey } = useParams<{ routeKey: string; viewKey: string }>();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const nodeDetailsTriggerRef = useRef<HTMLElement | null>(null);
   const [nodeDetailsInitialDisclosure, setNodeDetailsInitialDisclosure] = useState<"sources" | "relations" | "views">("sources");
@@ -328,13 +327,6 @@ export function ExplorePage() {
     );
   }
 
-  function handleOpenRelation(edgeId: string, _bookKeys: readonly [string, string]): void {
-    if (data.kind !== "dataset" || !fullGraphEntry) return;
-    const edge = edgeById.get(edgeId);
-    if (!edge) return;
-    navigate(buildPanoramaRelationUrl({ routeKey: routeKey!, edge, nodes: data.nodes, books: data.books, fullGraphEntry }));
-  }
-
   function handleClearRelation(): void {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -388,7 +380,6 @@ export function ExplorePage() {
       activeRelationBookKeys={panoramaRoute?.kind === "valid" && panoramaRoute.value.relationId !== null
         ? panoramaRoute.value.bookKeys as readonly [string, string]
         : null}
-      onOpenRelation={handleOpenRelation}
       {...(nodeDetailProps === null ? {} : { nodeDetail: <NodeDetails {...nodeDetailProps} placement="inline" />, nodeDetailNodeId: openNode?.id ?? null })}
       onClearRelation={handleClearRelation}
     />

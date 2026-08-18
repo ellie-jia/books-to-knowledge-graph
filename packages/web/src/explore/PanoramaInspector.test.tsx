@@ -13,22 +13,17 @@ const theme = { id: "theme:book-a:focus", key: "focus", bookKey: "book-a", bookT
 const columnTheme = { ...theme, id: "theme:book-b:method", bookKey: "book-b", bookTitle: "哈佛谈判术", title: "行动方法" };
 const node: KnowledgeNode = { id: "n_a", type: "claim", title: "识别问题", summary: "节点摘要。", bookKey: "book-a", sourceKeys: [], provenance: "author_explicit", titleSource: "curated_label" };
 
-function renderInspector(model: PanoramaInspectorModel, options: {
-  readonly onOpenRelation?: (edgeId: string, bookKeys: readonly [string, string]) => void;
-  readonly onClearRelation?: () => void;
-} = {}) {
-  const relationProps = options.onOpenRelation ? { onOpenRelation: options.onOpenRelation } : {};
+function renderInspector(model: PanoramaInspectorModel, options: { readonly onClearRelation?: () => void } = {}) {
   const clearProps = options.onClearRelation ? { onClearRelation: options.onClearRelation } : {};
-  return render(<MemoryRouter><PanoramaInspector model={model} routeKey="fixture--f00001" onOpenNode={vi.fn()} onBackToTheme={vi.fn()} {...relationProps} {...clearProps} /></MemoryRouter>);
+  return render(<MemoryRouter><PanoramaInspector model={model} routeKey="fixture--f00001" onOpenNode={vi.fn()} onBackToTheme={vi.fn()} {...clearProps} /></MemoryRouter>);
 }
 
 const edgeOne = { id: "e_supports", from: "n_a", to: "n_b", type: "supports" as const, explanation: "方法支撑。", evidenceSourceKeys: [], provenance: "agent_curated" as const, crossBook: true };
 const edgeTwo = { id: "e_contradicts", from: "n_b", to: "n_a", type: "contradicts" as const, explanation: "保留不同判断。", evidenceSourceKeys: [], provenance: "agent_curated" as const, crossBook: true };
 
 describe("PanoramaInspector", () => {
-  it("renders empty, theme, relation, and node states in one accessible region", async () => {
+  it("renders empty, theme, relation, and node states in one accessible region", () => {
     const empty = renderInspector({ kind: "empty" });
-    const openRelation = vi.fn();
     expect(screen.getByTestId("panorama-inspector")).toHaveTextContent("从书籍或主题开始");
     const sourcedNode = { ...node, sourceKeys: ["book-a/s1"] };
     empty.rerender(<MemoryRouter><PanoramaInspector model={{ kind: "theme", theme, nodes: [sourcedNode], viewReferences: [] }} routeKey="fixture--f00001" onOpenNode={vi.fn()} onBackToTheme={vi.fn()} /></MemoryRouter>);
@@ -39,19 +34,15 @@ describe("PanoramaInspector", () => {
     empty.rerender(<MemoryRouter><PanoramaInspector model={{ kind: "cell", rowTheme: theme, columnTheme, bookKeys: ["book-a", "book-b"], edges: [
       { edge: edgeOne, fromTitle: "识别问题", toTitle: "形成行动" },
       { edge: edgeTwo, fromTitle: "形成行动", toTitle: "识别问题" },
-    ], viewReferences: [] }} routeKey="fixture--f00001" onOpenNode={vi.fn()} onBackToTheme={vi.fn()} onOpenRelation={openRelation} /></MemoryRouter>);
+    ], viewReferences: [] }} routeKey="fixture--f00001" onOpenNode={vi.fn()} onBackToTheme={vi.fn()} /></MemoryRouter>);
     const relationDetails = screen.getByTestId("panorama-relation-details");
+    expect(relationDetails).toHaveTextContent("聚焦问题 × 行动方法");
+    expect(relationDetails).toHaveTextContent("这个主题组合下的 2 条跨书关系");
     expect(relationDetails).toHaveTextContent("识别问题 → 形成行动");
     expect(relationDetails).toHaveTextContent("形成行动 → 识别问题");
     expect(relationDetails).toHaveTextContent("保留不同判断。");
     expect(relationDetails).not.toHaveTextContent("n_a");
-    const relationActions = within(relationDetails).getAllByRole("button");
-    expect(relationActions).toHaveLength(2);
-    const user = userEvent.setup();
-    await user.click(relationActions[0]!);
-    await user.click(relationActions[1]!);
-    expect(openRelation).toHaveBeenNthCalledWith(1, "e_supports", ["book-a", "book-b"]);
-    expect(openRelation).toHaveBeenNthCalledWith(2, "e_contradicts", ["book-a", "book-b"]);
+    expect(within(relationDetails).queryByRole("button")).toBeNull();
     expect(within(relationDetails).getAllByRole("heading", { level: 2 })).toHaveLength(1);
     const relationHeading = within(relationDetails).getByRole("heading", { level: 2 });
     expect(relationHeading).toHaveAttribute("id", "panorama-inspector-heading");

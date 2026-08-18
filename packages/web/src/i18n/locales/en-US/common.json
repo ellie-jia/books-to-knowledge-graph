@@ -430,6 +430,8 @@
     "emptyCell": "No relation",
     "isolatedThemes": "This comparison has {{rows}} row themes and {{columns}} column themes without relation cells.",
     "relationDetailsHeading": "Relation details",
+    "relationGroupCount_one": "{{count}} cross-book relation in this theme pair",
+    "relationGroupCount_other": "{{count}} cross-book relations in this theme pair",
     "relationCellCount": "{{count}} related cells",
     "themeEyebrow": "{{bookTitle}} · Theme",
     "sourceCount_one": "{{count}} source",

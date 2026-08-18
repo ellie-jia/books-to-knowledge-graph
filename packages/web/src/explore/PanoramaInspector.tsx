@@ -13,7 +13,7 @@ function ViewLinks({ model }: { readonly model: Extract<PanoramaInspectorModel, 
   </section>;
 }
 
-export function PanoramaInspector({ model, nodeDetail, nodeDetailNodeId = null, onOpenNode, onOpenRelation, onClearRelation }: {
+export function PanoramaInspector({ model, nodeDetail, nodeDetailNodeId = null, onOpenNode, onClearRelation }: {
   readonly model: PanoramaInspectorModel;
   /**
    * 选中知识点时，详情直接替换掉这个面板的内容（设计样张的形态），而不是另开浮层——
@@ -26,7 +26,6 @@ export function PanoramaInspector({ model, nodeDetail, nodeDetailNodeId = null, 
   readonly routeKey: string;
   readonly onOpenNode: (nodeId: string) => void;
   readonly onBackToTheme?: () => void;
-  readonly onOpenRelation?: (edgeId: string, bookKeys: readonly [string, string]) => void;
   readonly onClearRelation?: () => void;
 }) {
   const { t } = useTranslation();
@@ -63,6 +62,16 @@ export function PanoramaInspector({ model, nodeDetail, nodeDetailNodeId = null, 
       </li>)}</ul>
       <ViewLinks model={model} />
     </section> : null}
-    {model.kind === "cell" || model.kind === "exact-relation" ? <section data-testid="panorama-relation-details" aria-labelledby="panorama-inspector-heading"><p className="panorama-kicker">{t("common:panorama.crossBookRelation")}</p><h2 id="panorama-inspector-heading">{t("common:panorama.crossBookRelation")}</h2>{model.edges.map(({ edge, fromTitle, toTitle }) => <article className="panorama-inspector-relation" key={edge.id}><h3 id={`panorama-relation-heading-${edge.id}`}>{relationTypeLabel(edge.type, t)}</h3><p><strong>{fromTitle}</strong> → <strong>{toTitle}</strong></p><p>{edge.explanation}</p>{model.kind === "cell" ? <button type="button" onClick={() => onOpenRelation?.(edge.id, model.bookKeys)} aria-label={t("common:panorama.edgeAccessibleName", { from: fromTitle, to: toTitle, relation: relationTypeLabel(edge.type, t) })}>{t("common:panorama.relationDetailsHeading")}</button> : onClearRelation ? <button type="button" onClick={onClearRelation}>{t("common:panorama.backToTheme")}</button> : null}</article>)}<ViewLinks model={model} /></section> : null}
+    {model.kind === "cell" || model.kind === "exact-relation" ? <section data-testid="panorama-relation-details" aria-labelledby="panorama-inspector-heading">
+      <p className="panorama-kicker">{t("common:panorama.relationGroupCount", { count: model.edges.length })}</p>
+      <h2 id="panorama-inspector-heading">{model.rowTheme.title} × {model.columnTheme.title}</h2>
+      {model.edges.map(({ edge, fromTitle, toTitle }) => <article className="panorama-inspector-relation" key={edge.id}>
+        <h3 id={`panorama-relation-heading-${edge.id}`}>{relationTypeLabel(edge.type, t)}</h3>
+        <p><strong>{fromTitle}</strong> → <strong>{toTitle}</strong></p>
+        <p>{edge.explanation}</p>
+        {model.kind === "exact-relation" && onClearRelation ? <button type="button" onClick={onClearRelation}>{t("common:panorama.backToTheme")}</button> : null}
+      </article>)}
+      <ViewLinks model={model} />
+    </section> : null}
   </aside>;
 }

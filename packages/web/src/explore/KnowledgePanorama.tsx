@@ -28,7 +28,6 @@ export function KnowledgePanorama({
   activeBookKeys = null,
   activeRelationId = null,
   activeRelationBookKeys = null,
-  onOpenRelation,
   onClearRelation,
   nodeDetail,
   nodeDetailNodeId = null,
@@ -53,7 +52,6 @@ export function KnowledgePanorama({
   readonly activeBookKeys?: readonly string[] | null;
   readonly activeRelationId?: string | null;
   readonly activeRelationBookKeys?: readonly [string, string] | null;
-  readonly onOpenRelation?: (edgeId: string, bookKeys: readonly [string, string]) => void;
   readonly onClearRelation?: () => void;
 }) {
   const { t } = useTranslation();
@@ -188,10 +186,6 @@ export function KnowledgePanorama({
           onOpenNode={(nodeId) => {
             const theme = Object.values(model.themesByBook).flat().find((candidate) => candidate.nodeIds.includes(nodeId));
             onOpenNode(nodeId, { initialDisclosure: "sources", ...(theme ? { sequence: theme.nodeIds } : {}) });
-          }}
-          onOpenRelation={(edgeId, bookKeys) => {
-            setSelection({ kind: "exact-relation", edgeId, bookKeys });
-            onOpenRelation?.(edgeId, bookKeys);
           }}
           onClearRelation={() => {
             const edgeId = selection.kind === "exact-relation" ? selection.edgeId : null;

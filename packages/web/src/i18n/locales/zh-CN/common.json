@@ -430,6 +430,8 @@
     "emptyCell": "暂无关系",
     "isolatedThemes": "当前比较中有 {{rows}} 个行主题、{{columns}} 个列主题没有关系单元。",
     "relationDetailsHeading": "关系说明",
+    "relationGroupCount_one": "这个主题组合下的 {{count}} 条跨书关系",
+    "relationGroupCount_other": "这个主题组合下的 {{count}} 条跨书关系",
     "relationCellCount": "{{count}} 个有关系单元",
     "themeEyebrow": "{{bookTitle}} · 主题",
     "sourceCount_one": "{{count}} 来源",

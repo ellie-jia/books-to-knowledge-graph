@@ -502,8 +502,7 @@
 
 .panorama-stage-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-6); align-items: start; }
 .panorama-stage-main { display: grid; gap: var(--space-4); min-width: 0; }
-/* 关系条目里的「关系说明」「回到主题」是无 class 的裸 button，一直用着浏览器
-   默认样式（13.33px / 2px outset / #efefef）。
+/* 从外部精确关系链接进入时，「返回主题」是无 class 的裸 button。
    定位到 .panorama-inspector-relation 而不是 .panorama-inspector button:not([class])：
    主题详情里的知识点按钮同样没有 class，那条粗筛会把它们一起套成 inline-flex，
    标题、类型、摘要三个 span 就横排，标题被挤成竖排单字。 */
