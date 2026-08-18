@@ -103,9 +103,7 @@
     "knowledgeCount_one": "{{count}} 个知识点",
     "knowledgeCount_other": "{{count}} 个知识点",
     "themeCoverageDescription": "主题是策展者根据书中反复出现的问题、方法或机制，对核心知识点形成的分组。",
-    "viewAllThemes": "在知识全景中查看全部 {{count}} 个主题",
-    "viewThemeSummary": "查看完整主题说明",
-    "hideThemeSummary": "收起主题说明"
+    "viewAllThemes": "在知识全景中查看全部 {{count}} 个主题"
   },
   "overlay": {
     "back": "返回",
@@ -188,14 +186,10 @@
     "relationIncomingMark": "←",
     "crossBookNote": "跨书",
     "sourcesHeading": "来源",
-    "expandContext": "展开前后文",
-    "collapseContext": "收起前后文",
     "viewChapter": "查看本章",
     "sourceUnavailable": "完整原文仅在本地可用。",
     "sourceMismatch": "本地原文版本不匹配，请重新生成。",
     "sourceCorrupted": "本地来源数据损坏，请重新生成。",
-    "contextLoading": "正在加载前后文…",
-    "contextLoadFailed": "前后文加载失败，请重试。",
     "viewReferencesHeading": "所在专题视图",
     "noViewReferences": "尚无专题视图使用这个知识点",
     "viewReferenceCategory": { "question": "问题", "cross-book": "跨书主题", "method": "方法路径" }
@@ -205,6 +199,7 @@
     "viewOutline": "查看原文目录",
     "bookSwitcherLabel": "书籍",
     "bookSwitcherPlaceholder": "搜索书籍",
+    "chapterLoadFailed": "原文章节加载失败，请重试。",
     "fontSizeLabel": "字号",
     "fontSizeSmall": "小",
     "fontSizeMedium": "中",

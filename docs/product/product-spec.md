@@ -2259,7 +2259,7 @@ bridges:
                                       │                                      │
                                       │ “限长原文引用……”                    │
                                       │                                      │
-                                      │ [展开前后文] [查看本章]               │
+                                      │ [查看本章]                           │
                                       │                                      │
                                       │ 关系                                │
                                       │ → 下一步：先解决外围问题             │
@@ -2287,7 +2287,7 @@ bridges:
 │ 《优势谈判》· 第 7 章        │
 │ 段落 42–44                   │
 │ “限长原文引用……”             │
-│ [展开前后文] [查看本章]       │
+│ [查看本章]                     │
 │                              │
 │ 关系                        │
 │ → 下一步：先解决外围问题     │
@@ -2321,13 +2321,12 @@ dist/data/collections/<routeKey>/
 - 书内与跨书关系列表来自以该节点为端点的 `edges.json` 条目；
 - 书籍、章节、显示范围和限长引用来自 `sources.json`；
 - 来源数据由 Compiler 根据 node 的 `sourceKeys` 从 Book Package 中截取；
-- Drawer 不把前后文保存在 `SourceSpan`；“展开前后文”按 `anchorIds` 从匹配版本的
-  `local-sources/` 当前章节切片中读取；
-- “查看本章”跳转到来源浏览页，URL 携带 `book=<bookKey>&chapter=<chapterKey>&source=<sourceKey>`，
+- Drawer 只显示 `SourceSpan.quote` 的限长引文，不在详情面板内重复加载局部前后文；
+- “查看本章”是唯一完整原文入口，跳转到来源浏览页，URL 携带
+  `book=<bookKey>&chapter=<chapterKey>&source=<sourceKey>`，
   不再携带 `anchorIds`；来源浏览页只从已通过 Schema 校验的 `SourceSpan` 解析 `anchorIds` 用于
-  高亮，不信任 URL 中可被篡改的锚点列表；
-- 本地来源不可用时，Drawer 仍显示 `sources.json` 中的限长引用，并禁用“展开前后文”和
-  “查看本章”；
+  定位并高亮完整章节中的来源范围，不信任 URL 中可被篡改的锚点列表；
+- 本地来源不可用时，Drawer 仍显示 `sources.json` 中的限长引用，并禁用“查看本章”；
 - 本地来源存在但指纹不匹配时显示“本地原文版本不匹配，请重新生成”，不得尝试用章节 key
   或段落序号兜底定位。
 
@@ -2592,7 +2591,7 @@ dist/data/collections/<routeKey>/
 
 | 状态 | 判断 | UI |
 |---|---|---|
-| `ready` | 本地来源存在且 `localSourceFingerprint` 匹配 | 允许展开前后文和浏览章节 |
+| `ready` | 本地来源存在且 `localSourceFingerprint` 匹配 | 允许浏览并定位完整章节 |
 | `unavailable` | 本地来源目录或该书不存在 | 显示“完整原文仅在本地可用”并禁用入口 |
 | `mismatch` | 本地来源存在但指纹不同 | 显示“本地原文版本不匹配，请重新生成”并禁用入口 |
 
@@ -4495,7 +4494,7 @@ local-sources/                              # 与 dist 平级，仅本地使用
             └── ch07.json
 ```
 
-知识 UI 只读取 `dist/data`，Skill 浏览页只读取 `dist/skills`，来源浏览和前后文按需读取
+知识 UI 只读取 `dist/data`，Skill 浏览页只读取 `dist/skills`，来源浏览按需读取
 `local-sources`。前端不读取 `compiled/`、`curation/`、原始书籍或 Agent 中间产物。
 
 `dist/` 是唯一可发布目录，必须保证执行 `deploy dist/` 时不需要排除规则。`local-sources/`

@@ -103,9 +103,7 @@
     "knowledgeCount_one": "{{count}} knowledge item",
     "knowledgeCount_other": "{{count}} knowledge items",
     "themeCoverageDescription": "Themes are curated groups of core knowledge built around recurring questions, methods, or mechanisms in each book.",
-    "viewAllThemes": "View all {{count}} themes in Knowledge Overview",
-    "viewThemeSummary": "View full theme explanation",
-    "hideThemeSummary": "Hide theme explanation"
+    "viewAllThemes": "View all {{count}} themes in Knowledge Overview"
   },
   "overlay": {
     "back": "Back",
@@ -188,14 +186,10 @@
     "relationIncomingMark": "←",
     "crossBookNote": "Cross-book",
     "sourcesHeading": "Sources",
-    "expandContext": "Expand context",
-    "collapseContext": "Collapse context",
     "viewChapter": "View full chapter",
     "sourceUnavailable": "Full text is only available locally.",
     "sourceMismatch": "Local text version doesn't match; please regenerate.",
     "sourceCorrupted": "Local source data is corrupted; please regenerate.",
-    "contextLoading": "Loading context…",
-    "contextLoadFailed": "Couldn't load context; please try again.",
     "viewReferencesHeading": "Topic views",
     "noViewReferences": "No topic view uses this knowledge item yet",
     "viewReferenceCategory": { "question": "Question", "cross-book": "Cross-book", "method": "Method path" }
@@ -205,6 +199,7 @@
     "viewOutline": "View source outline",
     "bookSwitcherLabel": "Books",
     "bookSwitcherPlaceholder": "Search books",
+    "chapterLoadFailed": "Couldn't load the source chapter; please try again.",
     "fontSizeLabel": "Text size",
     "fontSizeSmall": "S",
     "fontSizeMedium": "M",

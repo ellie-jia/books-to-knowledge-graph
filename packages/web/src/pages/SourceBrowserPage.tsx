@@ -516,7 +516,7 @@ export function SourceBrowserPage() {
     return renderChapterWorkspace(
       <div className="source-reader-content">
         {chapterState.status === "loading" ? <p role="status">{t("common:loading")}</p> : null}
-        {chapterState.status === "error" ? <PageStatus variant="error" title={t("common:nodeDetails.contextLoadFailed")} /> : null}
+        {chapterState.status === "error" ? <PageStatus variant="error" title={t("common:sourceBrowser.chapterLoadFailed")} /> : null}
         {chapterState.status === "loaded" ? (
           <>
             <ChapterReader

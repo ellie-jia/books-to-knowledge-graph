@@ -2618,34 +2618,37 @@ h1.page-status-title {
 }
 
 .relation-item {
-  padding: var(--space-3);
-  border: 0;
-  border-inline-start: 3px solid var(--border-strong);
+  margin: 0 0 var(--space-4);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--book-2);
   border-radius: 0;
-  background: var(--surface-soft);
+  background: transparent;
 }
 
 .relation-item + .relation-item {
-  margin-top: var(--space-2);
+  margin-top: 0;
 }
 
 .relation-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: block;
+  margin: 0;
+  color: var(--book-2);
   font-family: var(--font-mono);
   font-size: var(--font-size-nano);
-  color: var(--text-muted);
+  letter-spacing: 0.06em;
 }
 
 .relation-type {
-  font-weight: 600;
-  color: var(--text);
+  color: inherit;
 }
 
 /* 样张 .rel 的 .rt：类型 + 归属（《书名》或「本书内」）同一行小字。 */
 .relation-scope {
-  color: var(--text-muted);
+  color: inherit;
+}
+
+.relation-scope::before {
+  content: " · ";
 }
 
 .relation-direction {
@@ -2671,23 +2674,28 @@ h1.page-status-title {
 }
 
 .relation-other {
-  margin-top: var(--space-1);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: block;
+  margin: 2px 0;
 }
 
 .relation-other-node-link {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target-min);
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
   background: none;
-  border: none;
   padding: 0;
-  color: var(--text-strong);
+  color: var(--ink-2);
+  font-size: var(--font-size-meta);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+}
+
+.relation-other-node-link:hover {
+  border-bottom-color: var(--text-strong);
+  color: var(--text-strong);
 }
 
 .relation-other-book {
@@ -2699,18 +2707,18 @@ h1.page-status-title {
 }
 
 .relation-explanation {
-  margin: var(--space-2) 0 0;
+  margin: 0 0 var(--space-2);
   color: var(--text-muted);
   font-size: var(--font-size-meta);
-  line-height: var(--line-height-ui);
+  line-height: var(--line-height-prose);
 }
 
 .source-quote-item {
+  margin-bottom: var(--space-2);
   padding: var(--space-3);
-  border: 0;
-  border-inline-start: 3px solid var(--green-soft);
-  border-radius: 0;
-  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: transparent;
 }
 
 /* 段数用书色标出来，和「第 X–Y 段」区分开。 */
@@ -2725,63 +2733,58 @@ h1.page-status-title {
 }
 
 .source-quote-item + .source-quote-item {
-  margin-top: var(--space-2);
+  margin-top: 0;
 }
 
 .source-quote {
   margin: 0;
-  padding-left: var(--space-3);
-  border-left: 3px solid var(--green-soft);
-  font-style: italic;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--rule-strong);
+  font-size: var(--font-size-meta);
+  line-height: 1.75;
 }
 
 .source-quote-meta,
 .source-quote-disabled-reason {
-  margin-top: var(--space-1);
+  display: block;
+  margin: 0 0 var(--space-2);
   color: var(--text-muted);
-  font-size: var(--font-size-micro);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-nano);
+  line-height: 1.6;
 }
 
 .source-quote-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: block;
   margin-top: var(--space-2);
 }
 
-/* 这一对是并列操作（原地展开 / 跳到本章），有意做成同一个控件。
-   此前只有 <button> 少了 color，于是它取 UA 默认的纯黑，和旁边的链接对不上。 */
+/* 来源卡只保留通往完整章节的一个入口；不可用时以同形态 disabled button 说明状态。 */
 .source-quote-actions button,
 .source-quote-view-chapter {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target-min);
-  padding: var(--space-1) var(--space-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  color: var(--text);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--font-size-meta);
+  text-decoration: none;
   cursor: pointer;
+}
+
+.source-quote-actions button:hover,
+.source-quote-view-chapter:hover {
+  border-bottom-color: var(--text-strong);
+  color: var(--text-strong);
 }
 
 .source-quote-actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.source-quote-context {
-  margin-top: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface-soft);
-  border-radius: var(--radius-control);
-}
-
-.source-quote-context p {
-  margin: var(--space-1) 0;
-}
-
-.source-quote-context p[data-anchor-match="true"] {
-  font-weight: 600;
 }
 
 /* Chapter reader and source-reference info (Task 12, product-spec.md §6.10). */
@@ -3797,26 +3800,25 @@ h1.page-status-title {
   color: var(--text-strong);
 }
 
-/* 只有这两个控件是真的没有任何视觉规则：分节内的"查看完整主题说明"，
-   以及上一步／下一步（连 class 都没有）。其余按钮都自带样式。
-   形态取 .source-quote-actions button，让同一面板里的次级操作长得一致。 */
-.node-details-content .relation-explanation-toggle,
+/* Match the sequence links to the editorial detail-flow sample. */
 .node-details-content .node-details-sequence-flow button {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target-min);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--font-size-meta);
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--font-size-ui);
+  text-align: start;
   cursor: pointer;
 }
 
-.node-details-content .relation-explanation-toggle:hover,
 .node-details-content .node-details-sequence-flow button:hover {
-  border-color: var(--text-strong);
+  border-bottom-color: var(--text-strong);
   color: var(--text-strong);
 }
 
@@ -3880,7 +3882,7 @@ h1.page-status-title {
   border-radius: 0;
   background: transparent;
   color: var(--ink-2);
-  font-size: var(--font-size-meta);
+  font-size: var(--font-size-ui);
   text-align: start;
   cursor: pointer;
 }

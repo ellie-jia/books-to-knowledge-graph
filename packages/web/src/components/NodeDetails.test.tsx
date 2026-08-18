@@ -1,5 +1,5 @@
 import type { KnowledgeNode, SourceSpan } from "@bkg/schema";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -57,12 +57,6 @@ const SOURCE_2: SourceSpan = {
 };
 
 const LOCAL_SOURCE_ROOT_INDEX = { books: [{ bookKey: BOOK_KEY, path: `books/${BOOK_KEY}/index.json` }] };
-const CHAPTER_01_PARAGRAPHS = Array.from({ length: 6 }, (_, index) => ({
-  anchorId: `pa_ch01${index + 1}`, // anchorIdSchema is /^pa_[a-z0-9]+$/ — no underscores after the prefix.
-  order: index + 1,
-  text: `第一章第 ${index + 1} 段。`,
-}));
-const CHAPTER_01 = { bookKey: BOOK_KEY, chapterKey: "ch01", title: "第一章", paragraphs: CHAPTER_01_PARAGRAPHS };
 const LOCAL_SOURCE_BOOK_INDEX = {
   bookKey: BOOK_KEY,
   localSourceFingerprint: FINGERPRINT,
@@ -115,7 +109,6 @@ function stubFetch(router: (path: string) => FakeResponse) {
 function readyRouter(path: string): FakeResponse {
   if (path === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
   if (path === `/local-sources/books/${BOOK_KEY}/index.json`) return okResponse(LOCAL_SOURCE_BOOK_INDEX);
-  if (path === `/local-sources/books/${BOOK_KEY}/chapters/ch01.json`) return okResponse(CHAPTER_01);
   throw new Error(`unexpected fetch: ${path}`);
 }
 
@@ -238,27 +231,26 @@ describe("NodeDetails — sources", () => {
     expect(items[1]).toHaveTextContent("永远不要接受第一次报价。");
   });
 
-  it("enables both entry points once the probe resolves ready", async () => {
+  it("links to the complete highlighted chapter once the probe resolves ready", async () => {
     stubFetch(readyRouter);
     renderNodeDetails({ sources: [SOURCE_1] });
 
-    await vi.waitFor(() => expect(screen.getByRole("button", { name: "展开前后文" })).toBeEnabled());
-    expect(screen.getByRole("link", { name: "查看本章" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "查看本章" })).toHaveAttribute(
       "href",
       `/collections/${ROUTE_KEY}/sources?book=${BOOK_KEY}&chapter=ch01&source=advantage%2Fs1`,
     );
+    expect(screen.queryByRole("button", { name: "展开前后文" })).toBeNull();
   });
 
-  it("disables both entry points and explains unavailability when the root has no local sources", async () => {
+  it("disables the chapter entry point and explains unavailability when the root has no local sources", async () => {
     stubFetch((path) => (path === "/local-sources/index.json" ? okResponse({ books: [] }) : notFoundResponse()));
     renderNodeDetails({ sources: [SOURCE_1] });
 
     await screen.findByText("完整原文仅在本地可用。");
-    expect(screen.getByRole("button", { name: "展开前后文" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "查看本章" })).toBeDisabled();
   });
 
-  it("disables both entry points and explains a fingerprint mismatch", async () => {
+  it("disables the chapter entry point and explains a fingerprint mismatch", async () => {
     stubFetch((path) => {
       if (path === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
       if (path === `/local-sources/books/${BOOK_KEY}/index.json`) {
@@ -269,11 +261,10 @@ describe("NodeDetails — sources", () => {
     renderNodeDetails({ sources: [SOURCE_1] });
 
     await screen.findByText("本地原文版本不匹配，请重新生成。");
-    expect(screen.getByRole("button", { name: "展开前后文" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "查看本章" })).toBeDisabled();
   });
 
-  it("disables both entry points and reports corruption (not unavailability) for a malformed index", async () => {
+  it("disables the chapter entry point and reports corruption (not unavailability) for a malformed index", async () => {
     stubFetch((path) => {
       if (path === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
       if (path === `/local-sources/books/${BOOK_KEY}/index.json`) {
@@ -287,30 +278,7 @@ describe("NodeDetails — sources", () => {
     renderNodeDetails({ sources: [SOURCE_1] });
 
     await screen.findByText("本地来源数据损坏，请重新生成。");
-    expect(screen.getByRole("button", { name: "展开前后文" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "查看本章" })).toBeDisabled();
-  });
-
-  it("expands ±2 paragraphs of context around the anchor span, then collapses again", async () => {
-    const user = userEvent.setup();
-    stubFetch(readyRouter);
-    // SOURCE_1's own anchorIds ("pa_1") aren't in CHAPTER_01's fixture paragraphs, so anchor its
-    // quote to a real ch01 paragraph instead, to exercise the actual ±2 windowing logic.
-    const anchoredSource: SourceSpan = { ...SOURCE_1, anchorIds: ["pa_ch013"] };
-    renderNodeDetails({ sources: [anchoredSource] });
-
-    const expandButton = await screen.findByRole("button", { name: "展开前后文" });
-    await vi.waitFor(() => expect(expandButton).toBeEnabled());
-    await user.click(expandButton);
-
-    const context = await screen.findByTestId("source-quote-context");
-    // ±2 around order=3 → orders 1..5, not order 6.
-    expect(within(context).getByText("第一章第 1 段。")).toBeTruthy();
-    expect(within(context).getByText("第一章第 5 段。")).toBeTruthy();
-    expect(within(context).queryByText("第一章第 6 段。")).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "收起前后文" }));
-    expect(screen.queryByTestId("source-quote-context")).toBeNull();
   });
 
   it("still shows the portable quote but renders no chapter entry points when localSourceFingerprint is null", () => {
@@ -318,7 +286,6 @@ describe("NodeDetails — sources", () => {
     renderNodeDetails({ sources: [SOURCE_1], localSourceFingerprint: null });
 
     expect(screen.getByTestId("source-quote-item")).toHaveTextContent("先报出高于预期的价格，为后续让步留出空间。");
-    expect(screen.queryByRole("button", { name: "展开前后文" })).toBeNull();
     expect(screen.queryByRole("link", { name: "查看本章" })).toBeNull();
     expect(screen.queryByRole("button", { name: "查看本章" })).toBeNull();
   });
@@ -389,9 +356,14 @@ describe("NodeDetails — approved detail composition", () => {
     expect(screen.getByRole("button", { name: "上一步：开场问候" })).toBeVisible();
     expect(screen.getByRole("button", { name: "下一步：拒绝首次报价" })).toBeVisible();
 
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "查看完整主题说明" }));
-    expect(screen.getByTestId("relation-explanation-e_1")).toHaveAttribute("data-expanded", "true");
+  });
+
+  it.each(["rail", "inline"] as const)("keeps relation explanations visible without a false disclosure in %s placement", (placement) => {
+    stubFetch(readyRouter);
+    renderNodeDetails({ placement });
+
+    expect(screen.getByTestId("relation-explanation-e_1")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "查看完整主题说明" })).toBeNull();
   });
 
   it("shows only the immediately adjacent nodes as an up/here/down flow, not the whole theme", () => {

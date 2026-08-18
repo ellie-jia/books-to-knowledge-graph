@@ -1,5 +1,5 @@
 import type { KnowledgeNode, SourceSpan } from "@bkg/schema";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMediaQuery } from "../hooks/use-media-query.js";
@@ -182,7 +182,6 @@ export function NodeDetails({
   const resolvedPlacement: OverlayPlacement = placement === "inline" || placement === undefined
     ? (isDesktop ? "rail" : "bottom-sheet")
     : placement;
-  const [expandedRelations, setExpandedRelations] = useState<ReadonlySet<string>>(new Set());
   const contentRef = useRef<HTMLDivElement>(null);
 
   /**
@@ -193,15 +192,6 @@ export function NodeDetails({
     const target = contentRef.current?.querySelector(`[data-testid="node-details-disclosure-${initialDisclosure}"]`);
     target?.scrollIntoView({ block: "nearest" });
   }, [initialDisclosure, node.id]);
-
-  function toggleRelation(edgeId: string): void {
-    setExpandedRelations((current) => {
-      const next = new Set(current);
-      if (next.has(edgeId)) next.delete(edgeId);
-      else next.add(edgeId);
-      return next;
-    });
-  }
 
   const body = (
       <div className="node-details-content" ref={contentRef}>
@@ -229,9 +219,7 @@ export function NodeDetails({
           <div className="node-details-section-body">
             {relations.length === 0 ? <p data-testid="node-details-no-relations">{t("common:nodeDetails.noRelations")}</p> : (
               <ul data-testid="node-details-relations">
-                {relations.map((relation) => {
-                  const expanded = expandedRelations.has(relation.edgeId);
-                  return (
+                {relations.map((relation) => (
                     <li key={relation.edgeId} className="relation-item">
                       {/* 样张 .rel：类型 + 归属（跨书标《书名》、同书标「本书内」）一行，
                           方向与标题一行，说明一段，末尾才是去处。 */}
@@ -251,17 +239,13 @@ export function NodeDetails({
                         <span className="visually-hidden">{t(relation.direction === "outgoing" ? "common:nodeDetails.relationToward" : "common:nodeDetails.relationFrom")}</span>
                         <RelationOtherNodeLink relation={relation} routeKey={routeKey} onOpenNode={onOpenNode} />
                       </p>
-                      <p className="relation-explanation" data-testid={`relation-explanation-${relation.edgeId}`} data-expanded={expanded ? "true" : "false"}>{relation.explanation}</p>
-                      <button type="button" className="relation-explanation-toggle" aria-expanded={expanded} onClick={() => toggleRelation(relation.edgeId)}>
-                        {expanded ? t("common:themeCoverage.hideThemeSummary") : t("common:themeCoverage.viewThemeSummary")}
-                      </button>
+                      <p className="relation-explanation" data-testid={`relation-explanation-${relation.edgeId}`}>{relation.explanation}</p>
                       {(() => {
                         const href = relationMatrixHref?.(relation) ?? null;
                         return href === null ? null : <Link className="relation-matrix-link" to={href}>{t("common:nodeDetails.viewInMatrix")}</Link>;
                       })()}
                     </li>
-                  );
-                })}
+                ))}
               </ul>
             )}
           </div>
@@ -330,9 +314,7 @@ export function NodeDetails({
           <div className="node-details-section-body">
             {relations.length === 0 ? <p data-testid="node-details-no-relations">{t("common:nodeDetails.noRelations")}</p> : (
               <ul data-testid="node-details-relations">
-                {relations.map((relation) => {
-                  const expanded = expandedRelations.has(relation.edgeId);
-                  return (
+                {relations.map((relation) => (
                     <li key={relation.edgeId} className="relation-item">
                       {/* 样张 .rel：类型 + 归属（跨书标《书名》、同书标「本书内」）一行，
                           方向与标题一行，说明一段，末尾才是去处。 */}
@@ -352,17 +334,13 @@ export function NodeDetails({
                         <span className="visually-hidden">{t(relation.direction === "outgoing" ? "common:nodeDetails.relationToward" : "common:nodeDetails.relationFrom")}</span>
                         <RelationOtherNodeLink relation={relation} routeKey={routeKey} onOpenNode={onOpenNode} />
                       </p>
-                      <p className="relation-explanation" data-testid={`relation-explanation-${relation.edgeId}`} data-expanded={expanded ? "true" : "false"}>{relation.explanation}</p>
-                      <button type="button" className="relation-explanation-toggle" aria-expanded={expanded} onClick={() => toggleRelation(relation.edgeId)}>
-                        {expanded ? t("common:themeCoverage.hideThemeSummary") : t("common:themeCoverage.viewThemeSummary")}
-                      </button>
+                      <p className="relation-explanation" data-testid={`relation-explanation-${relation.edgeId}`}>{relation.explanation}</p>
                       {(() => {
                         const href = relationMatrixHref?.(relation) ?? null;
                         return href === null ? null : <Link className="relation-matrix-link" to={href}>{t("common:nodeDetails.viewInMatrix")}</Link>;
                       })()}
                     </li>
-                  );
-                })}
+                ))}
               </ul>
             )}
           </div>
@@ -394,4 +372,3 @@ export function NodeDetails({
     </Overlay>
   );
 }
-

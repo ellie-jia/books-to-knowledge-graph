@@ -357,7 +357,7 @@ describe("SourceBrowserPage — chapter loading and abort", () => {
     const reader = await screen.findByTestId("chapter-reader");
     await within(reader).findByText("第二章：僵局");
     expect(abortedPaths).toEqual([`/local-sources/books/${BOOK_A}/chapters/ch01.json`]);
-    expect(screen.queryByText("前后文加载失败，请重试。")).toBeNull();
+    expect(screen.queryByText("原文章节加载失败，请重试。")).toBeNull();
     resolveCh01?.();
   });
 });
