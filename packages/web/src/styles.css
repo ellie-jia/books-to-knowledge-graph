@@ -3710,12 +3710,100 @@ h1.page-status-title {
   max-height: 78vh;
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
 }
+/* 这个面板此前只设了触控目标和字体继承，视觉上大面积漏出浏览器默认样式：
+   链接是 rgb(0,0,238) 加默认下划线、按钮是 2px outset + #efefef、summary 带
+   默认三角标记、列表带默认圆点。下面把它拉回站内既有的写法。 */
 .node-details-content button,
 .node-details-content a {
   min-height: var(--touch-target-min);
 }
 .node-details-content button { font: inherit; }
-.node-details-content a { display: inline-flex; align-items: center; }
+
+/* 文字链：与 .page-status-action a、.overview-book-map-link 同一套 */
+.node-details-content a {
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.node-details-content a:hover,
+.node-details-content a:focus-visible {
+  border-bottom-color: var(--text-strong);
+  color: var(--text-strong);
+}
+
+/* 次级操作按钮：描边控件，与 .source-book-picker--strip button 同形 */
+.node-details-content .node-details-disclosure-body button,
+.node-details-content .node-details-sequence-flow button {
+  min-width: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-size-meta);
+  cursor: pointer;
+}
+
+.node-details-content .node-details-disclosure-body button:hover,
+.node-details-content .node-details-sequence-flow button:hover {
+  border-color: var(--text-strong);
+  color: var(--text-strong);
+}
+
+/* summary：去掉默认三角，换成站内一致的展开标记；整行可点，读作分节标题 */
+.node-details-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  color: var(--text-strong);
+  font-size: var(--font-size-ui);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.node-details-disclosure > summary::-webkit-details-marker { display: none; }
+
+.node-details-disclosure > summary::before {
+  content: "＋";
+  flex: none;
+  width: 1em;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-meta);
+}
+
+.node-details-disclosure[open] > summary::before { content: "−"; }
+
+.node-details-disclosure > summary:hover { color: var(--green-text); }
+
+/* 列表去掉默认圆点——全站其余列表都不带标记 */
+.node-details-content .node-details-disclosure-body ul,
+.node-details-content .node-details-sequence-flow ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 「本主题第 N / M 个」下面的上一/下一步：原本是裸 button，紧贴着当前知识点名，
+   两者挤在一起看不出边界。 */
+.node-details-sequence-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.node-details-sequence-position {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+}
 .node-details-content :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 .overlay--rail :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 .node-details-content .node-details-summary { max-width: var(--content-max-width); }

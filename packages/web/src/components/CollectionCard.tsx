@@ -34,10 +34,11 @@ function collectionHref(collection: CollectionCardModel): string {
 export function CollectionCard({ collection }: { collection: CollectionCardModel }) {
   const { t } = useTranslation();
   const href = collectionHref(collection);
-  const accessibleName = t("common:collectionCard.accessibleName", {
-    name: collection.name,
-    description: collection.description,
-  });
+  // 描述缺失或与标题相同时，无障碍名称里也不该把同一句念两遍。
+  const hasDescription = collection.description !== "" && collection.description !== collection.name;
+  const accessibleName = hasDescription
+    ? t("common:collectionCard.accessibleName", { name: collection.name, description: collection.description })
+    : t("common:collectionCard.accessibleNameWithoutDescription", { name: collection.name });
 
   return (
     <li className="collection-directory-item">
@@ -46,9 +47,13 @@ export function CollectionCard({ collection }: { collection: CollectionCardModel
           <h2 className="collection-directory-title" data-testid="collection-card-name">
             {collection.name}
           </h2>
-          <p className="collection-directory-description" data-testid="collection-card-description">
-            {collection.description}
-          </p>
+          {/* 描述与标题一字不差时（策展数据缺失的常见形态）不渲染——视觉上是明显的重复，
+              而卡片本身应该有兜底，不该等数据补齐。 */}
+          {hasDescription ? (
+            <p className="collection-directory-description" data-testid="collection-card-description">
+              {collection.description}
+            </p>
+          ) : null}
           <p className="collection-directory-books" data-testid="collection-card-books">
             {collection.books.map((book) => (
               <span

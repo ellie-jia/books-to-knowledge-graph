@@ -32,6 +32,7 @@
     "filteredEmptyDescription": "试试更短的搜索词。"
   },
   "collectionCard": {
+    "accessibleNameWithoutDescription": "打开{{name}}",
     "accessibleName": "打开{{name}}：{{description}}",
     "bookCount_one": "{{count}} 本书",
     "bookCount_other": "{{count}} 本书",

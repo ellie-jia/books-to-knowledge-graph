@@ -116,13 +116,27 @@ export function NodeDetails({
   const { t } = useTranslation();
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const resolvedPlacement = placement ?? (isDesktop ? "rail" : "bottom-sheet");
-  const [openDisclosure, setOpenDisclosure] = useState<NodeDetailsDisclosure | null>(initialDisclosure);
+  /**
+   * 每一节各自开合，不是互斥手风琴。此前是单值状态，有两个后果：
+   * 想同时看"关系"和"来源"做不到；而且打开 B 会让 A 被程序性关闭，A 的 onToggle
+   * 又以 open=false 回调，把刚设好的 B 一起清掉——表现就是"必须点两次"。
+   */
+  const [openDisclosures, setOpenDisclosures] = useState<ReadonlySet<NodeDetailsDisclosure>>(
+    () => new Set([initialDisclosure]),
+  );
   const [expandedRelations, setExpandedRelations] = useState<ReadonlySet<string>>(new Set());
 
-  useEffect(() => setOpenDisclosure(initialDisclosure), [initialDisclosure]);
+  useEffect(() => setOpenDisclosures(new Set([initialDisclosure])), [initialDisclosure]);
 
   function handleDisclosureToggle(section: NodeDetailsDisclosure, event: SyntheticEvent<HTMLDetailsElement>): void {
-    setOpenDisclosure(event.currentTarget.open ? section : null);
+    const open = event.currentTarget.open;
+    setOpenDisclosures((current) => {
+      if (current.has(section) === open) return current;
+      const next = new Set(current);
+      if (open) next.add(section);
+      else next.delete(section);
+      return next;
+    });
   }
 
   function toggleRelation(edgeId: string): void {
@@ -163,7 +177,7 @@ export function NodeDetails({
         <details
           className="node-details-disclosure node-details-section"
           data-testid="node-details-disclosure-relations"
-          open={openDisclosure === "relations"}
+          open={openDisclosures.has("relations")}
           onToggle={(event) => handleDisclosureToggle("relations", event)}
         >
           <summary>{t("common:panorama.relatedKnowledge", { count: relations.length })}</summary>
@@ -197,7 +211,7 @@ export function NodeDetails({
         <details
           className="node-details-disclosure node-details-section"
           data-testid="node-details-disclosure-sources"
-          open={openDisclosure === "sources"}
+          open={openDisclosures.has("sources")}
           onToggle={(event) => handleDisclosureToggle("sources", event)}
         >
           <summary>{t("common:panorama.sourcesWithCount", { count: sources.length })}</summary>
@@ -212,7 +226,7 @@ export function NodeDetails({
           <details
             className="node-details-disclosure node-details-section"
             data-testid="node-details-disclosure-views"
-            open={openDisclosure === "views"}
+            open={openDisclosures.has("views")}
             onToggle={(event) => handleDisclosureToggle("views", event)}
           >
             <summary>{t("common:nodeDetails.viewReferencesHeading")} · {viewReferences.length}</summary>

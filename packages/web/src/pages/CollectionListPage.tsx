@@ -108,7 +108,9 @@ export function CollectionListPage() {
         </div>
       </div>
 
-      <p className="collection-list-tally">
+      {/* 探索索引的等价位置用了 aria-live，这里没有——同一种交互（输入→筛选→计数变化）
+          在一个页面会播报、另一个页面完全静默。 */}
+      <p className="collection-list-tally" aria-live="polite">
         {t("common:collectionList.resultSummary", {
           collections: collections.length,
           books: totals.books,
@@ -125,7 +127,7 @@ export function CollectionListPage() {
         ) : collections.length > 0 ? (
           collections.map((collection) => <CollectionCard key={collection.routeKey} collection={collection} />)
         ) : (
-          <li className="collection-list-empty collection-list-empty--filtered" data-testid="collection-list-filtered-empty">
+          <li className="collection-list-empty collection-list-empty--filtered" data-testid="collection-list-filtered-empty" aria-live="polite">
             <h2>{t("common:collectionList.filteredEmptyTitle")}</h2>
             <p>{t("common:collectionList.filteredEmptyDescription")}</p>
           </li>

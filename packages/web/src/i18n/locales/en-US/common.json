@@ -32,6 +32,7 @@
     "filteredEmptyDescription": "Try a shorter search term."
   },
   "collectionCard": {
+    "accessibleNameWithoutDescription": "Open {{name}}",
     "accessibleName": "Open {{name}}: {{description}}",
     "bookCount_one": "{{count}} book",
     "bookCount_other": "{{count}} books",

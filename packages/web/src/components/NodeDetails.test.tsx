@@ -349,6 +349,28 @@ describe("NodeDetails — topic-view backlinks", () => {
 });
 
 describe("NodeDetails — approved detail composition", () => {
+  it("opens each disclosure independently, one click each", async () => {
+    stubFetch(readyRouter);
+    renderNodeDetails({ initialDisclosure: "sources" });
+
+    const relations = screen.getByTestId("node-details-disclosure-relations");
+    const sources = screen.getByTestId("node-details-disclosure-sources");
+    expect(sources).toHaveAttribute("open");
+    expect(relations).not.toHaveAttribute("open");
+
+    const user = userEvent.setup();
+
+    // 单值状态时，打开"关系"会把"来源"程序性关掉，"来源"的 onToggle 再以 open=false
+    // 回调，连带清掉刚设好的状态——用户看到的就是"必须点两次"。两节应当各自开合。
+    await user.click(relations.querySelector("summary")!);
+    expect(relations).toHaveAttribute("open");
+    expect(sources).toHaveAttribute("open");
+
+    await user.click(sources.querySelector("summary")!);
+    expect(relations).toHaveAttribute("open");
+    expect(sources).not.toHaveAttribute("open");
+  });
+
   it("renders only the requested disclosure open and keeps sequence optional", async () => {
     stubFetch(readyRouter);
     renderNodeDetails({
