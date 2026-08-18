@@ -498,6 +498,11 @@ export async function computeConditionalOutcome(params: {
     return { kind: "awaiting_skill_conflict_choice", inputSnapshot, requestPath, skillConflictRequest };
   }
 
+  const effectiveCollectionBookKeys = [...new Set(
+    inputSnapshot.files
+      .map((file) => file.bookKey)
+      .filter((bookKey): bookKey is string => bookKey !== null),
+  )].sort();
   const { requestPath, requestHash } = await writeGenerationRequest({
     workspaceRoot,
     runId,
@@ -506,11 +511,11 @@ export async function computeConditionalOutcome(params: {
     anchorResolverFingerprint,
     skillConflict: null,
     skillConflictChoice: null,
-    collectionBookKeys: params.located.collection.bookKeys,
+    collectionBookKeys: effectiveCollectionBookKeys,
     affectedBookKeys: computeAffectedBookKeys(
       params.changeSet,
       params.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [],
-    ),
+    ).filter((bookKey) => effectiveCollectionBookKeys.includes(bookKey)),
     confirmationDefaults: {
       bookKeys: [...new Set(inputSnapshot.files.map((file) => file.bookKey).filter((key): key is string => key !== null))].sort(),
       collectionName: params.located.collection.name,
@@ -1094,8 +1099,8 @@ export async function resolveUpdateSkillConflictChoice(
     anchorResolverFingerprint,
     skillConflict: run.skillConflictRequest,
     skillConflictChoice: choice,
-    collectionBookKeys: located.collection.bookKeys,
-    affectedBookKeys,
+    collectionBookKeys: effectiveBookKeys,
+    affectedBookKeys: affectedBookKeys.filter((bookKey) => effectiveBookKeys.includes(bookKey)),
     confirmationDefaults: {
       bookKeys: effectiveBookKeys,
       collectionName: located.collection.name,
