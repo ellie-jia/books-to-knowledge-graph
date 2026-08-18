@@ -72,18 +72,19 @@ describe("KnowledgePanorama", () => {
     expect(onOpenNode).toHaveBeenCalledWith("n-a", { initialDisclosure: "sources", sequence: ["n-a", "n-a2"] });
   });
 
-  it("keeps the matrix outside the sticky inspector's containing block", () => {
+  it("keeps the matrix beside the inspector so a selection stays on screen", () => {
     const { container } = render(<MemoryRouter initialEntries={["/collections/negotiation/explore/knowledge-canvas?preset=full-graph"]}><KnowledgePanorama routeKey="negotiation" collectionTitle="谈判知识库" collectionDescription="两本书的共同视角。" sources={[]} viewIndex={VIEW_INDEX} books={BOOKS} nodes={NODES} edges={EDGES} preset={PRESET} topicViewCount={4} coveredNodeCount={2} totalNodeCount={3} onClearNode={vi.fn()} onOpenNode={vi.fn()} /></MemoryRouter>);
 
-    const layout = container.querySelector(".panorama-stage-layout")!;
-    const wide = container.querySelector(".panorama-stage-wide")!;
-    expect(layout).toBeTruthy();
-    expect(wide).toBeTruthy();
-    // 检查器是 position: sticky，包含块是 .panorama-stage-layout。矩阵一旦被放进
-    // 那个栅格（哪怕跨满两栏），检查器展开到满内容高度时就会浮到矩阵上面。
-    // 兄弟关系是这条约束的唯一保证。
-    expect(layout.contains(wide)).toBe(false);
-    expect(wide.parentElement).toBe(layout.parentElement);
+    const main = container.querySelector(".panorama-stage-main")!;
+    const inspector = container.querySelector(".panorama-inspector")!;
+    const matrixArea = container.querySelector("[data-testid='panorama-comparison-prompt'], .panorama-matrix-section")!;
+
+    // 矩阵和检查器必须同处 .panorama-stage-layout 的两栏里：点一格之后，说明就在
+    // 右边同一屏内。曾经把矩阵挪出栅格占满页宽以消掉横滚，结果选中后说明跑到
+    // 视口之外——横滚是 matrixDescription 写明的行为，不该拿可见性去换。
+    expect(main.contains(matrixArea)).toBe(true);
+    expect(main.parentElement).toBe(inspector.parentElement);
+    expect(container.querySelector(".panorama-stage-wide")).toBeNull();
   });
 
   it("uses authored current-theme order for the node sequence", () => {

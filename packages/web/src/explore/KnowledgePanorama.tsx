@@ -161,6 +161,19 @@ export function KnowledgePanorama({
               onClearNode();
             }}
           />
+          {/* 矩阵留在这一栏里，与检查器并排：点一格之后说明就出现在右边同一屏内。
+              挪出去占满页宽会让说明跑到视口之外。横向滚动是设计写明的行为
+              （matrixDescription：可左右滑动查看全部主题列），行表头也是 sticky 的，
+              不是需要消掉的缺陷。 */}
+          {model.matrix === null ? (
+            <section className="panorama-comparison-prompt" data-testid="panorama-comparison-prompt">
+              <span aria-hidden="true">{t("common:panorama.comparisonPromptMark")}</span>
+              <h2>{t("common:panorama.comparisonPromptTitle")}</h2>
+              <p>{t("common:panorama.comparisonPromptDescription")}</p>
+            </section>
+          ) : (
+            <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={selectBrowsingTheme} onSelectCell={selectBrowsingCell} />
+          )}
         </div>
       <PanoramaInspector
         model={inspectorModel}
@@ -180,21 +193,6 @@ export function KnowledgePanorama({
             onClearRelation?.();
           }}
         />
-      </div>
-      {/* 矩阵放在两栏栅格之外，占满页宽：它此前被关在 minmax(0,1fr) 那一栏里，
-          撑到 940px 就开始横滚，而右边 21rem 的检查器在空态只有一张提示卡。
-          必须是 stage-layout 的兄弟而不是它的第三个栅格项——检查器是 sticky，
-          包含块是 stage-layout，放在外面它就绝不可能浮到矩阵上面。 */}
-      <div className="panorama-stage-wide">
-        {model.matrix === null ? (
-          <section className="panorama-comparison-prompt" data-testid="panorama-comparison-prompt">
-            <span aria-hidden="true">{t("common:panorama.comparisonPromptMark")}</span>
-            <h2>{t("common:panorama.comparisonPromptTitle")}</h2>
-            <p>{t("common:panorama.comparisonPromptDescription")}</p>
-          </section>
-        ) : (
-          <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={selectBrowsingTheme} onSelectCell={selectBrowsingCell} />
-        )}
       </div>
     </div>
   );

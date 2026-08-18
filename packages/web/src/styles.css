@@ -502,10 +502,6 @@
 
 .panorama-stage-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-6); align-items: start; }
 .panorama-stage-main { display: grid; gap: var(--space-4); min-width: 0; }
-/* 矩阵占满页宽，不再被挤在左栏里横滚。它是 stage-layout 的兄弟，
-   所以 sticky 的检查器（包含块是 stage-layout）不可能压到它上面。 */
-.panorama-stage-wide { min-width: 0; margin-top: var(--space-6); }
-
 /* 检查器里的「关系说明」「回到主题」等是无 class 的裸 button，一直用着浏览器
    默认样式（13.33px / 2px outset / #efefef）。用 :not([class]) 只挑这些，
    有自己组件类的按钮不受影响。形态与站内其他次级操作一致。 */
