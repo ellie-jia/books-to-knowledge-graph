@@ -1641,7 +1641,7 @@ describe("combined added+removed+modified+Skill-conflict E2E", () => {
             presentationHash: `sha256:${"0".repeat(64)}`, presentationRevision: 0,
           },
         }),
-      ).rejects.toThrow(/awaiting_generation_review/);
+      ).rejects.toThrow(/awaiting_confirmation/);
 
       // The rest of the tail (Skill-choice -> confirmation -> curation -> ready_to_publish -> real
       // publish) is exactly driveUpdateRunToPublish's own job, already proven stage-by-stage above.

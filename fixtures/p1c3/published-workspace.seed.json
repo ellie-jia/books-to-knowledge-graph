@@ -2,15 +2,14 @@
   "schemaVersion": 1,
   "fixtureBound": true,
   "humanAcceptance": "NOT RUN",
-  "fixtureRoot": "fixtures/ui/minimal",
   "target": {
     "routeKey": "fixture-collection--f00001",
     "bookKeys": ["fixture-alpha", "fixture-beta"],
-    "acceptedRelationKeys": ["suspend-supports-reframe"]
+    "acceptedRelationKeys": ["fixture-alpha-links-fixture-beta"]
   },
   "unrelated": {
-    "routeKey": "p1c3-unrelated--u00001",
+    "routeKey": "p1c3-unrelated--e00001",
     "bookKey": "p1c3-unrelated-book",
-    "title": "P1-C3 unrelated fixture book"
+    "title": "占位书籍 p1c3-unrelated-book"
   }
 }

@@ -482,7 +482,6 @@ export async function confirmCurationAndAdvanceToReadyToPublish(
 
   await writeJsonFile(join(root, `.work/collections/${run.runId}/curation-complete.json`), {
     requestHash: request.requestHash,
-    presentationHash: request.requestHash, presentationRevision: 0,
     executionMode: "local",
     provider: null,
     candidateCurationHash: hashCurationTreeSnapshot(after),

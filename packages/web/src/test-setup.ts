@@ -12,6 +12,20 @@ import { LOCALE_STORAGE_KEY } from "./i18n/locale-preference.js";
 // 部分测试文件用 `@vitest-environment node`（例如 vite-static-roots.test.ts），此时
 // 没有 window，这段必须整体跳过。
 if (typeof window !== "undefined") {
+  // Node 25+ exposes an experimental global `localStorage` accessor which Vitest preserves over
+  // jsdom's implementation, but it returns undefined without --localstorage-file. Obtain a real
+  // same-origin jsdom Storage wrapper from a temporary child realm, then restore the primary
+  // realm's Storage prototype so spies and instanceof checks keep their normal behavior.
+  const storageFrame = document.createElement("iframe");
+  document.body.append(storageFrame);
+  const jsdomLocalStorage = storageFrame.contentWindow!.localStorage;
+  Object.setPrototypeOf(jsdomLocalStorage, Storage.prototype);
+  storageFrame.remove();
+  Object.defineProperty(window, "localStorage", {
+    value: jsdomLocalStorage,
+    configurable: true,
+    enumerable: true,
+  });
   Object.defineProperty(window.navigator, "languages", { value: ["und"], configurable: true });
   window.localStorage.removeItem(LOCALE_STORAGE_KEY);
 }

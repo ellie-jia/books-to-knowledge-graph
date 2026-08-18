@@ -1,7 +1,11 @@
 import { readFile, rm } from "node:fs/promises";
 import { describe, expect, it, afterEach } from "vitest";
 import { hashCanonical } from "../../../packages/compiler/src/fingerprint.js";
-import { prepareP1C3PublishedE2E } from "./prepare-p1c3-published-e2e.js";
+import {
+  assertPublishedSeedBindings,
+  prepareP1C3PublishedE2E,
+  type PublishedWorkspaceSeed,
+} from "./prepare-p1c3-published-e2e.js";
 
 const roots: string[] = [];
 
@@ -14,7 +18,10 @@ describe("prepare-p1c3-published-e2e", () => {
     const prepared = await prepareP1C3PublishedE2E();
     roots.push(prepared.workspaceRoot);
 
-    const seed = JSON.parse(await readFile(new URL("../../../fixtures/p1c3/published-workspace.seed.json", import.meta.url), "utf8")) as unknown;
+    const seed = JSON.parse(await readFile(
+      new URL("../../../fixtures/p1c3/published-workspace.seed.json", import.meta.url),
+      "utf8",
+    )) as PublishedWorkspaceSeed;
     const launch = JSON.parse(await readFile(prepared.launchPath, "utf8")) as {
       fixtureBound: boolean;
       humanAcceptance: string;
@@ -30,11 +37,11 @@ describe("prepare-p1c3-published-e2e", () => {
       relativePath: "fixtures/p1c3/published-workspace.seed.json",
       canonicalHash: hashCanonical(seed),
     });
-    expect(launch.run).toMatchObject({ runId: prepared.runId, authorityKind: "synthetic_fixture" });
+    expect(launch.run).toMatchObject({ runId: prepared.runId, authorityKind: "workflow_publication" });
     expect(launch.target).toEqual({
       routeKey: prepared.routeKey,
       bookKeys: ["fixture-alpha", "fixture-beta"],
-      acceptedRelationKeys: ["suspend-supports-reframe"],
+      acceptedRelationKeys: ["fixture-alpha-links-fixture-beta"],
       collectionId: expect.any(String),
     });
     expect(launch.excluded).toEqual({ routeKeys: [prepared.unrelatedRouteKey], bookKeys: [prepared.unrelatedBookKey] });
@@ -52,7 +59,12 @@ describe("prepare-p1c3-published-e2e", () => {
     expect(workflowRun).toMatchObject({
       runId: prepared.runId,
       targetRouteKey: prepared.routeKey,
-      inputSnapshot: { sourceInputs: ["fixtures/ui/minimal"] },
+      inputSnapshot: { sourceInputs: ["data/books/fixture-alpha.epub", "data/books/fixture-beta.epub"] },
     });
-  });
+    await expect(readFile(`${prepared.workspaceRoot}/data/books/${prepared.unrelatedBookKey}.epub`)).resolves.toBeTruthy();
+    await expect(assertPublishedSeedBindings(prepared.workspaceRoot, {
+      ...seed,
+      target: { ...seed.target, bookKeys: [...seed.target.bookKeys, "ghost-book"] },
+    })).rejects.toThrow(/book closure.*seed/);
+  }, 120_000);
 });
