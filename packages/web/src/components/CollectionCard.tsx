@@ -67,7 +67,12 @@ export function CollectionCard({ collection }: { collection: CollectionCardModel
           <span>{t("common:collectionCard.crossBookEdgeCount", { count: collection.crossBookEdgeCount })}</span>
           <span>{t("common:collectionCard.bookCount", { count: collection.bookCount })}</span>
           <span>{t("common:collectionCard.presentationCount", { count: collection.presentationCount })}</span>
-          <span>
+          {/* Skill 是状态不是计数，和上面三个数值同形会被当成第四个指标读。
+              单独一档，并且两种状态都渲染——缺席等于隐形。 */}
+          <span
+            className="collection-directory-skill"
+            data-has-skill={collection.hasSkill}
+          >
             {t(
               collection.hasSkill
                 ? "common:collectionCard.skillAvailable"

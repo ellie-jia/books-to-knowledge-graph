@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useMatches, useNavigation } from "react-router-dom";
 import { AppBar } from "./AppBar.js";
 import { CollectionBreadcrumb } from "./CollectionBreadcrumb.js";
 import type { CollectionWorkspaceLoaderData } from "./CollectionWorkspaceNav.js";
 import { LanguageNotice } from "./LanguageNotice.js";
+import { buildDocumentTitle } from "./document-title-model.js";
 import {
   buildCollectionBreadcrumbItems,
   resolveExploreShellState,
@@ -37,6 +39,33 @@ export function AppShell() {
     exploreMatch?.params.viewKey,
     location.search,
   );
+  // 标签页标题。放在 AppShell 而不是各个 loader：这里已经握有 workspace、书名和
+  // explore 详情标题，一处实现覆盖全部路由。未匹配路径退回纯 app 名。
+  const documentTitle = buildDocumentTitle({
+    pathname: location.pathname,
+    collection: workspace
+      ? {
+          routeKey: workspace.routeKey,
+          name: workspace.name,
+          isMultiBook: workspace.isMultiBook,
+          singleBookKey: workspace.singleBookKey,
+        }
+      : null,
+    bookTitle,
+    exploreDetailTitle: exploreShellState.detailTitle,
+    labels: {
+      appName: t("common:appName"),
+      collectionList: t("navigation:page.collectionList"),
+      explore: t("navigation:page.explore"),
+      skill: t("navigation:page.skill"),
+      sources: t("navigation:page.sources"),
+    },
+  });
+
+  useEffect(() => {
+    document.title = documentTitle;
+  }, [documentTitle]);
+
   const breadcrumbItems = workspace
     ? buildCollectionBreadcrumbItems({
         routeKey: workspace.routeKey,

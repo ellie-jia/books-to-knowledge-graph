@@ -23,6 +23,7 @@ export function RouteErrorPage() {
     return (
       <PageStatus
         variant="error"
+        headingLevel={1}
         title={t("common:routeError.notFoundTitle")}
         description={t("common:routeError.notFoundDescription")}
         action={backLink}
@@ -33,6 +34,7 @@ export function RouteErrorPage() {
   return (
     <PageStatus
       variant="error"
+      headingLevel={1}
       title={t("common:routeError.loadFailedTitle")}
       description={t("common:routeError.loadFailedDescription")}
       action={backLink}

@@ -410,7 +410,7 @@ describe("collection delivery CSS is closed", () => {
 
   it("uses the exact route breakpoints and motion/accessibility media contracts", () => {
     expect(CSS).toMatch(/@media\s*\(max-width:\s*62rem\)/);
-    expect(CSS).toMatch(/@media\s*\(max-width:\s*48rem\)/);
+    expect(CSS).toMatch(/@media\s*\(max-width:\s*47\.9375rem\)/);
     expect(CSS).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
     expect(CSS).toMatch(/@media\s*\(forced-colors:\s*active\)/);
     expect(CSS).not.toMatch(/\.collection-list[^{}]*grid-template-columns:\s*repeat\(auto-(?:fill|fit)/);

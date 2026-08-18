@@ -57,7 +57,7 @@ describe("Book Map layout contract", () => {
   });
 
   it("switches the strand to a single reading column at the approved boundary", () => {
-    expect(CSS).toMatch(/@media\s*\(max-width:\s*47\.999rem\)[\s\S]*\.book-map-reading-layout[^}]*grid-template-columns:\s*1fr/);
+    expect(CSS).toMatch(/@media\s*\(max-width:\s*47\.9375rem\)[\s\S]*\.book-map-reading-layout[^}]*grid-template-columns:\s*1fr/);
     expect(CSS).not.toMatch(/\.book-map-reading-layout[^}]*51\.9375rem/);
   });
 

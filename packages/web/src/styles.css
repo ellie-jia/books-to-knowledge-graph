@@ -80,7 +80,13 @@
   --page-max-width: 80rem;
   --delivery-control-max-width: 44rem;
 
-  /* 断点合同（product-spec.md §5.3）：< 48rem 移动结构，>= 48rem 桌面结构 */
+  /* 断点合同（product-spec.md §5.3）：< 48rem 移动结构，>= 48rem 桌面结构。
+     媒体查询里不能用 var()，所以界线必须手写——两侧各只允许一种写法：
+       移动侧 @media (max-width: 47.9375rem)
+       桌面侧 @media (min-width: 48rem)        ← useMediaQuery 也用这个值
+     曾经并存 max-width:48rem / 47.999rem / min-width:769px 三种变体：
+     max-width:48rem 与 min-width:48rem 在正好 768px 时同时命中，胜负只看源码顺序；
+     px 变体在用户调大浏览器默认字号后还会与 rem 版脱钩。 */
   --breakpoint-desktop: 48rem;
 
   /* 触控目标下限（product-spec.md §6.1） */
@@ -460,7 +466,7 @@
 .guided-caveats ul { margin: 0; padding-inline-start: var(--space-4); }
 .guided-caveats li { margin: 0; color: var(--text-muted); font-family: var(--font-sans); font-size: var(--font-size-meta); line-height: 1.85; }
 .guided-reading button:focus-visible, .guided-reading a:focus-visible, .guided-reading summary:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
-@media (max-width: 48rem) {
+@media (max-width: 47.9375rem) {
   .guided-reading { padding: var(--space-4) var(--space-3); gap: var(--space-5); }
   .guided-step > button { align-items: flex-start; flex-wrap: wrap; }
   .guided-step-explanation { flex-basis: calc(100% - var(--guided-step-index-size) - var(--space-3)); margin-inline-start: calc(var(--guided-step-index-size) + var(--space-3)); }
@@ -496,6 +502,8 @@
 
 .panorama-stage-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-6); align-items: start; }
 .panorama-stage-main { display: grid; gap: var(--space-4); min-width: 0; }
+/* 矩阵行跨满两栏，不再被挤在左栏里横滚。 */
+.panorama-stage-wide { grid-column: 1 / -1; min-width: 0; }
 
 .panorama-section-heading h2 {
   margin: 0;
@@ -734,7 +742,11 @@
 
 .panorama-book-theme-column {
   display: grid;
-  flex: 0 0 13rem;
+  /* 原本固定 13rem：两本书时 848px 的舞台只用掉 432px，剩下一半空着，
+     而 208px 的列宽又逼得标题在词中间折行（"开局报价与议价策 / 略"）。
+     改成可增长、有上限——书少时铺开，书多时仍然回到 13rem 并横向滚动。 */
+  flex: 1 0 13rem;
+  max-inline-size: 26rem;
   align-content: start;
   gap: var(--space-2);
   scroll-snap-align: start;
@@ -904,7 +916,7 @@
   .panorama-book-theme-scroll { scroll-behavior: auto; }
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 47.9375rem) {
   .panorama-stage-layout { grid-template-columns: 1fr; }
   .panorama-inspector { position: static; max-height: none; }
   .panorama-book-theme-column { flex-basis: min(76vw, 19rem); }
@@ -1019,6 +1031,38 @@ svg {
 
 .app-wordmark-short,
 .locale-label-short { display: none; }
+
+.appbar-workspace {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+}
+
+/* 吸顶栏里的"你在哪个书单"。窄屏隐藏——那里导航已经要横向滚动，再加一段只会更挤。 */
+.appbar-collection {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: var(--touch-target-min);
+  max-width: 16rem;
+  margin-inline-start: var(--space-4);
+  padding-inline-start: var(--space-4);
+  overflow: hidden;
+  border-inline-start: 1px solid var(--border);
+  color: var(--text-strong);
+  font-family: var(--font-serif);
+  font-size: var(--font-size-ui);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appbar-collection:hover {
+  color: var(--green-text);
+}
+
+/* 窄屏隐藏的规则合并在下面那个外壳密度块里，不另开同断点的第二个块。 */
 
 .collection-workspace-nav {
   display: flex;
@@ -1166,7 +1210,7 @@ svg {
   white-space: nowrap;
 }
 
-@media (max-width: 52rem) {
+@media (max-width: 51.9375rem) {
   .collection-trail-inner {
     padding-inline: var(--space-4);
     flex-wrap: nowrap;
@@ -1193,6 +1237,7 @@ main {
   .appbar-inner { min-height: 56px; padding-inline: var(--space-3); }
   .app-wordmark-full, .locale-label-full { display: none; }
   .app-wordmark-short, .locale-label-short { display: inline; }
+  .appbar-collection { display: none; }
   .collection-workspace-nav { margin-inline-start: var(--space-2); padding-inline-start: var(--space-2); }
   .collection-workspace-nav a { padding-inline: var(--space-2); }
   .language-switcher { min-height: 56px; margin-inline-start: var(--space-2); }
@@ -1406,15 +1451,31 @@ main {
   line-height: 1;
 }
 
+/* 原本右对齐，四行数值的左边缘完全参差（12 / 2 / 8 / 已生成 落在四个不同的 x），
+   数值列没法竖着扫。改左对齐 + tabular-nums，数字自然成列。 */
 .collection-directory-facts {
   display: grid;
-  justify-items: end;
+  justify-items: start;
   gap: var(--space-2);
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--font-size-micro);
+  font-variant-numeric: tabular-nums;
   line-height: var(--line-height-ui);
-  text-align: end;
+  text-align: start;
+}
+
+/* Skill 状态与三个计数区分开：加一档间距和一条上边线，读作"另一类事实"。 */
+.collection-directory-skill {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+  justify-self: stretch;
+}
+
+.collection-directory-skill[data-has-skill="false"] {
+  color: var(--text-muted);
+  opacity: 0.75;
 }
 
 .collection-list-empty {
@@ -1451,13 +1512,41 @@ main {
 }
 
 .page-status-title {
-  font-weight: 600;
   margin: 0 0 var(--space-2);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+/* 整页错误态（RouteErrorPage）把标题渲染成 h1，字号跟着升到标题级；
+   内嵌的局部状态仍是 <p>，保持原来的正文字号。 */
+h1.page-status-title {
+  font-family: var(--font-serif);
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-tight);
 }
 
 .page-status-description {
   color: var(--text-muted);
   margin: 0 0 var(--space-3);
+}
+
+/* 这里原本是唯一一处漏出浏览器默认样式的链接（rgb(0,0,238) + 默认下划线），
+   在这套绿灰配色里格外扎眼。对齐站内文字链的写法。 */
+.page-status-action a {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: var(--touch-target-min);
+  min-block-size: var(--touch-target-min);
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--ink-2);
+  font-size: var(--font-size-meta);
+  text-decoration: none;
+}
+
+.page-status-action a:hover,
+.page-status-action a:focus-visible {
+  border-bottom-color: var(--text-strong);
+  color: var(--text-strong);
 }
 
 /* Collection overview visual system */
@@ -1939,7 +2028,7 @@ main {
   outline-offset: var(--focus-ring-offset);
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 47.9375rem) {
   .collection-overview-page {
     padding-inline: var(--space-3);
   }
@@ -3061,7 +3150,7 @@ main {
   }
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 47.9375rem) {
   .collection-list-tools,
   .collection-directory-row,
   .skill-usage,
@@ -3111,7 +3200,7 @@ main {
   }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 48rem) {
   .source-mobile-context {
     display: none;
   }
@@ -3637,7 +3726,7 @@ main {
   to { transform: translateX(0); }
 }
 
-@media (max-width: 47.999rem) {
+@media (max-width: 47.9375rem) {
   .book-map-reading-layout { grid-template-columns: 1fr; gap: var(--space-5); }
   .book-theme-strand { position: static; }
   .book-theme-strand__list { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
@@ -4529,7 +4618,7 @@ main {
 .canvas-legend-book--book-5 { --legend-book-color: var(--book-5); }
 .canvas-legend-book--book-6 { --legend-book-color: var(--book-6); }
 
-@media (max-width: 47.999rem) {
+@media (max-width: 47.9375rem) {
   .canvas-legend-grid {
     grid-template-columns: 1fr;
     gap: var(--space-4);
@@ -5192,7 +5281,7 @@ main {
   letter-spacing: 0.04em;
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 47.9375rem) {
   .explore-surface-header { padding-top: 34px; }
   .explore-mode-switch { grid-template-columns: 1fr; }
   .explore-mode-switch a + a {
@@ -5669,7 +5758,7 @@ main {
 
 /* Delivery surfaces are appended after the legacy route blocks. Keep the structural collapse
    after those blocks as well, so the mobile contract wins the cascade at the exact 48rem edge. */
-@media (max-width: 48rem) {
+@media (max-width: 47.9375rem) {
   .skill-usage,
   .skill-module-row {
     grid-template-columns: 1fr;
@@ -5684,7 +5773,7 @@ main {
   }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 48rem) {
   .source-mobile-context {
     display: none;
   }

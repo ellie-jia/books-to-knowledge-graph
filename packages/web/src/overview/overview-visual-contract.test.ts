@@ -362,7 +362,7 @@ describe("Collection overview visual contract", () => {
     expect(rule(".collection-overview-page").body).toMatch(/min-width:\s*0/);
     expect(rule(".overview-book-sheet").body).toMatch(/overflow-wrap:\s*anywhere/);
     expect(rule(".overview-connection-row").body).toMatch(/overflow-wrap:\s*anywhere/);
-    expect(rule(".collection-overview-page", ["@media (max-width: 48rem)"]).body).toMatch(
+    expect(rule(".collection-overview-page", ["@media (max-width: 47.9375rem)"]).body).toMatch(
       /padding-inline:\s*var\(--space-3\)/,
     );
   });

@@ -161,15 +161,6 @@ export function KnowledgePanorama({
               onClearNode();
             }}
           />
-          {model.matrix === null ? (
-            <section className="panorama-comparison-prompt" data-testid="panorama-comparison-prompt">
-              <span aria-hidden="true">{t("common:panorama.comparisonPromptMark")}</span>
-              <h2>{t("common:panorama.comparisonPromptTitle")}</h2>
-              <p>{t("common:panorama.comparisonPromptDescription")}</p>
-            </section>
-          ) : (
-            <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={selectBrowsingTheme} onSelectCell={selectBrowsingCell} />
-          )}
         </div>
       <PanoramaInspector
         model={inspectorModel}
@@ -189,6 +180,19 @@ export function KnowledgePanorama({
             onClearRelation?.();
           }}
         />
+        {/* 矩阵跨满两栏：它此前被关在 minmax(0,1fr) 那一栏里，撑到 940px 就开始横滚，
+            而右边 21rem 的检查器在未选中任何东西时只有一张提示卡，白空着。 */}
+        <div className="panorama-stage-wide">
+          {model.matrix === null ? (
+            <section className="panorama-comparison-prompt" data-testid="panorama-comparison-prompt">
+              <span aria-hidden="true">{t("common:panorama.comparisonPromptMark")}</span>
+              <h2>{t("common:panorama.comparisonPromptTitle")}</h2>
+              <p>{t("common:panorama.comparisonPromptDescription")}</p>
+            </section>
+          ) : (
+            <ThemeRelationMatrix matrix={model.matrix} edges={edges} onSelectTheme={selectBrowsingTheme} onSelectCell={selectBrowsingCell} />
+          )}
+        </div>
       </div>
     </div>
   );

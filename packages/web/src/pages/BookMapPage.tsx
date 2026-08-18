@@ -213,7 +213,9 @@ export function BookMapPage() {
 
   return (
     <div className="book-map-page" data-testid="page-book">
-      <BookMapHeader book={model.book} backHref={`/collections/${encodeURIComponent(routeKey)}`} />
+      {/* 指向书单目录，不是本 Collection 概览——文案就是「返回书单」，而概览这一级
+          由面包屑承担。此前两者都指向概览，等于两个入口去同一个地方，其中一个还名不副实。 */}
+      <BookMapHeader book={model.book} backHref="/collections" />
       {isInvalidChapter ? <p role="status" data-testid="invalid-chapter-notice">{t("common:bookMap.invalidChapter")}</p> : null}
       <div className="book-map-reading-layout">
         <BookThemeStrand themes={model.themes} activeThemeKey={activeTheme?.key ?? null} onSelectTheme={selectTheme} chapterCount={model.book.chapterCount} />

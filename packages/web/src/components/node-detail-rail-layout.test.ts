@@ -30,8 +30,8 @@ describe("responsive node detail rail contract", () => {
     expect(bottomSheet).toMatch(/max-height:\s*78vh/);
     expect(CSS).toMatch(/\.overlay--rail[^}]*position:\s*fixed/);
     expect(CSS).toMatch(/\.overlay--rail[^}]*inset-inline-end:\s*0/);
-    expect(CSS).toMatch(/@media\s*\(max-width:\s*47\.999rem\)[\s\S]*\.overlay--rail[^}]*width:\s*100%/);
-    expect(CSS).toMatch(/@media\s*\(max-width:\s*47\.999rem\)[\s\S]*\.collection-workspace--rail-open[^}]*margin-inline-end:\s*0/);
+    expect(CSS).toMatch(/@media\s*\(max-width:\s*47\.9375rem\)[\s\S]*\.overlay--rail[^}]*width:\s*100%/);
+    expect(CSS).toMatch(/@media\s*\(max-width:\s*47\.9375rem\)[\s\S]*\.collection-workspace--rail-open[^}]*margin-inline-end:\s*0/);
     expect(CSS).not.toMatch(/\.overlay--rail[^}]*51\.9375rem/);
   });
 
