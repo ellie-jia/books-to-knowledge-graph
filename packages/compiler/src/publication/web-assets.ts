@@ -356,6 +356,7 @@ export async function captureWebAssetInventory(webDistRoot: string): Promise<Web
   }
 
   const assets: WebAsset[] = [
+    { path: ".vite/manifest.json", contents: manifestText, sha256: hashCanonical(manifestText) },
     { path: "index.html", contents: indexHtmlContents, sha256: hashCanonical(indexHtmlContents) },
   ];
   for (const path of referencedPaths) {

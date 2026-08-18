@@ -408,6 +408,7 @@ describe("buildPublicationCandidate", () => {
     expect(result.scanReport.blockingFindingCount).toBe(0);
 
     const files = await listFiles(candidateRoot);
+    expect(files).toContain("dist/.vite/manifest.json");
     expect(files).toContain("dist/index.html");
     expect(files).toContain("dist/assets/index-abc123.js");
     expect(await readFile(join(candidateRoot, "dist/index.html"), "utf8")).toBe(

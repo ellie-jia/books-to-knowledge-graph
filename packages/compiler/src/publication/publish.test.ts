@@ -404,6 +404,7 @@ describe("runPublish — Web shell atomic assembly", () => {
 
     const indexHtml = await readFile(join(workspaceRoot, "dist/index.html"), "utf8");
     expect(indexHtml).toContain("/assets/index-test.js");
+    expect(JSON.parse(await readFile(join(workspaceRoot, "dist/.vite/manifest.json"), "utf8"))).toBeTruthy();
     const asset = await readFile(join(workspaceRoot, "dist/assets/index-test.js"), "utf8");
     expect(asset).toBe("console.log('test build');");
   });

@@ -65,6 +65,7 @@ describe("captureWebAssetInventory", () => {
     const inventory = await captureWebAssetInventory(root);
 
     expect(inventory.assets.map((asset) => asset.path)).toEqual([
+      ".vite/manifest.json",
       "assets/index-abc123.js",
       "assets/index-def456.css",
       "index.html",
