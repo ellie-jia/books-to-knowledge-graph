@@ -126,7 +126,7 @@ describe("writeLocalDecision", () => {
   it("writes a valid local decision derived from the shown object's effectiveConfig", async () => {
     const workspaceRoot = await freshWorkspace();
     const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocal({
+    const _shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
@@ -145,7 +145,7 @@ describe("writeLocalDecision", () => {
   it("is idempotent — writing the same decision twice succeeds without overwriting", async () => {
     const workspaceRoot = await freshWorkspace();
     const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocal({
+    const _shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
@@ -255,7 +255,7 @@ describe("writeLocalDecision", () => {
     const evilTarget = join(workspaceRoot, "evil-decisions");
     await mkdir(evilTarget, { recursive: true });
     await symlink(evilTarget, join(runDir, "decisions"));
-    const shown = buildLocal({
+    const _shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,
@@ -380,7 +380,7 @@ describe("writeRemoteDecision", () => {
   it("rejects a local-shaped shown object passed to write-remote-decision", async () => {
     const workspaceRoot = await freshWorkspace();
     const { runId, request, presentation } = await setUpAwaitingConfirmationRun(workspaceRoot);
-    const shown = buildLocal({
+    const _shown = buildLocal({
       runId,
       requestHash: request.requestHash,
       effectiveConfig: request.confirmationDefaults,

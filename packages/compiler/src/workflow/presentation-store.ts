@@ -110,7 +110,6 @@ async function writePresentationUnlocked(
   if (presentation.runId !== runId) throw new PresentationStoreError("presentation.runId 与目标 run 不一致");
   const relativePath = presentationRelativePath(runId, presentation.revision);
   const { directory, handle: parent } = await assertSafeConfirmationsDirectory(workspaceRoot, runId);
-  const absolutePath = join(workspaceRoot, relativePath);
   const fileName = relativePath.slice(relativePath.lastIndexOf("/") + 1);
   const operationPath = await verifiedChildOperationPath(parent, fileName);
   const payload = canonicalJsonFile(presentation);

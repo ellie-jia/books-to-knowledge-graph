@@ -105,7 +105,7 @@ async function openVerifiedChildDirectory(
 export async function openVerifiedDirectory(
   workspaceRoot: string,
   relativePath: string,
-  absolutePath: string,
+  _absolutePath: string,
 ): Promise<FileHandle> {
   await assertNoSymlinkAncestors(workspaceRoot, relativePath);
   const rootReal = await realpath(resolve(workspaceRoot));
