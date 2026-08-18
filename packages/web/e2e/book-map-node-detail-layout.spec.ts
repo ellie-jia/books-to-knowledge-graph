@@ -96,7 +96,7 @@ test.describe("Book Map delivery-first reading flow", () => {
     await expect(page).toHaveURL(/\/collections\/e2e-book-map--f00e2c\/books\/map-book-a\?theme=theme-b&chapter=ch01/);
     await expect(page.getByTestId("book-theme-reading-detail-ch01")).toBeVisible();
 
-    const relationLink = page.locator(".book-theme-reading__relations a").first();
+    const relationLink = page.locator(".book-theme-reading__cross-book a").first();
     await expect(relationLink).toHaveAttribute("href", /preset=full-graph.*book=map-book-a.*book=map-book-b.*relation=e_map_cross/);
     await relationLink.click();
     await expect(page).toHaveURL(/explore\/knowledge-canvas\?preset=full-graph&book=map-book-a&book=map-book-b&relation=e_map_cross/);

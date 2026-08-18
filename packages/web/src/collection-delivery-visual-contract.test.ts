@@ -10,7 +10,7 @@ const source = (path: string): string =>
 const visualSources = {
   directory: {
     path: "docs/design/explore-samples/o-collection-list-codex.html",
-    sha256: "c2175116f145b2212907a0f4948a5dbeaf300638e8cd668e4dd54636f64c6df9",
+    sha256: "7584e9d640294700ebabaad0d3477bf2f8467d478dfb216cc404c59d62cf6001",
   },
   skill: {
     path: "docs/design/explore-samples/n-skill-codex.html",

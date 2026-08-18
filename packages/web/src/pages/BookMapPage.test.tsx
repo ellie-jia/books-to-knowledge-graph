@@ -138,7 +138,7 @@ describe("BookMapPage delivery-first reading view", () => {
     const trigger = await screen.findByRole("button", { name: "打开知识点：开局定价" });
     trigger.focus();
     await user.click(trigger);
-    expect(screen.getByTestId("node-details-title")).toHaveTextContent("开局定价");
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("开局定价");
 
     await user.click(screen.getByTestId("node-details-disclosure-relations").querySelector("summary") as HTMLElement);
     await user.click(screen.getByRole("button", { name: "拒绝首次报价" }));

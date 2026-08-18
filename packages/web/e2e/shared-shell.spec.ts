@@ -27,7 +27,7 @@ for (const viewport of VIEWPORTS) {
       await registerE2RuntimeFixtures(page);
       await page.goto(PANORAMA_PATH);
       await expect(page.locator(".appbar")).toBeVisible();
-      await expect(page.locator(".collection-breadcrumb")).toHaveCount(0);
+      await expect(page.locator(".collection-breadcrumb")).toContainText("E2E Gate 3b 双书夹具");
       await expect(page.locator(".collection-workspace-nav")).toBeVisible();
       await expect(page.locator(".language-switcher")).toBeVisible();
 
@@ -74,14 +74,14 @@ for (const viewport of VIEWPORTS) {
 
       if (viewport.width === 768) {
         await expect(page.getByTestId("knowledge-panorama")).toBeVisible();
-        await expect(page.locator("main")).toHaveCSS("padding-inline-start", "24px");
+        await expect(page.locator("main")).toHaveCSS("padding-inline-start", "16px");
       }
 
       await page.goto(METHOD_CHAIN_PATH);
       await expect(page.locator("article.guided-reading--method")).toBeVisible();
       const breadcrumb = page.locator(".collection-breadcrumb");
       await expect(breadcrumb).toBeVisible();
-      await expect(breadcrumb).toContainText(/探索|Explore/);
+      await expect(breadcrumb).toContainText("E2E Gate 3b 双书夹具");
       await expect(breadcrumb).toContainText("开局步骤");
       await expect(page.locator(".collection-workspace-nav a[aria-current=\"location\"]")).toHaveText(/探索|Explore/);
 

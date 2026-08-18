@@ -17,7 +17,7 @@ export const DIST_INDEX = {
       routeKey: ROUTE_KEY,
       name: "E2E 布局回归夹具",
       description: "只用于 Playwright 布局回归的合成数据。",
-      books: [{ bookKey: BOOK_KEY, title: "E2E 示例书" }],
+      books: [{ bookKey: BOOK_KEY, title: "E2E 示例书", displayIndex: 1, colorToken: "book-1" }],
       bookCount: 1,
       presentationCount: 1,
       crossBookEdgeCount: 0,
@@ -158,6 +158,29 @@ export const OVERVIEW = {
   recommendedConnectionKeys: [],
 };
 
+export const VIEW_INDEX = {
+  schemaVersion: 2 as const,
+  routeKey: ROUTE_KEY,
+  books: [{ bookKey: BOOK_KEY, title: BOOK.title, displayIndex: BOOK.displayIndex }],
+  totalNodeCount: NODES.length,
+  entries: [{
+    viewKey: "knowledge-canvas",
+    presetKey: "full-graph",
+    type: "canvas" as const,
+    kind: "full-graph" as const,
+    title: "完整全景",
+    priority: 0,
+    requiredForRelease: true,
+    quickAccess: true,
+    conclusion: null,
+    reason: "布局回归夹具的完整视图。",
+    bookKeys: [BOOK_KEY],
+    nodeIds: NODES.map((node) => node.id),
+    nodeCount: NODES.length,
+    relationTypes: ["followed_by" as const],
+  }],
+};
+
 export const LOCAL_SOURCE_ROOT_INDEX = { books: [{ bookKey: BOOK_KEY, path: `books/${BOOK_KEY}/index.json` }] };
 
 export const LOCAL_SOURCE_BOOK_INDEX = {
@@ -202,6 +225,7 @@ export async function registerRuntimeFixtures(page: Page): Promise<void> {
   await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/edges.json`, EDGES);
   await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/sources.json`, SOURCES);
   await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/views/overview.json`, OVERVIEW);
+  await jsonRoute(page, `**/data/collections/${ROUTE_KEY}/views/index.json`, VIEW_INDEX);
   await jsonRoute(page, "**/local-sources/index.json", LOCAL_SOURCE_ROOT_INDEX);
   await jsonRoute(page, `**/local-sources/books/${BOOK_KEY}/index.json`, LOCAL_SOURCE_BOOK_INDEX);
   await jsonRoute(page, `**/local-sources/books/${BOOK_KEY}/chapters/ch01.json`, CHAPTER_01);
@@ -226,8 +250,8 @@ export const E2_DIST_INDEX = {
       name: "E2E Gate 3b 双书夹具",
       description: "只用于 Playwright Gate 3b 回归的合成两书数据。",
       books: [
-        { bookKey: E2_BOOK_A, title: "E2E 示例书 A" },
-        { bookKey: E2_BOOK_B, title: "E2E 示例书 B" },
+        { bookKey: E2_BOOK_A, title: "E2E 示例书 A", displayIndex: 1, colorToken: "book-1" },
+        { bookKey: E2_BOOK_B, title: "E2E 示例书 B", displayIndex: 2, colorToken: "book-2" },
       ],
       bookCount: 2,
       presentationCount: 5,
@@ -711,7 +735,12 @@ export async function registerExploreVisualFixtures(page: Page): Promise<void> {
     collections: [{
       collectionId, routeKey: EXPLORE_VISUAL_ROUTE_KEY, name: "谈判与沟通书单",
       description: "比较九本谈判、冲突与高难度沟通读物在策略、利益、流程与对话结构上的互补方法。",
-      books: EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => ({ bookKey, title: EXPLORE_VISUAL_BOOK_TITLES[index]! })),
+      books: EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => ({
+        bookKey,
+        title: EXPLORE_VISUAL_BOOK_TITLES[index]!,
+        displayIndex: index + 1,
+        colorToken: `book-${index + 1}`,
+      })),
       bookCount: 9, presentationCount: EXPLORE_VISUAL_VIEW_ENTRIES.length, crossBookEdgeCount: 3, hasSkill: false,
     }],
   });
@@ -858,7 +887,12 @@ export async function registerCollectionOverviewFixtures(page: Page): Promise<vo
       routeKey: COLLECTION_OVERVIEW_ROUTE_KEY,
       name: "谈判与沟通书单",
       description: "九本书的编辑式概览夹具。",
-      books: COLLECTION_OVERVIEW_BOOKS.map((book) => ({ bookKey: book.key, title: book.title })),
+      books: COLLECTION_OVERVIEW_BOOKS.map((book) => ({
+        bookKey: book.key,
+        title: book.title,
+        displayIndex: book.displayIndex,
+        colorToken: book.colorToken,
+      })),
       bookCount: COLLECTION_OVERVIEW_BOOKS.length,
       presentationCount: 0,
       crossBookEdgeCount: COLLECTION_OVERVIEW_EDGES.length,

@@ -64,7 +64,7 @@ async function expectDirectoryTypography(page: Page): Promise<void> {
   await expectComputedToken(page, ".collection-list-lede", "line-height", "--line-height-prose");
   await expectComputedToken(page, ".collection-list-header h1", "font-family", "--font-serif");
   await expectComputedToken(page, ".collection-list-eyebrow", "font-family", "--font-mono");
-  await expectComputedToken(page, ".collection-directory-title", "font-size", "--font-size-item");
+  await expectComputedToken(page, ".collection-directory-title", "font-size", "--font-size-lede");
   await expectComputedToken(page, ".collection-directory-description", "font-size", "--font-size-meta");
   await expectComputedToken(page, ".collection-directory-facts", "font-size", "--font-size-micro");
   await expectComputedToken(page, ".collection-list-eyebrow", "color", "--text-muted");
@@ -130,7 +130,7 @@ for (const viewport of [DESKTOP, { width: 900, height: 900 }, { width: 768, heig
       await expectDirectoryTypography(page);
 
       const controls = page.locator(".collection-list-tools");
-      if (viewport.width <= 768) {
+      if (viewport.width < 768) {
         await expect.poll(() => controls.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(1);
       } else {
         await expect.poll(() => controls.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(2);
@@ -174,7 +174,7 @@ test.describe("collection delivery responsive geometry", () => {
     await expect.poll(() => page.locator(".chapter-reader").evaluate((element) => Number.parseFloat(getComputedStyle(element).maxWidth))).toBe(672);
   });
 
-  test("900px uses the native chapter select and 768px/mobile uses the existing context overlay", async ({ page }) => {
+  test("48rem and wider use the native chapter select while narrower screens use the context overlay", async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 900 });
     await openFixture(page, `${SOURCES_PATH}?mode=evidence&book=${E2_BOOK_A}&chapter=ch01`);
     await expect(page.locator(".source-chapter-rail")).toBeHidden();
@@ -185,6 +185,11 @@ test.describe("collection delivery responsive geometry", () => {
 
     await page.setViewportSize({ width: 768, height: 1024 });
     await expect(page.locator(".source-chapter-rail")).toBeHidden();
+    await expect(page.locator(".source-chapter-select")).toBeVisible();
+    await expect(page.locator(".source-mobile-context")).toBeHidden();
+    await expectNoDocumentOverflow(page);
+
+    await page.setViewportSize({ width: 767, height: 1024 });
     await expect(page.locator(".source-chapter-select")).toBeHidden();
     await expect(page.locator(".source-mobile-context")).toBeVisible();
     await expectNoDocumentOverflow(page);
