@@ -1028,6 +1028,32 @@ svg {
   overflow-x: auto;
   border-inline-start: 1px solid var(--border);
   scrollbar-width: none;
+  /* 滚动条是隐藏的，末尾那一项被切掉也没有任何提示（375px 下"来源"只露出"来"）。
+     用滚动驱动的渐隐提示"右边还有"：时间轴在元素不可滚动时是 inactive，
+     动画效果就不生效——所以桌面端不会平白糊掉最后一项。
+     这里不加 prefers-reduced-motion 例外：它跟着滚动位置走，不是时间动画，
+     压掉等于废掉这个提示本身。 */
+  scroll-timeline: --workspace-nav-scroll x;
+  animation: workspace-nav-fade linear both;
+  animation-timeline: --workspace-nav-scroll;
+  animation-duration: auto;
+}
+
+@keyframes workspace-nav-fade {
+  /* 还能往右滚：右侧渐隐。滚到底：遮罩撤掉。 */
+  from { mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%); }
+  to { mask-image: linear-gradient(to right, #000 100%, #000 100%); }
+}
+
+/* 不支持 scroll-timeline（目前主要是 Firefox）时退回静态渐隐，
+   但只在导航真的会溢出的窄屏用——桌面端保持干净。 */
+@supports not (animation-timeline: scroll()) {
+  @media (max-width: 51.9375rem) {
+    .collection-workspace-nav {
+      animation: none;
+      mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%);
+    }
+  }
 }
 
 .collection-workspace-nav::-webkit-scrollbar { display: none; }
@@ -1291,9 +1317,35 @@ main {
   text-decoration: none;
 }
 
+/* --surface (#ffffff) 对 --canvas (#f4faf3) 只有 1.06:1，等于没有 hover。
+   --surface-sunk 是 1.15:1，能看出来。 */
 .collection-directory-row:hover,
 .collection-directory-row:focus-visible {
-  background: var(--surface);
+  background: var(--surface-sunk);
+}
+
+/* 常驻箭头：hover 之外也要有"这一行可以点"的信号，触屏没有 hover。
+   挂在标题上而不是行上——行是 grid，::after 会变成一个多余的网格项。
+   content 的 / "" 是替代文本，让它不进无障碍名称（行本身已有 aria-label）。 */
+.collection-directory-title::after {
+  content: " →" / "";
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-ui);
+  display: inline-block;
+  transition: transform 150ms ease-out;
+}
+
+.collection-directory-row:hover .collection-directory-title::after,
+.collection-directory-row:focus-visible .collection-directory-title::after {
+  color: var(--text-strong);
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collection-directory-title::after { transition: none; }
+  .collection-directory-row:hover .collection-directory-title::after,
+  .collection-directory-row:focus-visible .collection-directory-title::after { transform: none; }
 }
 
 .collection-directory-title {
@@ -1645,8 +1697,10 @@ main {
 .overview-book-theme-chip::before {
   content: "";
   display: inline-block;
-  width: 5px;
-  height: 5px;
+  /* 5px 的实心/空心圆点在阈值以下——空心态只是 1px 描边包着 3px 背景。
+     这是这一屏最重要的一条信息（主题是否与别的书接上），放到 8px 才分得出。 */
+  width: 8px;
+  height: 8px;
   flex: none;
   box-sizing: content-box;
   border-radius: 50%;
@@ -1659,8 +1713,10 @@ main {
   background: var(--green);
 }
 
+/* 空心态原本描边用 --rule-strong (#c7d9c9)，在浅底上几乎看不见，
+   于是"没连接"读起来像"没有点"。换成 --text-muted，圆环本身先要看得见。 */
 .overview-book-theme-chip[data-connected="false"]::before {
-  border-color: var(--rule-strong);
+  border-color: var(--text-muted);
   background: transparent;
 }
 
@@ -2140,10 +2196,12 @@ main {
   cursor: pointer;
 }
 
+/* 书籍选择也是"你在看哪本"，同样归为当前态。这个控件本来就有整圈边框，
+   深边框 + 浅底 + 加粗已经和未选中态（浅边框、灰字、白底）拉开，不必再加底线。 */
 .source-book-picker--strip button[aria-pressed="true"] {
   border-color: var(--text-strong);
-  background: var(--text-strong);
-  color: var(--surface);
+  background: var(--surface-sunk);
+  color: var(--text-strong);
   font-weight: 600;
 }
 
@@ -2597,6 +2655,8 @@ main {
   min-height: var(--touch-target-min);
   padding: var(--space-3) var(--space-4);
   border: 0;
+  /* 透明底线占位，当前态只换颜色，按钮高度不变。 */
+  border-bottom: 2px solid transparent;
   background: var(--surface);
   color: var(--text);
   text-align: start;
@@ -2607,9 +2667,14 @@ main {
   border-inline-start: 1px solid var(--border-strong);
 }
 
+/* 与 .explore-mode-switch 同一条规则：当前态用底线，不用实底。
+   底线用真 border 而不是 inset 阴影——这条路由禁用 box-shadow，
+   而且 border 正是顶栏 tab 已经在用的写法。 */
 .source-mode-switch button[aria-pressed="true"] {
-  background: var(--text-strong);
-  color: var(--surface);
+  border-bottom-color: var(--text-strong);
+  background: var(--surface-sunk);
+  color: var(--text-strong);
+  font-weight: 600;
 }
 
 .source-mode-switch b {
@@ -2624,8 +2689,9 @@ main {
   line-height: var(--line-height-ui);
 }
 
+/* 当前态不再是深色底，副标题得跟着回到浅底用色。 */
 .source-mode-switch button[aria-pressed="true"] span {
-  color: var(--text-on-dark-soft);
+  color: var(--text-muted);
 }
 
 .source-coverage {
@@ -5015,6 +5081,8 @@ main {
   gap: var(--space-1);
   min-height: var(--touch-target-min);
   padding: var(--space-3) var(--space-4);
+  /* 透明底线占位，当前态只换颜色，格子高度不变。 */
+  border-bottom: 2px solid transparent;
   color: var(--text-muted);
   font-size: var(--font-size-ui);
   text-decoration: none;
@@ -5025,9 +5093,14 @@ main {
   border-inline-start: 1px solid var(--border);
 }
 
+/* "当前所在"不该和"主操作"同形。深色实底留给真正的按钮（.skill-usage button），
+   这里改用顶栏 tab 已经在用的那套：底部实线 + 加深文字。
+   底线画在内侧，避免与 .explore-mode-switch 自身的外边框叠成两条。 */
 .explore-mode-switch a[aria-current="page"] {
-  background: var(--text-strong);
-  color: var(--text-on-dark-soft);
+  border-bottom-color: var(--text-strong);
+  background: var(--surface-sunk);
+  color: var(--text-strong);
+  font-weight: 600;
 }
 
 .explore-mode-switch a:hover {
@@ -5036,8 +5109,8 @@ main {
 }
 
 .explore-mode-switch a[aria-current="page"]:hover {
-  background: var(--text-strong);
-  color: var(--text-on-dark-soft);
+  background: var(--surface-sunk-strong);
+  color: var(--text-strong);
 }
 
 .explore-surface-header {
@@ -5104,7 +5177,7 @@ main {
 }
 
 .explore-mode-switch a[aria-current="page"] strong {
-  color: var(--surface);
+  color: var(--text-strong);
 }
 
 .explore-index-filtered-summary {
@@ -5308,22 +5381,24 @@ main {
   align-items: center;
   gap: 5px;
   min-height: 32px;
-  padding: 4px 2px;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  border-radius: 0;
+  /* 未选中态原本是 border-bottom: 1px solid transparent + 无背景，视觉上等同正文，
+     唯一线索是 cursor: pointer——鼠标独占，触屏没有。给一圈实边框，让它看起来像控件。
+     padding 与选中态取同一个值，勾选时才不会重排。 */
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sheet);
   background: transparent;
   color: var(--text-muted);
   font-size: var(--font-size-micro);
   cursor: pointer;
 }
 
+/* 选中态靠"描边 → 填充"的形变区分，不只靠颜色；font-weight 保持不变，
+   否则每次勾选都会改变宽度并带动整行重排。 */
 .explore-index-chip:has(input:checked) {
   border-color: var(--text-strong);
   background: var(--text-strong);
   color: var(--surface);
-  padding-inline: 9px;
-  font-weight: 700;
 }
 
 .explore-index-chip input {
@@ -5429,8 +5504,14 @@ main {
 
 .explore-topic-row:hover,
 .explore-topic-row:focus-visible {
-  background: var(--surface);
+  background: var(--surface-sunk);
   color: var(--text-strong);
+}
+
+.explore-topic-row:hover .explore-topic-row-main strong,
+.explore-topic-row:focus-visible .explore-topic-row-main strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .explore-topic-row-number {

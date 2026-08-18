@@ -331,9 +331,13 @@ describe("Collection overview visual contract", () => {
     expect(chip).toMatch(/border:\s*1px solid var\(--rule\)/);
     expect(chip).toMatch(/border-radius:\s*var\(--radius-sheet\)/);
     expect(rule(".overview-book-theme-chip[data-connected=\"true\"]::before").body).toMatch(/background:\s*var\(--green\)/);
-    expect(rule(".overview-book-theme-chip[data-connected=\"false\"]::before").body).toMatch(/border-color:\s*var\(--rule-strong\)/);
+    // 空心环原本用 --rule-strong (#c7d9c9)，在浅底上几乎看不见，"未连接"读起来像"没有点"。
+    // 圆点本身也从 5px 放到 8px：1px 描边包着 3px 背景在感知阈值以下，
+    // 而这是概览页最重要的一条信息（主题是否与别的书接上）。
+    expect(rule(".overview-book-theme-chip[data-connected=\"false\"]::before").body).toMatch(/border-color:\s*var\(--text-muted\)/);
     expect(rule(".overview-book-theme-chip[data-connected=\"false\"]::before").body).toMatch(/background:\s*transparent/);
     expect(rule(".overview-book-theme-chip::before").body).toMatch(/box-sizing:\s*content-box/);
+    expect(rule(".overview-book-theme-chip::before").body).toMatch(/width:\s*8px/);
   });
 
   it("keeps touch targets, focus states, and 320px content safe", () => {
