@@ -59,15 +59,38 @@ describe("degraded publication release gate", () => {
     expect(data.collection.sourceMaintenanceStatus).toBeNull();
   });
 
-  it("blocks a normal formal publication when a surviving cross-book connection has no recommendation", async () => {
+  it("allows a normal formal publication when a surviving cross-book connection has no recommendation", async () => {
     const input = { ...(await loadInput()), dataOrigin: "formal_curation" as const };
+    const decision = evaluateRelease(input, input, emptyPlan());
+
+    expect(decision.status).toBe("published");
+    expect(decision.reasons).not.toContainEqual({
+      code: "connection_recommendation_missing",
+      objectKey: input.connections.connections[0]!.key,
+      detail: expect.any(String),
+    });
+  });
+
+  it("blocks a formal publication when a declared connection recommendation is unresolved", async () => {
+    const fixture = await loadInput();
+    const input: CompileInput = {
+      ...fixture,
+      dataOrigin: "formal_curation",
+      connections: {
+        connections: fixture.connections.connections.map((connection, index) =>
+          index === 0
+            ? { ...connection, recommendedPresetKey: "does-not-exist" }
+            : connection,
+        ),
+      },
+    };
     const decision = evaluateRelease(input, input, emptyPlan());
 
     expect(decision.status).toBe("blocked");
     expect(decision.reasons).toContainEqual({
       code: "connection_recommendation_missing",
       objectKey: input.connections.connections[0]!.key,
-      detail: expect.any(String),
+      detail: expect.stringContaining("does-not-exist"),
     });
   });
 

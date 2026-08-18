@@ -78,27 +78,13 @@ export function evaluateRelease(
   ]);
 
   if (projected.dataOrigin === "formal_curation") {
-    const originalConnections = new Map(
-      original.connections.connections.map((connection) => [connection.key, connection]),
-    );
     for (const connection of projected.connections.connections) {
       const recommendation = connection.recommendedPresetKey;
-      const originalRecommendation = originalConnections.get(connection.key)?.recommendedPresetKey;
-      const recommendationRemovedByIsolation =
-        recommendation === undefined &&
-        originalRecommendation !== undefined &&
-        invalidPresentations.has(originalRecommendation);
-
-      if (
-        !recommendationRemovedByIsolation &&
-        (recommendation === undefined || !projectedPresentations.has(recommendation))
-      ) {
+      if (recommendation !== undefined && !projectedPresentations.has(recommendation)) {
         reasons.push({
           code: "connection_recommendation_missing",
           objectKey: connection.key,
-          detail: recommendation
-            ? `Formal connection recommendation ${recommendation} is not available in the publication projection`
-            : "Formal cross-book connection has no recommended Canvas or MethodChain target",
+          detail: `Formal connection recommendation ${recommendation} is not available in the publication projection`,
         });
       }
     }
