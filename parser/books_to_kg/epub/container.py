@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
+from urllib.parse import unquote
 from xml.etree import ElementTree
 
 from books_to_kg.config import DEFAULT_PARSER_CONFIG, ParserConfig
@@ -87,7 +88,15 @@ class EpubContainer:
 
     def read_bytes(self, href: str) -> bytes:
         with zipfile.ZipFile(self.path) as zf:
-            return zf.read(href)
+            try:
+                return zf.read(href)
+            except KeyError:
+                # Some EPUB producers percent-encode spaces in OPF hrefs while
+                # leaving the corresponding ZIP member name unencoded.
+                decoded_href = unquote(href)
+                if decoded_href == href:
+                    raise
+                return zf.read(decoded_href)
 
     def read_text(self, href: str) -> str:
         return decode_xml(self.read_bytes(href), href)

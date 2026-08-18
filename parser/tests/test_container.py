@@ -80,6 +80,47 @@ def test_resolves_opf_relative_hrefs(tmp_path):
     assert "A。" in with_zip
 
 
+def test_reads_percent_encoded_manifest_href_from_decoded_zip_member(tmp_path):
+    """部分 EPUB 的 OPF 编码空格，但 ZIP 成员名保留普通空格。"""
+    encoded_href = "text/chapter%201.xhtml"
+    decoded_href = "text/chapter 1.xhtml"
+    source = build_epub(
+        tmp_path / "encoded-space.epub",
+        docs=[FixtureDoc(href=encoded_href, paragraphs=("编码路径正文。",))],
+        nav_points=[NavPoint(label="第一章", target=encoded_href)],
+    )
+    rewritten = tmp_path / "decoded-member.epub"
+    with zipfile.ZipFile(source) as src, zipfile.ZipFile(rewritten, "w") as dst:
+        for member in src.namelist():
+            target = decoded_href if member == encoded_href else member
+            dst.writestr(target, src.read(member))
+
+    container = read_container(rewritten)
+
+    assert container.linear_spine[0].href == encoded_href
+    assert "编码路径正文。" in container.read_text(encoded_href)
+
+
+def test_prefers_exact_percent_encoded_zip_member(tmp_path):
+    """编码和未编码成员同时存在时，OPF 精确指向的成员必须优先。"""
+    encoded_href = "text/chapter%201.xhtml"
+    path = build_epub(
+        tmp_path / "both-members.epub",
+        docs=[FixtureDoc(href=encoded_href, paragraphs=("编码成员。",))],
+        nav_points=[NavPoint(label="第一章", target=encoded_href)],
+        extra_files={"text/chapter 1.xhtml": "<html><p>未编码成员。</p></html>"},
+    )
+
+    assert "编码成员。" in read_container(path).read_text(encoded_href)
+
+
+def test_missing_percent_encoded_and_decoded_members_still_fails(tmp_path):
+    container = read_container(_two_doc_epub(tmp_path))
+
+    with pytest.raises(KeyError):
+        container.read_bytes("text/missing%20chapter.xhtml")
+
+
 def test_reports_ncx_href(tmp_path):
     container = read_container(_two_doc_epub(tmp_path))
     assert container.ncx_href == "toc.ncx"
