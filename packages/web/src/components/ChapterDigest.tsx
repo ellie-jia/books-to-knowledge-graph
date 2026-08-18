@@ -43,6 +43,7 @@ export function ChapterDigest({
   sourceLabels,
   nodeLabels,
   onOpenNode,
+  showPromotedNodes = true,
 }: {
   readonly bookKey: string;
   readonly chapter: BookRuntime["outline"][number];
@@ -51,6 +52,7 @@ export function ChapterDigest({
   readonly sourceLabels?: ReadonlyMap<string, ChapterDigestSourceLabel>;
   readonly nodeLabels?: ReadonlyMap<string, string>;
   readonly onOpenNode?: (nodeId: string) => void;
+  readonly showPromotedNodes?: boolean;
 }) {
   const { t } = useTranslation();
   const [retry, setRetry] = useState(0);
@@ -132,7 +134,7 @@ export function ChapterDigest({
       <p><strong>{t("common:chapterDigest.sources")}</strong> {sourceKeys(digest.summary.sourceKeys)}</p>
       {semanticItems.length > 0 ? <section><h4>{t("common:chapterDigest.semanticUnits")}</h4><ul>{semanticItems.map((item) => <li key={item.key}><strong>{item.title}</strong>: {item.body} {sourceKeys(item.sourceKeys)}</li>)}</ul></section> : null}
       {digest.methods.length > 0 ? <section><h4>{t("common:chapterDigest.methods")}</h4>{digest.methods.map((method) => <article key={method.key}><h5>{method.title}</h5><p><strong>{t("common:chapterDigest.when")}</strong> {method.whenToUse}</p><ol>{method.how.map((step, index) => <li key={`${method.key}-${index}`}>{step}</li>)}</ol><p><strong>{t("common:chapterDigest.why")}</strong> {method.whyItWorks}</p><p><strong>{t("common:chapterDigest.sources")}</strong> {sourceKeys(method.sourceKeys)}</p>{method.limitations.length > 0 ? <ul>{method.limitations.map((limitation) => <li key={limitation.key}>{limitation.text} {sourceKeys(limitation.sourceKeys)}</li>)}</ul> : null}</article>)}</section> : null}
-      <section><h4>{t("common:chapterDigest.promotedNodes")}</h4>{promotedNodeIds.length > 0 ? promotedNodeIds.map((nodeId) => <button type="button" key={nodeId} onClick={() => onOpenNode?.(nodeId)}>{nodeLabels?.get(nodeId) ?? t("common:chapterDigest.knowledgePoint")}</button>) : <p>{t("common:chapterDigest.noPromotedNodes")}</p>}</section>
+      {showPromotedNodes ? <section><h4>{t("common:chapterDigest.promotedNodes")}</h4>{promotedNodeIds.length > 0 ? promotedNodeIds.map((nodeId) => <button type="button" key={nodeId} onClick={() => onOpenNode?.(nodeId)}>{nodeLabels?.get(nodeId) ?? t("common:chapterDigest.knowledgePoint")}</button>) : <p>{t("common:chapterDigest.noPromotedNodes")}</p>}</section> : null}
     </section>
   );
 }

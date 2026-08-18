@@ -10,6 +10,37 @@ const THEMES: readonly BookMapThemeSection[] = [
   { key: "concessions", title: "让步节奏", summary: "让步需要交换。", nodeCount: 1, chapterCount: 2, coverageRuns: [{ startOrder: 2, endOrder: 2 }, { startOrder: 5, endOrder: 5 }], rows: [], nodeIds: ["n_trade"] },
 ];
 
+describe("BookThemeStrand coverage bar", () => {
+  beforeAll(async () => {
+    await i18nReady;
+  });
+
+  it("draws one segment per coverage run, positioned against the whole book", () => {
+    const { container } = render(<BookThemeStrand themes={THEMES} chapterCount={20} />);
+    // 覆盖条按整本书的章节数定位，所以断开的主题在条上直接看得见断开，
+    // 不必读「分 2 段」这行文字。
+    const bars = [...container.querySelectorAll(".book-theme-strand__coverage-bar")];
+    expect(bars).toHaveLength(THEMES.length);
+
+    // 「设定锚点」覆盖第 1–3 章：从 0% 起，占 20 章里的 3 章。
+    const contiguous = [...bars[0]!.querySelectorAll<HTMLElement>("i")];
+    expect(contiguous).toHaveLength(1);
+    expect(contiguous[0]!.style.insetInlineStart).toBe("0%");
+    expect(contiguous[0]!.style.width).toBe("15%");
+
+    // 「让步节奏」断成两段（第 2 章、第 5 章），条上必须是两截。
+    const broken = [...bars[1]!.querySelectorAll<HTMLElement>("i")];
+    expect(broken).toHaveLength(2);
+    expect(broken[0]!.style.insetInlineStart).toBe("5%");
+    expect(broken[1]!.style.insetInlineStart).toBe("20%");
+  });
+
+  it("omits the bar when the caller cannot supply the book length", () => {
+    const { container } = render(<BookThemeStrand themes={THEMES} />);
+    expect(container.querySelector(".book-theme-strand__coverage-bar")).toBeNull();
+  });
+});
+
 describe("BookThemeStrand", () => {
   beforeAll(async () => {
     await i18nReady;

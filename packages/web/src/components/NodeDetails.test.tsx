@@ -373,6 +373,31 @@ describe("NodeDetails — approved detail composition", () => {
     expect(screen.getByTestId("relation-explanation-e_1")).toHaveAttribute("data-expanded", "true");
   });
 
+  it("shows only the immediately adjacent nodes plus a position counter, not the whole theme", () => {
+    stubFetch(readyRouter);
+    renderNodeDetails({
+      sequence: {
+        previous: [
+          { ...NODE, id: "n_a", title: "第一个" },
+          { ...NODE, id: "n_b", title: "紧邻的前一个" },
+        ],
+        current: NODE,
+        next: [
+          { ...NODE, id: "n_c", title: "紧邻的后一个" },
+          { ...NODE, id: "n_d", title: "更远的后一个" },
+        ],
+      },
+    });
+
+    // 主题脉络已经在左栏列出了整个主题，rail 里再抄一遍 9 个节点只是噪声：
+    // 这一节回答的是「在书里的位置」，相邻各一个就够。
+    expect(screen.getByRole("button", { name: "上一步：紧邻的前一个" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "下一步：紧邻的后一个" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "上一步：第一个" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "下一步：更远的后一个" })).toBeNull();
+    expect(screen.getByText("本主题第 3 / 5 个")).toBeVisible();
+  });
+
   it("omits the structural position when the caller has no authored sequence", () => {
     stubFetch(readyRouter);
     renderNodeDetails();

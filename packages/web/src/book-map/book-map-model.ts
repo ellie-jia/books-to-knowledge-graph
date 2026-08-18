@@ -21,6 +21,8 @@ export type BookMapRelationAnnotation = {
   readonly toNodeId: string;
   readonly otherNodeId: string;
   readonly otherNodeTitle: string;
+  readonly otherBookTitle: string | null;
+  readonly explanation: string;
   readonly type: KnowledgeEdge["type"];
   readonly direction: "from" | "to";
   readonly href: string | null;
@@ -248,8 +250,8 @@ function assertViewIndexEntries(input: BookMapProjectionInput, roster: ReadonlyM
     if (entry.nodeCount !== entry.nodeIds.length) throw new Error(`ViewIndex entry nodeCount 不一致：${identity}`);
     for (const nodeId of entry.nodeIds) {
       const node = nodeById.get(nodeId);
-      const isFullGraphEntry = entry.type === "canvas" && entry.presetKey === "full-graph";
-      if (!node || (!node.bookKey && !isFullGraphEntry) || (node.bookKey !== null && !entry.bookKeys.includes(node.bookKey))) {
+      const isAllowedCollectionSynthesis = node?.bookKey === null && entry.type === "canvas";
+      if (!node || (!isAllowedCollectionSynthesis && (node.bookKey === null || !entry.bookKeys.includes(node.bookKey)))) {
         throw new Error(`ViewIndex entry node 不存在或不属于 entry books：${identity}/${nodeId}`);
       }
     }
@@ -360,6 +362,8 @@ export function buildBookMapReadingModel(input: BookMapProjectionInput): BookMap
         toNodeId: edge.to,
         otherNodeId,
         otherNodeTitle: otherNode.title,
+        otherBookTitle: otherNode.bookKey === null ? null : (roster.get(otherNode.bookKey)?.title ?? null),
+        explanation: edge.explanation,
         type: edge.type,
         direction,
         href: relationUrl,

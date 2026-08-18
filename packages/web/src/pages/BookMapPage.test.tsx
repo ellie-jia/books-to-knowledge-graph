@@ -83,7 +83,7 @@ describe("BookMapPage delivery-first reading view", () => {
     expect(screen.getAllByText("开局策略").length).toBeGreaterThan(0);
     expect(screen.getByText("第一章")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /第一章/ }));
-    expect(screen.getAllByText("开局定价").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("开局定价")).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("theme-node-grid")).toBeNull();
     expect(screen.queryByText("图形结构")).toBeNull();
   });
@@ -106,8 +106,10 @@ describe("BookMapPage delivery-first reading view", () => {
     const user = userEvent.setup();
     const router = renderPage(`/collections/${ROUTE_KEY}/books/advantage?theme=opening&chapter=ch02&foo=keep`);
     await screen.findByTestId("book-theme-reading");
-    expect(router.state.location.search).toContain("theme=deadlock");
-    expect(router.state.location.search).toContain("chapter=ch02");
+    await vi.waitFor(() => {
+      expect(router.state.location.search).toContain("theme=deadlock");
+      expect(router.state.location.search).toContain("chapter=ch02");
+    });
     await user.click(screen.getByRole("button", { name: /第二章/ }));
     await vi.waitFor(() => expect(router.state.location.search).toContain("foo=keep"));
     expect(router.state.location.search).not.toContain("chapter=");
@@ -131,7 +133,7 @@ describe("BookMapPage delivery-first reading view", () => {
 
   it("restores focus to the original full-node action after replacing the rail node", async () => {
     const user = userEvent.setup();
-    renderPage();
+    const router = renderPage();
     await user.click(await screen.findByRole("button", { name: /第一章/ }));
     const trigger = await screen.findByRole("button", { name: "打开知识点：开局定价" });
     trigger.focus();
@@ -140,7 +142,10 @@ describe("BookMapPage delivery-first reading view", () => {
 
     await user.click(screen.getByTestId("node-details-disclosure-relations").querySelector("summary") as HTMLElement);
     await user.click(screen.getByRole("button", { name: "拒绝首次报价" }));
-    expect(screen.getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
+    await vi.waitFor(() => {
+      expect(screen.getByTestId("node-details-title")).toHaveTextContent("拒绝首次报价");
+      expect(router.state.location.search).toContain("node=n_2");
+    });
 
     await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger));

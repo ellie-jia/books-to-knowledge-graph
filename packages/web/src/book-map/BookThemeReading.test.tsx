@@ -39,7 +39,7 @@ const THEME: BookMapThemeSection = {
           type: "claim",
           spansChapters: ["ch01"],
           sourceLocations: [{ sourceKey: "advantage/ch01/p2", chapterKey: "ch01", chapterTitle: "先定目标", paragraphStart: 2, paragraphEnd: 4 }],
-          relationAnnotations: [{ edgeId: "e_anchor", fromNodeId: "n_anchor", toNodeId: "n_other", otherNodeId: "n_other", otherNodeTitle: "推进方案", type: "supports", direction: "from", href: "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor" }],
+          relationAnnotations: [{ edgeId: "e_anchor", fromNodeId: "n_anchor", toNodeId: "n_other", otherNodeId: "n_other", otherNodeTitle: "推进方案", otherBookTitle: "另一种谈判方法", explanation: "目标框架为推进方案提供判断起点。", type: "supports", direction: "from", href: "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor" }],
         },
         {
           nodeId: "n_target",
@@ -105,9 +105,14 @@ describe("BookThemeReading", () => {
     expect(screen.queryByText("n_anchor")).toBeNull();
     expect(screen.queryByText(/graph/i)).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: /目标区间/ }));
+    await userEvent.click(screen.getByRole("button", { name: /展开先定目标/ }));
     expect(screen.getAllByRole("link", { name: /第 2–4 段/ })[0]).toHaveAttribute("href", "/collections/route-a/sources?book=advantage&chapter=ch01&source=advantage%2Fch01%2Fp2");
-    expect(screen.getByRole("link", { name: "提供佐证 · 推进方案" })).toHaveAttribute("href", "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor");
+    const crossBookCard = screen.getByText("跨书连接 · 提供佐证").closest(".book-theme-reading__cross-book")!;
+    expect(crossBookCard).toHaveTextContent("推进方案");
+    expect(crossBookCard).toHaveTextContent("另一种谈判方法");
+    expect(screen.getByText("目标框架为推进方案提供判断起点。")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "在全景里看这一格 →" })).toHaveAttribute("href", "/collections/route-a/explore/knowledge-canvas?preset=full-graph&book=advantage&book=other&relation=e_anchor");
+    expect(screen.queryByRole("heading", { name: "本章进入知识图谱" })).toBeNull();
     expect(screen.getByRole("link", { name: "打开谈判方法图" })).toHaveAttribute("href", "/collections/route-a/explore/knowledge-canvas?preset=authored-view");
     await userEvent.click(screen.getByRole("button", { name: /打开知识点：目标区间/ }));
     expect(onOpenNode).toHaveBeenCalledWith("n_anchor");
@@ -139,6 +144,14 @@ describe("BookThemeReading", () => {
     await userEvent.click(screen.getByRole("button", { name: /交换条件/ }));
     expect(screen.getByTestId("chapter-digest-unavailable")).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("marks a collapsed chapter row that has a cross-book relation, and only that one", () => {
+    render(<MemoryRouter><BookThemeReading theme={THEME} bookKey="advantage" routeKey="route-a" /></MemoryRouter>);
+    // ch01 的 n_anchor 有一条 href 非空的关系（跨书才会生成 panorama URL，见
+    // book-map-model.ts 的 relationUrl 计算），ch03 没有任何节点。折叠状态下就要能看出差别。
+    expect(screen.getByRole("button", { name: /先定目标/ })).toHaveAccessibleName(/含跨书关联/);
+    expect(screen.getByRole("button", { name: /交换条件/ })).not.toHaveAccessibleName(/含跨书关联/);
   });
 
   it("renders multiple authored Canvas presets with unique identities", () => {

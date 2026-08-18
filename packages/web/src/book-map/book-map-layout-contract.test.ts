@@ -31,6 +31,7 @@ describe("Book Map layout contract", () => {
     const chapter = rule(".book-theme-reading__chapter");
     const row = rule(".book-theme-reading__chapter-row");
     const strand = rule(".book-theme-strand__item");
+    const crossBook = rule(".book-theme-reading__cross-book");
 
     expect(header).toMatch(/border-bottom:\s*2px solid var\(--text-strong\)/);
     expect(chapters).toMatch(/border-top:\s*1px solid var\(--border\)/);
@@ -38,6 +39,8 @@ describe("Book Map layout contract", () => {
     expect(row).toMatch(/min-height:\s*var\(--touch-target-min\)/);
     expect(row).not.toMatch(/border-radius|box-shadow/);
     expect(strand).toMatch(/border-inline-start:\s*2px solid var\(--border\)/);
+    expect(crossBook).toMatch(/border:\s*1px solid var\(--relation-accent\)/);
+    expect(crossBook).toMatch(/background:\s*var\(--surface\)/);
     expect(CSS).toMatch(/\.book-theme-strand__item\.is-current[^}]*border-inline-start-color:\s*var\(--book-progress-accent\)/);
     expect(CSS).toMatch(/\.book-theme-reading__relations[^}]*var\(--relation/);
     expect(CSS).toMatch(/\.book-theme-reading__sources[^}]*var\(--source/);

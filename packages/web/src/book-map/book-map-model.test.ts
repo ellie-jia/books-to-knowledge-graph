@@ -258,6 +258,30 @@ describe("buildBookMapReadingModel", () => {
     expect(model.authoredViewLinks[0]!.href).toBe(`/collections/${routeKey}/explore/knowledge-canvas?preset=authored-view`);
   });
 
+  it("allows an authored Canvas entry to include a collection synthesis node", () => {
+    const synthesisNode = node("n_synthesis", [], {
+      bookKey: null,
+      provenance: "ai_synthesis",
+      supportedBy: ["n_alpha_a"],
+    });
+    const index = viewIndex();
+    const fullGraph = index.entries[0]!;
+    const authored = index.entries[1]!;
+    const model = buildBookMapReadingModel(input({
+      nodes: [...input().nodes, synthesisNode],
+      viewIndex: {
+        ...index,
+        totalNodeCount: 4,
+        entries: [
+          { ...fullGraph, nodeIds: [...fullGraph.nodeIds, synthesisNode.id], nodeCount: 4 },
+          { ...authored, nodeIds: [...authored.nodeIds, synthesisNode.id], nodeCount: 2 },
+        ],
+      } as ViewIndex,
+    }));
+
+    expect(model.authoredViewLinks[0]!.nodeIds).toContain(synthesisNode.id);
+  });
+
   it("rejects a relation endpoint that is absent from the full-graph entry", () => {
     const relation: KnowledgeEdge = {
       id: "e_not_in_full_graph",

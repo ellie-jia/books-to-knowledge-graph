@@ -76,13 +76,23 @@ function RelationOtherNodeLink({
 
 function Sequence({ sequence, onOpenNode }: { readonly sequence: NodeDetailsSequence; readonly onOpenNode: (nodeId: string) => void }) {
   const { t } = useTranslation();
+  // 调用方传的是整个主题的前驱与后继（BookMapPage 用 slice 切出全部），但这一节回答的是
+  // 「在书里的位置」——只有紧邻的一前一后属于位置，其余是主题清单，左栏的主题脉络已经有了。
+  // 全渲染会在 30rem 的 rail 里堆出一面按钮墙（实测 9 节点主题 = 8 个按钮、220px）。
+  const previous = sequence.previous[sequence.previous.length - 1];
+  const next = sequence.next[0];
+  const total = sequence.previous.length + 1 + sequence.next.length;
+
   return (
     <section className="node-details-sequence" aria-labelledby="node-details-sequence-heading">
       <h3 id="node-details-sequence-heading">{t("common:panorama.sequenceHeading")}</h3>
+      <p className="node-details-sequence-position">
+        {t("common:panorama.sequencePosition", { current: sequence.previous.length + 1, total })}
+      </p>
       <div className="node-details-sequence-flow">
-        {sequence.previous.map((node) => <button key={`previous:${node.id}`} type="button" onClick={() => onOpenNode(node.id)}>{t("common:panorama.previousNode", { title: node.title })}</button>)}
+        {previous ? <button type="button" onClick={() => onOpenNode(previous.id)}>{t("common:panorama.previousNode", { title: previous.title })}</button> : null}
         <strong>{sequence.current.title}</strong>
-        {sequence.next.map((node) => <button key={`next:${node.id}`} type="button" onClick={() => onOpenNode(node.id)}>{t("common:panorama.nextNode", { title: node.title })}</button>)}
+        {next ? <button type="button" onClick={() => onOpenNode(next.id)}>{t("common:panorama.nextNode", { title: next.title })}</button> : null}
       </div>
     </section>
   );

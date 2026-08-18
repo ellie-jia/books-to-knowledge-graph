@@ -216,7 +216,7 @@ export function BookMapPage() {
       <BookMapHeader book={model.book} backHref={`/collections/${encodeURIComponent(routeKey)}`} />
       {isInvalidChapter ? <p role="status" data-testid="invalid-chapter-notice">{t("common:bookMap.invalidChapter")}</p> : null}
       <div className="book-map-reading-layout">
-        <BookThemeStrand themes={model.themes} activeThemeKey={activeTheme?.key ?? null} onSelectTheme={selectTheme} />
+        <BookThemeStrand themes={model.themes} activeThemeKey={activeTheme?.key ?? null} onSelectTheme={selectTheme} chapterCount={model.book.chapterCount} />
         {activeTheme ? (
           <BookThemeReading
             theme={activeTheme}

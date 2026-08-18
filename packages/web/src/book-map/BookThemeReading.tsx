@@ -70,6 +70,8 @@ function ChapterNode({
   readonly onOpenNode: ((nodeId: string) => void) | undefined;
 }) {
   const { t } = useTranslation();
+  const sameBookRelations = node.relationAnnotations.filter((relation) => relation.href === null);
+  const crossBookRelations = node.relationAnnotations.filter((relation) => relation.href !== null);
   return (
     <li className="book-theme-reading__node" data-node-id={node.nodeId}>
       <div className="book-theme-reading__node-heading">
@@ -103,26 +105,37 @@ function ChapterNode({
           </ul>
         </div>
       ) : null}
-      {node.relationAnnotations.length > 0 ? (
+      {sameBookRelations.length > 0 ? (
         <div className="book-theme-reading__relations">
           <h5>{t("common:bookReading.relations")}</h5>
           <ul>
-            {node.relationAnnotations.map((relation) => (
+            {sameBookRelations.map((relation) => (
               <li key={relation.edgeId}>
                 <span className="book-theme-reading__relation-label">
                   {relationTypeLabel(relation.type, t)} · {t(relation.direction === "from" ? "common:nodeDetails.relationToward" : "common:nodeDetails.relationFrom")}
                 </span>
-                {relation.href ? (
-                  <Link
-                    to={relation.href}
-                    aria-label={`${relationTypeLabel(relation.type, t)} · ${relation.otherNodeTitle}`}
-                  >
-                    {relation.otherNodeTitle}
-                  </Link>
-                ) : <span>{relation.otherNodeTitle}</span>}
+                <span>{relation.otherNodeTitle}</span>
               </li>
             ))}
           </ul>
+        </div>
+      ) : null}
+      {crossBookRelations.length > 0 ? (
+        <div className="book-theme-reading__cross-book-list">
+          {crossBookRelations.map((relation) => (
+            <div className="book-theme-reading__cross-book" key={relation.edgeId}>
+              <span className="book-theme-reading__cross-book-heading">
+                {t("common:bookReading.crossBookConnection", { type: relationTypeLabel(relation.type, t) })}
+              </span>
+              <p className="book-theme-reading__cross-book-target">
+                <span>{t(relation.direction === "from" ? "common:bookReading.crossBookToward" : "common:bookReading.crossBookFrom")}</span>{" "}
+                <strong>{relation.otherNodeTitle}</strong>
+                {relation.otherBookTitle ? <span>{t("common:bookReading.crossBookOtherBook", { title: relation.otherBookTitle })}</span> : null}
+              </p>
+              <p className="book-theme-reading__cross-book-explanation">{relation.explanation}</p>
+              <Link to={relation.href!}>{t("common:bookReading.openCrossBookRelation")}</Link>
+            </div>
+          ))}
         </div>
       ) : null}
     </li>
@@ -156,6 +169,7 @@ function ExpandedChapter({
         chapter={chapterDescriptor(row)}
         routeKey={routeKey}
         availableSourceKeys={availableSourceKeys ?? uniqueSourceKeys(nodes)}
+        showPromotedNodes={false}
         {...(sourceLabels ? { sourceLabels } : {})}
         {...(nodeLabels ? { nodeLabels } : {})}
         {...(onOpenNode ? { onOpenNode } : {})}
@@ -214,6 +228,13 @@ export function BookThemeReading({
           }
           const expanded = expandedChapterKey === row.chapterKey;
           const chapterButtonLabel = t(`common:bookReading.${expanded ? "collapseChapter" : "expandChapter"}`, { title: row.title });
+          // href 只在 book-map-model.ts 判定跨书（fromBookKey !== toBookKey）时才会被填成
+          // panorama URL，同书关系恒为 null——不必新增字段，这个已有信号就是准确的跨书判据。
+          // 折叠状态下就要能扫出来，否则得逐章展开才能发现，66 章的书扫描成本太高。
+          const hasCrossBookRelation = row.nodes.some((node) => node.relationAnnotations.some((relation) => relation.href !== null));
+          const accessibleChapterLabel = hasCrossBookRelation
+            ? `${chapterButtonLabel} · ${t("common:bookReading.crossBookMarker")}`
+            : chapterButtonLabel;
           return (
             <li className={`book-theme-reading__chapter${expanded ? " is-expanded" : ""}`} key={row.chapterKey}>
               <button
@@ -221,12 +242,17 @@ export function BookThemeReading({
                 className="book-theme-reading__chapter-row"
                 aria-expanded={expanded}
                 aria-controls={`book-theme-reading-detail-${row.chapterKey}`}
+                aria-label={accessibleChapterLabel}
                 onClick={() => toggleChapter(row.chapterKey)}
               >
-                <span className="book-theme-reading__chapter-order">{t("common:bookReading.chapterLabel", { order: row.order })}</span>
+                <span className="book-theme-reading__chapter-order">
+                  {t("common:bookReading.chapterLabel", { order: row.order })}
+                  {hasCrossBookRelation ? (
+                    <span className="book-theme-reading__chapter-cross" aria-label={t("common:bookReading.crossBookMarker")}>⊕</span>
+                  ) : null}
+                </span>
                 <span className="book-theme-reading__chapter-title">{row.title}</span>
                 <span className="book-theme-reading__chapter-nodes">{row.nodes.map((node) => node.title).join(" · ")}</span>
-                <span className="book-theme-reading__chapter-action">{chapterButtonLabel}</span>
               </button>
               {expanded ? <ExpandedChapter row={row} bookKey={bookKey} routeKey={routeKey} nodes={row.nodes} availableSourceKeys={availableSourceKeys} sourceLabels={sourceLabels} nodeLabels={nodeLabels} onOpenNode={onOpenNode} /> : null}
             </li>
