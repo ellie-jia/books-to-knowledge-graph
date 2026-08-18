@@ -255,6 +255,6 @@ describe("MobileKnowledgeCanvas", () => {
     // Still fully clickable/openable even though it doesn't match the active focus.
     const otherCard = screen.getByRole("button", { name: /先呈现的原文推断/ });
     otherCard.click();
-    expect(onOpenNode).toHaveBeenCalledWith("n_a2");
+    expect(onOpenNode).toHaveBeenCalledWith("n_a2", { sequence: ["n_a2", "n_a", "n_b"] });
   });
 });

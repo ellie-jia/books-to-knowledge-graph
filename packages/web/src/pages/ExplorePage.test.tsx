@@ -514,6 +514,22 @@ describe("ExplorePage — canvas", () => {
     });
   });
 
+  it("reconstructs an authored Panorama sequence from a deep link and browser history", async () => {
+    stubFetch();
+    const basePath = `/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`;
+    const router = renderAt(`${basePath}&node=n_1`);
+
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+    expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
+
+    await router.navigate(basePath);
+    await vi.waitFor(() => expect(screen.queryByTestId("node-details-title")).toBeNull());
+    await router.navigate(-1);
+
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+    expect(screen.getByRole("heading", { name: "在书里的位置" })).toBeVisible();
+  });
+
   it("removes an invalid ?node value via replace instead of rendering a broken details panel", async () => {
     stubFetch();
     const router = renderAt(`/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph&node=does-not-exist`);
@@ -534,7 +550,8 @@ describe("ExplorePage — canvas", () => {
     await screen.findByTestId("knowledge-panorama");
     fireEvent.click(document.querySelector<HTMLButtonElement>('[data-panorama-theme-id="theme:advantage:theme-a"]')!);
     fireEvent.click(await screen.findByRole("button", { name: "识别谈判僵局" }));
-    await screen.findByTestId("panorama-inspector");
+    expect(await screen.findByTestId("node-details-title")).toHaveTextContent("识别谈判僵局");
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?preset=full-graph&node=n_1"));
 
     await user.click(document.querySelector<HTMLButtonElement>(".node-details-back")!);
     await vi.waitFor(() => {

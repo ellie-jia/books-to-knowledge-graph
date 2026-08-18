@@ -177,6 +177,7 @@ export function ExplorePage() {
   const activePreset = isCanvasView
     ? data.knowledgePresentation.presets.find((preset) => preset.key === effectivePresetKey)
     : undefined;
+  const isPanorama = isCanvasView && activePreset?.kind === "full-graph";
 
   useEffect(() => {
     if (data.kind !== "dataset" || (isCanvasView && activePreset?.kind === "full-graph")) return;
@@ -238,10 +239,22 @@ export function ExplorePage() {
   const openNodeViewReferences = openNode && data.kind === "dataset"
     ? buildNodeViewReferences(routeKey!, openNode.id, data.viewIndex)
     : undefined;
-  const openNodeSequence = useMemo(
-    () => openNode ? resolveNodeSequence(openNode.id, nodeDetailsSequenceIds, nodeById) : undefined,
-    [nodeById, nodeDetailsSequenceIds, openNode],
-  );
+  const openNodeSequence = useMemo(() => {
+    if (!openNode) return undefined;
+
+    const contextualSequence = resolveNodeSequence(openNode.id, nodeDetailsSequenceIds, nodeById);
+    if (contextualSequence) return contextualSequence;
+    if (!isPanorama || data.kind !== "dataset") return undefined;
+
+    // The URL is the durable selection state. Reconstruct the authored theme sequence when a
+    // Panorama node is opened by deep link, refresh, or browser history rather than relying on
+    // the in-memory click context alone.
+    const authoredNodeIds = data.books
+      .flatMap((book) => book.themes)
+      .find((theme) => theme.nodeIds.includes(openNode.id))
+      ?.nodeIds ?? null;
+    return resolveNodeSequence(openNode.id, authoredNodeIds, nodeById);
+  }, [data, isPanorama, nodeById, nodeDetailsSequenceIds, openNode]);
 
   useEffect(() => {
     if (!isInvalidNode) return;
@@ -305,7 +318,6 @@ export function ExplorePage() {
 
   if (data.kind === "redirect") return <Navigate to={data.targetPath} replace />;
 
-  const isPanorama = isCanvasView && activePreset?.kind === "full-graph";
   const mainContent = isPanorama && activePreset ? (
     <KnowledgePanorama
       routeKey={routeKey!}
