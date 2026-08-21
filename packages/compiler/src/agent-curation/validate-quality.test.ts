@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { requiredQualityChecks, validateQualityReview } from "./validate-quality.js";
+import { QUALITY_FACT_CHECK_IDS } from "@bkg/schema";
+import { hashCanonical } from "../fingerprint.js";
+import { validateQualityReview } from "./validate-quality.js";
 
 const SHA = `sha256:${"2".repeat(64)}`;
 describe("quality review registry", () => {
-  it("uses reduced checks for legacy guide-only recuration", () => {
-    const ids = requiredQualityChecks("view_guides", ["guides", "quality-review"]);
-    expect(ids).toEqual(["guide-completeness", "portable-quote-budget", "raw-text-leakage", "forbidden-paths", "prompt-injection-shapes"]);
-    const review = { schemaVersion: 1, profile: "quick", curationScope: "view_guides", requiredStages: ["guides", "quality-review"], requiredQualityChecks: ids, checks: ids.map((id) => ({ id, passed: true, actualCount: 0, details: "ok" })), candidateHash: SHA, passed: true };
-    expect(validateQualityReview(review, "quick", "view_guides", ["guides", "quality-review"]).passed).toBe(true);
+  it("binds the review to Compiler-owned facts", () => {
+    const byId = Object.fromEntries(QUALITY_FACT_CHECK_IDS.map((id) => [id, { id, applicability: "not_applicable", actualCount: 0, passed: true, evidence: "test" }]));
+    const candidateHash = SHA;
+    const factsHash = hashCanonical({ byId, candidateHash });
+    const facts = { schemaVersion: 1 as const, byId, candidateHash, factsHash } as Parameters<typeof validateQualityReview>[2];
+    const review = { schemaVersion: 2, profile: "quick", factsHash, notes: [] };
+    expect(validateQualityReview(review, "quick", facts).factsHash).toBe(factsHash);
   });
 });
-

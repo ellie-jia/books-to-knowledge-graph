@@ -1,4 +1,15 @@
-import { getCurationProfileContract, promotionAssessmentFileSchema, type CurationProfile, type PromotionAssessment } from "@bkg/schema";
+import {
+  getCurationProfileContract,
+  promotionAssessmentFileSchema,
+  type BookMap,
+  type CurationProfile,
+  type PromotionAssessment,
+} from "@bkg/schema";
+import {
+  computeBookMapRetrievalQuality,
+  LARGEST_THEME_NODE_RATIO_LIMIT,
+  OVERBROAD_MIN_ITEM_COUNT,
+} from "./book-map-retrieval-quality.js";
 import { orderPromotionAssessments } from "./promotion-order.js";
 
 export type BookMapValidationInput = {
@@ -17,6 +28,39 @@ export type BookMapValidationResult = {
   /** Kept candidate ref -> selected assessment ref that semantically covers it. */
   readonly coveredBySelectedNode: ReadonlyMap<string, string>;
 };
+
+export const HARD_RISK_RULE = "overbroad_theme AND (repeated_node_cluster OR repeated_boilerplate)";
+
+export type BookMapRetrievalValidationInput =
+  | ReadonlyMap<string, BookMap>
+  | Readonly<Record<string, BookMap>>;
+
+function bookMapEntries(maps: BookMapRetrievalValidationInput): Array<[string, BookMap]> {
+  if (maps instanceof Map) return [...maps.entries()];
+  return Object.entries(maps);
+}
+
+export function assertBookMapRetrievalQuality(maps: BookMapRetrievalValidationInput): void {
+  for (const [, bookMap] of bookMapEntries(maps)) {
+    const facts = computeBookMapRetrievalQuality(bookMap);
+    const overbroad = facts.itemCount >= OVERBROAD_MIN_ITEM_COUNT
+      && facts.largestThemeNodeRatio > LARGEST_THEME_NODE_RATIO_LIMIT;
+    const hasRepeatedNodeCluster = facts.repeatedNodeClusters.length > 0;
+    const repeatedBoilerplateItems = facts.lowDistinctivenessSummaryItems
+      .filter((item) => item.signalCodes.includes("repeated_boilerplate"))
+      .map((item) => item.itemRef);
+    if (!overbroad || (!hasRepeatedNodeCluster && repeatedBoilerplateItems.length === 0)) continue;
+    const matchedSignals = [
+      hasRepeatedNodeCluster ? `repeated_node_cluster(${facts.repeatedNodeClusters.length})` : null,
+      repeatedBoilerplateItems.length > 0 ? `repeated_boilerplate(${repeatedBoilerplateItems.length})` : null,
+    ].filter((signal): signal is string => signal !== null);
+    throw new Error(
+      `Book Map retrieval quality hard gate failed for ${bookMap.book}: ${HARD_RISK_RULE}; `
+      + `matched overbroad_theme(itemCount=${facts.itemCount}, largestThemeNodeRatio=${facts.largestThemeNodeRatio}) `
+      + `and ${matchedSignals.join(" + ")}`,
+    );
+  }
+}
 
 export function validateBookMapAssessments(input: BookMapValidationInput): BookMapValidationResult {
   const parsed = input.assessments.map((assessment) => promotionAssessmentFileSchema.shape.assessments.element.parse(assessment));

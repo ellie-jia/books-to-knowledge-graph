@@ -3,7 +3,7 @@ import { constants as fsConstants } from "node:fs";
 import { lstat, mkdir, open, readFile, readdir, realpath, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionCandidateSetSchema, connectionDispositionArtifactSchema, connectionsSchema, curationCompleteSubmissionSchema, parseBoundedConnectionDispositionArtifactJson, promotionAssessmentFileSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
+import { agentStageCompletionSchema, agentStageRequestSchema, bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionCandidateSetSchema, connectionDispositionArtifactSchema, connectionsSchema, curationCompleteSubmissionSchema, parseBoundedConnectionDispositionArtifactJson, promotionAssessmentFileSchema, qualityFactsSchema, qualityReviewSchema, stageIndex, themeSummaryAssessmentFileSchema, type AgentStage, type AgentCurationProgress, type AgentStageRequest, type CurationRequest, type WorkflowRun } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import { assertNoSymlinkAncestors, readRun } from "../workflow/run-store.js";
@@ -14,7 +14,7 @@ import { assertCurationLockIdentity, parseCurationLock } from "./descriptor.js";
 import { finalizeChapterDigestLocks, validateChapterCompletions } from "../chapter-analysis/finalize.js";
 import { parseAndVerifyGenerationRequest } from "../workflow/generation-request.js";
 import { assertCurationTransferManifestHash } from "../workflow/curation-transfer.js";
-import { validateBookMapAssessments } from "./validate-book-maps.js";
+import { assertBookMapRetrievalQuality, validateBookMapAssessments } from "./validate-book-maps.js";
 import { assertConnectionDispositionPriorAuthoritySnapshot, assertConnectionDispositionReceiptHash, buildConnectionDispositionReceipt, connectionDispositionRelativePath } from "./connection-disposition.js";
 import { validateQualityReview } from "./validate-quality.js";
 import { validateThemeSummaryAssessments } from "./validate-theme-summaries.js";
@@ -26,6 +26,9 @@ import { resolveSkillDestination } from "../skill/manifest.js";
 import { deriveThemeDocuments, derivedThemeDocumentsRelativePath, writeDerivedThemeDocuments } from "./theme-documents.js";
 import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, encodeConnectionCandidateArtifact, generateConnectionCandidates, mergeConnectionSupplements } from "./connection-candidates.js";
 import { loadRelevantPriorConnections } from "./prior-connections.js";
+import { snapshotInputFiles, stageRoots } from "./stage-roots.js";
+import { collectQualityInputs } from "./quality-inputs.js";
+import { computeQualityFacts } from "./quality-facts.js";
 
 function stageRequestPath(workspaceRoot: string, runId: string, stage: AgentStage): string {
   return join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests/${stage}.json`);
@@ -256,75 +259,6 @@ async function assertCandidateMatchesGenerationDecision(
   }
 }
 
-type AgentStageRootContext = Pick<
-  Extract<WorkflowRun, { status: "awaiting_curation" }>,
-  "runId" | "targetRouteKey" | "curationRoot" | "chapterAnalysisRoot" | "affectedBookKeys"
->;
-
-function stageRoots(run: AgentStageRootContext, stage: AgentStage): { inputs: string[]; outputs: string[] } {
-  const privateRoot = `.work/collections/${run.runId}/agent-curation/candidates`;
-  const collectionRoot = `${run.curationRoot}/collections/${run.targetRouteKey}`;
-  switch (stage) {
-    case "chapter-digests": return {
-      inputs: run.chapterAnalysisRoot ? [run.chapterAnalysisRoot] : [],
-      outputs: [
-        `${privateRoot}/chapter-sources`,
-        ...(run.chapterAnalysisRoot ? [run.chapterAnalysisRoot] : []),
-        `${run.curationRoot}/books`,
-      ],
-    };
-    case "book-maps": return {
-      inputs: [`${run.curationRoot}/books`, `${privateRoot}/chapter-sources`],
-      outputs: [
-        `${privateRoot}/promotion-assessments`,
-        `${privateRoot}/theme-summary-assessments.json`,
-        ...run.affectedBookKeys.map((bookKey) => `${run.curationRoot}/books/${bookKey}/book-map.yaml`),
-      ],
-    };
-    case "connections": return { inputs: [`${run.curationRoot}/books`, `${run.curationRoot}/collections/${run.targetRouteKey}/collection.yaml`, `${privateRoot}/promotion-finalizations`, "curation/collections", derivedThemeDocumentsRelativePath(run.runId), connectionCandidatesRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, connectionDispositionRelativePath(run.runId)] };
-    case "presentations": return { inputs: [`${run.curationRoot}/books`, `${collectionRoot}/connections.yaml`], outputs: [`${collectionRoot}/views`] };
-    case "guides": return { inputs: [`${collectionRoot}/views`, `${run.curationRoot}/books`], outputs: [`${collectionRoot}/views`] };
-    case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, connectionDispositionRelativePath(run.runId), `${privateRoot}/theme-summary-assessments.json`], outputs: [`${privateRoot}/quality-review.json`] };
-  }
-}
-
-async function snapshotInputFiles(
-  workspaceRoot: string,
-  roots: readonly string[],
-  excludedOutputs: readonly string[] = [],
-): Promise<{ paths: string[]; bytes: number; hash: string }> {
-  const root = resolve(workspaceRoot);
-  const entries: { path: string; sha256: string; bytes: number }[] = [];
-  const walk = async (relativePath: string): Promise<void> => {
-    const absolute = resolve(root, relativePath);
-    if (!pathInside(root, absolute)) throw new Error(`stage input 路径逃出 workspace：${relativePath}`);
-    let info;
-    try { info = await lstat(absolute); } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      throw error;
-    }
-    if (info.isSymbolicLink()) throw new Error(`stage input 不得是符号链接：${relativePath}`);
-    if (info.isDirectory()) {
-      for (const child of (await readdir(absolute)).sort()) await walk(`${relativePath}/${child}`);
-      return;
-    }
-    if (!info.isFile()) throw new Error(`stage input 必须是普通文件：${relativePath}`);
-    if (isCompilerOwnedLock(relativePath)) return;
-    if (excludedOutputs.some((output) => outputDeclarationMatches(output, relativePath))) return;
-    if (
-      relativePath.includes("/chapter-analysis/")
-      && (relativePath.endsWith("-complete.json")
-        || relativePath.endsWith("-merge.json")
-        || relativePath.endsWith("/agent-self-checks.json"))
-    ) return;
-    const actual = await sha256File(absolute);
-    entries.push({ path: relativePath, ...actual });
-  };
-  for (const inputRoot of roots) await walk(inputRoot);
-  entries.sort((left, right) => left.path.localeCompare(right.path));
-  return { paths: entries.map((entry) => entry.path), bytes: entries.reduce((sum, entry) => sum + entry.bytes, 0), hash: hashCanonical(entries) };
-}
-
 function executionForRun(run: Extract<WorkflowRun, { status: "awaiting_curation" }>): AgentStageRequest["execution"] {
   const decision = run.generationDecision;
   if (!decision || decision.executionMode === "local") return { mode: "local", provider: null, model: null };
@@ -506,6 +440,7 @@ async function validateStageSemantics(
     const curationRequest = await requestForRun(root, run);
     if (themeAssessment.requestHash !== curationRequest.requestHash) throw new Error("theme summary assessment 未绑定当前 curation request");
     validateThemeSummaryAssessments({ affectedBookMaps: maps, assessment: themeAssessment });
+    assertBookMapRetrievalQuality(maps);
     const preparedAnchorLocks: Array<{ bookKey: string; lock: Awaited<ReturnType<typeof computeAnchorLockCandidate>>["lock"] }> = [];
     if (run.chapterAnalysisRoot !== null) {
       for (const bookKey of run.affectedBookKeys) {
@@ -571,20 +506,23 @@ async function validateStageSemantics(
     return;
   }
   const review = qualityReviewSchema.parse(JSON.parse(await readFile(join(privateRoot, "quality-review.json"), "utf8")));
-  if (expectedCandidateHash === undefined || review.candidateHash !== expectedCandidateHash) throw new Error("quality review 未绑定当前 candidate input hash");
   if (stages.includes("book-maps")) {
     const maps = await readBookMaps(root, run);
     const assessment = themeSummaryAssessmentFileSchema.parse(JSON.parse(await readFile(join(privateRoot, "theme-summary-assessments.json"), "utf8")));
     if (assessment.runId !== run.runId) throw new Error("theme summary assessment 未绑定当前 run");
     const curationRequest = await requestForRun(root, run);
     if (assessment.requestHash !== curationRequest.requestHash) throw new Error("theme summary assessment 未绑定当前 curation request");
-    const validated = validateThemeSummaryAssessments({ affectedBookMaps: maps, assessment });
-    const grounding = review.checks.find((check) => check.id === "theme-summary-grounding");
-    if (!grounding || !grounding.passed || grounding.actualCount !== validated.entries.length) {
-      throw new Error("theme-summary-grounding 必须与当前 run 验证通过的逐主题 assessment 数量一致");
-    }
+    validateThemeSummaryAssessments({ affectedBookMaps: maps, assessment });
   }
-  validateQualityReview(review, profile, run.curationScope, stages);
+  const facts = computeQualityFacts(await collectQualityInputs({
+    mode: "stage_candidate",
+    workspaceRoot: root,
+    runCurationRoot: run.curationRoot,
+    runRoot: `.work/collections/${run.runId}`,
+    routeKey: run.targetRouteKey,
+    profile,
+  }));
+  validateQualityReview(review, profile, facts);
 }
 
 export async function inspectAgentCuration(workspaceRoot: string, runId: string): Promise<Record<string, unknown>> {
@@ -647,6 +585,20 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
         totalInputBudgetBytes: transferManifest.totals.maxInputBytes,
       });
     }
+  }
+  if (stage === "quality-review") {
+    const facts = qualityFactsSchema.parse(computeQualityFacts(await collectQualityInputs({
+      mode: "stage_candidate",
+      workspaceRoot,
+      runCurationRoot: run.curationRoot,
+      runRoot: `.work/collections/${run.runId}`,
+      routeKey: run.targetRouteKey,
+      profile: progress.profile,
+    })));
+    const factsPath = join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests/quality-facts.json`);
+    await mkdir(dirname(factsPath), { recursive: true, mode: 0o700 });
+    await writeFile(factsPath, canonicalJsonFile(facts), { encoding: "utf8", mode: 0o600 });
+    input = await snapshotInputFiles(workspaceRoot, roots.inputs, roots.outputs);
   }
   if (stageBudget && input.bytes > stageBudget.maxInputBytes) throw new Error(`${stage} 实际输入 ${input.bytes} bytes 超过确认上限 ${stageBudget.maxInputBytes}`);
   if (stage === "chapter-digests" && transferManifest.upstreamOutputCeilings.length !== 1) throw new Error("chapter-digests 缺少确认的 upstream output ceiling");
@@ -753,7 +705,6 @@ export async function assertAgentCurationGatePassed(workspaceRoot: string, runId
   const qualityPath = join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/candidates/quality-review.json`);
   const quality = qualityReviewSchema.parse(JSON.parse(await readFile(qualityPath, "utf8")));
   const qualityRequest = agentStageRequestSchema.parse(JSON.parse(await readFile(stageRequestPath(workspaceRoot, runId, "quality-review"), "utf8")));
-  if (quality.candidateHash !== qualityRequest.inputHash) throw new Error("Gate 7 quality review 未绑定 request input hash");
   const curationRequestPath = join(resolve(workspaceRoot), `.work/collections/${runId}/curation-request.json`);
   const curationRequest = parseAndVerifyCurationRequest(await readFile(curationRequestPath, "utf8"), progress.requestHash);
   const roots = stageRoots({
@@ -780,5 +731,13 @@ export async function assertAgentCurationGatePassed(workspaceRoot: string, runId
       }
     }
   }
-  if (!quality.passed || quality.checks.some((check) => !check.passed)) throw new Error("Gate 7 quality review 未通过");
+  const facts = computeQualityFacts(await collectQualityInputs({
+    mode: "stage_candidate",
+    workspaceRoot,
+    runCurationRoot: curationRequest.candidateCurationRoot,
+    runRoot: `.work/collections/${runId}`,
+    routeKey: run.targetRouteKey,
+    profile: progress.profile,
+  }));
+  validateQualityReview(quality, progress.profile, facts);
 }

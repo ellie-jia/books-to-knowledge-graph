@@ -17,6 +17,7 @@ import { hashCanonical } from "../fingerprint.js";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { withPublicationReadLock } from "../publication/publication-lock.js";
 import { assertNoSymlinkAncestors } from "../workflow/run-store.js";
+import type { AuthorityReader } from "../publication/authority-inventory.js";
 
 export type PriorConnection = {
   readonly ref: ScopedPriorRef;
@@ -261,6 +262,52 @@ export async function loadRelevantPriorConnectionsUnderPublicationLock(
   collectionBookKeys: readonly string[],
 ): Promise<PriorConnectionsResult> {
   return loadRelevantPriorConnectionsUnlocked(workspaceRoot, collectionBookKeys);
+}
+
+/** Recomputes the global relevant-prior snapshot exclusively from frozen inventory bytes. */
+export async function loadRelevantPriorConnectionsFromReader(
+  reader: AuthorityReader,
+  collectionBookKeys: readonly string[],
+): Promise<PriorConnectionsResult> {
+  const parsedCollectionBookKeys = collectionBookKeys.map((bookKey) => semanticKeySchema.parse(bookKey));
+  if (parsedCollectionBookKeys.length === 0 || new Set(parsedCollectionBookKeys).size !== parsedCollectionBookKeys.length) {
+    throw new Error("collectionBookKeys 必须是非空且不重复的 semantic keys");
+  }
+  const targetBooks = new Set(parsedCollectionBookKeys);
+  const priorConnections: PriorConnection[] = [];
+  const authoritySnapshot: Array<{ routeKey: string; bookKeys: readonly string[]; collectionHash: string; connectionsHash: string | null }> = [];
+  for (const name of [...await reader.list(CURATION_COLLECTIONS_DIR)].sort(compare)) {
+    const routeKey = routeKeySchema.parse(name);
+    const collectionRaw = await reader.readText(`${CURATION_COLLECTIONS_DIR}/${routeKey}/collection.yaml`);
+    const collection = collectionCurationSchema.parse(parseYaml(collectionRaw));
+    const routeBookKeys = new Set(collection.bookKeys);
+    if (!collection.bookKeys.some((bookKey) => targetBooks.has(bookKey))) {
+      authoritySnapshot.push({ routeKey, bookKeys: [...collection.bookKeys], collectionHash: hashCanonical(collectionRaw), connectionsHash: null });
+      continue;
+    }
+    const connectionsRaw = await reader.readText(`${CURATION_COLLECTIONS_DIR}/${routeKey}/connections.yaml`);
+    const connections = connectionsSchema.parse(parseYaml(connectionsRaw));
+    for (const connection of [...connections.connections].sort((left, right) => compare(left.key, right.key))) {
+      assertEndpointRouteMembers(routeKey, routeBookKeys, connection);
+      const fromBook = parseScopedRef(connection.from).scope;
+      const toBook = parseScopedRef(connection.to).scope;
+      if (!targetBooks.has(fromBook) || !targetBooks.has(toBook)) continue;
+      assertRetainedConnectionMembers(routeKey, routeBookKeys, targetBooks, connection);
+      priorConnections.push({ ref: { routeKey, connectionKey: connection.key, connectionHash: hashCanonical(connection) }, connection });
+    }
+    authoritySnapshot.push({
+      routeKey,
+      bookKeys: [...collection.bookKeys],
+      collectionHash: hashCanonical(collectionRaw),
+      connectionsHash: hashCanonical({ collection: collectionRaw, connections: connectionsRaw }),
+    });
+  }
+  priorConnections.sort((left, right) => compare(left.ref.routeKey, right.ref.routeKey) || compare(left.ref.connectionKey, right.ref.connectionKey));
+  return {
+    collectionBookKeys: [...parsedCollectionBookKeys],
+    priorConnections: priorConnectionsSchema.parse(priorConnections),
+    priorAuthoritySnapshotHash: hashCanonical(authoritySnapshot),
+  };
 }
 
 export const discoverRelevantPriorConnections = loadRelevantPriorConnections;

@@ -11,9 +11,9 @@ import { hashCurationTreeSnapshot, snapshotCurationTree } from "../workflow/cura
 import { casAdvanceRun, createRun, readRun } from "../workflow/run-store.js";
 import { assertAgentCurationGatePassed, completeAgentCuration, prepareAgentStage, validateAgentStage } from "./actions.js";
 import { seedAgentCurationTestWorkspace } from "./test-support.js";
-import { requiredQualityChecks } from "./validate-quality.js";
 import { connectionCandidatesRelativePath, mergeConnectionSupplements, type AgentSupplementThemePair } from "./connection-candidates.js";
 import { connectionDispositionRelativePath } from "./connection-disposition.js";
+import { DIGEST_CONTRACT_FINGERPRINT } from "../chapter-analysis/contract.js";
 
 const STAGES: AgentStage[] = ["book-maps", "connections", "presentations", "guides", "quality-review"];
 const SHA = `sha256:${"c".repeat(64)}`;
@@ -96,7 +96,25 @@ function digestFor(bookKey: string) {
 
 async function seedSemanticCuration(root: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>, bookKeys: readonly string[]): Promise<void> {
   for (const bookKey of bookKeys) {
-    await writeYaml(join(root, run.curationRoot, "books", bookKey, "chapter-digests/ch01.yaml"), digestFor(bookKey));
+    const digest = digestFor(bookKey);
+    await writeYaml(join(root, run.curationRoot, "books", bookKey, "chapter-digests/ch01.yaml"), digest);
+    await writeFile(join(root, run.curationRoot, "books", bookKey, "chapter-digests.lock.json"), canonicalJsonFile({
+      schemaVersion: 2,
+      bookKey,
+      entries: [{
+        chapterKey: "ch01",
+        chapterContentHash: SHA,
+        plannerFingerprint: SHA,
+        digestContractFingerprint: DIGEST_CONTRACT_FINGERPRINT,
+        chunkPlanHash: SHA,
+        chunkCount: 1,
+        chunkCompletions: [{ chunkKey: "ch01--001", requestHash: SHA, completionHash: SHA }],
+        mergeReceiptHash: SHA,
+        digestHash: hashCanonical(digest),
+        sourceRefs: ["source-one"],
+        promotedNodeRefs: ["core-practice"],
+      }],
+    }), "utf8");
     await writeYaml(join(root, run.curationRoot, "books", bookKey, "book-map.yaml"), {
       book: bookKey, short_title: bookKey, focus_summary: `${bookKey} fixture`,
       sources: { "source-one": { chapterHint: "第一章", rangeHint: "p001", quoteHint: "可复用" } },
@@ -167,8 +185,8 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
     paths.push(`${run.curationRoot}/collections/${run.targetRouteKey}/views/overview.yaml`);
   } else {
     const path = `${privateRoot}/quality-review.json`;
-    const checks = requiredQualityChecks(run.curationScope, STAGES);
-    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 1, profile: "standard", curationScope: run.curationScope, requiredStages: STAGES, requiredQualityChecks: checks, checks: checks.map((id) => ({ id, passed: true, actualCount: id === "theme-summary-grounding" ? bookKeys.length : 0, details: "recorded structural protocol" })), candidateHash: request.inputHash, passed: true }), "utf8");
+    const qualityFacts = JSON.parse(await readFile(join(root, `.work/collections/${run.runId}/agent-curation/requests/quality-facts.json`), "utf8")) as { factsHash: string };
+    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 2, profile: "standard", factsHash: qualityFacts.factsHash, notes: [] }), "utf8");
     paths.push(path);
   }
   return Promise.all(paths.map(async (path) => {
