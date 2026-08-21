@@ -1,11 +1,20 @@
 from books_to_kg.anchors import ParagraphInput, build_anchors
 from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG
 from books_to_kg.resolver.match import CandidateBasis, ConfirmedAnchor, MigrationStatus, migrate_anchor
+from books_to_kg.source_blocks import SourcePosition
 
 
 def _current(*pairs):
     return build_anchors(
-        tuple(ParagraphInput(spine_href=href, chapter_key="ch01", text=text) for href, text in pairs)
+        tuple(
+            ParagraphInput(
+                document_ref=href,
+                chapter_key="ch01",
+                text=text,
+                source_position=SourcePosition(kind="epub", payload={"href": href, "fragment": None}),
+            )
+            for href, text in pairs
+        )
     )
 
 

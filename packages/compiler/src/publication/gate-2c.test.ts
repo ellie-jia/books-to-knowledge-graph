@@ -58,7 +58,7 @@ async function padBookBody(root: string, bookKey: string, letter: string): Promi
         3,
       ),
   );
-  const spineHref = `synthetic/${bookKey}-filler.xhtml`;
+  const documentRef = `synthetic/${bookKey}-filler.xhtml`;
   const fillerHashes = fillerTexts.map(sha256Text);
   const fillerAnchorIds = fillerTexts.map(
     (_, index) => `pa_${bookKey.replace(/-/g, "")}fill${String(index + 1).padStart(2, "0")}`,
@@ -68,8 +68,8 @@ async function padBookBody(root: string, bookKey: string, letter: string): Promi
   anchorsFile.anchors.push(
     ...fillerTexts.map((_text, index) => ({
       anchorId: fillerAnchorIds[index],
-      spineHref,
-      fragment: null,
+      documentRef,
+      sourcePosition: { kind: "epub", href: documentRef, fragment: null },
       textHash: fillerHashes[index],
       occurrenceIndexAmongSameHash: 0,
       previousHash: index > 0 ? fillerHashes[index - 1] : null,

@@ -72,7 +72,14 @@ def extract_epub(path: Path, config: ParserConfig) -> EpubExtraction:
             texts, removed = extract_blocks(container.read_text(href), config)
             sanitized_removed += removed
             for text in texts:
-                paragraphs.append(ParagraphInput(spine_href=href, chapter_key=chapter.chapter_key, text=text))
+                paragraphs.append(
+                    ParagraphInput(
+                        document_ref=href,
+                        chapter_key=chapter.chapter_key,
+                        text=text,
+                        source_position=SourcePosition(kind="epub", payload={"href": href, "fragment": None}),
+                    )
+                )
 
     # 被排除文档也要量一次正文，否则无法判断"未编目内容占多少"
     excluded_characters = 0
@@ -100,9 +107,9 @@ def to_extracted_document(extraction: EpubExtraction) -> ExtractedDocument:
     for paragraph in extraction.paragraphs:
         blocks_by_chapter[paragraph.chapter_key].append(
             SourceBlock(
-                document_ref=paragraph.spine_href,
+                document_ref=paragraph.document_ref,
                 text=paragraph.text,
-                position=SourcePosition(kind="epub", payload={"href": paragraph.spine_href, "fragment": ""}),
+                position=paragraph.source_position,
             )
         )
 

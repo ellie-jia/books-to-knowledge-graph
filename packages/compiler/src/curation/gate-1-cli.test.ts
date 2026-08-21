@@ -59,7 +59,7 @@ function itemKeys(bookKey: string, count: number): string[] {
 async function writeBook(root: string, bookKey: string, count: number): Promise<void> {
   const anchors: BuiltAnchor[] = buildAnchors(
     Array.from({ length: count }, (_, i) => ({
-      spineHref: "text/ch01.xhtml",
+      documentRef: "text/ch01.xhtml",
       chapterKey: "ch01",
       text: `${bookKey} 第${i + 1}段正文，内容占位。`,
     })),
@@ -76,9 +76,11 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
     language: "zh-CN",
     sourceFile: `data/books/${bookKey}.epub`,
         sourceSha256: `sha256:${"7".repeat(64)}`,
+        sourceFormat: "epub",
+        parserProfile: "epub-v1",
         parserFingerprint: TEST_PARSER_FINGERPRINT,
         parserDescriptor: TEST_PARSER_DESCRIPTOR,
-        bookPackageSchemaVersion: 3,
+        bookPackageSchemaVersion: 4,
     sourceGranularity: "paragraph",
     traceabilityStatus: "ready",
     contentType: "text",
@@ -91,8 +93,8 @@ async function writeBook(root: string, bookKey: string, count: number): Promise<
     bookKey,
     anchors: anchors.map((a) => ({
       anchorId: a.anchorId,
-      spineHref: a.spineHref,
-      fragment: null,
+      documentRef: a.documentRef,
+      sourcePosition: { kind: "epub", href: a.documentRef, fragment: null },
       textHash: a.textHash,
       occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
       previousHash: a.previousHash,

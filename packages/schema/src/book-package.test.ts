@@ -11,7 +11,8 @@ import {
 const SHA_A = `sha256:${"a".repeat(64)}`;
 const SHA_B = `sha256:${"b".repeat(64)}`;
 const SHA_C = `sha256:${"c".repeat(64)}`;
-const normalizationConfig = {
+const formatConfig = {
+  sourceFormat: "epub" as const,
   unicode_normalization: "NFC",
   extraction_backend: "stdlib-zipfile-elementtree-htmlparser",
   min_paragraph_characters: 2,
@@ -23,17 +24,19 @@ const normalizationConfig = {
   max_entry_uncompressed_bytes: 50 * 1024 * 1024,
   max_total_uncompressed_bytes: 300 * 1024 * 1024,
   max_compression_ratio: 200,
-  text_unit_contract: "unicode-scalar-v1",
-  max_paragraph_unicode_scalars: 12000,
-  max_paragraph_utf8_bytes: 36000,
+  text_unit_contract: "unicode-scalar-v1" as const,
+  max_paragraph_unicode_scalars: 12000 as const,
+  max_paragraph_utf8_bytes: 36000 as const,
 };
 const descriptorPayload = {
   parserCodeVersion: "1.0.0",
   anchorSchemaVersion: 1,
-  bookPackageSchemaVersion: 3 as const,
-  parserConfigHash: parserConfigHash(normalizationConfig),
+  bookPackageSchemaVersion: 4 as const,
+  sourceFormat: "epub" as const,
+  parserProfile: "epub-v1",
+  parserConfigHash: parserConfigHash(formatConfig),
   extractionBackend: "stdlib-zipfile-elementtree-htmlparser",
-  normalizationConfig,
+  formatConfig,
   pythonVersion: "3.12.0",
   unicodeVersion: "15.0.0",
 };
@@ -46,9 +49,11 @@ const manifest = {
   language: "zh-CN",
   sourceFile: "fixtures/ui/minimal/books/fixture-alpha.txt",
   sourceSha256: SHA_A,
+  sourceFormat: "epub" as const,
+  parserProfile: "epub-v1",
   parserFingerprint: descriptor.parserFingerprint,
   parserDescriptor: descriptor,
-  bookPackageSchemaVersion: 3,
+  bookPackageSchemaVersion: 4,
   sourceGranularity: "paragraph",
   traceabilityStatus: "ready",
   contentType: "text",
@@ -89,18 +94,18 @@ describe("bookManifestSchema", () => {
 
   it("rejects forged descriptor hashes after configuration changes", () => {
     const changedConfig = {
-      ...normalizationConfig,
-      min_paragraph_count: normalizationConfig.min_paragraph_count + 1,
+      ...formatConfig,
+      min_paragraph_count: formatConfig.min_paragraph_count + 1,
     };
     expect(
       bookManifestSchema.safeParse({
         ...manifest,
-        parserDescriptor: { ...descriptor, normalizationConfig: changedConfig },
+        parserDescriptor: { ...descriptor, formatConfig: changedConfig },
       }).success,
     ).toBe(false);
     const changedPayload = {
       ...descriptorPayload,
-      normalizationConfig: changedConfig,
+      formatConfig: changedConfig,
       parserConfigHash: parserConfigHash(changedConfig),
     };
     expect(
@@ -111,28 +116,49 @@ describe("bookManifestSchema", () => {
     ).toBe(false);
   });
 
-  it("rejects a Book Package v2 manifest — bookPackageSchemaVersion is a literal 3", () => {
-    expect(bookManifestSchema.safeParse({ ...manifest, bookPackageSchemaVersion: 2 }).success).toBe(false);
+  it("rejects a Book Package v3 manifest — bookPackageSchemaVersion is a literal 4", () => {
+    expect(bookManifestSchema.safeParse({ ...manifest, bookPackageSchemaVersion: 3 }).success).toBe(false);
     expect(
       bookManifestSchema.safeParse({
         ...manifest,
-        parserDescriptor: { ...descriptor, bookPackageSchemaVersion: 2 },
+        parserDescriptor: { ...descriptor, bookPackageSchemaVersion: 3 },
       }).success,
     ).toBe(false);
   });
 
+  it("rejects a formatConfig whose sourceFormat disagrees with the descriptor's", () => {
+    const otherFormatPayload = { ...descriptorPayload, sourceFormat: "html" as const };
+    expect(
+      bookManifestSchema.safeParse({
+        ...manifest,
+        parserDescriptor: {
+          ...otherFormatPayload,
+          parserFingerprint: parserDescriptorFingerprint(otherFormatPayload),
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects manifest.sourceFormat disagreeing with parserDescriptor.sourceFormat", () => {
+    expect(bookManifestSchema.safeParse({ ...manifest, sourceFormat: "html" }).success).toBe(false);
+  });
+
+  it("rejects manifest.parserProfile disagreeing with parserDescriptor.parserProfile", () => {
+    expect(bookManifestSchema.safeParse({ ...manifest, parserProfile: "html-v1" }).success).toBe(false);
+  });
+
   it("uses Python-compatible exponent spelling for fractional parser config values", () => {
-    const exponentConfig = { ...normalizationConfig, min_nav_coverage_ratio: 1e-7 };
+    const exponentConfig = { ...formatConfig, min_nav_coverage_ratio: 1e-7 };
     const exponentPayload = {
       ...descriptorPayload,
-      normalizationConfig: exponentConfig,
+      formatConfig: exponentConfig,
       parserConfigHash: parserConfigHash(exponentConfig),
     };
     const exponentDescriptor = {
       ...exponentPayload,
       parserFingerprint: parserDescriptorFingerprint(exponentPayload),
     };
-    expect(exponentDescriptor.parserConfigHash).toBe("cfg_656d2b21cc74");
+    expect(exponentDescriptor.parserConfigHash).toBe("cfg_d04ae646f772");
     expect(
       bookManifestSchema.safeParse({
         ...manifest,
@@ -211,8 +237,8 @@ describe("anchorsFileSchema", () => {
       anchors: [
         {
           anchorId: "pa_alpha01",
-          spineHref: "fixture/ch01.xhtml",
-          fragment: null,
+          documentRef: "fixture/ch01.xhtml",
+          sourcePosition: { kind: "epub", href: "fixture/ch01.xhtml", fragment: null },
           textHash: SHA_A,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,
@@ -225,14 +251,34 @@ describe("anchorsFileSchema", () => {
     expect(anchorsFileSchema.parse(anchors)).toBeTruthy();
   });
 
+  it("rejects a sourcePosition whose kind doesn't match its own shape", () => {
+    const bad = {
+      bookKey: "fixture-alpha",
+      anchors: [
+        {
+          anchorId: "pa_alpha01",
+          documentRef: "page/000001",
+          sourcePosition: { kind: "pdf", href: "fixture/ch01.xhtml", fragment: null },
+          textHash: SHA_A,
+          occurrenceIndexAmongSameHash: 0,
+          previousHash: null,
+          nextHash: null,
+          chapterKey: "ch01",
+          paragraphOrder: 1,
+        },
+      ],
+    };
+    expect(anchorsFileSchema.safeParse(bad).success).toBe(false);
+  });
+
   it("rejects duplicate anchorIds", () => {
     const dup = {
       bookKey: "fixture-alpha",
       anchors: [
         {
           anchorId: "pa_alpha01",
-          spineHref: "fixture/ch01.xhtml",
-          fragment: null,
+          documentRef: "fixture/ch01.xhtml",
+          sourcePosition: { kind: "epub", href: "fixture/ch01.xhtml", fragment: null },
           textHash: SHA_A,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,
@@ -242,8 +288,8 @@ describe("anchorsFileSchema", () => {
         },
         {
           anchorId: "pa_alpha01",
-          spineHref: "fixture/ch01.xhtml",
-          fragment: null,
+          documentRef: "fixture/ch01.xhtml",
+          sourcePosition: { kind: "epub", href: "fixture/ch01.xhtml", fragment: null },
           textHash: SHA_C,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,

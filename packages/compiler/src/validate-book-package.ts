@@ -32,6 +32,15 @@ export function validateBookPackageConsistency(book: LoadedBook): void {
     );
   }
 
+  for (const anchor of book.anchors.anchors) {
+    if (anchor.sourcePosition.kind !== book.manifest.sourceFormat) {
+      throw new Error(
+        `${bookKey}：anchorId ${anchor.anchorId} 的 sourcePosition.kind（${anchor.sourcePosition.kind}）` +
+          `与 manifest.sourceFormat（${book.manifest.sourceFormat}）不一致`,
+      );
+    }
+  }
+
   const seenChapterKeys = new Set<string>();
   const seenChapterOrders = new Set<number>();
   for (const chapter of book.chapters.chapters) {
@@ -156,8 +165,8 @@ function sha256OfText(text: string): string {
 }
 
 /** parser/books_to_kg/anchors.py::compute_anchor_id 的逐字节 TypeScript 镜像。 */
-function computeAnchorId(spineHref: string, textHash: string, occurrenceIndex: number): string {
-  const payload = [spineHref, textHash, String(occurrenceIndex)].join("\0");
+function computeAnchorId(documentRef: string, textHash: string, occurrenceIndex: number): string {
+  const payload = [documentRef, textHash, String(occurrenceIndex)].join("\0");
   const digest = createHash("sha256").update(payload, "utf8").digest("hex");
   return `pa_${digest.slice(0, 12)}`;
 }
@@ -168,7 +177,7 @@ function computeAnchorId(spineHref: string, textHash: string, occurrenceIndex: n
  * 的 TypeScript 镜像，只用于正式 curation 加载路径——`validateBookPackageConsistency`
  * 保持不变，因为它同时也被使用占位哈希的 synthetic fixture 消费。
  *
- * occurrenceIndex/previousHash/nextHash 只在同一 spineHref 内计数/相邻，与章节归属无关，
+ * occurrenceIndex/previousHash/nextHash 只在同一 documentRef 内计数/相邻，与章节归属无关，
  * 因此必须按全书 canonical 顺序（paragraphOrder 升序，即 Parser 原始解析顺序）重建，
  * 不能按章节分别处理。
  */
@@ -190,7 +199,7 @@ export function verifyAnchorIdentityReproducible(book: LoadedBook): void {
   const occurrenceSeen = new Map<string, number>();
   orderedAnchors.forEach((anchorRecord, index) => {
     const textHash = textHashes[index]!;
-    const occurrenceKey = `${anchorRecord.spineHref}\0${textHash}`;
+    const occurrenceKey = `${anchorRecord.documentRef}\0${textHash}`;
     const occurrenceIndex = occurrenceSeen.get(occurrenceKey) ?? 0;
     occurrenceSeen.set(occurrenceKey, occurrenceIndex + 1);
 
@@ -205,7 +214,7 @@ export function verifyAnchorIdentityReproducible(book: LoadedBook): void {
           `（${occurrenceIndex}）与 anchors.json 记录（${anchorRecord.occurrenceIndexAmongSameHash}）不一致`,
       );
     }
-    const recomputedAnchorId = computeAnchorId(anchorRecord.spineHref, textHash, occurrenceIndex);
+    const recomputedAnchorId = computeAnchorId(anchorRecord.documentRef, textHash, occurrenceIndex);
     if (recomputedAnchorId !== anchorRecord.anchorId) {
       throw new Error(
         `${bookKey}：anchorId ${anchorRecord.anchorId} 无法由当前段落正文重新推出（重算得到 ${recomputedAnchorId}）`,
@@ -213,10 +222,10 @@ export function verifyAnchorIdentityReproducible(book: LoadedBook): void {
     }
 
     const previousSameDoc =
-      index > 0 && orderedAnchors[index - 1]!.spineHref === anchorRecord.spineHref;
+      index > 0 && orderedAnchors[index - 1]!.documentRef === anchorRecord.documentRef;
     const nextSameDoc =
       index + 1 < orderedAnchors.length &&
-      orderedAnchors[index + 1]!.spineHref === anchorRecord.spineHref;
+      orderedAnchors[index + 1]!.documentRef === anchorRecord.documentRef;
     const expectedPreviousHash = previousSameDoc ? textHashes[index - 1]! : null;
     const expectedNextHash = nextSameDoc ? textHashes[index + 1]! : null;
     if (anchorRecord.previousHash !== expectedPreviousHash) {

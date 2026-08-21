@@ -13,8 +13,8 @@ const sha = (seed: string) => `sha256:${seed.repeat(64).slice(0, 64)}`;
 const anchors: AnchorsFile = {
   bookKey: "alpha",
   anchors: [
-    { anchorId: "pa_000001", chapterKey: "ch01", paragraphOrder: 1, textHash: sha("a"), spineHref: "ch01.xhtml", fragment: null, occurrenceIndexAmongSameHash: 0, previousHash: null, nextHash: null },
-    { anchorId: "pa_000002", chapterKey: "ch02", paragraphOrder: 1, textHash: sha("b"), spineHref: "ch02.xhtml", fragment: null, occurrenceIndexAmongSameHash: 0, previousHash: null, nextHash: null },
+    { anchorId: "pa_000001", chapterKey: "ch01", paragraphOrder: 1, textHash: sha("a"), documentRef: "ch01.xhtml", sourcePosition: { kind: "epub", href: "ch01.xhtml", fragment: null }, occurrenceIndexAmongSameHash: 0, previousHash: null, nextHash: null },
+    { anchorId: "pa_000002", chapterKey: "ch02", paragraphOrder: 1, textHash: sha("b"), documentRef: "ch02.xhtml", sourcePosition: { kind: "epub", href: "ch02.xhtml", fragment: null }, occurrenceIndexAmongSameHash: 0, previousHash: null, nextHash: null },
   ],
 };
 const plan: ChapterChunkPlan = {

@@ -6,11 +6,16 @@ import {
 } from "./validate-book-package.js";
 
 const parserDescriptor = {
-  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 3 as const,
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 4 as const,
+  sourceFormat: "epub" as const, parserProfile: "epub-v1",
   parserConfigHash: "cfg_123456789abc", extractionBackend: "test-parser",
-  normalizationConfig: { unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1, text_unit_contract: "unicode-scalar-v1", max_paragraph_unicode_scalars: 12000, max_paragraph_utf8_bytes: 36000 },
+  formatConfig: { sourceFormat: "epub" as const, unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1, text_unit_contract: "unicode-scalar-v1" as const, max_paragraph_unicode_scalars: 12000 as const, max_paragraph_utf8_bytes: 36000 as const },
   pythonVersion: "3.12.0", unicodeVersion: "15.0.0", parserFingerprint: "parser_fixture0",
 };
+
+function epubPosition(href: string, fragment: string | null = null) {
+  return { kind: "epub" as const, href, fragment };
+}
 
 function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
   return {
@@ -21,9 +26,11 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
       language: "zh-CN",
       sourceFile: "fixtures/ui/minimal/books/fixture-alpha.txt",
       sourceSha256: "sha256:aaaa1111",
+      sourceFormat: "epub" as const,
+      parserProfile: "epub-v1",
       parserFingerprint: "parser_fixture0",
       parserDescriptor,
-      bookPackageSchemaVersion: 3,
+      bookPackageSchemaVersion: 4,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       contentType: "text",
@@ -39,8 +46,8 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
       anchors: [
         {
           anchorId: "pa_alpha01",
-          spineHref: "fixture/ch01.xhtml",
-          fragment: null,
+          documentRef: "fixture/ch01.xhtml",
+          sourcePosition: epubPosition("fixture/ch01.xhtml"),
           textHash: "sha256:a1a1",
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,
@@ -50,8 +57,8 @@ function makeBook(overrides: Partial<LoadedBook> = {}): LoadedBook {
         },
         {
           anchorId: "pa_alpha02",
-          spineHref: "fixture/ch01.xhtml",
-          fragment: null,
+          documentRef: "fixture/ch01.xhtml",
+          sourcePosition: epubPosition("fixture/ch01.xhtml"),
           textHash: "sha256:a2a2",
           occurrenceIndexAmongSameHash: 0,
           previousHash: "sha256:a1a1",
@@ -176,8 +183,8 @@ describe("validateBookPackageConsistency", () => {
           ...base.anchors.anchors,
           {
             anchorId: "pa_alpha03",
-            spineHref: "fixture/ch01.xhtml",
-            fragment: null,
+            documentRef: "fixture/ch01.xhtml",
+            sourcePosition: epubPosition("fixture/ch01.xhtml"),
             textHash: "sha256:a3a3",
             occurrenceIndexAmongSameHash: 0,
             previousHash: "sha256:a2a2",
@@ -276,8 +283,8 @@ describe("validateBookPackageConsistency", () => {
           ...base.anchors.anchors,
           {
             anchorId: "pa_alpha03",
-            spineHref: "fixture/ch02.xhtml",
-            fragment: null,
+            documentRef: "fixture/ch02.xhtml",
+            sourcePosition: epubPosition("fixture/ch02.xhtml"),
             textHash: "sha256:a3a3",
             occurrenceIndexAmongSameHash: 0,
             previousHash: null,
@@ -313,7 +320,7 @@ describe("validateBookPackageConsistency", () => {
  */
 type GoldenAnchorRow = {
   readonly anchorId: string;
-  readonly spineHref: string;
+  readonly documentRef: string;
   readonly textHash: string;
   readonly occurrenceIndexAmongSameHash: number;
   readonly previousHash: string | null;
@@ -326,7 +333,7 @@ type GoldenAnchorRow = {
 const GOLDEN_ANCHOR_ROWS: readonly GoldenAnchorRow[] = [
   {
     anchorId: "pa_5bb1da484cf0",
-    spineHref: "text/ch01.xhtml",
+    documentRef: "text/ch01.xhtml",
     textHash: "sha256:aa3ec16e6acc809d8b2818662276256abfd2f1b441cb51574933f3d4bd115d11",
     occurrenceIndexAmongSameHash: 0,
     previousHash: null,
@@ -337,7 +344,7 @@ const GOLDEN_ANCHOR_ROWS: readonly GoldenAnchorRow[] = [
   },
   {
     anchorId: "pa_ca43e1d86240",
-    spineHref: "text/ch01.xhtml",
+    documentRef: "text/ch01.xhtml",
     textHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
     occurrenceIndexAmongSameHash: 0,
     previousHash: "sha256:aa3ec16e6acc809d8b2818662276256abfd2f1b441cb51574933f3d4bd115d11",
@@ -348,7 +355,7 @@ const GOLDEN_ANCHOR_ROWS: readonly GoldenAnchorRow[] = [
   },
   {
     anchorId: "pa_928511a8c5df",
-    spineHref: "text/ch01.xhtml",
+    documentRef: "text/ch01.xhtml",
     textHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
     occurrenceIndexAmongSameHash: 1,
     previousHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
@@ -359,7 +366,7 @@ const GOLDEN_ANCHOR_ROWS: readonly GoldenAnchorRow[] = [
   },
   {
     anchorId: "pa_1167d40ec7b7",
-    spineHref: "text/ch02.xhtml",
+    documentRef: "text/ch02.xhtml",
     textHash: "sha256:20babc10f5a1ad46df4a7be0892bb8397334c94326dc172843ea4af117625c26",
     occurrenceIndexAmongSameHash: 0,
     previousHash: null,
@@ -397,8 +404,8 @@ function makeGoldenBook(overrides: {
       bookKey: base.manifest.bookKey,
       anchors: rows.map((row) => ({
         anchorId: row.anchorId,
-        spineHref: row.spineHref,
-        fragment: null,
+        documentRef: row.documentRef,
+        sourcePosition: epubPosition(row.documentRef),
         textHash: row.textHash,
         occurrenceIndexAmongSameHash: row.occurrenceIndexAmongSameHash,
         previousHash: row.previousHash,
@@ -455,7 +462,7 @@ describe("verifyAnchorIdentityReproducible", () => {
 
   it("accepts identical text across different spines carrying distinct anchorIds", () => {
     // pa_928511a8c5df（text/ch01.xhtml）与 pa_1167d40ec7b7（text/ch02.xhtml）文本相同、
-    // spineHref 不同：各自的 occurrence index 独立从 0 计数，anchorId 也不同。
+    // documentRef 不同：各自的 occurrence index 独立从 0 计数，anchorId 也不同。
     expect(() => verifyAnchorIdentityReproducible(makeGoldenBook())).not.toThrow();
     const ids = new Set(GOLDEN_ANCHOR_ROWS.map((row) => row.anchorId));
     expect(ids.size).toBe(GOLDEN_ANCHOR_ROWS.length);

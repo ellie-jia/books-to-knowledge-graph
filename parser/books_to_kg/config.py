@@ -19,7 +19,7 @@ PARSER_CODE_VERSION = "1.2.0"
 ANCHOR_SCHEMA_VERSION = 1
 
 #: Book Package 结构版本，写入 manifest.bookPackageSchemaVersion。
-BOOK_PACKAGE_SCHEMA_VERSION = 3
+BOOK_PACKAGE_SCHEMA_VERSION = 4
 
 
 @dataclass(frozen=True)
@@ -53,23 +53,35 @@ class ParserConfig:
 DEFAULT_PARSER_CONFIG = ParserConfig()
 
 
-def fingerprint_payload(config: ParserConfig) -> dict:
-    """产生并持久化的完整 Parser 历史描述；它本身就是 fingerprint 输入。"""
+def fingerprint_payload(config: ParserConfig, *, source_format: str, parser_profile: str) -> dict:
+    """产生并持久化的完整 Parser 历史描述；它本身就是 fingerprint 输入。
+
+    `source_format`/`parser_profile` 都来自调用方的 format adapter（例如
+    `books_to_kg.formats.epub.SOURCE_FORMAT`/`PARSER_PROFILE`），不是 `ParserConfig` 的
+    可调字段——它们标识"用哪个 adapter"，不是"这个 adapter 怎么调"。`formatConfig` 只是
+    当前唯一已知格式（EPUB）的完整可调项；非 EPUB adapter 落地时会有自己的 config 形状，
+    不强迫共享这些 EPUB-only 字段。
+    """
     # JSON descriptor 是跨语言合同；Python 的 json 会把 200.0 写成 `200.0`，而
     # TypeScript 解析为 number 后 canonical JSON 是 `200`。先把整数浮点归一为 int，
     # 保证两端从持久化 descriptor 重算相同 hash。
-    normalization_config = {
-        key: int(value) if isinstance(value, float) and value.is_integer() else value
-        for key, value in asdict(config).items()
+    format_config = {
+        "sourceFormat": source_format,
+        **{
+            key: int(value) if isinstance(value, float) and value.is_integer() else value
+            for key, value in asdict(config).items()
+        },
     }
-    config_digest = hashlib.sha256(dumps(normalization_config).encode("utf-8")).hexdigest()
+    config_digest = hashlib.sha256(dumps(format_config).encode("utf-8")).hexdigest()
     return {
         "parserCodeVersion": PARSER_CODE_VERSION,
         "anchorSchemaVersion": ANCHOR_SCHEMA_VERSION,
         "bookPackageSchemaVersion": BOOK_PACKAGE_SCHEMA_VERSION,
+        "sourceFormat": source_format,
+        "parserProfile": parser_profile,
         "parserConfigHash": f"cfg_{config_digest[:12]}",
         "extractionBackend": config.extraction_backend,
-        "normalizationConfig": normalization_config,
+        "formatConfig": format_config,
         # Parser 依赖 html.parser、ElementTree 和 zipfile，补丁版本可能改变解析行为，
         # 因此取完整 patch 版本。Resolver 只用 hashing 与集合运算，那边取到 minor 即可。
         "pythonVersion": (
@@ -79,12 +91,14 @@ def fingerprint_payload(config: ParserConfig) -> dict:
     }
 
 
-def parser_fingerprint(config: ParserConfig) -> str:
-    digest = hashlib.sha256(dumps(fingerprint_payload(config)).encode("utf-8")).hexdigest()
+def parser_fingerprint(config: ParserConfig, *, source_format: str, parser_profile: str) -> str:
+    payload = fingerprint_payload(config, source_format=source_format, parser_profile=parser_profile)
+    digest = hashlib.sha256(dumps(payload).encode("utf-8")).hexdigest()
     return f"parser_{digest[:12]}"
 
 
-def parser_descriptor(config: ParserConfig) -> dict:
+def parser_descriptor(config: ParserConfig, *, source_format: str, parser_profile: str) -> dict:
     """返回产生 fingerprint 的同一 canonical payload，绝不从以后运行时反推。"""
-    payload = fingerprint_payload(config)
-    return {**payload, "parserFingerprint": parser_fingerprint(config)}
+    payload = fingerprint_payload(config, source_format=source_format, parser_profile=parser_profile)
+    fingerprint = hashlib.sha256(dumps(payload).encode("utf-8")).hexdigest()
+    return {**payload, "parserFingerprint": f"parser_{fingerprint[:12]}"}

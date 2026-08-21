@@ -13,6 +13,7 @@ from books_to_kg.anchors import Anchor, build_anchors
 from books_to_kg.config import ParserConfig, parser_descriptor
 from books_to_kg.epub.chapters import NormalizedChapter
 from books_to_kg.epub.encryption import EncryptionVerdict
+from books_to_kg.formats.epub import PARSER_PROFILE as EPUB_PARSER_PROFILE
 from books_to_kg.formats.epub import extract_epub
 from books_to_kg.formats.protocol import UnsupportedFormatError
 
@@ -22,6 +23,8 @@ class ParseResult:
     book_key: str
     source_file: str
     source_sha256: str
+    source_format: str
+    parser_profile: str
     parser_fingerprint: str
     #: 创建 parser_fingerprint 的完整 canonical payload，作为历史事实持久化。
     parser_descriptor: dict
@@ -78,7 +81,8 @@ def parse_source(path: Path, *, book_key: str, config: ParserConfig, source_form
     if source_format != "epub":
         raise UnsupportedFormatError(source_format)
 
-    descriptor = parser_descriptor(config)
+    parser_profile = EPUB_PARSER_PROFILE
+    descriptor = parser_descriptor(config, source_format=source_format, parser_profile=parser_profile)
     fingerprint = descriptor["parserFingerprint"]
     source_sha = _file_sha256(path)
     extraction = extract_epub(path, config)
@@ -88,6 +92,8 @@ def parse_source(path: Path, *, book_key: str, config: ParserConfig, source_form
         book_key=book_key,
         source_file=path.name,
         source_sha256=source_sha,
+        source_format=source_format,
+        parser_profile=parser_profile,
         parser_fingerprint=fingerprint,
         parser_descriptor=descriptor,
         title=container.title,

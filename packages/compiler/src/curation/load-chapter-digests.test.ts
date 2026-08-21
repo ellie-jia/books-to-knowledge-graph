@@ -137,8 +137,8 @@ function bookPackageFixture(chapterKeys: readonly string[]): {
   }));
   const anchors: AnchorRecord[] = chapterKeys.map((chapterKey) => ({
     anchorId: `pa_${chapterKey}`,
-    spineHref: `text/${chapterKey}.xhtml`,
-    fragment: null,
+    documentRef: `text/${chapterKey}.xhtml`,
+    sourcePosition: { kind: "epub", href: `text/${chapterKey}.xhtml`, fragment: null },
     textHash: sha(chapterKey),
     occurrenceIndexAmongSameHash: 0,
     previousHash: null,

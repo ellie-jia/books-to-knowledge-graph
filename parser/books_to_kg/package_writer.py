@@ -11,6 +11,7 @@ from pathlib import Path
 from books_to_kg.canonical import dumps_file, dumps_jsonl
 from books_to_kg.config import BOOK_PACKAGE_SCHEMA_VERSION
 from books_to_kg.pipeline import ParseResult
+from books_to_kg.source_blocks import SourcePosition
 
 
 def manifest_payload(result: ParseResult) -> dict:
@@ -21,6 +22,8 @@ def manifest_payload(result: ParseResult) -> dict:
         "language": result.language,
         "sourceFile": result.source_file,
         "sourceSha256": result.source_sha256,
+        "sourceFormat": result.source_format,
+        "parserProfile": result.parser_profile,
         "parserFingerprint": result.parser_fingerprint,
         "parserDescriptor": result.parser_descriptor,
         "bookPackageSchemaVersion": BOOK_PACKAGE_SCHEMA_VERSION,
@@ -48,14 +51,19 @@ def chapters_payload(result: ParseResult) -> dict:
     }
 
 
+def _source_position_payload(position: SourcePosition) -> dict:
+    """把 `SourcePosition(kind, payload)` 拍平成 anchors.json 的判别式联合形状。"""
+    return {"kind": position.kind, **position.payload}
+
+
 def anchors_payload(result: ParseResult) -> dict:
     return {
         "bookKey": result.book_key,
         "anchors": [
             {
                 "anchorId": anchor.anchor_id,
-                "spineHref": anchor.spine_href,
-                "fragment": anchor.fragment,
+                "documentRef": anchor.document_ref,
+                "sourcePosition": _source_position_payload(anchor.source_position),
                 "textHash": anchor.text_hash,
                 "occurrenceIndexAmongSameHash": anchor.occurrence_index,
                 "previousHash": anchor.previous_hash,

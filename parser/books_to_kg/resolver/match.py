@@ -159,7 +159,7 @@ def _minimal_windows(
     """
 
     def same_document(start: int, end: int) -> bool:
-        return current[start].spine_href == current[end].spine_href
+        return current[start].document_ref == current[end].document_ref
 
     windows: set[tuple[int, int]] = set()
     for start in before:
@@ -230,11 +230,11 @@ def _neighbour_gap(
     single_sided: list[Anchor] = []
     for start in before:
         following = start + 1
-        if following < len(current) and current[following].spine_href == current[start].spine_href:
+        if following < len(current) and current[following].document_ref == current[start].document_ref:
             single_sided.append(current[following])
     for end in after:
         preceding = end - 1
-        if preceding >= 0 and current[preceding].spine_href == current[end].spine_href:
+        if preceding >= 0 and current[preceding].document_ref == current[end].document_ref:
             single_sided.append(current[preceding])
 
     if not single_sided:

@@ -9,6 +9,7 @@ from books_to_kg.resolver.lock import (
     read_lock,
     write_lock,
 )
+from books_to_kg.source_blocks import SourcePosition
 
 # 合法的 64 位 hex：Step 6 的 golden 会把 Python 写出的 lock 交给 Zod 解析，
 # `sha256:old` 这种占位串不满足 hash 合同，会在跨语言合同上直接失败。
@@ -16,10 +17,17 @@ OLD_SHA, NEW_SHA = f"sha256:{'a1' * 32}", f"sha256:{'b2' * 32}"
 OLD_FP, NEW_FP = "parser_old0000000", "parser_new0000000"
 
 
-def _build(*texts, href="text/a.xhtml"):
-    return build_anchors(
-        tuple(ParagraphInput(spine_href=href, chapter_key="ch01", text=text) for text in texts)
+def _paragraph(href: str, chapter_key: str, text: str) -> ParagraphInput:
+    return ParagraphInput(
+        document_ref=href,
+        chapter_key=chapter_key,
+        text=text,
+        source_position=SourcePosition(kind="epub", payload={"href": href, "fragment": None}),
     )
+
+
+def _build(*texts, href="text/a.xhtml"):
+    return build_anchors(tuple(_paragraph(href, "ch01", text) for text in texts))
 
 
 def _declaration(anchors, start=0, end=None, label="deadlock", quote_hint=None):
@@ -137,8 +145,8 @@ def test_create_lock_rejects_a_cross_chapter_span():
 
     anchors = build_anchors(
         (
-            ParagraphInput(spine_href="text/a.xhtml", chapter_key="ch01", text="第一章。"),
-            ParagraphInput(spine_href="text/b.xhtml", chapter_key="ch02", text="第二章。"),
+            _paragraph("text/a.xhtml", "ch01", "第一章。"),
+            _paragraph("text/b.xhtml", "ch02", "第二章。"),
         )
     )
     declaration = SourceLabelDeclaration(

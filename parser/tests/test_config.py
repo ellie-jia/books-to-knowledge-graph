@@ -8,23 +8,34 @@ from books_to_kg.config import (
 )
 
 
+def _fp(config):
+    return parser_fingerprint(config, source_format="epub", parser_profile="epub-v1")
+
+
 def test_fingerprint_is_deterministic():
-    assert parser_fingerprint(DEFAULT_PARSER_CONFIG) == parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert _fp(DEFAULT_PARSER_CONFIG) == _fp(DEFAULT_PARSER_CONFIG)
 
 
 def test_fingerprint_shape():
-    assert parser_fingerprint(DEFAULT_PARSER_CONFIG).startswith("parser_")
-    assert len(parser_fingerprint(DEFAULT_PARSER_CONFIG)) == len("parser_") + 12
+    assert _fp(DEFAULT_PARSER_CONFIG).startswith("parser_")
+    assert len(_fp(DEFAULT_PARSER_CONFIG)) == len("parser_") + 12
 
 
 def test_threshold_change_changes_fingerprint():
     changed = replace(DEFAULT_PARSER_CONFIG, min_paragraph_count=DEFAULT_PARSER_CONFIG.min_paragraph_count + 1)
-    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert _fp(changed) != _fp(DEFAULT_PARSER_CONFIG)
 
 
 def test_backend_change_changes_fingerprint():
     changed = replace(DEFAULT_PARSER_CONFIG, extraction_backend="other")
-    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert _fp(changed) != _fp(DEFAULT_PARSER_CONFIG)
+
+
+def test_source_format_change_changes_fingerprint():
+    """sourceFormat/parserProfile 都是 fingerprint payload 的必填成员，改其一必须变指纹。"""
+    assert parser_fingerprint(
+        DEFAULT_PARSER_CONFIG, source_format="epub", parser_profile="epub-v2"
+    ) != _fp(DEFAULT_PARSER_CONFIG)
 
 
 def test_parser_fingerprint_pins_the_full_python_patch_version():
@@ -34,7 +45,8 @@ def test_parser_fingerprint_pins_the_full_python_patch_version():
     from books_to_kg.config import fingerprint_payload
 
     expected = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-    assert fingerprint_payload(DEFAULT_PARSER_CONFIG)["pythonVersion"] == expected
+    payload = fingerprint_payload(DEFAULT_PARSER_CONFIG, source_format="epub", parser_profile="epub-v1")
+    assert payload["pythonVersion"] == expected
 
 
 def test_eligibility_thresholds_are_explicit_not_implicit():
@@ -46,7 +58,7 @@ def test_eligibility_thresholds_are_explicit_not_implicit():
 
 def test_p1b_version_bump():
     assert PARSER_CODE_VERSION == "1.2.0"
-    assert BOOK_PACKAGE_SCHEMA_VERSION == 3
+    assert BOOK_PACKAGE_SCHEMA_VERSION == 4
 
 
 def test_p1b_paragraph_bound_fields_are_explicit():
@@ -57,7 +69,7 @@ def test_p1b_paragraph_bound_fields_are_explicit():
 
 def test_text_unit_contract_change_changes_fingerprint():
     changed = replace(DEFAULT_PARSER_CONFIG, text_unit_contract="unicode-scalar-v2")
-    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert _fp(changed) != _fp(DEFAULT_PARSER_CONFIG)
 
 
 def test_max_paragraph_unicode_scalars_change_changes_fingerprint():
@@ -65,7 +77,7 @@ def test_max_paragraph_unicode_scalars_change_changes_fingerprint():
         DEFAULT_PARSER_CONFIG,
         max_paragraph_unicode_scalars=DEFAULT_PARSER_CONFIG.max_paragraph_unicode_scalars + 1,
     )
-    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert _fp(changed) != _fp(DEFAULT_PARSER_CONFIG)
 
 
 def test_max_paragraph_utf8_bytes_change_changes_fingerprint():
@@ -73,4 +85,4 @@ def test_max_paragraph_utf8_bytes_change_changes_fingerprint():
         DEFAULT_PARSER_CONFIG,
         max_paragraph_utf8_bytes=DEFAULT_PARSER_CONFIG.max_paragraph_utf8_bytes + 1,
     )
-    assert parser_fingerprint(changed) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert _fp(changed) != _fp(DEFAULT_PARSER_CONFIG)

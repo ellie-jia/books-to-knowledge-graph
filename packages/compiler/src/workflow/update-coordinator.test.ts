@@ -124,6 +124,7 @@ const REAL_RESOLVER_FINGERPRINT = await getCurrentAnchorResolverFingerprint("");
 const getRealAnchorResolverFingerprint = async () => REAL_RESOLVER_FINGERPRINT;
 
 const TEST_PARSER_CONFIG = {
+  sourceFormat: "epub" as const,
   unicode_normalization: "NFC",
   extraction_backend: "test-parser",
   min_paragraph_characters: 2,
@@ -135,19 +136,21 @@ const TEST_PARSER_CONFIG = {
   max_entry_uncompressed_bytes: 1,
   max_total_uncompressed_bytes: 1,
   max_compression_ratio: 1,
-  text_unit_contract: "unicode-scalar-v1",
-  max_paragraph_unicode_scalars: 12000,
-  max_paragraph_utf8_bytes: 36000,
+  text_unit_contract: "unicode-scalar-v1" as const,
+  max_paragraph_unicode_scalars: 12000 as const,
+  max_paragraph_utf8_bytes: 36000 as const,
 };
 
 function testParserDescriptor(seed: string) {
   const payload = {
     parserCodeVersion: seed,
     anchorSchemaVersion: 1,
-    bookPackageSchemaVersion: 3 as const,
+    bookPackageSchemaVersion: 4 as const,
+    sourceFormat: "epub" as const,
+    parserProfile: "epub-v1",
     parserConfigHash: parserConfigHash(TEST_PARSER_CONFIG),
     extractionBackend: "test-parser",
-    normalizationConfig: TEST_PARSER_CONFIG,
+    formatConfig: TEST_PARSER_CONFIG,
     pythonVersion: "3.12.0",
     unicodeVersion: "15.0.0",
   };
@@ -179,9 +182,11 @@ async function writeAuthoritativeBook(
       language: "zh-CN",
       sourceFile: relativePath,
       sourceSha256: sha256,
+      sourceFormat: "epub",
+      parserProfile: "epub-v1",
       parserFingerprint: fingerprint,
       parserDescriptor: descriptor,
-      bookPackageSchemaVersion: 3,
+      bookPackageSchemaVersion: 4,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       contentType: "text",
@@ -200,8 +205,8 @@ async function writeAuthoritativeBook(
       anchors: [
         {
           anchorId: PLACEHOLDER_ANCHOR_ID,
-          spineHref: "text/ch01.xhtml",
-          fragment: null,
+          documentRef: "text/ch01.xhtml",
+          sourcePosition: { kind: "epub", href: "text/ch01.xhtml", fragment: null },
           textHash: `sha256:${"1".repeat(64)}`,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,

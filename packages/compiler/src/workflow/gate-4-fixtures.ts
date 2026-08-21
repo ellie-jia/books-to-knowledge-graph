@@ -138,6 +138,7 @@ export async function sha256OfFile(absolutePath: string): Promise<string> {
 // --- Toolchain identity (real resolver fingerprint; parser fingerprint pinned by a config seed) --
 
 const TEST_PARSER_CONFIG = {
+  sourceFormat: "epub" as const,
   unicode_normalization: "NFC",
   extraction_backend: "test-parser",
   min_paragraph_characters: 2,
@@ -149,6 +150,9 @@ const TEST_PARSER_CONFIG = {
   max_entry_uncompressed_bytes: 1,
   max_total_uncompressed_bytes: 1,
   max_compression_ratio: 1,
+  text_unit_contract: "unicode-scalar-v1" as const,
+  max_paragraph_unicode_scalars: 12_000 as const,
+  max_paragraph_utf8_bytes: 36_000 as const,
 };
 
 /** A schema-valid, deterministic parser descriptor derived from `seed` — different seeds produce different fingerprints, useful for simulating toolchain drift. */
@@ -156,10 +160,12 @@ export function testParserDescriptor(seed: string) {
   const payload = {
     parserCodeVersion: seed,
     anchorSchemaVersion: 1,
-    bookPackageSchemaVersion: 2 as const,
+    bookPackageSchemaVersion: 4 as const,
+    sourceFormat: "epub" as const,
+    parserProfile: "epub-v1",
     parserConfigHash: parserConfigHash(TEST_PARSER_CONFIG),
     extractionBackend: "test-parser",
-    normalizationConfig: TEST_PARSER_CONFIG,
+    formatConfig: TEST_PARSER_CONFIG,
     pythonVersion: "3.12.0",
     unicodeVersion: "15.0.0",
   };

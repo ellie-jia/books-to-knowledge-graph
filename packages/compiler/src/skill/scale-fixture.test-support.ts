@@ -53,7 +53,15 @@ function syntheticBook(template: LoadedBook, bookKey: string, bookIndex: number)
       const text = paragraphIndex === 1 ? `E${bookIndex + 1}C${chapterIndex}P${paragraphIndex}.` : `F${bookIndex + 1}C${chapterIndex}P${paragraphIndex} ${"x".repeat(90)}.`;
       anchorIds.push(anchorId);
       paragraphs.push({ anchorId, chapterKey, order: paragraphIndex, text });
-      anchors.push({ ...anchorTemplate, anchorId, spineHref: `${bookKey}/${chapterKey}.xhtml`, fragment: null, chapterKey, paragraphOrder: paragraphIndex });
+      const documentRef = `${bookKey}/${chapterKey}.xhtml`;
+      anchors.push({
+        ...anchorTemplate,
+        anchorId,
+        documentRef,
+        sourcePosition: { kind: "epub", href: documentRef, fragment: null },
+        chapterKey,
+        paragraphOrder: paragraphIndex,
+      });
       if (paragraphIndex === 1) {
         sources[sourceLabel] = { chapterHint: chapterTitle, rangeHint: "p001", quoteHint: text };
         anchorsLock[sourceLabel] = {

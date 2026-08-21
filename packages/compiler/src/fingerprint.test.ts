@@ -4,7 +4,7 @@ import { hashCanonical, computeShardsManifestHash, computeLocalSourceFingerprint
 const input = {
   sourceSha256: "sha256:aaaa",
   parserFingerprint: "parser_fixture0",
-  bookPackageSchemaVersion: 3,
+  bookPackageSchemaVersion: 4,
   chaptersHash: "sha256:bbbb",
   shardsManifestHash: "sha256:cccc",
 };

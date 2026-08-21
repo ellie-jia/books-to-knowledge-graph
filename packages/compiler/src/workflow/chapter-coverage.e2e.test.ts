@@ -34,8 +34,8 @@ const anchors: AnchorsFile = {
     chapterKey,
     paragraphOrder: 1,
     textHash: sha(String(index + 1)),
-    spineHref: `${chapterKey}.xhtml`,
-    fragment: null,
+    documentRef: `${chapterKey}.xhtml`,
+    sourcePosition: { kind: "epub" as const, href: `${chapterKey}.xhtml`, fragment: null },
     occurrenceIndexAmongSameHash: 0,
     previousHash: null,
     nextHash: null,
@@ -248,8 +248,8 @@ describe("incremental chapter coverage workflow", () => {
         chapterKey: "old-key",
         paragraphOrder: 1,
         textHash,
-        spineHref: "old.xhtml",
-        fragment: null,
+        documentRef: "old.xhtml",
+        sourcePosition: { kind: "epub" as const, href: "old.xhtml", fragment: null },
         occurrenceIndexAmongSameHash: 0,
         previousHash: null,
         nextHash: null,
@@ -257,7 +257,12 @@ describe("incremental chapter coverage workflow", () => {
     };
     const newAnchors: AnchorsFile = {
       ...oldAnchors,
-      anchors: oldAnchors.anchors.map((anchor) => ({ ...anchor, chapterKey: "new-key", spineHref: "new.xhtml" })),
+      anchors: oldAnchors.anchors.map((anchor) => ({
+        ...anchor,
+        chapterKey: "new-key",
+        documentRef: "new.xhtml",
+        sourcePosition: { kind: "epub" as const, href: "new.xhtml", fragment: null },
+      })),
     };
     const renameReusePlan = planChapterReuse(
       oneChapterPlan("new-key", anchorId, textHash),

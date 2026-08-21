@@ -28,7 +28,9 @@ describe("python book package satisfies the typescript contract", () => {
     const manifest = bookManifestSchema.parse(
       JSON.parse(readFileSync(join(FRACTIONAL_EXPONENT_GOLDEN, "manifest.json"), "utf8")),
     );
-    expect(manifest.parserDescriptor.normalizationConfig.min_nav_coverage_ratio).toBe(1e-7);
+    const { formatConfig } = manifest.parserDescriptor;
+    if (formatConfig.sourceFormat !== "epub") throw new Error("expected an epub formatConfig");
+    expect(formatConfig.min_nav_coverage_ratio).toBe(1e-7);
   });
 
   it("chapters parse and reference real anchors", () => {

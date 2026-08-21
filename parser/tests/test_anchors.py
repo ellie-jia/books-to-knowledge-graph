@@ -1,9 +1,16 @@
 from books_to_kg.anchors import ParagraphInput, build_anchors
+from books_to_kg.source_blocks import SourcePosition
 
 
 def _inputs(*pairs):
     return tuple(
-        ParagraphInput(spine_href=href, chapter_key="ch01", text=text) for href, text in pairs
+        ParagraphInput(
+            document_ref=href,
+            chapter_key="ch01",
+            text=text,
+            source_position=SourcePosition(kind="epub", payload={"href": href, "fragment": None}),
+        )
+        for href, text in pairs
     )
 
 

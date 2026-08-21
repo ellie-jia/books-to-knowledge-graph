@@ -10,13 +10,15 @@ from books_to_kg.curation.source_hints import (
     resolve_validated_source_manifest,
 )
 from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG, resolver_fingerprint
+from books_to_kg.source_blocks import SourcePosition
 
 
 def _anchor(anchor_id: str, chapter_key: str, paragraph_order: int, text: str) -> Anchor:
+    href = f"text/{chapter_key}.xhtml"
     return Anchor(
         anchor_id=anchor_id,
-        spine_href=f"text/{chapter_key}.xhtml",
-        fragment=None,
+        document_ref=href,
+        source_position=SourcePosition(kind="epub", payload={"href": href, "fragment": None}),
         text_hash=f"sha256:{'0' * 63}1",
         occurrence_index=0,
         previous_hash=None,

@@ -39,8 +39,8 @@ export async function writeAgentCurationBookPackageFixture(input: {
     bookKey: input.bookKey,
     anchors: [{
       anchorId: "pa_fixture",
-      spineHref: `${input.bookKey}/ch01.xhtml`,
-      fragment: null,
+      documentRef: `${input.bookKey}/ch01.xhtml`,
+      sourcePosition: { kind: "epub", href: `${input.bookKey}/ch01.xhtml`, fragment: null },
       textHash,
       occurrenceIndexAmongSameHash: 0,
       previousHash: null,

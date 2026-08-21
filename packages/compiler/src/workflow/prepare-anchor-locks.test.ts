@@ -98,8 +98,8 @@ describe("prepareBookLock — migrate", () => {
     // 候选正文整体替换为无关内容，但保留 quoteHint「核心概念」这个词，触发 missing 隔离态
     // （手法与 curation/lock-book.test.ts「preserves the previous confirmed anchors...」一致）。
     const unrelatedAnchors = buildAnchors([
-      { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "完全不同的正文，但仍然提到核心概念这个词。" },
-      { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "完全无关的第二段正文。" },
+      { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "完全不同的正文，但仍然提到核心概念这个词。" },
+      { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "完全无关的第二段正文。" },
     ]);
     await writeFile(
       join(candidateRoot, "compiled/books/book-a/anchors.json"),
@@ -107,8 +107,8 @@ describe("prepareBookLock — migrate", () => {
         bookKey: "book-a",
         anchors: unrelatedAnchors.map((a) => ({
           anchorId: a.anchorId,
-          spineHref: a.spineHref,
-          fragment: null,
+          documentRef: a.documentRef,
+          sourcePosition: { kind: "epub", href: a.documentRef, fragment: null },
           textHash: a.textHash,
           occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
           previousHash: a.previousHash,

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from books_to_kg.anchors import Anchor
+from books_to_kg.source_blocks import SourcePosition
 
 
 class BookPackageReadError(RuntimeError):
@@ -116,10 +117,14 @@ def read_book_package(package_dir: Path) -> CurationBookPackage:
                 f"anchors.json={record['chapterKey']}，paragraphs.jsonl={paragraph['chapterKey']}"
             )
 
+        source_position_record = record["sourcePosition"]
         anchors_by_id[anchor_id] = Anchor(
             anchor_id=anchor_id,
-            spine_href=record["spineHref"],
-            fragment=record.get("fragment"),
+            document_ref=record["documentRef"],
+            source_position=SourcePosition(
+                kind=source_position_record["kind"],
+                payload={k: v for k, v in source_position_record.items() if k != "kind"},
+            ),
             text_hash=record["textHash"],
             occurrence_index=record["occurrenceIndexAmongSameHash"],
             previous_hash=record.get("previousHash"),

@@ -425,8 +425,8 @@ describe("lockBook", () => {
     // 与旧 confirmed 完全不同，且找不到任何幸存邻居，理应落入 missing 隔离态，
     // 且 confirmed 必须原样保留旧内容。
     const unrelatedAnchors = buildAnchors([
-      { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "完全不同的正文，但仍然提到核心概念这个词。" },
-      { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "完全无关的第二段正文。" },
+      { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "完全不同的正文，但仍然提到核心概念这个词。" },
+      { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "完全无关的第二段正文。" },
     ]);
     await writeFile(
       join(root, "compiled/books/book-a/anchors.json"),
@@ -434,8 +434,8 @@ describe("lockBook", () => {
         bookKey: "book-a",
         anchors: unrelatedAnchors.map((a) => ({
           anchorId: a.anchorId,
-          spineHref: a.spineHref,
-          fragment: null,
+          documentRef: a.documentRef,
+          sourcePosition: { kind: "epub", href: a.documentRef, fragment: null },
           textHash: a.textHash,
           occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
           previousHash: a.previousHash,
@@ -537,13 +537,13 @@ describe("runSource", () => {
     // Current range 必须打印 p001——如果实现错误地用了全书序号，会打印成 p006。
     const ch01Anchors = buildAnchors(
       Array.from({ length: 5 }, (_, index) => ({
-        spineHref: "text/ch01.xhtml",
+        documentRef: "text/ch01.xhtml",
         chapterKey: "ch01",
         text: `第一章第${index + 1}段正文。`,
       })),
     );
     const ch02Anchors = buildAnchors([
-      { spineHref: "text/ch02.xhtml", chapterKey: "ch02", text: "第二章唯一一段，说明核心步骤。" },
+      { documentRef: "text/ch02.xhtml", chapterKey: "ch02", text: "第二章唯一一段，说明核心步骤。" },
     ]).map((anchor) => ({ ...anchor, paragraphOrder: anchor.paragraphOrder + 5 }));
 
     const bookDir = join(root, "compiled/books/two-chapter-book");
@@ -557,9 +557,11 @@ describe("runSource", () => {
         language: "zh-CN",
         sourceFile: "data/books/two-chapter-book.epub",
     sourceSha256: `sha256:${"7".repeat(64)}`,
+    sourceFormat: "epub",
+    parserProfile: "epub-v1",
     parserFingerprint: TEST_PARSER_FINGERPRINT,
     parserDescriptor: TEST_PARSER_DESCRIPTOR,
-    bookPackageSchemaVersion: 3,
+    bookPackageSchemaVersion: 4,
         sourceGranularity: "paragraph",
         traceabilityStatus: "ready",
         contentType: "text",
@@ -584,8 +586,8 @@ describe("runSource", () => {
         bookKey: "two-chapter-book",
         anchors: allAnchors.map((a) => ({
           anchorId: a.anchorId,
-          spineHref: a.spineHref,
-          fragment: null,
+          documentRef: a.documentRef,
+          sourcePosition: { kind: "epub", href: a.documentRef, fragment: null },
           textHash: a.textHash,
           occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
           previousHash: a.previousHash,

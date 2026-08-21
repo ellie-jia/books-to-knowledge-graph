@@ -52,7 +52,9 @@ def test_fingerprint_does_not_track_python_patch_version():
 def test_resolver_fingerprint_is_independent_of_parser_fingerprint():
     from books_to_kg.config import DEFAULT_PARSER_CONFIG, parser_fingerprint
 
-    assert resolver_fingerprint(DEFAULT_RESOLVER_CONFIG) != parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert resolver_fingerprint(DEFAULT_RESOLVER_CONFIG) != parser_fingerprint(
+        DEFAULT_PARSER_CONFIG, source_format="epub", parser_profile="epub-v1"
+    )
 
 
 def test_no_similarity_settings_in_v1():

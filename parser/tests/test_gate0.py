@@ -16,6 +16,7 @@ from books_to_kg.package_writer import write_book_package
 from books_to_kg.pipeline import parse_epub, with_verdict
 from books_to_kg.resolver.config import DEFAULT_RESOLVER_CONFIG
 from books_to_kg.resolver.lock import SourceLabelDeclaration, create_lock, migrate_lock
+from books_to_kg.source_blocks import SourcePosition
 
 BOOKS_DIR = Path(__file__).resolve().parents[2] / "data" / "books"
 SAMPLES = [("advantage", "优势谈判.epub"), ("harvard", "哈佛商学院谈判课.epub")]
@@ -51,7 +52,7 @@ def _pick_migratable_anchor(anchors) -> int:
 
     for index in range(1, len(anchors) - 1):
         current, before, after = anchors[index], anchors[index - 1], anchors[index + 1]
-        if before.spine_href != current.spine_href or after.spine_href != current.spine_href:
+        if before.document_ref != current.document_ref or after.document_ref != current.document_ref:
             continue
         if all(counts[a.text_hash] == 1 for a in (current, before, after)):
             return index
@@ -186,7 +187,10 @@ def test_all_five_migration_statuses_on_real_content(parsed):
                 continue
             rebuilt.append(
                 ParagraphInput(
-                    spine_href=anchor.spine_href, chapter_key=anchor.chapter_key, text=text
+                    document_ref=anchor.document_ref,
+                    chapter_key=anchor.chapter_key,
+                    text=text,
+                    source_position=anchor.source_position,
                 )
             )
         return build_anchors(tuple(rebuilt))
@@ -201,7 +205,14 @@ def test_all_five_migration_statuses_on_real_content(parsed):
     # moved：同样的文字换一个 spine document
     moved_anchors = build_anchors(
         tuple(
-            ParagraphInput(spine_href="text/relocated.xhtml", chapter_key=a.chapter_key, text=a.text)
+            ParagraphInput(
+                document_ref="text/relocated.xhtml",
+                chapter_key=a.chapter_key,
+                text=a.text,
+                source_position=SourcePosition(
+                    kind="epub", payload={"href": "text/relocated.xhtml", "fragment": None}
+                ),
+            )
             for a in anchors
         )
     )

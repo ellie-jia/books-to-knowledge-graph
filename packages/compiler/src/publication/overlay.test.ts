@@ -50,9 +50,9 @@ async function writeAuthorityWorkspace(root: string, options: WorkspaceOptions =
 
 /** 与 publish.test.ts 的 withFiller 同一手法：撑起正文规模，避开与本文件测试目标无关的引文预算超支。 */
 function withFiller(anchors: readonly BuiltAnchor[], letter: string): BuiltAnchor[] {
-  const base = anchors.map((anchor) => ({ spineHref: anchor.spineHref, chapterKey: anchor.chapterKey, text: anchor.text }));
+  const base = anchors.map((anchor) => ({ documentRef: anchor.documentRef, chapterKey: anchor.chapterKey, text: anchor.text }));
   const filler = Array.from({ length: 4 }, (_, index) => ({
-    spineHref: anchors[0]!.spineHref,
+    documentRef: anchors[0]!.documentRef,
     chapterKey: anchors[0]!.chapterKey,
     text: `占位填充段落 ${letter}${index + 1}：本段仅用于撑起正文规模，使可携带引文预算的比例换算贴近真实书籍量级，不属于任何策展来源，也不会被任何 source label 引用。`.repeat(3),
   }));

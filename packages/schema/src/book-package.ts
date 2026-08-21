@@ -9,12 +9,26 @@ import {
 } from "./primitives.js";
 import { countUnicodeScalarsV1, utf8ByteLengthV1 } from "./unicode-scalar-contract.js";
 
-export const BOOK_PACKAGE_SCHEMA_VERSION = 3;
+export const BOOK_PACKAGE_SCHEMA_VERSION = 4;
 export const MAX_PARAGRAPH_UNICODE_SCALARS = 12_000;
 export const MAX_PARAGRAPH_UTF8_BYTES = 36_000;
 
-const parserConfigSchema = z
+/**
+ * The file format a book was parsed from. Broader than `parserProfile`: a format can have
+ * more than one profile over time (e.g. a future `pdf-layout-v1` alongside `pdf-text-v1`),
+ * all sharing the same `sourceFormat`.
+ */
+export const sourceFormatSchema = z.enum(["epub", "pdf", "docx", "html", "text", "rtf", "calibre_ebook"]);
+export type SourceFormat = z.infer<typeof sourceFormatSchema>;
+
+/**
+ * The only format config shape implemented so far. Adding a new `sourceFormat` means adding
+ * a new discriminated-union member here, not widening this one — non-EPUB descriptors must
+ * never be forced to carry EPUB-only fields like `min_nav_coverage_ratio`.
+ */
+const epubFormatConfigSchema = z
   .object({
+    sourceFormat: z.literal("epub"),
     unicode_normalization: z.string().min(1),
     extraction_backend: z.string().min(1),
     min_paragraph_characters: z.number().int().positive(),
@@ -32,22 +46,19 @@ const parserConfigSchema = z
   })
   .strict();
 
-type ParserConfigDescriptor = Omit<
-  z.infer<typeof parserConfigSchema>,
-  "text_unit_contract" | "max_paragraph_unicode_scalars" | "max_paragraph_utf8_bytes"
-> & {
-  readonly text_unit_contract?: string;
-  readonly max_paragraph_unicode_scalars?: number;
-  readonly max_paragraph_utf8_bytes?: number;
-};
+export const formatConfigSchema = z.discriminatedUnion("sourceFormat", [epubFormatConfigSchema]);
+
+type FormatConfigDescriptor = z.infer<typeof formatConfigSchema>;
 
 type ParserDescriptorFingerprintPayload = {
   readonly parserCodeVersion: string;
   readonly anchorSchemaVersion: number;
   readonly bookPackageSchemaVersion: number;
+  readonly sourceFormat: SourceFormat;
+  readonly parserProfile: string;
   readonly parserConfigHash: string;
   readonly extractionBackend: string;
-  readonly normalizationConfig: ParserConfigDescriptor;
+  readonly formatConfig: FormatConfigDescriptor;
   readonly pythonVersion: string;
   readonly unicodeVersion: string;
 };
@@ -86,7 +97,7 @@ function sha256(value: unknown): string {
 }
 
 /** The stable short config identity persisted by the Python parser. */
-export function parserConfigHash(config: ParserConfigDescriptor): string {
+export function parserConfigHash(config: FormatConfigDescriptor): string {
   return `cfg_${sha256(config).slice(0, 12)}`;
 }
 
@@ -99,28 +110,37 @@ export const parserDescriptorSchema = z
   .object({
     parserCodeVersion: z.string().min(1),
     anchorSchemaVersion: z.number().int().positive(),
-    bookPackageSchemaVersion: z.literal(3),
+    bookPackageSchemaVersion: z.literal(4),
+    sourceFormat: sourceFormatSchema,
+    parserProfile: z.string().min(1),
     parserConfigHash: z.string().regex(/^cfg_[a-f0-9]+$/),
     extractionBackend: z.string().min(1),
-    normalizationConfig: parserConfigSchema,
+    formatConfig: formatConfigSchema,
     pythonVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
     unicodeVersion: z.string().min(1),
     parserFingerprint: z.string().min(1),
   })
   .strict()
   .superRefine((descriptor, ctx) => {
-    if (descriptor.extractionBackend !== descriptor.normalizationConfig.extraction_backend) {
+    if (descriptor.sourceFormat !== descriptor.formatConfig.sourceFormat) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["formatConfig", "sourceFormat"],
+        message: "formatConfig.sourceFormat 必须与 descriptor.sourceFormat 一致",
+      });
+    }
+    if (descriptor.extractionBackend !== descriptor.formatConfig.extraction_backend) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["extractionBackend"],
-        message: "extractionBackend 必须与 normalizationConfig.extraction_backend 一致",
+        message: "extractionBackend 必须与 formatConfig.extraction_backend 一致",
       });
     }
-    if (descriptor.parserConfigHash !== parserConfigHash(descriptor.normalizationConfig)) {
+    if (descriptor.parserConfigHash !== parserConfigHash(descriptor.formatConfig)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["parserConfigHash"],
-        message: "parserConfigHash 必须由 normalizationConfig 的 canonical SHA-256 推导",
+        message: "parserConfigHash 必须由 formatConfig 的 canonical SHA-256 推导",
       });
     }
     const { parserFingerprint, ...payload } = descriptor;
@@ -141,9 +161,11 @@ export const bookManifestSchema = z
     language: z.string().min(2),
     sourceFile: z.string().min(1),
     sourceSha256: sha256Schema,
+    sourceFormat: sourceFormatSchema,
+    parserProfile: z.string().min(1),
     parserFingerprint: z.string().min(1),
     parserDescriptor: parserDescriptorSchema,
-    bookPackageSchemaVersion: z.literal(3),
+    bookPackageSchemaVersion: z.literal(4),
     sourceGranularity: sourceGranularitySchema,
     traceabilityStatus: traceabilityStatusSchema,
     contentType: z.enum(["text", "technical"]),
@@ -155,6 +177,20 @@ export const bookManifestSchema = z
         code: z.ZodIssueCode.custom,
         path: ["parserDescriptor", "parserFingerprint"],
         message: "parserDescriptor fingerprint 必须与 manifest.parserFingerprint 一致",
+      });
+    }
+    if (manifest.sourceFormat !== manifest.parserDescriptor.sourceFormat) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["parserDescriptor", "sourceFormat"],
+        message: "manifest.sourceFormat 必须与 parserDescriptor.sourceFormat 一致",
+      });
+    }
+    if (manifest.parserProfile !== manifest.parserDescriptor.parserProfile) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["parserDescriptor", "parserProfile"],
+        message: "manifest.parserProfile 必须与 parserDescriptor.parserProfile 一致",
       });
     }
   });
@@ -202,11 +238,35 @@ export function assertParagraphWithinBookPackageLimits(text: string): void {
   }
 }
 
+/**
+ * Format-specific physical coordinates. Display/debug only — never part of `anchorId` — so a
+ * block can move (e.g. an unrelated PDF page renumbering) without minting a new anchor.
+ */
+export const sourcePositionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("epub"), href: z.string().min(1), fragment: z.string().min(1).nullable() }).strict(),
+  z
+    .object({ kind: z.literal("pdf"), pageNumber: z.number().int().positive(), blockIndex: z.number().int().nonnegative() })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("docx"),
+      part: z.literal("word/document.xml"),
+      blockIndex: z.number().int().nonnegative(),
+      tableCell: z.string().min(1).nullable(),
+    })
+    .strict(),
+  z
+    .object({ kind: z.literal("html"), blockIndex: z.number().int().nonnegative(), domPath: z.string().min(1) })
+    .strict(),
+  z.object({ kind: z.literal("text"), lineStart: z.number().int().positive(), lineEnd: z.number().int().positive() }).strict(),
+]);
+export type SourcePosition = z.infer<typeof sourcePositionSchema>;
+
 export const anchorRecordSchema = z
   .object({
     anchorId: anchorIdSchema,
-    spineHref: z.string().min(1),
-    fragment: z.string().min(1).nullable(),
+    documentRef: z.string().min(1),
+    sourcePosition: sourcePositionSchema,
     textHash: sha256Schema,
     occurrenceIndexAmongSameHash: z.number().int().nonnegative(),
     previousHash: sha256Schema.nullable(),
@@ -236,9 +296,9 @@ export const anchorsFileSchema = z
     }
   });
 
-export type ParserDescriptor = Omit<z.infer<typeof parserDescriptorSchema>, "bookPackageSchemaVersion" | "normalizationConfig"> & {
+export type ParserDescriptor = Omit<z.infer<typeof parserDescriptorSchema>, "bookPackageSchemaVersion" | "formatConfig"> & {
   readonly bookPackageSchemaVersion: number;
-  readonly normalizationConfig: ParserConfigDescriptor;
+  readonly formatConfig: FormatConfigDescriptor;
 };
 export type BookManifest = Omit<z.infer<typeof bookManifestSchema>, "bookPackageSchemaVersion" | "parserDescriptor"> & {
   readonly bookPackageSchemaVersion: number;

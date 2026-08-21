@@ -41,17 +41,19 @@ export async function rewriteFormalCurationLockIdentity(
   });
 }
 const TEST_PARSER_CONFIG = {
+  sourceFormat: "epub" as const,
   unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2,
   min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6,
   min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1,
   max_total_uncompressed_bytes: 1, max_compression_ratio: 1,
-  text_unit_contract: "unicode-scalar-v1", max_paragraph_unicode_scalars: 12_000,
-  max_paragraph_utf8_bytes: 36_000,
+  text_unit_contract: "unicode-scalar-v1" as const, max_paragraph_unicode_scalars: 12_000 as const,
+  max_paragraph_utf8_bytes: 36_000 as const,
 };
 const TEST_PARSER_DESCRIPTOR_PAYLOAD = {
-  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 3 as const,
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 4 as const,
+  sourceFormat: "epub" as const, parserProfile: "epub-v1",
   parserConfigHash: parserConfigHash(TEST_PARSER_CONFIG), extractionBackend: "test-parser",
-  normalizationConfig: TEST_PARSER_CONFIG, pythonVersion: "3.12.0", unicodeVersion: "15.0.0",
+  formatConfig: TEST_PARSER_CONFIG, pythonVersion: "3.12.0", unicodeVersion: "15.0.0",
 };
 export const TEST_PARSER_FINGERPRINT = parserDescriptorFingerprint(TEST_PARSER_DESCRIPTOR_PAYLOAD);
 export const TEST_PARSER_DESCRIPTOR = {
@@ -63,14 +65,14 @@ function sha256OfText(text: string): string {
   return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
 }
 
-function computeAnchorId(spineHref: string, textHash: string, occurrenceIndex: number): string {
-  const payload = [spineHref, textHash, String(occurrenceIndex)].join("\0");
+function computeAnchorId(documentRef: string, textHash: string, occurrenceIndex: number): string {
+  const payload = [documentRef, textHash, String(occurrenceIndex)].join("\0");
   return `pa_${createHash("sha256").update(payload, "utf8").digest("hex").slice(0, 12)}`;
 }
 
 export type BuiltAnchor = {
   readonly anchorId: string;
-  readonly spineHref: string;
+  readonly documentRef: string;
   readonly textHash: string;
   readonly occurrenceIndexAmongSameHash: number;
   readonly previousHash: string | null;
@@ -81,22 +83,22 @@ export type BuiltAnchor = {
 };
 
 export function buildAnchors(
-  paragraphs: readonly { readonly spineHref: string; readonly chapterKey: string; readonly text: string }[],
+  paragraphs: readonly { readonly documentRef: string; readonly chapterKey: string; readonly text: string }[],
 ): BuiltAnchor[] {
   const hashes = paragraphs.map((p) => sha256OfText(p.text));
   const seen = new Map<string, number>();
   const occurrences = paragraphs.map((p, index) => {
-    const key = `${p.spineHref}\0${hashes[index]}`;
+    const key = `${p.documentRef}\0${hashes[index]}`;
     const occurrence = seen.get(key) ?? 0;
     seen.set(key, occurrence + 1);
     return occurrence;
   });
   return paragraphs.map((p, index) => {
-    const previousSameDoc = index > 0 && paragraphs[index - 1]!.spineHref === p.spineHref;
-    const nextSameDoc = index + 1 < paragraphs.length && paragraphs[index + 1]!.spineHref === p.spineHref;
+    const previousSameDoc = index > 0 && paragraphs[index - 1]!.documentRef === p.documentRef;
+    const nextSameDoc = index + 1 < paragraphs.length && paragraphs[index + 1]!.documentRef === p.documentRef;
     return {
-      anchorId: computeAnchorId(p.spineHref, hashes[index]!, occurrences[index]!),
-      spineHref: p.spineHref,
+      anchorId: computeAnchorId(p.documentRef, hashes[index]!, occurrences[index]!),
+      documentRef: p.documentRef,
       textHash: hashes[index]!,
       occurrenceIndexAmongSameHash: occurrences[index]!,
       previousHash: previousSameDoc ? hashes[index - 1]! : null,
@@ -109,12 +111,12 @@ export function buildAnchors(
 }
 
 export const BOOK_A_ANCHORS = buildAnchors([
-  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第一段正文，介绍核心概念。" },
-  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第二段正文，给出具体方法。" },
+  { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "第一段正文，介绍核心概念。" },
+  { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "第二段正文，给出具体方法。" },
 ]);
 export const BOOK_B_ANCHORS = buildAnchors([
-  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第一段正文，讨论应用场景。" },
-  { spineHref: "text/ch01.xhtml", chapterKey: "ch01", text: "第二段正文，给出补充建议。" },
+  { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "第一段正文，讨论应用场景。" },
+  { documentRef: "text/ch01.xhtml", chapterKey: "ch01", text: "第二段正文，给出补充建议。" },
 ]);
 
 type ManifestOverrides = Partial<Record<string, unknown>>;
@@ -127,9 +129,11 @@ function manifestPayload(bookKey: string, title: string, overrides: ManifestOver
     language: "zh-CN",
     sourceFile: `data/books/${bookKey}.epub`,
     sourceSha256: `sha256:${"7".repeat(64)}`,
+    sourceFormat: "epub",
+    parserProfile: "epub-v1",
     parserFingerprint: TEST_PARSER_FINGERPRINT,
     parserDescriptor: TEST_PARSER_DESCRIPTOR,
-    bookPackageSchemaVersion: 3,
+    bookPackageSchemaVersion: 4,
     sourceGranularity: "paragraph",
     traceabilityStatus: "ready",
     contentType: "text",
@@ -149,8 +153,8 @@ function anchorsPayload(bookKey: string, anchors: readonly BuiltAnchor[]) {
     bookKey,
     anchors: anchors.map((a) => ({
       anchorId: a.anchorId,
-      spineHref: a.spineHref,
-      fragment: null,
+      documentRef: a.documentRef,
+      sourcePosition: { kind: "epub", href: a.documentRef, fragment: null },
       textHash: a.textHash,
       occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
       previousHash: a.previousHash,

@@ -89,7 +89,7 @@ def test_paragraphs_jsonl_has_one_object_per_line(tmp_path):
     assert set(first) == {"anchorId", "chapterKey", "order", "text"}
 
 
-def test_a_combining_mark_cluster_past_the_byte_cap_splits_and_produces_a_complete_v3_package(tmp_path):
+def test_a_combining_mark_cluster_past_the_byte_cap_splits_and_produces_a_complete_v4_package(tmp_path):
     # One base scalar plus thousands of stacked combining marks: one grapheme cluster, split at scalar boundaries.
     raw_cluster = "e" + "\u0301" * 18_100
     normalized_cluster = unicodedata.normalize(DEFAULT_PARSER_CONFIG.unicode_normalization, raw_cluster)
@@ -110,7 +110,7 @@ def test_a_combining_mark_cluster_past_the_byte_cap_splits_and_produces_a_comple
     write_book_package(out, result)
 
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["bookPackageSchemaVersion"] == 3
+    assert manifest["bookPackageSchemaVersion"] == 4
 
     paragraphs = [
         json.loads(line) for line in (out / "paragraphs.jsonl").read_text(encoding="utf-8").splitlines()

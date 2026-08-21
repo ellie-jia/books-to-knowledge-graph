@@ -16,9 +16,10 @@ const ROUTE_KEY = "negotiation-strategy--a13f2c";
 const FINGERPRINT = `sha256:${"a".repeat(64)}`;
 const SEMANTIC_FINGERPRINT_PLACEHOLDER = `sha256:${"b".repeat(64)}`;
 const parserDescriptor = {
-  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 3 as const,
+  parserCodeVersion: "test-1", anchorSchemaVersion: 1, bookPackageSchemaVersion: 4 as const,
+  sourceFormat: "epub" as const, parserProfile: "epub-v1",
   parserConfigHash: "cfg_123456789abc", extractionBackend: "test-parser",
-  normalizationConfig: { unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1, text_unit_contract: "unicode-scalar-v1", max_paragraph_unicode_scalars: 12000, max_paragraph_utf8_bytes: 36000 },
+  formatConfig: { sourceFormat: "epub" as const, unicode_normalization: "NFC", extraction_backend: "test-parser", min_paragraph_characters: 2, min_paragraph_count: 1, min_body_character_count: 2, min_nav_coverage_ratio: 0.6, min_chapter_paragraphs: 1, max_archive_entries: 1, max_entry_uncompressed_bytes: 1, max_total_uncompressed_bytes: 1, max_compression_ratio: 1, text_unit_contract: "unicode-scalar-v1" as const, max_paragraph_unicode_scalars: 12000 as const, max_paragraph_utf8_bytes: 36000 as const },
   pythonVersion: "3.12.0", unicodeVersion: "15.0.0", parserFingerprint: "parser_test000001",
 };
 
@@ -68,9 +69,11 @@ function makeBook(bookKey: string, items: readonly ItemSpec[], relations: readon
       language: "zh-CN",
       sourceFile: `data/books/${bookKey}.epub`,
       sourceSha256: `sha256:${"3".repeat(64)}`,
+      sourceFormat: "epub",
+      parserProfile: "epub-v1",
       parserFingerprint: "parser_test000001",
       parserDescriptor,
-      bookPackageSchemaVersion: 3,
+      bookPackageSchemaVersion: 4,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       contentType: "text",
@@ -84,8 +87,8 @@ function makeBook(bookKey: string, items: readonly ItemSpec[], relations: readon
       anchors: [
         {
           anchorId: "pa_placeholder001",
-          spineHref: "text/ch01.xhtml",
-          fragment: null,
+          documentRef: "text/ch01.xhtml",
+          sourcePosition: { kind: "epub", href: "text/ch01.xhtml", fragment: null },
           textHash: `sha256:${"1".repeat(64)}`,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,

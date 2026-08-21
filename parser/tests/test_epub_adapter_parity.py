@@ -70,15 +70,15 @@ def test_extracted_document_blocks_match_anchors_text_and_order(tmp_path):
         assert [block.text for block in section.blocks] == anchors_by_chapter.get(section.section_key, [])
 
 
-def test_extracted_document_block_document_ref_is_the_spine_href(tmp_path):
+def test_extracted_document_block_document_ref_is_the_document_ref(tmp_path):
     path = _book(tmp_path)
     result = parse_epub(path, book_key="fixture-book", config=DEFAULT_PARSER_CONFIG)
     document = get_adapter("epub").extract(path, DEFAULT_PARSER_CONFIG)
 
-    anchor_hrefs_by_text = {(a.chapter_key, a.text): a.spine_href for a in result.anchors}
+    anchor_refs_by_text = {(a.chapter_key, a.text): a.document_ref for a in result.anchors}
     for section in document.sections:
         for block in section.blocks:
-            assert block.document_ref == anchor_hrefs_by_text[(section.section_key, block.text)]
+            assert block.document_ref == anchor_refs_by_text[(section.section_key, block.text)]
             assert block.position.kind == "epub"
             assert block.position.payload["href"] == block.document_ref
 

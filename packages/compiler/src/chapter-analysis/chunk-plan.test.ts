@@ -30,8 +30,8 @@ function makeBook(bookKey: string, chapterSpecs: readonly ChapterSpec[]): ChunkP
   const anchors: AnchorRecord[] = chapterSpecs.flatMap((chapter) =>
     chapter.paragraphs.map((paragraph, index) => ({
       anchorId: paragraph.anchorId,
-      spineHref: `text/${chapter.chapterKey}.xhtml`,
-      fragment: null,
+      documentRef: `text/${chapter.chapterKey}.xhtml`,
+      sourcePosition: { kind: "epub", href: `text/${chapter.chapterKey}.xhtml`, fragment: null },
       textHash: sha(paragraph.text),
       occurrenceIndexAmongSameHash: 0,
       previousHash: null,

@@ -24,17 +24,24 @@ def test_manifest_persists_the_exact_descriptor_that_created_its_fingerprint(tmp
     write_book_package(out, result)
 
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    expected = parser_descriptor(DEFAULT_PARSER_CONFIG)
-    assert manifest["bookPackageSchemaVersion"] == 3
+    expected = parser_descriptor(DEFAULT_PARSER_CONFIG, source_format="epub", parser_profile="epub-v1")
+    assert manifest["bookPackageSchemaVersion"] == 4
+    assert manifest["sourceFormat"] == "epub"
+    assert manifest["parserProfile"] == "epub-v1"
     assert manifest["parserDescriptor"] == expected
     assert manifest["parserDescriptor"]["parserFingerprint"] == manifest["parserFingerprint"]
-    assert manifest["parserFingerprint"] == parser_fingerprint(DEFAULT_PARSER_CONFIG)
+    assert manifest["parserFingerprint"] == parser_fingerprint(
+        DEFAULT_PARSER_CONFIG, source_format="epub", parser_profile="epub-v1"
+    )
 
 
 def test_descriptor_is_not_inferred_after_parse(tmp_path):
     result = parse_epub(_book(tmp_path), book_key="descriptor-book", config=DEFAULT_PARSER_CONFIG)
     assert result.parser_descriptor["parserFingerprint"] == result.parser_fingerprint
-    assert result.parser_descriptor["normalizationConfig"] == {
+    assert result.source_format == "epub"
+    assert result.parser_profile == "epub-v1"
+    assert result.parser_descriptor["formatConfig"] == {
+        "sourceFormat": "epub",
         "unicode_normalization": "NFC",
         "extraction_backend": "stdlib-zipfile-elementtree-htmlparser",
         "min_paragraph_characters": 2,

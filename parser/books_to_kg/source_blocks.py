@@ -19,7 +19,7 @@ class SourcePosition:
     """格式各自的物理坐标；只用于展示/调试，不参与稳定身份计算。"""
 
     kind: str
-    payload: dict[str, str | int]
+    payload: dict[str, str | int | None]
 
 
 @dataclass(frozen=True)
