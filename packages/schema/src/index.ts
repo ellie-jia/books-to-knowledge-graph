@@ -52,7 +52,14 @@ export * from "./agent-curation.js";
 export * from "./curation-transfer.js";
 export * from "./promotion-assessment.js";
 export * from "./connection-disposition.js";
-export * from "./curation-quality-review.js";
+export * from "./connection-closure-lock.js";
+export {
+  QUALITY_REVIEW_CONTRACT_VERSION,
+  qualityReviewNoteSchema,
+  qualityReviewSchema,
+  type QualityReview,
+} from "./curation-quality-review.js";
+export * from "./curation-quality-facts.js";
 export * from "./theme-summary-assessment.js";
 export * from "./skill-evaluation.js";
 export * from "./book-map-retrieval-quality.js";
