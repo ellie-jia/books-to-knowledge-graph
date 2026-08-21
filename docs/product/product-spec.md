@@ -5939,7 +5939,7 @@ Licensed under the MIT License
 121. Presentation 展示 `candidateBooks`（章节/段落计数、traceability、Parser 指纹）、Collection 与
      Skill identity、选中的 `skillOutputPath` 以及全部合法 `skillDestinationChoices`、profile、
      purpose/depth、执行与传输披露、expected outputs。初始文件夹请求不是批准。
-122. 项目仍处开发期，本计划包含五项破坏性合同切换，分两个原子 activation commit 完成，且**必须全部
+122. 项目仍处开发期，本计划包含八项破坏性合同切换，分原子 activation commit 完成，且**必须全部
      如实声明**（这是本阶段的 development contract cutover）：(a) workflow-run v4→v5，新增
      `awaiting_generation_review` / `present_generation_confirmation` 并删除 `awaiting_recuration_confirmation`（已删除）/
      `confirm_recuration`；(b) `pairAssessmentSchema` v1→`connectionDispositionReceiptSchema` v2；
@@ -5947,9 +5947,12 @@ Licensed under the MIT License
      `profileContractVersion` 升至 `2.0.0`；(d) `curationTransferManifestSchema` v1→v2，新增
      `collectionBookKeys` 与 theme-document / candidate / disposition 三类 artifact kind，并固定
      `derived-theme-documents.json`、`connection-candidates.json`、`connection-disposition-receipt.json`；
-     (e) `connections` 与 `qualityReview` contract 版本升至 `2.0.0`。旧 private runs、生成 Skill 与
+     (e) `connections` contract 版本升至 `2.0.0`；(f) `qualityReviewSchema.schemaVersion` 1→2，严格形状
+     仅为 `{schemaVersion, profile, factsHash, notes}`；(g) `QUALITY_REVIEW_CONTRACT_VERSION` 2.0.0→3.0.0；
+     (h) multi-book authority 新增 `connection-closure.lock.json`。旧 private runs、生成 Skill 与
      descriptor 不迁移，不引入 legacy/new writable union。少报其中任何一项——尤其是 transfer
-     manifest——会让 remote confirmation 持续低报实际读取的 Book Map 范围。
+     manifest——会让 remote confirmation 持续低报实际读取的 Book Map 范围。开发期不兼容缺少 closure
+     lock 的旧 multi-book authority：必须重做 connections recuration；single-book Collection 不受影响。
 122a. **Decision 96 就此被取代。** 语义合同漂移仍产生 `recuration-required`（机器原因
      `recuration_required`），但工作流状态**不再是** `awaiting_recuration_confirmation`（已删除）：漂移的原因与范围以
      `recurationContext` 并入唯一的 generation presentation，由 `shownHash` 保护，用户只确认一次。
@@ -5967,10 +5970,14 @@ Licensed under the MIT License
      `MAX_CURATION_STAGE_INPUT_BYTES` / `MAX_CURATION_TOTAL_INPUT_BYTES` 时以
      `connection_theme_pair_budget_exceeded` 诚实阻断，不静默截断。
 126. Book Map 质量先由 Compiler 产生主题分布、重复簇与泛化摘要风险事实；Agent 只复核异常内容。
-     重复阈值在本阶段只触发 review，不直接成为发布硬门禁。
+     单个重复信号只触发 review；`overbroad_theme AND (repeated_node_cluster OR repeated_boilerplate)`
+     组合是不可豁免的发布硬门禁。
 127. Agent 不生成 connection hash。每个候选 disposition 携带一份通过既有严格 `connectionSchema` 的完整
      `proposedConnection`；Compiler 要求最终 YAML 与 accepted proposed/prior payload 精确相等，
-     再重算 hash 并验证闭包。零条 accepted relation 在覆盖完整时是合法结果。
+     再重算 hash 并验证闭包。全 Collection 零条 accepted relation 在闭包完整时不因不对称检查失败，但
+     最终仍受 profile 的 `minCrossBookEdgeCount`；有关系时的不对称孤立不可 waive。closure lock 由
+     Compiler 在 publication write lock 内对完整候选生成；guide-only 内容未变时逐字节继承，multi-book
+     authority 缺失 lock 必须 fail-closed。
 128. Published launcher 在 publication shared lock 内**全程持锁**纯复制目标 Collection 闭包，建立
      不可变 session snapshot；manifest 对复制后的字节计算 SHA，投影文件额外记录 `sourceSha256`。
      释放锁后再以 `serve-snapshots` 服务；四种 open view 所需 data、必要 assets 和至少一个绑定当前

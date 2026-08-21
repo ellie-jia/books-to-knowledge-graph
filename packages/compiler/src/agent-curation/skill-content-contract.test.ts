@@ -95,7 +95,7 @@ describe("curate-book-collection content contract", () => {
     expect(loadSkillContract(skillRoot).promptVersions.bookMap).toBe("1.2.0");
     expect(loadSkillContract(skillRoot).profileContractVersion).toBe("2.0.0");
     expect(loadSkillContract(skillRoot).promptVersions.connections).toBe("2.0.0");
-    expect(loadSkillContract(skillRoot).promptVersions.qualityReview).toBe("2.0.0");
+    expect(loadSkillContract(skillRoot).promptVersions.qualityReview).toBe("3.0.0");
   });
 
   it("requires semantic coverage instead of a node quota", () => {

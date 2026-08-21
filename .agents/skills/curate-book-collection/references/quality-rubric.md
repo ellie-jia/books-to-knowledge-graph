@@ -16,7 +16,8 @@ supporting reference unless the selected node actually communicates that knowled
 
 Compiler checks schema, source resolution, one-to-one accounting, core semantic coverage, deterministic ordering, caps,
 duplicate identities, dangling references, connection disposition closure, guide resolution, safety scans and
-portable quote budgets. The Agent attests only semantic judgments: standalone value,
+portable quote budgets. The Agent does not fill in counts or pass/fail flags: it submits only the Compiler-issued
+`factsHash` and sparse explanatory `notes`. The Agent attests only semantic judgments: standalone value,
 actionable/explanatory value, reusability, and cross-chapter/cross-book support. Do not emit raw
 text, confidence scores, probabilities, hidden reasoning, domain-specific reserved keys, or model
 provider internals in portable output.
@@ -27,9 +28,10 @@ The summary explains the shared scope and the unifying logic or practical value;
 sentence may record a boundary or misuse warning. It is grounded only in the theme's
 member-node evidence: each theme `sourceRefs` entry must belong to the union of those
 members' source refs. Do not quote source text, claim exhaustive book coverage, or build a
-summary by joining a title or node summaries.
+summary by joining a title or node summaries. A single theme swallowing the whole Book Map while its node
+summaries are substantially repetitive is a non-waivable hard failure and must be fixed before publication.
 
 For every affected theme, the Book Maps stage records one private semantic assessment with
 scope, unifying logic, boundary review, grounding, and book-specific notes. Quality Review
-must report `theme-summary-grounding` with the exact count of validated assessment entries;
-the aggregate `details` text never replaces those per-theme records.
+may add a `theme-summary-grounding` note, but Compiler owns the exact validated count; an aggregate note never
+replaces those per-theme records.

@@ -8,7 +8,7 @@
     "connections": "2.0.0",
     "presentations": "1.0.0",
     "viewGuide": "1.0.0",
-    "qualityReview": "2.0.0"
+    "qualityReview": "3.0.0"
   },
   "dependencyScopes": {
     "curationProfile": ["book-maps", "connections", "guides", "presentations", "quality-review"],

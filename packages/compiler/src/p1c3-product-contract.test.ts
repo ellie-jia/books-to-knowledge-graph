@@ -58,20 +58,34 @@ describe("P1-C3 product contract", () => {
     }
   });
 
-  it("declares all five cutovers, not a smaller number", () => {
+  it("declares the complete atomic cutover including quality review and durable closure authority", () => {
     const decision122 = /^122\..*?(?=^122a\.)/ms.exec(spec)?.[0] ?? "";
     const decision122Contract = decision122.replace(/\s+/g, " ");
-    expect(decision122Contract).toContain("五项破坏性合同切换");
+    expect(decision122Contract).toContain("八项破坏性合同切换");
     for (const [index, cutover] of [
       `workflow-run v4→v5，新增 \`awaiting_generation_review\` / \`present_generation_confirmation\` 并删除 \`${retiredRecurationState}\`（已删除）/ \`${["confirm", "recuration"].join("_")}\``,
       "`pairAssessmentSchema` v1→`connectionDispositionReceiptSchema` v2",
       "`curationProfileContractSchema` 的 `requirePairAssessment`→`requireConnectionDisposition`， `profileContractVersion` 升至 `2.0.0`",
       "`curationTransferManifestSchema` v1→v2，新增 `collectionBookKeys` 与 theme-document / candidate / disposition 三类 artifact kind，并固定 `derived-theme-documents.json`、`connection-candidates.json`、`connection-disposition-receipt.json`",
-      "`connections` 与 `qualityReview` contract 版本升至 `2.0.0`",
+      "`connections` contract 版本升至 `2.0.0`",
+      "`qualityReviewSchema.schemaVersion` 1→2",
+      "`QUALITY_REVIEW_CONTRACT_VERSION` 2.0.0→3.0.0",
+      "`connection-closure.lock.json`",
     ].entries()) {
       expect(decision122Contract, `Decision 122 缺少第 ${index + 1} 项完整切换`).toContain(cutover);
     }
     expect(decision122Contract, "不得再声称只有两次破坏性").not.toMatch(/两次破坏性/);
+  });
+
+  it("freezes non-waivable retrieval and connection authority semantics", () => {
+    const decision126 = /^126\..*?(?=^127\.)/ms.exec(spec)?.[0] ?? "";
+    expect(decision126).toContain("overbroad_theme AND (repeated_node_cluster OR repeated_boilerplate)");
+    const decision127 = /^127\..*?(?=^128\.)/ms.exec(spec)?.[0] ?? "";
+    expect(decision127).toContain("零条 accepted relation");
+    expect(decision127).toContain("minCrossBookEdgeCount");
+    expect(decision127).toContain("publication write lock");
+    expect(decision127).toContain("逐字节继承");
+    expect(combined).not.toContain("acknowledgedIsolatedBookKeys");
   });
 
   it("retires every superseded recuration decision term", () => {
