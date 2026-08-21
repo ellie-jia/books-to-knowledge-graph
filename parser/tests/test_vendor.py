@@ -1,6 +1,7 @@
 from pathlib import Path
 
 VENDOR = Path(__file__).resolve().parents[1] / "books_to_kg" / "vendor"
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_vendored_file_carries_attribution():
@@ -33,5 +34,17 @@ def test_dependencies_module_is_not_vendored():
 
 
 def test_license_file_exists():
-    repo_root = Path(__file__).resolve().parents[2]
-    assert (repo_root / "licenses" / "book-to-skill-LICENSE.md").is_file()
+    assert (REPO_ROOT / "licenses" / "book-to-skill-LICENSE.md").is_file()
+
+
+def test_third_party_notices_declares_multiformat_adaptation_scope():
+    """P1-D 冻结产品合同时预先声明后续将改造的 book-to-skill 范围（Task 1 Step 4）。"""
+    notices = (REPO_ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+    for term in ("format sniff", "DOCX XML 安全", "HTML/text extraction", "PDF adapter tests"):
+        assert term in notices
+
+
+def test_no_duplicate_book_to_skill_license_file():
+    licenses_dir = REPO_ROOT / "licenses"
+    book_to_skill_licenses = [p.name for p in licenses_dir.glob("*book-to-skill*")]
+    assert book_to_skill_licenses == ["book-to-skill-LICENSE.md"]

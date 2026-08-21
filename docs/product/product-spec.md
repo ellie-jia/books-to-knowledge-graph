@@ -3457,9 +3457,15 @@ uv run --directory parser books-to-knowledge-graph build \
 .rtf .mobi .azw .azw3
 ```
 
-扫描器可以识别这些格式并在 `analyze` 中报告能力，但 V1 的 `build` 只接受通过 paragraph-level
-资格预检的 EPUB；其他格式以 `unsupported_format` 出现在报告中，不能静默忽略，也不得以
-document 粒度混入 Collection。
+扫描器可以识别这些格式并在 `analyze` 中报告能力。第一批正式 ready 格式是 `epub`、
+`text`（`.txt .text .md .markdown .rst .adoc .asciidoc`）、`html`（`.html .htm .xhtml`）、
+`docx` 与 `pdf_text`（带可提取文本层的 PDF）；`build` 只接受这五种格式中通过
+paragraph-level 资格预检的书。其余格式在报告中给出稳定 blocked reason，不能静默忽略，
+也不得以 document 粒度混入 Collection：扫描图片 PDF 为 `ocr_required`，复杂版式/公式/
+跨栏 PDF 为 `layout_profile_required`，RTF 为 `format_not_enabled`，MOBI/AZW/AZW3 为
+`external_converter_required`。用户仍只需要说“把这个目录里的书做成 Collection”；只有
+文件不合格或需要高成本 capability 时才需要 Agent 解释具体原因并询问，不擅自丢弃文件、
+不自动安装依赖、不静默换 backend。
 
 隐藏目录、`compiled/`、`curation/`、`dist/`、`.work/` 和 Skill 输出目录不参与扫描。
 
@@ -3488,8 +3494,12 @@ Book Map、跨书连接、UI 数据或 Collection Skill。报告必须显示每�
 - 阻止进入 Collection 的具体原因。
 
 V1 只有 `sourceGranularity=paragraph` 且 `traceabilityStatus=ready` 的书可以进入 Collection。
-当前只有通过资格预检的 EPUB 支持完整生成。`build` 在内部强制执行同一预检；用户也可以先
-显式运行 `analyze`，在产生 Agent 策展成本前确认书籍是否合格。
+当前通过资格预检的 `epub`、`text`、`html`、`docx` 与 `pdf_text` 都支持完整生成；同一
+Collection 可以混合不同格式的书，不要求它们共享同一个 parser fingerprint——每本书携带
+自己的逐书 parser descriptor（`sourceFormat` + `parserProfile` + format config），source
+manifest 与 publication candidate 按书绑定各自的历史 descriptor。`build` 在内部强制执行
+同一预检；用户也可以先显式运行 `analyze`，在产生 Agent 策展成本前确认书籍是否合格。
+用户确认后的输入清单 fail-closed：任何一本确认书籍解析失败，run 不得静默跳过后继续发布。
 
 ### 更新 Collection
 
@@ -3677,19 +3687,45 @@ dist/skills/<collectionSlug>--<shortId>/
 
 ## 8.2 阶段一：确定性解析
 
-在 `book-to-skill` 的格式读取层之上新建结构感知解析层。首版可以复制和改造：
+在 `book-to-skill` 的格式读取层之上新建结构感知解析层；`book-to-skill` 只提供读取层参考
+（EPUB 容器读取、可选依赖探测思路、HTML 文本提取与清理、安全检查基础），本项目拥有结构、
+锚点、资格和发布合同本身，不把参考来源误标为本项目原创解析能力。首版可以复制和改造：
 
 - EPUB 容器、OPF、manifest 和 spine 读取；
-- optional dependency 探测与 fallback；
+- optional dependency 探测与 fallback 思路（不复制其运行时环境驱动换后端的行为）；
 - HTML 文本提取和清理；
 - metadata 与文件统计；
 - 安全检查和相关测试。
 
 `book-to-skill` 现有的章节检测只提供数量、标题样本和目录存在性，不提供章节边界、层级或
-段落锚点；现有 EPUB extractor 也会把文档合并为纯文本。因此章节归一化、段落切分、来源地址
-和迁移机制都是本项目新建的结构感知解析层，不描述为简单复制。
+段落锚点；现有 EPUB extractor 也会把文档合并为纯文本，也没有 DOCX/HTML/text/PDF 的
+逐段结构化坐标。因此章节归一化、段落切分、来源地址和迁移机制都是本项目新建的结构感知
+解析层，不描述为简单复制。
 
-P0 只实现 EPUB 的段落级结构化解析：
+解析层由一个 format adapter registry 驱动，registry 只根据经过验证的 source format（而
+不是本机安装了什么库）唯一选择 adapter：**禁止根据本机安装情况静默换后端**。换 backend
+就是换 parser profile，必须得到不同 parser fingerprint 并触发 rebuild。第一批正式支持
+`epub`、`text`（`.txt .text .md .markdown .rst .adoc .asciidoc`）、`html`
+（`.html .htm .xhtml`）、`docx` 与 `pdf_text`（带文本层的 PDF）；每个 adapter 只把不可信
+源文件转换为共同内部合同——带稳定 `documentRef` 和物理位置 `sourcePosition` 的结构块，
+再由本项目统一做章节归一化、Unicode 规范化、paragraph anchors、Book Package 组装、资格
+判定和 workflow 推进。`documentRef` 是 anchor 身份的一部分：EPUB 使用规范化 href，PDF 使用
+`page/000001`，DOCX 使用 `word/document.xml`，HTML/text 使用单一文档 ref。`sourceFormat`
+与 `parserProfile` 都是同一个逐书 parser descriptor 的必填字段，一起进入 Book Manifest 与
+parser fingerprint；Book Package 的 Parser identity 因此是逐书、逐格式事实，同一 Collection
+可以包含不同格式、不同 parser descriptor 的书，不要求全 Collection 共享一个 fingerprint。
+
+所有格式共享同一个确定性 metadata fallback 规则集 `metadata-fallback-v1`：title 依次取
+显式 metadata、首个文档标题、文件名 stem；author 缺失时写 `Unknown`；language 缺失或非法
+时写 BCP 47 的 `und`。fallback 规则版本进入 parser descriptor，规则变化必然改变 fingerprint。
+
+不可信格式必须在读取前后同时受预算约束：source bytes、archive/object/page count、单页与
+总提取字符、Parser wall-clock timeout（`parser_timeout_seconds`、
+`max_extracted_characters_per_page`、`max_extracted_characters_total` 等）均进入格式配置和
+parser fingerprint；超限产生稳定 blocked reason，不能先无限消耗资源再做资格判断。
+
+P0 已实现 EPUB 的段落级结构化解析，P1-D 在同一共同合同上新增 text/Markdown、HTML、DOCX 与
+带文本层 PDF 四个 adapter：
 
 ```text
 EPUB container
@@ -3700,6 +3736,10 @@ EPUB container
 → HTML block 与段落提取
 → anchorId、上下文指纹和 Book Package
 ```
+
+其余格式各自的物理坐标读取链改造自各自读取层参考（PDF 逐页、DOCX `word/document.xml`
+body 顺序、HTML/text 结构块），归一化、anchor 和 Book Package 组装步骤与 EPUB 共用同一
+下游合同。
 
 NCX/nav 中的书名页、版权页、目录、部分、章节、小节和案例必须分类，不把每个 navPoint 直接
 视为章节。Calibre 拆分产生的连续 spine documents 可以归入同一 nav-derived interval；所有
@@ -3796,23 +3836,31 @@ Unicode 数据版本必须入指纹：匹配用规范化使用 NFKC，结果随 
 
 ### 段落地址
 
-每个段落生成当前解析版本下的确定性地址：
+每个段落生成当前解析版本下的确定性地址，跨全部格式使用同一公式：
 
 ```text
 anchorId =
-hash(spineHref, normalizedTextHash, occurrenceIndexAmongSameHash)
+hash(documentRef, normalizedTextHash, occurrenceIndexAmongSameHash)
 ```
 
-`occurrenceIndexAmongSameHash` 只区分同一 spine document 内完全相同的段落，不参与内容是否
-变化的语义判断。段落序号和 block 位置只作为显示与调试 hint，不能静默兜底。DOM path 不进入
-稳定身份。
+`documentRef` 取代了 EPUB 专属的 `spineHref` 作为跨格式的稳定逻辑坐标；EPUB 内部仍使用
+规范化 href 作为自己的 `documentRef` 取值。`occurrenceIndexAmongSameHash` 只区分同一逻辑
+文档内完全相同的段落，不参与内容是否变化的语义判断。段落序号、`sourcePosition` 中的
+page/block/line 位置只作为显示与调试 hint，不能静默兜底，且**不进入 anchorId**——允许同一
+逻辑文档内的物理位置因无关结构调整而迁移。DOM path 同样只用于审计显示，不进入稳定身份。
+
+`sourcePosition` 按格式携带各自的物理坐标（EPUB 为 href/fragment，PDF 为
+`pageNumber`/`blockIndex`，DOCX 为 `word/document.xml` 的 `blockIndex`，HTML 为
+`blockIndex`/`domPath`，text 为 `lineStart`/`lineEnd`）。Compiler 只从已验证 anchors 把这些
+坐标投影成 portable 的 `SourceSpan.display.physicalLocation`（PDF 为页码、DOCX/HTML 为
+block 范围、text 为行范围）；绝对路径、DOM 原文和 mutable source 路径不进入 `dist`。
 
 `anchors.json` 中每个地址至少包含：
 
 ```json
 {
   "anchorId": "pa_a81f",
-  "spineHref": "text/part0004_split_000.html",
+  "documentRef": "text/part0004_split_000.html",
   "fragment": null,
   "textHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "occurrenceIndexAmongSameHash": 0,
@@ -3857,7 +3905,7 @@ curation/books/advantage/
 └── anchors.lock.json
 ```
 
-lock 必须**自足**：`anchorId = hash(spineHref, textHash, occurrenceIndex)` 是单向的，无法
+lock 必须**自足**：`anchorId = hash(documentRef, textHash, occurrenceIndex)` 是单向的，无法
 反推 textHash；而 `compiled/` 可删除重建，parser fingerprint 变化后旧 Book Package 更是无法
 重建。因此旧内容指纹必须存在 lock 里。
 
@@ -5443,6 +5491,11 @@ MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、�
 - 阶段摘要节点与跨书聚合边；
 - 展开和折叠后的无损关系还原。
 
+2026-08-21 多格式来源接入计划只覆盖上面第一、二项——“结构感知解析层”与“新格式达到
+paragraph 粒度后的 Collection 入库支持”；这两项在 `docs/acceptance/2026-08-21-mixed-format-agent.md`
+的真实 Agent 验收全部 PASS 后才能标记完成并链接该记录。搜索索引、自动候选连接发现、大图折叠等其余条目仍未开始，不因本计划推进而视为完成。
+代码 E2E 通过后仍需真实 Agent acceptance才能关闭这两项——fixture 测试和单元测试的存在本身不构成完成证据。
+
 ### P2：可使用的学习产品
 
 - Collection 内问答；
@@ -5576,9 +5629,18 @@ MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、�
 - 原书未变但 Parser、配置或 schema 变化时触发重建；
 - 删除书籍需要用户确认；
 - Parser 输出稳定章节和段落锚点；
-- anchorId 由 `spineHref + textHash + occurrenceIndexAmongSameHash` 确定性生成；
-- 重复文本使用同一 spine document 内的相邻 hash 消歧，split 边界相邻 hash 为 `null`；
-- 序号、block 位置和 DOM path 不作为静默迁移兜底；
+- anchorId 由 `documentRef + textHash + occurrenceIndexAmongSameHash` 确定性生成，跨
+  `epub`、`text`、`html`、`docx`、`pdf_text` 使用同一公式；
+- 重复文本使用同一逻辑文档内的相邻 hash 消歧，split 边界相邻 hash 为 `null`；
+- 序号、block 位置和 DOM path 不作为静默迁移兜底，也不进入 anchorId；
+- 每本书的 parser descriptor（`sourceFormat` + `parserProfile` + format config）逐书持久化；
+  source manifest 不从短 fingerprint 或当前 Parser 运行时反推历史版本和配置；
+- 不可信格式的 source bytes、archive/object/page count、单页与总提取字符、Parser
+  wall-clock timeout 均进入格式配置与 parser fingerprint，超限产生稳定 blocked reason，
+  不先无限消耗资源再判定资格；
+- `SourceSpan.display.physicalLocation` 由 Compiler 从已验证 anchors 的 `sourcePosition`
+  投影生成（PDF 页码、DOCX/HTML block 范围、text 行范围，EPUB 为 `null`）；绝对路径、DOM
+  原文和 mutable source 路径不进入 `dist`；
 - `SourceSpan` 不保存 `context`，`display` 只包含来源语言章节标题和段落范围渲染参数；
 - Resolver、迁移器和 anchor 查找代码在类型或 lint 层面不能访问 `SourceDisplay`；
 - source label 通过 lock 迁移为 `unchanged | moved | changed | ambiguous | missing`；
@@ -5732,7 +5794,9 @@ Licensed under the MIT License
     已发布或 retired key 不得复用于其他概念；
 47. `quoteHint` 是连续原文摘录，用于迁移后的交叉校验，不是 AI 转述；
 48. 来源上下文指纹只用于同一 spine document 内的重复文本消歧，不参与正文变化判定；
-49. V1 只建设 EPUB 结构感知解析层，其他格式达到 paragraph 粒度后再开放 Collection 入库；
+49. ~~V1 只建设 EPUB 结构感知解析层，其他格式达到 paragraph 粒度后再开放 Collection 入库~~
+    **（已被 Decision 129 取代）**：2026-08-21 多格式来源接入计划把 `epub`、`text`、`html`、
+    `docx`、`pdf_text` 一并列为第一批 ready 格式，见 Decision 129–137；
 50. UI 禁止候选、置信度和评分，但允许显示不含评分的来源维护状态；
 51. Canvas 预设未归组节点由 Compiler 放入确定性上下文区；Book Map 的书内逻辑分组仍要求
     完整且唯一；
@@ -5828,7 +5892,10 @@ Licensed under the MIT License
     终态 `published` 后，Compiler 只发出声明式 `open_collection` action，宿主确认运行时路由后才打开页面。
 98. “完成后打开页面”默认打开 Collection 的 `full-graph`，且不把打开动作当作新的策展或发布授权。
 99. P1-C Gate 7 验证领域无关 EPUB 的真实 Agent 策展；P1-D 才处理大规模图谱与更广格式，不把未来能力
-    伪装成当前完成度。
+    伪装成当前完成度。Gate 7 的真实非谈判 Agent 策展前置已经满足，见
+    [Gate 7 正式验收记录](../acceptance/2026-08-08-gate-7.md)（`docs/acceptance/2026-08-08-gate-7.md`）——
+    这是一份真实运行记录，不是靠单元测试存在性推断出的结论；2026-08-21 多格式来源接入计划的
+    Task 12 在此前置之上追加同等真实性质的 mixed-format Agent acceptance。
 100. Book Map 的“精选”以核心语义覆盖衡量，不是节点数量配额。每个 ChapterDigest 顶层 concept、method、
     mechanism 必须直接提升为节点，或由且仅由一个已选节点通过 `supportingCandidateRefs` 明确吸收；Compiler
     将该节点投影回被覆盖的 Digest 单元。condition 与 limitation 可以只保留在逐章内容中。模板化地将未覆盖
@@ -5983,3 +6050,33 @@ Licensed under the MIT License
      释放锁后再以 `serve-snapshots` 服务；四种 open view 所需 data、必要 assets 和至少一个绑定当前
      run/hash 的 source URL（含 `local-sources`）全部 HTTP-ready 后才返回绝对 URL。自动孤儿清理必须
      具备存活证据，否则改为显式维护命令。
+
+**2026-08-21 多格式来源接入（P1-D，取代 Decision 49）：**
+
+129. 第一批正式支持 `epub`、`text`（`.txt .text .md .markdown .rst .adoc .asciidoc`）、`html`
+     （`.html .htm .xhtml`）、`docx` 与 `pdf_text`（带文本层的 PDF）。同一 Collection 可以包含
+     不同格式、不同 parser descriptor 的书；Parser fingerprint 是逐书、逐格式事实，Collection
+     source manifest 不再要求所有书共享一个 fingerprint。
+130. 后端 fallback 不得隐式发生：换 backend 就是换 parser profile，必须得到不同 fingerprint 并
+     触发 rebuild；format adapter registry 只根据经过验证的 source format 选择 adapter，禁止根据
+     本机安装情况静默换后端。
+131. 用户仍只需要说“把这个目录里的书做成 Collection”；代码自动识别格式。只有文件不合格或需要
+     高成本 capability 时才需要 Agent 解释并询问，不擅自丢弃文件、不自动安装依赖。
+132. 用户确认后的输入清单 fail-closed：任何一本确认书籍解析失败，run 不得静默跳过后继续发布。
+133. 现有 EPUB 结果必须在 Book Package schema cutover 后做一次受控 rebuild；旧 Book Map/curation
+     通过 anchor migration 处理，不能用脚本覆盖 authority。
+134. `curationProfile` 只指 `quick | standard | deep` 的语义策展预算；`parserProfile` 只指标识
+     确定性解析后端的格式配置，例如 `pdf-text-v1`。普通用户无需选择 parser profile，二者不得在
+     Schema、Skill 或用户说明中简称为同一个 `profile`。
+135. v3 Book Package 与旧 SourceManifest 只允许由 workflow 的受限 legacy authority reader
+     （返回只读 `LegacyBookAuthorityIdentity`）读取，用于形成迁移输入，是一条单向迁移边界。
+     Parser candidate、publication candidate 和最终 authority 一律只接受 v4/新版 SourceManifest，
+     不能把双版本兼容扩散到正常发布读取路径。
+136. 所有格式共享确定性 metadata fallback `metadata-fallback-v1`：title 依次取显式 metadata、
+     首个文档标题、文件名 stem；author 缺失时写 `Unknown`；language 缺失或非法时写 BCP 47 的
+     `und`。fallback 规则版本进入 parser descriptor，因此规则变化必然改变 fingerprint。
+137. PDF 页码、DOCX block、HTML block、text line range 等安全物理位置由 Compiler 从已验证
+     anchors 投影进 portable `SourceSpan.display.physicalLocation`；绝对路径、DOM 原文和 mutable
+     source 路径不进入 `dist`。不可信格式在读取前后同时受 `parser_timeout_seconds`、
+     `max_extracted_characters_total` 等预算约束，均进入格式配置和 parser fingerprint，超限产生
+     稳定 blocked reason。

@@ -21,6 +21,21 @@ MIT License 全文见 `licenses/book-to-skill-LICENSE.md`。
 | `parser/books_to_kg/vendor/sanitize.py` | `book_to_skill/sanitize.py` | 仅迁移包路径，无行为改动 |
 | `packages/compiler/src/publication/artifact-scan.ts` | `book-to-skill/tools/scan_generated_skill.py` | 从 Python 移植到 TypeScript；保留原始 prompt-injection / 隐藏 Unicode / frontmatter 授权规则与规则 ID 命名，新增按内容用途（executable / quoted / portable-json / local-json）分级的信任层判定，原脚本对整个生成目录只有单一 advisory 严重度 |
 
+### 2026-08-21 多格式来源接入：将改造的范围
+
+以下范围将在多格式来源接入计划（P1-D）落地时逐个补入上表并在源文件头部保留简短 attribution，
+不重复创建另一份 license 文件——全部仍受同一份 `licenses/book-to-skill-LICENSE.md` 覆盖：
+
+- **format sniff**：按 magic bytes / 容器结构识别格式，改造自 `book-to-skill` 的格式判定思路；
+- **DOCX XML 安全**：DTD/ENTITY 拒绝、压缩比与路径 containment 检查，复用并强化
+  `book-to-skill` 现有的 DTD/entity 拒绝逻辑；
+- **HTML/text extraction**：HTML 文本提取、清理与标题识别正则，参考 `book-to-skill` 现有实现
+  改造；trafilatura 的正文/样板启发式只作为 fixture 参考，不进入本项目固定 stdlib backend；
+- **PDF adapter tests**：测试思路参考 `book-to-skill` 对 PDF 文本抽取的测试覆盖面（页序、损坏
+  文件、加密内容等），实现改用本项目单独 pin 的 `pypdf`（`pypdf` 本身是独立 MIT 依赖，将在引入
+  时补一份自己的第三方声明与 `licenses/pypdf-LICENSE.md`，不算作从 `book-to-skill` 复制的代码），
+  不复制其 `pdftotext -layout` → pypdf → pdfminer.six 的环境驱动 fallback 链。
+
 ## elkjs
 
 编译期知识画布布局（`packages/compiler/src/views/layout.ts`）使用 `elkjs` 在 Node.js 中

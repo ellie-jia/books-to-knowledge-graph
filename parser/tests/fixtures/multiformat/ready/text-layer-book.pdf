@@ -1,0 +1,1063 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R] /Count 9 >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 13 0 R >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 14 0 R >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 15 0 R >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 16 0 R >>
+endobj
+8 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 17 0 R >>
+endobj
+9 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 18 0 R >>
+endobj
+10 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 19 0 R >>
+endobj
+11 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 20 0 R >>
+endobj
+12 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 612 792] /Contents 21 0 R >>
+endobj
+13 0 obj
+<< /Length 4513 >>
+stream
+BT
+/F2 13 Tf
+1 0 0 1 54 738 Tm
+(Chapter 1: Structure-Aware Parsing) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(Adapters convert untrusted source files into structured blocks with stable physical) Tj
+/F1 10 Tf
+1 0 0 1 54 699 Tm
+(locations. Anchor identity is derived from a document reference, a text hash and an) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(occurrence index. Resource budgets apply before and after reading so untrusted files) Tj
+/F1 10 Tf
+1 0 0 1 54 673 Tm
+(cannot exhaust memory first. A single collection can mix formats, and every book) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(carries its own parser descriptor and fingerprint.) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(Chapter boundaries come from normalized outline, heading style or layout signals, not) Tj
+/F1 10 Tf
+1 0 0 1 54 621 Tm
+(guesses. The shared metadata fallback prefers explicit metadata, then the first) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(heading, then the filename. Physical locations such as page numbers or block indexes) Tj
+/F1 10 Tf
+1 0 0 1 54 595 Tm
+(are display hints, not stable identity. Switching a parsing backend must produce a new) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(fingerprint and trigger a rebuild, never silently.) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(Anchor identity is derived from a document reference, a text hash and an occurrence) Tj
+/F1 10 Tf
+1 0 0 1 54 543 Tm
+(index. Resource budgets apply before and after reading so untrusted files cannot) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(exhaust memory first. A single collection can mix formats, and every book carries its) Tj
+/F1 10 Tf
+1 0 0 1 54 517 Tm
+(own parser descriptor and fingerprint. If any confirmed book in the batch fails to) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(parse, the run must not silently skip it and continue.) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(The shared metadata fallback prefers explicit metadata, then the first heading, then) Tj
+/F1 10 Tf
+1 0 0 1 54 465 Tm
+(the filename. Physical locations such as page numbers or block indexes are display) Tj
+/F1 10 Tf
+1 0 0 1 54 452 Tm
+(hints, not stable identity. Switching a parsing backend must produce a new fingerprint) Tj
+/F1 10 Tf
+1 0 0 1 54 439 Tm
+(and trigger a rebuild, never silently. Tables and lists remain part of the body text) Tj
+/F1 10 Tf
+1 0 0 1 54 426 Tm
+(instead of being dropped or collapsed into a summary.) Tj
+/F1 10 Tf
+1 0 0 1 54 400 Tm
+(Resource budgets apply before and after reading so untrusted files cannot exhaust) Tj
+/F1 10 Tf
+1 0 0 1 54 387 Tm
+(memory first. A single collection can mix formats, and every book carries its own) Tj
+/F1 10 Tf
+1 0 0 1 54 374 Tm
+(parser descriptor and fingerprint. If any confirmed book in the batch fails to parse,) Tj
+/F1 10 Tf
+1 0 0 1 54 361 Tm
+(the run must not silently skip it and continue. Adapters convert untrusted source) Tj
+/F1 10 Tf
+1 0 0 1 54 348 Tm
+(files into structured blocks with stable physical locations.) Tj
+/F1 10 Tf
+1 0 0 1 54 322 Tm
+(Physical locations such as page numbers or block indexes are display hints, not stable) Tj
+/F1 10 Tf
+1 0 0 1 54 309 Tm
+(identity. Switching a parsing backend must produce a new fingerprint and trigger a) Tj
+/F1 10 Tf
+1 0 0 1 54 296 Tm
+(rebuild, never silently. Tables and lists remain part of the body text instead of) Tj
+/F1 10 Tf
+1 0 0 1 54 283 Tm
+(being dropped or collapsed into a summary. Chapter boundaries come from normalized) Tj
+/F1 10 Tf
+1 0 0 1 54 270 Tm
+(outline, heading style or layout signals, not guesses.) Tj
+/F1 10 Tf
+1 0 0 1 54 244 Tm
+(A single collection can mix formats, and every book carries its own parser descriptor) Tj
+/F1 10 Tf
+1 0 0 1 54 231 Tm
+(and fingerprint. If any confirmed book in the batch fails to parse, the run must not) Tj
+/F1 10 Tf
+1 0 0 1 54 218 Tm
+(silently skip it and continue. Adapters convert untrusted source files into structured) Tj
+/F1 10 Tf
+1 0 0 1 54 205 Tm
+(blocks with stable physical locations. Anchor identity is derived from a document) Tj
+/F1 10 Tf
+1 0 0 1 54 192 Tm
+(reference, a text hash and an occurrence index.) Tj
+/F1 10 Tf
+1 0 0 1 54 166 Tm
+(Switching a parsing backend must produce a new fingerprint and trigger a rebuild,) Tj
+/F1 10 Tf
+1 0 0 1 54 153 Tm
+(never silently. Tables and lists remain part of the body text instead of being dropped) Tj
+/F1 10 Tf
+1 0 0 1 54 140 Tm
+(or collapsed into a summary. Chapter boundaries come from normalized outline, heading) Tj
+/F1 10 Tf
+1 0 0 1 54 127 Tm
+(style or layout signals, not guesses. The shared metadata fallback prefers explicit) Tj
+/F1 10 Tf
+1 0 0 1 54 114 Tm
+(metadata, then the first heading, then the filename.) Tj
+ET
+endstream
+endobj
+14 0 obj
+<< /Length 4674 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 738 Tm
+(If any confirmed book in the batch fails to parse, the run must not silently skip it) Tj
+/F1 10 Tf
+1 0 0 1 54 725 Tm
+(and continue. Adapters convert untrusted source files into structured blocks with) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(stable physical locations. Anchor identity is derived from a document reference, a) Tj
+/F1 10 Tf
+1 0 0 1 54 699 Tm
+(text hash and an occurrence index. Resource budgets apply before and after reading so) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(untrusted files cannot exhaust memory first.) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(Tables and lists remain part of the body text instead of being dropped or collapsed) Tj
+/F1 10 Tf
+1 0 0 1 54 647 Tm
+(into a summary. Chapter boundaries come from normalized outline, heading style or) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(layout signals, not guesses. The shared metadata fallback prefers explicit metadata,) Tj
+/F1 10 Tf
+1 0 0 1 54 621 Tm
+(then the first heading, then the filename. Physical locations such as page numbers or) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(block indexes are display hints, not stable identity.) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(Adapters convert untrusted source files into structured blocks with stable physical) Tj
+/F1 10 Tf
+1 0 0 1 54 569 Tm
+(locations. Anchor identity is derived from a document reference, a text hash and an) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(occurrence index. Resource budgets apply before and after reading so untrusted files) Tj
+/F1 10 Tf
+1 0 0 1 54 543 Tm
+(cannot exhaust memory first. A single collection can mix formats, and every book) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(carries its own parser descriptor and fingerprint.) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(Chapter boundaries come from normalized outline, heading style or layout signals, not) Tj
+/F1 10 Tf
+1 0 0 1 54 491 Tm
+(guesses. The shared metadata fallback prefers explicit metadata, then the first) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(heading, then the filename. Physical locations such as page numbers or block indexes) Tj
+/F1 10 Tf
+1 0 0 1 54 465 Tm
+(are display hints, not stable identity. Switching a parsing backend must produce a new) Tj
+/F1 10 Tf
+1 0 0 1 54 452 Tm
+(fingerprint and trigger a rebuild, never silently.) Tj
+/F1 10 Tf
+1 0 0 1 54 426 Tm
+(Anchor identity is derived from a document reference, a text hash and an occurrence) Tj
+/F1 10 Tf
+1 0 0 1 54 413 Tm
+(index. Resource budgets apply before and after reading so untrusted files cannot) Tj
+/F1 10 Tf
+1 0 0 1 54 400 Tm
+(exhaust memory first. A single collection can mix formats, and every book carries its) Tj
+/F1 10 Tf
+1 0 0 1 54 387 Tm
+(own parser descriptor and fingerprint. If any confirmed book in the batch fails to) Tj
+/F1 10 Tf
+1 0 0 1 54 374 Tm
+(parse, the run must not silently skip it and continue.) Tj
+/F1 10 Tf
+1 0 0 1 54 348 Tm
+(The shared metadata fallback prefers explicit metadata, then the first heading, then) Tj
+/F1 10 Tf
+1 0 0 1 54 335 Tm
+(the filename. Physical locations such as page numbers or block indexes are display) Tj
+/F1 10 Tf
+1 0 0 1 54 322 Tm
+(hints, not stable identity. Switching a parsing backend must produce a new fingerprint) Tj
+/F1 10 Tf
+1 0 0 1 54 309 Tm
+(and trigger a rebuild, never silently. Tables and lists remain part of the body text) Tj
+/F1 10 Tf
+1 0 0 1 54 296 Tm
+(instead of being dropped or collapsed into a summary.) Tj
+/F1 10 Tf
+1 0 0 1 54 270 Tm
+(Resource budgets apply before and after reading so untrusted files cannot exhaust) Tj
+/F1 10 Tf
+1 0 0 1 54 257 Tm
+(memory first. A single collection can mix formats, and every book carries its own) Tj
+/F1 10 Tf
+1 0 0 1 54 244 Tm
+(parser descriptor and fingerprint. If any confirmed book in the batch fails to parse,) Tj
+/F1 10 Tf
+1 0 0 1 54 231 Tm
+(the run must not silently skip it and continue. Adapters convert untrusted source) Tj
+/F1 10 Tf
+1 0 0 1 54 218 Tm
+(files into structured blocks with stable physical locations.) Tj
+/F1 10 Tf
+1 0 0 1 54 192 Tm
+(Physical locations such as page numbers or block indexes are display hints, not stable) Tj
+/F1 10 Tf
+1 0 0 1 54 179 Tm
+(identity. Switching a parsing backend must produce a new fingerprint and trigger a) Tj
+/F1 10 Tf
+1 0 0 1 54 166 Tm
+(rebuild, never silently. Tables and lists remain part of the body text instead of) Tj
+/F1 10 Tf
+1 0 0 1 54 153 Tm
+(being dropped or collapsed into a summary. Chapter boundaries come from normalized) Tj
+/F1 10 Tf
+1 0 0 1 54 140 Tm
+(outline, heading style or layout signals, not guesses.) Tj
+/F1 10 Tf
+1 0 0 1 54 114 Tm
+(A single collection can mix formats, and every book carries its own parser descriptor) Tj
+/F1 10 Tf
+1 0 0 1 54 101 Tm
+(and fingerprint. If any confirmed book in the batch fails to parse, the run must not) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Length 1980 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 738 Tm
+(silently skip it and continue. Adapters convert untrusted source files into structured) Tj
+/F1 10 Tf
+1 0 0 1 54 725 Tm
+(blocks with stable physical locations. Anchor identity is derived from a document) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(reference, a text hash and an occurrence index.) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(Switching a parsing backend must produce a new fingerprint and trigger a rebuild,) Tj
+/F1 10 Tf
+1 0 0 1 54 673 Tm
+(never silently. Tables and lists remain part of the body text instead of being dropped) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(or collapsed into a summary. Chapter boundaries come from normalized outline, heading) Tj
+/F1 10 Tf
+1 0 0 1 54 647 Tm
+(style or layout signals, not guesses. The shared metadata fallback prefers explicit) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(metadata, then the first heading, then the filename.) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(If any confirmed book in the batch fails to parse, the run must not silently skip it) Tj
+/F1 10 Tf
+1 0 0 1 54 595 Tm
+(and continue. Adapters convert untrusted source files into structured blocks with) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(stable physical locations. Anchor identity is derived from a document reference, a) Tj
+/F1 10 Tf
+1 0 0 1 54 569 Tm
+(text hash and an occurrence index. Resource budgets apply before and after reading so) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(untrusted files cannot exhaust memory first.) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(Tables and lists remain part of the body text instead of being dropped or collapsed) Tj
+/F1 10 Tf
+1 0 0 1 54 517 Tm
+(into a summary. Chapter boundaries come from normalized outline, heading style or) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(layout signals, not guesses. The shared metadata fallback prefers explicit metadata,) Tj
+/F1 10 Tf
+1 0 0 1 54 491 Tm
+(then the first heading, then the filename. Physical locations such as page numbers or) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(block indexes are display hints, not stable identity.) Tj
+ET
+endstream
+endobj
+16 0 obj
+<< /Length 4526 >>
+stream
+BT
+/F2 13 Tf
+1 0 0 1 54 738 Tm
+(Chapter 2: Cross-Format Coordinates and Anchors) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(Adapters convert untrusted source files into structured blocks with stable physical) Tj
+/F1 10 Tf
+1 0 0 1 54 699 Tm
+(locations. Anchor identity is derived from a document reference, a text hash and an) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(occurrence index. Resource budgets apply before and after reading so untrusted files) Tj
+/F1 10 Tf
+1 0 0 1 54 673 Tm
+(cannot exhaust memory first. A single collection can mix formats, and every book) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(carries its own parser descriptor and fingerprint.) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(Chapter boundaries come from normalized outline, heading style or layout signals, not) Tj
+/F1 10 Tf
+1 0 0 1 54 621 Tm
+(guesses. The shared metadata fallback prefers explicit metadata, then the first) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(heading, then the filename. Physical locations such as page numbers or block indexes) Tj
+/F1 10 Tf
+1 0 0 1 54 595 Tm
+(are display hints, not stable identity. Switching a parsing backend must produce a new) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(fingerprint and trigger a rebuild, never silently.) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(Anchor identity is derived from a document reference, a text hash and an occurrence) Tj
+/F1 10 Tf
+1 0 0 1 54 543 Tm
+(index. Resource budgets apply before and after reading so untrusted files cannot) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(exhaust memory first. A single collection can mix formats, and every book carries its) Tj
+/F1 10 Tf
+1 0 0 1 54 517 Tm
+(own parser descriptor and fingerprint. If any confirmed book in the batch fails to) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(parse, the run must not silently skip it and continue.) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(The shared metadata fallback prefers explicit metadata, then the first heading, then) Tj
+/F1 10 Tf
+1 0 0 1 54 465 Tm
+(the filename. Physical locations such as page numbers or block indexes are display) Tj
+/F1 10 Tf
+1 0 0 1 54 452 Tm
+(hints, not stable identity. Switching a parsing backend must produce a new fingerprint) Tj
+/F1 10 Tf
+1 0 0 1 54 439 Tm
+(and trigger a rebuild, never silently. Tables and lists remain part of the body text) Tj
+/F1 10 Tf
+1 0 0 1 54 426 Tm
+(instead of being dropped or collapsed into a summary.) Tj
+/F1 10 Tf
+1 0 0 1 54 400 Tm
+(Resource budgets apply before and after reading so untrusted files cannot exhaust) Tj
+/F1 10 Tf
+1 0 0 1 54 387 Tm
+(memory first. A single collection can mix formats, and every book carries its own) Tj
+/F1 10 Tf
+1 0 0 1 54 374 Tm
+(parser descriptor and fingerprint. If any confirmed book in the batch fails to parse,) Tj
+/F1 10 Tf
+1 0 0 1 54 361 Tm
+(the run must not silently skip it and continue. Adapters convert untrusted source) Tj
+/F1 10 Tf
+1 0 0 1 54 348 Tm
+(files into structured blocks with stable physical locations.) Tj
+/F1 10 Tf
+1 0 0 1 54 322 Tm
+(Physical locations such as page numbers or block indexes are display hints, not stable) Tj
+/F1 10 Tf
+1 0 0 1 54 309 Tm
+(identity. Switching a parsing backend must produce a new fingerprint and trigger a) Tj
+/F1 10 Tf
+1 0 0 1 54 296 Tm
+(rebuild, never silently. Tables and lists remain part of the body text instead of) Tj
+/F1 10 Tf
+1 0 0 1 54 283 Tm
+(being dropped or collapsed into a summary. Chapter boundaries come from normalized) Tj
+/F1 10 Tf
+1 0 0 1 54 270 Tm
+(outline, heading style or layout signals, not guesses.) Tj
+/F1 10 Tf
+1 0 0 1 54 244 Tm
+(A single collection can mix formats, and every book carries its own parser descriptor) Tj
+/F1 10 Tf
+1 0 0 1 54 231 Tm
+(and fingerprint. If any confirmed book in the batch fails to parse, the run must not) Tj
+/F1 10 Tf
+1 0 0 1 54 218 Tm
+(silently skip it and continue. Adapters convert untrusted source files into structured) Tj
+/F1 10 Tf
+1 0 0 1 54 205 Tm
+(blocks with stable physical locations. Anchor identity is derived from a document) Tj
+/F1 10 Tf
+1 0 0 1 54 192 Tm
+(reference, a text hash and an occurrence index.) Tj
+/F1 10 Tf
+1 0 0 1 54 166 Tm
+(Switching a parsing backend must produce a new fingerprint and trigger a rebuild,) Tj
+/F1 10 Tf
+1 0 0 1 54 153 Tm
+(never silently. Tables and lists remain part of the body text instead of being dropped) Tj
+/F1 10 Tf
+1 0 0 1 54 140 Tm
+(or collapsed into a summary. Chapter boundaries come from normalized outline, heading) Tj
+/F1 10 Tf
+1 0 0 1 54 127 Tm
+(style or layout signals, not guesses. The shared metadata fallback prefers explicit) Tj
+/F1 10 Tf
+1 0 0 1 54 114 Tm
+(metadata, then the first heading, then the filename.) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Length 4674 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 738 Tm
+(If any confirmed book in the batch fails to parse, the run must not silently skip it) Tj
+/F1 10 Tf
+1 0 0 1 54 725 Tm
+(and continue. Adapters convert untrusted source files into structured blocks with) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(stable physical locations. Anchor identity is derived from a document reference, a) Tj
+/F1 10 Tf
+1 0 0 1 54 699 Tm
+(text hash and an occurrence index. Resource budgets apply before and after reading so) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(untrusted files cannot exhaust memory first.) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(Tables and lists remain part of the body text instead of being dropped or collapsed) Tj
+/F1 10 Tf
+1 0 0 1 54 647 Tm
+(into a summary. Chapter boundaries come from normalized outline, heading style or) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(layout signals, not guesses. The shared metadata fallback prefers explicit metadata,) Tj
+/F1 10 Tf
+1 0 0 1 54 621 Tm
+(then the first heading, then the filename. Physical locations such as page numbers or) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(block indexes are display hints, not stable identity.) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(Adapters convert untrusted source files into structured blocks with stable physical) Tj
+/F1 10 Tf
+1 0 0 1 54 569 Tm
+(locations. Anchor identity is derived from a document reference, a text hash and an) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(occurrence index. Resource budgets apply before and after reading so untrusted files) Tj
+/F1 10 Tf
+1 0 0 1 54 543 Tm
+(cannot exhaust memory first. A single collection can mix formats, and every book) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(carries its own parser descriptor and fingerprint.) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(Chapter boundaries come from normalized outline, heading style or layout signals, not) Tj
+/F1 10 Tf
+1 0 0 1 54 491 Tm
+(guesses. The shared metadata fallback prefers explicit metadata, then the first) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(heading, then the filename. Physical locations such as page numbers or block indexes) Tj
+/F1 10 Tf
+1 0 0 1 54 465 Tm
+(are display hints, not stable identity. Switching a parsing backend must produce a new) Tj
+/F1 10 Tf
+1 0 0 1 54 452 Tm
+(fingerprint and trigger a rebuild, never silently.) Tj
+/F1 10 Tf
+1 0 0 1 54 426 Tm
+(Anchor identity is derived from a document reference, a text hash and an occurrence) Tj
+/F1 10 Tf
+1 0 0 1 54 413 Tm
+(index. Resource budgets apply before and after reading so untrusted files cannot) Tj
+/F1 10 Tf
+1 0 0 1 54 400 Tm
+(exhaust memory first. A single collection can mix formats, and every book carries its) Tj
+/F1 10 Tf
+1 0 0 1 54 387 Tm
+(own parser descriptor and fingerprint. If any confirmed book in the batch fails to) Tj
+/F1 10 Tf
+1 0 0 1 54 374 Tm
+(parse, the run must not silently skip it and continue.) Tj
+/F1 10 Tf
+1 0 0 1 54 348 Tm
+(The shared metadata fallback prefers explicit metadata, then the first heading, then) Tj
+/F1 10 Tf
+1 0 0 1 54 335 Tm
+(the filename. Physical locations such as page numbers or block indexes are display) Tj
+/F1 10 Tf
+1 0 0 1 54 322 Tm
+(hints, not stable identity. Switching a parsing backend must produce a new fingerprint) Tj
+/F1 10 Tf
+1 0 0 1 54 309 Tm
+(and trigger a rebuild, never silently. Tables and lists remain part of the body text) Tj
+/F1 10 Tf
+1 0 0 1 54 296 Tm
+(instead of being dropped or collapsed into a summary.) Tj
+/F1 10 Tf
+1 0 0 1 54 270 Tm
+(Resource budgets apply before and after reading so untrusted files cannot exhaust) Tj
+/F1 10 Tf
+1 0 0 1 54 257 Tm
+(memory first. A single collection can mix formats, and every book carries its own) Tj
+/F1 10 Tf
+1 0 0 1 54 244 Tm
+(parser descriptor and fingerprint. If any confirmed book in the batch fails to parse,) Tj
+/F1 10 Tf
+1 0 0 1 54 231 Tm
+(the run must not silently skip it and continue. Adapters convert untrusted source) Tj
+/F1 10 Tf
+1 0 0 1 54 218 Tm
+(files into structured blocks with stable physical locations.) Tj
+/F1 10 Tf
+1 0 0 1 54 192 Tm
+(Physical locations such as page numbers or block indexes are display hints, not stable) Tj
+/F1 10 Tf
+1 0 0 1 54 179 Tm
+(identity. Switching a parsing backend must produce a new fingerprint and trigger a) Tj
+/F1 10 Tf
+1 0 0 1 54 166 Tm
+(rebuild, never silently. Tables and lists remain part of the body text instead of) Tj
+/F1 10 Tf
+1 0 0 1 54 153 Tm
+(being dropped or collapsed into a summary. Chapter boundaries come from normalized) Tj
+/F1 10 Tf
+1 0 0 1 54 140 Tm
+(outline, heading style or layout signals, not guesses.) Tj
+/F1 10 Tf
+1 0 0 1 54 114 Tm
+(A single collection can mix formats, and every book carries its own parser descriptor) Tj
+/F1 10 Tf
+1 0 0 1 54 101 Tm
+(and fingerprint. If any confirmed book in the batch fails to parse, the run must not) Tj
+ET
+endstream
+endobj
+18 0 obj
+<< /Length 1980 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 738 Tm
+(silently skip it and continue. Adapters convert untrusted source files into structured) Tj
+/F1 10 Tf
+1 0 0 1 54 725 Tm
+(blocks with stable physical locations. Anchor identity is derived from a document) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(reference, a text hash and an occurrence index.) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(Switching a parsing backend must produce a new fingerprint and trigger a rebuild,) Tj
+/F1 10 Tf
+1 0 0 1 54 673 Tm
+(never silently. Tables and lists remain part of the body text instead of being dropped) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(or collapsed into a summary. Chapter boundaries come from normalized outline, heading) Tj
+/F1 10 Tf
+1 0 0 1 54 647 Tm
+(style or layout signals, not guesses. The shared metadata fallback prefers explicit) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(metadata, then the first heading, then the filename.) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(If any confirmed book in the batch fails to parse, the run must not silently skip it) Tj
+/F1 10 Tf
+1 0 0 1 54 595 Tm
+(and continue. Adapters convert untrusted source files into structured blocks with) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(stable physical locations. Anchor identity is derived from a document reference, a) Tj
+/F1 10 Tf
+1 0 0 1 54 569 Tm
+(text hash and an occurrence index. Resource budgets apply before and after reading so) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(untrusted files cannot exhaust memory first.) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(Tables and lists remain part of the body text instead of being dropped or collapsed) Tj
+/F1 10 Tf
+1 0 0 1 54 517 Tm
+(into a summary. Chapter boundaries come from normalized outline, heading style or) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(layout signals, not guesses. The shared metadata fallback prefers explicit metadata,) Tj
+/F1 10 Tf
+1 0 0 1 54 491 Tm
+(then the first heading, then the filename. Physical locations such as page numbers or) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(block indexes are display hints, not stable identity.) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Length 4528 >>
+stream
+BT
+/F2 13 Tf
+1 0 0 1 54 738 Tm
+(Chapter 3: Eligibility and Publication Boundaries) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(Adapters convert untrusted source files into structured blocks with stable physical) Tj
+/F1 10 Tf
+1 0 0 1 54 699 Tm
+(locations. Anchor identity is derived from a document reference, a text hash and an) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(occurrence index. Resource budgets apply before and after reading so untrusted files) Tj
+/F1 10 Tf
+1 0 0 1 54 673 Tm
+(cannot exhaust memory first. A single collection can mix formats, and every book) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(carries its own parser descriptor and fingerprint.) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(Chapter boundaries come from normalized outline, heading style or layout signals, not) Tj
+/F1 10 Tf
+1 0 0 1 54 621 Tm
+(guesses. The shared metadata fallback prefers explicit metadata, then the first) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(heading, then the filename. Physical locations such as page numbers or block indexes) Tj
+/F1 10 Tf
+1 0 0 1 54 595 Tm
+(are display hints, not stable identity. Switching a parsing backend must produce a new) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(fingerprint and trigger a rebuild, never silently.) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(Anchor identity is derived from a document reference, a text hash and an occurrence) Tj
+/F1 10 Tf
+1 0 0 1 54 543 Tm
+(index. Resource budgets apply before and after reading so untrusted files cannot) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(exhaust memory first. A single collection can mix formats, and every book carries its) Tj
+/F1 10 Tf
+1 0 0 1 54 517 Tm
+(own parser descriptor and fingerprint. If any confirmed book in the batch fails to) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(parse, the run must not silently skip it and continue.) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(The shared metadata fallback prefers explicit metadata, then the first heading, then) Tj
+/F1 10 Tf
+1 0 0 1 54 465 Tm
+(the filename. Physical locations such as page numbers or block indexes are display) Tj
+/F1 10 Tf
+1 0 0 1 54 452 Tm
+(hints, not stable identity. Switching a parsing backend must produce a new fingerprint) Tj
+/F1 10 Tf
+1 0 0 1 54 439 Tm
+(and trigger a rebuild, never silently. Tables and lists remain part of the body text) Tj
+/F1 10 Tf
+1 0 0 1 54 426 Tm
+(instead of being dropped or collapsed into a summary.) Tj
+/F1 10 Tf
+1 0 0 1 54 400 Tm
+(Resource budgets apply before and after reading so untrusted files cannot exhaust) Tj
+/F1 10 Tf
+1 0 0 1 54 387 Tm
+(memory first. A single collection can mix formats, and every book carries its own) Tj
+/F1 10 Tf
+1 0 0 1 54 374 Tm
+(parser descriptor and fingerprint. If any confirmed book in the batch fails to parse,) Tj
+/F1 10 Tf
+1 0 0 1 54 361 Tm
+(the run must not silently skip it and continue. Adapters convert untrusted source) Tj
+/F1 10 Tf
+1 0 0 1 54 348 Tm
+(files into structured blocks with stable physical locations.) Tj
+/F1 10 Tf
+1 0 0 1 54 322 Tm
+(Physical locations such as page numbers or block indexes are display hints, not stable) Tj
+/F1 10 Tf
+1 0 0 1 54 309 Tm
+(identity. Switching a parsing backend must produce a new fingerprint and trigger a) Tj
+/F1 10 Tf
+1 0 0 1 54 296 Tm
+(rebuild, never silently. Tables and lists remain part of the body text instead of) Tj
+/F1 10 Tf
+1 0 0 1 54 283 Tm
+(being dropped or collapsed into a summary. Chapter boundaries come from normalized) Tj
+/F1 10 Tf
+1 0 0 1 54 270 Tm
+(outline, heading style or layout signals, not guesses.) Tj
+/F1 10 Tf
+1 0 0 1 54 244 Tm
+(A single collection can mix formats, and every book carries its own parser descriptor) Tj
+/F1 10 Tf
+1 0 0 1 54 231 Tm
+(and fingerprint. If any confirmed book in the batch fails to parse, the run must not) Tj
+/F1 10 Tf
+1 0 0 1 54 218 Tm
+(silently skip it and continue. Adapters convert untrusted source files into structured) Tj
+/F1 10 Tf
+1 0 0 1 54 205 Tm
+(blocks with stable physical locations. Anchor identity is derived from a document) Tj
+/F1 10 Tf
+1 0 0 1 54 192 Tm
+(reference, a text hash and an occurrence index.) Tj
+/F1 10 Tf
+1 0 0 1 54 166 Tm
+(Switching a parsing backend must produce a new fingerprint and trigger a rebuild,) Tj
+/F1 10 Tf
+1 0 0 1 54 153 Tm
+(never silently. Tables and lists remain part of the body text instead of being dropped) Tj
+/F1 10 Tf
+1 0 0 1 54 140 Tm
+(or collapsed into a summary. Chapter boundaries come from normalized outline, heading) Tj
+/F1 10 Tf
+1 0 0 1 54 127 Tm
+(style or layout signals, not guesses. The shared metadata fallback prefers explicit) Tj
+/F1 10 Tf
+1 0 0 1 54 114 Tm
+(metadata, then the first heading, then the filename.) Tj
+ET
+endstream
+endobj
+20 0 obj
+<< /Length 4674 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 738 Tm
+(If any confirmed book in the batch fails to parse, the run must not silently skip it) Tj
+/F1 10 Tf
+1 0 0 1 54 725 Tm
+(and continue. Adapters convert untrusted source files into structured blocks with) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(stable physical locations. Anchor identity is derived from a document reference, a) Tj
+/F1 10 Tf
+1 0 0 1 54 699 Tm
+(text hash and an occurrence index. Resource budgets apply before and after reading so) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(untrusted files cannot exhaust memory first.) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(Tables and lists remain part of the body text instead of being dropped or collapsed) Tj
+/F1 10 Tf
+1 0 0 1 54 647 Tm
+(into a summary. Chapter boundaries come from normalized outline, heading style or) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(layout signals, not guesses. The shared metadata fallback prefers explicit metadata,) Tj
+/F1 10 Tf
+1 0 0 1 54 621 Tm
+(then the first heading, then the filename. Physical locations such as page numbers or) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(block indexes are display hints, not stable identity.) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(Adapters convert untrusted source files into structured blocks with stable physical) Tj
+/F1 10 Tf
+1 0 0 1 54 569 Tm
+(locations. Anchor identity is derived from a document reference, a text hash and an) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(occurrence index. Resource budgets apply before and after reading so untrusted files) Tj
+/F1 10 Tf
+1 0 0 1 54 543 Tm
+(cannot exhaust memory first. A single collection can mix formats, and every book) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(carries its own parser descriptor and fingerprint.) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(Chapter boundaries come from normalized outline, heading style or layout signals, not) Tj
+/F1 10 Tf
+1 0 0 1 54 491 Tm
+(guesses. The shared metadata fallback prefers explicit metadata, then the first) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(heading, then the filename. Physical locations such as page numbers or block indexes) Tj
+/F1 10 Tf
+1 0 0 1 54 465 Tm
+(are display hints, not stable identity. Switching a parsing backend must produce a new) Tj
+/F1 10 Tf
+1 0 0 1 54 452 Tm
+(fingerprint and trigger a rebuild, never silently.) Tj
+/F1 10 Tf
+1 0 0 1 54 426 Tm
+(Anchor identity is derived from a document reference, a text hash and an occurrence) Tj
+/F1 10 Tf
+1 0 0 1 54 413 Tm
+(index. Resource budgets apply before and after reading so untrusted files cannot) Tj
+/F1 10 Tf
+1 0 0 1 54 400 Tm
+(exhaust memory first. A single collection can mix formats, and every book carries its) Tj
+/F1 10 Tf
+1 0 0 1 54 387 Tm
+(own parser descriptor and fingerprint. If any confirmed book in the batch fails to) Tj
+/F1 10 Tf
+1 0 0 1 54 374 Tm
+(parse, the run must not silently skip it and continue.) Tj
+/F1 10 Tf
+1 0 0 1 54 348 Tm
+(The shared metadata fallback prefers explicit metadata, then the first heading, then) Tj
+/F1 10 Tf
+1 0 0 1 54 335 Tm
+(the filename. Physical locations such as page numbers or block indexes are display) Tj
+/F1 10 Tf
+1 0 0 1 54 322 Tm
+(hints, not stable identity. Switching a parsing backend must produce a new fingerprint) Tj
+/F1 10 Tf
+1 0 0 1 54 309 Tm
+(and trigger a rebuild, never silently. Tables and lists remain part of the body text) Tj
+/F1 10 Tf
+1 0 0 1 54 296 Tm
+(instead of being dropped or collapsed into a summary.) Tj
+/F1 10 Tf
+1 0 0 1 54 270 Tm
+(Resource budgets apply before and after reading so untrusted files cannot exhaust) Tj
+/F1 10 Tf
+1 0 0 1 54 257 Tm
+(memory first. A single collection can mix formats, and every book carries its own) Tj
+/F1 10 Tf
+1 0 0 1 54 244 Tm
+(parser descriptor and fingerprint. If any confirmed book in the batch fails to parse,) Tj
+/F1 10 Tf
+1 0 0 1 54 231 Tm
+(the run must not silently skip it and continue. Adapters convert untrusted source) Tj
+/F1 10 Tf
+1 0 0 1 54 218 Tm
+(files into structured blocks with stable physical locations.) Tj
+/F1 10 Tf
+1 0 0 1 54 192 Tm
+(Physical locations such as page numbers or block indexes are display hints, not stable) Tj
+/F1 10 Tf
+1 0 0 1 54 179 Tm
+(identity. Switching a parsing backend must produce a new fingerprint and trigger a) Tj
+/F1 10 Tf
+1 0 0 1 54 166 Tm
+(rebuild, never silently. Tables and lists remain part of the body text instead of) Tj
+/F1 10 Tf
+1 0 0 1 54 153 Tm
+(being dropped or collapsed into a summary. Chapter boundaries come from normalized) Tj
+/F1 10 Tf
+1 0 0 1 54 140 Tm
+(outline, heading style or layout signals, not guesses.) Tj
+/F1 10 Tf
+1 0 0 1 54 114 Tm
+(A single collection can mix formats, and every book carries its own parser descriptor) Tj
+/F1 10 Tf
+1 0 0 1 54 101 Tm
+(and fingerprint. If any confirmed book in the batch fails to parse, the run must not) Tj
+ET
+endstream
+endobj
+21 0 obj
+<< /Length 1980 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 738 Tm
+(silently skip it and continue. Adapters convert untrusted source files into structured) Tj
+/F1 10 Tf
+1 0 0 1 54 725 Tm
+(blocks with stable physical locations. Anchor identity is derived from a document) Tj
+/F1 10 Tf
+1 0 0 1 54 712 Tm
+(reference, a text hash and an occurrence index.) Tj
+/F1 10 Tf
+1 0 0 1 54 686 Tm
+(Switching a parsing backend must produce a new fingerprint and trigger a rebuild,) Tj
+/F1 10 Tf
+1 0 0 1 54 673 Tm
+(never silently. Tables and lists remain part of the body text instead of being dropped) Tj
+/F1 10 Tf
+1 0 0 1 54 660 Tm
+(or collapsed into a summary. Chapter boundaries come from normalized outline, heading) Tj
+/F1 10 Tf
+1 0 0 1 54 647 Tm
+(style or layout signals, not guesses. The shared metadata fallback prefers explicit) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(metadata, then the first heading, then the filename.) Tj
+/F1 10 Tf
+1 0 0 1 54 608 Tm
+(If any confirmed book in the batch fails to parse, the run must not silently skip it) Tj
+/F1 10 Tf
+1 0 0 1 54 595 Tm
+(and continue. Adapters convert untrusted source files into structured blocks with) Tj
+/F1 10 Tf
+1 0 0 1 54 582 Tm
+(stable physical locations. Anchor identity is derived from a document reference, a) Tj
+/F1 10 Tf
+1 0 0 1 54 569 Tm
+(text hash and an occurrence index. Resource budgets apply before and after reading so) Tj
+/F1 10 Tf
+1 0 0 1 54 556 Tm
+(untrusted files cannot exhaust memory first.) Tj
+/F1 10 Tf
+1 0 0 1 54 530 Tm
+(Tables and lists remain part of the body text instead of being dropped or collapsed) Tj
+/F1 10 Tf
+1 0 0 1 54 517 Tm
+(into a summary. Chapter boundaries come from normalized outline, heading style or) Tj
+/F1 10 Tf
+1 0 0 1 54 504 Tm
+(layout signals, not guesses. The shared metadata fallback prefers explicit metadata,) Tj
+/F1 10 Tf
+1 0 0 1 54 491 Tm
+(then the first heading, then the filename. Physical locations such as page numbers or) Tj
+/F1 10 Tf
+1 0 0 1 54 478 Tm
+(block indexes are display hints, not stable identity.) Tj
+ET
+endstream
+endobj
+22 0 obj
+<< /Type /Outlines /First 23 0 R /Last 25 0 R /Count 3 >>
+endobj
+23 0 obj
+<< /Title <feff004300680061007000740065007200200031003a0020005300740072007500630074007500720065002d00410077006100720065002000500061007200730069006e0067> /Parent 22 0 R /Next 24 0 R /Dest [4 0 R /Fit] >>
+endobj
+24 0 obj
+<< /Title <feff004300680061007000740065007200200032003a002000430072006f00730073002d0046006f0072006d0061007400200043006f006f007200640069006e006100740065007300200061006e006400200041006e00630068006f00720073> /Parent 22 0 R /Prev 23 0 R /Next 25 0 R /Dest [7 0 R /Fit] >>
+endobj
+25 0 obj
+<< /Title <feff004300680061007000740065007200200033003a00200045006c00690067006900620069006c00690074007900200061006e00640020005000750062006c00690063006100740069006f006e00200042006f0075006e006400610072006900650073> /Parent 22 0 R /Prev 24 0 R /Dest [10 0 R /Fit] >>
+endobj
+26 0 obj
+<< /Type /Catalog /Pages 3 0 R /Outlines 22 0 R >>
+endobj
+27 0 obj
+<< /Title <feff7ed36784611f77e589e367905b9e8df5ff0800500044004600207248ff09> /Producer (books-to-knowledge-graph fixture generator) >>
+endobj
+xref
+0 28
+0000000000 65535 f 
+0000000015 00000 n 
+0000000110 00000 n 
+0000000210 00000 n 
+0000000318 00000 n 
+0000000455 00000 n 
+0000000592 00000 n 
+0000000729 00000 n 
+0000000866 00000 n 
+0000001003 00000 n 
+0000001140 00000 n 
+0000001278 00000 n 
+0000001416 00000 n 
+0000001554 00000 n 
+0000006120 00000 n 
+0000010847 00000 n 
+0000012880 00000 n 
+0000017459 00000 n 
+0000022186 00000 n 
+0000024219 00000 n 
+0000028800 00000 n 
+0000033527 00000 n 
+0000035560 00000 n 
+0000035634 00000 n 
+0000035853 00000 n 
+0000036137 00000 n 
+0000036417 00000 n 
+0000036484 00000 n 
+trailer
+<< /Size 28 /Root 26 0 R /Info 27 0 R >>
+startxref
+36635
+%%EOF
