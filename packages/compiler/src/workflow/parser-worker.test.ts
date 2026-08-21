@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  ParserTimeoutError,
   ParserWorkerError,
   buildAnalyzeArgv,
   resolveBookPackageForAssignment,
@@ -222,4 +223,25 @@ describe("resolveBookPackageForAssignment — dispatch for new_key/reuse_identit
     if (result.mode === "reuse_active") throw new Error("unreachable");
     expect(result.report.traceabilityStatus).toBe("ready");
   }, 30_000);
+});
+
+describe("runAnalyzeForBook — wall-clock timeout kills a hung child", () => {
+  it("terminates a Parser child that never exits and throws ParserTimeoutError, with no Book Package written", async () => {
+    const workspaceRoot = await freshDir("bkg-parser-worker-timeout-");
+    const candidateCompiledRoot = join(workspaceRoot, ".work/collections/run_x/compiled");
+
+    await expect(
+      runAnalyzeForBook({
+        sourceAbsolutePath: join(workspaceRoot, "data/books/irrelevant.epub"),
+        bookKey: "hangs-forever",
+        candidateCompiledRoot,
+        workspaceRoot,
+        // A real child that never exits on its own — proves the timeout mechanism actually
+        // kills the process rather than just failing to await it correctly.
+        testSpawnOverride: { command: "node", args: ["-e", "setInterval(() => {}, 1000)"], timeoutSeconds: 1 },
+      }),
+    ).rejects.toThrow(ParserTimeoutError);
+
+    await expect(readFile(join(candidateCompiledRoot, "books/hangs-forever/manifest.json"))).rejects.toThrow();
+  }, 15_000);
 });

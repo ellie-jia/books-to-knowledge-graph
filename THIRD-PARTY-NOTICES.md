@@ -32,9 +32,28 @@ MIT License 全文见 `licenses/book-to-skill-LICENSE.md`。
 - **HTML/text extraction**：HTML 文本提取、清理与标题识别正则，参考 `book-to-skill` 现有实现
   改造；trafilatura 的正文/样板启发式只作为 fixture 参考，不进入本项目固定 stdlib backend；
 - **PDF adapter tests**：测试思路参考 `book-to-skill` 对 PDF 文本抽取的测试覆盖面（页序、损坏
-  文件、加密内容等），实现改用本项目单独 pin 的 `pypdf`（`pypdf` 本身是独立 MIT 依赖，将在引入
-  时补一份自己的第三方声明与 `licenses/pypdf-LICENSE.md`，不算作从 `book-to-skill` 复制的代码），
-  不复制其 `pdftotext -layout` → pypdf → pdfminer.six 的环境驱动 fallback 链。
+  文件、加密内容等），实现改用本项目单独 pin 的 `pypdf`（`pypdf` 本身是独立的 BSD-3-Clause
+  依赖，见下方「pypdf」小节，不算作从 `book-to-skill` 复制的代码），不复制其
+  `pdftotext -layout` → pypdf → pdfminer.six 的环境驱动 fallback 链。
+
+## pypdf
+
+带文本层 PDF 的逐页文字抽取（`parser/books_to_kg/formats/pdf.py`）使用 `pypdf` 读取
+PDF 结构与文本流。第一批唯一 pinned 后端，由 `parser/pyproject.toml` 与
+`parser/uv.lock` 锁定版本；生产解析不调用 `pdftotext`、pdfminer 或 Docling 作为静默
+fallback。
+
+```
+pypdf
+Version 5.9.0
+Copyright (c) 2006-2008, Mathieu Fenniak
+Some contributions copyright (c) 2007, Ashish Kulkarni <kulkarni.ashish@gmail.com>
+Some contributions copyright (c) 2014, Steve Witham <switham_github@mac-guyver.com>
+Licensed under the BSD-3-Clause License
+Source: https://github.com/py-pdf/pypdf
+```
+
+BSD-3-Clause License 全文见 `licenses/pypdf-LICENSE.md`。
 
 ## elkjs
 

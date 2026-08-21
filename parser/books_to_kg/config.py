@@ -53,7 +53,42 @@ class ParserConfig:
 DEFAULT_PARSER_CONFIG = ParserConfig()
 
 
-def fingerprint_payload(config: ParserConfig, *, source_format: str, parser_profile: str) -> dict:
+@dataclass(frozen=True)
+class PdfParserConfig:
+    """带文本层 PDF 的完整可调项。刻意与 `ParserConfig` 分开：PDF 没有 EPUB 的
+    nav/archive 概念，`ParserConfig` 也没有 PDF 的逐页资源预算——共用一个 dataclass
+    会让每个格式的 formatConfig 都背上其他格式的无关字段。
+    """
+
+    unicode_normalization: str = "NFC"
+    extraction_backend: str = "pypdf-v1"
+    min_paragraph_characters: int = 2
+    min_paragraph_count: int = 50
+    min_body_character_count: int = 20_000
+    min_chapter_paragraphs: int = 1
+    text_unit_contract: str = "unicode-scalar-v1"
+    max_paragraph_unicode_scalars: int = 12_000
+    max_paragraph_utf8_bytes: int = 36_000
+    #: 不可信 PDF 的读取前/读取后资源预算，均进入 fingerprint（规格 §8.2 决策 137）。
+    #: 构造 PdfReader 前先查这一项。
+    max_source_bytes: int = 200 * 1024 * 1024
+    #: 读 trailer 后、抽取页面前查（trailer `/Size`，即间接对象数的声明上限）。
+    max_pdf_indirect_objects: int = 500_000
+    max_pdf_pages: int = 5_000
+    #: 每页抽取后立即查。
+    max_extracted_characters_per_page: int = 200_000
+    max_extracted_characters_total: int = 50_000_000
+    #: Compiler 的 parser worker 用同一个值设置子进程 wall-clock 超时（另加固定
+    #: shutdown grace，见 packages/compiler/src/workflow/parser-worker.ts）。
+    parser_timeout_seconds: int = 120
+
+
+DEFAULT_PDF_PARSER_CONFIG = PdfParserConfig()
+
+AnyParserConfig = ParserConfig | PdfParserConfig
+
+
+def fingerprint_payload(config: AnyParserConfig, *, source_format: str, parser_profile: str) -> dict:
     """产生并持久化的完整 Parser 历史描述；它本身就是 fingerprint 输入。
 
     `source_format`/`parser_profile` 都来自调用方的 format adapter（例如
@@ -91,13 +126,13 @@ def fingerprint_payload(config: ParserConfig, *, source_format: str, parser_prof
     }
 
 
-def parser_fingerprint(config: ParserConfig, *, source_format: str, parser_profile: str) -> str:
+def parser_fingerprint(config: AnyParserConfig, *, source_format: str, parser_profile: str) -> str:
     payload = fingerprint_payload(config, source_format=source_format, parser_profile=parser_profile)
     digest = hashlib.sha256(dumps(payload).encode("utf-8")).hexdigest()
     return f"parser_{digest[:12]}"
 
 
-def parser_descriptor(config: ParserConfig, *, source_format: str, parser_profile: str) -> dict:
+def parser_descriptor(config: AnyParserConfig, *, source_format: str, parser_profile: str) -> dict:
     """返回产生 fingerprint 的同一 canonical payload，绝不从以后运行时反推。"""
     payload = fingerprint_payload(config, source_format=source_format, parser_profile=parser_profile)
     fingerprint = hashlib.sha256(dumps(payload).encode("utf-8")).hexdigest()

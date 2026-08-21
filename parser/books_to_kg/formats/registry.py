@@ -10,6 +10,7 @@ from __future__ import annotations
 from books_to_kg.formats.docx import DocxAdapter
 from books_to_kg.formats.epub import EpubAdapter
 from books_to_kg.formats.html import HtmlAdapter
+from books_to_kg.formats.pdf import PdfAdapter
 from books_to_kg.formats.protocol import FormatAdapter, UnsupportedFormatError
 from books_to_kg.formats.text import TextAdapter
 
@@ -18,6 +19,7 @@ _ADAPTERS: dict[str, FormatAdapter] = {
     "text": TextAdapter(),
     "html": HtmlAdapter(),
     "docx": DocxAdapter(),
+    "pdf": PdfAdapter(),
 }
 
 

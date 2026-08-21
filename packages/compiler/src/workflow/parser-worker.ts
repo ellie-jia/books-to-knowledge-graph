@@ -31,6 +31,48 @@ export class ParserWorkerError extends Error {
   }
 }
 
+export class ParserTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ParserTimeoutError";
+  }
+}
+
+/**
+ * Fixed grace added on top of the format's own `parser_timeout_seconds` capability value before
+ * the worker sends SIGTERM — never an implicit standalone default (product-spec §8.2 decision
+ * 137). This is a narrow stand-in for Task 8's `parser-capabilities` command, which will report
+ * every format's full capability set (not just this one timeout field) via structured JSON; this
+ * accessor reads the exact same Python-side config value in the meantime, it does not duplicate
+ * it as a separate TS constant.
+ */
+const SHUTDOWN_GRACE_SECONDS = 10;
+
+let cachedPdfParserTimeoutSeconds: number | null = null;
+
+/** Reads `PdfParserConfig.parser_timeout_seconds` straight from the Python config module. */
+export async function pdfParserTimeoutSeconds(): Promise<number> {
+  if (cachedPdfParserTimeoutSeconds !== null) return cachedPdfParserTimeoutSeconds;
+  const { stdout } = await execFileAsync(
+    "uv",
+    [
+      "run",
+      "--directory",
+      PARSER_DIR,
+      "python3",
+      "-c",
+      "from books_to_kg.config import DEFAULT_PDF_PARSER_CONFIG; print(DEFAULT_PDF_PARSER_CONFIG.parser_timeout_seconds)",
+    ],
+    { cwd: REPO_ROOT },
+  );
+  const value = Number.parseInt(stdout.trim(), 10);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new ParserWorkerError(`无法从 Python 配置读取 parser_timeout_seconds：收到 ${JSON.stringify(stdout)}`);
+  }
+  cachedPdfParserTimeoutSeconds = value;
+  return value;
+}
+
 // --- analyze invocation (new_key / reuse_identity_rebuild) --------------------------------------
 
 export type AnalyzeInvocation = {
@@ -39,6 +81,17 @@ export type AnalyzeInvocation = {
   /** Candidate Book Package root, e.g. `.work/collections/<runId>/compiled`. */
   readonly candidateCompiledRoot: string;
   readonly workspaceRoot: string;
+  /**
+   * Test-only: replaces the spawned command/args/timeout wholesale — used to substitute a
+   * deliberately-hanging child process so the wall-clock timeout path can be exercised without
+   * actually waiting out a real `parser_timeout_seconds` budget. Production call sites never set
+   * this; the real `analyze` argv and the real PDF timeout capability are used instead.
+   */
+  readonly testSpawnOverride?: {
+    readonly command: string;
+    readonly args: readonly string[];
+    readonly timeoutSeconds: number;
+  };
 };
 
 /** Pure: the exact argv `analyze` is invoked with, one file at a time (`--book-key` requires it). */
@@ -94,13 +147,32 @@ async function readParseReport(candidateCompiledRoot: string, bookKey: string): 
  * human-readable stdout for status (product-spec §8.1: only JSON fields are authoritative). Exit
  * code alone is not consulted either; the report's own `traceabilityStatus` is the single source
  * of truth for whether a usable Book Package now exists on disk.
+ *
+ * The subprocess carries a wall-clock timeout so a pathological source (a PDF that sends `pypdf`
+ * into a very long parse, or any other hang) cannot block a run forever: on expiry Node sends
+ * SIGTERM to the child and this function throws `ParserTimeoutError` instead of ever reading a
+ * report — no Book Package or authority write happens on this path.
  */
 export async function runAnalyzeForBook(invocation: AnalyzeInvocation): Promise<ParseReport> {
+  const command = invocation.testSpawnOverride?.command ?? "uv";
+  const args =
+    invocation.testSpawnOverride?.args ??
+    ["run", "--directory", PARSER_DIR, "books-to-knowledge-graph", ...buildAnalyzeArgv(invocation)];
+  const timeoutSeconds =
+    invocation.testSpawnOverride?.timeoutSeconds ?? (await pdfParserTimeoutSeconds()) + SHUTDOWN_GRACE_SECONDS;
+
   try {
-    await execFileAsync("uv", ["run", "--directory", PARSER_DIR, "books-to-knowledge-graph", ...buildAnalyzeArgv(invocation)], {
+    await execFileAsync(command, args, {
       cwd: REPO_ROOT,
+      timeout: timeoutSeconds * 1000,
+      killSignal: "SIGTERM",
     });
   } catch (error) {
+    if (error && typeof error === "object" && "killed" in error && (error as { killed?: boolean }).killed) {
+      throw new ParserTimeoutError(
+        `${invocation.bookKey}：analyze 超过 ${timeoutSeconds} 秒（含 shutdown grace）未完成，子进程已终止（parser_timeout）`,
+      );
+    }
     // A non-zero exit is expected for degraded/unsupported books — the report on disk (not the
     // exit code) decides what happens next, so a failed spawn only short-circuits here if the
     // report itself is also missing (a genuine crash, not just an ineligible book).
