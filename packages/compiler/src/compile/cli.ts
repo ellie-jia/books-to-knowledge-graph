@@ -789,11 +789,6 @@ export async function finalizeReadyWorkflowRun(
   deps: RunPublishDeps,
   options: { readonly prepareWebAssets?: () => Promise<void> } = {},
 ): Promise<Awaited<ReturnType<typeof readRun>>["run"]> {
-  let usesAgentCurationGate = false;
-  if (await pathExists(join(resolve(workspaceRoot), `.work/collections/${run.runId}/agent-curation/progress.json`))) {
-    await assertAgentCurationGatePassed(workspaceRoot, run.runId);
-    usesAgentCurationGate = true;
-  }
   const rename = await resolveRenameTarget(workspaceRoot, run);
   const allBookKeys = await computeAuthorizedBookKeys(workspaceRoot, run);
   await verifyReadyCollection(workspaceRoot, run, allBookKeys);
@@ -830,10 +825,7 @@ export async function finalizeReadyWorkflowRun(
     deps: {
       workspaceRoot,
       getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
-      assertGate1PassedForPublish: async (root, loaded, projected, mode, reader) => {
-        if (usesAgentCurationGate && loaded.collection.id === run.targetCollectionId) return;
-        return deps.assertGate1PassedForPublish(root, loaded, projected, mode, reader);
-      },
+      assertGate1PassedForPublish: deps.assertGate1PassedForPublish,
       ...(deps.runGit ? { runGit: deps.runGit } : {}),
       ...(deps.clock ? { clock: deps.clock } : {}),
       ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),

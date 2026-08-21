@@ -29,8 +29,10 @@ async function freshFormalWorkspace(): Promise<string> {
     cp(`curation/collections/${ROUTE}`, join(workspaceRoot, `curation/collections/${ROUTE}`), { recursive: true }),
     cp("curation/books/advantage", join(workspaceRoot, "curation/books/advantage"), { recursive: true }),
     cp("curation/books/harvard", join(workspaceRoot, "curation/books/harvard"), { recursive: true }),
-    cp("compiled/books/advantage", join(workspaceRoot, "compiled/books/advantage"), { recursive: true }),
-    cp("compiled/books/harvard", join(workspaceRoot, "compiled/books/harvard"), { recursive: true }),
+  ]);
+  await Promise.all([
+    seedCompiledBook("fixtures/ui/views/compiled/books/views-alpha", "advantage"),
+    seedCompiledBook("fixtures/ui/views/compiled/books/views-beta", "harvard"),
   ]);
   const manifestRoot = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}`);
   await mkdir(manifestRoot, { recursive: true });
@@ -72,6 +74,16 @@ async function freshFormalWorkspace(): Promise<string> {
     "utf8",
   );
   return workspaceRoot;
+}
+
+async function seedCompiledBook(fixtureRoot: string, bookKey: string): Promise<void> {
+  const destination = join(workspaceRoot, "compiled/books", bookKey);
+  await cp(fixtureRoot, destination, { recursive: true });
+  for (const name of ["manifest.json", "chapters.json"]) {
+    const path = join(destination, name);
+    const parsed = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+    await writeFile(path, `${JSON.stringify({ ...parsed, bookKey })}\n`, "utf8");
+  }
 }
 
 async function confirm(runId: string) {

@@ -49,6 +49,7 @@ import {
 } from "./transaction.js";
 import { captureWebAssetInventory } from "./web-assets.js";
 import { buildWorkflowPublicationReceipt, captureTargetContentHashes } from "../workflow/publication-receipt.js";
+import { assertAuthorityPublicationInvariants } from "./authority-invariants.js";
 
 /** Vite always builds the Web shell to this fixed, gitignored path (never the repo-root dist/). */
 const WEB_DIST_RELATIVE_PATH = "packages/web/dist";
@@ -277,11 +278,6 @@ export async function runPublicationOverlayUnderLock(options: RunPublicationOver
   }
 
   const finalRouteKeys = computeFinalRouteKeys(options);
-  const replacedSet = new Set(options.replacedRouteKeys);
-  const removedSet = new Set(options.removedRouteKeys);
-  const authorityLoadRouteKeys = authorityRouteKeys.filter(
-    (routeKey) => !replacedSet.has(routeKey) && !removedSet.has(routeKey),
-  );
 
   const discoveredAuthority = new Map<string, { collectionId: string; bookKeys: readonly string[] }>();
   for (const routeKey of authorityRouteKeys) {
@@ -307,7 +303,9 @@ export async function runPublicationOverlayUnderLock(options: RunPublicationOver
     const anchorResolverFingerprint = inventoryBefore.resolverFingerprint;
 
     const loadedAuthority = new Map<string, LoadedCuration>();
-    for (const routeKey of authorityLoadRouteKeys) {
+    // Freeze and validate the complete authority inventory, including routes that this overlay will
+    // replace or remove. A malformed published route cannot use overlay disposition as a bypass.
+    for (const routeKey of authorityRouteKeys) {
       loadedAuthority.set(routeKey, await loadCuration(workspaceRoot, routeKey, { anchorResolverFingerprint, reader }));
     }
 
@@ -315,6 +313,11 @@ export async function runPublicationOverlayUnderLock(options: RunPublicationOver
       getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
     });
     assertAuthorityInventoryUnchanged(inventoryBefore, inventoryAfterLoad);
+    await assertAuthorityPublicationInvariants({
+      workspaceRoot,
+      loadedAuthority,
+      inventory: inventoryBefore,
+    });
 
     const loadedCandidate = new Map<string, LoadedCuration>();
     for (const [routeKey, candidateWorkspaceRoot] of candidateRoutes) {

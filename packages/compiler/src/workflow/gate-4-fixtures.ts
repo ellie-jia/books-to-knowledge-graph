@@ -6,11 +6,17 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
   collectionCurationSchema,
+  bookMapSchema,
+  connectionsSchema,
+  curationLockSchema,
   generationRequestSchema,
   parserConfigHash,
   parserDescriptorFingerprint,
   type GenerationDecision,
+  type ConnectionDisposition,
   type WorkflowRun,
+  qualityReviewSchema,
+  themeSummaryAssessmentFileSchema,
 } from "@bkg/schema";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { lockBook } from "../curation/lock-book.js";
@@ -35,6 +41,18 @@ import { presentConfirmation } from "./generation-request-cli.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "./workflow-publication.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
 import { canonicalJsonFile } from "../canonical-json.js";
+import { deriveThemeDocuments } from "../agent-curation/theme-documents.js";
+import { generateConnectionCandidates } from "../agent-curation/connection-candidates.js";
+import {
+  buildConnectionDispositionReceipt,
+  connectionDispositionRelativePath,
+} from "../agent-curation/connection-disposition.js";
+import { buildConnectionClosureLock, writeConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
+import { hashCanonical } from "../fingerprint.js";
+import { loadRelevantPriorConnections } from "../agent-curation/prior-connections.js";
+import { promotionFinalizationReceiptSchema } from "../agent-curation/finalize-promotions.js";
+import { collectQualityInputs } from "../agent-curation/quality-inputs.js";
+import { assertQualityFactsPass, computeQualityFacts } from "../agent-curation/quality-facts.js";
 
 export { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "./workflow-publication.js";
 
@@ -197,23 +215,22 @@ export function bookMapYaml(book: BookSpec) {
   };
 }
 
+
 /** One connection linking the first two books' items, only meaningful when there are ≥2 books. */
 function connectionsYaml(books: readonly BookSpec[]) {
   if (books.length < 2) return { connections: [] };
-  const [first, second] = books;
+  const [first] = books;
   return {
-    connections: [
-      {
-        key: `${first!.bookKey}-links-${second!.bookKey}`,
+    connections: books.slice(1).map((second) => ({
+        key: `${first!.bookKey}-links-${second.bookKey}`,
         title: "占位跨书关系",
         from: `${first!.bookKey}/${first!.bookKey}-item`,
-        to: `${second!.bookKey}/${second!.bookKey}-item`,
+        to: `${second.bookKey}/${second.bookKey}-item`,
         type: "shared_domain",
         explanation: "占位说明：两本书在同一主题域内互相补充。",
-        evidenceSourceRefs: [`${first!.bookKey}/some-source`, `${second!.bookKey}/some-source`],
+        evidenceSourceRefs: [`${first!.bookKey}/some-source`, `${second.bookKey}/some-source`],
         recommendedPresetKey: "full-graph",
-      },
-    ],
+      })),
   };
 }
 
@@ -267,6 +284,46 @@ export async function declareAddedBookInCandidateCuration(
     },
     { bookKey: book.bookKey, plan: "create" },
   );
+
+  // A newly published Book Map must carry one exact finalization commitment. The Gate 4 fixture
+  // models that Agent output explicitly so publication exercises the real promotion gate.
+  const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(candidateBookDir, "book-map.yaml"), "utf8")));
+  const assessmentSetHash = hashCanonical({ fixture: "promotion-assessment-set", bookKey: book.bookKey });
+  const bookMapHash = hashCanonical(bookMap);
+  const digestSetHash = hashCanonical([]);
+  const receiptContent = {
+    schemaVersion: 1 as const,
+    bookKey: book.bookKey,
+    assessmentSetHash,
+    bookMapHash,
+    digestSetHash,
+    mappings: [],
+    identityTransitions: bookMap.items.map((item) => ({
+      itemKey: item.key,
+      status: "active" as const,
+      promotionOriginHash: hashCanonical({ fixture: "promotion-origin", bookKey: book.bookKey, itemKey: item.key }),
+      nodeContentHash: hashCanonical(item),
+    })),
+  };
+  const receipt = promotionFinalizationReceiptSchema.parse({
+    ...receiptContent,
+    receiptHash: hashCanonical(receiptContent),
+  });
+  const runRoot = dirname(resolve(curationRoot));
+  const receiptPath = join(runRoot, "agent-curation/candidates/promotion-finalizations", `${book.bookKey}.json`);
+  await mkdir(dirname(receiptPath), { recursive: true });
+  await writeFile(receiptPath, canonicalJsonFile(receipt), "utf8");
+
+  const lockPath = join(curationRoot, "collections", routeKey, "curation.lock.json");
+  const lock = curationLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+  const promotionCommitments = [...lock.promotionCommitments, {
+    bookKey: book.bookKey,
+    assessmentSetHash,
+    finalizationReceiptHash: receipt.receiptHash,
+    bookMapHash,
+    digestSetHash,
+  }].sort((left, right) => left.bookKey.localeCompare(right.bookKey));
+  await writeFile(lockPath, canonicalJsonFile({ ...lock, promotionCommitments }), "utf8");
 }
 
 /**
@@ -335,6 +392,8 @@ export type BootstrapOptions = {
    * already-tested concern (P0-C) that none of Task 18's bullets touch.
    */
   readonly runPublishDeps: RunPublishDeps;
+  /** Test-only hook for assembling multi-route authority invariants before the real publish. */
+  readonly beforePublish?: (routeKey: string) => Promise<void>;
 };
 
 /**
@@ -406,12 +465,60 @@ export async function bootstrapPublishedCollection(options: BootstrapOptions): P
     "utf8",
   );
   await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "connections.yaml"), connectionsYaml(books));
+  if (books.length >= 2) {
+    const bookMaps = books.map((book) => bookMapSchema.parse(bookMapYaml(book)));
+    const candidateSet = generateConnectionCandidates({ documents: deriveThemeDocuments(bookMaps) });
+    const accepted = connectionsSchema.parse(connectionsYaml(books)).connections;
+    const dispositions = candidateSet.candidates.map((candidate) => {
+      const candidateBooks = new Set(candidate.themeRefs.map((ref) => ref.bookKey));
+      const proposedConnection = accepted.find((connection) => {
+        const endpointBooks = [connection.from, connection.to].map((ref) => ref.split("/", 1)[0]!);
+        return endpointBooks.every((bookKey) => candidateBooks.has(bookKey));
+      }) ?? null;
+      return {
+        candidateKey: candidate.candidateKey,
+        priorRef: null,
+        supplementThemeRefs: null,
+        disposition: proposedConnection ? "accepted" as const : "rejected" as const,
+        proposedConnection,
+        reason: "Gate 4 fixture closure disposition",
+      };
+    });
+    const receipt = buildConnectionDispositionReceipt({
+      candidates: candidateSet.candidates,
+      mode: candidateSet.mode,
+      deterministicCandidateSetHash: hashCanonical(candidateSet.candidates.map((candidate) => candidate.candidateKey)),
+      agentSupplementThemePairs: [],
+      priorConnections: [],
+      priorAuthoritySnapshotHash: hashCanonical([]),
+      dispositions,
+      acceptedConnections: accepted,
+    });
+    const bookMapSha256 = Object.fromEntries(await Promise.all(books.map(async (book) => {
+      const raw = await readFile(join(resolve(workspaceRoot), "curation/books", book.bookKey, "book-map.yaml"), "utf8");
+      return [book.bookKey, `sha256:${createHash("sha256").update(raw, "utf8").digest("hex")}`] as const;
+    })));
+    const connectionsRaw = await readFile(join(resolve(workspaceRoot), "curation/collections", routeKey, "connections.yaml"), "utf8");
+    const lock = buildConnectionClosureLock({
+      routeKey,
+      collectionBookKeys: books.map((book) => book.bookKey),
+      bookMapSha256,
+      connectionsSha256: `sha256:${createHash("sha256").update(connectionsRaw, "utf8").digest("hex")}`,
+      sourceRunId: `run_${"1".repeat(32)}`,
+      receipt,
+      candidates: candidateSet.candidates,
+      priorConnections: [],
+      acceptedConnections: accepted,
+    });
+    await writeConnectionClosureLock(resolve(workspaceRoot), routeKey, lock);
+  }
   await writeYaml(join(resolve(workspaceRoot), "curation/collections", routeKey, "views/overview.yaml"), {
     type: "overview",
     recommendedConnectionKeys: books.length >= 2 ? [`${books[0]!.bookKey}-links-${books[1]!.bookKey}`] : [],
   });
 
   await writeMinimalWebDist(workspaceRoot);
+  await options.beforePublish?.(routeKey);
 
   // A formal publish must atomically include every declared Collection in the workspace, not just
   // this one — bootstrapping a second Collection into a workspace that already has one published
@@ -451,6 +558,139 @@ export async function writeMinimalWebDist(workspaceRoot: string): Promise<void> 
 
 // --- Bridging a ready_to_publish workflow run to an actual, atomically-committed publish ----------
 
+async function writeCurrentConnectionDispositionReceipt(workspaceRoot: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const collectionRoot = join(root, run.curationRoot, "collections", run.targetRouteKey);
+  const collection = collectionCurationSchema.parse(parseYaml(await readFile(join(collectionRoot, "collection.yaml"), "utf8")));
+  if (collection.bookKeys.length < 2) return;
+
+  const bookMaps = await Promise.all(collection.bookKeys.map(async (bookKey) =>
+    bookMapSchema.parse(parseYaml(await readFile(join(root, run.curationRoot, "books", bookKey, "book-map.yaml"), "utf8"))),
+  ));
+  const candidateSet = generateConnectionCandidates({ documents: deriveThemeDocuments(bookMaps) });
+  const acceptedConnections = connectionsSchema.parse(parseYaml(await readFile(join(collectionRoot, "connections.yaml"), "utf8"))).connections;
+  const prior = await loadRelevantPriorConnections(root, collection.bookKeys);
+  const claimedConnectionKeys = new Set<string>();
+  const candidateDispositions: ConnectionDisposition[] = candidateSet.candidates.map((candidate) => {
+    const candidateBooks = new Set(candidate.themeRefs.map((ref) => ref.bookKey));
+    const proposedConnection = acceptedConnections.find((connection) => {
+      if (claimedConnectionKeys.has(connection.key)) return false;
+      const endpointBooks = [connection.from, connection.to].map((ref) => ref.split("/", 1)[0]!);
+      return endpointBooks.every((bookKey) => candidateBooks.has(bookKey));
+    }) ?? null;
+    if (proposedConnection) claimedConnectionKeys.add(proposedConnection.key);
+    return {
+      candidateKey: candidate.candidateKey,
+      priorRef: null,
+      supplementThemeRefs: null,
+      disposition: proposedConnection ? "accepted" : "rejected",
+      proposedConnection,
+      reason: "Gate 4 fixture current-run disposition",
+    };
+  });
+  if (claimedConnectionKeys.size !== acceptedConnections.length) {
+    throw new Error("Gate 4 fixture could not map every accepted connection to a deterministic candidate");
+  }
+  const priorDispositions: ConnectionDisposition[] = prior.priorConnections.map((connection) => ({
+    candidateKey: null,
+    priorRef: { routeKey: connection.ref.routeKey, connectionKey: connection.ref.connectionKey },
+    supplementThemeRefs: null,
+    disposition: "rejected",
+    proposedConnection: null,
+    reason: "Gate 4 fixture supersedes prior relation with the current candidate closure",
+  }));
+  const receipt = buildConnectionDispositionReceipt({
+    candidates: candidateSet.candidates,
+    mode: candidateSet.mode,
+    deterministicCandidateSetHash: hashCanonical(candidateSet.candidates.map((candidate) => candidate.candidateKey)),
+    agentSupplementThemePairs: [],
+    priorConnections: prior.priorConnections,
+    priorAuthoritySnapshotHash: prior.priorAuthoritySnapshotHash,
+    dispositions: [...candidateDispositions, ...priorDispositions],
+    acceptedConnections,
+  });
+  const receiptPath = join(root, connectionDispositionRelativePath(run.runId));
+  await mkdir(dirname(receiptPath), { recursive: true });
+  await writeFile(receiptPath, canonicalJsonFile(receipt), "utf8");
+}
+
+async function writeFixtureThemeSummaryAssessment(
+  root: string,
+  run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+  requestHash: string,
+): Promise<void> {
+  const entries = [];
+  const candidateCollection = collectionCurationSchema.parse(parseYaml(await readFile(
+    join(root, run.curationRoot, "collections", run.targetRouteKey, "collection.yaml"),
+    "utf8",
+  )));
+  for (const bookKey of run.affectedBookKeys.filter((key) => candidateCollection.bookKeys.includes(key))) {
+    const bookMap = bookMapSchema.parse(parseYaml(await readFile(
+      join(root, run.curationRoot, "books", bookKey, "book-map.yaml"),
+      "utf8",
+    )));
+    for (const theme of bookMap.themes) entries.push({
+      bookKey,
+      themeKey: theme.key,
+      summaryHash: hashCanonical(theme.summary),
+      sourceRefs: theme.sourceRefs,
+      scopeExplained: true as const,
+      unifyingLogicExplained: true as const,
+      boundaryReviewed: true as const,
+      grounded: true as const,
+      notes: `${bookKey}/${theme.key} fixture verifies scope, unifying logic, source grounding, and explicit semantic boundaries without copying source text.`,
+    });
+  }
+  const assessment = themeSummaryAssessmentFileSchema.parse({
+    schemaVersion: 1,
+    runId: run.runId,
+    requestHash,
+    entries: entries.sort((left, right) => `${left.bookKey}\0${left.themeKey}`.localeCompare(`${right.bookKey}\0${right.themeKey}`)),
+  });
+  await writeJsonFile(join(root, `.work/collections/${run.runId}/agent-curation/candidates/theme-summary-assessments.json`), assessment);
+}
+
+export async function writeFixtureQualityReview(
+  workspaceRoot: string,
+  run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const runRoot = join(root, `.work/collections/${run.runId}`);
+  const candidateHasCollection = await readFile(
+    join(runRoot, "curation/collections", run.targetRouteKey, "collection.yaml"),
+    "utf8",
+  ).then(() => true, (error: NodeJS.ErrnoException) => error.code === "ENOENT" ? false : Promise.reject(error));
+  const lockRoot = candidateHasCollection ? runRoot : root;
+  const lock = curationLockSchema.parse(JSON.parse(await readFile(
+    join(lockRoot, "curation/collections", run.targetRouteKey, "curation.lock.json"),
+    "utf8",
+  )));
+  const facts = computeQualityFacts(await (candidateHasCollection
+    ? collectQualityInputs({
+        mode: "stage_candidate",
+        workspaceRoot: root,
+        runCurationRoot: `.work/collections/${run.runId}/curation`,
+        runRoot: `.work/collections/${run.runId}`,
+        routeKey: run.targetRouteKey,
+        profile: lock.descriptor.profile,
+      })
+    : collectQualityInputs({
+        mode: "publication_candidate",
+        candidateRoot: root,
+        runRoot,
+        routeKey: run.targetRouteKey,
+        profile: lock.descriptor.profile,
+      })));
+  assertQualityFactsPass(facts);
+  const review = qualityReviewSchema.parse({
+    schemaVersion: 2,
+    profile: lock.descriptor.profile,
+    factsHash: facts.factsHash,
+    notes: [],
+  });
+  await writeJsonFile(join(runRoot, "agent-curation/candidates/quality-review.json"), review);
+}
+
 /**
  * Stands in for the real Agent's `curation-complete.json` submission — writes exactly what a
  * compliant Agent would (every required self-check reported as passed, `modifiedFiles` set to the
@@ -464,7 +704,7 @@ export async function writeMinimalWebDist(workspaceRoot: string): Promise<void> 
 export async function confirmCurationAndAdvanceToReadyToPublish(
   workspaceRoot: string,
   run: WorkflowRun,
-  options?: { readonly clock?: () => string },
+  options?: { readonly clock?: () => string; readonly omitFixtureQualityReview?: boolean },
 ): Promise<Extract<WorkflowRun, { status: "ready_to_publish" }>> {
   if (run.status !== "awaiting_curation") {
     throw new Error(`confirmCurationAndAdvanceToReadyToPublish: run 必须处于 awaiting_curation，当前是 ${run.status}`);
@@ -472,6 +712,9 @@ export async function confirmCurationAndAdvanceToReadyToPublish(
   const root = resolve(workspaceRoot);
   const requestRaw = await readFile(join(root, run.requestPath), "utf8");
   const request = parseAndVerifyCurationRequest(requestRaw, run.curationRequestHash);
+
+  await writeCurrentConnectionDispositionReceipt(workspaceRoot, run);
+  await writeFixtureThemeSummaryAssessment(root, run, request.requestHash);
 
   const baselineRaw = await readFile(join(root, `.work/collections/${run.runId}/curation-baseline.json`), "utf8");
   const baseline = parseAndVerifyCurationBaseline(baselineRaw, run.curationBaselineHash);
@@ -493,7 +736,9 @@ export async function confirmCurationAndAdvanceToReadyToPublish(
     })),
   });
 
-  return completeCurationHandoff(workspaceRoot, run.runId, options ?? {});
+  const ready = await completeCurationHandoff(workspaceRoot, run.runId, options ?? {});
+  if (!options?.omitFixtureQualityReview) await writeFixtureQualityReview(workspaceRoot, ready);
+  return ready;
 }
 
 /**
@@ -551,6 +796,8 @@ export type DriveUpdateToPublishOptions = {
    * coordinator itself never invents Collection membership or semantic content.
    */
   readonly onAwaitingCuration?: (curationRoot: string, candidateCompiledRoot: string) => Promise<void>;
+  /** Test-only attack-fixture control; production still requires the review unconditionally. */
+  readonly omitFixtureQualityReview?: boolean;
   /** See `FinalizeReadyRunOptions.onStep`. */
   readonly onStep?: TransactionStepHook;
 };
@@ -615,9 +862,12 @@ export async function resolveUpdateRunToReadyToPublish(
         join(resolve(workspaceRoot), afterConfirmation.run.candidateRoot),
       );
     }
-    return confirmCurationAndAdvanceToReadyToPublish(workspaceRoot, afterConfirmation.run);
+    return confirmCurationAndAdvanceToReadyToPublish(workspaceRoot, afterConfirmation.run, options.omitFixtureQualityReview
+      ? { omitFixtureQualityReview: true }
+      : {});
   }
   if (afterConfirmation.run.status === "ready_to_publish") {
+    if (!options.omitFixtureQualityReview) await writeFixtureQualityReview(workspaceRoot, afterConfirmation.run);
     return afterConfirmation.run;
   }
   throw new Error(`resolveUpdateRunToReadyToPublish: 内部错误，意外的 run.status=${afterConfirmation.run.status}`);
@@ -727,6 +977,7 @@ export async function driveUpdateRenameToPublish(
   }
 
   await applyRenameToCandidateCuration(workspaceRoot, runId, oldRouteKey, options.newSkillName, options.newSkillOutputPath);
+  await writeFixtureQualityReview(workspaceRoot, readyRun);
 
   const result = await finalizeReadyRun({
     workspaceRoot,

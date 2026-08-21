@@ -2,8 +2,12 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
-import { parserConfigHash, parserDescriptorFingerprint } from "@bkg/schema";
+import { bookMapSchema, connectionsSchema, parserConfigHash, parserDescriptorFingerprint } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
+import { deriveThemeDocuments } from "../agent-curation/theme-documents.js";
+import { generateConnectionCandidates } from "../agent-curation/connection-candidates.js";
+import { buildConnectionDispositionReceipt } from "../agent-curation/connection-disposition.js";
+import { buildConnectionClosureLock, writeConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
 
 /**
  * 供 curation 相关测试共用的真实、可复现两书 workspace 构造器。不是产品代码——只有
@@ -398,8 +402,8 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     routeKey,
     profile: collection.curationProfile,
     agentSkill: { name: "curate-book-collection" as const, skillVersion: "1.0.0", treeHash: `sha256:${"1".repeat(64)}` },
-    contracts: { curationProfile: "2.0.0", chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "2.0.0" },
-    promptVersions: { chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "2.0.0" },
+    contracts: { curationProfile: "2.0.0", chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
+    promptVersions: { chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
     dependencyScopes: {
       curationProfile: ["book-maps", "connections", "presentations", "guides", "quality-review"],
       chapterDigest: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],
@@ -415,7 +419,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     descriptor: { ...descriptorBase, fingerprint: hashCanonical(descriptorBase) },
     promotionCommitments: [],
   });
-  await writeYaml(join(root, `curation/collections/${routeKey}/connections.yaml`), {
+  const connections = connectionsSchema.parse({
     connections: [
       {
         key: "core-concept-enables-scenario",
@@ -429,6 +433,41 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
       },
     ],
   });
+  await writeYaml(join(root, `curation/collections/${routeKey}/connections.yaml`), connections);
+  if (collection.bookKeys.length > 1 && collection.bookKeys.includes("book-a") && collection.bookKeys.includes("book-b")) {
+    const maps = [bookMapSchema.parse(bookAMap), bookMapSchema.parse(bookMapYaml("book-b", "application-scenario", "application-scenario-item", "应用场景"))];
+    const candidateSet = generateConnectionCandidates({ documents: deriveThemeDocuments(maps) });
+    const acceptedCandidate = candidateSet.candidates.find((candidate) =>
+      candidate.themeRefs.some((ref) => ref.bookKey === "book-a") && candidate.themeRefs.some((ref) => ref.bookKey === "book-b"),
+    );
+    if (!acceptedCandidate) throw new Error("formal workspace fixture missing expected candidate");
+    const dispositions = candidateSet.candidates.map((candidate) => ({
+      candidateKey: candidate.candidateKey,
+      priorRef: null,
+      supplementThemeRefs: null,
+      disposition: candidate.candidateKey === acceptedCandidate.candidateKey ? "accepted" as const : "rejected" as const,
+      proposedConnection: candidate.candidateKey === acceptedCandidate.candidateKey ? connections.connections[0]! : null,
+      reason: "formal workspace fixture closure disposition",
+    }));
+    const receipt = buildConnectionDispositionReceipt({
+      candidates: candidateSet.candidates,
+      mode: candidateSet.mode,
+      deterministicCandidateSetHash: hashCanonical(candidateSet.candidates.map((candidate) => candidate.candidateKey)),
+      agentSupplementThemePairs: [], priorConnections: [], priorAuthoritySnapshotHash: hashCanonical([]),
+      dispositions, acceptedConnections: connections.connections,
+    });
+    const mapHashes = Object.fromEntries(await Promise.all(collection.bookKeys.map(async (bookKey) => {
+      const raw = await readFile(join(root, `curation/books/${bookKey}/book-map.yaml`), "utf8");
+      return [bookKey, `sha256:${createHash("sha256").update(raw, "utf8").digest("hex")}`] as const;
+    })));
+    const connectionsRaw = await readFile(join(root, `curation/collections/${routeKey}/connections.yaml`), "utf8");
+    await writeConnectionClosureLock(root, routeKey, buildConnectionClosureLock({
+      routeKey, collectionBookKeys: collection.bookKeys, bookMapSha256: mapHashes,
+      connectionsSha256: `sha256:${createHash("sha256").update(connectionsRaw, "utf8").digest("hex")}`,
+      sourceRunId: `run_${"2".repeat(32)}`, receipt, candidates: candidateSet.candidates,
+      priorConnections: [], acceptedConnections: connections.connections,
+    }));
+  }
   await writeYaml(join(root, `curation/collections/${routeKey}/views/overview.yaml`), {
     type: "overview",
     recommendedConnectionKeys: ["core-concept-enables-scenario"],

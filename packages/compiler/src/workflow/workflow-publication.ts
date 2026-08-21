@@ -1,11 +1,10 @@
-import { cp, lstat, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
-  agentCurationProgressSchema,
   collectionCurationSchema,
-  connectionDispositionReceiptSchema,
   publicationSourceManifestSchema,
+  qualityReviewSchema,
   type PublicationSourceManifest,
   type GenerationDecision,
   type WorkflowChangeSummary,
@@ -40,8 +39,13 @@ import { recomputeAndVerifyChangeSet } from "./update-coordinator.js";
 import { buildCurationDescriptor, buildCurationLock, parseCurationLock } from "../agent-curation/descriptor.js";
 import { parsePromotionFinalizationReceipt } from "../agent-curation/finalize-promotions.js";
 import { hasCompleteAgentPromotionCommitments } from "../agent-curation/promotion-commitments.js";
-import { assertConnectionDispositionPriorAuthoritySnapshot, assertConnectionDispositionReceiptHash, connectionDispositionRelativePath } from "../agent-curation/connection-disposition.js";
-import { loadRelevantPriorConnectionsUnderPublicationLock } from "../agent-curation/prior-connections.js";
+import { preparePublicationCandidateConnectionClosure, readCandidateBookMaps, readCandidateCollection, validateCandidateBookMaps, validatePublicationCandidateConnections } from "../agent-curation/candidate-validation.js";
+import { assertBookMapRetrievalQuality } from "../agent-curation/validate-book-maps.js";
+import { writeConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
+import { collectQualityInputs } from "../agent-curation/quality-inputs.js";
+import { assertQualityFactsPass, collectLoadedQualityInputs, computeQualityFacts } from "../agent-curation/quality-facts.js";
+import { validateQualityReview } from "../agent-curation/validate-quality.js";
+import { assertFinalCandidateConnectionClosurePriorsFresh } from "../agent-curation/connection-validation.js";
 
 /**
  * Production bridge from a ready workflow run to the existing publication candidate builder and
@@ -250,43 +254,104 @@ export type FinalizeReadyRunOptions = {
   readonly onStep?: TransactionStepHook;
 };
 
-/**
- * The connections stage reads authoritative prior relations before writing its receipt. Re-read
- * that authority while the final publication lock is held so a late authority edit cannot be
- * silently published against a stale disposition closure.
- */
-export async function assertConnectionDispositionAuthoritySnapshot(
-  workspaceRoot: string,
-  run: Pick<Extract<WorkflowRun, { status: "ready_to_publish" }>, "runId">,
-  allBookKeys: readonly string[],
-): Promise<void> {
-  const runRoot = join(resolve(workspaceRoot), `.work/collections/${run.runId}`);
-  const progressPath = join(runRoot, "agent-curation/progress.json");
-  if (!(await pathExists(progressPath))) return;
-  const progress = agentCurationProgressSchema.parse(JSON.parse(await readFile(progressPath, "utf8")));
-  if (!progress.requiredStages.includes("connections")) return;
-  const receiptPath = resolve(workspaceRoot, connectionDispositionRelativePath(run.runId));
-  const receipt = connectionDispositionReceiptSchema.parse(JSON.parse(await readFile(receiptPath, "utf8")));
-  assertConnectionDispositionReceiptHash(receipt);
-
-  const authorityCollectionsRoot = join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR);
-  let priorAuthoritySnapshotHash = hashCanonical([]);
-  try {
-    const authorityInfo = await lstat(authorityCollectionsRoot);
-    if (authorityInfo.isSymbolicLink() || !authorityInfo.isDirectory()) throw new Error(`权威 collections 目录非法：${authorityCollectionsRoot}`);
-    priorAuthoritySnapshotHash = (await loadRelevantPriorConnectionsUnderPublicationLock(workspaceRoot, allBookKeys)).priorAuthoritySnapshotHash;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  assertConnectionDispositionPriorAuthoritySnapshot(receipt, priorAuthoritySnapshotHash);
-}
-
 async function readCollectionSkillFields(
   candidateOrAuthorityCollectionsRoot: string,
   routeKey: string,
 ): Promise<{ readonly skillOutputPath: string; readonly skill_name: string; readonly bookKeys: readonly string[] }> {
   const raw = await readFile(join(candidateOrAuthorityCollectionsRoot, routeKey, "collection.yaml"), "utf8");
   return parseYaml(raw) as { skillOutputPath: string; skill_name: string; bookKeys: readonly string[] };
+}
+
+type LockedWorkflowTopology = {
+  readonly allDeclaredRouteKeys: readonly string[];
+  readonly fieldsByRoute: ReadonlyMap<string, { skillOutputPath: string; skill_name: string; bookKeys: readonly string[] }>;
+  readonly collectionIdByRoute: ReadonlyMap<string, string>;
+  readonly skillRelativePathByRoute: ReadonlyMap<string, string>;
+  readonly bookKeysByRoute: ReadonlyMap<string, readonly string[]>;
+  readonly nonReceiptTargets: readonly import("../publication/transaction.js").TransactionTarget[];
+  readonly changeSummary: WorkflowChangeSummary;
+  readonly finalBookKeys: readonly string[];
+};
+
+async function discoverLockedWorkflowTopology(input: {
+  readonly workspaceRoot: string;
+  readonly authorityRoot: string;
+  readonly runOwnRoot: string;
+  readonly run: Extract<WorkflowRun, { status: "ready_to_publish" }>;
+  readonly effectiveTargetRouteKey: string;
+  readonly allBookKeys: readonly string[];
+  readonly rewrittenBookKeys: readonly string[];
+  readonly rename?: { readonly oldRouteKey: string; readonly newRouteKey: string };
+}): Promise<LockedWorkflowTopology> {
+  const runHasCollectionCuration = await pathExists(
+    join(input.runOwnRoot, "curation/collections", input.run.targetRouteKey, "collection.yaml"),
+  );
+  let authorityCollectionEntries: import("node:fs").Dirent[] = [];
+  try {
+    authorityCollectionEntries = await readdir(join(input.authorityRoot, CURATION_COLLECTIONS_DIR), { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const allDeclaredRouteKeys = [...new Set([
+    ...authorityCollectionEntries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+      .map((routeKey) => input.rename && routeKey === input.rename.oldRouteKey ? input.rename.newRouteKey : routeKey),
+    input.effectiveTargetRouteKey,
+  ])].sort();
+  const fieldsByRoute = new Map<string, { skillOutputPath: string; skill_name: string; bookKeys: readonly string[] }>();
+  for (const routeKey of allDeclaredRouteKeys) {
+    const isTargetRoute = routeKey === input.effectiveTargetRouteKey;
+    const collectionsRoot = isTargetRoute && runHasCollectionCuration
+      ? join(input.runOwnRoot, "curation/collections")
+      : join(input.authorityRoot, CURATION_COLLECTIONS_DIR);
+    const readRouteKey = isTargetRoute && runHasCollectionCuration ? input.run.targetRouteKey : routeKey;
+    fieldsByRoute.set(routeKey, await readCollectionSkillFields(collectionsRoot, readRouteKey));
+  }
+  const lockedTargetBookKeys = sortedUniqueBookKeys(fieldsByRoute.get(input.effectiveTargetRouteKey)!.bookKeys);
+  if (JSON.stringify(lockedTargetBookKeys) !== JSON.stringify(sortedUniqueBookKeys(input.allBookKeys))) {
+    throw new Error("ready workflow book keys drifted before publication lock acquisition");
+  }
+  const collectionIdByRoute = new Map<string, string>([[input.effectiveTargetRouteKey, input.run.targetCollectionId]]);
+  const skillRelativePathByRoute = new Map<string, string>();
+  for (const routeKey of allDeclaredRouteKeys) {
+    if (routeKey !== input.effectiveTargetRouteKey) {
+      const raw = await readFile(join(input.authorityRoot, CURATION_COLLECTIONS_DIR, routeKey, "collection.yaml"), "utf8");
+      collectionIdByRoute.set(routeKey, (parseYaml(raw) as { id: string }).id);
+    }
+    const fields = fieldsByRoute.get(routeKey)!;
+    skillRelativePathByRoute.set(routeKey, (await resolveSkillDestination(
+      input.workspaceRoot, fields.skillOutputPath, fields.skill_name,
+    )).relativePath);
+  }
+  const bookKeysByRoute = new Map(allDeclaredRouteKeys.map((routeKey) => [
+    routeKey,
+    fieldsByRoute.get(routeKey)!.bookKeys,
+  ] as const));
+  const nonReceiptTargets = [...computeWorkflowTransactionTargets(allDeclaredRouteKeys.map((routeKey) => ({
+    routeKey,
+    collectionId: collectionIdByRoute.get(routeKey)!,
+    bookKeys: bookKeysByRoute.get(routeKey)!,
+    skillRelativePath: skillRelativePathByRoute.get(routeKey)!,
+  })), input.rewrittenBookKeys)];
+  if (input.rename && await pathExists(join(input.authorityRoot, CURATION_COLLECTIONS_DIR, input.rename.oldRouteKey, "collection.yaml"))) {
+    const oldFields = parseYaml(await readFile(
+      join(input.authorityRoot, CURATION_COLLECTIONS_DIR, input.rename.oldRouteKey, "collection.yaml"), "utf8",
+    )) as { skillOutputPath: string; skill_name: string };
+    const oldSkillTarget = await resolveSkillDestination(input.workspaceRoot, oldFields.skillOutputPath, oldFields.skill_name);
+    nonReceiptTargets.push(...computeWorkflowTombstoneTargets([
+      { kind: "collection-curation", routeKey: input.rename.oldRouteKey },
+      { kind: "skill", skillRelativePath: oldSkillTarget.relativePath },
+    ]));
+  }
+  return {
+    allDeclaredRouteKeys,
+    fieldsByRoute,
+    collectionIdByRoute,
+    skillRelativePathByRoute,
+    bookKeysByRoute,
+    nonReceiptTargets,
+    changeSummary: await deriveChangeSummary(input.workspaceRoot, input.run),
+    finalBookKeys: sortedUniqueBookKeys([...bookKeysByRoute.values()].flat()),
+  };
 }
 
 async function detectNoChangeResult(
@@ -387,106 +452,30 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
   // where this publish must *promote* that content to. Without a rename they are identical.
   const effectiveTargetRouteKey = rename?.newRouteKey ?? run.targetRouteKey;
 
-  const runHasCollectionCuration = await pathExists(
-    join(runOwnRoot, "curation/collections", run.targetRouteKey, "collection.yaml"),
-  );
-
-  // `dist` is a single atomic tree (`kind: "dist"`, one whole-directory target — see
-  // computeWorkflowTransactionTargets), not scoped per Collection: finalizing *this* run must
-  // reconstruct every currently-declared Collection's content, or committing it would silently
-  // wipe out every other Collection's already-published dist/ output. Every route other than the
-  // target is carried through unchanged, straight from authority. A Rename's old route is still
-  // physically present in authority until this same transaction tombstones it — substitute it for
-  // the new route name up front so every route-keyed computation below already reasons in terms of
-  // where content is going, not where it currently, soon-to-be-obsolete, sits.
-  let authorityCollectionEntries: import("node:fs").Dirent[] = [];
-  try {
-    authorityCollectionEntries = await readdir(join(authorityRoot, CURATION_COLLECTIONS_DIR), { withFileTypes: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  const allDeclaredRouteKeys = [
-    ...new Set([
-      ...authorityCollectionEntries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name)
-        .map((routeKey) => (rename && routeKey === rename.oldRouteKey ? rename.newRouteKey : routeKey)),
-      effectiveTargetRouteKey,
-    ]),
-  ].sort();
-
-  const fieldsByRoute = new Map<string, { skillOutputPath: string; skill_name: string; bookKeys: readonly string[] }>();
-  for (const routeKey of allDeclaredRouteKeys) {
-    const isTargetRoute = routeKey === effectiveTargetRouteKey;
-    const collectionsRoot =
-      isTargetRoute && runHasCollectionCuration
-        ? join(runOwnRoot, "curation/collections")
-        : join(authorityRoot, CURATION_COLLECTIONS_DIR);
-    // The on-disk directory name to *read* from: this run's own candidate (when present) is always
-    // keyed by the pre-rename `run.targetRouteKey`; every other route (including a Rename's own new
-    // route, which never existed in authority) reads straight from authority under its own name.
-    const readRouteKey = isTargetRoute && runHasCollectionCuration ? run.targetRouteKey : routeKey;
-    fieldsByRoute.set(routeKey, await readCollectionSkillFields(collectionsRoot, readRouteKey));
-  }
-
-  const collectionIdByRoute = new Map<string, string>([[effectiveTargetRouteKey, run.targetCollectionId]]);
-  const skillRelativePathByRoute = new Map<string, string>();
-  for (const routeKey of allDeclaredRouteKeys) {
-    if (routeKey !== effectiveTargetRouteKey) {
-      const raw = await readFile(join(authorityRoot, CURATION_COLLECTIONS_DIR, routeKey, "collection.yaml"), "utf8");
-      collectionIdByRoute.set(routeKey, (parseYaml(raw) as { id: string }).id);
-    }
-    const fields = fieldsByRoute.get(routeKey)!;
-    const target = await resolveSkillDestination(workspaceRoot, fields.skillOutputPath, fields.skill_name);
-    skillRelativePathByRoute.set(routeKey, target.relativePath);
-  }
-  const bookKeysByRoute = (routeKey: string): readonly string[] =>
-    routeKey === effectiveTargetRouteKey ? options.allBookKeys : fieldsByRoute.get(routeKey)!.bookKeys;
-
-  const nonReceiptTargets = [
-    ...computeWorkflowTransactionTargets(
-      allDeclaredRouteKeys.map((routeKey) => ({
-        routeKey,
-        collectionId: collectionIdByRoute.get(routeKey)!,
-        bookKeys: bookKeysByRoute(routeKey),
-        skillRelativePath: skillRelativePathByRoute.get(routeKey)!,
-      })),
-      rewrittenBookKeys,
-    ),
-  ];
-
-  // A `build` run choosing Rename never had anything published under its own pre-rename route —
-  // `run.targetRouteKey` was only ever a proposal, never realized in authority — so there is
-  // nothing to tombstone; this is its very first publish, straight under the renamed identity. An
-  // `update` run's Rename, by contrast, always renames an already-published route/Skill, which
-  // this block tombstones in the same transaction that promotes the new ones.
-  if (rename && (await pathExists(join(authorityRoot, CURATION_COLLECTIONS_DIR, rename.oldRouteKey, "collection.yaml")))) {
-    // The old route's Skill destination must be read from *authority*'s still-unrenamed
-    // collection.yaml — by this point `fieldsByRoute`/`skillRelativePathByRoute` only ever know
-    // about the *new* route, never the old one being superseded.
-    const oldFieldsRaw = await readFile(
-      join(authorityRoot, CURATION_COLLECTIONS_DIR, rename.oldRouteKey, "collection.yaml"),
-      "utf8",
-    );
-    const oldFields = parseYaml(oldFieldsRaw) as { skillOutputPath: string; skill_name: string };
-    const oldSkillTarget = await resolveSkillDestination(workspaceRoot, oldFields.skillOutputPath, oldFields.skill_name);
-    nonReceiptTargets.push(
-      ...computeWorkflowTombstoneTargets([
-        { kind: "collection-curation", routeKey: rename.oldRouteKey },
-        { kind: "skill", skillRelativePath: oldSkillTarget.relativePath },
-      ]),
-    );
-  }
-
+  let topology: LockedWorkflowTopology | null = null;
   let capturedForReport: { readonly result: BuildCandidateResult; readonly inputSnapshotHash: string } | null = null;
-
-  const changeSummary = await deriveChangeSummary(workspaceRoot, run);
 
   return finalizeWorkflowRun({
     workspaceRoot,
     runId: run.runId,
-    nonReceiptTargets,
-    changeSummary,
+    prepareLockedPublication: async (currentRun) => {
+      topology = await discoverLockedWorkflowTopology({
+        workspaceRoot,
+        authorityRoot,
+        runOwnRoot,
+        run: currentRun,
+        effectiveTargetRouteKey,
+        allBookKeys: options.allBookKeys,
+        rewrittenBookKeys,
+        ...(rename ? { rename } : {}),
+      });
+      return {
+        nonReceiptTargets: topology.nonReceiptTargets,
+        changeSummary: topology.changeSummary,
+        receiptRouteKey: effectiveTargetRouteKey,
+        bookKeys: topology.finalBookKeys,
+      };
+    },
     checkFresh: async (currentRun) => {
       if (currentRun.curationScope !== "view_guides") return null;
       try {
@@ -496,12 +485,12 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
         return error instanceof Error ? error.message : String(error);
       }
     },
-    receiptRouteKey: effectiveTargetRouteKey,
     checkNoChanges: async (currentRun) =>
       currentRun.status === "ready_to_publish" ? detectNoChangeResult(workspaceRoot, currentRun) : null,
     ...(options.onStep ? { onStep: options.onStep } : {}),
     writeNonReceiptCandidateFiles: async (candidateRoot) => {
-      await assertConnectionDispositionAuthoritySnapshot(workspaceRoot, run, options.allBookKeys);
+      if (!topology) throw new Error("workflow publication topology was not discovered under lock");
+      const { allDeclaredRouteKeys, collectionIdByRoute, skillRelativePathByRoute, bookKeysByRoute } = topology;
       // Target route: books from this run's own candidate (falling back to authority per-book),
       // collection curation from the run's own candidate (falling back to authority wholesale for
       // a pure rename, whose .work/.../curation/ is never populated at all).
@@ -530,7 +519,7 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       // already-correct source-manifest.json, never mechanically rebuilt.
       for (const routeKey of allDeclaredRouteKeys) {
         if (routeKey === effectiveTargetRouteKey) continue;
-        for (const bookKey of bookKeysByRoute(routeKey)) {
+        for (const bookKey of bookKeysByRoute.get(routeKey)!) {
           if (!(await pathExists(join(candidateRoot, "compiled/books", bookKey)))) {
             await cp(join(authorityRoot, COMPILED_BOOKS_DIR, bookKey), join(candidateRoot, "compiled/books", bookKey), {
               recursive: true,
@@ -620,13 +609,32 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
         let promotionFinalizations: BuildCandidateCollectionInput["promotionFinalizations"];
         if (routeKey === effectiveTargetRouteKey) {
           const lock = parseCurationLock(await readFile(join(candidateRoot, "curation/collections", effectiveTargetRouteKey, "curation.lock.json"), "utf8"));
-          const progressPath = join(runOwnRoot, "agent-curation/progress.json");
-          const usesPromotionFinalization = await pathExists(progressPath) && agentCurationProgressSchema.parse(
-            JSON.parse(await readFile(progressPath, "utf8")),
-          ).requiredStages.includes("book-maps");
-          if (usesPromotionFinalization) {
-            if (lock.promotionCommitments.length === 0) throw new Error("book-maps stage 已完成，但 curation lock 没有 promotion commitments");
-            const entries = await Promise.all(lock.promotionCommitments.map(async (commitment) => {
+          const publicationCollection = collectionCurationSchema.parse(parseYaml(await readFile(
+            join(candidateRoot, CURATION_COLLECTIONS_DIR, effectiveTargetRouteKey, "collection.yaml"),
+            "utf8",
+          )));
+          const authorityCollectionBookKeys = new Set(await readFile(
+            join(authorityRoot, CURATION_COLLECTIONS_DIR, run.targetRouteKey, "collection.yaml"),
+            "utf8",
+          ).then((raw) => collectionCurationSchema.parse(parseYaml(raw)).bookKeys)
+            .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT" ? [] : Promise.reject(error)));
+          const changedBookKeys: string[] = [];
+          for (const bookKey of publicationCollection.bookKeys) {
+            const candidateBytes = await readFile(join(candidateRoot, CURATION_BOOKS_DIR, bookKey, "book-map.yaml"));
+            const authorityBytes = await readFile(join(authorityRoot, CURATION_BOOKS_DIR, bookKey, "book-map.yaml")).catch(
+              (error: NodeJS.ErrnoException) => error.code === "ENOENT" ? null : Promise.reject(error),
+            );
+            if (!authorityCollectionBookKeys.has(bookKey) || authorityBytes === null || !candidateBytes.equals(authorityBytes)) changedBookKeys.push(bookKey);
+          }
+          if (changedBookKeys.length > 0) {
+            const commitmentsByBook = new Map(lock.promotionCommitments.map((commitment) => [commitment.bookKey, commitment]));
+            const expected = [...changedBookKeys].sort();
+            const actual = [...commitmentsByBook.keys()].sort();
+            if (commitmentsByBook.size !== lock.promotionCommitments.length || JSON.stringify(actual) !== JSON.stringify(expected)) {
+              throw new Error(`Book Map publication delta 必须逐书绑定唯一 promotion commitment：expected=${expected.join(",")} actual=${actual.join(",")}`);
+            }
+            const entries = await Promise.all(changedBookKeys.map(async (bookKey) => {
+              const commitment = commitmentsByBook.get(bookKey)!;
               const receipt = parsePromotionFinalizationReceipt(await readFile(
                 join(runOwnRoot, "agent-curation/candidates/promotion-finalizations", `${commitment.bookKey}.json`),
                 "utf8",
@@ -671,6 +679,61 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
             : "release gate 判定为 blocked";
         throw new ReleaseBlockedError(`发布被阻断：${reason}`);
       }
+      for (const loaded of loadedForPortableScan) {
+        if (loaded.routeKey === effectiveTargetRouteKey) continue;
+        assertBookMapRetrievalQuality(new Map(loaded.books.map((book) => [book.manifest.bookKey, book.bookMap])));
+        const connections = await validatePublicationCandidateConnections(candidateRoot, loaded.routeKey);
+        const profile = loaded.curationLock?.descriptor.profile;
+        if (!profile) throw new Error(`carried workflow Collection 缺少有效 curation profile：${loaded.routeKey}`);
+        assertQualityFactsPass(computeQualityFacts(await collectLoadedQualityInputs({
+          loaded,
+          profile,
+          connections,
+          processAudit: null,
+        })));
+      }
+      const candidateCollection = await readCandidateCollection(candidateRoot, effectiveTargetRouteKey);
+      await validateCandidateBookMaps(candidateRoot, effectiveTargetRouteKey);
+      const candidateBookMaps = await readCandidateBookMaps(candidateRoot, candidateCollection.bookKeys);
+      assertBookMapRetrievalQuality(new Map(candidateBookMaps.map((entry) => [entry.bookKey, entry.bookMap])));
+      const closure = await preparePublicationCandidateConnectionClosure({
+        candidateRoot,
+        routeKey: effectiveTargetRouteKey,
+        authorityRouteKey: run.targetRouteKey,
+        runRoot: runOwnRoot,
+        authorityRoot,
+      });
+      if (closure?.kind === "regenerated") {
+        await writeConnectionClosureLock(candidateRoot, effectiveTargetRouteKey, closure.lock);
+      }
+      await assertFinalCandidateConnectionClosurePriorsFresh({
+        candidateRoot,
+        routes: await Promise.all(allDeclaredRouteKeys.map(async (routeKey) => ({
+          routeKey,
+          collection: await readCandidateCollection(candidateRoot, routeKey),
+        }))),
+      });
+      const finalLock = parseCurationLock(await readFile(
+        join(candidateRoot, CURATION_COLLECTIONS_DIR, effectiveTargetRouteKey, "curation.lock.json"),
+        "utf8",
+      ));
+      const finalQualityFacts = computeQualityFacts(await collectQualityInputs({
+        mode: "publication_candidate",
+        candidateRoot,
+        routeKey: effectiveTargetRouteKey,
+        authorityRouteKey: run.targetRouteKey,
+        profile: finalLock.descriptor.profile,
+        runRoot: runOwnRoot,
+      }));
+      assertQualityFactsPass(finalQualityFacts);
+      const qualityReviewPath = join(runOwnRoot, "agent-curation/candidates/quality-review.json");
+      const review = qualityReviewSchema.parse(JSON.parse(await readFile(qualityReviewPath, "utf8").catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") throw new Error("workflow publication 缺少 mandatory quality-review.json", { cause: error });
+          throw error;
+        },
+      )));
+      validateQualityReview(review, finalLock.descriptor.profile, finalQualityFacts);
       capturedForReport = {
         result,
         inputSnapshotHash: hashCanonical({ runId: run.runId, changeSetHash: run.changeSetHash }),

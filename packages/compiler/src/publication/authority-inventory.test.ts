@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -93,6 +93,42 @@ async function setSourceInputs(root: string, sourceInputs: readonly string[]): P
 }
 
 describe("captureAuthorityInventory", () => {
+  it("fails closed when a regular file is swapped to a symlink after stat but before open", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    const relativePath = `curation/collections/${ROUTE_KEY}/collection.yaml`;
+    const absolutePath = join(root, relativePath);
+    let swapped = false;
+    await expect(captureAuthorityInventory(root, [ROUTE_KEY], {
+      getAnchorResolverFingerprint: async () => FAKE_RESOLVER_FINGERPRINT,
+      onCaptureStat: async (kind, path) => {
+        if (swapped || kind !== "file" || path !== relativePath) return;
+        swapped = true;
+        await rename(absolutePath, `${absolutePath}.original`);
+        await symlink(`${absolutePath}.original`, absolutePath);
+      },
+    })).rejects.toThrow(/symbolic|symlink|ELOOP|替换/i);
+    expect(swapped).toBe(true);
+  });
+
+  it("fails closed when a listed authority directory is swapped after its identity snapshot", async () => {
+    const root = await freshRoot();
+    await scaffoldMinimalWorkspace(root);
+    const relativePath = "curation/collections";
+    const absolutePath = join(root, relativePath);
+    let swapped = false;
+    await expect(captureAuthorityInventory(root, [ROUTE_KEY], {
+      getAnchorResolverFingerprint: async () => FAKE_RESOLVER_FINGERPRINT,
+      onCaptureStat: async (kind, path) => {
+        if (swapped || kind !== "directory" || path !== relativePath) return;
+        swapped = true;
+        await rename(absolutePath, `${absolutePath}.original`);
+        await symlink(`${absolutePath}.original`, absolutePath);
+      },
+    })).rejects.toThrow(/symbolic|symlink|替换|变化/i);
+    expect(swapped).toBe(true);
+  });
+
   it("captures every file Decision 7 lists, faithfully recording missing optional files", async () => {
     const root = await freshRoot();
     await scaffoldMinimalWorkspace(root);
@@ -101,6 +137,7 @@ describe("captureAuthorityInventory", () => {
 
     expect(findFile(inventory, `curation/collections/${ROUTE_KEY}/collection.yaml`).state).toBe("buffered");
     expect(findFile(inventory, `curation/collections/${ROUTE_KEY}/connections.yaml`).state).toBe("buffered");
+    expect(findFile(inventory, `curation/collections/${ROUTE_KEY}/connection-closure.lock.json`).state).toBe("missing");
     expect(findFile(inventory, `curation/collections/${ROUTE_KEY}/synthesis.yaml`).state).toBe("missing");
     expect(findFile(inventory, `curation/collections/${ROUTE_KEY}/identity.lock.json`).state).toBe("missing");
     expect(findFile(inventory, `curation/books/${BOOK_KEY}/book-map.yaml`).state).toBe("buffered");
@@ -264,6 +301,7 @@ describe("inventory identity and drift detection", () => {
   it.each([
     ["book-map.yaml content", `curation/books/${BOOK_KEY}/book-map.yaml`, "book: book-alpha\nsources: {}\nitems: []\nrelations: []\nthemes: []\nchanged: true\n"],
     ["paragraphs.jsonl content", `compiled/books/${BOOK_KEY}/paragraphs.jsonl`, '{"anchorId":"pa_1","text":"changed"}\n'],
+    ["connection closure lock appears", `curation/collections/${ROUTE_KEY}/connection-closure.lock.json`, '{}\n'],
     ["source input bytes", "data/books/alpha.epub", "PK\x03\x04 a completely different epub"],
   ])("flags drift when %s changes between before and after capture", async (_label, path, mutatedContents) => {
     const root = await freshRoot();

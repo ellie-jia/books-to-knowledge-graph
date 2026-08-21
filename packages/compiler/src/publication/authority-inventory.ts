@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { lstat, readdir, readFile } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { lstat, open, readdir, readFile, realpath } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { collectionCurationSchema, routeKeySchema, semanticKeySchema } from "@bkg/schema";
@@ -7,6 +8,7 @@ import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-finger
 import { hashCanonical } from "../fingerprint.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { SourceSnapshotError, captureSourceSnapshot } from "./source-snapshot.js";
+import { assertNoSymlinkAncestors } from "../workflow/run-store.js";
 
 /**
  * A workspace-relative POSIX path bound to exactly one of three states. Missing, fully-buffered,
@@ -99,6 +101,26 @@ function sha256OfBytes(bytes: Uint8Array): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
+function assertStableIdentity(
+  expected: Awaited<ReturnType<typeof lstat>>,
+  actual: Awaited<ReturnType<typeof lstat>>,
+  label: string,
+): void {
+  if (expected.dev !== actual.dev || expected.ino !== actual.ino || expected.size !== actual.size ||
+      expected.mtimeMs !== actual.mtimeMs || expected.ctimeMs !== actual.ctimeMs) {
+    throw new AuthorityInventoryError(`authority 输入在捕获期间发生替换或变化：${label}`);
+  }
+}
+
+async function assertStableRealPath(root: string, relativePath: string, expectedReal: string): Promise<void> {
+  await assertNoSymlinkAncestors(root, relativePath);
+  const rootReal = await realpath(root);
+  const currentReal = await realpath(resolveContained(root, relativePath));
+  if (currentReal !== expectedReal || (currentReal !== rootReal && !currentReal.startsWith(`${rootReal}${sep}`))) {
+    throw new AuthorityInventoryError(`authority 输入在捕获期间发生路径替换：${relativePath}`);
+  }
+}
+
 /** Excludes `modifiedAt`/`bytes` on purpose: a stat-only mtime change must never look like drift. */
 function fileIdentity(file: AuthorityFile): unknown {
   return file.state === "missing"
@@ -156,6 +178,7 @@ type MutableCapture = {
   readonly files: Map<string, AuthorityFile>;
   readonly directories: Map<string, AuthorityDirectory>;
   readonly expandedSourceInputs: Map<string, ExpandedSourceInput>;
+  readonly onCaptureStat?: (kind: "file" | "directory", relativePath: string) => Promise<void>;
 };
 
 async function captureFile(root: string, capture: MutableCapture, relativePath: string): Promise<AuthorityFile> {
@@ -172,10 +195,32 @@ async function captureFile(root: string, capture: MutableCapture, relativePath: 
     capture.files.set(relativePath, entry);
     return entry;
   }
+  await capture.onCaptureStat?.("file", relativePath);
   if (stat.isSymbolicLink()) {
     throw new AuthorityInventoryError(`authority 输入不得是 symbolic link：${relativePath}`);
   }
-  const bytes = await readFile(absolute);
+  if (!stat.isFile()) throw new AuthorityInventoryError(`authority 输入不是普通文件：${relativePath}`);
+  await assertNoSymlinkAncestors(root, relativePath);
+  const initialReal = await realpath(absolute);
+  const rootReal = await realpath(root);
+  if (initialReal !== rootReal && !initialReal.startsWith(`${rootReal}${sep}`)) {
+    throw new AuthorityInventoryError(`authority 输入逃出了工作区：${relativePath}`);
+  }
+  const handle = await open(absolute, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  let bytes: Buffer;
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new AuthorityInventoryError(`authority 输入不是普通文件：${relativePath}`);
+    assertStableIdentity(stat, opened, relativePath);
+    bytes = await handle.readFile();
+    const afterHandle = await handle.stat();
+    const afterPath = await lstat(absolute);
+    assertStableIdentity(opened, afterHandle, relativePath);
+    assertStableIdentity(stat, afterPath, relativePath);
+    await assertStableRealPath(root, relativePath, initialReal);
+  } finally {
+    await handle.close();
+  }
   const entry: AuthorityFile = {
     state: "buffered",
     path: relativePath,
@@ -200,6 +245,10 @@ async function captureDirectory(root: string, capture: MutableCapture, relativeP
   if (stat?.isSymbolicLink()) {
     throw new AuthorityInventoryError(`authority 目录不得是 symbolic link：${relativePath}`);
   }
+  if (stat && !stat.isDirectory()) throw new AuthorityInventoryError(`authority 路径不是目录：${relativePath}`);
+  if (stat) await assertNoSymlinkAncestors(root, relativePath);
+  const initialReal = stat ? await realpath(absolute) : null;
+  if (stat) await capture.onCaptureStat?.("directory", relativePath);
   const names = await readdir(absolute)
     .then((entries) => [...entries].sort())
     .catch((error: NodeJS.ErrnoException) => {
@@ -216,6 +265,10 @@ async function captureDirectory(root: string, capture: MutableCapture, relativeP
       throw new AuthorityInventoryError(`authority 目录成员不得是 symbolic link：${relativePath}/${name}`);
     }
   }
+  if (!stat || !initialReal) throw new AuthorityInventoryError(`authority 目录在捕获期间出现：${relativePath}`);
+  const after = await lstat(absolute);
+  assertStableIdentity(stat, after, relativePath);
+  await assertStableRealPath(root, relativePath, initialReal);
   capture.directories.set(relativePath, { state: "listed", path: relativePath, entries: names });
   return names;
 }
@@ -292,6 +345,8 @@ export type CaptureAuthorityInventoryOptions = {
    * synthetic route just to reach the same capture logic.
    */
   readonly extraBookKeys?: readonly string[];
+  /** Deterministic race-injection hook for security tests; production callers omit it. */
+  readonly onCaptureStat?: (kind: "file" | "directory", relativePath: string) => Promise<void>;
 };
 
 /**
@@ -313,7 +368,12 @@ export async function captureAuthorityInventory(
 ): Promise<AuthorityInventory> {
   const root = resolve(workspaceRoot);
   const getFingerprint = options.getAnchorResolverFingerprint ?? getCurrentAnchorResolverFingerprint;
-  const capture: MutableCapture = { files: new Map(), directories: new Map(), expandedSourceInputs: new Map() };
+  const capture: MutableCapture = {
+    files: new Map(),
+    directories: new Map(),
+    expandedSourceInputs: new Map(),
+    ...(options.onCaptureStat ? { onCaptureStat: options.onCaptureStat } : {}),
+  };
 
   const bookKeys = new Set<string>();
   const collectionIds = new Set<string>();
@@ -340,6 +400,10 @@ export async function captureAuthorityInventory(
     for (const bookKey of collection.bookKeys) bookKeys.add(bookKey);
 
     await captureFile(root, capture, `${collectionDir}/connections.yaml`);
+    // Missing is an explicit frozen state: multi-book publication validators fail closed while
+    // single-book Collections remain unaffected, and a concurrent lock creation/removal changes
+    // inventoryHash just like any other authority byte transition.
+    await captureFile(root, capture, `${collectionDir}/connection-closure.lock.json`);
     await captureFile(root, capture, `${collectionDir}/synthesis.yaml`);
     await captureFile(root, capture, `${collectionDir}/curation.lock.json`);
     await captureFile(root, capture, `${collectionDir}/identity.lock.json`);

@@ -4,15 +4,21 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import {
+  bookMapSchema,
+  connectionsSchema,
+  connectionClosureLockSchema,
+  curationLockSchema,
   generationRequestSchema,
+  workflowRunSchema,
   workflowPublicationReceiptSchema,
   type BookKeyAssignment,
   type GenerationDecision,
   type RemovalDecisionSet,
 } from "@bkg/schema";
-import type { RunPublishDeps } from "../publication/publish.js";
+import { runPublish, type RunPublishDeps } from "../publication/publish.js";
 import { finalizeReadyWorkflowRun } from "../compile/cli.js";
 import {
+  applyRenameToCandidateCuration,
   bootstrapPublishedCollection,
   buildRealEpub,
   confirmCurationAndAdvanceToReadyToPublish,
@@ -26,6 +32,7 @@ import {
   removeBookFromCandidateCuration,
   resolveUpdateRunToReadyToPublish,
   sha256OfFile,
+  writeFixtureQualityReview,
   SOURCE_BOOKS_DIR,
 } from "./gate-4-fixtures.js";
 import {
@@ -44,6 +51,9 @@ import {
   resolveSkillConflictChoice as resolveBuildSkillConflictChoice,
 } from "./build-coordinator.js";
 import { activateHandoffChild } from "./handoff.js";
+import { replayConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
+import { canonicalJsonFile } from "../canonical-json.js";
+import { hashCanonical } from "../fingerprint.js";
 
 /**
  * Gate 4 change matrix & fault-injection E2E — see docs/plans/2026-08-05-p0-f-end-to-end-build-
@@ -81,6 +91,320 @@ async function readWorkflowReceipt(workspaceRoot: string, collectionId: string) 
   const raw = await readFile(join(workspaceRoot, "compiled/collections", collectionId, "workflow-receipt.json"), "utf8");
   return workflowPublicationReceiptSchema.parse(JSON.parse(raw));
 }
+
+async function makeAccidentBookMap(path: string): Promise<void> {
+  const map = bookMapSchema.parse(parseYaml(await readFile(path, "utf8")));
+  const template = map.items[0]!;
+  const items = Array.from({ length: 8 }, (_, index) => ({
+    ...template,
+    key: index === 0 ? template.key : `accident-${index + 1}`,
+    title: `事故节点 ${index + 1}`,
+    summary: "完全雷同的模板化摘要，无法区分节点的检索意图与实际知识边界。",
+  }));
+  const risky = bookMapSchema.parse({
+    ...map,
+    items,
+    themes: [{ ...map.themes[0]!, itemRefs: items.map((item) => item.key) }],
+  });
+  await writeFile(path, stringifyYaml(risky), "utf8");
+}
+
+async function bindRouteLockToExternalPrior(
+  workspaceRoot: string,
+  routeKey: string,
+  externalRouteKey: string,
+): Promise<void> {
+  const lockPath = join(workspaceRoot, "curation/collections", routeKey, "connection-closure.lock.json");
+  const lock = connectionClosureLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+  const externalConnections = connectionsSchema.parse(parseYaml(await readFile(
+    join(workspaceRoot, "curation/collections", externalRouteKey, "connections.yaml"),
+    "utf8",
+  )));
+  const external = externalConnections.connections[0]!;
+  const prior = {
+    ref: {
+      routeKey: externalRouteKey,
+      connectionKey: external.key,
+      connectionHash: hashCanonical(external),
+    },
+    connection: external,
+  };
+  const disposition = {
+    candidateKey: null,
+    priorRef: { routeKey: externalRouteKey, connectionKey: external.key },
+    supplementThemeRefs: null,
+    disposition: "rejected" as const,
+    proposedConnection: null,
+  };
+  const dispositionKey = (value: typeof disposition | typeof lock.dispositions[number]): string =>
+    value.candidateKey !== null
+      ? `candidate:${value.candidateKey}`
+      : value.priorRef !== null
+        ? `prior:${value.priorRef.routeKey}/${value.priorRef.connectionKey}`
+        : `supplement:${value.supplementThemeRefs!.map((ref) => `${ref.bookKey}/${ref.themeKey}`).join("|")}`;
+  const { lockHash: _lockHash, ...content } = lock;
+  const rebound = {
+    ...content,
+    priorConnections: [...lock.priorConnections, prior].sort((left, right) =>
+      `${left.ref.routeKey}/${left.ref.connectionKey}`.localeCompare(`${right.ref.routeKey}/${right.ref.connectionKey}`),
+    ),
+    dispositions: [...lock.dispositions, disposition].sort((left, right) =>
+      dispositionKey(left).localeCompare(dispositionKey(right)),
+    ),
+  };
+  await writeFile(lockPath, canonicalJsonFile(connectionClosureLockSchema.parse({
+    ...rebound,
+    lockHash: hashCanonical(rebound),
+  })), "utf8");
+}
+
+async function prepareModifiedReady(input: {
+  workspaceRoot: string;
+  collectionId: string;
+  skillName: string;
+  mutateAuthorityBeforeUpdate?: (routeKey: string) => Promise<void>;
+  onAwaitingCuration?: (curationRoot: string, compiledRoot: string) => Promise<void>;
+  omitFixtureQualityReview?: boolean;
+}) {
+  const bootstrap = await bootstrapPublishedCollection({
+    workspaceRoot: input.workspaceRoot,
+    collectionId: input.collectionId,
+    skillName: input.skillName,
+    bookLabels: ["alpha", "beta"],
+    runPublishDeps: realPublishDeps(input.workspaceRoot),
+  });
+  await input.mutateAuthorityBeforeUpdate?.(bootstrap.routeKey);
+  const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+  await buildRealEpub(join(input.workspaceRoot, alpha.relativePath), "alpha", `${input.skillName}-modified`);
+  const prepared = await prepareUpdate({
+    workspaceRoot: input.workspaceRoot,
+    target: bootstrap.routeKey,
+    getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+  });
+  const ready = await resolveUpdateRunToReadyToPublish({
+    workspaceRoot: input.workspaceRoot,
+    runId: prepared.run.runId,
+    collectionName: "占位 Collection（2 本书）",
+    skillName: input.skillName,
+    skillOutputPath: `.agents/skills/${input.skillName}`,
+    deps: realPublishDeps(input.workspaceRoot),
+    ...(input.onAwaitingCuration ? { onAwaitingCuration: input.onAwaitingCuration } : {}),
+    ...(input.omitFixtureQualityReview ? { omitFixtureQualityReview: true } : {}),
+  });
+  return { bootstrap, ready };
+}
+
+describe("atomic publication curation gate attacks", () => {
+  it("deleting progress cannot bypass an accidental Book Map", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const { bootstrap, ready } = await prepareModifiedReady({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009001",
+      skillName: "gate4-attack-map",
+      omitFixtureQualityReview: true,
+      mutateAuthorityBeforeUpdate: async (_routeKey) => makeAccidentBookMap(
+        join(workspaceRoot, "curation/books/alpha/book-map.yaml"),
+      ),
+    });
+    await rm(join(workspaceRoot, `.work/collections/${ready.runId}/agent-curation/progress.json`), { force: true });
+    await expect(finalizeReadyRun({
+      workspaceRoot,
+      run: ready,
+      allBookKeys: ["alpha", "beta"],
+      rewrittenBookKeys: ["alpha"],
+      sourceInputs: [SOURCE_BOOKS_DIR],
+      deps: realPublishDeps(workspaceRoot),
+    })).rejects.toThrow(/Book Map retrieval quality hard gate/);
+    expect(bootstrap.routeKey).toBe(ready.targetRouteKey);
+  }, 90_000);
+
+  it("requires the schema-2 quality review even when progress is absent", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const { ready } = await prepareModifiedReady({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009004",
+      skillName: "gate4-attack-review",
+      omitFixtureQualityReview: true,
+    });
+    await rm(join(workspaceRoot, `.work/collections/${ready.runId}/agent-curation/progress.json`), { force: true });
+    await expect(finalizeReadyRun({
+      workspaceRoot,
+      run: ready,
+      allBookKeys: ["alpha", "beta"],
+      rewrittenBookKeys: ["alpha"],
+      sourceInputs: [SOURCE_BOOKS_DIR],
+      deps: realPublishDeps(workspaceRoot),
+    })).rejects.toThrow(/mandatory quality-review/);
+  }, 90_000);
+
+  it("a forged view_guides curationScope remains fail-closed", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const { ready } = await prepareModifiedReady({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009005",
+      skillName: "gate4-attack-scope",
+    });
+    const buildReportBefore = await readFile(join(workspaceRoot, "build-report.json"), "utf8");
+    const runPath = join(workspaceRoot, `.work/collections/${ready.runId}/workflow-run.json`);
+    const forged = workflowRunSchema.parse({
+      ...JSON.parse(await readFile(runPath, "utf8")),
+      curationScope: "view_guides",
+    });
+    await writeFile(runPath, `${JSON.stringify(forged)}\n`, "utf8");
+    const reread = await readReadyToPublishRun(workspaceRoot, ready.runId);
+    const result = await finalizeReadyRun({
+      workspaceRoot,
+      run: reread,
+      allBookKeys: ["alpha", "beta"],
+      rewrittenBookKeys: ["alpha"],
+      sourceInputs: [SOURCE_BOOKS_DIR],
+      deps: realPublishDeps(workspaceRoot),
+    });
+    expect(result.outcome).toBe("stale");
+    expect(await readFile(join(workspaceRoot, "build-report.json"), "utf8")).toBe(buildReportBefore);
+  }, 90_000);
+
+  it("a Book Map publication delta cannot publish with empty commitments", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const { ready } = await prepareModifiedReady({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009002",
+      skillName: "gate4-attack-promotion",
+      omitFixtureQualityReview: true,
+      onAwaitingCuration: async (curationRoot) => {
+        const mapPath = join(curationRoot, "books/alpha/book-map.yaml");
+        const map = bookMapSchema.parse(parseYaml(await readFile(mapPath, "utf8")));
+        await writeFile(mapPath, stringifyYaml(bookMapSchema.parse({ ...map, focus_summary: `${map.focus_summary} changed` })), "utf8");
+        const lockPath = join(curationRoot, "collections", map.book === "alpha" ? "gate4-attack-promotion--019d1a" : "", "curation.lock.json");
+        const lock = curationLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+        await writeFile(lockPath, `${JSON.stringify(curationLockSchema.parse({ ...lock, promotionCommitments: [] }))}\n`, "utf8");
+      },
+    });
+    await expect(finalizeReadyWorkflowRun(workspaceRoot, ready, realPublishDeps(workspaceRoot), {
+      prepareWebAssets: async () => {},
+    })).rejects.toThrow(/promotion commitment/);
+  }, 90_000);
+
+  it("deleting progress cannot hide a stale prior authority snapshot", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const { bootstrap, ready } = await prepareModifiedReady({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009003",
+      skillName: "gate4-attack-stale",
+    });
+    await rm(join(workspaceRoot, `.work/collections/${ready.runId}/agent-curation/progress.json`), { force: true });
+    const path = join(workspaceRoot, `curation/collections/${bootstrap.routeKey}/connections.yaml`);
+    const connections = connectionsSchema.parse(parseYaml(await readFile(path, "utf8")));
+    await writeFile(path, stringifyYaml(connectionsSchema.parse({
+      connections: connections.connections.map((connection) => ({ ...connection, explanation: `${connection.explanation} stale` })),
+    })), "utf8");
+    await expect(finalizeReadyWorkflowRun(workspaceRoot, ready, realPublishDeps(workspaceRoot), {
+      prepareWebAssets: async () => {},
+    })).rejects.toThrow(/prior|snapshot|stale|漂移|closure lock|SHA mismatch/i);
+  }, 90_000);
+
+  it("blocks a target workflow when a carried-through Collection has an accidental Book Map", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const target = await bootstrapPublishedCollection({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009006",
+      skillName: "gate4-all-route-target",
+      bookLabels: ["alpha", "beta"],
+      runPublishDeps: realPublishDeps(workspaceRoot),
+    });
+    await bootstrapPublishedCollection({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009007",
+      skillName: "gate4-all-route-carried",
+      bookLabels: ["gamma", "delta"],
+      runPublishDeps: realPublishDeps(workspaceRoot),
+    });
+    await buildRealEpub(join(workspaceRoot, target.books[0]!.relativePath), "alpha", "all-route-modified");
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: target.routeKey,
+      inputExpressions: target.books.map((book) => book.relativePath),
+      getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+    });
+    const ready = await resolveUpdateRunToReadyToPublish({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      collectionName: "Target Collection",
+      skillName: "gate4-all-route-target",
+      skillOutputPath: ".agents/skills/gate4-all-route-target",
+      deps: realPublishDeps(workspaceRoot),
+    });
+    await makeAccidentBookMap(join(workspaceRoot, "curation/books/gamma/book-map.yaml"));
+
+    await expect(finalizeReadyRun({
+      workspaceRoot,
+      run: ready,
+      allBookKeys: ["alpha", "beta"],
+      rewrittenBookKeys: ["alpha"],
+      sourceInputs: [SOURCE_BOOKS_DIR],
+      deps: realPublishDeps(workspaceRoot),
+    })).rejects.toThrow(/Book Map retrieval quality hard gate/);
+  }, 120_000);
+
+  it("blocks a shared-book target update that would stale a carried route's external prior lock", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const target = await bootstrapPublishedCollection({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-000000009008",
+      skillName: "gate4-shared-prior-target",
+      bookLabels: ["alpha", "beta"],
+      runPublishDeps: realPublishDeps(workspaceRoot),
+    });
+    const carriedId = "019d1a00-0000-7000-8000-000000009009";
+    const carriedRouteKey = `gate4-shared-prior-carried--${carriedId.slice(0, 6)}`;
+    await bootstrapPublishedCollection({
+      workspaceRoot,
+      collectionId: carriedId,
+      skillName: "gate4-shared-prior-carried",
+      bookLabels: ["alpha", "beta"],
+      runPublishDeps: realPublishDeps(workspaceRoot),
+      beforePublish: async (routeKey) => {
+        await bindRouteLockToExternalPrior(workspaceRoot, target.routeKey, routeKey);
+        await bindRouteLockToExternalPrior(workspaceRoot, routeKey, target.routeKey);
+      },
+    });
+
+    await buildRealEpub(join(workspaceRoot, target.books[0]!.relativePath), "alpha", "shared-prior-modified");
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: target.routeKey,
+      inputExpressions: target.books.map((book) => book.relativePath),
+      getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+    });
+    const ready = await resolveUpdateRunToReadyToPublish({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      collectionName: "Shared Prior Target",
+      skillName: "gate4-shared-prior-target",
+      skillOutputPath: ".agents/skills/gate4-shared-prior-target",
+      deps: realPublishDeps(workspaceRoot),
+      onAwaitingCuration: async (curationRoot) => {
+        const path = join(curationRoot, "collections", target.routeKey, "connections.yaml");
+        const parsed = connectionsSchema.parse(parseYaml(await readFile(path, "utf8")));
+        await writeFile(path, stringifyYaml(connectionsSchema.parse({
+          connections: parsed.connections.map((connection) => ({
+            ...connection,
+            explanation: `${connection.explanation} changed by target update`,
+          })),
+        })), "utf8");
+      },
+    });
+
+    await expect(finalizeReadyRun({
+      workspaceRoot,
+      run: ready,
+      allBookKeys: ["alpha", "beta"],
+      rewrittenBookKeys: ["alpha"],
+      sourceInputs: [SOURCE_BOOKS_DIR],
+      deps: realPublishDeps(workspaceRoot),
+    })).rejects.toThrow(new RegExp(`prior freshness mismatch.*${carriedRouteKey}`));
+  }, 120_000);
+});
 
 describe("bootstrapPublishedCollection — real EPUB/analyze/lock/publish smoke test", () => {
   it(
@@ -1041,7 +1365,7 @@ describe("Skill conflict choice matrix (Update/Fold-in, Overwrite, Rename) and o
 
 describe("Rename an existing, already-published Collection", () => {
   it(
-    "retains the Collection's UUID, moves route/dist/Skill to the new name, and tombstones the old route/Skill only after commit",
+    "pure-renames a multi-book Collection by replaying and resealing its durable closure without a run receipt",
     async () => {
       const workspaceRoot = await freshWorkspaceRoot();
       const collectionId = "019d1a00-0000-7000-8000-000000002000";
@@ -1049,13 +1373,51 @@ describe("Rename an existing, already-published Collection", () => {
         workspaceRoot,
         collectionId,
         skillName: "gate4-rename-existing",
-        bookLabels: ["alpha"],
+        bookLabels: ["alpha", "beta"],
         runPublishDeps: realPublishDeps(workspaceRoot),
       });
       const oldRouteKey = bootstrap.routeKey;
       const oldSkillDir = join(workspaceRoot, ".agents/skills/gate4-rename-existing");
+
+      // First run a genuine semantic update. Its current-run closure receipt replays the route's
+      // own published relation as a scoped prior, creating the self-prior shape a later pure rename
+      // must migrate rather than leaving bound to the tombstoned route.
+      const alpha = bootstrap.books.find((book) => book.bookKey === "alpha")!;
+      await buildRealEpub(join(workspaceRoot, alpha.relativePath), "alpha", "self-prior-update");
+      const semanticUpdate = await prepareUpdate({
+        workspaceRoot,
+        target: oldRouteKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+      });
+      await driveUpdateRunToPublish({
+        workspaceRoot,
+        runId: semanticUpdate.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-rename-existing",
+        skillOutputPath: ".agents/skills/gate4-rename-existing",
+        allBookKeys: ["alpha", "beta"],
+        rewrittenBookKeys: ["alpha"],
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        onAwaitingCuration: async (curationRoot) => {
+          const path = join(curationRoot, "collections", oldRouteKey, "connections.yaml");
+          const parsed = connectionsSchema.parse(parseYaml(await readFile(path, "utf8")));
+          await writeFile(path, stringifyYaml(connectionsSchema.parse({
+            connections: parsed.connections.map((connection) => ({
+              ...connection,
+              explanation: `${connection.explanation} self-prior update`,
+            })),
+          })), "utf8");
+        },
+      });
       const alphaManifestBefore = await readFile(join(workspaceRoot, "compiled/books/alpha/manifest.json"), "utf8");
       const alphaLockBefore = await readFile(join(workspaceRoot, "curation/books/alpha/anchors.lock.json"), "utf8");
+      const oldClosure = connectionClosureLockSchema.parse(JSON.parse(await readFile(
+        join(workspaceRoot, "curation/collections", oldRouteKey, "connection-closure.lock.json"),
+        "utf8",
+      )));
+      expect(oldClosure.priorConnections.some((prior) => prior.ref.routeKey === oldRouteKey)).toBe(true);
+      expect(oldClosure.dispositions.some((disposition) => disposition.priorRef?.routeKey === oldRouteKey)).toBe(true);
 
       // Nothing about the source itself changes — a Rename is exercised in complete isolation from
       // any added/modified/removed/renamed source, proving the mechanism works on its own (and,
@@ -1078,7 +1440,7 @@ describe("Rename an existing, already-published Collection", () => {
         collectionName: "占位 Collection（1 本书，已改名）",
         newSkillName: "gate4-rename-existing-v2",
         newSkillOutputPath: ".agents/skills/gate4-rename-existing-v2",
-        allBookKeys: ["alpha"],
+        allBookKeys: ["alpha", "beta"],
         rewrittenBookKeys: [],
         sourceInputs: [SOURCE_BOOKS_DIR],
         deps: realPublishDeps(workspaceRoot),
@@ -1094,6 +1456,21 @@ describe("Rename an existing, already-published Collection", () => {
       expect(newCollectionYaml.id).toBe(collectionId);
       expect(newCollectionYaml.skill_name).toBe("gate4-rename-existing-v2");
       expect(newCollectionYaml.slug).toBe("gate4-rename-existing-v2");
+      const renamedClosure = connectionClosureLockSchema.parse(JSON.parse(await readFile(
+        join(workspaceRoot, "curation/collections", newRouteKey, "connection-closure.lock.json"),
+        "utf8",
+      )));
+      expect(renamedClosure.routeKey).toBe(newRouteKey);
+      expect(renamedClosure.sourceRunId).toBe(oldClosure.sourceRunId);
+      expect(renamedClosure.priorConnections.some((prior) => prior.ref.routeKey === oldRouteKey)).toBe(false);
+      expect(renamedClosure.priorConnections.some((prior) => prior.ref.routeKey === newRouteKey)).toBe(true);
+      expect(renamedClosure.dispositions.some((disposition) => disposition.priorRef?.routeKey === oldRouteKey)).toBe(false);
+      expect(renamedClosure.dispositions.some((disposition) => disposition.priorRef?.routeKey === newRouteKey)).toBe(true);
+      await replayConnectionClosureLock({ root: workspaceRoot, routeKey: newRouteKey, lock: renamedClosure });
+      await runPublish(
+        { routeKeys: [newRouteKey], allowFixture: false, dryRun: false },
+        realPublishDeps(workspaceRoot),
+      );
 
       // The old route's authoritative curation and Skill directory are gone — tombstoned in the
       // very same transaction that promoted the new ones, never a separate `rm`.
@@ -1668,6 +2045,20 @@ describe("combined added+removed+modified+Skill-conflict E2E", () => {
             () => realAnchorResolverFingerprint(),
           );
           await removeBookFromCandidateCuration(curationRoot, bootstrap.routeKey, "beta");
+          const connectionsPath = join(curationRoot, "collections", bootstrap.routeKey, "connections.yaml");
+          const connections = connectionsSchema.parse(parseYaml(await readFile(connectionsPath, "utf8")));
+          await writeFile(connectionsPath, stringifyYaml(connectionsSchema.parse({
+            connections: [...connections.connections, {
+              key: "alpha-links-delta",
+              title: "alpha 与 delta 的占位跨书关系",
+              from: "alpha/alpha-item",
+              to: "delta/delta-item",
+              type: "shared_domain",
+              explanation: "两本书在测试主题域内形成可追溯的补充关系。",
+              evidenceSourceRefs: ["alpha/some-source", "delta/some-source"],
+              recommendedPresetKey: "full-graph",
+            }],
+          })), "utf8");
         },
       });
       expect(finalResult.outcome).toBe("published");
@@ -1966,6 +2357,16 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
       });
       expect(afterConfirmation.outcome).toBe("ready_to_publish");
       if (afterConfirmation.run.status !== "ready_to_publish") throw new Error("unreachable");
+      const newRouteKey = deriveRenameRouteKey("gate4-cli-rename-v2", collectionId);
+      await applyRenameToCandidateCuration(
+        workspaceRoot,
+        afterConfirmation.run.runId,
+        oldRouteKey,
+        "gate4-cli-rename-v2",
+        ".agents/skills/gate4-cli-rename-v2",
+        { collectionName: generationDecision.collectionName, purpose: generationDecision.purpose, depth: generationDecision.depth },
+      );
+      await writeFixtureQualityReview(workspaceRoot, afterConfirmation.run);
 
       // The real CLI function — never driveUpdateRenameToPublish's own manual rename derivation.
       // prepareWebAssets stands in for the real `npm run build`: bootstrapPublishedCollection's own
@@ -1976,7 +2377,6 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
       });
       expect(publishedRun.status).toBe("published");
 
-      const newRouteKey = deriveRenameRouteKey("gate4-cli-rename-v2", collectionId);
       const newCollectionYaml = parseYaml(
         await readFile(join(workspaceRoot, "curation/collections", newRouteKey, "collection.yaml"), "utf8"),
       ) as { readonly id: string; readonly skill_name: string; readonly slug: string };

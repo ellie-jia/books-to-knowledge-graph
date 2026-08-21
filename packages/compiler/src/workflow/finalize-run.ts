@@ -38,10 +38,20 @@ export type FinalizeWorkflowRunParams = {
   readonly workspaceRoot: string;
   readonly runId: string;
   /** From `computeWorkflowTransactionTargets` (or equivalent) — must include a `build-report` target; must NOT include the receipt target. */
-  readonly nonReceiptTargets: readonly TransactionTarget[];
-  readonly changeSummary: WorkflowChangeSummary;
+  readonly nonReceiptTargets?: readonly TransactionTarget[];
+  readonly changeSummary?: WorkflowChangeSummary;
   /** Effective route after any Rename; omitted when the run keeps its original route. */
   readonly receiptRouteKey?: string;
+  /** Production workflow hook: discovers the complete topology only after publication lock acquisition. */
+  readonly prepareLockedPublication?: (
+    run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+    lockContext: PublicationWriteContext,
+  ) => Promise<{
+    readonly nonReceiptTargets: readonly TransactionTarget[];
+    readonly changeSummary: WorkflowChangeSummary;
+    readonly receiptRouteKey?: string;
+    readonly bookKeys: readonly string[];
+  }>;
   /**
    * Called once, only on a fresh attempt (never on a resume — a run already carrying a
    * `precommitIntent` has already passed this check once and must not be asked again). Return a
@@ -118,18 +128,30 @@ export async function finalizeWorkflowRun(params: FinalizeWorkflowRunParams): Pr
 
     let publishResult;
     try {
-      publishResult = await publishWorkflowCandidateWithReceipt({
-        workspaceRoot,
-        run: initialRun,
-        runHash: initialHash,
-        nonReceiptTargets: params.nonReceiptTargets,
-        changeSummary: params.changeSummary,
-        ...(params.receiptRouteKey ? { receiptRouteKey: params.receiptRouteKey } : {}),
-        writeNonReceiptCandidateFiles: (candidateRoot) => params.writeNonReceiptCandidateFiles(candidateRoot, lockContext),
-        buildReport: params.buildReport,
-        ...(params.clock ? { clock: params.clock } : {}),
-        ...(params.onStep ? { onStep: params.onStep } : {}),
+      if (!params.prepareLockedPublication && (!params.nonReceiptTargets || !params.changeSummary)) {
+        throw new FinalizeRunError("publication targets and change summary must be prepared under the publication lock");
+      }
+      const prepared = params.prepareLockedPublication
+        ? await params.prepareLockedPublication(initialRun, lockContext)
+        : {
+            nonReceiptTargets: params.nonReceiptTargets!,
+            changeSummary: params.changeSummary!,
+            ...(params.receiptRouteKey ? { receiptRouteKey: params.receiptRouteKey } : {}),
+            bookKeys: [] as readonly string[],
+          };
+      const publish = () => publishWorkflowCandidateWithReceipt({
+          workspaceRoot,
+          run: initialRun,
+          runHash: initialHash,
+          nonReceiptTargets: prepared.nonReceiptTargets,
+          changeSummary: prepared.changeSummary,
+          ...(prepared.receiptRouteKey ? { receiptRouteKey: prepared.receiptRouteKey } : {}),
+          writeNonReceiptCandidateFiles: (candidateRoot) => params.writeNonReceiptCandidateFiles(candidateRoot, lockContext),
+          buildReport: params.buildReport,
+          ...(params.clock ? { clock: params.clock } : {}),
+          ...(params.onStep ? { onStep: params.onStep } : {}),
       });
+      publishResult = await lockContext.withSortedBookLocks(prepared.bookKeys, publish);
     } catch (error) {
       if (!(error instanceof ReleaseBlockedError)) throw error;
       // Blocked is always detected inside writeNonReceiptCandidateFiles/buildReport, both called

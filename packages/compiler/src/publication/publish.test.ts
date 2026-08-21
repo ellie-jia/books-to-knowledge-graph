@@ -1,7 +1,11 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { bookMapSchema, connectionsSchema, curationLockSchema } from "@bkg/schema";
+import { connectionClosureLockSchema } from "@bkg/schema/src/connection-closure-lock.js";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import {
   BOOK_A_ANCHORS,
   BOOK_B_ANCHORS,
@@ -15,6 +19,7 @@ import {
 } from "../curation/formal-workspace.test-support.js";
 import { loadCuration } from "../curation/load-curation.js";
 import { hashCanonical } from "../fingerprint.js";
+import { canonicalJsonFile } from "../canonical-json.js";
 import { PublishError, runPublish, type RunPublishDeps, type RunPublishOptions } from "./publish.js";
 
 /**
@@ -156,6 +161,139 @@ async function fileExists(path: string): Promise<boolean> {
     return false;
   }
 }
+
+describe("runPublish — frozen authority product invariants", () => {
+  it("accepts a healthy frozen multi-book authority", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await writeCompletePromotionCommitments(workspaceRoot);
+    await expect(runPublish(options(), deps(workspaceRoot))).resolves.toBeUndefined();
+  });
+
+  it("fails closed when the durable connection closure lock is missing", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await writeCompletePromotionCommitments(workspaceRoot);
+    await rm(join(workspaceRoot, `curation/collections/${ROUTE_KEY}/connection-closure.lock.json`));
+    await expect(runPublish(options(), deps(workspaceRoot))).rejects.toThrow(/connection_closure_lock_missing/);
+  });
+
+  it("rejects connections-only drift even when connectionsSha256 and lockHash are recomputed", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await writeCompletePromotionCommitments(workspaceRoot);
+    const connectionsPath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/connections.yaml`);
+    const lockPath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/connection-closure.lock.json`);
+    const connections = connectionsSchema.parse(parseYaml(await readFile(connectionsPath, "utf8")));
+    const changedConnectionsRaw = stringifyYaml(connectionsSchema.parse({
+      connections: connections.connections.map((connection, index) => index === 0
+        ? { ...connection, explanation: `${connection.explanation} connections-only drift` }
+        : connection),
+    }));
+    await writeFile(connectionsPath, changedConnectionsRaw, "utf8");
+    const parsedLock = connectionClosureLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+    const { lockHash: _oldHash, ...content } = parsedLock;
+    const forgedContent = {
+      ...content,
+      connectionsSha256: `sha256:${createHash("sha256").update(changedConnectionsRaw).digest("hex")}`,
+    };
+    await writeFile(lockPath, canonicalJsonFile(connectionClosureLockSchema.parse({
+      ...forgedContent,
+      lockHash: hashCanonical(forgedContent),
+    })), "utf8");
+    await expect(runPublish(options(), deps(workspaceRoot))).rejects.toThrow(/replay|proposedConnection|closure/i);
+  });
+
+  it("rejects an accidental hard-risk Book Map through real runPublish", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await writeCompletePromotionCommitments(workspaceRoot);
+    const mapPath = join(workspaceRoot, "curation/books/book-a/book-map.yaml");
+    const map = bookMapSchema.parse(parseYaml(await readFile(mapPath, "utf8")));
+    const seed = map.items[0]!;
+    const items = Array.from({ length: 8 }, (_, index) => index === 0 ? seed : {
+      ...seed,
+      key: `accidental-node-${index}`,
+      title: `Accidental node ${index}`,
+      summary: seed.summary,
+    });
+    const changedMap = bookMapSchema.parse({
+      ...map,
+      items,
+      themes: map.themes.map((theme, index) => index === 0
+        ? { ...theme, itemRefs: items.map((item) => item.key) }
+        : theme),
+    });
+    const changedMapRaw = stringifyYaml(changedMap);
+    await writeFile(mapPath, changedMapRaw, "utf8");
+
+    const curationLockPath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/curation.lock.json`);
+    const curationLock = curationLockSchema.parse(JSON.parse(await readFile(curationLockPath, "utf8")));
+    await writeFile(curationLockPath, canonicalJsonFile(curationLockSchema.parse({
+      ...curationLock,
+      promotionCommitments: curationLock.promotionCommitments.map((commitment) => commitment.bookKey === "book-a"
+        ? { ...commitment, bookMapHash: hashCanonical(changedMap) }
+        : commitment),
+    })), "utf8");
+
+    const closurePath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/connection-closure.lock.json`);
+    const closure = connectionClosureLockSchema.parse(JSON.parse(await readFile(closurePath, "utf8")));
+    const { lockHash: _oldHash, ...closureContent } = closure;
+    const changedClosureContent = {
+      ...closureContent,
+      bookMapSha256: {
+        ...closureContent.bookMapSha256,
+        "book-a": `sha256:${createHash("sha256").update(changedMapRaw).digest("hex")}`,
+      },
+    };
+    await writeFile(closurePath, canonicalJsonFile(connectionClosureLockSchema.parse({
+      ...changedClosureContent,
+      lockHash: hashCanonical(changedClosureContent),
+    })), "utf8");
+    await expect(runPublish(options(), deps(workspaceRoot))).rejects.toThrow(/retrieval quality hard gate|overbroad_theme/);
+  });
+
+  it("rejects Book Map and connections drift even when every public lock hash is recomputed", async () => {
+    const workspaceRoot = await freshRoot();
+    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
+    await writeCompletePromotionCommitments(workspaceRoot);
+    const mapPath = join(workspaceRoot, "curation/books/book-a/book-map.yaml");
+    const connectionsPath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/connections.yaml`);
+    const lockPath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/connection-closure.lock.json`);
+    const map = bookMapSchema.parse(parseYaml(await readFile(mapPath, "utf8")));
+    const connections = connectionsSchema.parse(parseYaml(await readFile(connectionsPath, "utf8")));
+    const changedMapRaw = stringifyYaml(bookMapSchema.parse({ ...map, focus_summary: `${map.focus_summary} 漂移` }));
+    const changedMap = bookMapSchema.parse(parseYaml(changedMapRaw));
+    const changedConnectionsRaw = stringifyYaml(connectionsSchema.parse({
+      connections: connections.connections.map((connection, index) => index === 0
+        ? { ...connection, explanation: `${connection.explanation} 漂移` }
+        : connection),
+    }));
+    await writeFile(mapPath, changedMapRaw, "utf8");
+    await writeFile(connectionsPath, changedConnectionsRaw, "utf8");
+    const curationLockPath = join(workspaceRoot, `curation/collections/${ROUTE_KEY}/curation.lock.json`);
+    const curationLock = curationLockSchema.parse(JSON.parse(await readFile(curationLockPath, "utf8")));
+    await writeFile(curationLockPath, canonicalJsonFile(curationLockSchema.parse({
+      ...curationLock,
+      promotionCommitments: curationLock.promotionCommitments.map((commitment) => commitment.bookKey === "book-a"
+        ? { ...commitment, bookMapHash: hashCanonical(changedMap) }
+        : commitment),
+    })), "utf8");
+    const parsedLock = connectionClosureLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+    const { lockHash: _oldHash, ...content } = parsedLock;
+    const forgedContent = {
+      ...content,
+      bookMapSha256: {
+        ...content.bookMapSha256,
+        "book-a": `sha256:${createHash("sha256").update(changedMapRaw).digest("hex")}`,
+      },
+      connectionsSha256: `sha256:${createHash("sha256").update(changedConnectionsRaw).digest("hex")}`,
+    };
+    const forged = connectionClosureLockSchema.parse({ ...forgedContent, lockHash: hashCanonical(forgedContent) });
+    await writeFile(lockPath, canonicalJsonFile(forged), "utf8");
+    await expect(runPublish(options(), deps(workspaceRoot))).rejects.toThrow(/replay|accepted|closure|candidate|proposedConnection/i);
+  });
+});
 
 describe("runPublish — input validation", () => {
   it("rejects a missing --route", async () => {

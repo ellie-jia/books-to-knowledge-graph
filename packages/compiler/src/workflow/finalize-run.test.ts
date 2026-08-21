@@ -7,6 +7,7 @@ import { hashCanonical } from "../fingerprint.js";
 import { withPublicationReadLock, withPublicationWriteLock } from "../publication/publication-lock.js";
 import { recoverPublication, type TransactionTarget } from "../publication/transaction.js";
 import { BookLockContentionError } from "../curation/book-write-lock.js";
+import { withBookWriteLock } from "../curation/book-write-lock.js";
 import { FinalizeRunError, ReleaseBlockedError, finalizeWorkflowRun } from "./finalize-run.js";
 import { casAdvanceRun, createRun, readRun } from "./run-store.js";
 
@@ -219,6 +220,91 @@ describe("finalizeWorkflowRun — hook order and locking", () => {
 
     // 锁必须在结束后立即可用。
     await withPublicationWriteLock(workspaceRoot, async () => undefined);
+  });
+
+  it("discovers publication topology under the publication lock and holds final book locks through commit", async () => {
+    const workspaceRoot = await freshRoot();
+    const runId = `run_${"7".repeat(32)}`;
+    await createReadyToPublishRun(workspaceRoot, { runId });
+    const base = baseParams(workspaceRoot, runId);
+    let preparationSawPublicationLock = false;
+    let writerBlockedDuringCandidate = false;
+    let writerBlockedDuringCommit = false;
+    const result = await finalizeWorkflowRun({
+      ...base,
+      prepareLockedPublication: async () => {
+        await expect(withPublicationReadLock(workspaceRoot, async () => undefined)).rejects.toThrow(BookLockContentionError);
+        preparationSawPublicationLock = true;
+        return {
+          nonReceiptTargets: base.nonReceiptTargets!,
+          changeSummary: base.changeSummary!,
+          bookKeys: ["book-a"],
+        };
+      },
+      writeNonReceiptCandidateFiles: async (candidateRoot) => {
+        await expect(withBookWriteLock(workspaceRoot, "book-a", "racing-writer", async () => undefined))
+          .rejects.toThrow(BookLockContentionError);
+        writerBlockedDuringCandidate = true;
+        await writeMinimalNonReceiptCandidate(candidateRoot, "locked");
+      },
+      onStep: async (label) => {
+        if (!label.endsWith(":promoted")) return;
+        await expect(withBookWriteLock(workspaceRoot, "book-a", "racing-writer", async () => undefined))
+          .rejects.toThrow(BookLockContentionError);
+        writerBlockedDuringCommit = true;
+      },
+    });
+    expect(result.outcome).toBe("published");
+    expect({ preparationSawPublicationLock, writerBlockedDuringCandidate, writerBlockedDuringCommit }).toEqual({
+      preparationSawPublicationLock: true,
+      writerBlockedDuringCandidate: true,
+      writerBlockedDuringCommit: true,
+    });
+    await withBookWriteLock(workspaceRoot, "book-a", "after-publish", async () => undefined);
+  });
+
+  it("does not reuse route topology discovered by a publisher that lost the publication-lock race", async () => {
+    const workspaceRoot = await freshRoot();
+    const firstRunId = `run_${"8".repeat(32)}`;
+    const secondRunId = `run_${"9".repeat(32)}`;
+    await createReadyToPublishRun(workspaceRoot, { runId: firstRunId });
+    await createReadyToPublishRun(workspaceRoot, { runId: secondRunId });
+    let releaseFirst!: () => void;
+    const release = new Promise<void>((resolvePromise) => { releaseFirst = resolvePromise; });
+    let signalHeld!: () => void;
+    const held = new Promise<void>((resolvePromise) => { signalHeld = resolvePromise; });
+    const first = finalizeWorkflowRun({
+      ...baseParams(workspaceRoot, firstRunId),
+      checkNoChanges: async () => {
+        signalHeld();
+        await release;
+        return null;
+      },
+    });
+    await held;
+
+    let topologyVersion = 1;
+    let preparationCalls = 0;
+    const secondBase = baseParams(workspaceRoot, secondRunId);
+    const secondParams = {
+      ...secondBase,
+      prepareLockedPublication: async () => {
+        preparationCalls += 1;
+        expect(topologyVersion).toBe(2);
+        return {
+          nonReceiptTargets: secondBase.nonReceiptTargets!,
+          changeSummary: secondBase.changeSummary!,
+          bookKeys: ["book-a"],
+        };
+      },
+    };
+    await expect(finalizeWorkflowRun(secondParams)).rejects.toThrow(BookLockContentionError);
+    expect(preparationCalls).toBe(0);
+    topologyVersion = 2;
+    releaseFirst();
+    await first;
+    await expect(finalizeWorkflowRun(secondParams)).resolves.toMatchObject({ outcome: "published" });
+    expect(preparationCalls).toBe(1);
   });
 });
 
