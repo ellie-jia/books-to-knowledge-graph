@@ -1,0 +1,57 @@
+{
+  "book": "negotiation",
+  "short_title": "谈判",
+  "focus_summary": "这本书用十二章的线性结构覆盖谈判中的准备、开局、推进、收尾与长期关系。",
+  "sources": {
+    "chapter-ch01": { "chapterHint": "第1章", "rangeHint": "全章", "quoteHint": "谈判的基本结构" },
+    "chapter-ch02": { "chapterHint": "第2章", "rangeHint": "全章", "quoteHint": "利益与立场的区分" },
+    "chapter-ch03": { "chapterHint": "第3章", "rangeHint": "全章", "quoteHint": "信息与准备" },
+    "chapter-ch04": { "chapterHint": "第4章", "rangeHint": "全章", "quoteHint": "开场与报价" },
+    "chapter-ch05": { "chapterHint": "第5章", "rangeHint": "全章", "quoteHint": "让步的节奏" },
+    "chapter-ch06": { "chapterHint": "第6章", "rangeHint": "全章", "quoteHint": "僵局的处理" },
+    "chapter-ch07": { "chapterHint": "第7章", "rangeHint": "全章", "quoteHint": "情绪与关系" },
+    "chapter-ch08": { "chapterHint": "第8章", "rangeHint": "全章", "quoteHint": "多方与联盟" },
+    "chapter-ch09": { "chapterHint": "第9章", "rangeHint": "全章", "quoteHint": "代理谈判" },
+    "chapter-ch10": { "chapterHint": "第10章", "rangeHint": "全章", "quoteHint": "满意度与收尾" },
+    "chapter-ch11": { "chapterHint": "第11章", "rangeHint": "全章", "quoteHint": "复盘的方法" },
+    "chapter-ch12": { "chapterHint": "第12章", "rangeHint": "全章", "quoteHint": "长期关系" }
+  },
+  "themes": [
+    {
+      "key": "negotiation-framework",
+      "title": "谈判框架",
+      "summary": "覆盖谈判的结构、沟通、策略与复盘四个方面。它把对话中的判断转化为可观察、可调整的行动方案。",
+      "sourceRefs": ["chapter-ch01"],
+      "itemRefs": [
+        "negotiation-ch01-concept",
+        "negotiation-ch02-concept",
+        "negotiation-ch03-concept",
+        "negotiation-ch04-concept",
+        "negotiation-ch05-concept",
+        "negotiation-ch06-concept",
+        "negotiation-ch07-concept",
+        "negotiation-ch08-concept",
+        "negotiation-ch09-concept",
+        "negotiation-ch10-concept",
+        "negotiation-ch11-concept",
+        "negotiation-ch12-concept"
+      ]
+    }
+  ],
+  "items": [
+    { "key": "negotiation-ch01-concept", "type": "principle", "title": "谈判第1章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch01"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch02-concept", "type": "principle", "title": "谈判第2章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch02"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch03-concept", "type": "principle", "title": "谈判第3章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch03"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch04-concept", "type": "principle", "title": "谈判第4章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch04"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch05-concept", "type": "principle", "title": "谈判第5章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch05"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch06-concept", "type": "principle", "title": "谈判第6章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch06"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch07-concept", "type": "principle", "title": "谈判第7章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch07"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch08-concept", "type": "principle", "title": "谈判第8章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch08"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch09-concept", "type": "principle", "title": "谈判第9章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch09"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch10-concept", "type": "principle", "title": "谈判第10章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch10"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch11-concept", "type": "principle", "title": "谈判第11章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch11"], "provenance": "author_explicit", "titleSource": "curated_label" },
+    { "key": "negotiation-ch12-concept", "type": "principle", "title": "谈判第12章核心概念", "summary": "本章把谈判中的关键概念组织成可理解、可复用的判断框架。", "sourceRefs": ["chapter-ch12"], "provenance": "author_explicit", "titleSource": "curated_label" }
+  ],
+  "relations": [],
+  "retiredKeys": { "items": [], "relations": [], "sources": [] }
+}

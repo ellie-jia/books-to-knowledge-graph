@@ -1,0 +1,22 @@
+{
+  "collectionBookKeys": ["advantage", "harvard", "negotiation"],
+  "candidateCounts": {
+    "advantage-harvard": 35,
+    "advantage-negotiation": 7,
+    "harvard-negotiation": 5
+  },
+  "negotiationCandidateCount": 12,
+  "acceptedConnections": [
+    { "key": "contract-drafting-vs-process-control", "from": "advantage/advantage-ch29-method", "to": "harvard/control-the-process-item" },
+    { "key": "culture-validation-vs-empathy", "from": "advantage/advantage-ch48-method", "to": "harvard/empathy-cuban-missile-crisis-item" },
+    { "key": "focus-problem-vs-separate-people", "from": "advantage/advantage-ch33-method", "to": "harvard/harvard-ch18-method" },
+    { "key": "impasse-third-party-vs-empathy", "from": "advantage/impasse-third-party-item", "to": "harvard/empathy-cuban-missile-crisis-item" },
+    { "key": "information-gathering-to-icap", "from": "advantage/information-gathering-item", "to": "harvard/icap-analysis-item" },
+    { "key": "mediation-choice-vs-process-reset", "from": "advantage/advantage-ch35-method", "to": "harvard/harvard-ch12-method" },
+    { "key": "opening-anchor-vs-early-framing", "from": "advantage/high-opening-item", "to": "harvard/first-mover-framing-item" },
+    { "key": "set-aside-and-audience-framing", "from": "advantage/deadlock-set-aside-item", "to": "harvard/audience-behind-the-table-item" },
+    { "key": "stalemate-momentum-and-process-control", "from": "advantage/stalemate-rebuild-momentum-item", "to": "harvard/control-the-process-item" },
+    { "key": "time-pressure-vs-next-step", "from": "advantage/advantage-ch38-method", "to": "harvard/harvard-ch10-method" },
+    { "key": "wording-signals-vs-strategic-ambiguity", "from": "advantage/advantage-ch50-method", "to": "harvard/strategic-ambiguity-item" }
+  ]
+}
