@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from books_to_kg.formats.docx import DocxAdapter
 from books_to_kg.formats.epub import EpubAdapter
 from books_to_kg.formats.html import HtmlAdapter
 from books_to_kg.formats.protocol import FormatAdapter, UnsupportedFormatError
@@ -16,6 +17,7 @@ _ADAPTERS: dict[str, FormatAdapter] = {
     "epub": EpubAdapter(),
     "text": TextAdapter(),
     "html": HtmlAdapter(),
+    "docx": DocxAdapter(),
 }
 
 
