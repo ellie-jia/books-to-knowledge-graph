@@ -213,7 +213,7 @@
         "chapterIndex": 0,
         "paragraphIndex": 0,
         "sourceHtml": "<p>比较 A &amp; B 两种方案时，作者写道&mdash;&ldquo;结论未定&rdquo;&mdash;并使用 &nbsp; 控制间距。</p>",
-        "expectedDecodedText": "比较 A & B 两种方案时，作者写道—“结论未定”—并使用   控制间距。"
+        "expectedDecodedText": "比较 A & B 两种方案时，作者写道—“结论未定”—并使用 控制间距。"
       },
       "excludedFromExtractedText": [
         "<style>",

@@ -8,10 +8,14 @@
 from __future__ import annotations
 
 from books_to_kg.formats.epub import EpubAdapter
+from books_to_kg.formats.html import HtmlAdapter
 from books_to_kg.formats.protocol import FormatAdapter, UnsupportedFormatError
+from books_to_kg.formats.text import TextAdapter
 
 _ADAPTERS: dict[str, FormatAdapter] = {
     "epub": EpubAdapter(),
+    "text": TextAdapter(),
+    "html": HtmlAdapter(),
 }
 
 

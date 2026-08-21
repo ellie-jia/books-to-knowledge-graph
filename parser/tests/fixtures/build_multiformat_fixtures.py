@@ -80,7 +80,10 @@ HTML_ENTITY_PARAGRAPH_SOURCE = (
     "<p>比较 A &amp; B 两种方案时，作者写道&mdash;&ldquo;结论未定&rdquo;&mdash;"
     "并使用 &nbsp; 控制间距。</p>"
 )
-HTML_ENTITY_PARAGRAPH_DECODED = "比较 A & B 两种方案时，作者写道—“结论未定”—并使用   控制间距。"
+#: 源 HTML 中 " &nbsp; " 是空格+nbsp+空格三个连续空白字符；共享的 normalize_text()
+#: 把 U+00A0 视作 \s 一并折叠，因此解码后只剩一个普通空格——这是与 EPUB/text
+#: 共用同一套空白折叠规则的直接结果，不是 HTML 专属行为。
+HTML_ENTITY_PARAGRAPH_DECODED = "比较 A & B 两种方案时，作者写道—“结论未定”—并使用 控制间距。"
 
 TABLE_ROWS = (
     ("格式", "就绪状态", "阻塞原因"),
