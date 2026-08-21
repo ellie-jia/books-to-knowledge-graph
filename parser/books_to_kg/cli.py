@@ -15,11 +15,12 @@ from pathlib import Path
 
 from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock, publication_lock
 from books_to_kg.canonical import dumps, dumps_file
-from books_to_kg.config import DEFAULT_PARSER_CONFIG, parser_fingerprint
+from books_to_kg.config import DEFAULT_PARSER_CONFIG, default_parser_config_for_format, parser_fingerprint
 from books_to_kg.curation.book_package import BookPackageReadError
 from books_to_kg.curation.commands import LockInternalError, run_lock_internal
 from books_to_kg.curation.source_hints import SourceHintError
 from books_to_kg.eligibility import EligibilityVerdict, evaluate_eligibility
+from books_to_kg.formats.registry import source_format_for_extension
 from books_to_kg.input_scanner import scan_inputs
 from books_to_kg.package_writer import (
     anchors_payload,
@@ -27,7 +28,7 @@ from books_to_kg.package_writer import (
     paragraphs_payload,
     write_book_package,
 )
-from books_to_kg.pipeline import file_sha256, parse_epub, with_verdict
+from books_to_kg.pipeline import file_sha256, parse_source, with_verdict
 from books_to_kg.report import build_report, build_scan_report, write_report, write_scan_report
 from books_to_kg.resolve_local import (
     LocalSourceError,
@@ -251,7 +252,7 @@ def _analyze(args: argparse.Namespace) -> int:
         if entry.status == "eligible_candidate"
     ]
     if not sources:
-        raise SystemExit("没有找到任何 .epub 输入。V1 只支持 EPUB。")
+        raise SystemExit("没有找到任何受支持格式的输入（epub/pdf/docx/html/text family）。")
     if args.book_key is not None and len(sources) > 1:
         raise SystemExit("--book-key 只能用于单个输入文件。")
 
@@ -293,13 +294,17 @@ def _analyze(args: argparse.Namespace) -> int:
 
     for source, book_key, package_dir in prepared:
         started = time.perf_counter()
-        result = parse_epub(source, book_key=book_key, config=DEFAULT_PARSER_CONFIG)
-        verdict = evaluate_eligibility(result, DEFAULT_PARSER_CONFIG)
+        # eligible_candidate 状态由 ELIGIBLE_FORMATS 保证：source.suffix 必然能映射到一个已
+        # 注册的 source_format，不需要在这里再处理"映射不到"的分支。
+        source_format = source_format_for_extension(source.suffix)
+        config = default_parser_config_for_format(source_format)
+        result = parse_source(source, book_key=book_key, config=config, source_format=source_format)
+        verdict = evaluate_eligibility(result, config)
 
         # 逐字节复跑在内存中比较，避免先写坏产物再判断
         identical: bool | None = None
         if verdict.status != "unsupported":
-            rerun = parse_epub(source, book_key=book_key, config=DEFAULT_PARSER_CONFIG)
+            rerun = parse_source(source, book_key=book_key, config=config, source_format=source_format)
             identical = _core_snapshot(result) == _core_snapshot(rerun)
             if not identical:
                 # Gate 0 的硬条件；不确定的解析结果不允许标 ready

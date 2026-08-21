@@ -81,11 +81,24 @@ class PdfParserConfig:
     #: Compiler 的 parser worker 用同一个值设置子进程 wall-clock 超时（另加固定
     #: shutdown grace，见 packages/compiler/src/workflow/parser-worker.ts）。
     parser_timeout_seconds: int = 120
+    #: 空白页（无文字展示算子）占全书页数的比例上限。聚合段落/字符阈值可能被少数
+    #: 真正有正文的页面撑过，掩盖"大部分页面其实是扫描图片"——这项独立于聚合阈值，
+    #: 按页数比例衡量。超过判定 degraded（Task 7 §8.1 "PDF 检查页面文本覆盖与空页比例"）。
+    max_pdf_blank_page_ratio: float = 0.5
 
 
 DEFAULT_PDF_PARSER_CONFIG = PdfParserConfig()
 
 AnyParserConfig = ParserConfig | PdfParserConfig
+
+
+def default_parser_config_for_format(source_format: str) -> AnyParserConfig:
+    """`source_format` → 该格式的默认配置对象。目前只有 PDF 有自己的
+    `PdfParserConfig`（逐页资源预算等 PDF-only 字段）；其余已注册格式共用
+    `ParserConfig`。pipeline.py 与 cli.py 都从这里取值，不各自维护一份映射。"""
+    if source_format == "pdf":
+        return DEFAULT_PDF_PARSER_CONFIG
+    return DEFAULT_PARSER_CONFIG
 
 
 def fingerprint_payload(config: AnyParserConfig, *, source_format: str, parser_profile: str) -> dict:

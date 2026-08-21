@@ -3,7 +3,9 @@ from dataclasses import replace
 from books_to_kg.config import (
     BOOK_PACKAGE_SCHEMA_VERSION,
     DEFAULT_PARSER_CONFIG,
+    DEFAULT_PDF_PARSER_CONFIG,
     PARSER_CODE_VERSION,
+    default_parser_config_for_format,
     parser_fingerprint,
 )
 
@@ -86,3 +88,12 @@ def test_max_paragraph_utf8_bytes_change_changes_fingerprint():
         max_paragraph_utf8_bytes=DEFAULT_PARSER_CONFIG.max_paragraph_utf8_bytes + 1,
     )
     assert _fp(changed) != _fp(DEFAULT_PARSER_CONFIG)
+
+
+def test_default_parser_config_for_format_routes_pdf_to_its_own_config():
+    assert default_parser_config_for_format("pdf") is DEFAULT_PDF_PARSER_CONFIG
+
+
+def test_default_parser_config_for_format_routes_everything_else_to_the_shared_config():
+    for source_format in ("epub", "text", "html", "docx"):
+        assert default_parser_config_for_format(source_format) is DEFAULT_PARSER_CONFIG

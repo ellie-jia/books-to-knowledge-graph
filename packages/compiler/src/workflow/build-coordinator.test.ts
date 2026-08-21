@@ -307,9 +307,11 @@ describe("prepareBuild", () => {
   }, 30_000);
 
   it("reports ineligible files separately without blocking the eligible ones", async () => {
+    // .pdf is itself a first-batch ready format now (Task 7) — .rtf is still recognized but has
+    // no adapter, so it stays the ineligible case here.
     const workspaceRoot = await freshWorkspace();
     await buildReadyEpub(join(workspaceRoot, "data/books/a.epub"));
-    await writeText(workspaceRoot, "data/books/notes.pdf", "not really a pdf");
+    await writeText(workspaceRoot, "data/books/notes.rtf", "not really an rtf");
 
     const result = await prepareBuild({
       workspaceRoot,
@@ -317,14 +319,16 @@ describe("prepareBuild", () => {
       proposedSkillName: "negotiation-strategy",
     });
 
-    expect(result.ineligibleFiles.map((file) => file.relativePath)).toEqual(["data/books/notes.pdf"]);
+    expect(result.ineligibleFiles.map((file) => file.relativePath)).toEqual(["data/books/notes.rtf"]);
     if (result.run.status !== "awaiting_book_keys") throw new Error("unreachable");
     expect(result.run.pendingBookKeys.map((entry) => entry.relativePath)).toEqual(["data/books/a.epub"]);
   }, 30_000);
 
   it("throws when there are zero eligible files", async () => {
+    // .txt is itself a first-batch ready format now (Task 7) — .rtf is still recognized but has
+    // no adapter, so scanning still yields zero eligible candidates here.
     const workspaceRoot = await freshWorkspace();
-    await writeText(workspaceRoot, "data/books/notes.txt", "just text");
+    await writeText(workspaceRoot, "data/books/notes.rtf", "just text");
 
     await expect(
       prepareBuild({ workspaceRoot, inputExpressions: ["data/books"], proposedSkillName: "negotiation-strategy" }),

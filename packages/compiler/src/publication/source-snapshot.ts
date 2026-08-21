@@ -24,12 +24,20 @@ export class SourceSnapshotError extends Error {
 
 /** Must stay identical to `parser/books_to_kg/input_scanner.py`'s `KNOWN_FORMATS`. */
 const KNOWN_FORMATS = new Set([
-  ".pdf", ".epub", ".docx", ".html", ".htm", ".md", ".markdown", ".txt", ".rst", ".adoc",
-  ".rtf", ".mobi", ".azw", ".azw3",
+  ".pdf", ".epub", ".docx", ".html", ".htm", ".xhtml", ".md", ".markdown", ".txt", ".text",
+  ".rst", ".adoc", ".asciidoc", ".rtf", ".mobi", ".azw", ".azw3",
 ]);
 
-/** Must stay identical to `parser/books_to_kg/input_scanner.py`'s `ELIGIBLE_FORMATS`. */
-const ELIGIBLE_FORMATS = new Set([".epub"]);
+/**
+ * Must stay identical to `parser/books_to_kg/input_scanner.py`'s `ELIGIBLE_FORMATS` — the
+ * first-batch ready formats (Task 7 §Step 3): EPUB, PDF, DOCX, HTML, text family. RTF/MOBI/AZW
+ * stay recognized-but-not-eligible; this scanner only classifies by extension (the Python `analyze`
+ * CLI is what actually verifies magic bytes/container structure and fails closed on mismatch).
+ */
+const ELIGIBLE_FORMATS = new Set([
+  ".epub", ".pdf", ".docx", ".html", ".htm", ".xhtml", ".md", ".markdown", ".txt", ".text",
+  ".rst", ".adoc", ".asciidoc",
+]);
 
 /** Must stay identical to `parser/books_to_kg/input_scanner.py`'s `EXCLUDED_TOP_LEVEL_DIRS`. */
 const EXCLUDED_TOP_LEVEL_DIRS = new Set(["compiled", "curation", "dist", ".work"]);

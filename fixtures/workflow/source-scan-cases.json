@@ -2,10 +2,13 @@
   "$comment": "Shared cross-language golden fixture for source-input scanning (P0-F Task 3/4). Each case describes a tiny synthetic workspace tree, the input expressions to scan, and the sorted, workspace-relative expandedPaths a compliant scanner must produce. Contains no real book content — files are created with placeholder bytes. Both parser/tests/test_input_scanner.py (Python) and packages/compiler/src/publication/source-snapshot.test.ts (TypeScript) read this file and must agree on expandedPaths for every case, so the exclusion/extension/sort rules never drift between the two languages.",
   "excludedTopLevelDirs": ["compiled", "curation", "dist", ".work"],
   "knownExtensions": [
-    ".pdf", ".epub", ".docx", ".html", ".htm", ".md", ".markdown", ".txt", ".rst", ".adoc",
-    ".rtf", ".mobi", ".azw", ".azw3"
+    ".pdf", ".epub", ".docx", ".html", ".htm", ".xhtml", ".md", ".markdown", ".txt", ".text",
+    ".rst", ".adoc", ".asciidoc", ".rtf", ".mobi", ".azw", ".azw3"
   ],
-  "eligibleExtensions": [".epub"],
+  "eligibleExtensions": [
+    ".epub", ".pdf", ".docx", ".html", ".htm", ".xhtml", ".md", ".markdown", ".txt", ".text",
+    ".rst", ".adoc", ".asciidoc"
+  ],
   "cases": [
     {
       "name": "single_file",
@@ -87,6 +90,52 @@
       "files": ["data/books/UPPER.EPUB", "data/books/Mixed.EpUb"],
       "expressions": ["data/books"],
       "expandedPaths": ["data/books/Mixed.EpUb", "data/books/UPPER.EPUB"]
+    },
+    {
+      "name": "first_batch_ready_formats_are_all_recognized",
+      "files": [
+        "data/books/a.epub",
+        "data/books/b.pdf",
+        "data/books/c.docx",
+        "data/books/d.html",
+        "data/books/e.htm",
+        "data/books/f.xhtml",
+        "data/books/g.md",
+        "data/books/h.markdown",
+        "data/books/i.txt",
+        "data/books/j.text",
+        "data/books/k.rst",
+        "data/books/l.adoc",
+        "data/books/m.asciidoc"
+      ],
+      "expressions": ["data/books"],
+      "expandedPaths": [
+        "data/books/a.epub",
+        "data/books/b.pdf",
+        "data/books/c.docx",
+        "data/books/d.html",
+        "data/books/e.htm",
+        "data/books/f.xhtml",
+        "data/books/g.md",
+        "data/books/h.markdown",
+        "data/books/i.txt",
+        "data/books/j.text",
+        "data/books/k.rst",
+        "data/books/l.adoc",
+        "data/books/m.asciidoc"
+      ]
+    },
+    {
+      "name": "recognized_but_not_yet_eligible_formats_still_expand",
+      "files": ["data/books/a.epub", "data/books/b.rtf", "data/books/c.mobi", "data/books/d.azw", "data/books/e.azw3"],
+      "expressions": ["data/books"],
+      "expandedPaths": [
+        "data/books/a.epub",
+        "data/books/b.rtf",
+        "data/books/c.mobi",
+        "data/books/d.azw",
+        "data/books/e.azw3"
+      ]
     }
   ]
 }

@@ -27,6 +27,7 @@ from books_to_kg.source_blocks import (
 
 SOURCE_FORMAT = "epub"
 PARSER_PROFILE = "epub-v1"
+EPUB_EXTENSIONS = frozenset({".epub"})
 
 
 @dataclass(frozen=True)

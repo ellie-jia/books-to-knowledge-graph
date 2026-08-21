@@ -35,17 +35,40 @@ def test_shared_fixture_cases_match_expected_expanded_paths(tmp_path: Path, case
 
 def test_scanner_reports_known_but_unsupported_formats(tmp_path: Path) -> None:
     (tmp_path / "ready.epub").write_bytes(EPUB_FIXTURE)
-    (tmp_path / "later.pdf").write_bytes(PDF_FIXTURE)
+    (tmp_path / "later.rtf").write_bytes(b"{\\rtf1 placeholder}")
     report = scan_inputs([str(tmp_path)], workspace=tmp_path)
-    assert [item.status for item in report.files] == ["unsupported_format", "eligible_candidate"]
+    assert {f.relative_path: f.status for f in report.files} == {
+        "ready.epub": "eligible_candidate",
+        "later.rtf": "unsupported_format",
+    }
 
 
-def test_eligible_candidates_only_include_epub(tmp_path: Path) -> None:
+def test_eligible_candidates_cover_the_first_batch_ready_formats(tmp_path: Path) -> None:
     (tmp_path / "a.epub").write_bytes(EPUB_FIXTURE)
     (tmp_path / "b.pdf").write_bytes(PDF_FIXTURE)
+    (tmp_path / "c.docx").write_bytes(b"placeholder docx bytes")
+    (tmp_path / "d.html").write_bytes(b"<html></html>")
+    (tmp_path / "e.md").write_bytes(b"# heading")
+    (tmp_path / "f.rtf").write_bytes(b"{\\rtf1 placeholder}")
     report = scan_inputs([str(tmp_path)], workspace=tmp_path)
-    eligible = [f.relative_path for f in report.files if f.status == "eligible_candidate"]
-    assert eligible == ["a.epub"]
+    statuses = {f.relative_path: f.status for f in report.files}
+    assert statuses["a.epub"] == "eligible_candidate"
+    assert statuses["b.pdf"] == "eligible_candidate"
+    assert statuses["c.docx"] == "eligible_candidate"
+    assert statuses["d.html"] == "eligible_candidate"
+    assert statuses["e.md"] == "eligible_candidate"
+    assert statuses["f.rtf"] == "unsupported_format"
+
+
+def test_mobi_and_azw_family_are_recognized_but_not_eligible(tmp_path: Path) -> None:
+    for name in ("a.mobi", "b.azw", "c.azw3"):
+        (tmp_path / name).write_bytes(b"placeholder")
+    report = scan_inputs([str(tmp_path)], workspace=tmp_path)
+    assert {f.relative_path: f.status for f in report.files} == {
+        "a.mobi": "unsupported_format",
+        "b.azw": "unsupported_format",
+        "c.azw3": "unsupported_format",
+    }
 
 
 def test_unrecognized_extensions_are_silently_excluded(tmp_path: Path) -> None:

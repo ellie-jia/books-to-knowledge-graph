@@ -50,11 +50,14 @@ class PdfExtraction:
     invisible_characters_removed: int
     structure_source: str  # outline | single_document
     page_count: int
+    #: 有文字展示算子的页数——用于资格判定的空白页比例检查（Task 7）：聚合段落/字符
+    #: 阈值可能被少数几页真正的正文页撑过，掩盖"大部分页面其实是扫描图片"的情况。
+    non_empty_page_count: int
     #: None 表示提取成功，交给上层资格判定；非 None 是 adapter 自己已能确定的阻断原因。
     unsupported_reason: str | None
 
 
-def _blocked(reason: str, *, page_count: int = 0) -> PdfExtraction:
+def _blocked(reason: str, *, page_count: int = 0, non_empty_page_count: int = 0) -> PdfExtraction:
     return PdfExtraction(
         title="",
         author="",
@@ -63,6 +66,7 @@ def _blocked(reason: str, *, page_count: int = 0) -> PdfExtraction:
         invisible_characters_removed=0,
         structure_source="single_document",
         page_count=page_count,
+        non_empty_page_count=non_empty_page_count,
         unsupported_reason=reason,
     )
 
@@ -263,6 +267,7 @@ def extract_pdf(path: Path, config: PdfParserConfig = DEFAULT_PDF_PARSER_CONFIG)
         invisible_characters_removed=invisible_removed,
         structure_source=structure_source,
         page_count=page_count,
+        non_empty_page_count=non_empty_pages,
         unsupported_reason=None,
     )
 
@@ -280,6 +285,7 @@ def to_extracted_document(extraction: PdfExtraction) -> ExtractedDocument:
             extra={
                 "structure_source": extraction.structure_source,
                 "page_count": extraction.page_count,
+                "non_empty_page_count": extraction.non_empty_page_count,
                 "unsupported_reason": extraction.unsupported_reason,
             },
         ),

@@ -2,10 +2,15 @@
 
 这两份报告是**唯一**允许写入生成时间的产物；核心的三个 Book Package 文件与
 输入扫描的文件记录本身必须保持逐字节确定，不受报告生成时间影响。
+
+parse-report.json 的顶层只放跨格式共同字段；格式专属诊断嵌进
+`formatDiagnostics.<sourceFormat>`（Task 7 §Step 2）——EPUB 的 nav/spine 字段、PDF 的
+页面字段都不再散落在顶层，读者不需要先知道这本书是什么格式才能确定该读哪些键。
 """
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,6 +18,37 @@ from books_to_kg.canonical import dumps_file
 from books_to_kg.eligibility import EligibilityVerdict
 from books_to_kg.input_scanner import ScanReport
 from books_to_kg.pipeline import ParseResult
+
+_SNAKE_CASE_WORD = re.compile(r"_([a-z0-9])")
+
+
+def _camel_case(key: str) -> str:
+    """`snake_case` → `camelCase`；已经是 camelCase 的键（没有下划线）原样返回——
+    格式各自的 `format_diagnostics` 内部混用过两种风格（例如 docx 的 extractionBackend），
+    两种输入都必须产出正确结果，不能假设整个 dict 只有一种命名风格。"""
+    return _SNAKE_CASE_WORD.sub(lambda m: m.group(1).upper(), key)
+
+
+def _epub_format_diagnostics(result: ParseResult) -> dict:
+    """EPUB 曾经的顶层字段——原样保留 camelCase 名称，只是嵌套位置变了，不改字段本身。"""
+    return {
+        "encryptionVerdict": result.encryption_verdict,
+        "navTargetCount": result.nav_target_count,
+        "navTargetResolvableCount": result.resolvable_nav_target_count,
+        "navSource": result.nav_source,
+        "linearSpineHrefs": list(result.linear_spine_hrefs),
+        "linearSpineCount": result.linear_spine_count,
+        "excludedHrefCount": len(result.excluded_hrefs),
+        "excludedBodyCharacterCount": result.excluded_body_character_count,
+        "intervalKindCounts": result.kind_counts,
+    }
+
+
+def _format_diagnostics(result: ParseResult) -> dict:
+    if result.source_format == "epub":
+        return {"epub": _epub_format_diagnostics(result)}
+    camel_cased = {_camel_case(key): value for key, value in result.format_diagnostics.items()}
+    return {result.source_format: camel_cased}
 
 
 def build_report(
@@ -40,18 +76,13 @@ def build_report(
         "sourceFile": str(source_path),
         "sourceSha256": result.source_sha256,
         "sourceGranularity": "paragraph",
+        "sourceFormat": result.source_format,
+        "parserProfile": result.parser_profile,
+        "structureSource": result.structure_source,
+        "physicalUnitCount": result.physical_unit_count,
         "traceabilityStatus": verdict.status,
         "unsupportedReason": verdict.reason,
-        "encryptionVerdict": result.encryption_verdict,
-        "navTargetCount": result.nav_target_count,
-        "navTargetResolvableCount": result.resolvable_nav_target_count,
-        "navSource": result.nav_source,
         "invisibleCharactersRemoved": result.invisible_characters_removed,
-        "linearSpineHrefs": list(result.linear_spine_hrefs),
-        "linearSpineCount": result.linear_spine_count,
-        "excludedHrefCount": len(result.excluded_hrefs),
-        "excludedBodyCharacterCount": result.excluded_body_character_count,
-        "intervalKindCounts": result.kind_counts,
         "chapterCount": len(result.chapters),
         "paragraphCount": len(result.anchors),
         "bodyCharacterCount": body_characters,
@@ -66,6 +97,7 @@ def build_report(
         "eligibilityFailures": list(verdict.failures),
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "durationSeconds": round(duration_seconds, 3),
+        "formatDiagnostics": _format_diagnostics(result),
     }
 
 

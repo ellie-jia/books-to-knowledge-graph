@@ -11,6 +11,7 @@ from tests.fixtures.epub_builder import FixtureDoc, NavPoint, build_epub
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PARSER_DIR = REPO_ROOT / "parser"
+MULTIFORMAT_FIXTURES = PARSER_DIR / "tests" / "fixtures" / "multiformat"
 
 
 def test_parser_exposes_core_commands():
@@ -211,16 +212,66 @@ def test_rejects_an_out_directory_not_named_compiled(tmp_path):
 
 
 def test_analyze_writes_a_source_scan_report_alongside_the_book_package(tmp_path):
+    # .rtf 停留在"被识别但没有 adapter"——Task 7 之后 .pdf 本身已经是 eligible_candidate
+    # 格式，不能再用来断言 unsupported_format。
     ready = _ready_book(tmp_path)
-    (tmp_path / "later.pdf").write_bytes(b"%PDF-1.4 placeholder")
+    (tmp_path / "later.rtf").write_bytes(b"{\\rtf1 placeholder}")
     out = tmp_path / "compiled"
     main(["analyze", str(tmp_path), "--out", str(out)])
     report = json.loads((out / "source-scan-report.json").read_text(encoding="utf-8"))
     statuses = {entry["relativePath"]: entry["status"] for entry in report["files"]}
     assert statuses[ready.name] == "eligible_candidate"
-    assert statuses["later.pdf"] == "unsupported_format"
+    assert statuses["later.rtf"] == "unsupported_format"
     assert report["eligibleCandidateCount"] == 1
     assert report["unsupportedFormatCount"] == 1
+
+
+@pytest.mark.parametrize(
+    "filename,book_key,source_format",
+    [
+        ("structured-book.epub", "epub-book", "epub"),
+        ("text-layer-book.pdf", "pdf-book", "pdf"),
+        ("structured-book.docx", "docx-book", "docx"),
+        ("structured-book.html", "html-book", "html"),
+        ("plain-book.md", "text-book", "text"),
+    ],
+)
+def test_analyze_end_to_end_for_each_first_batch_ready_format(tmp_path, filename, book_key, source_format):
+    """真的走完整 CLI（不是直接调 parse_source），验证 Task 7 的格式检测 + 分发接线正确。
+    先把夹具复制进 tmp_path：--workspace 省略时 workspace 从 --out 的父目录派生，输入必须
+    落在 workspace 内部，扫描器才不会把仓库路径下的绝对路径当成"落在工作区之外"排除掉。"""
+    source = tmp_path / filename
+    source.write_bytes((MULTIFORMAT_FIXTURES / "ready" / filename).read_bytes())
+    out = tmp_path / "compiled"
+    exit_code = main(["analyze", str(source), "--out", str(out), "--book-key", book_key])
+    assert exit_code == 0
+    manifest = json.loads((out / "books" / book_key / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["sourceFormat"] == source_format
+    assert manifest["traceabilityStatus"] == "ready"
+    report = json.loads((out / "books" / book_key / "parse-report.json").read_text(encoding="utf-8"))
+    assert report["sourceFormat"] == source_format
+    assert report["traceabilityStatus"] == "ready"
+
+
+def test_mixed_batch_fail_closed_never_silently_skips_the_bad_book(tmp_path):
+    """确认候选中任一本不 ready，整个 analyze 命令必须返回非零；但每本书仍各自写出报告，
+    不是"坏文件拖垮整批、什么都不写"——见规格 Task 7 §Step 4，明确拒绝 book-to-skill 的
+    "跳过坏文件继续"。"""
+    (tmp_path / "data" / "books").mkdir(parents=True)
+    ready_target = tmp_path / "data" / "books" / "ready.epub"
+    ready_target.write_bytes((MULTIFORMAT_FIXTURES / "ready" / "structured-book.epub").read_bytes())
+    _book(tmp_path / "data" / "books", "tiny.epub")  # 3 段，必然 degraded
+    out = tmp_path / "compiled"
+
+    exit_code = main(["analyze", str(tmp_path / "data" / "books"), "--out", str(out)])
+
+    assert exit_code != 0
+    ready_report = json.loads((out / "books" / "ready" / "parse-report.json").read_text(encoding="utf-8"))
+    tiny_report = json.loads((out / "books" / "tiny" / "parse-report.json").read_text(encoding="utf-8"))
+    assert ready_report["traceabilityStatus"] == "ready"
+    assert tiny_report["traceabilityStatus"] == "degraded"
+    assert (out / "books" / "ready" / "manifest.json").is_file()
+    assert not (out / "books" / "tiny" / "manifest.json").is_file()
 
 
 def test_analyze_requires_an_absolute_workspace_when_provided(tmp_path):

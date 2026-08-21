@@ -66,14 +66,34 @@ describe("captureSourceSnapshot", () => {
     expect(snapshot.sourceInputs).toEqual(["b/dir", "a.epub"]);
   });
 
-  it("marks only .epub files eligible, keeping other known formats in the snapshot", async () => {
+  it("marks the first-batch ready formats eligible, keeping recognized-but-unready formats in the snapshot", async () => {
+    // .rtf 停留在"被识别但没有 adapter"——.pdf 本身已经是 first-batch ready 格式，不能再
+    // 用来断言 ineligible（Task 7 §Step 3）。
     const workspaceRoot = await freshWorkspace();
     await writePlaceholder(workspaceRoot, "a.epub");
-    await writePlaceholder(workspaceRoot, "notes.pdf");
+    await writePlaceholder(workspaceRoot, "b.pdf");
+    await writePlaceholder(workspaceRoot, "c.docx");
+    await writePlaceholder(workspaceRoot, "d.html");
+    await writePlaceholder(workspaceRoot, "e.md");
+    await writePlaceholder(workspaceRoot, "notes.rtf");
     const snapshot = await captureSourceSnapshot([workspaceRoot], { workspaceRoot });
     const byPath = new Map(snapshot.files.map((file) => [file.relativePath, file]));
     expect(byPath.get("a.epub")?.eligible).toBe(true);
-    expect(byPath.get("notes.pdf")?.eligible).toBe(false);
+    expect(byPath.get("b.pdf")?.eligible).toBe(true);
+    expect(byPath.get("c.docx")?.eligible).toBe(true);
+    expect(byPath.get("d.html")?.eligible).toBe(true);
+    expect(byPath.get("e.md")?.eligible).toBe(true);
+    expect(byPath.get("notes.rtf")?.eligible).toBe(false);
+  });
+
+  it("keeps mobi/azw family recognized but not eligible", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await writePlaceholder(workspaceRoot, "a.mobi");
+    await writePlaceholder(workspaceRoot, "b.azw");
+    await writePlaceholder(workspaceRoot, "c.azw3");
+    const snapshot = await captureSourceSnapshot([workspaceRoot], { workspaceRoot });
+    expect(snapshot.files.every((file) => !file.eligible)).toBe(true);
+    expect(snapshot.files.map((file) => file.relativePath)).toEqual(["a.mobi", "b.azw", "c.azw3"]);
   });
 
   it("computes a stable sha256/size/mtime for each file and never derives a bookKey", async () => {

@@ -11,18 +11,22 @@ import glob as glob_module
 from dataclasses import dataclass
 from pathlib import Path
 
+from books_to_kg.formats.registry import known_eligible_extensions
 from books_to_kg.pipeline import file_sha256
 
-#: 规格 §8.1 列出的、扫描器可识别的全部格式；V1 只有 .epub 合格进入 Collection。
+#: 规格 §8.1 列出的、扫描器可识别的全部格式。RTF/MOBI/AZW/AZW3 被识别但没有 adapter，
+#: 停留在 unsupported_format——继续被识别是为了让用户在报告里看到"这个文件存在，只是
+#: 还不支持"，而不是像未知扩展名那样悄悄从报告中消失。
 KNOWN_FORMATS: frozenset[str] = frozenset(
     {
-        ".pdf", ".epub", ".docx", ".html", ".htm", ".md", ".markdown", ".txt", ".rst", ".adoc",
-        ".rtf", ".mobi", ".azw", ".azw3",
+        ".pdf", ".epub", ".docx", ".html", ".htm", ".xhtml", ".md", ".markdown", ".txt", ".text",
+        ".rst", ".adoc", ".asciidoc", ".rtf", ".mobi", ".azw", ".azw3",
     }
 )
 
-#: V1 唯一放进 eligibleCandidates 的格式。
-ELIGIBLE_FORMATS: frozenset[str] = frozenset({".epub"})
+#: 第一批 eligibleCandidates：EPUB、PDF、DOCX、HTML、text family——与已注册的 format
+#: adapter 一一对应，不在这里单独维护一份可能漂移的清单（Task 7 §Step 3）。
+ELIGIBLE_FORMATS: frozenset[str] = known_eligible_extensions()
 
 #: 生成物根目录与运行态目录，从不参与扫描——见规格“权威与候选边界”。只在工作区根的
 #: 第一级路径 segment 生效；用户自己目录里恰好叫 `dist` 的子目录不受影响。

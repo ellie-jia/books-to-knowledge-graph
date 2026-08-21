@@ -229,6 +229,54 @@ def test_title_falls_back_to_filename_stem_when_no_metadata_or_outline(tmp_path)
     assert result.title == "untitled-notes"
 
 
+def _pdf_with_page_pattern(tmp_path, is_text_page: list[bool], *, name: str = "mixed.pdf") -> Path:
+    """按 `is_text_page` 逐页构造：True 是有正文的页，False 是纯图形（无文字展示算子）的页。
+    供 non_empty_page_count 与空白页比例资格判定共用，避免重复实现最小 PDF writer 调用。"""
+    writer = MinimalPdfWriter()
+    pages_root_id = writer.reserve()
+    font_id = writer.reserve()
+    writer.add(font_id, b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
+    blank_stream = b"1 0 0 rg 0 0 10 10 re f"
+    text_stream = _content_stream(["Body text."])
+    specs = [text_stream if is_text else blank_stream for is_text in is_text_page]
+    page_ids = [writer.reserve() for _ in specs]
+    content_ids = [writer.reserve() for _ in specs]
+    for page_id, content_id, stream_bytes in zip(page_ids, content_ids, specs, strict=True):
+        writer.add(content_id, f"<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii") + stream_bytes + b"\nendstream")
+        resources = b"<< /Font << /F1 " + str(font_id).encode("ascii") + b" 0 R >> >>"
+        writer.add(
+            page_id,
+            (
+                f"<< /Type /Page /Parent {pages_root_id} 0 R /Resources ".encode("ascii")
+                + resources
+                + f" /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] /Contents {content_id} 0 R >>".encode("ascii")
+            ),
+        )
+    kids = " ".join(f"{pid} 0 R" for pid in page_ids)
+    writer.add(pages_root_id, f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode("ascii"))
+    catalog_id = writer.reserve()
+    writer.add(catalog_id, f"<< /Type /Catalog /Pages {pages_root_id} 0 R >>".encode("ascii"))
+    path = tmp_path / name
+    writer.write(path, root_id=catalog_id, info_id=None)
+    return path
+
+
+def test_non_empty_page_count_excludes_blank_pages_mixed_with_text_pages(tmp_path):
+    """混合了空白页与正文页的 PDF：non_empty_page_count 只数有文字展示算子的页。"""
+    path = _pdf_with_page_pattern(tmp_path, [False, True, False, True, False])
+    result = extract_pdf(path)
+    assert result.unsupported_reason is None
+    assert result.page_count == 5
+    assert result.non_empty_page_count == 2
+
+
+def test_all_text_pages_have_non_empty_page_count_equal_to_page_count(tmp_path):
+    path = _build_pdf(tmp_path, [["Page one."], ["Page two."], ["Page three."]])
+    result = extract_pdf(path)
+    assert result.non_empty_page_count == 3
+    assert result.page_count == 3
+
+
 def test_registry_routes_pdf_to_the_pdf_adapter():
     adapter = get_adapter("pdf")
     assert adapter.source_format == "pdf"
