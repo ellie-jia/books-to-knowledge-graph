@@ -1,12 +1,13 @@
 ---
 name: curate-book-collection
-description: Curate or recurate 1–N EPUB books into source-backed ChapterDigests, auditable selected Book Maps, cross-book relations, Canvas/MethodChain views, evidence guides, Web data, and a Collection Skill through the repository's resumable workflow. Use when a books-to-knowledge-graph run is awaiting action, or when the user asks in natural language to build, update, fold in, change profile, semantically recurate, publish, or open a book Collection from EPUB files or folders.
+description: Curate or recurate 1–N supported book/document files into source-backed ChapterDigests, auditable selected Book Maps, cross-book relations, Canvas/MethodChain views, evidence guides, Web data, and a Collection Skill through the repository's resumable workflow. Use when a books-to-knowledge-graph run is awaiting action, or when the user asks in natural language to build, update, fold in, change profile, semantically recurate, publish, or open a book Collection from supported book/document files or folders.
 ---
 
 # Curate Book Collection
 
-This Skill is the single generic orchestrator for building and rec urating EPUB Collections. It
-does not contain a model SDK, Parser implementation, Compiler implementation, or publisher.
+This Skill is the single generic orchestrator for building and recurating Collections from
+supported book/document files. It does not contain a model SDK, Parser implementation, Compiler
+implementation, or publisher.
 
 ## Entry branches
 
@@ -16,6 +17,12 @@ the folder to an absolute path and inspect existing Collection ownership before 
 the books could update an existing Collection but the user did not say whether to update or create,
 show the matching Collection and ask which intent they mean, then **end the current turn**.
 
+When scanning reports a file the current Parser cannot ingest — `ocr_required`,
+`layout_profile_required`, or `external_converter_required` — explain to the user why that specific
+file cannot enter this run right now. Never install a dependency, invoke an external converter, or
+drop the file from the run on your own initiative; a blocked file stays in the pending set until the
+user decides to exclude it and proceed with the rest, or to address it outside this workflow.
+
 For a new Collection, propose a user-facing Collection name and a kebab-case Skill name. Show both,
 state that the route slug will use the Skill name, and **end the current turn**. Do not call `build`
 or silently pass an inferred `--skill-name` until a later user message explicitly accepts or changes
@@ -23,6 +30,13 @@ the proposal. A changed proposal requires another naming turn. For an update, ke
 Collection and Skill identity unless the user explicitly requests a rename. Use `standard` when the
 user does not request a profile; do not ask about Parser versions, identity reuse, or other technical
 defaults. Exact-source reuse and incompatible rebuild behavior are automatic workflow decisions.
+
+Never conflate `curationProfile` with `parserProfile`, even in a shortened "profile" reference to the
+user. `curationProfile` (`quick`/`standard`/`deep`) is the only thing a `depth` choice affects — it
+sizes the semantic curation budget. `parserProfile` is a deterministic identity fixed by each book's
+own format and the code that parsed it; it is never a user choice, and it never changes because the
+user picked a deeper curation profile. A user asking for `deep` on a PDF does not switch, upgrade, or
+otherwise touch the PDF Parser backend.
 
 After the target and, for a new Collection, its name are confirmed, invoke the documented high-level
 `build` or `update` command. When the structured status is `awaiting_generation_review`, call
