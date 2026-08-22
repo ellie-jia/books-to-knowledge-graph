@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createHash } from "node:crypto";
+import { sha256Hex } from "./sha256.js";
 import { anchorIdSchema } from "./source.js";
 import {
   chapterKeySchema,
@@ -135,7 +135,7 @@ function canonicalNumber(value: number): string {
 }
 
 function sha256(value: unknown): string {
-  return createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
+  return sha256Hex(canonicalJson(value));
 }
 
 /** The stable short config identity persisted by the Python parser. */
