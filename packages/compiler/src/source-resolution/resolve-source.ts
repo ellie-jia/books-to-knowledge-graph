@@ -176,7 +176,12 @@ export async function resolveSource(options: ResolveSourceOptions): Promise<Sour
     const paragraphs = (options.context === "span" ? shard.paragraphs.filter((paragraph) => evidenceAnchors.has(paragraph.anchorId)) : shard.paragraphs)
       .slice()
       .sort((left, right) => left.order - right.order)
-      .map((paragraph) => ({ ...paragraph, evidence: evidenceAnchors.has(paragraph.anchorId) }));
+      .map((paragraph) => ({
+        anchorId: paragraph.anchorId,
+        order: paragraph.order,
+        text: paragraph.text,
+        evidence: evidenceAnchors.has(paragraph.anchorId),
+      }));
     if (paragraphs.length === 0) throw new Error(`source has no matching local paragraphs: ${options.sourceKey}`);
     return sourceResolutionResultSchema.parse({
       schemaVersion: 1,

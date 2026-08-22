@@ -213,7 +213,14 @@ describe("local sources", () => {
       bookKey: "fixture-alpha",
       chapterKey: "ch01",
       title: "Fixture Alpha 第一章",
-      paragraphs: [{ anchorId: "pa_alpha01", order: 1, text: "完整段落正文。" }],
+      paragraphs: [
+        {
+          anchorId: "pa_alpha01",
+          order: 1,
+          text: "完整段落正文。",
+          sourcePosition: { kind: "epub", href: "text/ch01.xhtml", fragment: null },
+        },
+      ],
     };
     expect(localSourceChapterSchema.parse(chapter)).toBeTruthy();
   });

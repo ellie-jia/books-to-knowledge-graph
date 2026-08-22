@@ -282,11 +282,9 @@ describe("validateOutputs publicationExtras", () => {
   it("accepts a schema-valid source manifest and rejects a malformed one", async () => {
     const p = await buildFullPipeline();
     const validManifest = {
+      schemaVersion: 2,
       collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
       sourceInputs: ["data/books/a.epub"],
-      parserVersion: "1.1.0",
-      parserConfigHash: "cfg_7af56bd1b73b",
-      parserFingerprint: "parser_35b539008452",
       anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
       scannedAt: "2026-01-01T00:00:00.000Z",
       files: [
@@ -294,6 +292,9 @@ describe("validateOutputs publicationExtras", () => {
           sourceKey: "book-a",
           relativePath: "data/books/a.epub",
           format: "epub",
+          parserProfile: "epub-v1",
+          parserFingerprint: "parser_35b539008452",
+          parserDescriptorHash: `sha256:${"c".repeat(64)}`,
           size: 10,
           modifiedAt: "2026-01-01T00:00:00.000Z",
           sha256: `sha256:${"1".repeat(64)}`,

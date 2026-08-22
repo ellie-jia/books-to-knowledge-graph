@@ -11,6 +11,7 @@ const validSpan = {
     chapterLabel: "Fixture Alpha 第一章",
     paragraphStart: 1,
     paragraphEnd: 2,
+    physicalLocation: null,
   },
   referencedByNodeIds: ["n_1a2b3c"],
 };
@@ -50,6 +51,30 @@ describe("sourceSpanSchema", () => {
     expect(
       sourceSpanSchema.safeParse({ ...validSpan, referencedByNodeIds: ["not-a-node-id"] }).success,
     ).toBe(false);
+  });
+
+  it("accepts a PDF-style page physicalLocation", () => {
+    const withPage = {
+      ...validSpan,
+      display: { ...validSpan.display, physicalLocation: { kind: "page" as const, pageStart: 18, pageEnd: 19 } },
+    };
+    expect(sourceSpanSchema.safeParse(withPage).success).toBe(true);
+  });
+
+  it("rejects a physicalLocation whose end is smaller than its start", () => {
+    const backwards = {
+      ...validSpan,
+      display: { ...validSpan.display, physicalLocation: { kind: "line" as const, lineStart: 10, lineEnd: 5 } },
+    };
+    expect(sourceSpanSchema.safeParse(backwards).success).toBe(false);
+  });
+
+  it("rejects a physicalLocation with an unrecognized kind", () => {
+    const badKind = {
+      ...validSpan,
+      display: { ...validSpan.display, physicalLocation: { kind: "domPath", value: "/html/body" } },
+    };
+    expect(sourceSpanSchema.safeParse(badKind).success).toBe(false);
   });
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sourcePositionSchema } from "./book-package.js";
 import { chapterKeySchema, sha256Schema } from "./primitives.js";
 import { anchorIdSchema } from "./source.js";
 
@@ -58,6 +59,9 @@ export const localSourceChapterSchema = z
             anchorId: anchorIdSchema,
             order: z.number().int().positive(),
             text: z.string().min(1),
+            // 由 emit-local-sources.ts 从同一 anchorId 在 anchors.json 中对应的已验证 Anchor
+            // 逐字复制，never 重新推导；本地浏览器据此显示原文档物理位置。
+            sourcePosition: sourcePositionSchema,
           })
           .strict(),
       )

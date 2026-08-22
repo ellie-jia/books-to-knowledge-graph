@@ -110,8 +110,13 @@ export async function locateCollection(workspaceRoot: string, target: string): P
 
 /**
  * Reads the authoritative `compiled/collections/<collectionId>/source-manifest.json` from the
- * last successful publish. `update` reads this when the caller omits input expressions
- * (`sourceInputs`); a missing manifest is a hard block, never a silent fallback to `dist/`.
+ * last successful publish, strictly as the current v2 schema — never falls back to the legacy v1
+ * shape. Publication/build-candidate/overlay and the final validator all read through here, since
+ * they must only ever operate on fresh per-book-parser-identity data. `update`'s own flows
+ * (change classification, and reading `sourceInputs` when the caller omits input expressions)
+ * instead use `legacy-source-manifest.ts`'s `readAuthoritySourceInventoryForUpdate()`, which
+ * tolerates a Collection that hasn't been re-published since the v1→v2 cutover yet. A missing
+ * manifest is a hard block, never a silent fallback to `dist/`.
  */
 export async function readAuthoritativeSourceManifest(
   workspaceRoot: string,

@@ -80,7 +80,7 @@ const SOURCE_1 = {
   chapterKey: "ch01",
   anchorIds: ["pa_adv02"],
   quote: "先报出高于预期的价格。",
-  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 2 },
+  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 2, physicalLocation: { kind: "page", pageStart: 18, pageEnd: 18 } },
   referencedByNodeIds: ["n_1"],
 };
 // Overlaps SOURCE_1's anchor (pa_adv02) but is cited by a different, non-overlapping node set —
@@ -91,7 +91,7 @@ const SOURCE_1_OVERLAP = {
   chapterKey: "ch01",
   anchorIds: ["pa_adv02", "pa_adv03"],
   quote: "为后续让步留出空间。",
-  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 3 },
+  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 3, physicalLocation: null },
   referencedByNodeIds: ["n_1", "n_2"],
 };
 const SOURCES = [SOURCE_1, SOURCE_1_OVERLAP];
@@ -137,9 +137,9 @@ const CHAPTER_01 = {
   chapterKey: "ch01",
   title: "第一章：开局定价策略",
   paragraphs: [
-    { anchorId: "pa_adv01", order: 1, text: "第一章：开局定价策略" },
-    { anchorId: "pa_adv02", order: 2, text: "先报出高于预期的价格。" },
-    { anchorId: "pa_adv03", order: 3, text: "为后续让步留出空间。" },
+    { anchorId: "pa_adv01", order: 1, text: "第一章：开局定价策略", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_adv02", order: 2, text: "先报出高于预期的价格。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_adv03", order: 3, text: "为后续让步留出空间。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
   ],
 };
 
@@ -472,7 +472,7 @@ describe("SourceBrowserPage — evidence audit mode", () => {
 
     const item = (await screen.findAllByTestId("source-evidence-item"))[0]!;
     expect(item).toHaveTextContent("先报出高于预期的价格");
-    expect(within(item).getByRole("link", { name: /第一章/ })).toHaveAttribute(
+    expect(within(item).getByRole("link", { name: "第一章 · 第 18 页" })).toHaveAttribute(
       "href",
       `/collections/${ROUTE_KEY}/sources?mode=reader&book=${BOOK_A}&chapter=ch01&source=advantage%2Fs1`,
     );

@@ -37,7 +37,7 @@ const VALID_CHAPTER = {
   bookKey: BOOK_KEY,
   chapterKey: "ch01",
   title: "开局定价策略",
-  paragraphs: [{ anchorId: "pa_advantage01", order: 1, text: "先报出高于预期的价格。" }],
+  paragraphs: [{ anchorId: "pa_advantage01", order: 1, text: "先报出高于预期的价格。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } }],
 };
 
 function stubFetch(router: (path: string) => FakeResponse | Promise<FakeResponse>) {

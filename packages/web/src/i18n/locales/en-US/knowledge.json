@@ -17,5 +17,9 @@
     "bookIndexLabel": "Book {{index}}"
   },
   "source": { "paragraphCount": "({{count}} paragraphs)",
-    "paragraphRange": "Paragraphs {{start}}–{{end}}", "localOnly": "Local only" }
+    "paragraphRange": "Paragraphs {{start}}–{{end}}",
+    "pageLabel": "Page {{page}}", "pageRange": "Pages {{start}}–{{end}}",
+    "blockLabel": "Block {{block}} in source document", "blockRange": "Blocks {{start}}–{{end}} in source document",
+    "lineLabel": "Line {{line}}", "lineRange": "Lines {{start}}–{{end}}",
+    "localOnly": "Local only" }
 }

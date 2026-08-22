@@ -21,6 +21,7 @@ import { COMPILED_COLLECTIONS_DIR } from "../paths.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
 import { assertGuideOnlyCandidateMutation } from "./guide-recuration-validation.js";
+import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
 
 function sha256OfFileBytes(bytes: Buffer): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -412,10 +413,12 @@ export async function assertGuideAuthoritySnapshotUnchanged(
     snapshot.identity.skillName,
   );
   const skillTargetHash = await hashDirectory(join(root, skillTarget.relativePath));
-  const sourceManifestRaw = JSON.parse(
-    await readFile(join(root, COMPILED_COLLECTIONS_DIR, snapshot.collectionId, "source-manifest.json"), "utf8"),
-  );
-  const sourceManifestHash = hashCanonical(sourceManifestRaw);
+  // 必须与 captureGuideRecurationAuthoritySnapshot() 用同一个读取器：那边现在读的是
+  // readAuthoritySourceInventoryForUpdate() 归一化后的对象（对 legacy v1 authority 容错），
+  // 这里如果直接读原始 JSON 再 hash，形状不同会导致 hash 恒不相等，把每一次合法确认都
+  // 错判成"authority 已发生变化"。
+  const sourceManifest = await readAuthoritySourceInventoryForUpdate(root, snapshot.collectionId);
+  const sourceManifestHash = hashCanonical(sourceManifest);
   if (
     compiledCollectionHash !== snapshot.compiledCollectionHash ||
     skillTargetHash !== snapshot.skillTargetHash ||

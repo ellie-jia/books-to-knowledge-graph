@@ -43,7 +43,7 @@ const SOURCE_1: SourceSpan = {
   chapterKey: "ch01",
   anchorIds: ["pa_1"],
   quote: "先报出高于预期的价格，为后续让步留出空间。",
-  display: { chapterLabel: "第一章", paragraphStart: 3, paragraphEnd: 3 },
+  display: { chapterLabel: "第一章", paragraphStart: 3, paragraphEnd: 3, physicalLocation: null },
   referencedByNodeIds: ["n_1"],
 };
 const SOURCE_2: SourceSpan = {
@@ -52,7 +52,7 @@ const SOURCE_2: SourceSpan = {
   chapterKey: "ch02",
   anchorIds: ["pa_9"],
   quote: "永远不要接受第一次报价。",
-  display: { chapterLabel: "第二章", paragraphStart: 1, paragraphEnd: 1 },
+  display: { chapterLabel: "第二章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null },
   referencedByNodeIds: ["n_1"],
 };
 

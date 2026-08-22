@@ -149,6 +149,50 @@ async function inputWithEvidenceOnlySource(): Promise<CompileInput> {
   return { ...input, books };
 }
 
+/** fixture-alpha 的 deadlock-peripheral-issues（pa_alpha01/02）被换成不同页码的 PDF sourcePosition，用于验证 span 级 physicalLocation 的 min/max 投影。 */
+async function inputWithPdfSourcePositions(): Promise<CompileInput> {
+  const input = await loadInput();
+  const books = input.books.map((book) => {
+    if (book.manifest.bookKey !== "fixture-alpha") return book;
+    return {
+      ...book,
+      anchors: {
+        ...book.anchors,
+        anchors: book.anchors.anchors.map((anchor) =>
+          anchor.anchorId === "pa_alpha01"
+            ? { ...anchor, sourcePosition: { kind: "pdf" as const, pageNumber: 19, blockIndex: 1 } }
+            : anchor.anchorId === "pa_alpha02"
+              ? { ...anchor, sourcePosition: { kind: "pdf" as const, pageNumber: 18, blockIndex: 0 } }
+              : anchor,
+        ),
+      },
+    };
+  });
+  return { ...input, books };
+}
+
+/** 同一 span 的两个锚点被换成互不相同的 sourcePosition.kind，用于验证跨 kind 必须 fail-closed。 */
+async function inputWithMixedSourcePositionKinds(): Promise<CompileInput> {
+  const input = await loadInput();
+  const books = input.books.map((book) => {
+    if (book.manifest.bookKey !== "fixture-alpha") return book;
+    return {
+      ...book,
+      anchors: {
+        ...book.anchors,
+        anchors: book.anchors.anchors.map((anchor) =>
+          anchor.anchorId === "pa_alpha01"
+            ? { ...anchor, sourcePosition: { kind: "pdf" as const, pageNumber: 18, blockIndex: 0 } }
+            : anchor.anchorId === "pa_alpha02"
+              ? { ...anchor, sourcePosition: { kind: "text" as const, lineStart: 5, lineEnd: 5 } }
+              : anchor,
+        ),
+      },
+    };
+  });
+  return { ...input, books };
+}
+
 /** 两个节点共享同一个 source label，用于验证 referencedByNodeIds 去重排序。 */
 async function inputWithSharedSourceAcrossNodes(): Promise<CompileInput> {
   const input = await loadInput();
@@ -376,7 +420,21 @@ describe("buildDistData", () => {
       const positions = span.anchorIds.map((anchorId) => chapter.anchorIds.indexOf(anchorId) + 1);
       expect(span.display.paragraphStart).toBe(Math.min(...positions));
       expect(span.display.paragraphEnd).toBe(Math.max(...positions));
+      // fixtures/ui/minimal 的书籍都是 EPUB，没有稳定物理坐标。
+      expect(span.display.physicalLocation).toBeNull();
     }
+  });
+
+  it("projects a PDF span's physicalLocation as the min/max page across its anchors", async () => {
+    const input = await inputWithPdfSourcePositions();
+    const data = build(input);
+    const span = data.sources.find((candidate) => candidate.key === "fixture-alpha/deadlock-peripheral-issues")!;
+    expect(span.display.physicalLocation).toEqual({ kind: "page", pageStart: 18, pageEnd: 19 });
+  });
+
+  it("rejects a span whose anchors carry different sourcePosition.kind values", async () => {
+    const input = await inputWithMixedSourcePositionKinds();
+    expect(() => build(input)).toThrow(/跨越多种 sourcePosition\.kind/);
   });
 
   it("names P0-D3 as the owner of dependency isolation, not this stage", () => {

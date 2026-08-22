@@ -7,8 +7,10 @@ import {
   type Connection,
   type KnowledgeEdge,
   type KnowledgeNode,
+  type PhysicalLocation,
   type PortableExcerptPolicy,
   type PortableExcerptRegistry,
+  type SourcePosition,
   type SourceSpan,
   portableExcerptPolicySchema,
   ARTIFACT_SCAN_RULES_VERSION,
@@ -74,11 +76,53 @@ export function computePublicationFingerprint(
 type SourceSpanWithoutReferences = Omit<SourceSpan, "referencedByNodeIds">;
 
 /**
+ * 从 span 全部 anchor 的 `sourcePosition` 求确定性最小/最大物理位置摘要。跨格式（理论上不该
+ * 发生，因为一个 span 只属于一本书、一种 sourceFormat）或跨 sourcePosition.kind 一律 fail-closed，
+ * 绝不从文件名、章节标题或本地可变的 local-source 数据反推。EPUB 没有稳定物理坐标，取 null。
+ */
+function derivePhysicalLocation(
+  label: string,
+  anchorIds: readonly string[],
+  sourcePositionByAnchor: ReadonlyMap<string, SourcePosition>,
+): PhysicalLocation {
+  const positions = anchorIds.map((anchorId) => {
+    const position = sourcePositionByAnchor.get(anchorId);
+    if (!position) throw new Error(`source label ${label} 的锚点 ${anchorId} 缺少 sourcePosition`);
+    return position;
+  });
+  const kinds = new Set(positions.map((position) => position.kind));
+  if (kinds.size !== 1) {
+    throw new Error(`source label ${label} 的锚点跨越多种 sourcePosition.kind：${[...kinds].sort().join(", ")}`);
+  }
+  switch (positions[0]!.kind) {
+    case "epub":
+      return null;
+    case "pdf": {
+      const pages = positions.map((position) => (position as Extract<SourcePosition, { kind: "pdf" }>).pageNumber);
+      return { kind: "page", pageStart: Math.min(...pages), pageEnd: Math.max(...pages) };
+    }
+    case "docx":
+    case "html": {
+      const blocks = positions.map(
+        (position) => (position as Extract<SourcePosition, { kind: "docx" | "html" }>).blockIndex,
+      );
+      return { kind: "block", blockStart: Math.min(...blocks), blockEnd: Math.max(...blocks) };
+    }
+    case "text": {
+      const starts = positions.map((position) => (position as Extract<SourcePosition, { kind: "text" }>).lineStart);
+      const ends = positions.map((position) => (position as Extract<SourcePosition, { kind: "text" }>).lineEnd);
+      return { kind: "line", lineStart: Math.min(...starts), lineEnd: Math.max(...ends) };
+    }
+  }
+}
+
+/**
  * 定位一律走 `anchors.lock.json` 的 `confirmed.anchors`，不做标题匹配、不读 rangeHint、
  * 不用段落序号兜底。P0-D1 的依赖隔离完成前，含隔离来源的 fixture 不会进入本函数。
  */
 function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpanWithoutReferences[] {
   const paragraphByAnchor = new Map(book.paragraphs.map((p) => [p.anchorId, p]));
+  const sourcePositionByAnchor = new Map(book.anchors.anchors.map((a) => [a.anchorId, a.sourcePosition]));
   const chapterByAnchor = new Map<string, { chapterKey: string; title: string }>();
   for (const chapter of book.chapters.chapters) {
     for (const anchorId of chapter.anchorIds) {
@@ -125,6 +169,7 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpanWith
           chapterLabel: chapter.title,
           paragraphStart: Math.min(...chapterOrders),
           paragraphEnd: Math.max(...chapterOrders),
+          physicalLocation: derivePhysicalLocation(label, anchorIds, sourcePositionByAnchor),
         },
       } satisfies SourceSpanWithoutReferences;
     });

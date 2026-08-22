@@ -221,7 +221,6 @@
     "coverageHeading": "证据覆盖",
     "coverageCounts": "{{ready}}/{{total}} 章 · {{sources}} 条来源",
     "coverageNote": "{{chapters}} 个可核对章节，{{sources}} 条证据片段",
-    "location": "{{chapterLabel}} · 段落 {{start}}–{{end}}",
     "anchorCount_one": "{{count}} 个定位段",
     "anchorCount_other": "{{count}} 个定位段",
     "noEvidence": "这一章还没有登记的证据片段。",

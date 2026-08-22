@@ -221,7 +221,6 @@
     "coverageHeading": "Evidence coverage",
     "coverageCounts": "{{ready}}/{{total}} chapters · {{sources}} sources",
     "coverageNote": "{{chapters}} chapters with portable evidence, {{sources}} source spans",
-    "location": "{{chapterLabel}} · paragraphs {{start}}–{{end}}",
     "anchorCount_one": "{{count}} anchor",
     "anchorCount_other": "{{count}} anchors",
     "noEvidence": "This chapter has no registered evidence spans yet.",

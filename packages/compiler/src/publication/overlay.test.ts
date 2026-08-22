@@ -16,6 +16,7 @@ import {
   type BuiltAnchor,
   type WorkspaceOptions,
 } from "../curation/formal-workspace.test-support.js";
+import { hashCanonical } from "../fingerprint.js";
 import { OverlayError, runPublicationOverlayUnderLock, type RunPublicationOverlayOptions } from "./overlay.js";
 import { withPublicationWriteLock } from "./publication-lock.js";
 import type { RunPublishDeps } from "./publish.js";
@@ -137,7 +138,7 @@ async function writeCandidateCollection(
     readonly collectionId?: string;
     readonly skillName?: string;
     readonly workspaceOptions?: WorkspaceOptions;
-    readonly sourceManifestParserVersion?: string;
+    readonly sourceManifestParserFingerprintMarker?: string;
   },
 ): Promise<{ readonly collectionId: string }> {
   // writeSourceFiles: true——即便 candidate 侧从不读取这些原始文件——只是为了让
@@ -161,7 +162,9 @@ async function writeCandidateCollection(
   await writeFile(collectionYamlPath, text, "utf8");
   await rewriteFormalCurationLockIdentity(candidateRoot, options.routeKey, collectionId);
   await writeCandidateSourceManifest(candidateRoot, collectionId, ["book-a", "book-b"], {
-    ...(options.sourceManifestParserVersion ? { parserVersion: options.sourceManifestParserVersion } : {}),
+    ...(options.sourceManifestParserFingerprintMarker
+      ? { parserFingerprintMarker: options.sourceManifestParserFingerprintMarker }
+      : {}),
   });
   return { collectionId };
 }
@@ -170,20 +173,24 @@ async function writeCandidateSourceManifest(
   candidateRoot: string,
   collectionId: string,
   bookKeys: readonly string[],
-  options: { readonly parserVersion?: string } = {},
+  options: { readonly parserFingerprintMarker?: string } = {},
 ): Promise<void> {
   const manifest = {
+    schemaVersion: 2,
     collectionId,
     sourceInputs: bookKeys.map((bookKey) => `data/books/${bookKey}.epub`),
-    parserVersion: options.parserVersion ?? TEST_PARSER_DESCRIPTOR.parserCodeVersion,
-    parserConfigHash: TEST_PARSER_DESCRIPTOR.parserConfigHash,
-    parserFingerprint: TEST_PARSER_FINGERPRINT,
     anchorResolverFingerprint: RESOLVER_FINGERPRINT,
     scannedAt: "2026-01-01T00:00:00.000Z",
     files: bookKeys.map((bookKey) => ({
       sourceKey: bookKey,
       relativePath: `data/books/${bookKey}.epub`,
       format: "epub",
+      parserProfile: "epub-v1",
+      // 每本书本该各自携带自己的 fingerprint；options.parserFingerprintMarker 只用于测试证明
+      // "发布提交的确实是 candidate root 里预先构建好的这份文件"，不是从权威 inventory 重新
+      // 计算出来的一份——不代表真实场景里所有书会共用同一个 marker 值。
+      parserFingerprint: options.parserFingerprintMarker ?? TEST_PARSER_FINGERPRINT,
+      parserDescriptorHash: hashCanonical(TEST_PARSER_DESCRIPTOR),
       size: 10,
       modifiedAt: "2026-01-01T00:00:00.000Z",
       sha256: `sha256:${"1".repeat(64)}`,
@@ -244,12 +251,12 @@ describe("runPublicationOverlayUnderLock — updated route (same routeKey on bot
     const workspaceRoot = await freshRoot();
     await writeAuthorityWorkspace(workspaceRoot);
     const candidateRoot = await candidateRootUnder(workspaceRoot, "updated");
-    // 用一个独有的 parserVersion 标记候选侧预先构建的 source-manifest.json——如果发布最终提交
-    // 的 source-manifest.json 带着这个标记，就证明它确实来自 candidate root 的预构建文件，而不是
-    // buildPublicationSourceManifest 从权威 inventory 重新计算出来的一份。
+    // 用一个独有的 parserFingerprint 标记候选侧预先构建的 source-manifest.json——如果发布最终
+    // 提交的 source-manifest.json 带着这个标记，就证明它确实来自 candidate root 的预构建文件，
+    // 而不是 buildPublicationSourceManifest 从权威 inventory 重新计算出来的一份。
     const { collectionId } = await writeCandidateCollection(candidateRoot, {
       routeKey: ROUTE_KEY,
-      sourceManifestParserVersion: "candidate-parser-9.9.9",
+      sourceManifestParserFingerprintMarker: "parser_candidate9999",
     });
 
     await runOverlay(workspaceRoot, {
@@ -260,8 +267,8 @@ describe("runPublicationOverlayUnderLock — updated route (same routeKey on bot
 
     const committedManifest = JSON.parse(
       await readFile(join(workspaceRoot, `compiled/collections/${collectionId}/source-manifest.json`), "utf8"),
-    ) as { readonly parserVersion: string };
-    expect(committedManifest.parserVersion).toBe("candidate-parser-9.9.9");
+    ) as { readonly files: readonly { readonly parserFingerprint: string }[] };
+    expect(committedManifest.files.every((file) => file.parserFingerprint === "parser_candidate9999")).toBe(true);
     // 发布之后，权威 curation 也随之推进（identity ledger 是发布的既有职责，不因来源是 candidate 而改变）。
     expect(await fileExists(join(workspaceRoot, "curation/books/book-a/identity.lock.json"))).toBe(true);
   });

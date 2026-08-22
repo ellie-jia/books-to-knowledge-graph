@@ -40,7 +40,8 @@ import {
 } from "./generation-request.js";
 import { computeCurationTransferManifest } from "./curation-transfer.js";
 import { recurationRequiredStages } from "./recuration.js";
-import { locateCollection, readAuthoritativeSourceManifest, type LocatedCollection } from "./locate-collection.js";
+import { locateCollection, type LocatedCollection } from "./locate-collection.js";
+import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
 import { readLegacyBookAuthorityIdentity } from "./legacy-book-package-v3.js";
 import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
@@ -246,7 +247,7 @@ export async function recomputeAndVerifyChangeSet(
   getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
 ): Promise<{ readonly changeSet: ChangeSet; readonly located: LocatedCollection }> {
   const located = await locateCollection(workspaceRoot, run.targetCollectionId);
-  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, run.targetCollectionId);
+  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, run.targetCollectionId);
   const rebuildBookKeys = await readPersistedRebuildBookKeys(workspaceRoot, run.runId);
   const previous: readonly PreviousSourceFile[] = authorityManifest.files.map((file) => ({
     relativePath: file.relativePath,
@@ -690,7 +691,7 @@ export type PrepareUpdateOptions = {
 export async function prepareUpdate(options: PrepareUpdateOptions): Promise<UpdateCoordinatorResult> {
   const { workspaceRoot } = options;
   const located = await locateCollection(workspaceRoot, options.target);
-  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
+  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, located.collection.id);
   const sourceInputs =
     options.inputExpressions && options.inputExpressions.length > 0 ? options.inputExpressions : authorityManifest.sourceInputs;
 
@@ -950,7 +951,7 @@ export async function resolveRemovalConfirmation(options: ResolveRemovalConfirma
     ...reverified[index]!,
   }));
   const effectiveCurrentFiles = [...run.inputSnapshot.files, ...keptFiles];
-  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, run.targetCollectionId);
+  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, run.targetCollectionId);
   const rebuildBookKeys = await readPersistedRebuildBookKeys(workspaceRoot, runId);
   const previous: readonly PreviousSourceFile[] = authorityManifest.files.map((file) => ({
     relativePath: file.relativePath,
@@ -1265,7 +1266,7 @@ export async function resolveGenerationConfirmation(
       located.routeKey,
       generationRequest.confirmationDefaults.curationProfile,
     );
-    const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
+    const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, located.collection.id);
     const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
       curationScope: "semantic_recuration",
       authoritySnapshotHash: null,
@@ -1390,7 +1391,7 @@ export async function resolveGenerationConfirmation(
     generationRequest.confirmationDefaults.curationProfile,
   );
   await pruneRemovedChapterDigests(join(resolve(workspaceRoot), curationRoot), chapterSelection.removedByBook);
-  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
+  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, located.collection.id);
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     curationScope: "source_changes",
     authoritySnapshotHash: null,

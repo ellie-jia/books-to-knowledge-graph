@@ -33,8 +33,8 @@ export async function createSourceResolutionTestWorkspace(): Promise<SourceResol
     // Deliberately store the records out of order: the resolver contract promises source order,
     // not whatever incidental array order a local projection happens to use.
     paragraphs: [
-      { anchorId: "pa_b", order: 2, text: "second paragraph" },
-      { anchorId: "pa_a", order: 1, text: "first paragraph" },
+      { anchorId: "pa_b", order: 2, text: "second paragraph", sourcePosition: { kind: "text", lineStart: 3, lineEnd: 4 } },
+      { anchorId: "pa_a", order: 1, text: "first paragraph", sourcePosition: { kind: "text", lineStart: 1, lineEnd: 2 } },
     ],
   };
 
@@ -72,7 +72,7 @@ export async function createSourceResolutionTestWorkspace(): Promise<SourceResol
     chapterKey: TEST_CHAPTER_KEY,
     anchorIds: ["pa_a", "pa_b"],
     quote: "first paragraph",
-    display: { chapterLabel: "Chapter One", paragraphStart: 1, paragraphEnd: 2 },
+    display: { chapterLabel: "Chapter One", paragraphStart: 1, paragraphEnd: 2, physicalLocation: { kind: "line", lineStart: 1, lineEnd: 4 } },
     referencedByNodeIds: ["n_a"],
   }]);
   await writeJson(join(root, `dist/data/books/${TEST_BOOK_KEY}.json`), {

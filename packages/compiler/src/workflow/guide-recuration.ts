@@ -15,7 +15,8 @@ import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { COMPILED_COLLECTIONS_DIR } from "../paths.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { persistCurationHandoff, seedCandidateCurationForUpdate } from "./curation-handoff.js";
-import { locateCollection, readAuthoritativeSourceManifest } from "./locate-collection.js";
+import { locateCollection } from "./locate-collection.js";
+import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
 import { resolveRunBoundGenerationDecision } from "./generation-decision-resolution.js";
 import { parseCurationLock } from "../agent-curation/descriptor.js";
@@ -70,7 +71,7 @@ export async function captureGuideRecurationAuthoritySnapshot(
     if (path.startsWith("views/") && path.endsWith(".yaml")) viewFiles.push({ ...entry, contentsUtf8 });
   }
   const located = await locateCollection(workspaceRoot, routeKey);
-  const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, located.collection.id);
+  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, located.collection.id);
   const collectionTreeHash = hashCanonical({ collectionFiles });
   const compiledCollectionHash = await hashDirectory(
     join(root, COMPILED_COLLECTIONS_DIR, located.collection.id),
@@ -116,7 +117,7 @@ export async function prepareGuideRecuration(options: {
   const runId = generateRunId();
   const createdAt = (options.clock ?? (() => new Date().toISOString()))();
   const snapshot = await captureGuideRecurationAuthoritySnapshot(options.workspaceRoot, located.routeKey, runId);
-  const authorityManifest = await readAuthoritativeSourceManifest(options.workspaceRoot, located.collection.id);
+  const authorityManifest = await readAuthoritySourceInventoryForUpdate(options.workspaceRoot, located.collection.id);
   const candidateRoot = `.work/collections/${runId}/compiled`;
   const snapshotPath = join(
     resolve(options.workspaceRoot),
@@ -131,7 +132,7 @@ export async function prepareGuideRecuration(options: {
     recurationContext: null,
     anchorResolverFingerprint: authorityManifest.anchorResolverFingerprint,
     inputSnapshot: {
-      sourceInputs: authorityManifest.sourceInputs,
+      sourceInputs: [...authorityManifest.sourceInputs],
       files: authorityManifest.files.map((file) => ({ relativePath: file.relativePath, sha256: file.sha256, size: file.size, mtimeMs: Date.parse(file.modifiedAt), bookKey: file.bookKey })),
     },
     confirmationDefaults: {
@@ -168,7 +169,7 @@ export async function prepareGuideRecuration(options: {
     targetRouteKey: located.routeKey,
     candidateRoot,
     inputSnapshot: {
-      sourceInputs: authorityManifest.sourceInputs,
+      sourceInputs: [...authorityManifest.sourceInputs],
       files: authorityManifest.files.map((file) => ({
         relativePath: file.relativePath,
         sha256: file.sha256,
@@ -220,7 +221,7 @@ export async function resolveGuideGenerationConfirmation(options: {
   assertGenerationDecisionMatchesRequest(request, options.generationDecision);
   await assertGuideAuthoritySnapshotUnchanged(root, run);
   const located = await locateCollection(root, run.targetRouteKey);
-  const authorityManifest = await readAuthoritativeSourceManifest(root, located.collection.id);
+  const authorityManifest = await readAuthoritySourceInventoryForUpdate(root, located.collection.id);
   const curationRoot = `.work/collections/${run.runId}/curation`;
   await seedCandidateCurationForUpdate(root, located.routeKey, join(root, curationRoot), located.collection.bookKeys);
   const authorityLock = parseCurationLock(await readFile(join(root, CURATION_COLLECTIONS_DIR, located.routeKey, "curation.lock.json"), "utf8"));

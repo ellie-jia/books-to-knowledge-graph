@@ -58,23 +58,6 @@ function bindBookToExpandedFile(
   return candidates[0]!;
 }
 
-function assertUniformParserDescriptor(books: readonly SourceManifestBookInput[]): BookManifest["parserDescriptor"] {
-  if (books.length === 0) {
-    throw new SourceManifestError("SourceManifest 至少需要一本书");
-  }
-  const first = books[0]!;
-  const firstHash = hashCanonical(first.manifest.parserDescriptor);
-  for (const book of books.slice(1)) {
-    if (hashCanonical(book.manifest.parserDescriptor) !== firstHash) {
-      throw new SourceManifestError(
-        `${book.manifest.bookKey} 与 ${first.manifest.bookKey} 的 parserDescriptor 不一致；` +
-          "同一 Collection 内所有书必须使用同一 Parser descriptor，请重新解析后再发布",
-      );
-    }
-  }
-  return first.manifest.parserDescriptor;
-}
-
 export type BuildPublicationSourceManifestOptions = {
   readonly now?: () => string;
 };
@@ -91,8 +74,10 @@ export function buildPublicationSourceManifest(
   inventory: AuthorityInventory,
   options: BuildPublicationSourceManifestOptions = {},
 ): PublicationSourceManifest {
+  if (books.length === 0) {
+    throw new SourceManifestError("SourceManifest 至少需要一本书");
+  }
   const now = options.now ?? (() => new Date().toISOString());
-  const descriptor = assertUniformParserDescriptor(books);
 
   const streamHashedBySha = new Map<string, StreamHashedFile[]>();
   for (const file of inventory.files) {
@@ -104,11 +89,15 @@ export function buildPublicationSourceManifest(
 
   const files = books.map((book) => {
     const captured = bindBookToExpandedFile(book, streamHashedBySha);
-    const extension = captured.path.includes(".") ? captured.path.slice(captured.path.lastIndexOf(".") + 1) : "";
     return {
       sourceKey: book.manifest.bookKey,
       relativePath: captured.path,
-      format: extension.toLowerCase(),
+      // 来自这本书自己的 Book Manifest，不再从文件扩展名猜——一个 Collection 里不同格式
+      // 的书各自携带自己的 Parser 身份（Task 8/9），不要求同一 Collection 内统一后端。
+      format: book.manifest.sourceFormat,
+      parserProfile: book.manifest.parserProfile,
+      parserFingerprint: book.manifest.parserFingerprint,
+      parserDescriptorHash: hashCanonical(book.manifest.parserDescriptor),
       size: captured.size,
       modifiedAt: captured.modifiedAt,
       sha256: captured.sha256,
@@ -119,11 +108,9 @@ export function buildPublicationSourceManifest(
   });
 
   return publicationSourceManifestSchema.parse({
+    schemaVersion: 2,
     collectionId: collection.id,
     sourceInputs: dedupePreservingOrder(collection.sourceInputs),
-    parserVersion: descriptor.parserCodeVersion,
-    parserConfigHash: descriptor.parserConfigHash,
-    parserFingerprint: descriptor.parserFingerprint,
     anchorResolverFingerprint: inventory.resolverFingerprint,
     scannedAt: now(),
     files: files.slice().sort((left, right) => (left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0)),

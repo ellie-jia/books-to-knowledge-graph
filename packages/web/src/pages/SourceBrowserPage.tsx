@@ -14,6 +14,7 @@ import {
   type LocalSourceAvailability,
 } from "../data/local-source-availability.js";
 import { loadBook, loadCollection, loadNodes, loadSources } from "../data/runtime-data.js";
+import { formatPhysicalLocation } from "../sources/format-physical-location.js";
 import {
   buildSourceEvidenceModel,
   resolveSourceEvidenceSelection,
@@ -452,11 +453,13 @@ export function SourceBrowserPage() {
             {chapterSources.map((source) => {
               const span = sourceByKey.get(source.sourceKey);
               if (!span) return null;
-              const location = t("common:sources.location", {
-                chapterLabel: span.display.chapterLabel,
-                start: span.display.paragraphStart,
-                end: span.display.paragraphEnd,
-              });
+              const locationText =
+                formatPhysicalLocation(span.display.physicalLocation, t) ??
+                t("knowledge:source.paragraphRange", {
+                  start: span.display.paragraphStart,
+                  end: span.display.paragraphEnd,
+                });
+              const location = `${span.display.chapterLabel} · ${locationText}`;
               const target = readerHref(routeKey, span.bookKey, span.chapterKey, span.key);
               return (
                 <article className="source-evidence-item" data-testid="source-evidence-item" key={source.sourceKey}>

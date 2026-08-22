@@ -154,8 +154,8 @@ const EDGES = [
 ];
 
 const SOURCES = [
-  { key: `${BOOK_A}/s1`, bookKey: BOOK_A, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_a1"] },
-  { key: `${BOOK_B}/s1`, bookKey: BOOK_B, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_b1"] },
+  { key: `${BOOK_A}/s1`, bookKey: BOOK_A, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_a1"] },
+  { key: `${BOOK_B}/s1`, bookKey: BOOK_B, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_b1"] },
 ];
 
 function presetGroups() {

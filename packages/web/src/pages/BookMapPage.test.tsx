@@ -32,10 +32,10 @@ const NODES = [
 ];
 const EDGES = [{ id: "e_1", from: "n_1", to: "n_2", type: "followed_by" as const, explanation: "先定锚，再回应。", evidenceSourceKeys: ["advantage/s1"], provenance: "agent_curated" as const, crossBook: false }];
 const SOURCES = [
-  { key: "advantage/s1", bookKey: "advantage", chapterKey: "ch01", anchorIds: ["pa_1"], quote: "来源一", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_1"] },
-  { key: "advantage/s2", bookKey: "advantage", chapterKey: "ch01", anchorIds: ["pa_2"], quote: "来源二", display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 2 }, referencedByNodeIds: ["n_2"] },
-  { key: "advantage/s3", bookKey: "advantage", chapterKey: "ch02", anchorIds: ["pa_3"], quote: "来源三", display: { chapterLabel: "第二章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_3"] },
-  { key: "harvard/s1", bookKey: "harvard", chapterKey: "ch01", anchorIds: ["pa_4"], quote: "方法来源", display: { chapterLabel: "准备", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_4"] },
+  { key: "advantage/s1", bookKey: "advantage", chapterKey: "ch01", anchorIds: ["pa_1"], quote: "来源一", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_1"] },
+  { key: "advantage/s2", bookKey: "advantage", chapterKey: "ch01", anchorIds: ["pa_2"], quote: "来源二", display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 2, physicalLocation: null }, referencedByNodeIds: ["n_2"] },
+  { key: "advantage/s3", bookKey: "advantage", chapterKey: "ch02", anchorIds: ["pa_3"], quote: "来源三", display: { chapterLabel: "第二章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_3"] },
+  { key: "harvard/s1", bookKey: "harvard", chapterKey: "ch01", anchorIds: ["pa_4"], quote: "方法来源", display: { chapterLabel: "准备", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_4"] },
 ];
 const FULL_GRAPH = { viewKey: "knowledge-canvas", presetKey: "full-graph", type: "canvas" as const, kind: "full-graph" as const, title: "完整全景", priority: 0, requiredForRelease: true, quickAccess: true, conclusion: null, reason: "全量关系", bookKeys: ["advantage", "harvard"], nodeIds: ["n_1", "n_2", "n_3", "n_4"], nodeCount: 4, relationTypes: ["followed_by"] };
 const AUTHORED = { viewKey: "knowledge-canvas", presetKey: "question", type: "canvas" as const, kind: "common-question" as const, title: "共同问题", priority: 1, requiredForRelease: false, quickAccess: true, conclusion: "先识别问题。", reason: "便于阅读", bookKeys: ["advantage"], nodeIds: ["n_1", "n_2"], nodeCount: 2, relationTypes: [] };

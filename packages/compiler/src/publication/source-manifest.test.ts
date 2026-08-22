@@ -144,8 +144,9 @@ describe("buildPublicationSourceManifest", () => {
     expect(result.files.find((file) => file.bookKey === "alpha")?.relativePath).toBe("data/books/alpha.epub");
     expect(result.files.find((file) => file.bookKey === "beta")?.relativePath).toBe("data/books/beta.epub");
     expect(result.scannedAt).toBe("2026-01-01T00:00:00.000Z");
-    expect(result.parserFingerprint).toBe(TEST_PARSER_FINGERPRINT);
-    expect(result.parserVersion).toBe(TEST_PARSER_DESCRIPTOR.parserCodeVersion);
+    expect(result.schemaVersion).toBe(2);
+    expect(result.files.every((file) => file.parserFingerprint === TEST_PARSER_FINGERPRINT)).toBe(true);
+    expect(result.files.every((file) => file.parserProfile === "epub-v1")).toBe(true);
     expect(result.anchorResolverFingerprint).toBe("resolver_aaaaaaaaaaaa");
   });
 
@@ -216,19 +217,35 @@ describe("buildPublicationSourceManifest", () => {
     expect(() => buildPublicationSourceManifest(curation, books, inventory)).toThrow(/无法唯一绑定/);
   });
 
-  it("throws when parserDescriptor differs across books in the same collection", async () => {
+  it("allows a mixed-format Collection — each book keeps its own sourceFormat/parserProfile/parserFingerprint (Task 8/9)", async () => {
     const root = await freshRoot();
     const alphaHash = await writeRawInput(root, "data/books/alpha.epub", "alpha bytes");
-    const betaHash = await writeRawInput(root, "data/books/beta.epub", "beta bytes");
-    const differentDescriptor = { ...TEST_PARSER_DESCRIPTOR, parserCodeVersion: "different-1" };
+    const betaHash = await writeRawInput(root, "data/books/beta.pdf", "beta bytes");
+    const pdfDescriptor = { ...TEST_PARSER_DESCRIPTOR, sourceFormat: "pdf" as const, parserProfile: "pdf-text-v1", parserFingerprint: "parser_pdf000001" };
     const books: SourceManifestBookInput[] = [
       { manifest: manifest("alpha", "alpha.epub", alphaHash) },
-      { manifest: manifest("beta", "beta.epub", betaHash, { parserDescriptor: differentDescriptor as never }) },
+      {
+        manifest: manifest("beta", "beta.pdf", betaHash, {
+          sourceFormat: "pdf",
+          parserProfile: "pdf-text-v1",
+          parserFingerprint: "parser_pdf000001",
+          parserDescriptor: pdfDescriptor as never,
+        }),
+      },
     ];
-    const curation = collection(["data/books/alpha.epub", "data/books/beta.epub"], ["alpha", "beta"]);
+    const curation = collection(["data/books/alpha.epub", "data/books/beta.pdf"], ["alpha", "beta"]);
     const inventory = await inventoryWithSourceInputs(root, curation.sourceInputs);
 
-    expect(() => buildPublicationSourceManifest(curation, books, inventory)).toThrow(/parserDescriptor/);
+    const result = buildPublicationSourceManifest(curation, books, inventory);
+
+    const alphaFile = result.files.find((file) => file.bookKey === "alpha")!;
+    const betaFile = result.files.find((file) => file.bookKey === "beta")!;
+    expect(alphaFile.format).toBe("epub");
+    expect(alphaFile.parserFingerprint).toBe(TEST_PARSER_FINGERPRINT);
+    expect(betaFile.format).toBe("pdf");
+    expect(betaFile.parserProfile).toBe("pdf-text-v1");
+    expect(betaFile.parserFingerprint).toBe("parser_pdf000001");
+    expect(betaFile.parserDescriptorHash).not.toBe(alphaFile.parserDescriptorHash);
   });
 
   it("preserves the original sourceInputs order while still sorting files by code point", async () => {

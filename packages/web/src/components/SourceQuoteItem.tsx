@@ -6,6 +6,7 @@ import {
   getLocalSourceAvailability,
   type LocalSourceAvailability,
 } from "../data/local-source-availability.js";
+import { formatPhysicalLocation } from "../sources/format-physical-location.js";
 
 type ProbeState =
   | { readonly status: "loading" }
@@ -48,6 +49,13 @@ export function SourceQuoteItem({
     };
   }, [source.bookKey, localSourceFingerprint]);
 
+  const locationText =
+    formatPhysicalLocation(source.display.physicalLocation, t) ??
+    t("knowledge:source.paragraphRange", {
+      start: source.display.paragraphStart,
+      end: source.display.paragraphEnd,
+    });
+
   const ready = probe.status === "resolved" && probe.availability.state === "ready";
   const disabledReason =
     probe.status === "error"
@@ -62,11 +70,7 @@ export function SourceQuoteItem({
     return (
       <li className="source-quote-item source-quote-item--panorama" data-testid="source-quote-item">
         <p className="source-quote-meta">
-          {source.display.chapterLabel} ·{" "}
-          {t("knowledge:source.paragraphRange", {
-            start: source.display.paragraphStart,
-            end: source.display.paragraphEnd,
-          })}
+          {source.display.chapterLabel} · {locationText}
         </p>
         <blockquote className="source-quote">{source.quote}</blockquote>
         {disabledReason ? <p role="status" className="source-quote-disabled-reason">{disabledReason}</p> : null}
@@ -87,11 +91,7 @@ export function SourceQuoteItem({
       {/* 样张 .src 的顺序是先定位、后引文：quote 是限长校验片段不是完整引用，
           先说清它在哪一章第几段，读起来才知道自己在看什么。 */}
       <p className="source-quote-meta">
-        {source.display.chapterLabel} ·{" "}
-        {t("knowledge:source.paragraphRange", {
-          start: source.display.paragraphStart,
-          end: source.display.paragraphEnd,
-        })}{" "}
+        {source.display.chapterLabel} · {locationText}{" "}
         <span className="source-quote-span">
           {t("knowledge:source.paragraphCount", {
             count: source.display.paragraphEnd - source.display.paragraphStart + 1,

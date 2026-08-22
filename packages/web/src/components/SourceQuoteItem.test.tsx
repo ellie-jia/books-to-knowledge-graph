@@ -22,7 +22,7 @@ const SOURCE: SourceSpan = {
   chapterKey: "ch01",
   anchorIds: ["pa_quote01", "pa_quote02"],
   quote: "这是一个可携带的来源片段。",
-  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 3 },
+  display: { chapterLabel: "第一章", paragraphStart: 2, paragraphEnd: 3, physicalLocation: null },
   referencedByNodeIds: ["node-1"],
 };
 
@@ -32,12 +32,12 @@ const BOOK_INDEX = {
   chapters: [{ chapterKey: "ch01", title: "第一章", path: "chapters/ch01.json", sha256: `sha256:${"a".repeat(64)}` }],
 };
 
-function renderQuote(localSourceFingerprint: string | null = FINGERPRINT) {
+function renderQuote(localSourceFingerprint: string | null = FINGERPRINT, source: SourceSpan = SOURCE) {
   return render(
     <MemoryRouter>
       <ul>
         <SourceQuoteItem
-          source={SOURCE}
+          source={source}
           localSourceFingerprint={localSourceFingerprint}
           routeKey={ROUTE_KEY}
         />
@@ -85,6 +85,19 @@ describe("SourceQuoteItem", () => {
     );
     expect(screen.queryByRole("button", { name: "展开前后文" })).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("chapters/"))).toBe(false);
+  });
+
+  it("shows the PDF page number instead of a paragraph range when physicalLocation is set", async () => {
+    stubFetch(readyRouter);
+    const pdfSource: SourceSpan = {
+      ...SOURCE,
+      display: { ...SOURCE.display, physicalLocation: { kind: "page", pageStart: 18, pageEnd: 19 } },
+    };
+    renderQuote(FINGERPRINT, pdfSource);
+
+    expect(screen.getByTestId("source-quote-item").querySelector(".source-quote-meta")).toHaveTextContent(
+      "第一章 · 第 18–19 页",
+    );
   });
 
   it("shows unavailable state and never fetches a chapter", async () => {

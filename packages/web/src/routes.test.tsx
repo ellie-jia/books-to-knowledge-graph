@@ -137,7 +137,7 @@ describe("routes", () => {
       chapterKey: "ch01",
       anchorIds: ["pa_1"],
       quote: "q",
-      display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+      display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null },
       referencedByNodeIds: [nodeId],
     });
     const presetGroups = [

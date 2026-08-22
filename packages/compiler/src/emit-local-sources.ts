@@ -24,6 +24,7 @@ export type LocalSources = {
 
 function buildBook(book: LoadedBook): LocalSourceBook {
   const paragraphByAnchor = new Map(book.paragraphs.map((p) => [p.anchorId, p]));
+  const sourcePositionByAnchor = new Map(book.anchors.anchors.map((a) => [a.anchorId, a.sourcePosition]));
 
   const chapters: ChapterOutput[] = book.chapters.chapters
     .slice()
@@ -36,7 +37,9 @@ function buildBook(book: LoadedBook): LocalSourceBook {
         paragraphs: chapter.anchorIds.map((anchorId) => {
           const paragraph = paragraphByAnchor.get(anchorId);
           if (!paragraph) throw new Error(`章节 ${chapter.chapterKey} 引用了缺失的段落 ${anchorId}`);
-          return { anchorId, order: paragraph.order, text: paragraph.text };
+          const sourcePosition = sourcePositionByAnchor.get(anchorId);
+          if (!sourcePosition) throw new Error(`章节 ${chapter.chapterKey} 的段落 ${anchorId} 在 anchors.json 中缺少 sourcePosition`);
+          return { anchorId, order: paragraph.order, text: paragraph.text, sourcePosition };
         }),
       };
       return {

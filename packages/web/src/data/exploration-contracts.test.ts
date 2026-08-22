@@ -72,7 +72,7 @@ const sources: SourceSpan[] = [
     chapterKey: "ch01",
     anchorIds: ["pa_a1"],
     quote: "占位引用。",
-    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null },
     referencedByNodeIds: ["n_one", "n_two"],
   },
 ];

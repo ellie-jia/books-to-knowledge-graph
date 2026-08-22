@@ -76,11 +76,9 @@ async function loadInput(): Promise<CompileInput> {
 
 function sourceManifest(): PublicationSourceManifest {
   return {
+    schemaVersion: 2,
     collectionId: COLLECTION_ID,
     sourceInputs: ["fixtures/ui/publication/books/alpha.epub", "fixtures/ui/publication/books/beta.epub"],
-    parserVersion: "1.1.0",
-    parserConfigHash: "cfg_7af56bd1b73b",
-    parserFingerprint: "parser_35b539008452",
     anchorResolverFingerprint: "resolver_aaaaaaaaaaaa",
     scannedAt: "2026-01-01T00:00:00.000Z",
     files: [
@@ -88,6 +86,9 @@ function sourceManifest(): PublicationSourceManifest {
         sourceKey: "publication-alpha",
         relativePath: "fixtures/ui/publication/books/alpha.epub",
         format: "epub",
+        parserProfile: "epub-v1",
+        parserFingerprint: "parser_35b539008452",
+        parserDescriptorHash: `sha256:${"3".repeat(64)}`,
         size: 10,
         modifiedAt: "2026-01-01T00:00:00.000Z",
         sha256: `sha256:${"1".repeat(64)}`,
@@ -99,6 +100,9 @@ function sourceManifest(): PublicationSourceManifest {
         sourceKey: "publication-beta",
         relativePath: "fixtures/ui/publication/books/beta.epub",
         format: "epub",
+        parserProfile: "epub-v1",
+        parserFingerprint: "parser_35b539008452",
+        parserDescriptorHash: `sha256:${"3".repeat(64)}`,
         size: 10,
         modifiedAt: "2026-01-01T00:00:00.000Z",
         sha256: `sha256:${"2".repeat(64)}`,

@@ -98,15 +98,12 @@ export async function runPublish(options: RunPublishOptions, deps: RunPublishDep
   });
 }
 
-function inferFormat(sourceFile: string): string {
-  const dot = sourceFile.lastIndexOf(".");
-  return dot >= 0 ? sourceFile.slice(dot + 1).toLowerCase() : "";
-}
-
 /**
  * fixture 工作区没有可流式哈希的原始输入文件，也没有正式的 AuthorityInventory；
  * 直接用 Book Package manifest 已经记录的历史事实构造一份形状合法的 SourceManifest，
- * 仅供发布链路的机制性验证使用（--allow-fixture 是仅用于本地/测试的路径）。
+ * 仅供发布链路的机制性验证使用（--allow-fixture 是仅用于本地/测试的路径）。格式来自
+ * 每本书自己的 manifest.sourceFormat，不再从文件扩展名猜（Task 9）——fixture 路径与生产
+ * 路径共用同一个真相来源，不允许 fixture 单独维护一套推断逻辑。
  */
 function buildFixtureSourceManifest(
   collectionId: string,
@@ -114,20 +111,20 @@ function buildFixtureSourceManifest(
   books: readonly { readonly manifest: BookManifest }[],
   now: () => string,
 ): PublicationSourceManifest {
-  const descriptor = books[0]!.manifest.parserDescriptor;
   return publicationSourceManifestSchema.parse({
+    schemaVersion: 2,
     collectionId,
     sourceInputs: dedupePreservingOrder(sourceInputs),
-    parserVersion: descriptor.parserCodeVersion,
-    parserConfigHash: descriptor.parserConfigHash,
-    parserFingerprint: descriptor.parserFingerprint,
     anchorResolverFingerprint: "resolver_fixture0000",
     scannedAt: now(),
     files: [...books]
       .map((book) => ({
         sourceKey: book.manifest.bookKey,
         relativePath: book.manifest.sourceFile,
-        format: inferFormat(book.manifest.sourceFile),
+        format: book.manifest.sourceFormat,
+        parserProfile: book.manifest.parserProfile,
+        parserFingerprint: book.manifest.parserFingerprint,
+        parserDescriptorHash: hashCanonical(book.manifest.parserDescriptor),
         size: 0,
         modifiedAt: now(),
         sha256: book.manifest.sourceSha256,

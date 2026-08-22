@@ -20,4 +20,12 @@ describe("i18n runtime", () => {
       "段落 42–44",
     );
   });
+
+  it("interpolates the portable physicalLocation templates for every format kind", async () => {
+    await i18nReady;
+    expect(i18next.t("knowledge:source.pageLabel", { page: 18 })).toBe("第 18 页");
+    expect(i18next.t("knowledge:source.pageRange", { start: 18, end: 19 })).toBe("第 18–19 页");
+    expect(i18next.t("knowledge:source.blockRange", { start: 3, end: 4 })).toBe("原文档第 3–4 块");
+    expect(i18next.t("knowledge:source.lineRange", { start: 10, end: 12 })).toBe("第 10–12 行");
+  });
 });

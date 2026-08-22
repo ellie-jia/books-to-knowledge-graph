@@ -12,11 +12,16 @@ const hash = (letter: string) => `sha256:${letter.repeat(64)}`;
 
 function sourceManifest() {
   return {
+    schemaVersion: 2 as const,
     collectionId: "019d02d4-8a10-7a68-bc37-12825b7b3caa",
-    sourceInputs: ["data/books"], parserVersion: "1", parserConfigHash: "cfg_a",
-    parserFingerprint: "parser_a", anchorResolverFingerprint: "resolver_a",
+    sourceInputs: ["data/books"], anchorResolverFingerprint: "resolver_a",
     scannedAt: "2026-07-31T12:00:00.000Z",
-    files: [{ sourceKey: "source-a", relativePath: "a.epub", format: "epub", size: 1, modifiedAt: "2026-07-31T12:00:00.000Z", sha256: hash("a"), bookKey: "book-a", sourceGranularity: "paragraph", traceabilityStatus: "ready" }],
+    files: [{
+      sourceKey: "source-a", relativePath: "a.epub", format: "epub" as const, parserProfile: "epub-v1",
+      parserFingerprint: "parser_a", parserDescriptorHash: hash("descriptor-a"),
+      size: 1, modifiedAt: "2026-07-31T12:00:00.000Z", sha256: hash("a"), bookKey: "book-a",
+      sourceGranularity: "paragraph" as const, traceabilityStatus: "ready" as const,
+    }],
   };
 }
 
@@ -142,6 +147,39 @@ describe("publication schemas", () => {
       }).success,
     ).toBe(false);
     expect(publicationSourceManifestSchema.safeParse({ ...sourceManifest(), files: [] }).success).toBe(false);
+  });
+
+  it("accepts two books in the same Collection with their own distinct sourceFormat/parserProfile/parserFingerprint (Task 9)", () => {
+    const mixed = sourceManifest();
+    const withPdf = {
+      ...mixed,
+      files: [
+        ...mixed.files,
+        {
+          sourceKey: "source-b", relativePath: "b.pdf", format: "pdf" as const, parserProfile: "pdf-text-v1",
+          parserFingerprint: "parser_b", parserDescriptorHash: hash("descriptor-b"),
+          size: 2, modifiedAt: "2026-07-31T12:00:00.000Z", sha256: hash("b"), bookKey: "book-b",
+          sourceGranularity: "paragraph" as const, traceabilityStatus: "ready" as const,
+        },
+      ],
+    };
+    expect(publicationSourceManifestSchema.safeParse(withPdf).success).toBe(true);
+  });
+
+  it("rejects a v1 (unversioned) manifest — schemaVersion is a required literal 2", () => {
+    const { schemaVersion: _omitted, ...unversioned } = sourceManifest();
+    expect(publicationSourceManifestSchema.safeParse(unversioned).success).toBe(false);
+    expect(publicationSourceManifestSchema.safeParse({ ...sourceManifest(), schemaVersion: 1 }).success).toBe(false);
+  });
+
+  it("rejects an unrecognized format — no longer a free-form string guessed from a file extension", () => {
+    const mixed = sourceManifest();
+    expect(
+      publicationSourceManifestSchema.safeParse({
+        ...mixed,
+        files: [{ ...mixed.files[0]!, format: "not-a-real-format" }],
+      }).success,
+    ).toBe(false);
   });
 });
 

@@ -81,8 +81,8 @@ const EDGES = [
 ];
 
 const SOURCES = [
-  { key: "advantage/s1", bookKey: "advantage", chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_1"] },
-  { key: "harvard/s1", bookKey: "harvard", chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_2"] },
+  { key: "advantage/s1", bookKey: "advantage", chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_1"] },
+  { key: "harvard/s1", bookKey: "harvard", chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_2"] },
 ];
 
 function makeBook(key: string, title: string, nodeId: string) {

@@ -136,7 +136,7 @@ export const SOURCES = [
     chapterKey: "ch01",
     anchorIds: ["pa_e2e02"],
     quote: "这是可携带的限长引用示例文本。",
-    display: { chapterLabel: "第一章：示例章节", paragraphStart: 2, paragraphEnd: 2 },
+    display: { chapterLabel: "第一章：示例章节", paragraphStart: 2, paragraphEnd: 2, physicalLocation: null },
     referencedByNodeIds: ["n_1"],
   },
   {
@@ -145,7 +145,7 @@ export const SOURCES = [
     chapterKey: "ch01",
     anchorIds: ["pa_e2e04"],
     quote: "这是第二条可携带引用示例文本。",
-    display: { chapterLabel: "第一章：示例章节", paragraphStart: 4, paragraphEnd: 4 },
+    display: { chapterLabel: "第一章：示例章节", paragraphStart: 4, paragraphEnd: 4, physicalLocation: null },
     referencedByNodeIds: ["n_2"],
   },
 ];
@@ -196,11 +196,11 @@ export const CHAPTER_01 = {
   chapterKey: "ch01",
   title: "第一章：示例章节",
   paragraphs: [
-    { anchorId: "pa_e2e01", order: 1, text: "示例章节第一段，用于填充正文长度以观察折行效果。" },
-    { anchorId: "pa_e2e02", order: 2, text: "这是可携带的限长引用示例文本。" },
-    { anchorId: "pa_e2e03", order: 3, text: "示例章节第三段，同样是填充文字。" },
-    { anchorId: "pa_e2e04", order: 4, text: "这是第二条可携带引用示例文本。" },
-    { anchorId: "pa_e2e05", order: 5, text: "示例章节第五段，收尾用的填充文字。" },
+    { anchorId: "pa_e2e01", order: 1, text: "示例章节第一段，用于填充正文长度以观察折行效果。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_e2e02", order: 2, text: "这是可携带的限长引用示例文本。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_e2e03", order: 3, text: "示例章节第三段，同样是填充文字。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_e2e04", order: 4, text: "这是第二条可携带引用示例文本。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_e2e05", order: 5, text: "示例章节第五段，收尾用的填充文字。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
   ],
 };
 
@@ -347,8 +347,8 @@ export const E2_EDGES = [
 ];
 
 export const E2_SOURCES = [
-  { key: `${E2_BOOK_A}/s1`, bookKey: E2_BOOK_A, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_a1", "n_a2"] },
-  { key: `${E2_BOOK_B}/s1`, bookKey: E2_BOOK_B, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_b1", "n_b2"] },
+  { key: `${E2_BOOK_A}/s1`, bookKey: E2_BOOK_A, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q1", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_a1", "n_a2"] },
+  { key: `${E2_BOOK_B}/s1`, bookKey: E2_BOOK_B, chapterKey: "ch01", anchorIds: ["pa_1"], quote: "q2", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_b1", "n_b2"] },
 ];
 
 function e2PresetGroups() {
@@ -593,9 +593,9 @@ const E2_LOCAL_SOURCE_CHAPTERS = Object.fromEntries(
     chapterKey: "ch01",
     title: "第一章",
     paragraphs: [
-      { anchorId: "pa_1", order: 1, text: `${book.title} 的第一段本地原文，用于验证 Sources reader。` },
-      { anchorId: "pa_2", order: 2, text: "第二段正文用于保持章节阅读的完整层次。" },
-      { anchorId: "pa_3", order: 3, text: "第三段正文用于观察锚点和段落间距。" },
+      { anchorId: "pa_1", order: 1, text: `${book.title} 的第一段本地原文，用于验证 Sources reader。`, sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+      { anchorId: "pa_2", order: 2, text: "第二段正文用于保持章节阅读的完整层次。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+      { anchorId: "pa_3", order: 3, text: "第三段正文用于观察锚点和段落间距。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
     ],
   }]),
 );
@@ -659,7 +659,7 @@ export const EXPLORE_VISUAL_NODES = EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index
 export const EXPLORE_VISUAL_SOURCES = EXPLORE_VISUAL_BOOK_KEYS.map((bookKey, index) => ({
   key: `${bookKey}/s1`, bookKey, chapterKey: "ch01", anchorIds: [`pa_visual${index + 1}`],
   quote: `第 ${index + 1} 本书的限长来源引文。`,
-  display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+  display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null },
   referencedByNodeIds: [`n_visual${index + 1}`],
 }));
 export const EXPLORE_VISUAL_EDGES = [{
@@ -1041,11 +1041,11 @@ export const BOOK_MAP_EDGES = [
 ];
 
 export const BOOK_MAP_SOURCES = [
-  { key: BOOK_MAP_A_S1, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch01", anchorIds: ["pa_map01"], quote: "先建立推进条件，再进入行动。", display: { chapterLabel: "第一章：识别问题", paragraphStart: 2, paragraphEnd: 2 }, referencedByNodeIds: ["n_map1"] },
-  { key: BOOK_MAP_A_S2, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch02", anchorIds: ["pa_map02", "pa_map02b"], quote: "把复杂问题拆分并排序。", display: { chapterLabel: "第二章：建立条件", paragraphStart: 4, paragraphEnd: 5 }, referencedByNodeIds: ["n_map2", "n_map3"] },
-  { key: BOOK_MAP_A_S3, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", anchorIds: ["pa_map03"], quote: "在实践中继续检验推进条件。", display: { chapterLabel: "第三章：推进实践", paragraphStart: 3, paragraphEnd: 3 }, referencedByNodeIds: ["n_map1"] },
-  { key: BOOK_MAP_A_S4, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", anchorIds: ["pa_map04"], quote: "准备下一步行动。", display: { chapterLabel: "第三章：推进实践", paragraphStart: 6, paragraphEnd: 6 }, referencedByNodeIds: ["n_map4"] },
-  { key: BOOK_MAP_B_S1, bookKey: BOOK_MAP_BOOK_B, chapterKey: "ch01", anchorIds: ["pa_mapb01"], quote: "从对照视角确认条件。", display: { chapterLabel: "第一章：对照视角", paragraphStart: 2, paragraphEnd: 2 }, referencedByNodeIds: ["n_mapb1"] },
+  { key: BOOK_MAP_A_S1, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch01", anchorIds: ["pa_map01"], quote: "先建立推进条件，再进入行动。", display: { chapterLabel: "第一章：识别问题", paragraphStart: 2, paragraphEnd: 2, physicalLocation: null }, referencedByNodeIds: ["n_map1"] },
+  { key: BOOK_MAP_A_S2, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch02", anchorIds: ["pa_map02", "pa_map02b"], quote: "把复杂问题拆分并排序。", display: { chapterLabel: "第二章：建立条件", paragraphStart: 4, paragraphEnd: 5, physicalLocation: null }, referencedByNodeIds: ["n_map2", "n_map3"] },
+  { key: BOOK_MAP_A_S3, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", anchorIds: ["pa_map03"], quote: "在实践中继续检验推进条件。", display: { chapterLabel: "第三章：推进实践", paragraphStart: 3, paragraphEnd: 3, physicalLocation: null }, referencedByNodeIds: ["n_map1"] },
+  { key: BOOK_MAP_A_S4, bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", anchorIds: ["pa_map04"], quote: "准备下一步行动。", display: { chapterLabel: "第三章：推进实践", paragraphStart: 6, paragraphEnd: 6, physicalLocation: null }, referencedByNodeIds: ["n_map4"] },
+  { key: BOOK_MAP_B_S1, bookKey: BOOK_MAP_BOOK_B, chapterKey: "ch01", anchorIds: ["pa_mapb01"], quote: "从对照视角确认条件。", display: { chapterLabel: "第一章：对照视角", paragraphStart: 2, paragraphEnd: 2, physicalLocation: null }, referencedByNodeIds: ["n_mapb1"] },
 ];
 
 const BOOK_MAP_GUIDE = {
@@ -1145,10 +1145,10 @@ const BOOK_MAP_LOCAL_BOOK_INDEXES = Object.fromEntries(BOOK_MAP_BOOKS.map((book)
   chapters: book.outline.map((chapter) => ({ chapterKey: chapter.chapterKey, title: chapter.title, path: `chapters/${chapter.chapterKey}.json`, sha256: `sha256:${"b".repeat(64)}` })),
 }]));
 const BOOK_MAP_LOCAL_CHAPTERS = {
-  ch01: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch01", title: "第一章：识别问题", paragraphs: [{ anchorId: "pa_map01", order: 2, text: "先建立推进条件，再进入行动。" }] },
-  ch02: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch02", title: "第二章：建立条件", paragraphs: [{ anchorId: "pa_map02", order: 4, text: "把复杂问题拆分并排序。" }, { anchorId: "pa_map02b", order: 5, text: "把复杂问题按优先级继续整理。" }] },
-  ch03: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", title: "第三章：推进实践", paragraphs: [{ anchorId: "pa_map03", order: 3, text: "在实践中继续检验推进条件。" }, { anchorId: "pa_map04", order: 6, text: "准备下一步行动。" }] },
-  bookBCh01: { bookKey: BOOK_MAP_BOOK_B, chapterKey: "ch01", title: "第一章：对照视角", paragraphs: [{ anchorId: "pa_mapb01", order: 2, text: "从对照视角确认条件。" }] },
+  ch01: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch01", title: "第一章：识别问题", paragraphs: [{ anchorId: "pa_map01", order: 2, text: "先建立推进条件，再进入行动。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } }] },
+  ch02: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch02", title: "第二章：建立条件", paragraphs: [{ anchorId: "pa_map02", order: 4, text: "把复杂问题拆分并排序。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } }, { anchorId: "pa_map02b", order: 5, text: "把复杂问题按优先级继续整理。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } }] },
+  ch03: { bookKey: BOOK_MAP_BOOK_A, chapterKey: "ch03", title: "第三章：推进实践", paragraphs: [{ anchorId: "pa_map03", order: 3, text: "在实践中继续检验推进条件。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } }, { anchorId: "pa_map04", order: 6, text: "准备下一步行动。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } }] },
+  bookBCh01: { bookKey: BOOK_MAP_BOOK_B, chapterKey: "ch01", title: "第一章：对照视角", paragraphs: [{ anchorId: "pa_mapb01", order: 2, text: "从对照视角确认条件。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } }] },
 };
 
 export async function registerBookMapRuntimeFixtures(page: Page): Promise<void> {

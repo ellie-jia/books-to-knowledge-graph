@@ -55,7 +55,7 @@ function source(key: string, chapterKey: string, start: number, end = start): So
     chapterKey,
     anchorIds: [`pa_${key.replace(/[^a-z0-9]/gu, "")}`],
     quote: `${key} quote`,
-    display: { chapterLabel: chapterKey, paragraphStart: start, paragraphEnd: end },
+    display: { chapterLabel: chapterKey, paragraphStart: start, paragraphEnd: end, physicalLocation: null },
     referencedByNodeIds: [],
   };
 }

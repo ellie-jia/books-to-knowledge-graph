@@ -122,11 +122,9 @@ describe("locateCollection", () => {
 
 function sourceManifestFixture(collectionId: string): unknown {
   return {
+    schemaVersion: 2,
     collectionId,
     sourceInputs: ["data/books/fixture-alpha.epub"],
-    parserVersion: "1",
-    parserConfigHash: "cfg_a",
-    parserFingerprint: "parser_a",
     anchorResolverFingerprint: "resolver_a",
     scannedAt: "2026-01-01T00:00:00.000Z",
     files: [
@@ -134,6 +132,9 @@ function sourceManifestFixture(collectionId: string): unknown {
         sourceKey: "fixture-alpha",
         relativePath: "data/books/fixture-alpha.epub",
         format: "epub",
+        parserProfile: "epub-v1",
+        parserFingerprint: "parser_a",
+        parserDescriptorHash: `sha256:${"b".repeat(64)}`,
         size: 1,
         modifiedAt: "2026-01-01T00:00:00.000Z",
         sha256: `sha256:${"a".repeat(64)}`,

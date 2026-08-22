@@ -73,11 +73,6 @@ async function copyPreferringSource(preferredSrc: string, fallbackSrc: string, d
   await cp(source, dest, { recursive: true });
 }
 
-function inferFormat(sourceFile: string): string {
-  const dot = sourceFile.lastIndexOf(".");
-  return dot >= 0 ? sourceFile.slice(dot + 1).toLowerCase() : "";
-}
-
 /**
  * Mechanically derives a `PublicationSourceManifest` from each declared bookKey's own compiled
  * Book Package manifest already present under `compiledRoot` (an *absolute* path — this is called
@@ -102,14 +97,15 @@ async function buildMechanicalSourceManifest(
         readonly bookKey: string;
         readonly sourceFile: string;
         readonly sourceSha256: string;
+        readonly sourceFormat: string;
+        readonly parserProfile: string;
         readonly sourceGranularity: string;
         readonly traceabilityStatus: string;
-        readonly parserDescriptor: { readonly parserCodeVersion: string; readonly parserConfigHash: string };
+        readonly parserDescriptor: unknown;
         readonly parserFingerprint: string;
       };
     }),
   );
-  const descriptor = manifests[0]!.parserDescriptor;
   const now = new Date().toISOString();
   const sourceByBookKey = new Map(
     sourceFiles
@@ -118,11 +114,9 @@ async function buildMechanicalSourceManifest(
   );
   const sourceBySha = new Map(sourceFiles.map((file) => [file.sha256, file] as const));
   return publicationSourceManifestSchema.parse({
+    schemaVersion: 2,
     collectionId,
     sourceInputs: [...new Set(sourceInputs)],
-    parserVersion: descriptor.parserCodeVersion,
-    parserConfigHash: descriptor.parserConfigHash,
-    parserFingerprint: manifests[0]!.parserFingerprint,
     anchorResolverFingerprint,
     scannedAt: now,
     files: manifests
@@ -135,7 +129,11 @@ async function buildMechanicalSourceManifest(
         return {
           sourceKey: bookManifest.bookKey,
           relativePath: source.relativePath,
-          format: inferFormat(source.relativePath),
+          // 来自这本书自己的 Book Manifest，不再从文件扩展名猜（Task 9）。
+          format: bookManifest.sourceFormat,
+          parserProfile: bookManifest.parserProfile,
+          parserFingerprint: bookManifest.parserFingerprint,
+          parserDescriptorHash: hashCanonical(bookManifest.parserDescriptor),
           size: source.size,
           modifiedAt: new Date(source.mtimeMs).toISOString(),
           sha256: bookManifest.sourceSha256,

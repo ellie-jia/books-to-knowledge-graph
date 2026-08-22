@@ -181,7 +181,7 @@ const SOURCES_MULTI = [
     chapterKey: "ch01",
     anchorIds: ["pa_a11ya01"],
     quote: "样例书 A 的来源引用。",
-    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null },
     referencedByNodeIds: ["n_a11y_1"],
   },
   {
@@ -190,7 +190,7 @@ const SOURCES_MULTI = [
     chapterKey: "ch01",
     anchorIds: ["pa_a11yb01"],
     quote: "样例书 B 的来源引用。",
-    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 },
+    display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null },
     referencedByNodeIds: ["n_a11y_2"],
   },
 ];
@@ -356,7 +356,7 @@ const SOURCE_SOLO = {
   chapterKey: "ch01",
   anchorIds: ["pa_a11y02"],
   quote: "这是可携带的限长引用示例文本。",
-  display: { chapterLabel: "第一章：示例章节", paragraphStart: 2, paragraphEnd: 2 },
+  display: { chapterLabel: "第一章：示例章节", paragraphStart: 2, paragraphEnd: 2, physicalLocation: null },
   referencedByNodeIds: ["n_1"],
 };
 
@@ -371,9 +371,9 @@ const CHAPTER_01_SOLO = {
   chapterKey: "ch01",
   title: "第一章：示例章节",
   paragraphs: [
-    { anchorId: "pa_a11y01", order: 1, text: "示例章节第一段。" },
-    { anchorId: "pa_a11y02", order: 2, text: "这是可携带的限长引用示例文本。" },
-    { anchorId: "pa_a11y03", order: 3, text: "示例章节第三段。" },
+    { anchorId: "pa_a11y01", order: 1, text: "示例章节第一段。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_a11y02", order: 2, text: "这是可携带的限长引用示例文本。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
+    { anchorId: "pa_a11y03", order: 3, text: "示例章节第三段。", sourcePosition: { kind: "epub", href: "local-fixture.xhtml", fragment: null } },
   ],
 };
 

@@ -2,7 +2,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type {
   HandoffFromParent,
-  PublicationSourceManifest,
   WorkflowInputSnapshot,
   WorkflowRun,
 } from "@bkg/schema";
@@ -15,7 +14,8 @@ import {
   type CurrentSourceFile,
   type PreviousSourceFile,
 } from "./change-set.js";
-import { locateCollection, readAuthoritativeSourceManifest } from "./locate-collection.js";
+import { locateCollection } from "./locate-collection.js";
+import { readAuthoritySourceInventoryForUpdate, type AuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
 import { casAdvanceRun, createRun, generateRunId, readRun, runExists } from "./run-store.js";
 import { computeConditionalOutcome, persistConditionalOutcome } from "./update-coordinator.js";
 
@@ -120,7 +120,7 @@ type FoldInComputation = {
  */
 async function computeFoldIn(
   workspaceRoot: string,
-  ownerManifest: PublicationSourceManifest,
+  ownerManifest: AuthoritySourceInventoryForUpdate,
   unionExpressions: readonly string[],
 ): Promise<FoldInComputation> {
   const freshSnapshot = await captureSourceSnapshot(unionExpressions, { workspaceRoot });
@@ -244,7 +244,7 @@ export async function createHandoffChild(
     throw new HandoffError("createHandoffChild 需要一个携带 from_parent handoff 记录的 parent run（handoff_pending 或 handed_off）");
   }
 
-  const ownerManifest = await readAuthoritativeSourceManifest(workspaceRoot, handoff.ownerCollectionId);
+  const ownerManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, handoff.ownerCollectionId);
   const unionExpressions = dedupePreservingOrder([...ownerManifest.sourceInputs, ...parentRun.inputSnapshot.sourceInputs]);
   const foldIn = await computeFoldIn(workspaceRoot, ownerManifest, unionExpressions);
 
@@ -410,7 +410,7 @@ export async function activateHandoffChild(params: ActivateHandoffChildParams): 
     throw new HandoffError(`child run ${childRunId} 与 parent run ${handoff.parentRunId} 的 handoff 绑定不一致`);
   }
 
-  const ownerManifest = await readAuthoritativeSourceManifest(workspaceRoot, handoff.ownerCollectionId);
+  const ownerManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, handoff.ownerCollectionId);
   const foldIn = await computeFoldIn(workspaceRoot, ownerManifest, childRun.inputSnapshot.sourceInputs);
 
   if (foldIn.changeSetHash !== childRun.changeSetHash) {

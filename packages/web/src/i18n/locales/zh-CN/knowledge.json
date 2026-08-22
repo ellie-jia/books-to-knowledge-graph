@@ -17,5 +17,9 @@
     "bookIndexLabel": "第 {{index}} 本"
   },
   "source": { "paragraphCount": "（{{count}} 段）",
-    "paragraphRange": "段落 {{start}}–{{end}}", "localOnly": "仅本地可用" }
+    "paragraphRange": "段落 {{start}}–{{end}}",
+    "pageLabel": "第 {{page}} 页", "pageRange": "第 {{start}}–{{end}} 页",
+    "blockLabel": "原文档第 {{block}} 块", "blockRange": "原文档第 {{start}}–{{end}} 块",
+    "lineLabel": "第 {{line}} 行", "lineRange": "第 {{start}}–{{end}} 行",
+    "localOnly": "仅本地可用" }
 }

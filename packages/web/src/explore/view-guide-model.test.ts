@@ -9,7 +9,7 @@ const node: KnowledgeNode = {
   id: "n_a", type: "claim", title: "观点 A", summary: "概要 A", bookKey: "book-a", sourceKeys: ["book-a/chapter 1"], provenance: "author_explicit", titleSource: "author_term",
 };
 const source: SourceSpan = {
-  key: "book-a/chapter 1", bookKey: "book-a", chapterKey: "ch01", anchorIds: ["pa_abc123"], quote: "原文摘录", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1 }, referencedByNodeIds: ["n_a"],
+  key: "book-a/chapter 1", bookKey: "book-a", chapterKey: "ch01", anchorIds: ["pa_abc123"], quote: "原文摘录", display: { chapterLabel: "第一章", paragraphStart: 1, paragraphEnd: 1, physicalLocation: null }, referencedByNodeIds: ["n_a"],
 };
 const guide = {
   summary: "总结", conclusion: "结论", steps: [{ key: "step-a", title: "步骤", explanation: "解释", why: "为什么", how: ["怎么做"], nodeIds: ["n_a"], edgeIds: [], sourceKeys: ["book-a/chapter 1"] }], conditions: [{ text: "条件", sourceKeys: ["book-a/chapter 1"] }], limitations: [{ text: "限制", sourceKeys: ["book-a/chapter 1"] }],
