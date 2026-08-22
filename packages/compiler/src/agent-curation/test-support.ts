@@ -175,7 +175,10 @@ export async function seedAgentCurationTestWorkspace(
     requiredStages: request.requiredStages,
   });
   const generationRequest = buildGenerationRequest({
-    candidateBooks: bookKeys.map((bookKey) => ({ bookKey, title: bookKey, chapterCount: 1, paragraphCount: 1, sourceGranularity: "paragraph", traceabilityStatus: "ready", parserFingerprint: "test-parser" })),
+    candidateBooks: bookKeys.map((bookKey) => ({
+      bookKey, title: bookKey, chapterCount: 1, paragraphCount: 1, sourceGranularity: "paragraph", traceabilityStatus: "ready",
+      parserFingerprint: "test-parser", sourceFormat: "epub", parserProfile: "epub-v1", physicalUnitCount: 1, structureSource: "nav",
+    })),
     recurationContext: null,
     anchorResolverFingerprint: "test-resolver",
     inputSnapshot: run.inputSnapshot,

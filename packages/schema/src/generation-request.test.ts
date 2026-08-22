@@ -17,6 +17,10 @@ function candidateBook(bookKey = "advantage") {
     sourceGranularity: "paragraph" as const,
     traceabilityStatus: "ready" as const,
     parserFingerprint: "parser_test000001",
+    sourceFormat: "epub" as const,
+    parserProfile: "epub-v1",
+    physicalUnitCount: 12,
+    structureSource: "nav",
   };
 }
 
@@ -59,6 +63,43 @@ describe("candidateBookSummarySchema", () => {
 
   it("rejects a negative chapterCount", () => {
     expect(candidateBookSummarySchema.safeParse({ ...candidateBook(), chapterCount: -1 }).success).toBe(false);
+  });
+
+  it("accepts every first-batch ready sourceFormat", () => {
+    for (const sourceFormat of ["epub", "pdf", "docx", "html", "text"] as const) {
+      expect(candidateBookSummarySchema.safeParse({ ...candidateBook(), sourceFormat }).success).toBe(true);
+    }
+  });
+
+  it("rejects an unrecognized sourceFormat", () => {
+    expect(candidateBookSummarySchema.safeParse({ ...candidateBook(), sourceFormat: "not-a-format" }).success).toBe(false);
+  });
+
+  it("rejects an empty parserProfile", () => {
+    expect(candidateBookSummarySchema.safeParse({ ...candidateBook(), parserProfile: "" }).success).toBe(false);
+  });
+
+  it("rejects a negative physicalUnitCount", () => {
+    expect(candidateBookSummarySchema.safeParse({ ...candidateBook(), physicalUnitCount: -1 }).success).toBe(false);
+  });
+
+  it("accepts a zero physicalUnitCount (degenerate but not malformed)", () => {
+    expect(candidateBookSummarySchema.safeParse({ ...candidateBook(), physicalUnitCount: 0 }).success).toBe(true);
+  });
+
+  it("rejects an empty structureSource", () => {
+    expect(candidateBookSummarySchema.safeParse({ ...candidateBook(), structureSource: "" }).success).toBe(false);
+  });
+
+  it("requires sourceFormat/parserProfile/physicalUnitCount/structureSource — none are optional", () => {
+    const { sourceFormat: _f, ...withoutSourceFormat } = candidateBook();
+    const { parserProfile: _p, ...withoutParserProfile } = candidateBook();
+    const { physicalUnitCount: _u, ...withoutPhysicalUnitCount } = candidateBook();
+    const { structureSource: _s, ...withoutStructureSource } = candidateBook();
+    expect(candidateBookSummarySchema.safeParse(withoutSourceFormat).success).toBe(false);
+    expect(candidateBookSummarySchema.safeParse(withoutParserProfile).success).toBe(false);
+    expect(candidateBookSummarySchema.safeParse(withoutPhysicalUnitCount).success).toBe(false);
+    expect(candidateBookSummarySchema.safeParse(withoutStructureSource).success).toBe(false);
   });
 });
 

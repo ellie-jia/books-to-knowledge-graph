@@ -510,3 +510,35 @@ def test_resolver_fingerprint_contains_no_timestamp_or_local_path(capsys):
     out = capsys.readouterr().out
     assert "/" not in out
     assert "\\" not in out
+
+
+def test_parser_capabilities_prints_canonical_json_for_every_source_format(capsys):
+    assert main(["parser-capabilities", "--json"]) == 0
+    out = capsys.readouterr().out.strip()
+    payload = json.loads(out)
+    assert set(payload["formats"]) == {"epub", "pdf", "docx", "html", "text", "rtf", "calibre_ebook"}
+    for source_format in ("epub", "text", "html", "docx", "pdf"):
+        entry = payload["formats"][source_format]
+        assert entry["available"] is True
+        assert entry["descriptor"]["sourceFormat"] == source_format
+        assert entry["parserProfile"] == entry["descriptor"]["parserProfile"]
+    assert payload["formats"]["rtf"]["available"] is False
+    assert payload["formats"]["rtf"]["blockedReason"] == "format_not_enabled"
+    # 无多余空白、键已排序
+    assert out == json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def test_parser_capabilities_is_deterministic_and_carries_no_local_path(capsys):
+    main(["parser-capabilities", "--json"])
+    first = capsys.readouterr().out
+    main(["parser-capabilities", "--json"])
+    second = capsys.readouterr().out
+    assert first == second
+    assert "/Users" not in first
+    assert "\\" not in first
+
+
+def test_parser_capabilities_requires_the_json_flag():
+    """当前唯一支持的输出形态是 --json；省略它就是调用方的错误，明确拒绝而不是猜测格式。"""
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["parser-capabilities"])

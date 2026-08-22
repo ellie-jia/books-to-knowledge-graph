@@ -158,6 +158,15 @@ function testParserDescriptor(seed: string) {
   return { descriptor: { ...payload, parserFingerprint: fingerprint }, fingerprint };
 }
 
+/**
+ * Matches `writeAuthoritativeBook`'s own default seed (`parserFingerprintSeed ?? "parser_seed_default"`).
+ * Tests that construct a `getCurrentParserFingerprint` mock for reasons unrelated to descriptor
+ * drift (e.g. checking `new_key`/`removal` flows) must still report every already-active,
+ * default-seeded book as non-drifted, or `prepareUpdate`'s per-book drift check would spuriously
+ * promote it to rebuild-required and the test's later resume steps would see a stale change-set.
+ */
+const DEFAULT_ACTIVE_FINGERPRINT = testParserDescriptor("parser_seed_default").fingerprint;
+
 const PLACEHOLDER_ANCHOR_ID = "pa_000000000000";
 
 /** Writes a fully authoritative book (compiled + curation), with real bytes on disk at `relativePath`. */
@@ -167,10 +176,13 @@ async function writeAuthoritativeBook(
   relativePath: string,
   content: string,
   parserFingerprintSeed: string,
+  formatOverride?: { readonly sourceFormat: string; readonly parserProfile: string },
 ): Promise<{ readonly sha256: string; readonly parserFingerprint: string }> {
   const sha256 = sha256Of(content);
   await writeText(workspaceRoot, relativePath, content);
   const { descriptor, fingerprint } = testParserDescriptor(parserFingerprintSeed);
+  const sourceFormat = formatOverride?.sourceFormat ?? "epub";
+  const parserProfile = formatOverride?.parserProfile ?? "epub-v1";
 
   await writeText(
     workspaceRoot,
@@ -182,10 +194,10 @@ async function writeAuthoritativeBook(
       language: "zh-CN",
       sourceFile: relativePath,
       sourceSha256: sha256,
-      sourceFormat: "epub",
-      parserProfile: "epub-v1",
+      sourceFormat,
+      parserProfile,
       parserFingerprint: fingerprint,
-      parserDescriptor: descriptor,
+      parserDescriptor: { ...descriptor, sourceFormat, parserProfile },
       bookPackageSchemaVersion: 4,
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
@@ -196,6 +208,14 @@ async function writeAuthoritativeBook(
     workspaceRoot,
     `compiled/books/${bookKey}/chapters.json`,
     JSON.stringify({ bookKey, chapters: [{ chapterKey: "ch01", title: "第一章", order: 1, anchorIds: [PLACEHOLDER_ANCHOR_ID] }] }),
+  );
+  // summarizeCandidateBook (Task 8) reads physicalUnitCount/structureSource from here — a real
+  // authority Book Package always has this alongside manifest.json (books_to_kg.report.write_report
+  // runs unconditionally for every ready book), so the fixture must too.
+  await writeText(
+    workspaceRoot,
+    `compiled/books/${bookKey}/parse-report.json`,
+    JSON.stringify({ physicalUnitCount: 1, structureSource: "nav" }),
   );
   await writeText(
     workspaceRoot,
@@ -267,7 +287,13 @@ async function writeAuthoritativeBook(
   return { sha256, parserFingerprint: fingerprint };
 }
 
-type BookSpec = { readonly bookKey: string; readonly relativePath: string; readonly content: string; readonly parserFingerprintSeed?: string };
+type BookSpec = {
+  readonly bookKey: string;
+  readonly relativePath: string;
+  readonly content: string;
+  readonly parserFingerprintSeed?: string;
+  readonly formatOverride?: { readonly sourceFormat: string; readonly parserProfile: string };
+};
 
 /** Writes a fully self-consistent published Collection: collection.yaml, source-manifest.json, and every book's compiled+curation authority. */
 async function setupPublishedCollection(
@@ -282,12 +308,19 @@ async function setupPublishedCollection(
   const shaByBookKey = new Map<string, string>();
   const manifestFiles = [];
   for (const book of options.books) {
-    const { sha256 } = await writeAuthoritativeBook(workspaceRoot, book.bookKey, book.relativePath, book.content, book.parserFingerprintSeed ?? "parser_seed_default");
+    const { sha256 } = await writeAuthoritativeBook(
+      workspaceRoot,
+      book.bookKey,
+      book.relativePath,
+      book.content,
+      book.parserFingerprintSeed ?? "parser_seed_default",
+      book.formatOverride,
+    );
     shaByBookKey.set(book.bookKey, sha256);
     manifestFiles.push({
       sourceKey: book.bookKey,
       relativePath: book.relativePath,
-      format: "epub",
+      format: book.formatOverride?.sourceFormat ?? "epub",
       size: book.content.length,
       modifiedAt: "2026-01-01T00:00:00Z",
       sha256,
@@ -377,12 +410,17 @@ function submitRemoval(entries: RemovalDecisionSet["entries"]) {
  * "same_owner"` before reaching `awaiting_generation_review`. `update_fold_in` is the natural default
  * (product-spec §8.1: "保留现有 Skill，只合并新增或修改书籍"), never a handoff for `update`.
  */
-async function resolveThroughOwnSkill(workspaceRoot: string, runId: string) {
+async function resolveThroughOwnSkill(
+  workspaceRoot: string,
+  runId: string,
+  getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
+) {
   const result = await resolveUpdateSkillConflictChoice({
     workspaceRoot,
     runId,
     choice: { kind: "update_fold_in", renamedSkillName: null },
     getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    ...(getCurrentParserFingerprint ? { getCurrentParserFingerprint } : {}),
   });
   return result;
 }
@@ -522,6 +560,111 @@ describe("prepareUpdate — explicit --rebuild forces re-analyze even though not
     const result = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
 
     expect(result.outcome).toBe("awaiting_generation_review");
+    const candidateManifestPath = join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json");
+    const candidateManifest = JSON.parse(await readFile(candidateManifestPath, "utf8"));
+    expect(candidateManifest.bookKey).toBe("advantage");
+  }, 30_000);
+});
+
+describe("prepareUpdate — per-book descriptor drift (Task 8)", () => {
+  it("promotes a book whose own format+profile fingerprint drifted to rebuild-required and re-analyzes it, even though its source bytes are unchanged", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content", parserFingerprintSeed: "seed_stored" }],
+    });
+    // Same real-EPUB substitution as the explicit --rebuild test above: the manifest's sha must
+    // match real, parseable bytes since a promoted (rebuild-required) entry gets truly re-analyzed.
+    await buildReadyEpub(join(workspaceRoot, "data/books/advantage.epub"));
+    const epubBytes = await readFile(join(workspaceRoot, "data/books/advantage.epub"));
+    const epubSha = `sha256:${createHash("sha256").update(epubBytes).digest("hex")}`;
+    const manifestPath = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}/source-manifest.json`);
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    manifest.files[0].sha256 = epubSha;
+    await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
+
+    const storedFingerprint = testParserDescriptor("seed_stored").fingerprint;
+    const driftedCurrentFingerprint = testParserDescriptor("seed_current_differs").fingerprint;
+    expect(driftedCurrentFingerprint).not.toBe(storedFingerprint);
+
+    const getCurrentParserFingerprint = async (sourceFormat: string, parserProfile: string) => {
+      expect(sourceFormat).toBe("epub");
+      expect(parserProfile).toBe("epub-v1");
+      return driftedCurrentFingerprint;
+    };
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      getCurrentParserFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+    // Every resume step must recompute descriptor drift the same way prepare did, or its
+    // recomputed change-set hash will never match the one stored at prepare time.
+    const result = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId, getCurrentParserFingerprint);
+
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
+    const candidateManifestPath = join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json");
+    const candidateManifest = JSON.parse(await readFile(candidateManifestPath, "utf8"));
+    expect(candidateManifest.bookKey).toBe("advantage");
+  }, 30_000);
+
+  it("leaves a book unchanged when its own format+profile fingerprint still matches — no spurious rebuild", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content", parserFingerprintSeed: "seed_stored" }],
+    });
+    const stableFingerprint = testParserDescriptor("seed_stored").fingerprint;
+
+    const result = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      getCurrentParserFingerprint: async () => stableFingerprint,
+    });
+    expect(result.outcome).toBe("awaiting_skill_conflict_choice");
+    const outcome = await resolveThroughOwnSkill(workspaceRoot, result.run.runId);
+    expect(outcome.outcome).toBe("awaiting_generation_review");
+    // No re-analysis happened at all: the candidate compiled root was never even created.
+    await expect(
+      readFile(join(workspaceRoot, outcome.run.candidateRoot, "books/advantage/manifest.json")),
+    ).rejects.toThrow();
+  });
+
+  it("treats a missing capability (format the current Parser can't report on) as drift, not as unchanged", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content", parserFingerprintSeed: "seed_stored" }],
+    });
+    await buildReadyEpub(join(workspaceRoot, "data/books/advantage.epub"));
+    const epubBytes = await readFile(join(workspaceRoot, "data/books/advantage.epub"));
+    const epubSha = `sha256:${createHash("sha256").update(epubBytes).digest("hex")}`;
+    const manifestPath = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}/source-manifest.json`);
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    manifest.files[0].sha256 = epubSha;
+    await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
+
+    // Simulates a capability that is missing/unavailable for this book's format.
+    const getCurrentParserFingerprint = async () => null;
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      getCurrentParserFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+    const result = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId, getCurrentParserFingerprint);
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     const candidateManifestPath = join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json");
     const candidateManifest = JSON.parse(await readFile(candidateManifestPath, "utf8"));
     expect(candidateManifest.bookKey).toBe("advantage");
@@ -846,7 +989,9 @@ describe("added+reuse_active never invokes the Parser; added+new_key does", () =
       collectionId: COLLECTION_ID,
       routeKey: ROUTE_KEY,
       skillName: SKILL_NAME,
-      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+      // Same seed as "harvard" below — both are meant to read as not-drifted for this test's own
+      // getCurrentParserFingerprint mock, which (like production) only distinguishes by format.
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content", parserFingerprintSeed: "parser_shared" }],
     });
     // "harvard" is already an active bookKey elsewhere in authority inventory (active orphan).
     await writeAuthoritativeBook(workspaceRoot, "harvard", "data/other/harvard-original.epub", "HHH content", "parser_shared");
@@ -905,7 +1050,7 @@ describe("added+reuse_active never invokes the Parser; added+new_key does", () =
       workspaceRoot,
       runId: prepared.run.runId,
       assignment: submitAssignment([{ relativePath: entry.relativePath, sourceSha256: entry.sourceSha256, bookKey: "harvard", mode: "new_key" }]),
-      getCurrentParserFingerprint: async () => "parser_x",
+      getCurrentParserFingerprint: async () => DEFAULT_ACTIVE_FINGERPRINT,
       getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
     });
     expect(afterAssignment.outcome).toBe("awaiting_skill_conflict_choice");
@@ -1051,7 +1196,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
       workspaceRoot,
       runId: afterRemoval.run.runId,
       assignment: submitAssignment([{ relativePath: addedEntry.relativePath, sourceSha256: addedEntry.sourceSha256, bookKey: "book-d", mode: "new_key" }]),
-      getCurrentParserFingerprint: async () => "parser_x",
+      getCurrentParserFingerprint: async () => DEFAULT_ACTIVE_FINGERPRINT,
       getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
     });
 

@@ -80,6 +80,10 @@ const candidateBooks = [{
   sourceGranularity: "paragraph" as const,
   traceabilityStatus: "ready" as const,
   parserFingerprint: "parser_test000001",
+  sourceFormat: "epub" as const,
+  parserProfile: "epub-v1",
+  physicalUnitCount: 10,
+  structureSource: "nav",
 }];
 const skillDestinationChoices = [{
   root: ".agents/skills",

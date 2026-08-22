@@ -4,6 +4,7 @@ import {
   chaptersFileSchema,
   paragraphRecordSchema,
   anchorsFileSchema,
+  formatConfigSchema,
   parserConfigHash,
   parserDescriptorFingerprint,
 } from "./book-package.js";
@@ -166,6 +167,84 @@ describe("bookManifestSchema", () => {
         parserDescriptor: exponentDescriptor,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("bookManifestSchema — every first-batch ready sourceFormat's own formatConfig shape (Task 8)", () => {
+  function manifestFor(sourceFormat: "text" | "html" | "docx", parserProfile: string) {
+    const sharedFormatConfig = { ...formatConfig, sourceFormat };
+    const payload = { ...descriptorPayload, sourceFormat, parserProfile, formatConfig: sharedFormatConfig, parserConfigHash: parserConfigHash(sharedFormatConfig) };
+    const parserDescriptor = { ...payload, parserFingerprint: parserDescriptorFingerprint(payload) };
+    return { ...manifest, sourceFormat, parserProfile, parserFingerprint: parserDescriptor.parserFingerprint, parserDescriptor };
+  }
+
+  it("accepts text/html/docx — they currently share EPUB's exact formatConfig shape, only sourceFormat differs", () => {
+    expect(bookManifestSchema.safeParse(manifestFor("text", "text-v1")).success).toBe(true);
+    expect(bookManifestSchema.safeParse(manifestFor("html", "html-v1")).success).toBe(true);
+    expect(bookManifestSchema.safeParse(manifestFor("docx", "docx-v1")).success).toBe(true);
+  });
+
+  it("accepts a real PDF formatConfig — no nav/archive fields, its own resource-budget fields instead", () => {
+    const pdfFormatConfig = {
+      sourceFormat: "pdf" as const,
+      unicode_normalization: "NFC",
+      extraction_backend: "pypdf-v1",
+      min_paragraph_characters: 2,
+      min_paragraph_count: 50,
+      min_body_character_count: 20000,
+      min_chapter_paragraphs: 1,
+      text_unit_contract: "unicode-scalar-v1" as const,
+      max_paragraph_unicode_scalars: 12000 as const,
+      max_paragraph_utf8_bytes: 36000 as const,
+      max_source_bytes: 200 * 1024 * 1024,
+      max_pdf_indirect_objects: 500_000,
+      max_pdf_pages: 5_000,
+      max_extracted_characters_per_page: 200_000,
+      max_extracted_characters_total: 50_000_000,
+      parser_timeout_seconds: 120,
+      max_pdf_blank_page_ratio: 0.5,
+    };
+    const payload = {
+      ...descriptorPayload,
+      sourceFormat: "pdf" as const,
+      parserProfile: "pdf-text-v1",
+      extractionBackend: "pypdf-v1",
+      formatConfig: pdfFormatConfig,
+      parserConfigHash: parserConfigHash(pdfFormatConfig),
+    };
+    const parserDescriptor = { ...payload, parserFingerprint: parserDescriptorFingerprint(payload) };
+    const pdfManifest = {
+      ...manifest,
+      sourceFormat: "pdf" as const,
+      parserProfile: "pdf-text-v1",
+      parserFingerprint: parserDescriptor.parserFingerprint,
+      parserDescriptor,
+    };
+    expect(bookManifestSchema.safeParse(pdfManifest).success).toBe(true);
+  });
+
+  it("rejects a PDF formatConfig carrying an EPUB-only field like min_nav_coverage_ratio — PDF has no nav concept", () => {
+    const pdfFormatConfigWithNavField = {
+      sourceFormat: "pdf" as const,
+      unicode_normalization: "NFC",
+      extraction_backend: "pypdf-v1",
+      min_paragraph_characters: 2,
+      min_paragraph_count: 50,
+      min_body_character_count: 20000,
+      min_nav_coverage_ratio: 0.6,
+      min_chapter_paragraphs: 1,
+      text_unit_contract: "unicode-scalar-v1" as const,
+      max_paragraph_unicode_scalars: 12000 as const,
+      max_paragraph_utf8_bytes: 36000 as const,
+      max_source_bytes: 200 * 1024 * 1024,
+      max_pdf_indirect_objects: 500_000,
+      max_pdf_pages: 5_000,
+      max_extracted_characters_per_page: 200_000,
+      max_extracted_characters_total: 50_000_000,
+      parser_timeout_seconds: 120,
+      max_pdf_blank_page_ratio: 0.5,
+    };
+    expect(formatConfigSchema.safeParse(pdfFormatConfigWithNavField).success).toBe(false);
   });
 });
 

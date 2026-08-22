@@ -45,6 +45,7 @@ import {
   resolveUpdateSkillConflictChoice,
 } from "./update-coordinator.js";
 import { presentConfirmation } from "./generation-request-cli.js";
+import { currentParserFingerprintFor, runParserCapabilities } from "./parser-worker.js";
 import {
   prepareBuild,
   resolveBookKeyAssignment as resolveBuildBookKeyAssignment,
@@ -533,9 +534,16 @@ describe("update-coordinator's full chain reaches a real publish", () => {
   );
 });
 
-const neverCalledParserFingerprint = async (): Promise<string> => {
-  throw new Error("getCurrentParserFingerprint: not consumed by resolveUpdateBookKeyAssignment today, should never be invoked");
-};
+/**
+ * Was a "should never be invoked" throwing stub before Task 8: `resolveUpdateBookKeyAssignment`
+ * (and every other update resume step) now always queries this once per active bookKey to compute
+ * `descriptorDriftBookKeys`, even for scenarios unrelated to reuse_active. Every book in this file
+ * is genuinely analyzed by the real Parser subprocess, so its stored fingerprint always matches
+ * whatever the real, current EPUB capability reports — mirroring production's own
+ * `getCurrentParserFingerprint` in compile/cli.ts, not a fake/fixed value.
+ */
+const realUpdateParserFingerprint = async (sourceFormat: string, parserProfile: string): Promise<string | null> =>
+  currentParserFingerprintFor(await runParserCapabilities(), sourceFormat, parserProfile);
 
 describe("change-set classification matrix", () => {
   it(
@@ -574,7 +582,7 @@ describe("change-set classification matrix", () => {
         workspaceRoot,
         runId: prepared.run.runId,
         assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
-        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getCurrentParserFingerprint: realUpdateParserFingerprint,
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
       expect(assigned.outcome).toBe("awaiting_skill_conflict_choice");
@@ -1142,7 +1150,7 @@ describe("shared-reference vs last-reference book removal", () => {
         workspaceRoot,
         runId: preparedB.run.runId,
         assignment: { entries: addSharedEntries, assignmentHash: computeBookKeyAssignmentHash(addSharedEntries) },
-        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getCurrentParserFingerprint: realUpdateParserFingerprint,
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
       expect(assignedB.outcome).toBe("awaiting_skill_conflict_choice");
@@ -1965,7 +1973,7 @@ describe("combined added+removed+modified+Skill-conflict E2E", () => {
           workspaceRoot,
           runId,
           assignment: { entries: prematureBookKeyEntries, assignmentHash: computeBookKeyAssignmentHash(prematureBookKeyEntries) },
-          getCurrentParserFingerprint: neverCalledParserFingerprint,
+          getCurrentParserFingerprint: realUpdateParserFingerprint,
           getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
         }),
       ).rejects.toThrow(/awaiting_book_keys/);
@@ -1993,7 +2001,7 @@ describe("combined added+removed+modified+Skill-conflict E2E", () => {
         workspaceRoot,
         runId,
         assignment: { entries: prematureBookKeyEntries, assignmentHash: computeBookKeyAssignmentHash(prematureBookKeyEntries) },
-        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getCurrentParserFingerprint: realUpdateParserFingerprint,
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
       expect(assigned.outcome).toBe("awaiting_skill_conflict_choice");
@@ -2162,7 +2170,7 @@ describe("build->owner-update handoff", () => {
         workspaceRoot,
         runId: childRun.runId,
         assignment: { entries: childEntries, assignmentHash: computeBookKeyAssignmentHash(childEntries) },
-        getCurrentParserFingerprint: neverCalledParserFingerprint,
+        getCurrentParserFingerprint: realUpdateParserFingerprint,
         getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
       });
       expect(childAssigned.outcome).toBe("awaiting_skill_conflict_choice");

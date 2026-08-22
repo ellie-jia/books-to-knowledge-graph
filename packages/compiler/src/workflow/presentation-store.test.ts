@@ -37,6 +37,7 @@ function presentation(revision: number, overrides: Record<string, unknown> = {})
     candidateBooks: [{
       bookKey: "advantage", title: "优势谈判", chapterCount: 68, paragraphCount: 2400,
       sourceGranularity: "paragraph", traceabilityStatus: "complete", parserFingerprint: "parser-1",
+      sourceFormat: "epub", parserProfile: "epub-v1", physicalUnitCount: 68, structureSource: "nav",
     }],
     skillDestinationChoices: [
       { root: ".agents/skills", skillOutputPath: ".agents/skills/x", rootState: "existing", recommended: true },

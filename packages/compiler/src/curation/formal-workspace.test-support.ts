@@ -141,6 +141,14 @@ function manifestPayload(bookKey: string, title: string, overrides: ManifestOver
   };
 }
 
+/** `summarizeCandidateBook` (Task 8) reads this alongside manifest.json — a real authority Book
+ * Package always has one (books_to_kg.report.write_report runs unconditionally for every ready
+ * book), so every fixture book here needs one too, even though these test books are all EPUB and
+ * don't otherwise exercise multi-format facts. */
+function parseReportPhysicalFactsPayload() {
+  return { physicalUnitCount: 1, structureSource: "nav" };
+}
+
 function chaptersPayload(bookKey: string, anchors: readonly BuiltAnchor[]) {
   return {
     bookKey,
@@ -311,6 +319,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
   await writeJson(join(root, "compiled/books/book-a/chapters.json"), chaptersPayload("book-a", bookAAnchors));
   await writeJson(join(root, "compiled/books/book-a/anchors.json"), anchorsPayload("book-a", bookAAnchors));
   await writeFile(join(root, "compiled/books/book-a/paragraphs.jsonl"), paragraphsPayload(bookAAnchors), "utf8");
+  await writeJson(join(root, "compiled/books/book-a/parse-report.json"), parseReportPhysicalFactsPayload());
 
   await writeJson(
     join(root, "compiled/books/book-b/manifest.json"),
@@ -326,6 +335,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     paragraphsPayload(bookBAnchors),
     "utf8",
   );
+  await writeJson(join(root, "compiled/books/book-b/parse-report.json"), parseReportPhysicalFactsPayload());
 
   if (options.includeUnrelatedBook) {
     await mkdir(join(root, "compiled/books/book-unrelated"), { recursive: true });
@@ -346,6 +356,7 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
       paragraphsPayload(BOOK_B_ANCHORS),
       "utf8",
     );
+    await writeJson(join(root, "compiled/books/book-unrelated/parse-report.json"), parseReportPhysicalFactsPayload());
   }
 
   const bookAMap = bookMapYaml("book-a", "core-concept", "core-concept-item", options.bookAQuoteHint ?? "核心概念");

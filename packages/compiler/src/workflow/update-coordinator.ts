@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, recurationContextSchema, type CurationProfile } from "@bkg/schema";
+import { WORKFLOW_RUN_SCHEMA_VERSION, bookManifestSchema, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, recurationContextSchema, type CurationProfile } from "@bkg/schema";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type {
   BookKeyAssignment,
@@ -41,6 +41,7 @@ import {
 import { computeCurationTransferManifest } from "./curation-transfer.js";
 import { recurationRequiredStages } from "./recuration.js";
 import { locateCollection, readAuthoritativeSourceManifest, type LocatedCollection } from "./locate-collection.js";
+import { readLegacyBookAuthorityIdentity } from "./legacy-book-package-v3.js";
 import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
 import { materializeChapterChunkRequests, prepareChapterAnalysis, type ChapterAnalysisBook } from "../chapter-analysis/materialize.js";
@@ -242,6 +243,7 @@ function buildInputSnapshot(
 export async function recomputeAndVerifyChangeSet(
   workspaceRoot: string,
   run: WorkflowRun,
+  getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
 ): Promise<{ readonly changeSet: ChangeSet; readonly located: LocatedCollection }> {
   const located = await locateCollection(workspaceRoot, run.targetCollectionId);
   const authorityManifest = await readAuthoritativeSourceManifest(workspaceRoot, run.targetCollectionId);
@@ -255,7 +257,13 @@ export async function recomputeAndVerifyChangeSet(
     relativePath: file.relativePath,
     sha256: file.sha256,
   }));
-  const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys });
+  // Must recompute descriptorDriftBookKeys the exact same way prepareUpdate() did — the stored
+  // run.changeSetHash was computed with it, so a resume that silently drops it here would always
+  // (wrongly) report "change-set 已过期" for any run that ever involved descriptor drift.
+  const descriptorDriftBookKeys = getCurrentParserFingerprint
+    ? await computeDescriptorDriftBookKeys(workspaceRoot, located.collection.bookKeys, getCurrentParserFingerprint)
+    : [];
+  const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys, descriptorDriftBookKeys });
   if (computeChangeSetHash(changeSet) !== run.changeSetHash) {
     throw new UpdateCoordinatorError(
       `run ${run.runId}：权威 source manifest 自 prepare 后发生了变化，change-set 已过期，需要重新 prepare`,
@@ -606,6 +614,56 @@ export type UpdateCoordinatorResult =
   | { readonly outcome: "cancelled"; readonly run: WorkflowRun }
   | { readonly outcome: "blocked"; readonly run: WorkflowRun };
 
+// --- Per-book Parser descriptor drift (Task 8) ----------------------------------------------------
+
+type ActiveBookParserIdentity = {
+  readonly sourceFormat: string;
+  readonly parserProfile: string;
+  readonly parserFingerprint: string;
+};
+
+/**
+ * Reads one active bookKey's own `(sourceFormat, parserProfile, parserFingerprint)`, dispatching
+ * on the manifest's own declared `bookPackageSchemaVersion` — v4 is read as a strict `BookManifest`,
+ * v3 only through Task 3's one-way `readLegacyBookAuthorityIdentity` (never as a `BookManifest`).
+ * A v3 book's `parserProfile` is always the synthetic `"epub-v3-legacy"`, which no real adapter
+ * ever reports — so it always drifts under `computeDescriptorDriftBookKeys`, correctly forcing the
+ * v3→v4 migration rebuild it needs (product-spec §8.2, Task 8 Step 2).
+ */
+async function readActiveBookParserIdentity(workspaceRoot: string, bookKey: string): Promise<ActiveBookParserIdentity> {
+  const manifestPath = join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey, "manifest.json");
+  const raw: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+  if ((raw as { bookPackageSchemaVersion?: unknown } | null)?.bookPackageSchemaVersion === 4) {
+    const manifest = bookManifestSchema.parse(raw);
+    return { sourceFormat: manifest.sourceFormat, parserProfile: manifest.parserProfile, parserFingerprint: manifest.parserFingerprint };
+  }
+  const legacy = await readLegacyBookAuthorityIdentity(workspaceRoot, bookKey);
+  return { sourceFormat: legacy.sourceFormat, parserProfile: legacy.parserProfile, parserFingerprint: legacy.legacyParserFingerprint };
+}
+
+/**
+ * The sorted, deduplicated set of active bookKeys whose own format+profile fingerprint no longer
+ * matches what the current Parser reports — independent of whether their source bytes changed at
+ * all. A missing capability (format unavailable, or a `parserProfile` the current Parser doesn't
+ * recognize) is treated identically to a mismatch: fail-closed, never silently "unchanged"
+ * (product-spec §8.2 decision: "capability 缺失时对应书 fail-closed，不退化为 reuse").
+ */
+async function computeDescriptorDriftBookKeys(
+  workspaceRoot: string,
+  activeBookKeys: readonly string[],
+  getCurrentParserFingerprint: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
+): Promise<readonly string[]> {
+  const drifted: string[] = [];
+  for (const bookKey of activeBookKeys) {
+    const identity = await readActiveBookParserIdentity(workspaceRoot, bookKey);
+    const current = await getCurrentParserFingerprint(identity.sourceFormat, identity.parserProfile);
+    if (current === null || current !== identity.parserFingerprint) {
+      drifted.push(bookKey);
+    }
+  }
+  return [...drifted].sort();
+}
+
 // --- Step 1: prepare -----------------------------------------------------------------------------
 
 export type PrepareUpdateOptions = {
@@ -618,6 +676,14 @@ export type PrepareUpdateOptions = {
   readonly profile?: "quick" | "standard" | "deep";
   readonly recurate?: boolean;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  /**
+   * The current Parser fingerprint for a `(sourceFormat, parserProfile)` pair, or `null` when
+   * that pair isn't currently available (Task 8, product-spec §8.2). Queried once per active
+   * bookKey to compute `descriptorDriftBookKeys` — see `computeDescriptorDriftBookKeys`. Omitted
+   * entirely skips per-book descriptor-drift detection (callers that don't care about it, e.g.
+   * most fixture-driven tests, never need to construct this).
+   */
+  readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly clock?: () => string;
 };
 
@@ -638,7 +704,10 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     bookKey: file.bookKey,
   }));
   const current: readonly CurrentSourceFile[] = eligibleFiles.map((file) => ({ relativePath: file.relativePath, sha256: file.sha256 }));
-  const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys });
+  const descriptorDriftBookKeys = options.getCurrentParserFingerprint
+    ? await computeDescriptorDriftBookKeys(workspaceRoot, located.collection.bookKeys, options.getCurrentParserFingerprint)
+    : [];
+  const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys, descriptorDriftBookKeys });
   const changeSetHash = computeChangeSetHash(changeSet);
   const initialInputSnapshot = buildInputSnapshot(snapshot.sourceInputs, eligibleFiles, changeSet);
 
@@ -829,6 +898,7 @@ export type ResolveRemovalConfirmationOptions = {
   readonly runId: string;
   readonly removalDecision: RemovalDecisionSet;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly clock?: () => string;
 };
 
@@ -849,7 +919,7 @@ export async function resolveRemovalConfirmation(options: ResolveRemovalConfirma
 
   // The returned change-set itself is discarded — its only job here is the drift check inside
   // recomputeAndVerifyChangeSet; the effective change-set below (post keep_previous) supersedes it.
-  const { located } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const { located } = await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
 
   // `keep_previous` (product-spec §11.2) re-verifies that source at its old path right now — a
   // decision this coordinator made at prepare time is never trusted blindly at resume time.
@@ -945,7 +1015,7 @@ export type ResolveUpdateBookKeyAssignmentOptions = {
   readonly workspaceRoot: string;
   readonly runId: string;
   readonly assignment: BookKeyAssignment;
-  readonly getCurrentParserFingerprint: () => Promise<string>;
+  readonly getCurrentParserFingerprint: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly clock?: () => string;
 };
@@ -978,7 +1048,7 @@ export async function resolveUpdateBookKeyAssignment(
     seenBookKeys.add(entry.bookKey);
   }
 
-  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
   const outcome = await computeConditionalOutcome({
     workspaceRoot,
     runId,
@@ -1044,6 +1114,7 @@ export type ResolveUpdateSkillConflictChoiceOptions = {
   readonly runId: string;
   readonly choice: SkillConflictChoice;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+  readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly skillOutputRoot?: string;
   readonly clock?: () => string;
 };
@@ -1077,7 +1148,7 @@ export async function resolveUpdateSkillConflictChoice(
       .map((file) => file.bookKey)
       .filter((key): key is string => key !== null),
   )].sort();
-  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
   const affectedBookKeys = computeAffectedBookKeys(
     changeSet,
     run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [],
@@ -1137,6 +1208,7 @@ export type ResolveGenerationConfirmationOptions = {
   readonly workspaceRoot: string;
   readonly runId: string;
   readonly generationDecision: GenerationDecision;
+  readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly clock?: () => string;
 };
 
@@ -1167,7 +1239,7 @@ export async function resolveGenerationConfirmation(
   assertGenerationDecisionBookKeys(generationRequest, generationDecision);
   assertGenerationDecisionMatchesRequest(generationRequest, generationDecision);
 
-  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
   await assertConfirmedSkillDestinationAuthorized(
     workspaceRoot,
     generationDecision.skillName,

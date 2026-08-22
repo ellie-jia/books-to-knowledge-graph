@@ -241,6 +241,60 @@ export async function reuseAuthorityBookPackage(options: ReuseActiveOptions): Pr
   );
 }
 
+// --- parser-capabilities: per-format descriptor query, used for reuse_active identity checks ----
+
+export type ParserFormatCapability = {
+  readonly available: boolean;
+  readonly parserProfile: string | null;
+  readonly descriptor: Readonly<Record<string, unknown>> & { readonly parserFingerprint?: string } | null;
+  readonly blockedReason: string | null;
+  readonly parserTimeoutSeconds: number | null;
+};
+
+export type ParserCapabilitiesReport = {
+  readonly schemaVersion: number;
+  readonly formats: Readonly<Record<string, ParserFormatCapability>>;
+};
+
+let cachedParserCapabilities: ParserCapabilitiesReport | null = null;
+
+/**
+ * Spawns `parser-capabilities --json` once per process and caches the result — this is a pure
+ * function of the locked venv (no book-specific input), so re-querying mid-run would only add
+ * latency, never new information. See `books_to_kg.capabilities.build_capabilities_report()`.
+ */
+export async function runParserCapabilities(): Promise<ParserCapabilitiesReport> {
+  if (cachedParserCapabilities !== null) return cachedParserCapabilities;
+  const { stdout } = await execFileAsync(
+    "uv",
+    ["run", "--directory", PARSER_DIR, "books-to-knowledge-graph", "parser-capabilities", "--json"],
+    { cwd: REPO_ROOT },
+  );
+  const parsed = JSON.parse(stdout) as ParserCapabilitiesReport;
+  cachedParserCapabilities = parsed;
+  return parsed;
+}
+
+/**
+ * The current Parser fingerprint for one `(sourceFormat, parserProfile)` pair, or `null` when
+ * that exact pair isn't currently available — an unregistered format, or a `parserProfile` that
+ * no longer matches what's actually reported (e.g. a legacy v3 book's `epub-v3-legacy` profile,
+ * which no real adapter ever produces). Callers must treat `null` the same as a fingerprint
+ * mismatch — never as "unchanged" — so a book whose currentness can't be verified never silently
+ * qualifies for `reuse_active` (product-spec §8.2: "capability 缺失时对应书 fail-closed，不退化为 reuse").
+ */
+export function currentParserFingerprintFor(
+  report: ParserCapabilitiesReport,
+  sourceFormat: string,
+  parserProfile: string,
+): string | null {
+  const entry = report.formats[sourceFormat];
+  if (!entry || !entry.available || entry.descriptor === null || entry.parserProfile !== parserProfile) {
+    return null;
+  }
+  return entry.descriptor.parserFingerprint ?? null;
+}
+
 // --- Dispatch by assignment mode ------------------------------------------------------------------
 
 export type ResolveBookPackageOptions = {

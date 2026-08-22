@@ -104,6 +104,15 @@ export type ClassifyChangesOptions = {
    * `unchanged` — never `renamed` — to `rebuild-required` with reason `explicit_rebuild`.
    */
   readonly explicitRebuildBookKeys?: readonly string[];
+  /**
+   * bookKeys whose own `sourceFormat + parserProfile` fingerprint has drifted since this book was
+   * last analyzed (see `parser-worker.ts`'s per-book capability comparison) — independent of the
+   * collection-wide `toolchainDrift` sweep, which promotes every book regardless of format.
+   * Promotes only the listed bookKeys' `unchanged`/`renamed` entries to `rebuild-required` with
+   * reason `descriptor_drift`; a key that's already `modified` or `removed` is left alone, since
+   * those already carry their own classification and don't need special promotion.
+   */
+  readonly descriptorDriftBookKeys?: readonly string[];
 };
 
 function sortByKey<T>(items: readonly T[], key: (item: T) => string): T[] {
@@ -288,10 +297,18 @@ export function classifyChanges(
     }
   }
 
-  // toolchainDrift: promotes both remaining `unchanged` and all `renamed` (hash unchanged either way).
-  let finalRenamed = renamed;
-  if (options.toolchainDrift) {
-    for (const entry of unchanged) {
+  // descriptor_drift: promotes unchanged/renamed entries that need a fresh Parser pass even
+  // though their source bytes didn't change — either every book (collection-wide toolchainDrift,
+  // e.g. Book Package schema or Anchor Resolver fingerprint changed) or just the specific books
+  // whose own format+profile fingerprint drifted (descriptorDriftBookKeys). toolchainDrift alone
+  // already covers everything, so the two options simply combine without conflict.
+  const descriptorDriftBookKeys = new Set(options.descriptorDriftBookKeys ?? []);
+  const needsDescriptorRebuild = (bookKey: string): boolean =>
+    options.toolchainDrift === true || descriptorDriftBookKeys.has(bookKey);
+
+  const remainingUnchanged: UnchangedEntry[] = [];
+  for (const entry of unchanged) {
+    if (needsDescriptorRebuild(entry.bookKey)) {
       rebuildRequired.push({
         kind: "rebuild-required",
         previousPath: entry.path,
@@ -301,9 +318,15 @@ export function classifyChanges(
         reason: "descriptor_drift",
         parseRequired: true,
       });
+    } else {
+      remainingUnchanged.push(entry);
     }
-    unchanged = [];
-    for (const entry of renamed) {
+  }
+  unchanged = remainingUnchanged;
+
+  const finalRenamed: RenamedEntry[] = [];
+  for (const entry of renamed) {
+    if (needsDescriptorRebuild(entry.bookKey)) {
       rebuildRequired.push({
         kind: "rebuild-required",
         previousPath: entry.previousPath,
@@ -313,8 +336,9 @@ export function classifyChanges(
         reason: "descriptor_drift",
         parseRequired: true,
       });
+    } else {
+      finalRenamed.push(entry);
     }
-    finalRenamed = [];
   }
 
   return {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sha256Schema, semanticKeySchema, sourceGranularitySchema, traceabilityStatusSchema } from "./primitives.js";
+import { sourceFormatSchema } from "./book-package.js";
 import { chapterTransferManifestSchema } from "./chapter-transfer.js";
 import { curationProfileSchema } from "./curation-profile.js";
 import { curationTransferManifestSchema } from "./curation-transfer.js";
@@ -31,6 +32,19 @@ export const candidateBookSummarySchema = z
     sourceGranularity: sourceGranularitySchema,
     traceabilityStatus: traceabilityStatusSchema,
     parserFingerprint: z.string().min(1),
+    /** Task 8: the format this book was actually parsed from — the confirmation display must
+     * show real facts ("PDF · 218 页 · 24 章"), not assume every candidate is EPUB. */
+    sourceFormat: sourceFormatSchema,
+    /** The deterministic parsing-backend identifier (e.g. "pdf-text-v1") — distinct from
+     * `curationProfile` (quick/standard/deep semantic curation budget); never abbreviate either
+     * to a shared "profile" term (product-spec §8.2). */
+    parserProfile: z.string().min(1),
+    /** This source's physical unit count in its own format's terms: EPUB linear spine items,
+     * PDF pages, DOCX/HTML/text always 1 (single logical document). */
+    physicalUnitCount: z.number().int().nonnegative(),
+    /** Where this book's structure/chapter boundaries came from — format-flavored values (EPUB:
+     * ncx/nav/none; PDF: outline/single_document; DOCX/HTML/text: headings/single_document). */
+    structureSource: z.string().min(1),
   })
   .strict();
 

@@ -226,6 +226,82 @@ describe("classifyChanges — toolchain drift", () => {
   });
 });
 
+describe("classifyChanges — per-book descriptor drift", () => {
+  it("promotes only the matching bookKey's unchanged entry, leaving other books unchanged", () => {
+    const previous = [prev("a.epub", HASH, "book-a"), prev("b.pdf", OTHER_HASH, "book-b")];
+    const current = [curr("a.epub", HASH), curr("b.pdf", OTHER_HASH)];
+
+    const result = classifyChanges(previous, current, { descriptorDriftBookKeys: ["book-b"] });
+
+    expect(result.unchanged.map((entry) => entry.bookKey)).toEqual(["book-a"]);
+    expect(result.rebuildRequired).toEqual([
+      {
+        kind: "rebuild-required",
+        previousPath: "b.pdf",
+        currentPath: "b.pdf",
+        sha256: OTHER_HASH,
+        bookKey: "book-b",
+        reason: "descriptor_drift",
+        parseRequired: true,
+      },
+    ]);
+  });
+
+  it("also promotes a renamed (hash-unchanged) entry for a drifted bookKey", () => {
+    const previous = [prev("a.pdf", HASH, "book-a")];
+    const current = [curr("renamed.pdf", HASH)];
+
+    const result = classifyChanges(previous, current, { descriptorDriftBookKeys: ["book-a"] });
+
+    expect(result.renamed).toEqual([]);
+    expect(result.rebuildRequired).toEqual([
+      {
+        kind: "rebuild-required",
+        previousPath: "a.pdf",
+        currentPath: "renamed.pdf",
+        sha256: HASH,
+        bookKey: "book-a",
+        reason: "descriptor_drift",
+        parseRequired: true,
+      },
+    ]);
+  });
+
+  it("does not affect a modified or removed bookKey — those already carry their own classification", () => {
+    const previous = [prev("a.epub", HASH, "book-a"), prev("b.pdf", OTHER_HASH, "book-b")];
+    const current = [curr("a.epub", THIRD_HASH)];
+
+    const result = classifyChanges(previous, current, { descriptorDriftBookKeys: ["book-a", "book-b"] });
+
+    expect(result.modified).toEqual([
+      { kind: "modified", path: "a.epub", previousSha256: HASH, currentSha256: THIRD_HASH, bookKey: "book-a", parseRequired: true },
+    ]);
+    expect(result.removed).toEqual([{ kind: "removed", path: "b.pdf", sha256: OTHER_HASH, bookKey: "book-b" }]);
+    expect(result.rebuildRequired).toEqual([]);
+  });
+
+  it("is a no-op when empty or omitted — same result as not passing the option at all", () => {
+    const previous = [prev("a.epub", HASH, "book-a")];
+    const current = [curr("a.epub", HASH)];
+
+    const withoutOption = classifyChanges(previous, current);
+    const withEmptyArray = classifyChanges(previous, current, { descriptorDriftBookKeys: [] });
+
+    expect(withEmptyArray).toEqual(withoutOption);
+    expect(withoutOption.unchanged).toHaveLength(1);
+  });
+
+  it("combined with toolchainDrift, still promotes everything (collection-wide sweep already covers it)", () => {
+    const previous = [prev("a.epub", HASH, "book-a"), prev("b.pdf", OTHER_HASH, "book-b")];
+    const current = [curr("a.epub", HASH), curr("b.pdf", OTHER_HASH)];
+
+    const result = classifyChanges(previous, current, { toolchainDrift: true, descriptorDriftBookKeys: ["book-b"] });
+
+    expect(result.unchanged).toEqual([]);
+    expect(result.rebuildRequired.map((entry) => entry.bookKey).sort()).toEqual(["book-a", "book-b"]);
+  });
+});
+
 describe("classifyChanges — input validation", () => {
   it("rejects a previous file with no bookKey", () => {
     expect(() => classifyChanges([{ relativePath: "a.epub", sha256: HASH, bookKey: "" }], [])).toThrow(

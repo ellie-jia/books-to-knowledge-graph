@@ -48,6 +48,7 @@ import {
   resolveBuildGenerationConfirmation,
   resolveSkillConflictChoice,
 } from "../workflow/build-coordinator.js";
+import { currentParserFingerprintFor, runParserCapabilities } from "../workflow/parser-worker.js";
 import { readRun } from "../workflow/run-store.js";
 import {
   prepareUpdate,
@@ -616,17 +617,15 @@ async function runWebBuildForWorkspace(workspaceRoot: string): Promise<void> {
   await cp(source, destination, { recursive: true, force: true });
 }
 
-async function getCurrentParserFingerprint(): Promise<string> {
-  const { stdout } = await execFileAsync(
-    "uv",
-    ["run", "--directory", join(REPO_ROOT, "parser"), "books-to-knowledge-graph", "parser-fingerprint"],
-    { cwd: REPO_ROOT },
-  );
-  const fingerprint = stdout.trim();
-  if (!/^parser_[a-f0-9]{12}$/.test(fingerprint)) {
-    throw new Error(`Parser 返回了非法 fingerprint：${fingerprint}`);
-  }
-  return fingerprint;
+/**
+ * The current Parser fingerprint for one book's own `(sourceFormat, parserProfile)` — not a
+ * single global EPUB-only value, since a mixed-format Collection's PDF/DOCX/HTML/text books each
+ * live in their own fingerprint space (Task 8, product-spec §8.2). `null` means that exact pair
+ * isn't currently available; callers must treat that the same as a mismatch, never as "unchanged".
+ */
+async function getCurrentParserFingerprint(sourceFormat: string, parserProfile: string): Promise<string | null> {
+  const report = await runParserCapabilities();
+  return currentParserFingerprintFor(report, sourceFormat, parserProfile);
 }
 
 export type ReadyToPublishRun = Extract<Awaited<ReturnType<typeof readRun>>["run"], { status: "ready_to_publish" }>;

@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
 import {
   generationRequestSchema,
   type CandidateBookSummary,
@@ -9,6 +12,26 @@ import {
 import { hashCanonical } from "../fingerprint.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
 import { assertCurationTransferManifestHash } from "./curation-transfer.js";
+
+/**
+ * Only the fields `summarizeCandidateBook` needs — deliberately not `.strict()`: `parse-report.json`
+ * carries many more fields (see `books_to_kg.report.build_report`) that are free to grow without
+ * this reader breaking. `physicalUnitCount`/`structureSource` live only in this report, not in the
+ * Book Package manifest (Task 7) — `sourceFormat`/`parserProfile` are read from the manifest
+ * instead, since a `reuse_active` book's candidate directory always has a manifest but may carry
+ * over a stale-looking report from whichever run last actually parsed it.
+ */
+const parseReportPhysicalFactsSchema = z.object({
+  physicalUnitCount: z.number().int().nonnegative(),
+  structureSource: z.string().min(1),
+});
+
+async function readParseReportPhysicalFacts(
+  candidatePackageDir: string,
+): Promise<{ readonly physicalUnitCount: number; readonly structureSource: string }> {
+  const raw = await readFile(join(candidatePackageDir, "parse-report.json"), "utf8");
+  return parseReportPhysicalFactsSchema.parse(JSON.parse(raw));
+}
 
 /**
  * Builds the real, machine-verifiable confirmation summary shown to the Agent before a generation
@@ -27,9 +50,18 @@ export class GenerationRequestError extends Error {
 
 export type { CandidateBookSummary, GenerationConfirmationDefaults, GenerationRequest, GenerationRequestInput };
 
-/** Reads a candidate Book Package (already written under the run's candidate root) for its real facts. */
+/**
+ * Reads a candidate Book Package (already written under the run's candidate root) for its real
+ * facts. `physicalUnitCount`/`structureSource` live only in `parse-report.json` (Task 7), not the
+ * manifest — `reuse_active` copies the whole candidate package directory byte-for-byte (see
+ * `reuseAuthorityBookPackage` in parser-worker.ts), so the report is always present there too,
+ * carried over from whichever run last actually parsed this book.
+ */
 export async function summarizeCandidateBook(candidatePackageDir: string): Promise<CandidateBookSummary> {
-  const { manifest, chapters, paragraphs } = await readBookPackageFiles(candidatePackageDir);
+  const [{ manifest, chapters, paragraphs }, { physicalUnitCount, structureSource }] = await Promise.all([
+    readBookPackageFiles(candidatePackageDir),
+    readParseReportPhysicalFacts(candidatePackageDir),
+  ]);
   return {
     bookKey: manifest.bookKey,
     title: manifest.title,
@@ -38,6 +70,10 @@ export async function summarizeCandidateBook(candidatePackageDir: string): Promi
     sourceGranularity: manifest.sourceGranularity,
     traceabilityStatus: manifest.traceabilityStatus,
     parserFingerprint: manifest.parserFingerprint,
+    sourceFormat: manifest.sourceFormat,
+    parserProfile: manifest.parserProfile,
+    physicalUnitCount,
+    structureSource,
   };
 }
 

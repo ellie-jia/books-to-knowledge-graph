@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -152,6 +152,13 @@ async function writeActiveBook(
       bookKey,
       chapters: [{ chapterKey: "ch01", title: "第一章", order: 1, anchorIds: [placeholderAnchorId] }],
     }),
+  );
+  // summarizeCandidateBook (Task 8) reads physicalUnitCount/structureSource from here — a real
+  // authority Book Package always has one alongside manifest.json.
+  await writeText(
+    workspaceRoot,
+    `compiled/books/${bookKey}/parse-report.json`,
+    JSON.stringify({ physicalUnitCount: 1, structureSource: "nav" }),
   );
   await writeText(
     workspaceRoot,
@@ -778,4 +785,109 @@ describe("resolveSkillConflictChoice", () => {
     const renameRequest = JSON.parse(await readFile(join(workspaceRootB, renameResult.run.requestPath!), "utf8"));
     expect(overwriteRequest.requestHash).not.toBe(renameRequest.requestHash);
   }, 30_000);
+});
+
+// --- Task 8 Step 4: mixed EPUB+PDF+DOCX+Markdown directory E2E to the confirmation boundary -------
+
+const MULTIFORMAT_FIXTURES = join(PARSER_DIR, "tests/fixtures/multiformat");
+
+describe("mixed-format directory build — EPUB + PDF + DOCX + Markdown to the confirmation boundary", () => {
+  it("all four formats reach the same generation presentation, each with its own real sourceFormat/parserProfile", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await mkdir(join(workspaceRoot, "data/books"), { recursive: true });
+    await Promise.all([
+      cp(join(MULTIFORMAT_FIXTURES, "ready/structured-book.epub"), join(workspaceRoot, "data/books/a.epub")),
+      cp(join(MULTIFORMAT_FIXTURES, "ready/text-layer-book.pdf"), join(workspaceRoot, "data/books/b.pdf")),
+      cp(join(MULTIFORMAT_FIXTURES, "ready/structured-book.docx"), join(workspaceRoot, "data/books/c.docx")),
+      cp(join(MULTIFORMAT_FIXTURES, "ready/plain-book.md"), join(workspaceRoot, "data/books/d.md")),
+    ]);
+
+    const prepared = await prepareBuild({
+      workspaceRoot,
+      inputExpressions: ["data/books"],
+      proposedSkillName: "multiformat-mix",
+    });
+    expect(prepared.run.status).toBe("awaiting_book_keys");
+    if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+    expect(prepared.run.pendingBookKeys.map((entry) => entry.relativePath).sort()).toEqual([
+      "data/books/a.epub", "data/books/b.pdf", "data/books/c.docx", "data/books/d.md",
+    ]);
+
+    const bookKeyByPath: Record<string, string> = {
+      "data/books/a.epub": "book-epub", "data/books/b.pdf": "book-pdf",
+      "data/books/c.docx": "book-docx", "data/books/d.md": "book-text",
+    };
+    const assignment = submitAssignment(
+      prepared.run.pendingBookKeys.map((entry) => ({
+        relativePath: entry.relativePath, sourceSha256: entry.sourceSha256,
+        bookKey: bookKeyByPath[entry.relativePath]!, mode: "new_key" as const,
+      })),
+    );
+    const result = await resolveBookKeyAssignment({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      assignment,
+      // new_key never triggers the reuse_active identity check — no real value needed here.
+      getCurrentParserFingerprint: async () => "parser_unused_for_new_key",
+      getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
+    });
+
+    expect(result.outcome).toBe("awaiting_generation_review");
+    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
+    const request = JSON.parse(await readFile(join(workspaceRoot, result.run.requestPath!), "utf8"));
+    const booksByKey = Object.fromEntries(
+      (request.candidateBooks as { bookKey: string; sourceFormat: string; traceabilityStatus: string }[]).map(
+        (book) => [book.bookKey, book],
+      ),
+    );
+    expect(Object.keys(booksByKey).sort()).toEqual(["book-docx", "book-epub", "book-pdf", "book-text"]);
+    expect(booksByKey["book-epub"]).toMatchObject({ sourceFormat: "epub", traceabilityStatus: "ready" });
+    expect(booksByKey["book-pdf"]).toMatchObject({ sourceFormat: "pdf", traceabilityStatus: "ready" });
+    expect(booksByKey["book-docx"]).toMatchObject({ sourceFormat: "docx", traceabilityStatus: "ready" });
+    expect(booksByKey["book-text"]).toMatchObject({ sourceFormat: "text", traceabilityStatus: "ready" });
+  }, 60_000);
+
+  it("an image-only (ocr_required) PDF among otherwise-ready books leaves the run unconfirmed at awaiting_book_keys, never silently dropping the others", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await mkdir(join(workspaceRoot, "data/books"), { recursive: true });
+    await Promise.all([
+      cp(join(MULTIFORMAT_FIXTURES, "ready/structured-book.epub"), join(workspaceRoot, "data/books/a.epub")),
+      cp(join(MULTIFORMAT_FIXTURES, "blocked/image-only-book.pdf"), join(workspaceRoot, "data/books/scanned.pdf")),
+    ]);
+
+    const prepared = await prepareBuild({
+      workspaceRoot,
+      inputExpressions: ["data/books"],
+      proposedSkillName: "multiformat-blocked",
+    });
+    if (prepared.run.status !== "awaiting_book_keys") throw new Error("unreachable");
+    const assignment = submitAssignment(
+      prepared.run.pendingBookKeys.map((entry) => ({
+        relativePath: entry.relativePath, sourceSha256: entry.sourceSha256,
+        bookKey: entry.relativePath.endsWith(".epub") ? "ready-book" : "scanned-book",
+        mode: "new_key" as const,
+      })),
+    );
+
+    await expect(
+      resolveBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment,
+        getCurrentParserFingerprint: async () => "parser_unused_for_new_key",
+        getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
+      }),
+    ).rejects.toThrow(/ocr_required/);
+
+    // The run itself must still be sitting exactly where it was — never silently advanced past
+    // the unconfirmed boundary just because ready-book alone would have qualified. Entries are
+    // processed in relativePath order, so a.epub (processed first) may leave a candidate
+    // manifest behind, but scanned.pdf (ocr_required) never gets one — analyze only writes a
+    // Book Package for a ready book — and neither ever reaches a confirmable run state.
+    const { run } = await readRun(workspaceRoot, prepared.run.runId);
+    expect(run.status).toBe("awaiting_book_keys");
+    await expect(
+      readFile(join(workspaceRoot, run.candidateRoot, "books/scanned-book/manifest.json")),
+    ).rejects.toThrow();
+  }, 60_000);
 });

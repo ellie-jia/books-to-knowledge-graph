@@ -9,10 +9,12 @@ import {
   ParserTimeoutError,
   ParserWorkerError,
   buildAnalyzeArgv,
+  currentParserFingerprintFor,
   resolveBookPackageForAssignment,
   resolveNewBookPackage,
   reuseAuthorityBookPackage,
   runAnalyzeForBook,
+  runParserCapabilities,
 } from "./parser-worker.js";
 
 const execFileAsync = promisify(execFile);
@@ -243,5 +245,45 @@ describe("runAnalyzeForBook — wall-clock timeout kills a hung child", () => {
     ).rejects.toThrow(ParserTimeoutError);
 
     await expect(readFile(join(candidateCompiledRoot, "books/hangs-forever/manifest.json"))).rejects.toThrow();
+  }, 15_000);
+});
+
+describe("runParserCapabilities — real parser-capabilities subprocess", () => {
+  it("reports every registered format as available with a real descriptor, and rtf/calibre_ebook as blocked", async () => {
+    const report = await runParserCapabilities();
+    for (const sourceFormat of ["epub", "pdf", "docx", "html", "text"]) {
+      const entry = report.formats[sourceFormat];
+      expect(entry?.available).toBe(true);
+      expect(entry?.descriptor?.sourceFormat).toBe(sourceFormat);
+      expect(entry?.parserProfile).toBe(entry?.descriptor?.parserProfile);
+    }
+    expect(report.formats.rtf?.available).toBe(false);
+    expect(report.formats.rtf?.blockedReason).toBe("format_not_enabled");
+    expect(report.formats.calibre_ebook?.available).toBe(false);
+  }, 15_000);
+});
+
+describe("currentParserFingerprintFor — pure lookup, fail-closed on any mismatch", () => {
+  it("returns the descriptor's fingerprint when sourceFormat and parserProfile both match", async () => {
+    const report = await runParserCapabilities();
+    const epubEntry = report.formats.epub!;
+    expect(currentParserFingerprintFor(report, "epub", epubEntry.parserProfile!)).toBe(
+      epubEntry.descriptor!.parserFingerprint,
+    );
+  }, 15_000);
+
+  it("returns null for an unregistered format", async () => {
+    const report = await runParserCapabilities();
+    expect(currentParserFingerprintFor(report, "rtf", "anything")).toBeNull();
+  }, 15_000);
+
+  it("returns null when the profile doesn't match the currently reported one — e.g. a legacy v3 profile name", async () => {
+    const report = await runParserCapabilities();
+    expect(currentParserFingerprintFor(report, "epub", "epub-v3-legacy")).toBeNull();
+  }, 15_000);
+
+  it("returns null for a source format the report doesn't even know about", async () => {
+    const report = await runParserCapabilities();
+    expect(currentParserFingerprintFor(report, "not-a-real-format", "x")).toBeNull();
   }, 15_000);
 });

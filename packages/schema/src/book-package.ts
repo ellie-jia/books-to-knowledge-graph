@@ -22,31 +22,73 @@ export const sourceFormatSchema = z.enum(["epub", "pdf", "docx", "html", "text",
 export type SourceFormat = z.infer<typeof sourceFormatSchema>;
 
 /**
- * The only format config shape implemented so far. Adding a new `sourceFormat` means adding
- * a new discriminated-union member here, not widening this one — non-EPUB descriptors must
- * never be forced to carry EPUB-only fields like `min_nav_coverage_ratio`.
+ * epub/text/html/docx currently share one Python `ParserConfig` dataclass (`config.py`) — this
+ * schema reflects that real on-disk shape, not an aspiration. It's deliberately *not* collapsed
+ * into a single non-discriminated shape: the day any of these formats gets its own dataclass
+ * (mirroring PDF's `PdfParserConfig`), only that one member needs to change, the other three and
+ * every existing manifest stay exactly as they are.
  */
-const epubFormatConfigSchema = z
+function sharedFormatConfigSchema<Format extends string>(sourceFormat: Format) {
+  return z
+    .object({
+      sourceFormat: z.literal(sourceFormat),
+      unicode_normalization: z.string().min(1),
+      extraction_backend: z.string().min(1),
+      min_paragraph_characters: z.number().int().positive(),
+      min_paragraph_count: z.number().int().positive(),
+      min_body_character_count: z.number().int().positive(),
+      min_nav_coverage_ratio: z.number().positive().max(1),
+      min_chapter_paragraphs: z.number().int().positive(),
+      max_archive_entries: z.number().int().positive(),
+      max_entry_uncompressed_bytes: z.number().int().positive(),
+      max_total_uncompressed_bytes: z.number().int().positive(),
+      max_compression_ratio: z.number().positive(),
+      text_unit_contract: z.literal("unicode-scalar-v1"),
+      max_paragraph_unicode_scalars: z.literal(MAX_PARAGRAPH_UNICODE_SCALARS),
+      max_paragraph_utf8_bytes: z.literal(MAX_PARAGRAPH_UTF8_BYTES),
+    })
+    .strict();
+}
+
+const epubFormatConfigSchema = sharedFormatConfigSchema("epub");
+const textFormatConfigSchema = sharedFormatConfigSchema("text");
+const htmlFormatConfigSchema = sharedFormatConfigSchema("html");
+const docxFormatConfigSchema = sharedFormatConfigSchema("docx");
+
+/**
+ * PDF has its own Python `PdfParserConfig` dataclass (`config.py`) — no nav/archive-safety
+ * fields (PDF isn't ZIP-based, has no nav concept), plus PDF-only untrusted-input resource
+ * budgets and the blank-page-ratio eligibility threshold (Task 7).
+ */
+const pdfFormatConfigSchema = z
   .object({
-    sourceFormat: z.literal("epub"),
+    sourceFormat: z.literal("pdf"),
     unicode_normalization: z.string().min(1),
     extraction_backend: z.string().min(1),
     min_paragraph_characters: z.number().int().positive(),
     min_paragraph_count: z.number().int().positive(),
     min_body_character_count: z.number().int().positive(),
-    min_nav_coverage_ratio: z.number().positive().max(1),
     min_chapter_paragraphs: z.number().int().positive(),
-    max_archive_entries: z.number().int().positive(),
-    max_entry_uncompressed_bytes: z.number().int().positive(),
-    max_total_uncompressed_bytes: z.number().int().positive(),
-    max_compression_ratio: z.number().positive(),
     text_unit_contract: z.literal("unicode-scalar-v1"),
     max_paragraph_unicode_scalars: z.literal(MAX_PARAGRAPH_UNICODE_SCALARS),
     max_paragraph_utf8_bytes: z.literal(MAX_PARAGRAPH_UTF8_BYTES),
+    max_source_bytes: z.number().int().positive(),
+    max_pdf_indirect_objects: z.number().int().positive(),
+    max_pdf_pages: z.number().int().positive(),
+    max_extracted_characters_per_page: z.number().int().positive(),
+    max_extracted_characters_total: z.number().int().positive(),
+    parser_timeout_seconds: z.number().int().positive(),
+    max_pdf_blank_page_ratio: z.number().positive().max(1),
   })
   .strict();
 
-export const formatConfigSchema = z.discriminatedUnion("sourceFormat", [epubFormatConfigSchema]);
+export const formatConfigSchema = z.discriminatedUnion("sourceFormat", [
+  epubFormatConfigSchema,
+  pdfFormatConfigSchema,
+  docxFormatConfigSchema,
+  htmlFormatConfigSchema,
+  textFormatConfigSchema,
+]);
 
 type FormatConfigDescriptor = z.infer<typeof formatConfigSchema>;
 

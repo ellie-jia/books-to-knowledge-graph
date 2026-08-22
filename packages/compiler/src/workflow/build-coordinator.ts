@@ -361,7 +361,7 @@ async function assertEntryIdentityMatches(
   workspaceRoot: string,
   entry: BookKeyAssignmentEntry,
   activeBookKeys: ReadonlySet<string>,
-  getCurrentParserFingerprint: () => Promise<string>,
+  getCurrentParserFingerprint: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
 ): Promise<void> {
   const isActive = activeBookKeys.has(entry.bookKey);
   if (entry.mode === "new_key") {
@@ -376,8 +376,11 @@ async function assertEntryIdentityMatches(
     throw new BuildCoordinatorError(`${entry.bookKey} 的来源 SHA 与 active Book Package manifest 不匹配，拒绝复用，请分配新的 bookKey`);
   }
   if (entry.mode === "reuse_active") {
-    const currentParserFingerprint = await getCurrentParserFingerprint();
-    if (manifest.parserFingerprint !== currentParserFingerprint) {
+    // 按这本书自己的 sourceFormat + parserProfile 查询——不是单一全局 fingerprint，混合格式的
+    // Collection 里 PDF/DOCX/HTML/text 各自有自己的 fingerprint 空间（Task 8）。查不到（格式未
+    // 注册、或 parserProfile 是旧 legacy 名称）一律当作漂移处理，不允许 reuse_active。
+    const currentParserFingerprint = await getCurrentParserFingerprint(manifest.sourceFormat, manifest.parserProfile);
+    if (currentParserFingerprint === null || manifest.parserFingerprint !== currentParserFingerprint) {
       throw new BuildCoordinatorError(`${entry.bookKey} 的工具链已漂移，不能 reuse_active；请改用 reuse_identity_rebuild`);
     }
   }
@@ -429,7 +432,7 @@ export type ResolveBookKeyAssignmentOptions = {
   readonly assignment: BookKeyAssignment;
   /** Skill root to search under; defaults to `.agents/skills` (product-spec §8.1's project default). */
   readonly skillOutputRoot?: string;
-  readonly getCurrentParserFingerprint: () => Promise<string>;
+  readonly getCurrentParserFingerprint: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly clock?: () => string;
 };

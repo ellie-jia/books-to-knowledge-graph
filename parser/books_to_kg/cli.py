@@ -15,6 +15,7 @@ from pathlib import Path
 
 from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock, publication_lock
 from books_to_kg.canonical import dumps, dumps_file
+from books_to_kg.capabilities import build_capabilities_report
 from books_to_kg.config import DEFAULT_PARSER_CONFIG, default_parser_config_for_format, parser_fingerprint
 from books_to_kg.curation.book_package import BookPackageReadError
 from books_to_kg.curation.commands import LockInternalError, run_lock_internal
@@ -120,6 +121,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(
         "parser-fingerprint",
         help="打印当前 Parser 默认配置与实现的确定性 fingerprint",
+    )
+
+    capabilities = sub.add_parser(
+        "parser-capabilities",
+        help="打印每个已知 source format 的解析能力：available、完整 descriptor、blocked reason",
+    )
+    capabilities.add_argument(
+        "--json", action="store_true", required=True, help="必需；当前唯一支持的输出形态"
     )
 
     lock_broker = sub.add_parser("hold-book-lock", help=argparse.SUPPRESS)
@@ -500,6 +509,9 @@ def main(argv: list[str] | None = None) -> int:
         return _resolver_fingerprint(args)
     if args.command == "parser-fingerprint":
         sys.stdout.write(parser_fingerprint(DEFAULT_PARSER_CONFIG) + "\n")
+        return 0
+    if args.command == "parser-capabilities":
+        print(dumps(build_capabilities_report()))
         return 0
     if args.command == "resolve":
         return _resolve(args)

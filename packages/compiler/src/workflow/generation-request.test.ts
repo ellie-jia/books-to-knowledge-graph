@@ -71,6 +71,10 @@ describe("summarizeCandidateBook", () => {
       sourceGranularity: "paragraph",
       traceabilityStatus: "ready",
       parserFingerprint: TEST_PARSER_FINGERPRINT,
+      sourceFormat: "epub",
+      parserProfile: "epub-v1",
+      physicalUnitCount: 1,
+      structureSource: "nav",
     });
   });
 
