@@ -27,6 +27,7 @@ import { generateConnectionCandidates } from "./connection-candidates.js";
 import {
   buildConnectionClosureLock,
   computeConnectionClosureLockHash,
+  replayConnectionClosureLock,
   writeConnectionClosureLock,
 } from "./connection-closure-lock.js";
 import { buildConnectionDispositionReceipt } from "./connection-disposition.js";
@@ -429,6 +430,23 @@ describe("publication candidate connection validation", () => {
 
     await expect(validatePublicationCandidateConnections(root, routeKey))
       .rejects.toThrow(/candidate|closure|hash|accepted/i);
+  });
+
+  it("replaying an old lock fails closed as soon as any Book Map byte changes underneath it", async () => {
+    root = await mkdtemp(join(tmpdir(), "bkg-connection-validation-"));
+    const lock = await writeLockFor([bookMap("alpha"), bookMap("beta")], [acceptedConnection()]);
+
+    // The lock itself is left exactly as sealed — only the on-disk Book Map moves underneath it,
+    // the way a later, unrelated edit (or this session's own drift-only rebuild) could.
+    const alphaPath = join(root, "curation", "books", "alpha", "book-map.yaml");
+    const parsedAlpha = bookMapSchema.parse(parseYaml(await readFile(alphaPath, "utf8")));
+    await writeFile(alphaPath, stringifyYaml(bookMapSchema.parse({
+      ...parsedAlpha,
+      focus_summary: `${parsedAlpha.focus_summary} — unaudited edit`,
+    })), "utf8");
+
+    await expect(replayConnectionClosureLock({ root, routeKey, lock }))
+      .rejects.toThrow(/Book Map SHA mismatch/);
   });
 });
 

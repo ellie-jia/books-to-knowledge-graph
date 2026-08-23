@@ -17,6 +17,7 @@ import {
   type WorkflowRun,
   qualityReviewSchema,
   themeSummaryAssessmentFileSchema,
+  type BookMap,
 } from "@bkg/schema";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { lockBook } from "../curation/lock-book.js";
@@ -329,6 +330,62 @@ export async function declareAddedBookInCandidateCuration(
     bookMapHash,
     digestSetHash,
   }].sort((left, right) => left.bookKey.localeCompare(right.bookKey));
+  await writeFile(lockPath, canonicalJsonFile({ ...lock, promotionCommitments }), "utf8");
+}
+
+/**
+ * The edit counterpart of `declareAddedBookInCandidateCuration`: legitimately changes an *existing*
+ * bookKey's candidate Book Map content rather than creating a new one. `quality-facts.ts`'s
+ * `finalization-completeness` check requires every bookKey whose candidate Book Map bytes differ
+ * from authority to have a matching promotion-finalization receipt and `curation.lock.json`
+ * commitment — a bare `writeFile` of `book-map.yaml` alone (skipping this bookkeeping) is exactly
+ * the unaudited edit that check exists to catch. Collection membership and the book's own Book
+ * Package/anchor lock are left untouched, since the underlying source never changed — only the
+ * curated content did, exactly as an Agent's own book-maps-stage edit would leave it.
+ */
+export async function declareBookMapChangeInCandidateCuration(
+  curationRoot: string,
+  routeKey: string,
+  bookKey: string,
+  mutate: (bookMap: BookMap) => BookMap,
+): Promise<void> {
+  const bookMapPath = join(curationRoot, "books", bookKey, "book-map.yaml");
+  const before = bookMapSchema.parse(parseYaml(await readFile(bookMapPath, "utf8")));
+  const bookMap = bookMapSchema.parse(mutate(before));
+  await writeYaml(bookMapPath, bookMap);
+
+  const assessmentSetHash = hashCanonical({ fixture: "promotion-assessment-set", bookKey });
+  const bookMapHash = hashCanonical(bookMap);
+  const digestSetHash = hashCanonical([]);
+  const receiptContent = {
+    schemaVersion: 1 as const,
+    bookKey,
+    assessmentSetHash,
+    bookMapHash,
+    digestSetHash,
+    mappings: [],
+    identityTransitions: bookMap.items.map((item) => ({
+      itemKey: item.key,
+      status: "active" as const,
+      promotionOriginHash: hashCanonical({ fixture: "promotion-origin", bookKey, itemKey: item.key }),
+      nodeContentHash: hashCanonical(item),
+    })),
+  };
+  const receipt = promotionFinalizationReceiptSchema.parse({
+    ...receiptContent,
+    receiptHash: hashCanonical(receiptContent),
+  });
+  const runRoot = dirname(resolve(curationRoot));
+  const receiptPath = join(runRoot, "agent-curation/candidates/promotion-finalizations", `${bookKey}.json`);
+  await mkdir(dirname(receiptPath), { recursive: true });
+  await writeFile(receiptPath, canonicalJsonFile(receipt), "utf8");
+
+  const lockPath = join(curationRoot, "collections", routeKey, "curation.lock.json");
+  const lock = curationLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+  const promotionCommitments = [
+    ...lock.promotionCommitments.filter((entry) => entry.bookKey !== bookKey),
+    { bookKey, assessmentSetHash, finalizationReceiptHash: receipt.receiptHash, bookMapHash, digestSetHash },
+  ].sort((left, right) => left.bookKey.localeCompare(right.bookKey));
   await writeFile(lockPath, canonicalJsonFile({ ...lock, promotionCommitments }), "utf8");
 }
 
@@ -806,6 +863,14 @@ export type DriveUpdateToPublishOptions = {
   readonly omitFixtureQualityReview?: boolean;
   /** See `FinalizeReadyRunOptions.onStep`. */
   readonly onStep?: TransactionStepHook;
+  /**
+   * Forwarded to the internal `resolveUpdateSkillConflictChoice`'s own change-set re-verification
+   * (Task 8's per-book descriptor drift). Omitted by every caller that doesn't care about parser
+   * drift — passing it changes what `classifyChanges` considers `rebuildRequired`, so it must be
+   * the *same* function `prepareUpdate` was given, or the re-verified change-set hash won't match
+   * the one `prepareUpdate` already bound to this run.
+   */
+  readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
 };
 
 /**
@@ -836,6 +901,7 @@ export async function resolveUpdateRunToReadyToPublish(
     runId,
     choice: { kind: "update_fold_in", renamedSkillName: null },
     getAnchorResolverFingerprint: options.deps.getAnchorResolverFingerprint,
+    ...(options.getCurrentParserFingerprint ? { getCurrentParserFingerprint: options.getCurrentParserFingerprint } : {}),
   });
   if (afterSkillChoice.run.status !== "awaiting_generation_review") {
     throw new Error(`resolveUpdateRunToReadyToPublish: 内部错误，期望 awaiting_generation_review，实际 ${afterSkillChoice.run.status}`);
@@ -860,7 +926,12 @@ export async function resolveUpdateRunToReadyToPublish(
     presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
   };
 
-  const afterConfirmation = await resolveGenerationConfirmation({ workspaceRoot, runId, generationDecision });
+  const afterConfirmation = await resolveGenerationConfirmation({
+    workspaceRoot,
+    runId,
+    generationDecision,
+    ...(options.getCurrentParserFingerprint ? { getCurrentParserFingerprint: options.getCurrentParserFingerprint } : {}),
+  });
   if (afterConfirmation.run.status === "awaiting_curation") {
     if (options.onAwaitingCuration) {
       await options.onAwaitingCuration(

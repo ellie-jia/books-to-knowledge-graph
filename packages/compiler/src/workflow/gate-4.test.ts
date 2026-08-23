@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import {
+  bookManifestSchema,
   bookMapSchema,
   connectionsSchema,
   connectionClosureLockSchema,
   curationLockSchema,
   generationRequestSchema,
+  publicationSourceManifestSchema,
   workflowRunSchema,
   workflowPublicationReceiptSchema,
   type BookKeyAssignment,
@@ -23,6 +25,7 @@ import {
   buildRealEpub,
   confirmCurationAndAdvanceToReadyToPublish,
   declareAddedBookInCandidateCuration,
+  declareBookMapChangeInCandidateCuration,
   deriveRenameRouteKey,
   driveUpdateRenameToPublish,
   driveUpdateRunToPublish,
@@ -55,6 +58,9 @@ import { activateHandoffChild } from "./handoff.js";
 import { replayConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
+import { writeLegacyV3AuthorityWorkspace } from "./legacy-v3-authority.test-support.js";
+import { readLegacyBookAuthorityIdentity } from "./legacy-book-package-v3.js";
+import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
 
 /**
  * Gate 4 change matrix & fault-injection E2E — see docs/plans/2026-08-05-p0-f-end-to-end-build-
@@ -544,6 +550,14 @@ describe("update-coordinator's full chain reaches a real publish", () => {
  */
 const realUpdateParserFingerprint = async (sourceFormat: string, parserProfile: string): Promise<string | null> =>
   currentParserFingerprintFor(await runParserCapabilities(), sourceFormat, parserProfile);
+
+/**
+ * Forces every active bookKey into `descriptorDriftBookKeys` (Task 8) without touching any source
+ * byte: a real, freshly-parsed book's recorded `parserFingerprint` never equals this fixed string,
+ * so `computeDescriptorDriftBookKeys` always calls it a mismatch. Used by the Task 11 Step 2 closure
+ * lock tests, which need a genuine rebuild-required classification with content held constant.
+ */
+const driftedParserFingerprint = async (): Promise<string | null> => "pf_task11_step2_forced_drift";
 
 describe("change-set classification matrix", () => {
   it(
@@ -2491,5 +2505,246 @@ describe("formal CLI's finalizeReadyWorkflowRun — real Rename derivation + boo
       expect([...authorityCollectionYaml.bookKeys].sort()).toEqual(["alpha", "beta"]);
     },
     30_000,
+  );
+});
+
+describe("legacy v3 authority → v4 migration (Task 11)", () => {
+  it(
+    "migrates a real legacy v3 EPUB Collection to v4 through a real update, keeping old authority frozen until publish",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const collectionId = "019d1a00-0000-7000-8000-0000000000c0";
+      const legacy = await writeLegacyV3AuthorityWorkspace({
+        workspaceRoot,
+        collectionId,
+        skillName: "gate4-legacy-v3",
+        bookLabels: ["legacy-alpha", "legacy-beta"],
+      });
+
+      // The legacy readers recognize this real on-disk shape and form migration input from it.
+      for (const book of legacy.books) {
+        const identity = await readLegacyBookAuthorityIdentity(workspaceRoot, book.bookKey);
+        expect(identity.sourceFormat).toBe("epub");
+        expect(identity.parserProfile).toBe("epub-v3-legacy");
+        expect(identity.anchorMigrationInputs.length).toBeGreaterThan(0);
+      }
+      const legacyInventory = await readAuthoritySourceInventoryForUpdate(workspaceRoot, collectionId);
+      expect(legacyInventory.requiresSchemaMigration).toBe(true);
+      expect(legacyInventory.files.map((file) => file.parserProfile)).toEqual(["epub-v3-legacy", "epub-v3-legacy"]);
+
+      const oldManifestRaw = await readFile(join(workspaceRoot, "compiled/books", legacy.books[0]!.bookKey, "manifest.json"), "utf8");
+      const oldSourceManifestRaw = await readFile(join(workspaceRoot, "compiled/collections", collectionId, "source-manifest.json"), "utf8");
+
+      // Real drift detection: today's Parser never reports the synthetic "epub-v3-legacy" profile,
+      // so every book in this Collection is classified as needing a rebuild — a real, current parse.
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: collectionId,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+        getCurrentParserFingerprint: realUpdateParserFingerprint,
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+      // Nothing written to authority yet — merely detecting drift never touches it.
+      expect(await readFile(join(workspaceRoot, "compiled/books", legacy.books[0]!.bookKey, "manifest.json"), "utf8")).toBe(oldManifestRaw);
+      expect(await readFile(join(workspaceRoot, "compiled/collections", collectionId, "source-manifest.json"), "utf8")).toBe(oldSourceManifestRaw);
+
+      const readyRun = await resolveUpdateRunToReadyToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "Legacy v3 Migration Test",
+        skillName: "gate4-legacy-v3",
+        skillOutputPath: ".agents/skills/gate4-legacy-v3",
+        deps: realPublishDeps(workspaceRoot),
+        getCurrentParserFingerprint: realUpdateParserFingerprint,
+      });
+      await finalizeReadyRun({
+        workspaceRoot,
+        run: readyRun,
+        allBookKeys: legacy.books.map((book) => book.bookKey),
+        sourceInputs: ["data/books"],
+        deps: realPublishDeps(workspaceRoot),
+        getCurrentParserFingerprint: realUpdateParserFingerprint,
+      });
+      await runPublish({ routeKeys: [legacy.routeKey], allowFixture: false, dryRun: false }, realPublishDeps(workspaceRoot));
+
+      // Authority is now strictly v4 — the normal, non-legacy loaders accept it outright.
+      for (const book of legacy.books) {
+        const manifestRaw = JSON.parse(await readFile(join(workspaceRoot, "compiled/books", book.bookKey, "manifest.json"), "utf8"));
+        const manifest = bookManifestSchema.parse(manifestRaw);
+        expect(manifest.sourceFormat).toBe("epub");
+        expect(manifest.parserProfile).not.toBe("epub-v3-legacy");
+        expect(manifest.bookPackageSchemaVersion).toBe(4);
+      }
+      const newSourceManifestRaw = JSON.parse(await readFile(join(workspaceRoot, "compiled/collections", collectionId, "source-manifest.json"), "utf8"));
+      const newSourceManifest = publicationSourceManifestSchema.parse(newSourceManifestRaw);
+      expect(newSourceManifest.files).toHaveLength(2);
+      expect(newSourceManifest.files.every((file) => file.parserProfile !== "epub-v3-legacy")).toBe(true);
+
+      // The old v3/v1 shapes are truly gone — a real cutover, never a permanent dual-read shim.
+      await expect(readLegacyBookAuthorityIdentity(workspaceRoot, legacy.books[0]!.bookKey)).rejects.toThrow();
+    },
+    60_000,
+  );
+});
+
+describe("closure-lock durability under parser drift (Task 11 Step 2)", () => {
+  it(
+    "a drift-only rebuild with byte-identical candidate Book Maps inherits the exact same closure lock",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000d2",
+        skillName: "gate4-drift-inherit",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const lockPath = join(workspaceRoot, "curation/collections", bootstrap.routeKey, "connection-closure.lock.json");
+      const oldLock = connectionClosureLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+      const bookMapBytesBefore = new Map(await Promise.all(bootstrap.books.map(async (book) =>
+        [book.bookKey, await readFile(join(workspaceRoot, "curation/books", book.bookKey, "book-map.yaml"), "utf8")] as const,
+      )));
+
+      // Real drift detection: force both books' recorded parser fingerprint to mismatch, with
+      // nothing about their source bytes or candidate Book Maps ever touched.
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: bootstrap.routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+        getCurrentParserFingerprint: driftedParserFingerprint,
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      const readyRun = await resolveUpdateRunToReadyToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-drift-inherit",
+        skillOutputPath: ".agents/skills/gate4-drift-inherit",
+        deps: realPublishDeps(workspaceRoot),
+        getCurrentParserFingerprint: driftedParserFingerprint,
+      });
+
+      await finalizeReadyRun({
+        workspaceRoot,
+        run: readyRun,
+        allBookKeys: bootstrap.books.map((book) => book.bookKey),
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        getCurrentParserFingerprint: driftedParserFingerprint,
+      });
+      await runPublish({ routeKeys: [bootstrap.routeKey], allowFixture: false, dryRun: false }, realPublishDeps(workspaceRoot));
+
+      // Book Package v4 was genuinely regenerated (a real drift-required rebuild), but neither
+      // candidate Book Map was ever touched — seedCandidateCurationForUpdate only ever mirrors
+      // existing authority content unless something explicitly edits it.
+      for (const book of bootstrap.books) {
+        const raw = await readFile(join(workspaceRoot, "curation/books", book.bookKey, "book-map.yaml"), "utf8");
+        expect(raw).toBe(bookMapBytesBefore.get(book.bookKey));
+      }
+
+      const newLock = connectionClosureLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+      expect(newLock.bookMapSha256).toEqual(oldLock.bookMapSha256);
+      expect(newLock.lockHash).toBe(oldLock.lockHash);
+      await replayConnectionClosureLock({ root: workspaceRoot, routeKey: bootstrap.routeKey, lock: newLock });
+    },
+    60_000,
+  );
+
+  it(
+    "a candidate Book Map change under drift forces a fresh, receipt-bound closure lock; a missing current receipt fails closed first",
+    async () => {
+      const workspaceRoot = await freshWorkspaceRoot();
+      const bootstrap = await bootstrapPublishedCollection({
+        workspaceRoot,
+        collectionId: "019d1a00-0000-7000-8000-0000000000d3",
+        skillName: "gate4-drift-regenerate",
+        bookLabels: ["alpha", "beta"],
+        runPublishDeps: realPublishDeps(workspaceRoot),
+      });
+      const routeKey = bootstrap.routeKey;
+      const collectionYamlPath = join(workspaceRoot, "curation/collections", routeKey, "collection.yaml");
+      const lockPath = join(workspaceRoot, "curation/collections", routeKey, "connection-closure.lock.json");
+      const alphaBookMapPath = join(workspaceRoot, "curation/books/alpha/book-map.yaml");
+      const collectionYamlBefore = await readFile(collectionYamlPath, "utf8");
+      const lockBefore = await readFile(lockPath, "utf8");
+      const alphaBookMapBefore = await readFile(alphaBookMapPath, "utf8");
+
+      const prepared = await prepareUpdate({
+        workspaceRoot,
+        target: routeKey,
+        getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+        getCurrentParserFingerprint: driftedParserFingerprint,
+      });
+      expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+
+      const readyRun = await resolveUpdateRunToReadyToPublish({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        collectionName: "占位 Collection（2 本书）",
+        skillName: "gate4-drift-regenerate",
+        skillOutputPath: ".agents/skills/gate4-drift-regenerate",
+        deps: realPublishDeps(workspaceRoot),
+        getCurrentParserFingerprint: driftedParserFingerprint,
+        onAwaitingCuration: (curationRoot) =>
+          declareBookMapChangeInCandidateCuration(curationRoot, routeKey, "alpha", (map) => ({
+            ...map,
+            items: map.items.map((item) => ({ ...item, summary: `${item.summary}（drift rebuild candidate edit）` })),
+          })),
+      });
+      const runId = readyRun.runId;
+      const receiptPath = join(
+        workspaceRoot,
+        ".work/collections",
+        runId,
+        "agent-curation/candidates/connection-disposition-receipt.json",
+      );
+      const correctReceiptRaw = await readFile(receiptPath, "utf8");
+
+      // Attack: the current run's disposition receipt goes missing right before finalize. The
+      // candidate's inherited closure lock no longer binds alpha's changed Book Map (its SHA moved),
+      // so this must fall through to requiring a fresh, receipt-bound lock — never silently fall
+      // back to replaying the now-stale inherited one.
+      await rm(receiptPath);
+      await expect(
+        finalizeReadyRun({
+          workspaceRoot,
+          run: readyRun,
+          allBookKeys: bootstrap.books.map((book) => book.bookKey),
+          sourceInputs: [SOURCE_BOOKS_DIR],
+          deps: realPublishDeps(workspaceRoot),
+          getCurrentParserFingerprint: driftedParserFingerprint,
+        }),
+      ).rejects.toThrow();
+
+      // Authority was never touched by the failed attempt.
+      expect(await readFile(collectionYamlPath, "utf8")).toBe(collectionYamlBefore);
+      expect(await readFile(lockPath, "utf8")).toBe(lockBefore);
+      expect(await readFile(alphaBookMapPath, "utf8")).toBe(alphaBookMapBefore);
+
+      // Restore the correct receipt — still genuinely bound to this exact candidate set, since
+      // nothing about the candidate changed between the failed attempt and this retry — and finalize
+      // the same still-ready_to_publish run again.
+      const stillReady = await readReadyToPublishRun(workspaceRoot, runId);
+      await writeFile(receiptPath, correctReceiptRaw, "utf8");
+      await finalizeReadyRun({
+        workspaceRoot,
+        run: stillReady,
+        allBookKeys: bootstrap.books.map((book) => book.bookKey),
+        sourceInputs: [SOURCE_BOOKS_DIR],
+        deps: realPublishDeps(workspaceRoot),
+        getCurrentParserFingerprint: driftedParserFingerprint,
+      });
+      await runPublish({ routeKeys: [routeKey], allowFixture: false, dryRun: false }, realPublishDeps(workspaceRoot));
+
+      const newLock = connectionClosureLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
+      expect(newLock.sourceRunId).toBe(runId);
+      const finalBookMapSha256 = Object.fromEntries(await Promise.all(bootstrap.books.map(async (book) =>
+        [book.bookKey, await sha256OfFile(join(workspaceRoot, "curation/books", book.bookKey, "book-map.yaml"))] as const,
+      )));
+      expect(newLock.bookMapSha256).toEqual(finalBookMapSha256);
+      await replayConnectionClosureLock({ root: workspaceRoot, routeKey, lock: newLock });
+    },
+    60_000,
   );
 });
