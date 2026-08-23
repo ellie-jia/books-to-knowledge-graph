@@ -260,7 +260,7 @@ export function renderWorkflowResponse(response: WorkflowCliResponse, json: bool
  * （文件末尾的 isEntrypoint 分支）总是把它原样留在传给 main() 的 argv 里，即使各命令自己的
  * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
  */
-const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "agent-run"]);
+const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "agent-run", "confirm"]);
 const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json", "recurate-guides", "recurate"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   staging: ["route", "staging", "allow-fixture", "workspace"],
@@ -269,7 +269,7 @@ const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   update: ["target", "input", "rebuild", "profile", "resume", "workspace", "json", "recurate-guides", "recurate"],
   "open-collections": [],
   "open-collection": ["run-id", "view", "workspace"],
-  "agent-curation": ["run-id", "stage", "completion", "workspace", "json"],
+  "agent-curation": ["run-id", "stage", "completion", "confirm", "workspace", "json"],
   resolve: ["collection", "source", "context", "workspace", "json"],
   "skill-eval": ["workspace", "suite", "run", "case", "attempt", "phase", "json"],
 };
@@ -820,6 +820,7 @@ export async function finalizeReadyWorkflowRun(
     rewrittenBookKeys,
     sourceInputs: run.inputSnapshot.sourceInputs,
     prepareWebAssets: options.prepareWebAssets ?? (() => runWebBuildForWorkspace(workspaceRoot)),
+    getCurrentParserFingerprint,
     ...(rename ? { rename } : {}),
     deps: {
       workspaceRoot,
@@ -916,6 +917,7 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
               workspaceRoot: invocation.workspaceRoot,
               runId: run.runId,
               choice,
+              getCurrentParserFingerprint,
               getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
@@ -955,6 +957,7 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
               workspaceRoot: invocation.workspaceRoot,
               runId: run.runId,
               generationDecision,
+              getCurrentParserFingerprint,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
       return workflowRunResponse(result.run);
@@ -1007,6 +1010,7 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
     ...(invocation.profile ? { profile: invocation.profile } : {}),
     ...(invocation.recurate ? { recurate: true } : {}),
     getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+    getCurrentParserFingerprint,
     ...(deps.clock ? { clock: deps.clock } : {}),
   });
   return workflowRunResponse(prepared.run);
@@ -1079,11 +1083,15 @@ async function runAgentCurationCommand(args: readonly string[], deps: CompileCli
   const runId = requireFlag(rest, "run-id");
   const stageRaw = readFlag(rest, "stage");
   const stage = stageRaw === undefined ? undefined : agentStageSchema.parse(stageRaw);
+  const confirmAnchorLabels = readFlags(rest, "confirm");
+  if (confirmAnchorLabels.length > 0 && (subcommand !== "validate-stage" || stage !== "book-maps")) {
+    throw new Error("agent-curation：--confirm 仅在 validate-stage --stage book-maps 时可用");
+  }
   if (subcommand === "inspect") return inspectAgentCuration(deps.workspaceRoot, runId);
   if (subcommand === "complete") return completeAgentCuration(deps.workspaceRoot, runId);
   if (!stage) throw new Error(`${subcommand}：缺少 --stage`);
   if (subcommand === "prepare-stage") return prepareAgentStage(deps.workspaceRoot, runId, stage);
-  return validateAgentStage(deps.workspaceRoot, runId, stage, readFlag(rest, "completion"));
+  return validateAgentStage(deps.workspaceRoot, runId, stage, readFlag(rest, "completion"), confirmAnchorLabels);
 }
 
 function assertSkillEvalWorkspace(args: readonly string[], deps: CompileCliDeps, command: string): string {

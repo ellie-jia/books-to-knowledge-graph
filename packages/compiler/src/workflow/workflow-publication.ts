@@ -248,6 +248,13 @@ export type FinalizeReadyRunOptions = {
    * transaction that promotes the new route — never a separate `rm` before or after.
    */
   readonly rename?: { readonly oldRouteKey: string; readonly newRouteKey: string };
+  /**
+   * Forwarded to this run's own `recomputeAndVerifyChangeSet` re-verification (both the no-op fast
+   * path and the real change summary) — must be the *same* function `prepareUpdate` was given, or
+   * the re-verified change-set hash won't match the one already bound to this run. Omitted by every
+   * caller that never involves per-book parser descriptor drift (Task 8).
+   */
+  readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   /** Fault-injection hook forwarded verbatim to `finalizeWorkflowRun`/`commitPublicationTransactionSafely` — see `publication/transaction.ts`'s `TransactionStepHook` for the exact step labels. Production callers never pass one. */
   readonly onStep?: TransactionStepHook;
 };
@@ -280,6 +287,7 @@ async function discoverLockedWorkflowTopology(input: {
   readonly allBookKeys: readonly string[];
   readonly rewrittenBookKeys: readonly string[];
   readonly rename?: { readonly oldRouteKey: string; readonly newRouteKey: string };
+  readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
 }): Promise<LockedWorkflowTopology> {
   const runHasCollectionCuration = await pathExists(
     join(input.runOwnRoot, "curation/collections", input.run.targetRouteKey, "collection.yaml"),
@@ -347,7 +355,7 @@ async function discoverLockedWorkflowTopology(input: {
     skillRelativePathByRoute,
     bookKeysByRoute,
     nonReceiptTargets,
-    changeSummary: await deriveChangeSummary(input.workspaceRoot, input.run),
+    changeSummary: await deriveChangeSummary(input.workspaceRoot, input.run, input.getCurrentParserFingerprint),
     finalBookKeys: sortedUniqueBookKeys([...bookKeysByRoute.values()].flat()),
   };
 }
@@ -355,32 +363,29 @@ async function discoverLockedWorkflowTopology(input: {
 async function detectNoChangeResult(
   workspaceRoot: string,
   run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+  getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
 ) {
   if (run.operation !== "update" || run.skillConflictChoice?.kind !== "update_fold_in") return null;
   if (run.bookKeyAssignment !== null || run.removalDecision !== null) return null;
 
-  const root = resolve(workspaceRoot);
-  const rebuild = JSON.parse(
-    await readFile(join(root, `.work/collections/${run.runId}/rebuild-book-keys.json`), "utf8"),
-  ) as { readonly rebuildBookKeys?: unknown };
-  if (!Array.isArray(rebuild.rebuildBookKeys) || rebuild.rebuildBookKeys.length > 0) return null;
+  // Recomputing the full change-set (rather than hand-checking the persisted --rebuild flag file
+  // and source shas independently) is the only way this fast path stays aware of per-book parser
+  // descriptor drift (Task 8): a drift-only rebuild leaves every source byte and bookKey untouched,
+  // so a plain sha/path diff against authority would wrongly call it a no-op. `rebuildRequired`
+  // already folds in both the explicit --rebuild flag and descriptor drift; `modified`/`renamed`
+  // cover ordinary content changes the two null checks above don't.
+  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run, getCurrentParserFingerprint);
+  if (changeSet.modified.length > 0 || changeSet.renamed.length > 0 || changeSet.rebuildRequired.length > 0) {
+    return null;
+  }
 
+  const root = resolve(workspaceRoot);
   const manifest = publicationSourceManifestSchema.parse(
     JSON.parse(
       await readFile(join(root, COMPILED_COLLECTIONS_DIR, run.targetCollectionId, "source-manifest.json"), "utf8"),
     ),
   );
   if (JSON.stringify(manifest.sourceInputs) !== JSON.stringify(run.inputSnapshot.sourceInputs)) return null;
-  const authorityByPath = new Map(manifest.files.map((file) => [file.relativePath, file] as const));
-  if (
-    authorityByPath.size !== run.inputSnapshot.files.length ||
-    run.inputSnapshot.files.some((file) => {
-      const authority = authorityByPath.get(file.relativePath);
-      return authority === undefined || authority.sha256 !== file.sha256 || authority.bookKey !== file.bookKey;
-    })
-  ) {
-    return null;
-  }
 
   const report = JSON.parse(await readFile(join(root, "build-report.json"), "utf8")) as {
     readonly publicationFingerprint?: unknown;
@@ -415,6 +420,7 @@ function sortedUniqueBookKeys(keys: readonly string[]): string[] {
 async function deriveChangeSummary(
   workspaceRoot: string,
   run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
+  getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
 ): Promise<WorkflowChangeSummary> {
   const addedBookKeys = sortedUniqueBookKeys(run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? []);
   if (run.operation === "build") {
@@ -428,7 +434,7 @@ async function deriveChangeSummary(
       .filter((entry) => entry.decision === "remove")
       .map((entry) => entry.bookKey),
   );
-  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run);
+  const { changeSet } = await recomputeAndVerifyChangeSet(workspaceRoot, run, getCurrentParserFingerprint);
   return {
     modifiedBookKeys: sortedUniqueBookKeys(changeSet.modified.map((entry) => entry.bookKey)),
     renamedBookKeys: sortedUniqueBookKeys(changeSet.renamed.map((entry) => entry.bookKey)),
@@ -466,6 +472,7 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
         allBookKeys: options.allBookKeys,
         rewrittenBookKeys,
         ...(rename ? { rename } : {}),
+        ...(options.getCurrentParserFingerprint ? { getCurrentParserFingerprint: options.getCurrentParserFingerprint } : {}),
       });
       return {
         nonReceiptTargets: topology.nonReceiptTargets,
@@ -484,7 +491,9 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       }
     },
     checkNoChanges: async (currentRun) =>
-      currentRun.status === "ready_to_publish" ? detectNoChangeResult(workspaceRoot, currentRun) : null,
+      currentRun.status === "ready_to_publish"
+        ? detectNoChangeResult(workspaceRoot, currentRun, options.getCurrentParserFingerprint)
+        : null,
     ...(options.onStep ? { onStep: options.onStep } : {}),
     writeNonReceiptCandidateFiles: async (candidateRoot) => {
       if (!topology) throw new Error("workflow publication topology was not discovered under lock");
