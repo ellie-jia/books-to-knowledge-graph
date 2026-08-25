@@ -210,6 +210,7 @@ async function driveRecordedRun(
     ) => Promise<void>;
     readonly omitConnectionOutput?: boolean;
     readonly symlinkConnectionOutput?: boolean;
+    readonly legacyConfirmedGenerationRequest?: boolean;
   } = {},
 ): Promise<{ root: string; pairCount: number; run: WorkflowRun }> {
   bookKeys = [...bookKeys].sort();
@@ -218,10 +219,36 @@ async function driveRecordedRun(
   const runId = runIdFor(bookKeys.length);
   const run = makeRun(bookKeys, runId);
   const bound = await seedAgentCurationTestWorkspace(root, run);
+  let generationRequestHash = bound.generationRequestHash;
+  if (options.legacyConfirmedGenerationRequest) {
+    const generationRequestPath = join(root, `.work/collections/${runId}/generation-request.json`);
+    const generationRequest = JSON.parse(await readFile(generationRequestPath, "utf8")) as {
+      readonly candidateBooks: readonly Record<string, unknown>[];
+      readonly requestHash: string;
+      readonly [key: string]: unknown;
+    };
+    const legacyCandidateBooks = generationRequest.candidateBooks.map((book) => {
+      const { sourceFormat, parserProfile, physicalUnitCount, structureSource, ...legacy } = book;
+      void sourceFormat;
+      void parserProfile;
+      void physicalUnitCount;
+      void structureSource;
+      return legacy;
+    });
+    const { requestHash: ignoredHash, ...currentContent } = generationRequest;
+    void ignoredHash;
+    const legacyContent = { ...currentContent, candidateBooks: legacyCandidateBooks };
+    generationRequestHash = hashCanonical(legacyContent);
+    await writeFile(
+      generationRequestPath,
+      canonicalJsonFile({ ...legacyContent, requestHash: generationRequestHash }),
+      "utf8",
+    );
+  }
   await seedSemanticCuration(root, run, bookKeys);
   const baseline = Object.fromEntries(await snapshotCurationTree(join(root, run.curationRoot)));
   await writeFile(join(root, `.work/collections/${runId}/curation-baseline.json`), canonicalJsonFile(baseline), "utf8");
-  await createRun(root, { ...run, generationDecision: { ...run.generationDecision!, requestHash: bound.generationRequestHash }, curationRequestHash: bound.requestHash, curationBaselineHash: hashCanonical(baseline) });
+  await createRun(root, { ...run, generationDecision: { ...run.generationDecision!, requestHash: generationRequestHash }, curationRequestHash: bound.requestHash, curationBaselineHash: hashCanonical(baseline) });
   let pairCount = 0;
   for (const stage of STAGES) {
     if (stage === "connections") await options.beforeConnections?.(root, run, bound.requestHash);
@@ -266,6 +293,18 @@ async function driveRecordedRun(
 }
 
 describe("recorded generic curation protocol", () => {
+  it("resumes a pre-multi-format confirmed run through quality review without rewriting its request", async () => {
+    const result = await driveRecordedRun(["urban-balcony-gardening"], {
+      legacyConfirmedGenerationRequest: true,
+    });
+    expect(result.run.status).toBe("ready_to_publish");
+    const request = JSON.parse(await readFile(
+      join(result.root, `.work/collections/${result.run.runId}/generation-request.json`),
+      "utf8",
+    )) as { candidateBooks: Array<Record<string, unknown>> };
+    expect(request.candidateBooks[0]).not.toHaveProperty("sourceFormat");
+  });
+
   it("requires a connections completion to cover every declared output", async () => {
     await expect(driveRecordedRun(["urban-balcony-gardening", "soil-ecosystems"], { omitConnectionOutput: true }))
       .rejects.toThrow(/connections completion 缺少声明输出/);
@@ -373,6 +412,26 @@ describe("recorded generic curation protocol", () => {
         }), "utf8");
       },
     })).rejects.toThrow(/未绑定当前 curation request/);
+  });
+
+  it("accepts complete assessment and finalization closure when an affected Book Map is unchanged", async () => {
+    const bookKey = "urban-balcony-gardening";
+    const completed = await driveRecordedRun([bookKey], {
+      beforeQualityReview: async (root, run) => {
+        const candidateCollectionRoot = join(root, run.curationRoot, "collections", run.targetRouteKey);
+        const authorityCollectionRoot = join(root, "curation/collections", run.targetRouteKey);
+        await mkdir(authorityCollectionRoot, { recursive: true });
+        await cp(join(candidateCollectionRoot, "collection.yaml"), join(authorityCollectionRoot, "collection.yaml"));
+
+        const candidateBookMap = join(root, run.curationRoot, "books", bookKey, "book-map.yaml");
+        const authorityBookRoot = join(root, "curation/books", bookKey);
+        await mkdir(authorityBookRoot, { recursive: true });
+        await cp(candidateBookMap, join(authorityBookRoot, "book-map.yaml"));
+      },
+    });
+
+    expect(completed.run.status).toBe("ready_to_publish");
+    await expect(assertAgentCurationGatePassed(completed.root, completed.run.runId)).resolves.toBeUndefined();
   });
 
   it("rejects publication authorization when candidate curation drifts after quality review", async () => {

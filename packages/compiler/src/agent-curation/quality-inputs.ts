@@ -6,6 +6,7 @@ import {
   collectionCurationSchema,
   curationRequestSchema,
   curationLockSchema,
+  bookMapSchema,
   promotionAssessmentFileSchema,
   themeSummaryAssessmentFileSchema,
   workflowRunSchema,
@@ -23,7 +24,7 @@ import { collectLoadedQualityInputs, type ProcessAuditInputs, type QualityInputs
 import { hashCanonical } from "../fingerprint.js";
 import { validateBookMapAssessments } from "./validate-book-maps.js";
 import { validateThemeSummaryAssessments } from "./validate-theme-summaries.js";
-import { parsePromotionFinalizationReceipt } from "./finalize-promotions.js";
+import { assertPromotionFinalizationReceiptBindings, loadPromotionFinalizationSourceDigests, parsePromotionFinalizationReceipt } from "./finalize-promotions.js";
 
 async function readJsonDirectory(path: string): Promise<unknown[]> {
   const names = await readdir(path).catch((error: NodeJS.ErrnoException) => {
@@ -107,24 +108,42 @@ async function collectWorkflowProcessAudit(input: {
   const assessments = assessmentValues.map((value) => promotionAssessmentFileSchema.parse(value));
   let expectedPromotionAssessmentCount = 0;
   const expectedPromotionAssessmentBookKeys: string[] = [];
-  for (const bookKey of changedBookKeys) {
-    const digestDir = join(input.candidateRoot, "curation/books", bookKey, "chapter-digests");
-    const names = await readdir(digestDir).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return [];
-      throw error;
-    });
+  const digestsByBook = new Map<string, Array<ReturnType<typeof chapterDigestCurationSchema.parse>>>();
+  for (const bookKey of affectedBookKeys) {
+    const candidateDigestDir = join(input.candidateRoot, "curation/books", bookKey, "chapter-digests");
+    const authorityDigestDir = join(authorityRoot, "curation/books", bookKey, "chapter-digests");
+    const digestDir = await readdir(candidateDigestDir)
+      .then(() => candidateDigestDir)
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") return Promise.reject(error);
+        return readdir(authorityDigestDir)
+          .then(() => authorityDigestDir)
+          .catch((authorityError: NodeJS.ErrnoException) =>
+            authorityError.code === "ENOENT" ? null : Promise.reject(authorityError),
+          );
+      });
+    const names = digestDir === null ? [] : await readdir(digestDir);
     const refs: string[] = [];
     const coreRefs: string[] = [];
+    const digests: Array<ReturnType<typeof chapterDigestCurationSchema.parse>> = [];
     for (const name of names.filter((entry) => entry.endsWith(".yaml")).sort()) {
-      const digest = chapterDigestCurationSchema.parse(parseYaml(await readFile(join(digestDir, name), "utf8")));
+      const digest = chapterDigestCurationSchema.parse(parseYaml(await readFile(join(digestDir!, name), "utf8")));
+      digests.push(digest);
       const found = digestRefs(bookKey, digest);
       refs.push(...found.all);
       coreRefs.push(...found.core);
     }
+    digestsByBook.set(bookKey, digests);
     expectedPromotionAssessmentCount += refs.length;
-    if (refs.length > 0) expectedPromotionAssessmentBookKeys.push(bookKey);
+    // The book-maps stage writes one assessment file for every affected book, including an empty
+    // file for a legitimate policy=0/no-Digest closure. File completeness and entry count are
+    // separate facts; do not silently drop the former when the latter is zero.
+    expectedPromotionAssessmentBookKeys.push(bookKey);
     const assessment = assessments.find((entry) => entry.bookKey === bookKey);
-    if (assessment) validateBookMapAssessments({
+    // A policy=0 bootstrap authority may legitimately have no Digest inventory. Its empty
+    // assessment file still participates in finalization hashing, but there is no semantic unit
+    // inventory (and therefore no selected node) for the normal promotion-quality gate to assess.
+    if (assessment && refs.length > 0) validateBookMapAssessments({
       profile: input.profile,
       bookKeys: [bookKey],
       digestCandidateRefs: refs,
@@ -139,15 +158,40 @@ async function collectWorkflowProcessAudit(input: {
 
   const finalizationValues = await readJsonDirectory(join(input.runRoot, "agent-curation/candidates/promotion-finalizations"));
   const finalizations = finalizationValues.map((value) => parsePromotionFinalizationReceipt(JSON.stringify(value)));
+  const assessmentsByBook = new Map(assessments.map((assessment) => [assessment.bookKey, assessment]));
   const commitments = new Map(lock.promotionCommitments.map((entry) => [entry.bookKey, entry]));
+  const currentCollectionBookKeys = new Set(input.bookMaps.keys());
+  const auditBookMaps = new Map(input.bookMaps);
+  for (const bookKey of affectedBookKeys) {
+    if (auditBookMaps.has(bookKey)) continue;
+    const candidatePath = join(input.candidateRoot, "curation/books", bookKey, "book-map.yaml");
+    const authorityPath = join(authorityRoot, "curation/books", bookKey, "book-map.yaml");
+    const raw = await readFile(candidatePath, "utf8").catch((error: NodeJS.ErrnoException) =>
+      error.code === "ENOENT" ? readFile(authorityPath, "utf8") : Promise.reject(error),
+    );
+    auditBookMaps.set(bookKey, bookMapSchema.parse(parseYaml(raw)));
+  }
   let invalidIdentityTransitionCount = 0;
   const promotionCountsByBook: Record<string, number> = {};
   for (const receipt of finalizations) {
     const commitment = commitments.get(receipt.bookKey);
-    if (!commitment || commitment.finalizationReceiptHash !== receipt.receiptHash ||
-        commitment.assessmentSetHash !== receipt.assessmentSetHash || commitment.bookMapHash !== receipt.bookMapHash ||
-        commitment.digestSetHash !== receipt.digestSetHash) invalidIdentityTransitionCount += 1;
-    const bookMap = input.bookMaps.get(receipt.bookKey);
+    if (currentCollectionBookKeys.has(receipt.bookKey) &&
+        (!commitment || commitment.finalizationReceiptHash !== receipt.receiptHash ||
+          commitment.assessmentSetHash !== receipt.assessmentSetHash || commitment.bookMapHash !== receipt.bookMapHash ||
+          commitment.digestSetHash !== receipt.digestSetHash)) invalidIdentityTransitionCount += 1;
+    const bookMap = auditBookMaps.get(receipt.bookKey);
+    const assessment = assessmentsByBook.get(receipt.bookKey);
+    const digests = digestsByBook.get(receipt.bookKey);
+    if (!bookMap || !assessment || !digests) {
+      invalidIdentityTransitionCount += 1;
+    } else {
+      try {
+        const sourceDigests = await loadPromotionFinalizationSourceDigests(input.runRoot, receipt.bookKey);
+        assertPromotionFinalizationReceiptBindings(receipt, assessment, bookMap, sourceDigests, digests);
+      } catch {
+        invalidIdentityTransitionCount += 1;
+      }
+    }
     const items = new Map(bookMap?.items.map((item) => [item.key, item]) ?? []);
     const seen = new Set<string>();
     for (const transition of receipt.identityTransitions) {
@@ -183,7 +227,12 @@ async function collectWorkflowProcessAudit(input: {
     promotionAssessmentBookKeys: assessments.map((entry) => entry.bookKey).sort(),
     expectedPromotionAssessmentBookKeys: expectedPromotionAssessmentBookKeys.sort(),
     finalizationReceiptBookKeys: finalizations.map((entry) => entry.bookKey).sort(),
-    commitmentBookKeys: [...commitments.keys()].sort(),
+    // Durable locks may legitimately retain commitments from earlier runs. This run audits only
+    // the affected closure it was asked to finalize; unrelated historical commitments are checked
+    // by the normal lock/schema validation path, not misclassified as new finalization activity.
+    commitmentBookKeys: affectedBookKeys.filter((bookKey) => commitments.has(bookKey)).sort(),
+    expectedFinalizationBookKeys: [...affectedBookKeys].sort(),
+    expectedCommitmentBookKeys: affectedBookKeys.filter((bookKey) => currentCollectionBookKeys.has(bookKey)).sort(),
     changedBookKeys,
     danglingConvergenceRefCount,
     invalidIdentityTransitionCount,

@@ -1083,15 +1083,50 @@ async function runAgentCurationCommand(args: readonly string[], deps: CompileCli
   const runId = requireFlag(rest, "run-id");
   const stageRaw = readFlag(rest, "stage");
   const stage = stageRaw === undefined ? undefined : agentStageSchema.parse(stageRaw);
-  const confirmAnchorLabels = readFlags(rest, "confirm");
-  if (confirmAnchorLabels.length > 0 && (subcommand !== "validate-stage" || stage !== "book-maps")) {
+  const confirmAnchorValues = readFlags(rest, "confirm");
+  if (confirmAnchorValues.length > 0 && (subcommand !== "validate-stage" || stage !== "book-maps")) {
     throw new Error("agent-curation：--confirm 仅在 validate-stage --stage book-maps 时可用");
   }
   if (subcommand === "inspect") return inspectAgentCuration(deps.workspaceRoot, runId);
   if (subcommand === "complete") return completeAgentCuration(deps.workspaceRoot, runId);
   if (!stage) throw new Error(`${subcommand}：缺少 --stage`);
   if (subcommand === "prepare-stage") return prepareAgentStage(deps.workspaceRoot, runId, stage);
-  return validateAgentStage(deps.workspaceRoot, runId, stage, readFlag(rest, "completion"), confirmAnchorLabels);
+  return validateAgentStage(
+    deps.workspaceRoot,
+    runId,
+    stage,
+    readFlag(rest, "completion"),
+    parseBookQualifiedAnchorConfirmations(confirmAnchorValues),
+  );
+}
+
+/**
+ * Anchor labels are only unique inside one Book. Keep the CLI confirmation explicitly qualified so
+ * a multi-book run can never apply one book's human decision to another book with a missing or
+ * coincidentally identical label.
+ */
+export function parseBookQualifiedAnchorConfirmations(
+  values: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const byBook = new Map<string, string[]>();
+  const seen = new Set<string>();
+  for (const value of values) {
+    const separator = value.indexOf(":");
+    if (separator <= 0 || separator === value.length - 1) {
+      throw new Error("agent-curation：--confirm 必须使用 <bookKey>:<sourceLabel>");
+    }
+    const bookKey = value.slice(0, separator);
+    const label = value.slice(separator + 1);
+    const qualified = `${bookKey}\0${label}`;
+    if (seen.has(qualified)) {
+      throw new Error(`agent-curation：--confirm 不得重复：${value}`);
+    }
+    seen.add(qualified);
+    const labels = byBook.get(bookKey) ?? [];
+    labels.push(label);
+    byBook.set(bookKey, labels);
+  }
+  return byBook;
 }
 
 function assertSkillEvalWorkspace(args: readonly string[], deps: CompileCliDeps, command: string): string {

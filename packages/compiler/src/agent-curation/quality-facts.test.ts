@@ -15,6 +15,7 @@ import type {
 import {
   PRODUCT_INVARIANT_IDS,
   QUALITY_FACT_IDS,
+  assertLegacyUnsealedCarriedQualityFactsPass,
   assertQualityFactsPass,
   computeQualityFacts,
   type ProcessAuditInputs,
@@ -144,6 +145,8 @@ function processAudit(): ProcessAuditInputs {
     expectedPromotionAssessmentBookKeys: ["alpha", "beta"],
     finalizationReceiptBookKeys: ["alpha", "beta"],
     commitmentBookKeys: ["alpha", "beta"],
+    expectedFinalizationBookKeys: ["alpha", "beta"],
+    expectedCommitmentBookKeys: ["alpha", "beta"],
     changedBookKeys: ["alpha", "beta"],
     danglingConvergenceRefCount: 0,
     invalidIdentityTransitionCount: 0,
@@ -227,6 +230,8 @@ function singleBookQualityInputs(): QualityInputs {
     processAudit: {
       ...processAudit(),
       finalizationReceiptBookKeys: ["alpha"],
+      expectedFinalizationBookKeys: ["alpha"],
+      expectedCommitmentBookKeys: ["alpha"],
       changedBookKeys: ["alpha"],
       promotionCountsByBook: { alpha: 4 },
       themeSummaryAssessmentCount: 2,
@@ -295,6 +300,19 @@ describe("computeQualityFacts", () => {
     expect(attacked.byId["finalization-completeness"]!.passed).toBe(false);
   });
 
+  it("accepts complete finalization for an affected book whose Book Map bytes did not change", () => {
+    const facts = computeQualityFacts({
+      ...baseQualityInputs(),
+      processAudit: {
+        ...processAudit(),
+        changedBookKeys: ["alpha"],
+      },
+    });
+    expect(facts.byId["promotion-assessments"]!.passed).toBe(true);
+    expect(facts.byId["finalization-completeness"]!.passed).toBe(true);
+    expect(facts.byId["finalization-completeness"]!.evidence).toContain("changed=1");
+  });
+
   it("counts disposition subjects as candidates plus priors", () => {
     const facts = computeQualityFacts(baseQualityInputs({ candidateCount: 47, priorCount: 11 }));
     expect(facts.byId["connection-disposition-closure"]!.actualCount).toBe(58);
@@ -347,5 +365,36 @@ describe("computeQualityFacts", () => {
       }),
     };
     expect(() => assertQualityFactsPass(failed)).toThrow(/duplicate-nodes/);
+  });
+
+  it("limits the legacy unsealed bridge to connection-family fact failures", () => {
+    const connectionless = computeQualityFacts({
+      ...baseQualityInputs(),
+      connections: null,
+      participation: null,
+      processAudit: null,
+    });
+    expect(() => assertQualityFactsPass(connectionless)).toThrow(/connection-candidate-count/);
+    expect(() => assertLegacyUnsealedCarriedQualityFactsPass(connectionless)).not.toThrow();
+
+    const failedFact: QualityFact = {
+      ...connectionless.byId["chapter-coverage"]!,
+      actualCount: 8,
+      passed: false,
+      evidence: "chapters covered=8 parsed=9",
+    };
+    const failedById = {
+      ...connectionless.byId,
+      "chapter-coverage": failedFact,
+    };
+    const failed = {
+      ...connectionless,
+      byId: failedById,
+      factsHash: hashCanonical({
+        byId: failedById,
+        candidateHash: connectionless.candidateHash,
+      }),
+    };
+    expect(() => assertLegacyUnsealedCarriedQualityFactsPass(failed)).toThrow(/chapter-coverage/);
   });
 });

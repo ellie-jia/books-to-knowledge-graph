@@ -1,8 +1,15 @@
-import { cp, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify as stringifyYaml } from "yaml";
-import { curationLockSchema, type BookManifest, type AnchorsFile } from "@bkg/schema";
+import {
+  anchorsFileSchema,
+  bookManifestSchema,
+  curationLockSchema,
+  publicationSourceManifestSchema,
+  type BookManifest,
+  type AnchorsFile,
+} from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { COMPILED_BOOKS_DIR, COMPILED_COLLECTIONS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { resolveNewBookPackage } from "./parser-worker.js";
@@ -90,6 +97,76 @@ export type LegacyV3AuthorityResult = {
   readonly shaByBookKey: ReadonlyMap<string, string>;
   readonly legacyParserFingerprint: string;
 };
+
+/**
+ * Downgrades an already-published, internally complete v4 Collection to the exact v3/v1 Book
+ * Package and source-manifest shapes that existed before multi-format ingestion. Unlike
+ * `writeLegacyV3AuthorityWorkspace`, this preserves every curation lock, identity lock, view and
+ * Skill emitted by a real current publish. It is therefore the representative fixture for a
+ * different Collection being carried through an otherwise-unrelated publication transaction.
+ */
+export async function downgradePublishedCollectionToLegacyV3(options: {
+  readonly workspaceRoot: string;
+  readonly collectionId: string;
+  readonly bookKeys: readonly string[];
+}): Promise<void> {
+  const { workspaceRoot, collectionId, bookKeys } = options;
+  const manifests = new Map<string, BookManifest>();
+  for (const bookKey of bookKeys) {
+    const packageRoot = join(workspaceRoot, COMPILED_BOOKS_DIR, bookKey);
+    const manifest = bookManifestSchema.parse(
+      JSON.parse(await readFile(join(packageRoot, "manifest.json"), "utf8")),
+    );
+    if (manifest.sourceFormat !== "epub") {
+      throw new Error(`legacy v3 downgrade fixture is EPUB-only; got ${manifest.sourceFormat}`);
+    }
+    const anchors = anchorsFileSchema.parse(
+      JSON.parse(await readFile(join(packageRoot, "anchors.json"), "utf8")),
+    );
+    manifests.set(bookKey, manifest);
+    await writeJson(join(packageRoot, "manifest.json"), toLegacyV3Manifest(manifest));
+    await writeJson(join(packageRoot, "anchors.json"), toLegacyV3Anchors(anchors));
+  }
+
+  const sourceManifestPath = join(
+    workspaceRoot,
+    COMPILED_COLLECTIONS_DIR,
+    collectionId,
+    "source-manifest.json",
+  );
+  const sourceManifest = publicationSourceManifestSchema.parse(
+    JSON.parse(await readFile(sourceManifestPath, "utf8")),
+  );
+  const expected = [...bookKeys].sort();
+  const actual = sourceManifest.files.map((file) => file.bookKey).sort();
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(
+      `legacy v3 downgrade source inventory mismatch: expected=${expected.join(",")} actual=${actual.join(",")}`,
+    );
+  }
+  const representative = manifests.get(bookKeys[0]!);
+  if (!representative) throw new Error("legacy v3 downgrade requires at least one book");
+  await writeJson(sourceManifestPath, {
+    collectionId,
+    sourceInputs: sourceManifest.sourceInputs,
+    parserVersion: "legacy-v3-parser",
+    parserConfigHash: representative.parserDescriptor.parserConfigHash,
+    parserFingerprint: representative.parserFingerprint,
+    anchorResolverFingerprint: sourceManifest.anchorResolverFingerprint,
+    scannedAt: sourceManifest.scannedAt,
+    files: sourceManifest.files.map((file) => ({
+      sourceKey: file.sourceKey,
+      relativePath: file.relativePath,
+      format: "epub",
+      size: file.size,
+      modifiedAt: file.modifiedAt,
+      sha256: file.sha256,
+      bookKey: file.bookKey,
+      sourceGranularity: file.sourceGranularity,
+      traceabilityStatus: file.traceabilityStatus,
+    })),
+  });
+}
 
 /**
  * Writes a complete, static legacy-v3 authority workspace on disk: real EPUB source bytes, two

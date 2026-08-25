@@ -2,6 +2,7 @@ import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path";
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
+  CONNECTION_CLOSURE_LOCK_FILENAME,
   collectionCurationSchema,
   publicationSourceManifestSchema,
   qualityReviewSchema,
@@ -43,9 +44,15 @@ import { preparePublicationCandidateConnectionClosure, readCandidateBookMaps, re
 import { assertBookMapRetrievalQuality } from "../agent-curation/validate-book-maps.js";
 import { writeConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
 import { collectQualityInputs } from "../agent-curation/quality-inputs.js";
-import { assertQualityFactsPass, collectLoadedQualityInputs, computeQualityFacts } from "../agent-curation/quality-facts.js";
+import {
+  assertLegacyUnsealedCarriedQualityFactsPass,
+  assertQualityFactsPass,
+  collectLoadedQualityInputs,
+  computeQualityFacts,
+} from "../agent-curation/quality-facts.js";
 import { validateQualityReview } from "../agent-curation/validate-quality.js";
 import { assertFinalCandidateConnectionClosurePriorsFresh } from "../agent-curation/connection-validation.js";
+import { stageCarriedLegacyAuthorityForPublication } from "./publication-legacy-v3-bridge.js";
 
 /**
  * Production bridge from a ready workflow run to the existing publication candidate builder and
@@ -522,8 +529,9 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
         join(candidateRoot, "curation/collections", effectiveTargetRouteKey),
       );
 
-      // Every other route: entirely unchanged, straight from authority — including its own
-      // already-correct source-manifest.json, never mechanically rebuilt.
+      // Every other route starts as an authority byte snapshot. The publication-only bridge below
+      // may temporarily normalize legacy v3 parser metadata so today's strict builder can consume
+      // it, but every transaction target is restored before candidate promotion.
       for (const routeKey of allDeclaredRouteKeys) {
         if (routeKey === effectiveTargetRouteKey) continue;
         for (const bookKey of bookKeysByRoute.get(routeKey)!) {
@@ -556,6 +564,34 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       // never-activated candidate on the next `recoverPublication` (called at the very top of
       // `publishWorkflowCandidateWithReceipt`, before this callback ever runs again).
       await options.onStep?.("candidate-content-assembled");
+
+      // A targeted publish still rebuilds the portable output for every declared Collection. Some
+      // carried-through authority may predate the v4 Book Package cutover even though this run's
+      // own books were freshly parsed as v4. Upgrade only the transaction's private copy so the
+      // strict loader can validate/rebuild it; source manifests are transaction targets, so their
+      // original bytes are restored immediately after the builder has consumed the staged view.
+      const carriedLegacyBridge = await stageCarriedLegacyAuthorityForPublication(
+        candidateRoot,
+        allDeclaredRouteKeys
+          .filter((routeKey) => routeKey !== effectiveTargetRouteKey)
+          .map((routeKey) => ({
+            routeKey,
+            collectionId: collectionIdByRoute.get(routeKey)!,
+            bookKeys: bookKeysByRoute.get(routeKey)!,
+          })),
+      );
+      const targetBookKeys = new Set(bookKeysByRoute.get(effectiveTargetRouteKey)!);
+      const unsealedCarriedLegacyRouteKeys = new Set<string>();
+      for (const routeKey of carriedLegacyBridge.legacyRouteKeys) {
+        const carriedBookKeys = bookKeysByRoute.get(routeKey)!;
+        if (carriedBookKeys.length <= 1) continue;
+        if (carriedBookKeys.some((bookKey) => targetBookKeys.has(bookKey))) continue;
+        const relativeLockPath = join(CURATION_COLLECTIONS_DIR, routeKey, CONNECTION_CLOSURE_LOCK_FILENAME);
+        if (!(await pathExists(join(authorityRoot, relativeLockPath))) &&
+            !(await pathExists(join(candidateRoot, relativeLockPath)))) {
+          unsealedCarriedLegacyRouteKeys.add(routeKey);
+        }
+      }
 
       const anchorResolverFingerprint = await deps.getAnchorResolverFingerprint(workspaceRoot);
       const reader = createFilesystemReader(workspaceRoot);
@@ -636,8 +672,9 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
           if (changedBookKeys.length > 0) {
             const commitmentsByBook = new Map(lock.promotionCommitments.map((commitment) => [commitment.bookKey, commitment]));
             const expected = [...changedBookKeys].sort();
-            const actual = [...commitmentsByBook.keys()].sort();
-            if (commitmentsByBook.size !== lock.promotionCommitments.length || JSON.stringify(actual) !== JSON.stringify(expected)) {
+            const missing = expected.filter((bookKey) => !commitmentsByBook.has(bookKey));
+            if (commitmentsByBook.size !== lock.promotionCommitments.length || missing.length > 0) {
+              const actual = [...commitmentsByBook.keys()].sort();
               throw new Error(`Book Map publication delta 必须逐书绑定唯一 promotion commitment：expected=${expected.join(",")} actual=${actual.join(",")}`);
             }
             const entries = await Promise.all(changedBookKeys.map(async (bookKey) => {
@@ -673,12 +710,24 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       // asset inventory has just been walked and validated (web-assets.ts), still strictly before
       // any transaction machinery runs — same untouched-authority guarantee as above.
       await options.onStep?.("web-assets-scanned");
-      const result = await buildPublicationCandidate(collectionInputs, {
-        candidateRoot,
-        portableAuthorityDocuments,
-        webAssets,
-        portableExcerptPolicy: DEFAULT_PORTABLE_EXCERPT_POLICY,
-      });
+      let result: Awaited<ReturnType<typeof buildPublicationCandidate>>;
+      try {
+        result = await buildPublicationCandidate(collectionInputs, {
+          candidateRoot,
+          portableAuthorityDocuments,
+          webAssets,
+          portableExcerptPolicy: DEFAULT_PORTABLE_EXCERPT_POLICY,
+          // The builder first writes current-schema manifests from its normalized in-memory
+          // inputs. Restore the carried authority bytes only after those writes, but before its
+          // security scan, so scan/report/hash/promotion all observe one identical final tree.
+          finalizeCandidateTreeBeforeScan: carriedLegacyBridge.restoreTransactionTargets,
+        });
+      } finally {
+        // Idempotent fallback for failures before candidate-tree finalization. Such a candidate is
+        // never promoted, but keeping its transaction targets at authority bytes makes retries and
+        // forensic inspection unambiguous.
+        await carriedLegacyBridge.restoreTransactionTargets();
+      }
       if (result.status === "blocked") {
         const reason =
           result.scanReport.blockingFindingCount > 0
@@ -689,15 +738,25 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       for (const loaded of loadedForPortableScan) {
         if (loaded.routeKey === effectiveTargetRouteKey) continue;
         assertBookMapRetrievalQuality(new Map(loaded.books.map((book) => [book.manifest.bookKey, book.bookMap])));
-        const connections = await validatePublicationCandidateConnections(candidateRoot, loaded.routeKey);
+        // During the one-way v3→v4 rollout, two disjoint multi-book Collections can both be ready
+        // to publish while neither legacy authority tree has the newly introduced closure lock.
+        // Requiring every carried route to be sealed makes either publication depend on the other
+        // going first. Only an unchanged, wholly-v3, disjoint carried route may cross this bridge;
+        // the active target still regenerates and validates its lock from this run's receipt below.
         const profile = loaded.curationLock?.descriptor.profile;
         if (!profile) throw new Error(`carried workflow Collection 缺少有效 curation profile：${loaded.routeKey}`);
-        assertQualityFactsPass(computeQualityFacts(await collectLoadedQualityInputs({
+        const isLegacyUnsealed = unsealedCarriedLegacyRouteKeys.has(loaded.routeKey);
+        const connections = isLegacyUnsealed
+          ? null
+          : await validatePublicationCandidateConnections(candidateRoot, loaded.routeKey);
+        const facts = computeQualityFacts(await collectLoadedQualityInputs({
           loaded,
           profile,
           connections,
           processAudit: null,
-        })));
+        }));
+        if (isLegacyUnsealed) assertLegacyUnsealedCarriedQualityFactsPass(facts);
+        else assertQualityFactsPass(facts);
       }
       const candidateCollection = await readCandidateCollection(candidateRoot, effectiveTargetRouteKey);
       await validateCandidateBookMaps(candidateRoot, effectiveTargetRouteKey);
@@ -715,10 +774,12 @@ export async function finalizeReadyRun(options: FinalizeReadyRunOptions): Promis
       }
       await assertFinalCandidateConnectionClosurePriorsFresh({
         candidateRoot,
-        routes: await Promise.all(allDeclaredRouteKeys.map(async (routeKey) => ({
+        routes: await Promise.all(allDeclaredRouteKeys
+          .filter((routeKey) => !unsealedCarriedLegacyRouteKeys.has(routeKey))
+          .map(async (routeKey) => ({
           routeKey,
           collection: await readCandidateCollection(candidateRoot, routeKey),
-        }))),
+          }))),
       });
       const finalLock = parseCurationLock(await readFile(
         join(candidateRoot, CURATION_COLLECTIONS_DIR, effectiveTargetRouteKey, "curation.lock.json"),

@@ -6,6 +6,7 @@ import {
   bookMapSchema,
   chapterDigestCurationSchema,
   chapterDigestsLockSchema,
+  collectionCurationSchema,
   curationLockSchema,
   promotionAssessmentFileSchema,
   semanticKeySchema,
@@ -49,7 +50,8 @@ const promotionFinalizationPlanSchema = z.object({
   schemaVersion: z.literal(1),
   books: z.array(z.object({
     bookKey: semanticKeySchema,
-    projectedDigests: z.array(chapterDigestCurationSchema).min(1),
+    sourceDigests: z.array(chapterDigestCurationSchema),
+    projectedDigests: z.array(chapterDigestCurationSchema),
     receipt: promotionFinalizationReceiptSchema,
   }).strict()).min(1),
   lock: curationLockSchema,
@@ -80,9 +82,57 @@ export function parsePromotionFinalizationReceipt(raw: string): PromotionFinaliz
   return receipt;
 }
 
+/** Verify the receipt against the external artifacts it commits, not only its self-hash. */
+export function assertPromotionFinalizationReceiptBindings(
+  receipt: PromotionFinalizationReceipt,
+  assessmentFile: PromotionAssessmentFile,
+  bookMap: ReturnType<typeof bookMapSchema.parse>,
+  sourceDigests: readonly ReturnType<typeof chapterDigestCurationSchema.parse>[],
+  projectedDigests: readonly ReturnType<typeof chapterDigestCurationSchema.parse>[],
+): void {
+  if (receipt.bookKey !== assessmentFile.bookKey ||
+      receipt.assessmentSetHash !== hashCanonical(assessmentFile) ||
+      receipt.bookMapHash !== hashCanonical(bookMap) ||
+      assessmentFile.digestSetHash !== hashCanonical(sourceDigests) ||
+      receipt.digestSetHash !== hashCanonical(projectedDigests)) {
+    throw new Error(`promotion finalization receipt 与当前策展产物不一致：${receipt.bookKey}`);
+  }
+  const preliminary = sourceDigests.length === 0
+    ? buildLegacyZeroDigestFinalizationReceipt(assessmentFile, bookMap)
+    : buildPromotionFinalizationReceipt(assessmentFile, bookMap, sourceDigests);
+  const expectedProjection = sourceDigests.length === 0
+    ? []
+    : projectPromotionDigests(receipt.bookKey, sourceDigests, preliminary.mappings);
+  if (hashCanonical(expectedProjection) !== hashCanonical(projectedDigests)) {
+    throw new Error(`promotion finalization Digest 投影与原始策展产物不一致：${receipt.bookKey}`);
+  }
+  const expectedContent = {
+    ...withoutReceiptHash(preliminary),
+    digestSetHash: hashCanonical(expectedProjection),
+  };
+  if (hashCanonical(withoutReceiptHash(receipt)) !== hashCanonical(expectedContent)) {
+    throw new Error(`promotion finalization receipt 的语义投影与当前策展产物不一致：${receipt.bookKey}`);
+  }
+}
+
+export async function loadPromotionFinalizationSourceDigests(
+  runRoot: string,
+  bookKey: string,
+): Promise<Array<ReturnType<typeof chapterDigestCurationSchema.parse>>> {
+  const plan = parsePromotionFinalizationPlan(await readFile(
+    join(resolve(runRoot), "agent-curation/candidates/promotion-finalization-plan.json"),
+    "utf8",
+  ));
+  const book = plan.books.find((entry) => entry.bookKey === bookKey);
+  if (!book) throw new Error(`promotion finalization plan 缺少 book：${bookKey}`);
+  return book.sourceDigests;
+}
+
 async function loadDigests(bookRoot: string): Promise<Array<ReturnType<typeof chapterDigestCurationSchema.parse>>> {
   const directory = join(bookRoot, "chapter-digests");
-  const names = (await readdir(directory)).filter((name) => name.endsWith(".yaml")).sort();
+  const names = await readdir(directory)
+    .then((entries) => entries.filter((name) => name.endsWith(".yaml")).sort())
+    .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT" ? [] : Promise.reject(error));
   return Promise.all(names.map(async (name) => chapterDigestCurationSchema.parse(parseYaml(await readFile(join(directory, name), "utf8")))));
 }
 
@@ -163,6 +213,31 @@ export function buildPromotionFinalizationReceipt(
     identityTransitions,
   };
   if (assessmentFile.digestSetHash !== content.digestSetHash) throw new Error(`${assessmentFile.bookKey} 的 digestSetHash 与当前 Digest 集合不一致`);
+  return promotionFinalizationReceiptSchema.parse({ ...content, receiptHash: hashCanonical(content) });
+}
+
+/** Canonical bridge for a policy=0 legacy Book Map whose authority predates ChapterDigests. */
+export function buildLegacyZeroDigestFinalizationReceipt(
+  assessmentFile: PromotionAssessmentFile,
+  bookMap: ReturnType<typeof bookMapSchema.parse>,
+): PromotionFinalizationReceipt {
+  if (assessmentFile.assessments.length !== 0 || assessmentFile.digestSetHash !== hashCanonical([])) {
+    throw new Error(`${assessmentFile.bookKey} 的 zero-Digest finalization 必须绑定空 assessment 与空 Digest 集合`);
+  }
+  const content = {
+    schemaVersion: 1 as const,
+    bookKey: assessmentFile.bookKey,
+    assessmentSetHash: hashCanonical(assessmentFile),
+    bookMapHash: hashCanonical(bookMap),
+    digestSetHash: hashCanonical([]),
+    mappings: [],
+    identityTransitions: bookMap.items.map((item) => ({
+      itemKey: item.key,
+      status: "active" as const,
+      promotionOriginHash: hashCanonical({ contract: "legacy-zero-digest-v1", bookKey: assessmentFile.bookKey, itemKey: item.key }),
+      nodeContentHash: hashCanonical(item),
+    })).sort((left, right) => left.itemKey.localeCompare(right.itemKey)),
+  };
   return promotionFinalizationReceiptSchema.parse({ ...content, receiptHash: hashCanonical(content) });
 }
 
@@ -278,30 +353,74 @@ export async function finalizePromotions(
     for (const bookKey of [...bookKeys].sort()) {
       const assessmentPath = join(privateRoot, "promotion-assessments", `${bookKey}.json`);
       const assessmentFile = promotionAssessmentFileSchema.parse(JSON.parse(await readFile(assessmentPath, "utf8")));
-      const bookRoot = join(root, candidateCurationRoot, "books", bookKey);
-      const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(bookRoot, "book-map.yaml"), "utf8")));
-      const originalDigests = await loadDigests(bookRoot);
-      const preliminaryReceipt = buildPromotionFinalizationReceipt(assessmentFile, bookMap, originalDigests);
-      const projectedDigests = projectPromotionDigests(bookKey, originalDigests, preliminaryReceipt.mappings);
+      const candidateBookRoot = join(root, candidateCurationRoot, "books", bookKey);
+      const authorityBookRoot = join(root, "curation/books", bookKey);
+      const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(candidateBookRoot, "book-map.yaml"), "utf8")
+        .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT"
+          ? readFile(join(authorityBookRoot, "book-map.yaml"), "utf8")
+          : Promise.reject(error))));
+      const originalDigests = await loadDigests(candidateBookRoot).then(async (digests) => {
+        if (digests.length > 0) return digests;
+        return loadDigests(authorityBookRoot);
+      });
+      const preliminaryReceipt = originalDigests.length === 0
+        ? buildLegacyZeroDigestFinalizationReceipt(assessmentFile, bookMap)
+        : buildPromotionFinalizationReceipt(assessmentFile, bookMap, originalDigests);
+      const projectedDigests = originalDigests.length === 0
+        ? []
+        : projectPromotionDigests(bookKey, originalDigests, preliminaryReceipt.mappings);
       const receiptContent = { ...withoutReceiptHash(preliminaryReceipt), digestSetHash: hashCanonical(projectedDigests) };
       const receipt = promotionFinalizationReceiptSchema.parse({ ...receiptContent, receiptHash: hashCanonical(receiptContent) });
-      books.push({ bookKey, projectedDigests, receipt });
+      books.push({ bookKey, sourceDigests: originalDigests, projectedDigests, receipt });
     }
     const current = parseCurationLock(await readFile(lockPath, "utf8"));
-    const lock = buildCurationLock(current.descriptor, books.map(({ receipt }) => ({
+    const collection = collectionCurationSchema.parse(parseYaml(await readFile(
+      join(root, candidateCurationRoot, "collections", routeKey, "collection.yaml"),
+      "utf8",
+    )));
+    const currentCollectionBookKeys = new Set(collection.bookKeys);
+    const lock = buildCurationLock(current.descriptor, books
+      .filter(({ bookKey }) => currentCollectionBookKeys.has(bookKey))
+      .map(({ receipt }) => ({
       bookKey: receipt.bookKey,
       assessmentSetHash: receipt.assessmentSetHash,
       finalizationReceiptHash: receipt.receiptHash,
       bookMapHash: receipt.bookMapHash,
       digestSetHash: receipt.digestSetHash,
-    })));
+      })));
     const content = { schemaVersion: 1 as const, books, lock };
     plan = promotionFinalizationPlanSchema.parse({ ...content, planHash: hashCanonical(content) });
     await writeAtomicIdempotent(planPath, plan);
   }
   const expectedBookKeys = [...bookKeys].sort();
   if (JSON.stringify(plan.books.map((book) => book.bookKey)) !== JSON.stringify(expectedBookKeys)) throw new Error("promotion finalization plan 与当前 bookKeys 不一致");
+  const collection = collectionCurationSchema.parse(parseYaml(await readFile(
+    join(root, candidateCurationRoot, "collections", routeKey, "collection.yaml"),
+    "utf8",
+  )));
+  const currentCollectionBookKeys = new Set(collection.bookKeys);
   for (const book of plan.books) {
+    const assessmentFile = promotionAssessmentFileSchema.parse(JSON.parse(await readFile(
+      join(privateRoot, "promotion-assessments", `${book.bookKey}.json`),
+      "utf8",
+    )));
+    const candidateBookRoot = join(root, candidateCurationRoot, "books", book.bookKey);
+    const authorityBookRoot = join(root, "curation/books", book.bookKey);
+    const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(candidateBookRoot, "book-map.yaml"), "utf8")
+      .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT"
+        ? readFile(join(authorityBookRoot, "book-map.yaml"), "utf8")
+        : Promise.reject(error))));
+    assertPromotionFinalizationReceiptBindings(
+      book.receipt,
+      assessmentFile,
+      bookMap,
+      book.sourceDigests,
+      book.projectedDigests,
+    );
+    if (!currentCollectionBookKeys.has(book.bookKey)) {
+      await writeIdempotent(join(privateRoot, "promotion-finalizations", `${book.bookKey}.json`), book.receipt);
+      continue;
+    }
     const bookRoot = join(root, candidateCurationRoot, "books", book.bookKey);
     await persistDigestProjection(bookRoot, book.projectedDigests);
     await writeIdempotent(join(privateRoot, "promotion-finalizations", `${book.bookKey}.json`), book.receipt);

@@ -18,7 +18,7 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import { buildGenerationRequest } from "../workflow/generation-request.js";
 import { createRun, generateRunId, runDirectoryRelativePath } from "../workflow/run-store.js";
 import { withPublicationWriteLock } from "../publication/publication-lock.js";
-import { deriveRewrittenBookKeys, main, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
+import { deriveRewrittenBookKeys, main, parseBookQualifiedAnchorConfirmations, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
 
 /**
  * BOOK_A_ANCHORS/BOOK_B_ANCHORS 各只有 2 段极短占位正文，真实 2% 可携带引文预算下
@@ -135,6 +135,25 @@ describe("deriveRewrittenBookKeys", () => {
       ["collections/negotiation/views/overview.yaml"],
       ["advantage", "harvard"],
     )).toEqual([]);
+  });
+});
+
+describe("book-qualified anchor confirmations", () => {
+  it("keeps different and same-named labels isolated by book", () => {
+    const parsed = parseBookQualifiedAnchorConfirmations([
+      "advantage:opening-price",
+      "harvard:opening-price",
+      "harvard:audience-effect",
+    ]);
+    expect([...parsed.entries()]).toEqual([
+      ["advantage", ["opening-price"]],
+      ["harvard", ["opening-price", "audience-effect"]],
+    ]);
+  });
+
+  it("rejects unqualified and duplicate confirmations", () => {
+    expect(() => parseBookQualifiedAnchorConfirmations(["opening-price"])).toThrow(/<bookKey>:<sourceLabel>/);
+    expect(() => parseBookQualifiedAnchorConfirmations(["advantage:opening-price", "advantage:opening-price"])).toThrow(/不得重复/);
   });
 });
 

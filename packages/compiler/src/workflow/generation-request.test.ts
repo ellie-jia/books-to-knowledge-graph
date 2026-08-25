@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { WorkflowInputSnapshot } from "@bkg/schema";
 import { TEST_PARSER_FINGERPRINT, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
+import { hashCanonical } from "../fingerprint.js";
 import {
   DEFAULT_GENERATION_CONFIG,
   GenerationRequestError,
   buildGenerationRequest,
   computeGenerationRequestHash,
+  parseAndVerifyConfirmedGenerationRequest,
   parseAndVerifyGenerationRequest,
   summarizeCandidateBook,
   summarizeCandidateBooks,
@@ -220,5 +222,62 @@ describe("parseAndVerifyGenerationRequest", () => {
     expect(() =>
       parseAndVerifyGenerationRequest(raw, `sha256:${"0".repeat(64)}`, `sha256:${"0".repeat(64)}`),
     ).toThrow();
+  });
+});
+
+describe("parseAndVerifyConfirmedGenerationRequest", () => {
+  async function legacyConfirmedRequest(): Promise<Record<string, unknown>> {
+    const root = await freshWorkspace();
+    const bookA = await summarizeCandidateBook(join(root, "compiled/books/book-a"));
+    const current = buildGenerationRequest(baseInput([bookA]));
+    const legacyBooks = current.candidateBooks.map((book) => {
+      const { sourceFormat, parserProfile, physicalUnitCount, structureSource, ...legacy } = book;
+      void sourceFormat;
+      void parserProfile;
+      void physicalUnitCount;
+      void structureSource;
+      return legacy;
+    });
+    const { requestHash: ignoredHash, ...currentContent } = current;
+    void ignoredHash;
+    const legacyContent = { ...currentContent, candidateBooks: legacyBooks };
+    return { ...legacyContent, requestHash: hashCanonical(legacyContent) };
+  }
+
+  it("resumes an already-confirmed pre-multi-format request without inventing source metadata", async () => {
+    const legacy = await legacyConfirmedRequest();
+    const requestHash = legacy.requestHash as string;
+
+    const parsed = parseAndVerifyConfirmedGenerationRequest(JSON.stringify(legacy), requestHash, requestHash);
+
+    expect(parsed).toEqual(legacy);
+    expect(parsed.candidateBooks[0]).not.toHaveProperty("sourceFormat");
+    expect(() => parseAndVerifyGenerationRequest(JSON.stringify(legacy), requestHash, requestHash)).toThrow();
+  });
+
+  it("rejects a partially migrated candidate rather than downgrading it to the legacy contract", async () => {
+    const legacy = await legacyConfirmedRequest();
+    const [first, ...rest] = legacy.candidateBooks as Array<Record<string, unknown>>;
+    const { requestHash: ignoredHash, ...legacyContent } = legacy;
+    void ignoredHash;
+    const content = {
+      ...legacyContent,
+      candidateBooks: [{ ...first, sourceFormat: "epub" }, ...rest],
+    };
+    const requestHash = hashCanonical(content);
+    const partial = { ...content, requestHash };
+
+    expect(() => parseAndVerifyConfirmedGenerationRequest(JSON.stringify(partial), requestHash, requestHash)).toThrow();
+  });
+
+  it("still rejects edited legacy content whose bound hash belongs to the original request", async () => {
+    const legacy = await legacyConfirmedRequest();
+    const requestHash = legacy.requestHash as string;
+    const [first, ...rest] = legacy.candidateBooks as Array<Record<string, unknown>>;
+    const tampered = { ...legacy, candidateBooks: [{ ...first, title: "tampered" }, ...rest] };
+
+    expect(() => parseAndVerifyConfirmedGenerationRequest(JSON.stringify(tampered), requestHash, requestHash)).toThrow(
+      GenerationRequestError,
+    );
   });
 });

@@ -38,7 +38,7 @@ import {
   hashCurationTreeSnapshot,
 } from "../workflow/curation-handoff.js";
 import { readRun } from "../workflow/run-store.js";
-import { parseAndVerifyGenerationRequest } from "../workflow/generation-request.js";
+import { parseAndVerifyConfirmedGenerationRequest } from "../workflow/generation-request.js";
 import { assertSelfChecksForScope, SELF_CHECK_REGISTRY, type SelfCheckId } from "./self-check-registry.js";
 import { assertChapterRequestHash, chapterChunkRequestSchema, type ChapterChunkRequest } from "./request.js";
 import { parseBoundedChapterChunkCompletionJson, validateChapterChunkCompletion, type ChapterChunkCompletion } from "./completion.js";
@@ -780,7 +780,7 @@ export async function finalizeChapterCoverage(
   // same cross-file checks used by formal publication, with candidate bytes preferred and
   // unchanged books falling back to authority.
   const generationRequestRaw = await readFile(join(root, `.work/collections/${runId}/generation-request.json`), "utf8");
-  const generationRequest = parseAndVerifyGenerationRequest(
+  const generationRequest = parseAndVerifyConfirmedGenerationRequest(
     generationRequestRaw,
     run.generationDecision.requestHash,
     run.generationDecision.requestHash,

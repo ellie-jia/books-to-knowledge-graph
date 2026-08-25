@@ -325,6 +325,12 @@ export type BuildCandidateOptions = {
   readonly webAssets: WebAssetInventory;
   readonly portableExcerptPolicy?: Partial<PortableExcerptPolicy>;
   readonly scanLimits?: ArtifactScanLimits;
+  /**
+   * Publication-only finalization for bytes that the runtime builder had to consume through a
+   * temporary compatibility view. Runs after every candidate file has been written and strictly
+   * before the security scan, so the scanned tree is always the exact tree later hashed/promoted.
+   */
+  readonly finalizeCandidateTreeBeforeScan?: () => Promise<void>;
 };
 
 async function writeCandidateFile(candidateRoot: string, relativePath: string, contents: string): Promise<void> {
@@ -506,6 +512,7 @@ export async function buildPublicationCandidate(
         : "published";
 
   await writeCandidateTree(options.candidateRoot, distIndex, runtimes, identityByRoute, collections, options.webAssets);
+  await options.finalizeCandidateTreeBeforeScan?.();
 
   const treeScan = await scanArtifactTree(options.candidateRoot, options.scanLimits);
   const authorityScan = scanPortableAuthority(options.portableAuthorityDocuments);

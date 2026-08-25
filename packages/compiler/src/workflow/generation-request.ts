@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
+  candidateBookSummarySchema,
   generationRequestSchema,
   type CandidateBookSummary,
   type GenerationConfirmationDefaults,
@@ -25,6 +26,25 @@ const parseReportPhysicalFactsSchema = z.object({
   physicalUnitCount: z.number().int().nonnegative(),
   structureSource: z.string().min(1),
 });
+
+/**
+ * Exact pre-multi-format candidate shape used by already-confirmed workflow runs. This is kept
+ * private to the Compiler's resume reader: current request builders and confirmation commands
+ * continue to require the full `candidateBookSummarySchema`.
+ */
+const legacyConfirmedCandidateBookSummarySchema = candidateBookSummarySchema.omit({
+  sourceFormat: true,
+  parserProfile: true,
+  physicalUnitCount: true,
+  structureSource: true,
+});
+
+const legacyConfirmedGenerationRequestSchema = generationRequestSchema.extend({
+  candidateBooks: z.array(legacyConfirmedCandidateBookSummarySchema).min(1),
+});
+
+type LegacyConfirmedGenerationRequest = z.infer<typeof legacyConfirmedGenerationRequestSchema>;
+export type ConfirmedGenerationRequest = GenerationRequest | LegacyConfirmedGenerationRequest;
 
 async function readParseReportPhysicalFacts(
   candidatePackageDir: string,
@@ -120,6 +140,35 @@ export function parseAndVerifyGenerationRequest(
   boundRequestHash: string,
   decisionRequestHash: string,
 ): GenerationRequest {
+  const parsed = parseGenerationRequestJson(raw);
+  return verifyGenerationRequestBinding(
+    generationRequestSchema.parse(parsed),
+    boundRequestHash,
+    decisionRequestHash,
+  );
+}
+
+/**
+ * Resume-only reader for a request whose confirmation decision is already durably bound to the
+ * run. It accepts either the current contract or the exact pre-multi-format contract (all four
+ * source metadata fields absent from every candidate book). It never fills in missing facts, and
+ * it verifies the original legacy content hash, so partially migrated or edited requests remain
+ * invalid. Do not use this reader to create or confirm new runs.
+ */
+export function parseAndVerifyConfirmedGenerationRequest(
+  raw: string,
+  boundRequestHash: string,
+  decisionRequestHash: string,
+): ConfirmedGenerationRequest {
+  const parsed = parseGenerationRequestJson(raw);
+  const current = generationRequestSchema.safeParse(parsed);
+  const request = current.success
+    ? current.data
+    : legacyConfirmedGenerationRequestSchema.parse(parsed);
+  return verifyGenerationRequestBinding(request, boundRequestHash, decisionRequestHash);
+}
+
+function parseGenerationRequestJson(raw: string): unknown {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -128,10 +177,17 @@ export function parseAndVerifyGenerationRequest(
       `generation-request.json 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const request = generationRequestSchema.parse(parsed);
+  return parsed;
+}
+
+function verifyGenerationRequestBinding<T extends ConfirmedGenerationRequest>(
+  request: T,
+  boundRequestHash: string,
+  decisionRequestHash: string,
+): T {
   if (request.curationTransferManifest !== null) assertCurationTransferManifestHash(request.curationTransferManifest);
   const { requestHash, ...content } = request;
-  const recomputed = computeGenerationRequestHash(content);
+  const recomputed = hashCanonical(content);
   if (recomputed !== requestHash) {
     throw new GenerationRequestError(
       `generation-request.json 的 requestHash（${requestHash}）与其内容重新计算的结果` +

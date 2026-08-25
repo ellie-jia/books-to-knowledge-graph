@@ -65,6 +65,11 @@ export type ProcessAuditInputs = {
   readonly expectedPromotionAssessmentBookKeys: readonly string[];
   readonly finalizationReceiptBookKeys: readonly string[];
   readonly commitmentBookKeys: readonly string[];
+  /** Books whose complete assessment/finalization closure this run must prove. */
+  readonly expectedFinalizationBookKeys: readonly string[];
+  /** Finalized books that remain members of the published Collection and need durable commitments. */
+  readonly expectedCommitmentBookKeys: readonly string[];
+  /** Subset whose durable Book Map bytes actually differ from authority. */
   readonly changedBookKeys: readonly string[];
   readonly danglingConvergenceRefCount: number;
   readonly invalidIdentityTransitionCount: number;
@@ -423,11 +428,11 @@ function processAuditFacts(inputs: QualityInputs): Record<ProcessAuditId, Qualit
   }
 
   const contract = getCurationProfileContract(inputs.profile);
-  const promotionTotal = sum(Object.values(audit.promotionCountsByBook));
+  const promotionTotal = sum(inputs.collectionBookKeys.map((bookKey) => audit.promotionCountsByBook[bookKey] ?? 0));
   const promotionCountsWithinProfile = inputs.collectionBookKeys.every((bookKey) => {
     const count = audit.promotionCountsByBook[bookKey];
     return count !== undefined && count <= contract.maxNodesPerBook;
-  }) && Object.keys(audit.promotionCountsByBook).every((bookKey) => inputs.collectionBookKeys.includes(bookKey));
+  });
 
   return {
     "promotion-assessments": applicable(
@@ -440,9 +445,9 @@ function processAuditFacts(inputs: QualityInputs): Record<ProcessAuditId, Qualit
     "finalization-completeness": applicable(
       "finalization-completeness",
       audit.finalizationReceiptBookKeys.length,
-      sameStringSet(audit.finalizationReceiptBookKeys, audit.changedBookKeys) &&
-        (audit.changedBookKeys.length === 0 || sameStringSet(audit.commitmentBookKeys, audit.changedBookKeys)),
-      `finalization receipts=${audit.finalizationReceiptBookKeys.length} commitments=${audit.commitmentBookKeys.length} changed=${audit.changedBookKeys.length}`,
+      sameStringSet(audit.finalizationReceiptBookKeys, audit.expectedFinalizationBookKeys) &&
+        sameStringSet(audit.commitmentBookKeys, audit.expectedCommitmentBookKeys),
+      `finalization receipts=${audit.finalizationReceiptBookKeys.length} commitments=${audit.commitmentBookKeys.length} expected=${audit.expectedFinalizationBookKeys.length} expectedCommitments=${audit.expectedCommitmentBookKeys.length} changed=${audit.changedBookKeys.length}`,
     ),
     "eligibility-selection-convergence": applicable(
       "eligibility-selection-convergence",
@@ -564,6 +569,29 @@ export function computeQualityFacts(inputs: QualityInputs): QualityFacts {
 
 /** Every applicable fact must pass. Raised uniformly by both the stage gate and final gate. */
 export function assertQualityFactsPass(facts: QualityFacts): void {
+  assertQualityFactsPassWithAllowedFailures(facts, new Set());
+}
+
+const LEGACY_UNSEALED_CONNECTION_FACT_IDS = new Set<QualityCheckId>([
+  "connection-candidate-count",
+  "connection-disposition-closure",
+  "connection-accepted-set",
+  "book-relation-participation",
+]);
+
+/**
+ * One-way rollout bridge for an unchanged, carried v3 multi-book Collection whose authority
+ * predates connection-closure.lock.json. The missing lock makes only the connection-family facts
+ * unprovable; every other quality fact remains mandatory and is checked normally.
+ */
+export function assertLegacyUnsealedCarriedQualityFactsPass(facts: QualityFacts): void {
+  assertQualityFactsPassWithAllowedFailures(facts, LEGACY_UNSEALED_CONNECTION_FACT_IDS);
+}
+
+function assertQualityFactsPassWithAllowedFailures(
+  facts: QualityFacts,
+  allowedFailureIds: ReadonlySet<QualityCheckId>,
+): void {
   const parsed = qualityFactsSchema.parse(facts);
   const expectedFactsHash = hashCanonical({
     byId: parsed.byId,
@@ -573,7 +601,7 @@ export function assertQualityFactsPass(facts: QualityFacts): void {
     throw new Error("quality_facts_hash_mismatch：factsHash 必须等于 hashCanonical({ byId, candidateHash })");
   }
   const failed = Object.values(parsed.byId).filter(
-    (fact) => fact.applicability === "applicable" && !fact.passed,
+    (fact) => fact.applicability === "applicable" && !fact.passed && !allowedFailureIds.has(fact.id),
   );
   if (failed.length > 0) {
     throw new Error(

@@ -12,14 +12,14 @@ import { hashAgentProgress, readAgentProgress, writeAgentProgress } from "./prog
 import { buildAgentStageRequest, hashAgentStageRequest, isCompilerOwnedLock } from "./stage-request.js";
 import { assertCurationLockIdentity, parseCurationLock } from "./descriptor.js";
 import { finalizeChapterDigestLocks, validateChapterCompletions } from "../chapter-analysis/finalize.js";
-import { parseAndVerifyGenerationRequest } from "../workflow/generation-request.js";
+import { parseAndVerifyConfirmedGenerationRequest } from "../workflow/generation-request.js";
 import { assertCurationTransferManifestHash } from "../workflow/curation-transfer.js";
 import { assertBookMapRetrievalQuality, validateBookMapAssessments } from "./validate-book-maps.js";
 import { assertConnectionDispositionPriorAuthoritySnapshot, assertConnectionDispositionReceiptHash, buildConnectionDispositionReceipt, connectionDispositionRelativePath } from "./connection-disposition.js";
 import { validateQualityReview } from "./validate-quality.js";
 import { validateThemeSummaryAssessments } from "./validate-theme-summaries.js";
 import { loadViews } from "../views/load-views.js";
-import { finalizePromotions, parsePromotionFinalizationReceipt } from "./finalize-promotions.js";
+import { assertPromotionFinalizationReceiptBindings, finalizePromotions, loadPromotionFinalizationSourceDigests, parsePromotionFinalizationReceipt } from "./finalize-promotions.js";
 import { computeAnchorLockCandidate } from "../curation/lock-book.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
@@ -218,7 +218,7 @@ async function requestForRun(workspaceRoot: string, run: Extract<WorkflowRun, { 
 async function curationTransferForRun(workspaceRoot: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>) {
   if (!run.generationDecision) throw new Error("awaiting_curation 缺少 generation decision");
   const path = join(resolve(workspaceRoot), `.work/collections/${run.runId}/generation-request.json`);
-  const request = parseAndVerifyGenerationRequest(await readFile(path, "utf8"), run.generationDecision.requestHash, run.generationDecision.requestHash);
+  const request = parseAndVerifyConfirmedGenerationRequest(await readFile(path, "utf8"), run.generationDecision.requestHash, run.generationDecision.requestHash);
   if (request.curationTransferManifest === null) throw new Error("Agent curation 缺少已确认的 curationTransferManifest");
   assertCurationTransferManifestHash(request.curationTransferManifest);
   return request.curationTransferManifest;
@@ -403,6 +403,7 @@ async function validateStageSemantics(
   stages: readonly AgentStage[],
   expectedCandidateHash?: string,
   maxOutputBytes = Number.POSITIVE_INFINITY,
+  confirmAnchorLabelsByBook: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Promise<void> {
   const root = resolve(workspaceRoot);
   const privateRoot = join(root, `.work/collections/${run.runId}/agent-curation/candidates`);
@@ -411,6 +412,12 @@ async function validateStageSemantics(
     return;
   }
   if (stage === "book-maps") {
+    const affectedBookKeys = new Set(run.affectedBookKeys);
+    for (const bookKey of confirmAnchorLabelsByBook.keys()) {
+      if (!affectedBookKeys.has(bookKey)) {
+        throw new Error(`anchor confirmation 指向非 affected book：${bookKey}`);
+      }
+    }
     const files = (await readJsonFiles(join(privateRoot, "promotion-assessments"))).map((raw) => promotionAssessmentFileSchema.parse(raw));
     const byBook = new Map(files.map((file) => [file.bookKey, file]));
     const maps = await readBookMaps(root, run);
@@ -450,6 +457,7 @@ async function validateStageSemantics(
           compiledRoot: join(root, run.candidateRoot),
           bookMapCurationRoot: join(root, run.curationRoot),
           getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
+          confirmLabels: confirmAnchorLabelsByBook.get(bookKey) ?? [],
         });
         if (candidate.isolatedLabels.length > 0) {
           throw new Error(`${bookKey} 的锚点仍需人工复核：${candidate.isolatedLabels.join(", ")}`);
@@ -616,7 +624,13 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
   return request;
 }
 
-export async function validateAgentStage(workspaceRoot: string, runId: string, stage: AgentStage, completionPath?: string): Promise<AgentCurationProgress> {
+export async function validateAgentStage(
+  workspaceRoot: string,
+  runId: string,
+  stage: AgentStage,
+  completionPath?: string,
+  confirmAnchorLabelsByBook: ReadonlyMap<string, readonly string[]> = new Map(),
+): Promise<AgentCurationProgress> {
   const { run } = await readRun(workspaceRoot, runId);
   if (run.status !== "awaiting_curation") throw new Error(`run 当前状态不是 awaiting_curation：${run.status}`);
   const progress = await readAgentProgress(workspaceRoot, runId);
@@ -640,7 +654,7 @@ export async function validateAgentStage(workspaceRoot: string, runId: string, s
     throw new Error("stage input 在 prepare 与 completion 之间发生变化或 completion 未绑定真实输入");
   }
   await assertCompletionOutputs(workspaceRoot, run, request, completion, stageBudget?.maxOutputBytes ?? Number.POSITIVE_INFINITY);
-  await validateStageSemantics(workspaceRoot, run, stage, progress.profile, progress.requiredStages, request.inputHash, stageBudget?.maxOutputBytes);
+  await validateStageSemantics(workspaceRoot, run, stage, progress.profile, progress.requiredStages, request.inputHash, stageBudget?.maxOutputBytes, confirmAnchorLabelsByBook);
   const completionHash = hashCanonical(completion);
   const next: AgentCurationProgress = { ...progress, currentStageIndex: progress.currentStageIndex + 1, completedStageHashes: [...progress.completedStageHashes, { stage, completionHash }], revision: progress.revision + 1, previousHash: hashAgentProgress(progress) };
   await writeAgentProgress(workspaceRoot, next, { expectedRevision: progress.revision, expectedPreviousHash: hashAgentProgress(progress) });
@@ -661,7 +675,57 @@ export async function completeAgentCuration(workspaceRoot: string, runId: string
   const lock = parseCurationLock(await readFile(join(resolve(workspaceRoot), run.curationRoot, "collections", run.targetRouteKey, "curation.lock.json"), "utf8"));
   if (lock.descriptor.profile !== progress.profile) throw new Error("final curation lock profile 与 request 不一致");
   if (progress.requiredStages.includes("book-maps")) {
-    if (lock.promotionCommitments.length !== run.affectedBookKeys.length) throw new Error("final curation lock 缺少 promotion commitments");
+    const collection = collectionCurationSchema.parse(parseYaml(await readFile(
+      join(resolve(workspaceRoot), run.curationRoot, "collections", run.targetRouteKey, "collection.yaml"),
+      "utf8",
+    )));
+    const currentBookKeys = new Set(collection.bookKeys);
+    const expectedCommitmentBookKeys = run.affectedBookKeys.filter((bookKey) => currentBookKeys.has(bookKey)).sort();
+    const actualCommitmentBookKeys = lock.promotionCommitments.map((entry) => entry.bookKey).sort();
+    if (JSON.stringify(actualCommitmentBookKeys) !== JSON.stringify(expectedCommitmentBookKeys)) {
+      throw new Error("final curation lock 缺少 promotion commitments");
+    }
+    for (const bookKey of run.affectedBookKeys) {
+      const receipt = parsePromotionFinalizationReceipt(await readFile(join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/candidates/promotion-finalizations/${bookKey}.json`), "utf8"));
+      const assessmentRoot = join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/candidates/promotion-assessments`);
+      const assessmentNames = (await readdir(assessmentRoot)).filter((name) => name.endsWith(".json")).sort();
+      const assessmentFiles = await Promise.all(assessmentNames.map(async (name) =>
+        promotionAssessmentFileSchema.parse(JSON.parse(await readFile(join(assessmentRoot, name), "utf8"))),
+      ));
+      const assessment = assessmentFiles.find((entry) => entry.bookKey === bookKey);
+      if (!assessment) throw new Error(`promotion finalization 缺少 assessment：${bookKey}`);
+      const candidateBookRoot = join(resolve(workspaceRoot), run.curationRoot, "books", bookKey);
+      const authorityBookRoot = join(resolve(workspaceRoot), "curation/books", bookKey);
+      const bookMap = bookMapSchema.parse(parseYaml(await readFile(
+        join(candidateBookRoot, "book-map.yaml"),
+        "utf8",
+      ).catch((error: NodeJS.ErrnoException) =>
+        error.code === "ENOENT" ? readFile(join(authorityBookRoot, "book-map.yaml"), "utf8") : Promise.reject(error),
+      )));
+      const candidateDigestRoot = join(candidateBookRoot, "chapter-digests");
+      const authorityDigestRoot = join(authorityBookRoot, "chapter-digests");
+      const digestRoot = await readdir(candidateDigestRoot)
+        .then(() => candidateDigestRoot)
+        .catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") return Promise.reject(error);
+          return readdir(authorityDigestRoot)
+            .then(() => authorityDigestRoot)
+            .catch((authorityError: NodeJS.ErrnoException) =>
+              authorityError.code === "ENOENT" ? null : Promise.reject(authorityError),
+            );
+        });
+      const digestNames = digestRoot === null
+        ? []
+        : (await readdir(digestRoot)).filter((name) => name.endsWith(".yaml")).sort();
+      const digests = await Promise.all(digestNames.map(async (name) => chapterDigestCurationSchema.parse(parseYaml(
+        await readFile(join(digestRoot!, name), "utf8"),
+      ))));
+      const sourceDigests = await loadPromotionFinalizationSourceDigests(
+        join(resolve(workspaceRoot), `.work/collections/${runId}`),
+        bookKey,
+      );
+      assertPromotionFinalizationReceiptBindings(receipt, assessment, bookMap, sourceDigests, digests);
+    }
     for (const commitment of lock.promotionCommitments) {
       const receipt = parsePromotionFinalizationReceipt(await readFile(join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/candidates/promotion-finalizations/${commitment.bookKey}.json`), "utf8"));
       if (receipt.receiptHash !== commitment.finalizationReceiptHash || receipt.assessmentSetHash !== commitment.assessmentSetHash || receipt.bookMapHash !== commitment.bookMapHash || receipt.digestSetHash !== commitment.digestSetHash) {

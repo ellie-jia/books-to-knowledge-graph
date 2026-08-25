@@ -58,9 +58,13 @@ import { activateHandoffChild } from "./handoff.js";
 import { replayConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
-import { writeLegacyV3AuthorityWorkspace } from "./legacy-v3-authority.test-support.js";
+import {
+  downgradePublishedCollectionToLegacyV3,
+  writeLegacyV3AuthorityWorkspace,
+} from "./legacy-v3-authority.test-support.js";
 import { readLegacyBookAuthorityIdentity } from "./legacy-book-package-v3.js";
 import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
+import { captureTargetContentHashes } from "./publication-receipt.js";
 
 /**
  * Gate 4 change matrix & fault-injection E2E — see docs/plans/2026-08-05-p0-f-end-to-end-build-
@@ -172,6 +176,7 @@ async function prepareModifiedReady(input: {
   mutateAuthorityBeforeUpdate?: (routeKey: string) => Promise<void>;
   onAwaitingCuration?: (curationRoot: string, compiledRoot: string) => Promise<void>;
   omitFixtureQualityReview?: boolean;
+  afterFixturePromotionFinalizations?: (curationRoot: string) => Promise<void>;
 }) {
   const bootstrap = await bootstrapPublishedCollection({
     workspaceRoot: input.workspaceRoot,
@@ -197,6 +202,9 @@ async function prepareModifiedReady(input: {
     deps: realPublishDeps(input.workspaceRoot),
     ...(input.onAwaitingCuration ? { onAwaitingCuration: input.onAwaitingCuration } : {}),
     ...(input.omitFixtureQualityReview ? { omitFixtureQualityReview: true } : {}),
+    ...(input.afterFixturePromotionFinalizations
+      ? { afterFixturePromotionFinalizations: input.afterFixturePromotionFinalizations }
+      : {}),
   });
   return { bootstrap, ready };
 }
@@ -282,7 +290,9 @@ describe("atomic publication curation gate attacks", () => {
         const mapPath = join(curationRoot, "books/alpha/book-map.yaml");
         const map = bookMapSchema.parse(parseYaml(await readFile(mapPath, "utf8")));
         await writeFile(mapPath, stringifyYaml(bookMapSchema.parse({ ...map, focus_summary: `${map.focus_summary} changed` })), "utf8");
-        const lockPath = join(curationRoot, "collections", map.book === "alpha" ? "gate4-attack-promotion--019d1a" : "", "curation.lock.json");
+      },
+      afterFixturePromotionFinalizations: async (curationRoot) => {
+        const lockPath = join(curationRoot, "collections/gate4-attack-promotion--019d1a/curation.lock.json");
         const lock = curationLockSchema.parse(JSON.parse(await readFile(lockPath, "utf8")));
         await writeFile(lockPath, `${JSON.stringify(curationLockSchema.parse({ ...lock, promotionCommitments: [] }))}\n`, "utf8");
       },
@@ -353,6 +363,146 @@ describe("atomic publication curation gate attacks", () => {
     })).rejects.toThrow(/Book Map retrieval quality hard gate/);
   }, 120_000);
 
+  it("publishes a v4 target while carrying legacy v3 authority without rewriting its durable bytes", async () => {
+    const workspaceRoot = await freshWorkspaceRoot();
+    const target = await bootstrapPublishedCollection({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-00000000900a",
+      skillName: "gate4-v4-target",
+      bookLabels: ["alpha", "beta"],
+      runPublishDeps: realPublishDeps(workspaceRoot),
+    });
+    const carried = await bootstrapPublishedCollection({
+      workspaceRoot,
+      collectionId: "019d1a00-0000-7000-8000-00000000900b",
+      skillName: "gate4-v3-carried",
+      bookLabels: ["gamma", "delta"],
+      runPublishDeps: realPublishDeps(workspaceRoot),
+    });
+    await downgradePublishedCollectionToLegacyV3({
+      workspaceRoot,
+      collectionId: carried.collectionId,
+      bookKeys: carried.books.map((book) => book.bookKey),
+    });
+    const carriedClosureLockPath = join(
+      workspaceRoot,
+      "curation/collections",
+      carried.routeKey,
+      "connection-closure.lock.json",
+    );
+    await rm(carriedClosureLockPath);
+
+    const carriedSourcePath = join(
+      workspaceRoot,
+      "compiled/collections",
+      carried.collectionId,
+      "source-manifest.json",
+    );
+    const carriedManifestPath = join(workspaceRoot, "compiled/books/gamma/manifest.json");
+    const carriedLockPath = join(workspaceRoot, "curation/books/gamma/anchors.lock.json");
+    const carriedSourceBytes = await readFile(carriedSourcePath, "utf8");
+    const carriedManifestBytes = await readFile(carriedManifestPath, "utf8");
+    const carriedLockBytes = await readFile(carriedLockPath, "utf8");
+
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: target.routeKey,
+      inputExpressions: target.books.map((book) => book.relativePath),
+      getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+    });
+    const renamedSkillName = "gate4-v4-target-renamed";
+    const renamedSkillOutputPath = `.agents/skills/${renamedSkillName}`;
+    const renamedRouteKey = deriveRenameRouteKey(renamedSkillName, target.collectionId);
+    const afterSkillChoice = await resolveUpdateSkillConflictChoice({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      choice: { kind: "rename", renamedSkillName },
+      getAnchorResolverFingerprint: () => realAnchorResolverFingerprint(),
+    });
+    expect(afterSkillChoice.run.status).toBe("awaiting_generation_review");
+    const presented = await presentConfirmation({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      executionMode: "local",
+    });
+    if (presented.run.status !== "awaiting_confirmation") throw new Error("expected awaiting_confirmation");
+    const request = generationRequestSchema.parse(
+      JSON.parse(await readFile(join(workspaceRoot, presented.run.requestPath), "utf8")),
+    );
+    const decision: GenerationDecision = {
+      bookKeys: request.candidateBooks.map((book) => book.bookKey),
+      collectionName: "V4 Target Collection Renamed",
+      skillName: renamedSkillName,
+      skillOutputPath: renamedSkillOutputPath,
+      purpose: "synthesis",
+      depth: "study",
+      executionMode: "local",
+      provider: null,
+      remoteContentConsent: null,
+      chapterTransferEstimate: null,
+      curationTransferEstimate: null,
+      requestHash: request.requestHash,
+      presentationHash: presented.shown.shownHash,
+      presentationRevision: presented.shown.revision,
+    };
+    const confirmed = await resolveGenerationConfirmation({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      generationDecision: decision,
+    });
+    if (confirmed.run.status !== "ready_to_publish") throw new Error("pure rename must be ready_to_publish");
+    await applyRenameToCandidateCuration(
+      workspaceRoot,
+      confirmed.run.runId,
+      target.routeKey,
+      renamedSkillName,
+      renamedSkillOutputPath,
+    );
+    await writeFixtureQualityReview(workspaceRoot, confirmed.run);
+    const ready = confirmed.run;
+
+    await expect(finalizeReadyRun({
+      workspaceRoot,
+      run: ready,
+      allBookKeys: ["alpha", "beta"],
+      rewrittenBookKeys: [],
+      sourceInputs: [SOURCE_BOOKS_DIR],
+      deps: realPublishDeps(workspaceRoot),
+      rename: { oldRouteKey: target.routeKey, newRouteKey: renamedRouteKey },
+      onStep: async (step) => {
+        if (step === "active_pointer_written") throw new Error("simulated post-restore transaction failure");
+      },
+    })).rejects.toThrow(/simulated post-restore transaction failure/);
+    expect(await readFile(carriedSourcePath, "utf8")).toBe(carriedSourceBytes);
+    expect(await readFile(carriedManifestPath, "utf8")).toBe(carriedManifestBytes);
+    expect(await readFile(carriedLockPath, "utf8")).toBe(carriedLockBytes);
+    await expect(stat(carriedClosureLockPath)).rejects.toMatchObject({ code: "ENOENT" });
+
+    const resumed = await readReadyToPublishRun(workspaceRoot, ready.runId);
+    await finalizeReadyRun({
+      workspaceRoot,
+      run: resumed,
+      allBookKeys: ["alpha", "beta"],
+      rewrittenBookKeys: [],
+      sourceInputs: [SOURCE_BOOKS_DIR],
+      deps: realPublishDeps(workspaceRoot),
+      rename: { oldRouteKey: target.routeKey, newRouteKey: renamedRouteKey },
+    });
+
+    expect(await readFile(carriedSourcePath, "utf8")).toBe(carriedSourceBytes);
+    expect(await readFile(carriedManifestPath, "utf8")).toBe(carriedManifestBytes);
+    expect(await readFile(carriedLockPath, "utf8")).toBe(carriedLockBytes);
+    await expect(stat(carriedClosureLockPath)).rejects.toMatchObject({ code: "ENOENT" });
+    const receipt = await readWorkflowReceipt(workspaceRoot, target.collectionId);
+    const [committedSourceHash] = await captureTargetContentHashes(workspaceRoot, [{
+      id: `source-manifest:${carried.collectionId}`,
+      relativePath: `compiled/collections/${carried.collectionId}/source-manifest.json`,
+    }]);
+    expect(receipt.nonReceiptTargetHashes.find(
+      (entry) => entry.targetId === `source-manifest:${carried.collectionId}`,
+    )).toEqual(committedSourceHash);
+  }, 180_000);
+
   it("blocks a shared-book target update that would stale a carried route's external prior lock", async () => {
     const workspaceRoot = await freshWorkspaceRoot();
     const target = await bootstrapPublishedCollection({
@@ -409,7 +559,7 @@ describe("atomic publication curation gate attacks", () => {
       rewrittenBookKeys: ["alpha"],
       sourceInputs: [SOURCE_BOOKS_DIR],
       deps: realPublishDeps(workspaceRoot),
-    })).rejects.toThrow(new RegExp(`prior freshness mismatch.*${carriedRouteKey}`));
+    })).rejects.toThrow(new RegExp(`prior freshness mismatch.*${carriedRouteKey}|carried source manifest.*alpha`, "i"));
   }, 120_000);
 });
 

@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
   collectionCurationSchema,
   bookMapSchema,
+  chapterDigestCurationSchema,
   connectionsSchema,
   curationLockSchema,
   generationRequestSchema,
@@ -16,6 +17,7 @@ import {
   type ConnectionDisposition,
   type WorkflowRun,
   qualityReviewSchema,
+  promotionAssessmentFileSchema,
   themeSummaryAssessmentFileSchema,
   type BookMap,
 } from "@bkg/schema";
@@ -51,7 +53,10 @@ import {
 import { buildConnectionClosureLock, writeConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
 import { hashCanonical } from "../fingerprint.js";
 import { loadRelevantPriorConnections } from "../agent-curation/prior-connections.js";
-import { promotionFinalizationReceiptSchema } from "../agent-curation/finalize-promotions.js";
+import {
+  finalizePromotions,
+  promotionFinalizationReceiptSchema,
+} from "../agent-curation/finalize-promotions.js";
 import { collectQualityInputs } from "../agent-curation/quality-inputs.js";
 import { assertQualityFactsPass, computeQualityFacts } from "../agent-curation/quality-facts.js";
 
@@ -713,6 +718,126 @@ async function writeFixtureThemeSummaryAssessment(
   await writeJsonFile(join(root, `.work/collections/${run.runId}/agent-curation/candidates/theme-summary-assessments.json`), assessment);
 }
 
+/**
+ * The production book-maps stage finalizes every affected book, even when its authored Book Map
+ * bytes remain unchanged. Gate-4 helpers sometimes edit only one book and otherwise bypass the
+ * stage driver, so mirror that full affected-book closure before computing quality facts.
+ */
+async function ensureFixturePromotionFinalizations(
+  root: string,
+  run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
+): Promise<void> {
+  const privateRoot = join(root, `.work/collections/${run.runId}/agent-curation/candidates`);
+  const hasFinalizationPlan = await readFile(join(privateRoot, "promotion-finalization-plan.json"), "utf8")
+    .then(() => true, (error: NodeJS.ErrnoException) => error.code === "ENOENT" ? false : Promise.reject(error));
+  if (!hasFinalizationPlan) {
+    // A few older Gate-4 setup helpers create a minimal receipt solely to model the pre-quality
+    // commitment gate. Once this helper takes ownership it must replace that fixture-only receipt
+    // with the real, source-digest-bound finalization; otherwise writeIdempotent correctly treats
+    // the two different contracts as an attempted overwrite. A persisted plan, by contrast, is a
+    // real Compiler checkpoint and must remain immutable on resume.
+    await Promise.all(run.affectedBookKeys.map((bookKey) =>
+      unlink(join(privateRoot, "promotion-finalizations", `${bookKey}.json`))
+        .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT" ? undefined : Promise.reject(error)),
+    ));
+  }
+  for (const bookKey of run.affectedBookKeys) {
+    {
+      const candidateBookRoot = join(root, run.curationRoot, "books", bookKey);
+      const authorityBookRoot = join(root, "curation/books", bookKey);
+      const assessmentRoot = join(root, `.work/collections/${run.runId}/agent-curation/candidates/promotion-assessments`);
+      await mkdir(assessmentRoot, { recursive: true });
+      const candidateDigestRoot = join(candidateBookRoot, "chapter-digests");
+      const authorityDigestRoot = join(authorityBookRoot, "chapter-digests");
+      const digestRoot = await readdir(candidateDigestRoot)
+        .then(() => candidateDigestRoot)
+        .catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") return Promise.reject(error);
+          return readdir(authorityDigestRoot)
+            .then(() => authorityDigestRoot)
+            .catch((authorityError: NodeJS.ErrnoException) =>
+              authorityError.code === "ENOENT" ? null : Promise.reject(authorityError),
+            );
+        });
+      const digestNames = digestRoot === null
+        ? []
+        : (await readdir(digestRoot)).filter((name) => name.endsWith(".yaml")).sort();
+      const projectedDigests = await Promise.all(digestNames.map(async (name) =>
+        chapterDigestCurationSchema.parse(parseYaml(await readFile(join(digestRoot!, name), "utf8"))),
+      ));
+      const assessmentNames = (await readdir(assessmentRoot)).filter((name) => name.endsWith(".json")).sort();
+      const assessmentFiles = await Promise.all(assessmentNames.map(async (name) =>
+        promotionAssessmentFileSchema.parse(JSON.parse(await readFile(join(assessmentRoot, name), "utf8"))),
+      ));
+      let assessment = assessmentFiles.find((entry) => entry.bookKey === bookKey);
+      if (!assessment) {
+        const candidates = projectedDigests.flatMap((digest) => {
+          const topLevel = [...digest.concepts, ...digest.methods, ...digest.mechanisms, ...digest.conditions, ...digest.limitations];
+          const topLevelCandidates = topLevel.map((unit) => ({
+            candidateRef: `${bookKey}/${digest.chapterKey}/${unit.key}`,
+            promotedNodeRefs: unit.promotedNodeRefs,
+            evidenceSourceRefs: unit.sourceRefs.map((ref) => `${bookKey}/${ref}`).sort(),
+          }));
+          const nestedCandidates = digest.methods.flatMap((method) => method.limitations.map((unit) => ({
+            candidateRef: `${bookKey}/${digest.chapterKey}/${method.key}/${unit.key}`,
+            promotedNodeRefs: unit.promotedNodeRefs,
+            evidenceSourceRefs: unit.sourceRefs.map((ref) => `${bookKey}/${ref}`).sort(),
+          })));
+          return [...topLevelCandidates, ...nestedCandidates];
+        }).sort((left, right) => left.candidateRef.localeCompare(right.candidateRef));
+        const ownerByNode = new Map<string, string>();
+        for (const candidate of candidates) {
+          if (candidate.promotedNodeRefs.length > 1) throw new Error(`Gate 4 fixture 不支持一项 Digest 映射多个节点：${candidate.candidateRef}`);
+          const nodeRef = candidate.promotedNodeRefs[0];
+          if (nodeRef && !ownerByNode.has(nodeRef)) ownerByNode.set(nodeRef, candidate.candidateRef);
+        }
+        const supportingByOwner = new Map<string, string[]>();
+        for (const candidate of candidates) {
+          const nodeRef = candidate.promotedNodeRefs[0];
+          const owner = nodeRef ? ownerByNode.get(nodeRef) : undefined;
+          if (owner && owner !== candidate.candidateRef) {
+            supportingByOwner.set(owner, [...(supportingByOwner.get(owner) ?? []), candidate.candidateRef].sort());
+          }
+        }
+        assessment = promotionAssessmentFileSchema.parse({
+          schemaVersion: 1,
+          bookKey,
+          digestSetHash: hashCanonical(projectedDigests),
+          assessments: candidates.map((candidate) => {
+            const nodeRef = candidate.promotedNodeRefs[0];
+            const owner = nodeRef ? ownerByNode.get(nodeRef) : undefined;
+            const selected = owner === candidate.candidateRef;
+            return {
+              schemaVersion: 1,
+              candidateRef: candidate.candidateRef,
+              decision: selected ? "reuse_node" : "keep_in_digest",
+              eligiblePromotion: selected ? { kind: "reuse_node", targetNodeRef: `${bookKey}/${nodeRef}` } : null,
+              targetNodeRef: selected ? `${bookKey}/${nodeRef}` : null,
+              proposedNodeRef: null,
+              proposedNodeContentHash: null,
+              evidenceSourceRefs: selected ? candidate.evidenceSourceRefs : [],
+              comparedNodeRefs: [],
+              supportingCandidateRefs: selected ? (supportingByOwner.get(candidate.candidateRef) ?? []) : [],
+              convergenceCandidateRefs: [],
+              valueSignals: {
+                standalone: selected,
+                actionableOrExplanatory: selected,
+                reusableAcrossContexts: selected,
+                supportedAcrossChapters: false,
+                supportedAcrossBooks: false,
+              },
+              reasonCode: selected ? "reuses_existing_identity" : "chapter_specific_detail",
+              rationale: selected ? "Gate 4 fixture 复用现有节点身份。" : "Gate 4 fixture 将章节细节保留在 Digest。",
+            };
+          }),
+        });
+        await writeFile(join(assessmentRoot, `${bookKey}.json`), canonicalJsonFile(assessment), "utf8");
+      }
+    }
+  }
+  await finalizePromotions(root, run.runId, run.curationRoot, run.targetRouteKey, run.affectedBookKeys);
+}
+
 export async function writeFixtureQualityReview(
   workspaceRoot: string,
   run: Extract<WorkflowRun, { status: "ready_to_publish" }>,
@@ -767,7 +892,12 @@ export async function writeFixtureQualityReview(
 export async function confirmCurationAndAdvanceToReadyToPublish(
   workspaceRoot: string,
   run: WorkflowRun,
-  options?: { readonly clock?: () => string; readonly omitFixtureQualityReview?: boolean },
+  options?: {
+    readonly clock?: () => string;
+    readonly omitFixtureQualityReview?: boolean;
+    /** Test-only attack hook: runs after valid finalizations exist but before curation is attested. */
+    readonly afterFixturePromotionFinalizations?: (curationRoot: string) => Promise<void>;
+  },
 ): Promise<Extract<WorkflowRun, { status: "ready_to_publish" }>> {
   if (run.status !== "awaiting_curation") {
     throw new Error(`confirmCurationAndAdvanceToReadyToPublish: run 必须处于 awaiting_curation，当前是 ${run.status}`);
@@ -778,6 +908,8 @@ export async function confirmCurationAndAdvanceToReadyToPublish(
 
   await writeCurrentConnectionDispositionReceipt(workspaceRoot, run);
   await writeFixtureThemeSummaryAssessment(root, run, request.requestHash);
+  await ensureFixturePromotionFinalizations(root, run);
+  await options?.afterFixturePromotionFinalizations?.(join(root, run.curationRoot));
 
   const baselineRaw = await readFile(join(root, `.work/collections/${run.runId}/curation-baseline.json`), "utf8");
   const baseline = parseAndVerifyCurationBaseline(baselineRaw, run.curationBaselineHash);
@@ -861,6 +993,8 @@ export type DriveUpdateToPublishOptions = {
   readonly onAwaitingCuration?: (curationRoot: string, candidateCompiledRoot: string) => Promise<void>;
   /** Test-only attack-fixture control; production still requires the review unconditionally. */
   readonly omitFixtureQualityReview?: boolean;
+  /** Test-only attack hook; see confirmCurationAndAdvanceToReadyToPublish. */
+  readonly afterFixturePromotionFinalizations?: (curationRoot: string) => Promise<void>;
   /** See `FinalizeReadyRunOptions.onStep`. */
   readonly onStep?: TransactionStepHook;
   /**
@@ -939,9 +1073,12 @@ export async function resolveUpdateRunToReadyToPublish(
         join(resolve(workspaceRoot), afterConfirmation.run.candidateRoot),
       );
     }
-    return confirmCurationAndAdvanceToReadyToPublish(workspaceRoot, afterConfirmation.run, options.omitFixtureQualityReview
-      ? { omitFixtureQualityReview: true }
-      : {});
+    return confirmCurationAndAdvanceToReadyToPublish(workspaceRoot, afterConfirmation.run, {
+      ...(options.omitFixtureQualityReview ? { omitFixtureQualityReview: true } : {}),
+      ...(options.afterFixturePromotionFinalizations
+        ? { afterFixturePromotionFinalizations: options.afterFixturePromotionFinalizations }
+        : {}),
+    });
   }
   if (afterConfirmation.run.status === "ready_to_publish") {
     if (!options.omitFixtureQualityReview) await writeFixtureQualityReview(workspaceRoot, afterConfirmation.run);
