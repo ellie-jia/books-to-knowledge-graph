@@ -44,7 +44,6 @@ export * from "./curation-handoff.js";
 export * from "./generation-request.js";
 export * from "./generation-config.js";
 export * from "./chapter-transfer.js";
-export * from "./workflow-publication-receipt.js";
 export * from "./agent-action.js";
 export * from "./open-collection-action.js";
 export * from "./curation-profile.js";

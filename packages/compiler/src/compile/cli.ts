@@ -24,7 +24,6 @@ import {
 import { loadFixture } from "../load-fixture.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "../paths.js";
 import { buildCollectionRuntime } from "../publication/build-candidate.js";
-import type { RunGit } from "../publication/git-preflight.js";
 import { withPublicationReadLock } from "../publication/publication-lock.js";
 import { assertPortablePublication } from "../publication/portable-budget.js";
 import { validateOutputs } from "../validate-outputs.js";
@@ -70,7 +69,6 @@ export type CompileCliDeps = {
     workspaceRoot: string,
     loaded: LoadedCuration,
   ) => Promise<void>;
-  readonly runGit?: RunGit;
   readonly clock?: () => string;
 };
 

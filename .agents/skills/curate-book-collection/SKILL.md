@@ -77,8 +77,9 @@ It never writes authority, `anchors.lock.json`, `identity.lock.json`, `curation.
 outputs, or publication outputs directly. It stops on stale requests, path escapes, validation
 failure, missing consent, ambiguous identity, blocked or cancelled runs, and required user choices.
 
-After `complete`, return to the high-level resume loop. Do not call the low-level publisher from the
-Skill. When the terminal response is `published`, request the declarative `open_collection` action;
-only then consume its effective route and publication fingerprint. Opening the published page does
-not authorize recuration, transfer source text, or expose private reasoning. The host serves the
-explicit workspace and verifies `/data/index.json` before navigation.
+After `complete`, return to the high-level resume loop. Direct activation happens automatically
+inside `build`/`update`/`complete` themselves — there is no separate publisher to call. When the
+terminal response is `completed`, request the declarative `open_collection` action; only then
+consume its effective route and `buildId`. Opening the Collection page does not authorize
+recuration, transfer source text, or expose private reasoning. The host serves the explicit
+workspace and verifies `/data/index.json` before navigation.

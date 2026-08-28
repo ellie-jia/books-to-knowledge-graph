@@ -3395,15 +3395,15 @@ hash = decision 引用 hash”；同时替换 request 与 decision 也不能改�
 | `status` | 含义 |
 |---|---|
 | `awaiting_book_keys` | 需要为新增书籍确认语义 bookKey |
+| `awaiting_generation_review` | 生成请求已构建，等待展示给 Agent/用户复核 |
 | `awaiting_confirmation` | 需要确认生成请求（书籍范围、Skill 名称、用途、depth 等） |
 | `awaiting_skill_conflict_choice` | 检测到同名 Skill，需要选择 Update/Fold-in、Overwrite 或 Rename |
 | `awaiting_removal_confirmation` | 检测到来源被删除，需要逐项确认 `remove` 或 `keep_previous` |
 | `awaiting_curation` | 需要 Agent 编辑候选策展（新增/修改书籍或连接） |
 | `handoff_pending` / `handed_off` | build 遇到同名 Skill 并选择 Update/Fold-in owner 后，原 build run 的过渡态与不可发布终态 |
 | `awaiting_handoff_activation` | 因 handoff 新建的 update run 在激活前的状态 |
-| `ready_to_publish` | 全部前置决定已完成，等待最终事务发布 |
-| `published` | 发布事务成功，产物已推进 |
-| `no_changes` | 未检测到任何变化的严格终态，不产生任何发布证据 |
+| `completed` | 直接构建并激活成功：Compiler 编译、封版、原子替换 `current.json` 一步完成，没有独立发布事务 |
+| `no_changes` | 未检测到任何变化的严格终态，不产生任何新 build |
 | `blocked` | 命中不可恢复的错误（如 degraded 门槛不足） |
 | `stale` | 恢复前发现权威状态漂移，必须重新 prepare |
 | `cancelled` | Agent/用户主动取消 |
@@ -3546,8 +3546,8 @@ key 列表纳入本次运行的确认摘要与 request hash。build、resume、�
 4. 只对 `modified`、`rebuild-required` 和需要重新解析的新增来源运行 Parser；
 5. 检查 Skill ownership，需要选择时进入 `awaiting_skill_conflict_choice`；
 6. 进入 `awaiting_confirmation`，确认生成请求；
-7. 需要语义修改时进入 `awaiting_curation`，否则进入 `ready_to_publish`；
-8. 最终事务只在 `ready_to_publish` 时执行。
+7. 需要语义修改时进入 `awaiting_curation`；否则直接编译、封版并激活，进入终态 `completed`；
+8. `awaiting_curation` 完成提交后同样直接编译、封版并激活到 `completed`——没有独立的最终发布事务。
 
 早到的决定一律拒绝：例如尚未完成删除确认时提交 bookKey 或 Skill 选择会被拒绝；任何前序决定
 改变都会使后续确认的 request hash 失效，需要重新确认。
@@ -5888,8 +5888,9 @@ Licensed under the MIT License
     **（状态部分已由 Decision 122a 取代：漂移原因与范围并入唯一的 generation presentation，
     不再有第二次确认。）** `curationTransferManifest` 先绑定确认范围、`upstreamOutputCeilings`
     和传输披露，再进入可恢复的 Agent stages。
-97. 通用策展 CLI 内不嵌入模型 SDK；Compiler 只负责严格 Schema、候选根、校验、恢复和发布边界。
-    终态 `published` 后，Compiler 只发出声明式 `open_collection` action，宿主确认运行时路由后才打开页面。
+97. 通用策展 CLI 内不嵌入模型 SDK；Compiler 只负责严格 Schema、候选根、校验、恢复和直接激活边界，
+    没有独立发布事务。终态 `completed` 后，Compiler 只发出声明式 `open_collection` action，宿主确认
+    运行时路由后才打开页面。
 98. “完成后打开页面”默认打开 Collection 的 `full-graph`，且不把打开动作当作新的策展或发布授权。
 99. P1-C Gate 7 验证领域无关 EPUB 的真实 Agent 策展；P1-D 才处理大规模图谱与更广格式，不把未来能力
     伪装成当前完成度。Gate 7 的真实非谈判 Agent 策展前置已经满足，见

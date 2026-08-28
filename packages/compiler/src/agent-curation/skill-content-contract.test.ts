@@ -24,7 +24,7 @@ describe("curate-book-collection content contract", () => {
       "book-maps",
       "quality-review",
       "open_collection",
-      "published",
+      "completed",
       "stale",
       "cancelled",
     ]) expect(normalizedSkillText).toContain(required);

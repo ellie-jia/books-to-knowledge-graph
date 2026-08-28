@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { computeWorkflowTransactionTargets } from "../publication/build-candidate.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import {
   completeCurationHandoff,
@@ -182,12 +181,6 @@ describe.skip("guide-only workflow integration", () => {
     const modified = await changeCandidateSummary(prepared.runId, "（集成测试）");
     const completed = await submit(prepared.runId, [modified]);
     expect(completed.status).toBe("completed");
-
-    const targets = computeWorkflowTransactionTargets(
-      [{ routeKey: ROUTE, collectionId: COLLECTION_ID, bookKeys: ["advantage", "harvard"], skillRelativePath: ".agents/skills/negotiation-strategy" }],
-      [],
-    );
-    expect(targets.map((target) => target.id).filter((id) => id.startsWith("compiled-book:") || id.startsWith("book-curation:"))).toEqual([]);
   });
 
   it("rejects a lost update when another guide run's completion already changed authority", async () => {
