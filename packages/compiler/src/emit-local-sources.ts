@@ -4,6 +4,15 @@ import type { CompileInput } from "./compile-input.js";
 import { computeLocalSourceFingerprint, computeShardsManifestHash, hashCanonical } from "./fingerprint.js";
 import type { LoadedBook } from "./load-fixture.js";
 
+/**
+ * Every field `buildBook` actually reads — the deterministic Parser output, none of the
+ * curation-derived fields (`bookMap`, `anchorsLock`) `LoadedBook` also carries. A caller with
+ * only a Book Package on hand (e.g. materializing local-sources straight from an immutable
+ * `library/book-packages/<packageId>/`, with no candidate curation in scope at all) can build one
+ * without needing to fabricate curation data it doesn't have and `buildBook` would never use.
+ */
+export type ParsedBookForLocalSources = Pick<LoadedBook, "manifest" | "chapters" | "anchors" | "paragraphs">;
+
 export type ChapterOutput = {
   readonly path: string;
   readonly shard: LocalSourceChapter;
@@ -22,7 +31,7 @@ export type LocalSources = {
   readonly books: readonly LocalSourceBook[];
 };
 
-function buildBook(book: LoadedBook): LocalSourceBook {
+export function buildBook(book: ParsedBookForLocalSources): LocalSourceBook {
   const paragraphByAnchor = new Map(book.paragraphs.map((p) => [p.anchorId, p]));
   const sourcePositionByAnchor = new Map(book.anchors.anchors.map((a) => [a.anchorId, a.sourcePosition]));
 

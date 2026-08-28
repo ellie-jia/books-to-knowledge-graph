@@ -1,0 +1,208 @@
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { materializeActivationCandidate, MaterializeCandidateError } from "./materialize-current.js";
+import { libraryBookPackageRoot } from "./paths.js";
+
+const ROUTE = "negotiation-strategy--a13f2c";
+const BOOK = "fixture-alpha";
+const PACKAGE_ID = "pkg_" + "a".repeat(64);
+const FIXTURE_PACKAGE_DIR = resolve("fixtures/ui/minimal/compiled/books/fixture-alpha");
+const FULL_PARAGRAPH_TEXT = "占位段落 A1：当主要议题无法推进时，先转向外围议题。";
+
+let tempDirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(tempDirs.map((dir) => rm(dir, { recursive: true, force: true })));
+  tempDirs = [];
+});
+
+async function tempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await readFile(path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EISDIR") return true;
+    return false;
+  }
+}
+
+async function containsSymlink(root: string): Promise<boolean> {
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) return true;
+    if (entry.isDirectory() && (await containsSymlink(join(root, entry.name)))) return true;
+  }
+  return false;
+}
+
+async function containsText(root: string, needle: string): Promise<boolean> {
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) {
+      if (await containsText(path, needle)) return true;
+    } else if (entry.isFile()) {
+      if ((await readFile(path, "utf8")).includes(needle)) return true;
+    }
+  }
+  return false;
+}
+
+async function seedLibraryPackage(workspaceRoot: string): Promise<void> {
+  const packageDir = libraryBookPackageRoot(workspaceRoot, PACKAGE_ID);
+  await mkdir(packageDir, { recursive: true });
+  await cp(FIXTURE_PACKAGE_DIR, packageDir, { recursive: true });
+}
+
+async function seedSealedBuild(): Promise<{ readonly runtimeRoot: string; readonly skillRoot: string }> {
+  const buildRoot = await tempDir("bkg-materialize-sealed-build-");
+  const runtimeRoot = join(buildRoot, "runtime");
+  await mkdir(join(runtimeRoot, "data", "collections", ROUTE), { recursive: true });
+  await writeFile(
+    join(runtimeRoot, "data", "collections", ROUTE, "collection.json"),
+    JSON.stringify({ routeKey: ROUTE, name: "Fixture Collection" }),
+    "utf8",
+  );
+  await mkdir(join(runtimeRoot, "assets"), { recursive: true });
+  await writeFile(join(runtimeRoot, "assets", "app.js"), "console.log('shell');", "utf8");
+
+  const skillRoot = join(buildRoot, "skill");
+  await mkdir(skillRoot, { recursive: true });
+  await writeFile(join(skillRoot, "SKILL.md"), "# Fixture Skill\n", "utf8");
+
+  return { runtimeRoot, skillRoot };
+}
+
+function summaryFor(bookCount: number) {
+  return {
+    collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+    routeKey: ROUTE,
+    name: "Fixture Collection",
+    description: "A fixture collection.",
+    books: [],
+    bookCount,
+    presentationCount: 0,
+    crossBookEdgeCount: 0,
+    hasSkill: true,
+  };
+}
+
+describe("materializeActivationCandidate", () => {
+  it("copies deployable runtime and keeps full text local", async () => {
+    const workspaceRoot = await tempDir("bkg-materialize-workspace-");
+    await seedLibraryPackage(workspaceRoot);
+    const { runtimeRoot, skillRoot } = await seedSealedBuild();
+    const candidateRoot = await tempDir("bkg-materialize-candidate-");
+
+    await materializeActivationCandidate({
+      workspaceRoot,
+      candidateRoot,
+      sealedRuntimeRoot: runtimeRoot,
+      sealedSkillRoot: skillRoot,
+      skillTargetRelativePath: ".agents/skills/fixture-skill",
+      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      distIndexSummaries: [summaryFor(1)],
+    });
+
+    const candidateDist = join(candidateRoot, "dist");
+    const candidateLocalSources = join(candidateRoot, "local-sources");
+
+    expect(await containsSymlink(candidateDist)).toBe(false);
+    expect(await exists(join(candidateDist, "data", "collections", ROUTE, "collection.json"))).toBe(true);
+    expect(await exists(join(candidateLocalSources, "books", BOOK, "chapters", "ch01.json"))).toBe(true);
+    expect(await exists(join(candidateRoot, ".agents/skills/fixture-skill", "SKILL.md"))).toBe(true);
+    expect(await containsText(candidateDist, FULL_PARAGRAPH_TEXT)).toBe(false);
+    expect(await containsText(candidateLocalSources, FULL_PARAGRAPH_TEXT)).toBe(true);
+  });
+
+  it("writes a real dist/data/index.json aggregating the given summaries, not a symlink", async () => {
+    const workspaceRoot = await tempDir("bkg-materialize-workspace-");
+    await seedLibraryPackage(workspaceRoot);
+    const { runtimeRoot, skillRoot } = await seedSealedBuild();
+    const candidateRoot = await tempDir("bkg-materialize-candidate-");
+
+    await materializeActivationCandidate({
+      workspaceRoot,
+      candidateRoot,
+      sealedRuntimeRoot: runtimeRoot,
+      sealedSkillRoot: skillRoot,
+      skillTargetRelativePath: ".agents/skills/fixture-skill",
+      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      distIndexSummaries: [summaryFor(1)],
+    });
+
+    const index = JSON.parse(await readFile(join(candidateRoot, "dist", "data", "index.json"), "utf8"));
+    expect(index).toEqual({ schemaVersion: 1, collections: [summaryFor(1)] });
+  });
+
+  it("dereferences a symlink inside the sealed build rather than copying it as a symlink", async () => {
+    const workspaceRoot = await tempDir("bkg-materialize-workspace-");
+    await seedLibraryPackage(workspaceRoot);
+    const { runtimeRoot, skillRoot } = await seedSealedBuild();
+    const outside = await tempDir("bkg-materialize-outside-");
+    await writeFile(join(outside, "linked.txt"), "real content", "utf8");
+    const linked = await symlink(join(outside, "linked.txt"), join(runtimeRoot, "linked.txt")).then(
+      () => true,
+      () => false,
+    );
+    if (!linked) return; // platform without symlink privileges
+
+    const candidateRoot = await tempDir("bkg-materialize-candidate-");
+    await materializeActivationCandidate({
+      workspaceRoot,
+      candidateRoot,
+      sealedRuntimeRoot: runtimeRoot,
+      sealedSkillRoot: skillRoot,
+      skillTargetRelativePath: ".agents/skills/fixture-skill",
+      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      distIndexSummaries: [summaryFor(1)],
+    });
+
+    expect(await containsSymlink(join(candidateRoot, "dist"))).toBe(false);
+    expect(await readFile(join(candidateRoot, "dist", "linked.txt"), "utf8")).toBe("real content");
+  });
+
+  it("reuses the same local-sources bytes for two Collections pinning the same packageId", async () => {
+    const workspaceRoot = await tempDir("bkg-materialize-workspace-");
+    await seedLibraryPackage(workspaceRoot);
+    const sealedA = await seedSealedBuild();
+    const sealedB = await seedSealedBuild();
+    const candidateA = await tempDir("bkg-materialize-candidate-a-");
+    const candidateB = await tempDir("bkg-materialize-candidate-b-");
+
+    for (const [candidateRoot, sealed] of [
+      [candidateA, sealedA],
+      [candidateB, sealedB],
+    ] as const) {
+      await materializeActivationCandidate({
+        workspaceRoot,
+        candidateRoot,
+        sealedRuntimeRoot: sealed.runtimeRoot,
+        sealedSkillRoot: sealed.skillRoot,
+        skillTargetRelativePath: ".agents/skills/fixture-skill",
+        books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+        distIndexSummaries: [summaryFor(1)],
+      });
+    }
+
+    const chapterA = await readFile(join(candidateA, "local-sources", "books", BOOK, "chapters", "ch01.json"), "utf8");
+    const chapterB = await readFile(join(candidateB, "local-sources", "books", BOOK, "chapters", "ch01.json"), "utf8");
+    expect(chapterA).toBe(chapterB);
+  });
+});
+
+describe("MaterializeCandidateError", () => {
+  it("is a real Error subclass with a stable name", () => {
+    const error = new MaterializeCandidateError("boom");
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe("MaterializeCandidateError");
+  });
+});
