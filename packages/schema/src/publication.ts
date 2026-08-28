@@ -12,6 +12,13 @@ export const ARTIFACT_SCAN_RULES_VERSION = "scan-rules-1";
 export const PUBLICATION_TRANSACTION_SCHEMA_VERSION = 2;
 export const PUBLICATION_TRANSACTION_SCHEMA_VERSIONS = [1, 2] as const;
 
+/**
+ * `activation/transaction.ts`'s journal version. Unlike `PUBLICATION_TRANSACTION_SCHEMA_VERSION`,
+ * there is no dual-version acceptance here: activation is a fresh mechanism with no prior format
+ * to stay backward-compatible with, so an unrecognized version is always rejected outright.
+ */
+export const ACTIVATION_TRANSACTION_SCHEMA_VERSION = 1;
+
 /** Keep schema ordering aligned with compiler manifests for non-BMP Unicode path segments. */
 function compareCodePoints(left: string, right: string): number {
   let leftIndex = 0;
