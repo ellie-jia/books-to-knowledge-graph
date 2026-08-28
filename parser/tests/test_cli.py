@@ -103,6 +103,21 @@ def test_analyze_writes_a_book_package_for_a_ready_book(tmp_path):
         assert (package / name).is_file(), name
 
 
+def test_analyze_reports_a_package_reference_only_when_ready(tmp_path):
+    out = tmp_path / "compiled"
+    ready = _ready_book(tmp_path)
+    assert main(["analyze", str(ready), "--out", str(out), "--book-key", "ready"]) == 0
+    ready_report = json.loads((out / "books" / "ready" / "parse-report.json").read_text(encoding="utf-8"))
+    assert re.match(r"^pkg_[0-9a-f]{64}$", ready_report["packageId"])
+    assert ready_report["packageRoot"] == "compiled/books/ready"
+
+    degraded = _book(tmp_path, "degraded.epub")
+    assert main(["analyze", str(degraded), "--out", str(out), "--book-key", "degraded"]) == 1
+    degraded_report = json.loads((out / "books" / "degraded" / "parse-report.json").read_text(encoding="utf-8"))
+    assert degraded_report["packageId"] is None
+    assert degraded_report["packageRoot"] is None
+
+
 def test_reanalysing_a_ready_book_as_degraded_removes_the_stale_package(tmp_path):
     """否则下游会继续读到上一次生成的、已经不再成立的来源。"""
     out = tmp_path / "compiled"

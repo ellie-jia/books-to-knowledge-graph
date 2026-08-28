@@ -58,6 +58,8 @@ def build_report(
     source_path: Path,
     duration_seconds: float,
     byte_identical_rerun: bool | None,
+    package_id: str | None,
+    package_root: str | None,
 ) -> dict:
     body_characters = sum(len(a.text) for a in result.anchors)
     short_chapters = [
@@ -75,6 +77,10 @@ def build_report(
         "bookKey": result.book_key,
         "sourceFile": str(source_path),
         "sourceSha256": result.source_sha256,
+        # `ready` 之外时两者都是 None：unlink 之后 packageDir 已经不含有效核心文件，
+        # 声称一个指向不存在内容的 packageId 会误导下游把它当作已可 ingest 的包。
+        "packageId": package_id,
+        "packageRoot": package_root,
         "sourceGranularity": "paragraph",
         "sourceFormat": result.source_format,
         "parserProfile": result.parser_profile,

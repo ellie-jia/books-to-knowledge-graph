@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import json
 
+import re
+
 from books_to_kg.config import DEFAULT_PARSER_CONFIG, parser_descriptor, parser_fingerprint
-from books_to_kg.package_writer import write_book_package
+from books_to_kg.package_writer import package_id, write_book_package
 from books_to_kg.pipeline import parse_epub
 from tests.fixtures.epub_builder import FixtureDoc, NavPoint, build_epub
+
+_PACKAGE_ID = re.compile(r"^pkg_[0-9a-f]{64}$")
 
 
 def _book(tmp_path):
@@ -33,6 +37,18 @@ def test_manifest_persists_the_exact_descriptor_that_created_its_fingerprint(tmp
     assert manifest["parserFingerprint"] == parser_fingerprint(
         DEFAULT_PARSER_CONFIG, source_format="epub", parser_profile="epub-v1"
     )
+
+
+def test_package_id_is_deterministic_and_content_addressed():
+    first = package_id("sha256:" + "a" * 64, "parser_abc123def456")
+    second = package_id("sha256:" + "a" * 64, "parser_abc123def456")
+    different_source = package_id("sha256:" + "b" * 64, "parser_abc123def456")
+    different_parser = package_id("sha256:" + "a" * 64, "parser_000000000000")
+
+    assert _PACKAGE_ID.match(first)
+    assert first == second
+    assert first != different_source
+    assert first != different_parser
 
 
 def test_descriptor_is_not_inferred_after_parse(tmp_path):

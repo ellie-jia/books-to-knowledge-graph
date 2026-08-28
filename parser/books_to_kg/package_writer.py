@@ -6,12 +6,22 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from books_to_kg.canonical import dumps_file, dumps_jsonl
 from books_to_kg.config import BOOK_PACKAGE_SCHEMA_VERSION
 from books_to_kg.pipeline import ParseResult
 from books_to_kg.source_blocks import SourcePosition
+
+
+def package_id(source_sha256: str, parser_fingerprint: str) -> str:
+    """内容寻址的 packageId：只由 source 与 parser 指纹决定，与 bookKey/Collection 无关，
+    同一本书在两个 Collection 里各自命名也必须落到同一个 packageId。必须与 TypeScript
+    `parserPackageRequestKey` + `pkg_` 前缀逐字节一致（见 collection-storage/source-library.ts）。
+    """
+    digest = hashlib.sha256(f"{source_sha256}\0{parser_fingerprint}".encode("utf-8")).hexdigest()
+    return f"pkg_{digest}"
 
 
 def manifest_payload(result: ParseResult) -> dict:

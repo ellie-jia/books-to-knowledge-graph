@@ -26,6 +26,7 @@ from books_to_kg.input_scanner import scan_inputs
 from books_to_kg.package_writer import (
     anchors_payload,
     chapters_payload,
+    package_id,
     paragraphs_payload,
     write_book_package,
 )
@@ -334,12 +335,16 @@ def _analyze(args: argparse.Namespace) -> int:
             # 写出去等于给下游一个看似可用实则非法的产物。
             if verdict.status == "ready":
                 write_book_package(package_dir, result)
+                resolved_package_id = package_id(result.source_sha256, result.parser_fingerprint)
+                resolved_package_root = str(package_dir.relative_to(workspace_root))
             else:
                 # 上一次可能是 ready 并留下了核心文件；本次不合格就必须清掉，
                 # 否则下游会继续读到已经不成立的来源。
                 for name in CORE_PACKAGE_FILES:
                     (package_dir / name).unlink(missing_ok=True)
                 exit_code = 1
+                resolved_package_id = None
+                resolved_package_root = None
 
             write_report(
                 package_dir,
@@ -349,6 +354,8 @@ def _analyze(args: argparse.Namespace) -> int:
                     source_path=source,
                     duration_seconds=time.perf_counter() - started,
                     byte_identical_rerun=identical,
+                    package_id=resolved_package_id,
+                    package_root=resolved_package_root,
                 ),
             )
         print(
