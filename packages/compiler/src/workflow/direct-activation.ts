@@ -262,6 +262,34 @@ async function promoteCandidateCurationToAuthority(
 }
 
 /**
+ * Promotes this run's own compiled Book Packages into the shared `compiled/books/` authority —
+ * the read side every other reader of `COMPILED_BOOKS_DIR` already assumes is populated:
+ * `ensureCandidateBookPackagesPresent`'s own unchanged-book fallback (this same file, above),
+ * `build-coordinator.ts`'s `listActiveBookKeys`/`readActiveBookManifest` (what makes a bookKey
+ * eligible for `reuse_active`), and `update-coordinator.ts`'s equivalents. Without this, a
+ * genuinely new book compiled for the first time would only ever exist in this run's own
+ * `.work/collections/<runId>/` candidate and in the content-addressed `library/` — never in the
+ * one place every later build/update looks for "does this bookKey already exist" — so no build
+ * after the first could ever reuse or update it. `ensureCandidateBookPackagesPresent` already
+ * guarantees every bookKey has real content in the candidate (freshly parsed, or itself copied
+ * from authority when unchanged), so promoting all of them here is always safe: a genuinely new
+ * book is written to authority for the first time, and an already-unchanged book is a harmless
+ * self-copy of identical bytes. Same before-`beginActivation` placement and self-healing
+ * reasoning as `promoteCandidateCurationToAuthority` above.
+ */
+async function promoteCandidateBookPackagesToAuthority(
+  workspaceRoot: string,
+  runRoot: string,
+  bookKeys: readonly string[],
+): Promise<void> {
+  for (const bookKey of bookKeys) {
+    const authorityPackageDir = join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey);
+    await rm(authorityPackageDir, { recursive: true, force: true });
+    await cp(join(runRoot, "compiled/books", bookKey), authorityPackageDir, { recursive: true });
+  }
+}
+
+/**
  * Compiles the candidate, seals it into an immutable build, and activates it — replacing the old
  * `ready_to_publish` → separate `publish` two-step with one direct step. Failure at any point
  * before the activation transaction's COMMITTED marker leaves the previous build and pointer
@@ -355,6 +383,11 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     effectiveRouteKey,
     compileInput.books.map((book) => book.manifest.bookKey),
     identityCandidates,
+  );
+  await promoteCandidateBookPackagesToAuthority(
+    params.workspaceRoot,
+    runRoot,
+    compileInput.books.map((book) => book.manifest.bookKey),
   );
 
   const stagingRoot = join(resolve(params.workspaceRoot), ".work/activation-staging", params.runId);

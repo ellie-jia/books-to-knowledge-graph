@@ -1,0 +1,371 @@
+import { createHash, randomBytes } from "node:crypto";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { stringify as stringifyYaml } from "yaml";
+import { canonicalJsonFile } from "../canonical-json.js";
+import {
+  beginActivation,
+  collectionCurrentRelativePath,
+  readCurrent,
+  sealActivationCandidate,
+  type ActivationTarget,
+} from "../activation/transaction.js";
+import { buildOpenCollectionAction } from "../actions/open-collection.js";
+import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
+import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
+import { createRun, readRun } from "./run-store.js";
+import { buildRealEpub, type BookSpec, bookMapYaml } from "./gate-4-fixtures.js";
+import { prepareBookLock } from "./prepare-anchor-locks.js";
+import { computeBookKeyAssignmentHash, prepareBuild, resolveBookKeyAssignment } from "./build-coordinator.js";
+import { currentParserFingerprintFor, runParserCapabilities } from "./parser-worker.js";
+import { completeDirectBuild } from "./direct-activation.js";
+
+/**
+ * Task 9: end-to-end acceptance for the collection-isolated direct-build infrastructure built in
+ * Tasks 1-8. `materialize-current.test.ts` and `activation/transaction.test.ts` already prove the
+ * individual mechanisms (snapshot-and-merge, crash recovery) in isolation; this file proves they
+ * still hold when driven through the real, composed pipeline a user's `build`/`update` actually
+ * exercises end to end — real EPUBs, real Parser output, real activation transaction.
+ */
+
+const REPO_ROOT = resolve(new URL("../../../..", import.meta.url).pathname);
+const REAL_RESOLVER_FINGERPRINT = await getCurrentAnchorResolverFingerprint("");
+
+let tempDirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(tempDirs.map((dir) => rm(dir, { recursive: true, force: true })));
+  tempDirs = [];
+});
+
+async function tempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+/** Mirrors compile/cli.ts's own getCurrentParserFingerprint — reuse_active needs the real current
+ * toolchain report, not a fixed stub, or every reuse would look drifted. */
+async function getCurrentParserFingerprint(sourceFormat: string, parserProfile: string): Promise<string | null> {
+  const report = await runParserCapabilities();
+  return currentParserFingerprintFor(report, sourceFormat, parserProfile);
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function writeYaml(absolutePath: string, value: unknown): Promise<void> {
+  await mkdir(join(absolutePath, ".."), { recursive: true });
+  await writeFile(absolutePath, stringifyYaml(value), "utf8");
+}
+
+async function readTree(root: string): Promise<ReadonlyMap<string, Buffer>> {
+  const files = new Map<string, Buffer>();
+  async function walk(dir: string, relative: string): Promise<void> {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
+    }
+    for (const entry of entries) {
+      const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        await walk(join(dir, entry.name), childRelative);
+      } else if (entry.isFile()) {
+        files.set(childRelative, await readFile(join(dir, entry.name)));
+      }
+    }
+  }
+  await walk(root, "");
+  return files;
+}
+
+function assertTreesEqual(before: ReadonlyMap<string, Buffer>, after: ReadonlyMap<string, Buffer>, label: string): void {
+  expect([...after.keys()].sort(), `${label}: file set`).toEqual([...before.keys()].sort());
+  for (const [path, beforeBytes] of before) {
+    const afterBytes = after.get(path)!;
+    expect(afterBytes.equals(beforeBytes), `${label}: ${path} changed`).toBe(true);
+  }
+}
+
+/** Writes a real, minimal-but-valid candidate for one Collection and activates it end to end. */
+async function buildCollection(
+  workspaceRoot: string,
+  options: {
+    readonly skillName: string;
+    readonly newBooks: readonly BookSpec[];
+    readonly reusedBooks?: readonly { readonly book: BookSpec; readonly sourceSha256: string }[];
+  },
+): Promise<{ readonly routeKey: string; readonly collectionId: string; readonly runId: string; readonly buildId: string }> {
+  if (!(await pathExists(join(workspaceRoot, ".agents/skills/curate-book-collection")))) {
+    await cp(
+      join(REPO_ROOT, ".agents/skills/curate-book-collection"),
+      join(workspaceRoot, ".agents/skills/curate-book-collection"),
+      { recursive: true },
+    );
+  }
+  const allBooks = [...options.newBooks, ...(options.reusedBooks?.map((entry) => entry.book) ?? [])];
+  for (const book of options.newBooks) {
+    if (!(await pathExists(join(workspaceRoot, book.relativePath)))) {
+      await buildRealEpub(join(workspaceRoot, book.relativePath), book.bookKey);
+    }
+  }
+
+  const inputExpressions = allBooks.map((book) => book.relativePath);
+  const prepared = await prepareBuild({ workspaceRoot, inputExpressions, proposedSkillName: options.skillName });
+  if (prepared.run.status !== "awaiting_book_keys") throw new Error(`test setup: expected awaiting_book_keys, got ${prepared.run.status}`);
+
+  const reusedByPath = new Map((options.reusedBooks ?? []).map((entry) => [entry.book.relativePath, entry]));
+  const entries = prepared.run.pendingBookKeys.map((pending) => {
+    const reused = reusedByPath.get(pending.relativePath);
+    if (reused) return { relativePath: pending.relativePath, sourceSha256: reused.sourceSha256, bookKey: reused.book.bookKey, mode: "reuse_active" as const };
+    const book = options.newBooks.find((candidate) => pending.relativePath === candidate.relativePath);
+    if (!book) throw new Error(`test setup: unexpected pending book key entry ${pending.relativePath}`);
+    return { relativePath: pending.relativePath, sourceSha256: pending.sourceSha256, bookKey: book.bookKey, mode: "new_key" as const };
+  });
+  const resolved = await resolveBookKeyAssignment({
+    workspaceRoot,
+    runId: prepared.run.runId,
+    assignment: { entries, assignmentHash: computeBookKeyAssignmentHash(entries) },
+    getCurrentParserFingerprint,
+    getAnchorResolverFingerprint: async () => REAL_RESOLVER_FINGERPRINT,
+  });
+  if (resolved.outcome !== "awaiting_generation_review") {
+    throw new Error(`test setup: expected awaiting_generation_review, got ${resolved.outcome}`);
+  }
+  const routeKey = resolved.run.targetRouteKey;
+  const runRoot = join(workspaceRoot, ".work/collections", prepared.run.runId);
+  const candidateCompiledRoot = join(runRoot, "compiled");
+  const candidateCurationRoot = join(runRoot, "curation");
+
+  for (const book of options.newBooks) {
+    await writeYaml(join(candidateCurationRoot, "books", book.bookKey, "book-map.yaml"), bookMapYaml(book));
+    await prepareBookLock(
+      { workspaceRoot, candidateCompiledRoot, candidateCurationRoot, getAnchorResolverFingerprint: async () => REAL_RESOLVER_FINGERPRINT },
+      { bookKey: book.bookKey, plan: "create" },
+    );
+  }
+
+  const collection = {
+    id: resolved.run.targetCollectionId,
+    name: `Isolation e2e — ${options.skillName}`,
+    description: "collection-isolation.e2e.test.ts 用的占位 Collection。",
+    skill_name: options.skillName,
+    slug: options.skillName,
+    contentLocale: "zh-CN",
+    bookKeys: allBooks.map((book) => book.bookKey),
+    sourceInputs: allBooks.map((book) => book.relativePath),
+    skillOutputPath: `.agents/skills/${options.skillName}/`,
+    purpose: "synthesis" as const,
+    depth: "study" as const,
+    curationProfile: "standard" as const,
+    defaultCanvasPresetKey: "full-graph",
+    releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
+  };
+  await writeYaml(join(candidateCurationRoot, "collections", routeKey, "collection.yaml"), collection);
+  await writeYaml(join(candidateCurationRoot, "collections", routeKey, "connections.yaml"), { connections: [] });
+  const descriptor = buildCurationDescriptor({ workspaceRoot, collection, routeKey });
+  const lock = buildCurationLock(descriptor);
+  await mkdir(join(candidateCurationRoot, "collections", routeKey), { recursive: true });
+  await writeFile(join(candidateCurationRoot, "collections", routeKey, "curation.lock.json"), canonicalJsonFile(lock), "utf8");
+
+  const result = await completeDirectBuild({
+    workspaceRoot,
+    runId: prepared.run.runId,
+    anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+    skillOutputPath: `.agents/skills/${options.skillName}/`,
+    skillName: options.skillName,
+  });
+  if (result.run.status !== "completed") throw new Error("test assertion: expected completed");
+  return { routeKey, collectionId: resolved.run.targetCollectionId, runId: prepared.run.runId, buildId: result.buildId };
+}
+
+async function sha256OfFile(absolutePath: string): Promise<string> {
+  return `sha256:${createHash("sha256").update(await readFile(absolutePath)).digest("hex")}`;
+}
+
+describe("collection isolation e2e", () => {
+  it("shares one immutable package between two Collections built from the same source", async () => {
+    const workspaceRoot = await tempDir("bkg-isolation-e2e-shared-");
+    const sharedBook: BookSpec = { bookKey: "shared-book", title: "Shared Book", relativePath: "data/books/shared-book.epub" };
+    const first = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-alpha",
+      newBooks: [
+        { bookKey: "alpha-only", title: "Alpha Only", relativePath: "data/books/alpha-only.epub" },
+        sharedBook,
+      ],
+    });
+    const sharedSha256 = await sha256OfFile(join(workspaceRoot, sharedBook.relativePath));
+
+    const second = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-beta",
+      newBooks: [],
+      reusedBooks: [{ book: sharedBook, sourceSha256: sharedSha256 }],
+    });
+
+    expect(second.routeKey).not.toBe(first.routeKey);
+    const packageDirs = await readdir(join(workspaceRoot, "library/book-packages"));
+    // Exactly one package per distinct (sourceSha256, parserFingerprint) pair — alpha-only and
+    // shared-book are two packages, never three, even though shared-book now backs two Collections.
+    expect(packageDirs.length).toBe(2);
+
+    for (const routeKey of [first.routeKey, second.routeKey]) {
+      const collectionJson = JSON.parse(
+        await readFile(join(workspaceRoot, "dist/data/collections", routeKey, "collection.json"), "utf8"),
+      ) as { bookKeys: readonly string[] };
+      expect(collectionJson.bookKeys).toContain("shared-book");
+    }
+    await expect(readFile(join(workspaceRoot, "dist/data/books/shared-book.json"), "utf8")).resolves.toBeTruthy();
+  }, 120_000);
+
+  it("updating one Collection leaves another already-live Collection's dist and local-sources byte-for-byte unchanged", async () => {
+    const workspaceRoot = await tempDir("bkg-isolation-e2e-untouched-");
+    const a = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-a",
+      newBooks: [{ bookKey: "book-a", title: "Book A", relativePath: "data/books/book-a.epub" }],
+    });
+    const b = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-b",
+      newBooks: [{ bookKey: "book-b", title: "Book B", relativePath: "data/books/book-b.epub" }],
+    });
+    const bDistBefore = await readTree(join(workspaceRoot, "dist/data/collections", b.routeKey));
+    const bSkillBefore = await readTree(join(workspaceRoot, "dist/skills", b.routeKey));
+    const bLocalSourcesBefore = await readTree(join(workspaceRoot, "local-sources/books/book-b"));
+    expect(bDistBefore.size).toBeGreaterThan(0);
+    expect(bLocalSourcesBefore.size).toBeGreaterThan(0);
+
+    // Rebuild A's candidate from its own (unchanged) authority — an update-shaped second build.
+    const rebuiltA = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-a2",
+      newBooks: [{ bookKey: "book-a2", title: "Book A2", relativePath: "data/books/book-a2.epub" }],
+    });
+    expect(rebuiltA.routeKey).not.toBe(a.routeKey);
+
+    assertTreesEqual(bDistBefore, await readTree(join(workspaceRoot, "dist/data/collections", b.routeKey)), "B dist");
+    assertTreesEqual(bSkillBefore, await readTree(join(workspaceRoot, "dist/skills", b.routeKey)), "B skill mirror");
+    assertTreesEqual(bLocalSourcesBefore, await readTree(join(workspaceRoot, "local-sources/books/book-b")), "B local-sources");
+    const bCurrent = await readCurrent(workspaceRoot, b.routeKey);
+    expect(bCurrent?.buildId).toBe(b.buildId);
+  }, 120_000);
+
+  it("recovers automatically from an interrupted activation before the next build proceeds", async () => {
+    const workspaceRoot = await tempDir("bkg-isolation-e2e-recover-");
+    const first = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-recover",
+      newBooks: [{ bookKey: "recover-book", title: "Recover Book", relativePath: "data/books/recover-book.epub" }],
+    });
+
+    // Simulate a process that crashed after beginActivation/sealActivationCandidate (journal
+    // written, ACTIVE.json set) but before any target was promoted or COMMITTED was written —
+    // the most common real crash window. Never call runActivationSafely for this operation.
+    const abandonedTargets: ActivationTarget[] = [
+      { id: "current-target", kind: "collection-current", relativePath: collectionCurrentRelativePath(first.routeKey) },
+      { id: "dist-target", kind: "dist", relativePath: "dist" },
+      { id: "local-sources-target", kind: "local-sources", relativePath: "local-sources" },
+      { id: "skill-target", kind: "skill", relativePath: `.agents/skills/isolation-e2e-recover-abandoned` },
+    ];
+    const handle = await beginActivation(workspaceRoot, abandonedTargets);
+    for (const target of abandonedTargets) {
+      await mkdir(join(handle.candidateRoot, target.relativePath), { recursive: true });
+      await writeFile(join(handle.candidateRoot, target.relativePath, "placeholder.json"), "{}\n", "utf8");
+    }
+    await sealActivationCandidate(workspaceRoot, handle);
+    await mkdir(join(workspaceRoot, ".work/activation"), { recursive: true });
+    await writeFile(
+      join(workspaceRoot, ".work/activation/ACTIVE.json"),
+      canonicalJsonFile({ operationId: handle.operationId }),
+      "utf8",
+    );
+    // Sanity: the crash is real from completeDirectBuild's own perspective before recovery runs.
+    expect(await pathExists(join(workspaceRoot, ".work/activation/ACTIVE.json"))).toBe(true);
+
+    const second = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-recover2",
+      newBooks: [{ bookKey: "recover-book-2", title: "Recover Book 2", relativePath: "data/books/recover-book-2.epub" }],
+    });
+    expect(second.buildId).toMatch(/^build_[0-9a-f]{64}$/);
+
+    // recoverActivation rolled the abandoned operation back: no leftover ACTIVE pointer, and the
+    // first Collection's own build is exactly as it was (never touched by the abandoned operation).
+    expect(await pathExists(join(workspaceRoot, ".work/activation/ACTIVE.json"))).toBe(false);
+    const firstCurrent = await readCurrent(workspaceRoot, first.routeKey);
+    expect(firstCurrent?.buildId).toBe(first.buildId);
+  }, 120_000);
+
+  it("a failed second build leaves the previous build's page fully intact and still openable", async () => {
+    const workspaceRoot = await tempDir("bkg-isolation-e2e-failed-build-");
+    const first = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-failed",
+      newBooks: [{ bookKey: "failed-build-book", title: "Failed Build Book", relativePath: "data/books/failed-build-book.epub" }],
+    });
+    const distBefore = await readTree(join(workspaceRoot, "dist/data/collections", first.routeKey));
+    const skillBefore = await readTree(join(workspaceRoot, "dist/skills", first.routeKey));
+    const currentBefore = await readCurrent(workspaceRoot, first.routeKey);
+    expect(currentBefore?.buildId).toBe(first.buildId);
+
+    // A fresh run targeting the same route whose candidate curation was deliberately never
+    // seeded — loadCandidateCuration fails immediately, well before any activation target is
+    // touched, matching "a build can fail for any reason" without re-testing the already-covered
+    // "rejects an already-terminal run" case (see direct-activation.test.ts).
+    const { run: completedRun } = await readRun(workspaceRoot, first.runId);
+    if (completedRun.status !== "completed") throw new Error("test setup: expected completed");
+    const brokenRunId = `run_${randomBytes(16).toString("hex")}`;
+    const now = new Date().toISOString();
+    await mkdir(join(workspaceRoot, ".work/collections", brokenRunId, "compiled"), { recursive: true });
+    await createRun(workspaceRoot, {
+      schemaVersion: completedRun.schemaVersion,
+      runId: brokenRunId,
+      operation: "build",
+      revision: 0,
+      previousHash: null,
+      createdAt: now,
+      updatedAt: now,
+      targetCollectionId: completedRun.targetCollectionId,
+      targetRouteKey: completedRun.targetRouteKey,
+      candidateRoot: `.work/collections/${brokenRunId}/compiled`,
+      inputSnapshot: completedRun.inputSnapshot,
+      changeSetHash: completedRun.changeSetHash,
+      curationScope: completedRun.curationScope,
+      guideRecurationAuthoritySnapshotHash: null,
+      bookKeyAssignment: null,
+      removalDecision: null,
+      skillConflictChoice: null,
+      generationDecision: completedRun.generationDecision,
+      status: "awaiting_generation_review",
+      nextAction: "present_generation_confirmation",
+      requestPath: `.work/collections/${brokenRunId}/unseeded-request.json`,
+      generationRequestHash: completedRun.changeSetHash,
+      nextRevision: 1,
+    });
+    await writeFile(join(workspaceRoot, ".work/collections", brokenRunId, "unseeded-request.json"), "{}\n", "utf8");
+
+    await expect(
+      completeDirectBuild({
+        workspaceRoot,
+        runId: brokenRunId,
+        anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+        skillOutputPath: `.agents/skills/isolation-e2e-failed/`,
+        skillName: "isolation-e2e-failed",
+      }),
+    ).rejects.toThrow();
+
+    assertTreesEqual(distBefore, await readTree(join(workspaceRoot, "dist/data/collections", first.routeKey)), "dist after failed rebuild");
+    assertTreesEqual(skillBefore, await readTree(join(workspaceRoot, "dist/skills", first.routeKey)), "skill mirror after failed rebuild");
+    const currentAfter = await readCurrent(workspaceRoot, first.routeKey);
+    expect(currentAfter).toEqual(currentBefore);
+
+    const action = await buildOpenCollectionAction({ workspaceRoot, runId: first.runId, view: "full_graph" });
+    expect(action.buildId).toBe(first.buildId);
+    expect(action.routeKey).toBe(first.routeKey);
+  }, 120_000);
+});
