@@ -1,0 +1,320 @@
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { parse as parseYaml } from "yaml";
+import {
+  legacySeedImportManifestSchema,
+  packageIdSchema,
+  WORKFLOW_RUN_SCHEMA_VERSION,
+  type GenerationDecision,
+  type LegacySeedImportManifest,
+  type WorkflowRun,
+} from "@bkg/schema";
+import { canonicalJsonFile } from "../canonical-json.js";
+import { hashCanonical } from "../fingerprint.js";
+import { readCurrent } from "../activation/transaction.js";
+import { readBookPackageFiles } from "../curation/load-curation.js";
+import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
+import { parserPackageRequestKey, treeHash } from "../collection-storage/source-library.js";
+import { seedCandidateCurationForUpdate } from "../workflow/curation-handoff.js";
+import { completeDirectBuild } from "../workflow/direct-activation.js";
+import { readAuthoritySourceInventoryForUpdate } from "../workflow/legacy-source-manifest.js";
+import { createRun } from "../workflow/run-store.js";
+
+export class LegacySeedImportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LegacySeedImportError";
+  }
+}
+
+export type ImportLegacySeedsResult = {
+  readonly outcome: "imported" | "already_imported";
+  readonly routeKey: string;
+  readonly collectionId: string;
+  readonly bookKeys: readonly string[];
+  readonly buildId: string;
+  /** Always 0 — this importer never calls an Agent/LLM; it mechanically replays already-authored,
+   * already-authoritative curation through the normal compile+seal+activate pipeline. */
+  readonly llmInvocationCount: 0;
+};
+
+/** Lexicographic by UTF-16 code unit — matches every `sortedUniqueArray` schema this module's
+ * output must satisfy (workflow-run.ts / legacy-seed-import.ts). Never `.localeCompare()`: locale
+ * collation can reorder non-ASCII (e.g. CJK) keys differently than the schema's own comparator. */
+function compareKeys(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function freshRunId(): string {
+  return `run_${randomBytes(16).toString("hex")}`;
+}
+
+function importManifestRelativePath(routeKey: string): string {
+  return `.work/legacy-seed-imports/${routeKey}.json`;
+}
+
+async function readOptionalFile(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function readExistingManifest(workspaceRoot: string, routeKey: string): Promise<LegacySeedImportManifest | null> {
+  const raw = await readOptionalFile(join(resolve(workspaceRoot), importManifestRelativePath(routeKey)));
+  if (raw === null) return null;
+  return legacySeedImportManifestSchema.parse(JSON.parse(raw));
+}
+
+type LegacyCollectionYaml = {
+  readonly id: string;
+  readonly name: string;
+  readonly skillName: string;
+  readonly skillOutputPath: string;
+  readonly bookKeys: readonly string[];
+  readonly sourceInputs: readonly string[];
+  readonly purpose: "synthesis";
+  readonly depth: "reference" | "study";
+};
+
+/**
+ * Reads just the fields a mechanical import needs from the legacy `collection.yaml` — never a
+ * full `collectionSchema`/curation-descriptor parse, since this module must stay a one-way,
+ * non-semantic reader (no legacy-to-new field comparison, per Task 7's own scope).
+ */
+async function readLegacyCollectionYaml(workspaceRoot: string, routeKey: string): Promise<LegacyCollectionYaml> {
+  const path = join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR, routeKey, "collection.yaml");
+  const raw = await readOptionalFile(path);
+  if (raw === null) {
+    throw new LegacySeedImportError(`route ${routeKey} 在 curation/collections 下没有 collection.yaml，不是可导入的 legacy Collection：${path}`);
+  }
+  const parsed = parseYaml(raw) as Record<string, unknown>;
+  const { id, name, skill_name: skillName, skillOutputPath, bookKeys, sourceInputs, purpose, depth } = parsed;
+  if (
+    typeof id !== "string" ||
+    typeof name !== "string" ||
+    typeof skillName !== "string" ||
+    typeof skillOutputPath !== "string" ||
+    !Array.isArray(bookKeys) ||
+    bookKeys.length === 0 ||
+    !bookKeys.every((key): key is string => typeof key === "string") ||
+    !Array.isArray(sourceInputs) ||
+    sourceInputs.length === 0 ||
+    !sourceInputs.every((value): value is string => typeof value === "string")
+  ) {
+    throw new LegacySeedImportError(`${path} 缺少 legacy 导入所需字段（id/name/skill_name/skillOutputPath/bookKeys/sourceInputs）`);
+  }
+  if (purpose !== "synthesis") {
+    throw new LegacySeedImportError(`${path}：purpose 必须是 synthesis（当前 ${JSON.stringify(purpose)}）`);
+  }
+  if (depth !== "reference" && depth !== "study") {
+    throw new LegacySeedImportError(`${path}：depth 必须是 reference 或 study（当前 ${JSON.stringify(depth)}）`);
+  }
+  return { id, name, skillName, skillOutputPath, bookKeys, sourceInputs, purpose, depth };
+}
+
+/**
+ * Imports one pre-isolation Collection's already-authoritative `curation/collections/<routeKey>`
+ * and `curation/books/<bookKey>` content as the seed for a fresh, isolated build — the one-time
+ * bridge from the old global-authority world into `current.json`-tracked, buildId-sealed
+ * Collections (Tasks 4–6). Runs zero Agent/LLM steps: every semantic decision (themes, items,
+ * relations, identity ledger) already lives in that tracked curation, authored by a prior,
+ * separate curation pass — this function only replays it through the real compiler and activation
+ * transaction so it gets a proper build history for the first time.
+ *
+ * Refuses to run twice: a route that already has a `current.json` not produced by this importer's
+ * own recorded manifest is treated as an already-isolated Collection and rejected outright: this
+ * is a one-way seed, never an update mechanism (see `workflow/update-coordinator.ts` for that).
+ * Rerunning after a successful import is a no-op that returns the previously recorded build.
+ */
+export async function importLegacySeeds(
+  workspaceRoot: string,
+  routeKey: string,
+  options: { readonly anchorResolverFingerprint: string; readonly clock?: () => string },
+): Promise<ImportLegacySeedsResult> {
+  const existingManifest = await readExistingManifest(workspaceRoot, routeKey);
+  const current = await readCurrent(workspaceRoot, routeKey);
+
+  if (existingManifest) {
+    if (current && current.buildId === existingManifest.buildId) {
+      return {
+        outcome: "already_imported",
+        routeKey,
+        collectionId: existingManifest.collectionId,
+        bookKeys: existingManifest.books.map((book) => book.bookKey),
+        buildId: existingManifest.buildId,
+        llmInvocationCount: 0,
+      };
+    }
+    throw new LegacySeedImportError(
+      `route ${routeKey} 已有一条导入记录（build ${existingManifest.buildId}），但 current.json ` +
+        `${current ? `现在指向 build ${current.buildId}` : "已不存在"}——说明它已被后续更新覆盖，拒绝重新导入`,
+    );
+  }
+  if (current) {
+    throw new LegacySeedImportError(
+      `route ${routeKey} 已经是一个 isolated Collection（存在 current.json，build ${current.buildId}），拒绝覆盖。` +
+        "如果这是本导入器自己的上一次运行在写入 .work/legacy-seed-imports 记录前失败留下的，" +
+        "需要人工核实 current.json 内容后再决定是否手动补一条导入记录，而不是直接重跑本命令。",
+    );
+  }
+
+  const legacy = await readLegacyCollectionYaml(workspaceRoot, routeKey);
+  const bookKeys = [...legacy.bookKeys].sort(compareKeys);
+
+  const inventory = await readAuthoritySourceInventoryForUpdate(workspaceRoot, legacy.id);
+  const fileByBookKey = new Map(inventory.files.map((file) => [file.bookKey, file]));
+  const missingBookKeys = bookKeys.filter((bookKey) => !fileByBookKey.has(bookKey));
+  if (missingBookKeys.length > 0) {
+    throw new LegacySeedImportError(
+      `route ${routeKey} 的 source-manifest.json 缺少这些 bookKey 的文件记录：${missingBookKeys.join(", ")}`,
+    );
+  }
+
+  const runId = freshRunId();
+  const candidateRoot = `.work/collections/${runId}/compiled`;
+  const runRootAbsolute = join(resolve(workspaceRoot), `.work/collections/${runId}`);
+  const requestPath = `.work/collections/${runId}/legacy-import-request.json`;
+
+  const inputSnapshotFiles = bookKeys
+    .map((bookKey) => {
+      const file = fileByBookKey.get(bookKey)!;
+      return {
+        relativePath: file.relativePath,
+        sha256: file.sha256,
+        size: file.size,
+        mtimeMs: Date.parse(file.modifiedAt),
+        bookKey: file.bookKey,
+      };
+    })
+    .sort((left, right) => compareKeys(left.relativePath, right.relativePath));
+
+  const now = options.clock ?? (() => new Date().toISOString());
+  const nowIso = now();
+  const importContextHash = hashCanonical({
+    kind: "legacy-seed-import",
+    routeKey,
+    collectionId: legacy.id,
+    bookKeys,
+  });
+
+  const generationDecision: GenerationDecision = {
+    bookKeys,
+    collectionName: legacy.name,
+    skillName: legacy.skillName,
+    // generationDecisionSchema's skillOutputPath is a strict workspaceRelativePathSchema (no
+    // trailing slash allowed) — unlike completeDirectBuild's own params.skillOutputPath below,
+    // which resolveSkillDestination normalizes itself. Legacy collection.yaml conventionally
+    // stores this with a trailing slash, so it must be stripped here specifically.
+    skillOutputPath: legacy.skillOutputPath.replace(/\/+$/, ""),
+    purpose: legacy.purpose,
+    depth: legacy.depth,
+    executionMode: "local",
+    provider: null,
+    remoteContentConsent: null,
+    requestHash: importContextHash,
+    presentationHash: importContextHash,
+    presentationRevision: 0,
+    chapterTransferEstimate: null,
+    curationTransferEstimate: null,
+  };
+
+  const initialRun: WorkflowRun = {
+    schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
+    runId,
+    operation: "build",
+    revision: 0,
+    previousHash: null,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    targetCollectionId: legacy.id,
+    targetRouteKey: routeKey,
+    candidateRoot,
+    inputSnapshot: {
+      sourceInputs: [...new Set(legacy.sourceInputs)],
+      files: inputSnapshotFiles,
+    },
+    changeSetHash: importContextHash,
+    curationScope: "source_changes",
+    guideRecurationAuthoritySnapshotHash: null,
+    bookKeyAssignment: null,
+    removalDecision: null,
+    skillConflictChoice: null,
+    generationDecision,
+    status: "awaiting_generation_review",
+    nextAction: "present_generation_confirmation",
+    requestPath,
+    generationRequestHash: importContextHash,
+    nextRevision: 1,
+  };
+
+  await mkdir(runRootAbsolute, { recursive: true });
+  await writeFile(
+    join(resolve(workspaceRoot), requestPath),
+    canonicalJsonFile({
+      note: "mechanical legacy-seed import — no Agent generation involved, decision derived entirely from the existing collection.yaml",
+      routeKey,
+      collectionId: legacy.id,
+      bookKeys,
+    }),
+    "utf8",
+  );
+  await createRun(workspaceRoot, initialRun);
+
+  await seedCandidateCurationForUpdate(workspaceRoot, routeKey, join(runRootAbsolute, "curation"), bookKeys);
+
+  const buildResult = await completeDirectBuild({
+    workspaceRoot,
+    runId,
+    anchorResolverFingerprint: options.anchorResolverFingerprint,
+    skillOutputPath: legacy.skillOutputPath,
+    skillName: legacy.skillName,
+    ...(options.clock ? { clock: options.clock } : {}),
+  });
+
+  const books = await Promise.all(
+    bookKeys.map(async (bookKey) => {
+      const file = fileByBookKey.get(bookKey)!;
+      const sourceBytes = await readFile(join(resolve(workspaceRoot), file.relativePath));
+      const sourceSha256 = `sha256:${createHash("sha256").update(sourceBytes).digest("hex")}`;
+      const { manifest } = await readBookPackageFiles(join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey));
+      const packageId = packageIdSchema.parse(`pkg_${parserPackageRequestKey(sourceSha256, manifest.parserFingerprint)}`);
+      return { bookKey, sourceRelativePath: file.relativePath, sourceSha256, packageId };
+    }),
+  );
+
+  const bookTreeHashes = await Promise.all(
+    bookKeys.map(async (bookKey) => [bookKey, await treeHash(join(resolve(workspaceRoot), CURATION_BOOKS_DIR, bookKey))] as const),
+  );
+  const legacyAuthorityTreeHash = hashCanonical({
+    collection: await treeHash(join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR, routeKey)),
+    books: Object.fromEntries(bookTreeHashes),
+  });
+
+  const manifest = legacySeedImportManifestSchema.parse({
+    schemaVersion: 1,
+    routeKey,
+    collectionId: legacy.id,
+    collectionName: legacy.name,
+    skillName: legacy.skillName,
+    books: [...books].sort((left, right) => compareKeys(left.bookKey, right.bookKey)),
+    legacyAuthorityTreeHash,
+    buildId: buildResult.buildId,
+    importedAt: nowIso,
+  });
+
+  await mkdir(join(resolve(workspaceRoot), ".work/legacy-seed-imports"), { recursive: true });
+  await writeFile(join(resolve(workspaceRoot), importManifestRelativePath(routeKey)), canonicalJsonFile(manifest), "utf8");
+
+  return {
+    outcome: "imported",
+    routeKey,
+    collectionId: legacy.id,
+    bookKeys,
+    buildId: buildResult.buildId,
+    llmInvocationCount: 0,
+  };
+}

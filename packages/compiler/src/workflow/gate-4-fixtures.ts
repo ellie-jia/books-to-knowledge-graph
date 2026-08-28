@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -190,32 +190,9 @@ export function bookMapYaml(book: BookSpec) {
 }
 
 
-/** One connection linking the first two books' items, only meaningful when there are ≥2 books. */
-function connectionsYaml(books: readonly BookSpec[]) {
-  if (books.length < 2) return { connections: [] };
-  const [first] = books;
-  return {
-    connections: books.slice(1).map((second) => ({
-        key: `${first!.bookKey}-links-${second.bookKey}`,
-        title: "占位跨书关系",
-        from: `${first!.bookKey}/${first!.bookKey}-item`,
-        to: `${second.bookKey}/${second.bookKey}-item`,
-        type: "shared_domain",
-        explanation: "占位说明：两本书在同一主题域内互相补充。",
-        evidenceSourceRefs: [`${first!.bookKey}/some-source`, `${second.bookKey}/some-source`],
-        recommendedPresetKey: "full-graph",
-      })),
-  };
-}
-
 async function writeYaml(absolutePath: string, value: unknown): Promise<void> {
   await mkdir(dirname(absolutePath), { recursive: true });
   await writeFile(absolutePath, stringifyYaml(value), "utf8");
-}
-
-async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
-  await mkdir(dirname(absolutePath), { recursive: true });
-  await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
 }
 
 /**

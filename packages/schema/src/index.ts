@@ -54,6 +54,7 @@ export * from "./curation-transfer.js";
 export * from "./promotion-assessment.js";
 export * from "./connection-disposition.js";
 export * from "./connection-closure-lock.js";
+export * from "./legacy-seed-import.js";
 export {
   QUALITY_REVIEW_CONTRACT_VERSION,
   qualityReviewNoteSchema,

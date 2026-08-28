@@ -28,7 +28,6 @@ import {
   type ActivationTarget,
 } from "../activation/transaction.js";
 import { materializeActivationCandidate } from "../collection-storage/materialize-current.js";
-import { libraryBookPackageRoot } from "../collection-storage/paths.js";
 import { ingestSourcePackage, treeHash } from "../collection-storage/source-library.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
 

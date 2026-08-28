@@ -6,12 +6,9 @@ import {
   skillConflictChoiceSchema,
   openCollectionViewSchema,
 } from "@bkg/schema";
-import { execFile } from "node:child_process";
-import { cp, mkdir, readFile, readdir, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
-import { parse as parseYaml } from "yaml";
 import { renderOpenCollectionsAction } from "../actions/open-collections.js";
 import { buildOpenCollectionAction, renderOpenCollectionAction } from "../actions/open-collection.js";
 import { assertPartitions } from "../assert-partitions.js";
@@ -30,7 +27,6 @@ import { buildCollectionRuntime } from "../publication/build-candidate.js";
 import type { RunGit } from "../publication/git-preflight.js";
 import { withPublicationReadLock } from "../publication/publication-lock.js";
 import { assertPortablePublication } from "../publication/portable-budget.js";
-import { resolveSkillDestination } from "../skill/manifest.js";
 import { validateOutputs } from "../validate-outputs.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import { assertCurrentGate1Passed } from "./gate-1-binding.js";
@@ -57,6 +53,7 @@ import { activateHandoffChild } from "../workflow/handoff.js";
 import { completeAgentCuration, inspectAgentCuration, prepareAgentStage, validateAgentStage } from "../agent-curation/actions.js";
 import { agentStageSchema } from "@bkg/schema";
 import { resolveSource } from "../source-resolution/resolve-source.js";
+import { importLegacySeeds } from "../migration/import-legacy-seeds.js";
 import { completeSkillEvaluation } from "../skill-evaluation/complete.js";
 import {
   attestSkillEvaluationIsolation,
@@ -65,8 +62,6 @@ import {
 } from "../skill-evaluation/review.js";
 import { prepareFormalSkillEvaluation } from "../skill-evaluation/prepare.js";
 import { validateSkillEvaluation } from "../skill-evaluation/validate.js";
-
-const execFileAsync = promisify(execFile);
 
 export type CompileCliDeps = {
   readonly workspaceRoot: string;
@@ -261,6 +256,7 @@ const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   "agent-curation": ["run-id", "stage", "completion", "confirm", "workspace", "json"],
   resolve: ["collection", "source", "context", "workspace", "json"],
   "skill-eval": ["workspace", "suite", "run", "case", "attempt", "phase", "json"],
+  "import-legacy-seeds": ["route", "workspace", "json"],
 };
 
 /**
@@ -787,6 +783,22 @@ async function runResolveCommand(args: readonly string[], deps: CompileCliDeps):
   console.log(canonicalJson(result));
 }
 
+/**
+ * One-way, zero-Agent migration: replays a pre-isolation Collection's already-authoritative
+ * `curation/` content through the normal build+activation pipeline so it gets a real `current.json`
+ * / buildId for the first time. See `migration/import-legacy-seeds.ts`.
+ */
+async function runImportLegacySeedsCommand(args: readonly string[], deps: CompileCliDeps): Promise<Record<string, unknown>> {
+  assertWellFormedArgs("import-legacy-seeds", args);
+  if (!args.includes("--json")) throw new Error("import-legacy-seeds：必须显式传入 --json");
+  const routeKey = requireFlag(args, "route");
+  const result = await importLegacySeeds(deps.workspaceRoot, routeKey, {
+    anchorResolverFingerprint: await deps.getAnchorResolverFingerprint(deps.workspaceRoot),
+    ...(deps.clock ? { clock: deps.clock } : {}),
+  });
+  return result;
+}
+
 async function runAgentCurationCommand(args: readonly string[], deps: CompileCliDeps): Promise<Record<string, unknown>> {
   const [subcommand, ...rest] = args;
   if (!subcommand || !["inspect", "prepare-stage", "validate-stage", "complete"].includes(subcommand)) {
@@ -941,8 +953,13 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         console.log(canonicalJson(result));
         return 0;
       }
+      case "import-legacy-seeds": {
+        const result = await runImportLegacySeedsCommand(rest, deps);
+        console.log(canonicalJson(result));
+        return 0;
+      }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, resolve, build, update, open-collections, open-collection, skill-eval`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds`);
     }
     return 0;
   } catch (error) {
