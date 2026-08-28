@@ -15,3 +15,10 @@ export const CURATION_BOOKS_DIR = "curation/books";
 export const CURATION_COLLECTIONS_DIR = "curation/collections";
 export const CHAPTER_DIGESTS_DIR = "chapter-digests";
 export const CHAPTER_ANALYSIS_DIR = "chapter-analysis";
+
+/**
+ * One Collection build operation's private, writable authority candidate lives below here —
+ * `<runId>/candidate/authority/...` — never under the shared `curation/` tree another operation
+ * could also be reading or writing. See `collection-storage/build-store.ts`.
+ */
+export const COLLECTION_BUILDS_DIR = ".work/collection-builds";
