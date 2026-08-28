@@ -425,6 +425,38 @@ describe("buildDistData", () => {
     }
   });
 
+  it("uses the same normalized quote matching contract as formal curation validation", async () => {
+    const input = await loadInput();
+    const quoteHint = "当主要议题无法推进时,先转向外围议题。";
+    const normalizedInput: CompileInput = {
+      ...input,
+      books: input.books.map((book) =>
+        book.manifest.bookKey === "fixture-alpha"
+          ? {
+              ...book,
+              bookMap: {
+                ...book.bookMap,
+                sources: {
+                  ...book.bookMap.sources,
+                  "deadlock-peripheral-issues": {
+                    ...book.bookMap.sources["deadlock-peripheral-issues"]!,
+                    quoteHint,
+                  },
+                },
+              },
+            }
+          : book,
+      ),
+    };
+
+    const data = build(normalizedInput);
+    expect(
+      data.sources.find(
+        (source) => source.key === "fixture-alpha/deadlock-peripheral-issues",
+      )?.quote,
+    ).toBe(quoteHint);
+  });
+
   it("projects a PDF span's physicalLocation as the min/max page across its anchors", async () => {
     const input = await inputWithPdfSourcePositions();
     const data = build(input);

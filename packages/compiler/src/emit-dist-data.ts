@@ -23,6 +23,7 @@ import { assertExcerptBudget, assertQuoteLimits } from "./excerpt-budget.js";
 import { hashCanonical } from "./fingerprint.js";
 import { assertNoIdCollisions, buildNodeIdIndex, deriveEdgeId, deriveNodeId } from "./ids.js";
 import type { LoadedBook } from "./load-fixture.js";
+import { normalizeForMatching } from "./curation/load-curation.js";
 import { buildSynthesisNodes } from "./synthesis-nodes.js";
 
 export const COMPILER_PUBLICATION_VERSION = "1.10.0";
@@ -143,7 +144,9 @@ function buildSourceSpans(book: LoadedBook, quoteBudget: number): SourceSpanWith
       const chapter = chapterByAnchor.get(anchorIds[0]!)!;
       const paragraphs = anchorIds.map((anchorId) => paragraphByAnchor.get(anchorId)!);
       const spanText = paragraphs.map((paragraph) => paragraph.text).join("\n\n");
-      if (!spanText.normalize("NFKC").includes(source.quoteHint.normalize("NFKC"))) {
+      const normalizedSpanText = normalizeForMatching(spanText);
+      const normalizedQuoteHint = normalizeForMatching(source.quoteHint);
+      if (!normalizedQuoteHint || !normalizedSpanText.includes(normalizedQuoteHint)) {
         throw new Error(`source label ${label} 的 quoteHint 不在已确认来源范围内`);
       }
       const chapterRecord = book.chapters.chapters.find(
