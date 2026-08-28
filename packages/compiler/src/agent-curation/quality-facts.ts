@@ -1,6 +1,7 @@
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   QUALITY_FACT_CHECK_IDS,
+  countGraphemes,
   getCurationProfileContract,
   qualityFactsSchema,
   type BookMapRetrievalQualityFacts,
@@ -52,7 +53,11 @@ export type QualityInputs = {
     readonly coveredChapterCount: number;
   }[];
   readonly scanHits: Readonly<Record<"raw_text" | "forbidden_path" | "prompt_injection" | "domain_hardcoding", number>>;
-  readonly portableQuoteGraphemes: number;
+  readonly portableQuoteBooks: readonly {
+    readonly bookKey: string;
+    readonly quoteGraphemes: number;
+    readonly maxPortableGraphemes: number;
+  }[];
   readonly processAudit: ProcessAuditInputs | null;
   /** hashCanonical of canonical logical product paths→sha256, sorted; excludes proof/control files. */
   readonly candidateHash: string;
@@ -105,6 +110,7 @@ export async function collectLoadedQualityInputs(input: {
   readonly connections: CandidateConnectionFacts | null;
   readonly processAudit?: ProcessAuditInputs | null;
   readonly candidateHash?: string;
+  readonly normalizedBodyGraphemeCounts?: ReadonlyMap<string, number>;
 }): Promise<QualityInputs> {
   const { loaded } = input;
   const candidateHash = input.candidateHash ?? hashCanonical({
@@ -167,10 +173,19 @@ export async function collectLoadedQualityInputs(input: {
       };
     }),
     scanHits,
-    portableQuoteGraphemes: loaded.books.reduce(
-      (total, book) => total + Object.values(book.bookMap.sources).reduce((sum, source) => sum + [...source.quoteHint].length, 0),
-      0,
-    ),
+    portableQuoteBooks: loaded.books.map((book) => {
+      const bodyGraphemes = input.normalizedBodyGraphemeCounts?.get(book.manifest.bookKey)
+        ?? countGraphemes(book.paragraphs.map((paragraph) => paragraph.text).join("\n\n"));
+      return {
+        bookKey: book.manifest.bookKey,
+        quoteGraphemes: Object.values(book.bookMap.sources)
+          .reduce((sum, source) => sum + countGraphemes(source.quoteHint), 0),
+        maxPortableGraphemes: Math.min(
+          Math.floor(bodyGraphemes * DEFAULT_PORTABLE_EXCERPT_POLICY.portableQuoteMaxRatioPerBook),
+          DEFAULT_PORTABLE_EXCERPT_POLICY.portableQuoteMaxGraphemesPerBook,
+        ),
+      };
+    }),
     processAudit: input.processAudit ?? null,
     candidateHash,
   };
@@ -484,8 +499,11 @@ export function computeQualityFacts(inputs: QualityInputs): QualityFacts {
   const unsupportedRelationCount = sum(inputs.bookMapFacts.map((facts) => facts.unsupportedRelationCount));
   const unresolvedRefCount = sum(inputs.bookMapFacts.map((facts) => facts.unresolvedRefCount)) +
     inputs.views.unresolvedRefCount;
-  const portableBudget = DEFAULT_PORTABLE_EXCERPT_POLICY.portableQuoteMaxGraphemesPerBook *
-    Math.max(1, inputs.collectionBookKeys.length);
+  const portableQuoteGraphemes = sum(inputs.portableQuoteBooks.map((book) => book.quoteGraphemes));
+  const portableBudget = sum(inputs.portableQuoteBooks.map((book) => book.maxPortableGraphemes));
+  const portableOverruns = inputs.portableQuoteBooks.filter(
+    (book) => book.quoteGraphemes > book.maxPortableGraphemes,
+  );
 
   const byId: Record<QualityCheckId, QualityFact> = {
     "chapter-coverage": chapterCoverageFact(inputs),
@@ -522,9 +540,9 @@ export function computeQualityFacts(inputs: QualityInputs): QualityFacts {
     ),
     "portable-quote-budget": applicable(
       "portable-quote-budget",
-      inputs.portableQuoteGraphemes,
-      inputs.portableQuoteGraphemes <= portableBudget,
-      `portableQuotes graphemes=${inputs.portableQuoteGraphemes} budget=${portableBudget}`,
+      portableQuoteGraphemes,
+      portableOverruns.length === 0,
+      `portableQuotes graphemes=${portableQuoteGraphemes} budget=${portableBudget} overruns=${portableOverruns.map((book) => `${book.bookKey}:${book.quoteGraphemes}/${book.maxPortableGraphemes}`).join(",") || "none"}`,
     ),
     "raw-text-leakage": applicable(
       "raw-text-leakage",

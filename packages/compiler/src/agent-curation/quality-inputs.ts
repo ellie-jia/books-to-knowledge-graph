@@ -331,5 +331,9 @@ export async function collectQualityInputs(options: CollectQualityInputsOptions)
     connections,
     candidateHash: stageInputs.candidateHash,
     processAudit,
+    normalizedBodyGraphemeCounts: new Map(stageInputs.books.map((book) => [
+      book.bookKey,
+      book.normalizedBodyGraphemeCount,
+    ])),
   });
 }

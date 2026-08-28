@@ -329,6 +329,7 @@ describe("candidate validation readers", () => {
       sha256,
     ]))));
     expect(loaded.synthesis.items).toEqual([]);
+    expect(loaded.books.every((book) => book.normalizedBodyGraphemeCount > 0)).toBe(true);
     const alphaChaptersPath = join(root, "compiled/books/alpha/chapters.json");
     const alphaChaptersRaw = await readFile(alphaChaptersPath, "utf8");
     const wrongKeyChapters = JSON.parse(alphaChaptersRaw);

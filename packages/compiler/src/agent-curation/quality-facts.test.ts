@@ -186,7 +186,10 @@ function baseQualityInputs(overrides: ConnectionCountOverrides = {}): QualityInp
       prompt_injection: 0,
       domain_hardcoding: 0,
     },
-    portableQuoteGraphemes: 600,
+    portableQuoteBooks: [
+      { bookKey: "alpha", quoteGraphemes: 300, maxPortableGraphemes: 400 },
+      { bookKey: "beta", quoteGraphemes: 300, maxPortableGraphemes: 400 },
+    ],
     processAudit: processAudit(),
     candidateHash: SHA_A,
   };
@@ -272,6 +275,19 @@ describe("computeQualityFacts", () => {
     });
     expect(facts.byId["chapter-coverage"]!.actualCount).toBe(8);
     expect(facts.byId["chapter-coverage"]!.passed).toBe(false);
+  });
+
+  it("rejects a per-book quote overrun even when the collection-wide total is within budget", () => {
+    const facts = computeQualityFacts({
+      ...baseQualityInputs(),
+      portableQuoteBooks: [
+        { bookKey: "alpha", quoteGraphemes: 401, maxPortableGraphemes: 400 },
+        { bookKey: "beta", quoteGraphemes: 1, maxPortableGraphemes: 400 },
+      ],
+    });
+    expect(facts.byId["portable-quote-budget"]!.actualCount).toBe(402);
+    expect(facts.byId["portable-quote-budget"]!.passed).toBe(false);
+    expect(facts.byId["portable-quote-budget"]!.evidence).toContain("alpha:401/400");
   });
 
   it("rejects an equal-count promotion assessment set for the wrong book", () => {

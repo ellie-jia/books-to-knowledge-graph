@@ -13,6 +13,7 @@ import {
   connectionsSchema,
   chaptersFileSchema,
   paragraphRecordSchema,
+  countGraphemes,
   MAX_CURATION_STAGE_INPUT_BYTES,
   routeKeySchema,
   semanticKeySchema,
@@ -85,6 +86,7 @@ export type StageCandidateInputs = CandidateConnectionValidationInputs & {
     readonly chapters: ChaptersFile;
     readonly chapterDigests: DurableChapterDigestCuration;
     readonly chapterCoverage: ChapterCoverageReport;
+    readonly normalizedBodyGraphemeCount: number;
   }[];
   readonly synthesis: CollectionSynthesis;
   readonly views: LoadedViews;
@@ -486,6 +488,7 @@ async function loadOverlayBookProducts(input: {
   readonly chapters: ChaptersFile;
   readonly chapterDigests: DurableChapterDigestCuration;
   readonly chapterCoverage: ChapterCoverageReport;
+  readonly normalizedBodyGraphemeCount: number;
   readonly files: Readonly<Record<string, string>>;
 }> {
   const files: Record<string, string> = {};
@@ -520,6 +523,9 @@ async function loadOverlayBookProducts(input: {
   const paragraphsRaw = await selectFile(`compiled/books/${input.bookKey}/paragraphs.jsonl`, true, false);
   const paragraphs = paragraphsRaw!.split("\n").filter((line) => line.trim().length > 0)
     .map((line) => paragraphRecordSchema.parse(JSON.parse(line)));
+  const normalizedBodyGraphemeCount = countGraphemes(
+    paragraphs.map((paragraph) => paragraph.text).join("\n\n"),
+  );
   const anchorsLockRaw = await selectFile(`curation/books/${input.bookKey}/anchors.lock.json`, true, false);
   const anchorsLock = anchorsLockSchema.parse(JSON.parse(anchorsLockRaw!));
 
@@ -551,7 +557,14 @@ async function loadOverlayBookProducts(input: {
     bookMap: input.bookMap,
     anchorsLock,
   }).report;
-  return Object.freeze({ manifest, chapters, chapterDigests, chapterCoverage, files: Object.freeze(files) });
+  return Object.freeze({
+    manifest,
+    chapters,
+    chapterDigests,
+    chapterCoverage,
+    normalizedBodyGraphemeCount,
+    files: Object.freeze(files),
+  });
 }
 
 /** Loads a coherent candidate overlay while publication authority cannot change underneath it. */
@@ -609,6 +622,7 @@ export async function loadStageCandidateInputs(input: {
         chapters: products.chapters,
         chapterDigests: products.chapterDigests,
         chapterCoverage: products.chapterCoverage,
+        normalizedBodyGraphemeCount: products.normalizedBodyGraphemeCount,
       }));
       manifestEntries.push(...Object.entries(products.files)
         .filter(([path]) => !path.endsWith("/chapter-digests.lock.json")));
