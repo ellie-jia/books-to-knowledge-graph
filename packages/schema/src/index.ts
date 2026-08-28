@@ -28,6 +28,7 @@ export * from "./excerpt-policy.js";
 export * from "./excerpt-registry.js";
 export * from "./collection-curation.js";
 export * from "./collection-overview.js";
+export * from "./collection-storage.js";
 export * from "./collection-synthesis.js";
 export * from "./view-curation.js";
 export * from "./canvas-runtime.js";
