@@ -10,11 +10,14 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import type { CompileInput } from "../compile-input.js";
 import { curationToCompileInput } from "../compile-input.js";
 import { buildChapterDigestOutputs } from "../emit-chapter-digests.js";
+import { buildDistIndexFromSummaries, type DistIndexCollectionSummary } from "../emit-dist-index.js";
 import { hashCanonical } from "../fingerprint.js";
 import { loadCandidateCuration, readBookPackageFiles } from "../curation/load-curation.js";
+import { buildIdentityCandidates, loadAuthoritativeIdentity, type IdentityCandidates } from "../identity-ledger.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR, DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { buildCollectionRuntime, type CollectionRuntimeBuild } from "../publication/build-candidate.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
+import { validateOutputs } from "../validate-outputs.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import {
   beginActivation,
@@ -223,6 +226,14 @@ async function sealBuildManifest(params: {
  * completes them — self-healing, since `completeDirectBuild` always recompiles from this run's own
  * untouched candidate, never from authority. The reverse ordering would risk the opposite failure
  * (dist/skill/pointer already live, authority silently stuck on stale content, no retry path).
+ *
+ * Also writes each already-validated `identityCandidates` entry as this build's new
+ * `identity.lock.json` — never something the Agent/candidate writes itself (like
+ * `curation.lock.json`, it's compiler-computed), so it lands after the wholesale directory copy,
+ * not as part of it. `identityCandidates` must already have been computed against the *old*
+ * authoritative ledger (`loadAuthoritativeIdentity`, called before this function) — validating
+ * against ledger state this same call is about to overwrite would make retired-key detection
+ * vacuous.
  */
 async function promoteCandidateCurationToAuthority(
   workspaceRoot: string,
@@ -230,14 +241,24 @@ async function promoteCandidateCurationToAuthority(
   originalRouteKey: string,
   effectiveRouteKey: string,
   bookKeys: readonly string[],
+  identityCandidates: IdentityCandidates,
 ): Promise<void> {
   const authorityCollectionDir = join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR, effectiveRouteKey);
   await rm(authorityCollectionDir, { recursive: true, force: true });
   await cp(join(runRoot, "curation/collections", originalRouteKey), authorityCollectionDir, { recursive: true });
+  await writeFile(
+    join(authorityCollectionDir, "identity.lock.json"),
+    canonicalJsonFile(identityCandidates.collection),
+    "utf8",
+  );
   for (const bookKey of bookKeys) {
     const authorityBookDir = join(resolve(workspaceRoot), CURATION_BOOKS_DIR, bookKey);
     await rm(authorityBookDir, { recursive: true, force: true });
     await cp(join(runRoot, "curation/books", bookKey), authorityBookDir, { recursive: true });
+    const bookIdentity = identityCandidates.books[bookKey];
+    if (bookIdentity) {
+      await writeFile(join(authorityBookDir, "identity.lock.json"), canonicalJsonFile(bookIdentity), "utf8");
+    }
   }
 }
 
@@ -249,10 +270,14 @@ async function promoteCandidateCurationToAuthority(
  * lock of its own, matching `activation/transaction.ts`'s own "one build at a time by
  * construction, not by contention control" contract.
  *
- * Deliberately deferred (tracked, not silently dropped): identity-ledger continuity across builds
- * (no cross-build retired-key rejection yet — ADR 0007 covers the isolated-Collection successor),
- * and a `no_changes` short-circuit (an unchanged source still fully recompiles; wasteful but not
- * unsafe, since content-addressing makes a no-op rebuild produce byte-identical output).
+ * Loads the authoritative identity ledger before overwriting it, builds this build's own
+ * candidates against it, and runs the same `validateOutputs` schema/identity checks `compile
+ * staging` already does — a retired semantic key reused within this Collection fails here, before
+ * anything is sealed or activated.
+ *
+ * Deliberately deferred (tracked, not silently dropped): a `no_changes` short-circuit (an
+ * unchanged source still fully recompiles; wasteful but not unsafe, since content-addressing makes
+ * a no-op rebuild produce byte-identical output).
  */
 export async function completeDirectBuild(params: CompleteDirectBuildParams): Promise<CompleteDirectBuildResult> {
   const { run: initialRun, hash: initialHash } = await readRun(params.workspaceRoot, params.runId);
@@ -285,12 +310,52 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   const compileInput = curationToCompileInput(loadedCuration);
   const runtime = await buildCollectionRuntime(compileInput);
 
+  const distIndexSummary: DistIndexCollectionSummary = {
+    collectionId: initialRun.targetCollectionId,
+    routeKey: effectiveRouteKey,
+    name: runtime.data.collection.name,
+    description: runtime.data.collection.description,
+    books: runtime.data.books.map((book) => ({
+      bookKey: book.key,
+      title: book.title,
+      displayIndex: book.displayIndex,
+      colorToken: book.colorToken,
+    })),
+    bookCount: runtime.data.books.length,
+    presentationCount: runtime.presentationKeys.length,
+    crossBookEdgeCount: runtime.data.edges.filter((edge) => edge.crossBook).length,
+    hasSkill: true,
+  };
+
+  // Must read the *old* ledger before promoteCandidateCurationToAuthority below overwrites it —
+  // see that function's own doc comment for why the ordering matters.
+  const authoritativeIdentity = await loadAuthoritativeIdentity(params.workspaceRoot, compileInput);
+  const identityCandidates = buildIdentityCandidates(
+    compileInput,
+    runtime.data,
+    authoritativeIdentity,
+    runtime.presentationKeys,
+  );
+  validateOutputs(
+    runtime.data,
+    runtime.localSources,
+    runtime.bookRuntimes,
+    runtime.overview,
+    buildDistIndexFromSummaries([distIndexSummary]),
+    identityCandidates,
+    runtime.canvas,
+    runtime.methodChains,
+    runtime.viewIndex,
+    { skill: runtime.skill, chapterDigests: runtime.chapterDigests, chapterCoverageReports: runtime.chapterCoverageReports },
+  );
+
   await promoteCandidateCurationToAuthority(
     params.workspaceRoot,
     runRoot,
     initialRun.targetRouteKey,
     effectiveRouteKey,
     compileInput.books.map((book) => book.manifest.bookKey),
+    identityCandidates,
   );
 
   const stagingRoot = join(resolve(params.workspaceRoot), ".work/activation-staging", params.runId);
@@ -348,24 +413,7 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     sealedSkillRoot: skillRoot,
     skillTargetRelativePath: skillTarget.relativePath,
     books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
-    distIndexSummaries: [
-      {
-        collectionId: initialRun.targetCollectionId,
-        routeKey: effectiveRouteKey,
-        name: runtime.data.collection.name,
-        description: runtime.data.collection.description,
-        books: runtime.data.books.map((book) => ({
-          bookKey: book.key,
-          title: book.title,
-          displayIndex: book.displayIndex,
-          colorToken: book.colorToken,
-        })),
-        bookCount: runtime.data.books.length,
-        presentationCount: runtime.presentationKeys.length,
-        crossBookEdgeCount: runtime.data.edges.filter((edge) => edge.crossBook).length,
-        hasSkill: true,
-      },
-    ],
+    distIndexSummaries: [distIndexSummary],
   });
 
   const currentPointerPath = join(handle.candidateRoot, currentRelativePath);

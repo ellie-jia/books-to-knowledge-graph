@@ -213,6 +213,18 @@ describe("completeDirectBuild", () => {
     expect(await exists(join(workspaceRoot, "curation/collections", routeKey, "collection.yaml"))).toBe(true);
     expect(await exists(join(workspaceRoot, "curation/books/fixture-alpha/book-map.yaml"))).toBe(true);
 
+    // ADR 0007: Plan A imports/advances each Collection's own identity ledger so retired-key
+    // reuse is still caught, matching compile staging's own loadAuthoritativeIdentity ->
+    // buildIdentityCandidates -> validateOutputs pattern.
+    const collectionIdentity = JSON.parse(
+      await readFile(join(workspaceRoot, "curation/collections", routeKey, "identity.lock.json"), "utf8"),
+    ) as { schemaVersion: number };
+    expect(collectionIdentity.schemaVersion).toBeGreaterThan(0);
+    const bookIdentity = JSON.parse(
+      await readFile(join(workspaceRoot, "curation/books/fixture-alpha/identity.lock.json"), "utf8"),
+    ) as { schemaVersion: number };
+    expect(bookIdentity.schemaVersion).toBeGreaterThan(0);
+
     if (result.run.status !== "completed") throw new Error("test assertion: expected completed");
     expect(result.run.completedBuild.buildId).toBe(result.buildId);
   }, 60_000);
