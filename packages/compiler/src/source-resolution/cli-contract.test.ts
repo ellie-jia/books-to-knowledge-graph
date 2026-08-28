@@ -21,7 +21,6 @@ beforeEach(async () => {
     workspaceRoot: workspace.root,
     getAnchorResolverFingerprint: async () => "fingerprint",
     assertGate1Passed: async () => undefined,
-    assertGate1PassedForPublish: async () => undefined,
   };
 });
 

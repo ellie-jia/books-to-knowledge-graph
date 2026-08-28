@@ -42,7 +42,6 @@ async function compileFixture(outRoot: string): Promise<void> {
     workspaceRoot: FIXTURE_WORKSPACE,
     getAnchorResolverFingerprint: async () => "resolver_fixture000001",
     assertGate1Passed: async () => {},
-    assertGate1PassedForPublish: async () => {},
   };
   const code = await main(
     [

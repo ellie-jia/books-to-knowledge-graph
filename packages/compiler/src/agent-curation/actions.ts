@@ -661,7 +661,14 @@ export async function validateAgentStage(
   return next;
 }
 
-export async function completeAgentCuration(workspaceRoot: string, runId: string, options: { readonly clock?: () => string } = {}): Promise<Record<string, unknown>> {
+export async function completeAgentCuration(
+  workspaceRoot: string,
+  runId: string,
+  options: {
+    readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+    readonly clock?: () => string;
+  },
+): Promise<Record<string, unknown>> {
   const { run } = await readRun(workspaceRoot, runId);
   if (run.status !== "awaiting_curation") throw new Error(`run 当前状态不是 awaiting_curation：${run.status}`);
   const progress = await readAgentProgress(workspaceRoot, runId);
@@ -759,49 +766,3 @@ export async function completeAgentCuration(workspaceRoot: string, runId: string
   return { runId, status: advanced.status, nextAction: "resume_workflow", workflowNextAction: advanced.nextAction, requestPath: null, requiredStages: progress.requiredStages, progressRevision: progress.revision };
 }
 
-/** Re-verifies the durable request-bound progress used as Gate 7's publication prerequisite. */
-export async function assertAgentCurationGatePassed(workspaceRoot: string, runId: string): Promise<void> {
-  const { run } = await readRun(workspaceRoot, runId);
-  if (run.status !== "ready_to_publish" && run.status !== "published") throw new Error("Gate 7 只能授权 ready_to_publish/published run");
-  const progress = await readAgentProgress(workspaceRoot, runId);
-  if (progress.currentStageIndex !== progress.requiredStages.length) throw new Error("Gate 7 Agent stages 尚未全部完成");
-  if (!progress.requiredStages.includes("quality-review")) throw new Error("Gate 7 缺少 quality-review stage");
-  const qualityPath = join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/candidates/quality-review.json`);
-  const quality = qualityReviewSchema.parse(JSON.parse(await readFile(qualityPath, "utf8")));
-  const qualityRequest = agentStageRequestSchema.parse(JSON.parse(await readFile(stageRequestPath(workspaceRoot, runId, "quality-review"), "utf8")));
-  const curationRequestPath = join(resolve(workspaceRoot), `.work/collections/${runId}/curation-request.json`);
-  const curationRequest = parseAndVerifyCurationRequest(await readFile(curationRequestPath, "utf8"), progress.requestHash);
-  const roots = stageRoots({
-    runId,
-    targetRouteKey: run.targetRouteKey,
-    curationRoot: curationRequest.candidateCurationRoot,
-    chapterAnalysisRoot: curationRequest.chapterAnalysisRoot,
-    affectedBookKeys: curationRequest.affectedBookKeys,
-  }, "quality-review");
-  const currentInput = await snapshotInputFiles(workspaceRoot, roots.inputs, roots.outputs);
-  if (currentInput.hash !== qualityRequest.inputHash || currentInput.bytes !== qualityRequest.inputBytes) throw new Error("Gate 7 quality review 后 candidate 已漂移");
-  if (run.status === "published") {
-    const candidatePrefix = `${curationRequest.candidateCurationRoot}/`;
-    for (const candidatePath of qualityRequest.declaredInputs.filter((path) => path.startsWith(candidatePrefix))) {
-      const authorityPath = `curation/${candidatePath.slice(candidatePrefix.length)}`;
-      const [candidateFile, authorityFile] = await Promise.all([
-        sha256File(resolve(workspaceRoot, candidatePath)),
-        sha256File(resolve(workspaceRoot, authorityPath)),
-      ]).catch((error: unknown) => {
-        throw new Error(`Gate 7 published authority 缺少或无法读取 quality-bound 文件：${authorityPath}`, { cause: error });
-      });
-      if (candidateFile.sha256 !== authorityFile.sha256 || candidateFile.bytes !== authorityFile.bytes) {
-        throw new Error(`Gate 7 published authority 已偏离 quality-bound candidate：${authorityPath}`);
-      }
-    }
-  }
-  const facts = computeQualityFacts(await collectQualityInputs({
-    mode: "stage_candidate",
-    workspaceRoot,
-    runCurationRoot: curationRequest.candidateCurationRoot,
-    runRoot: `.work/collections/${runId}`,
-    routeKey: run.targetRouteKey,
-    profile: progress.profile,
-  }));
-  validateQualityReview(quality, progress.profile, facts);
-}

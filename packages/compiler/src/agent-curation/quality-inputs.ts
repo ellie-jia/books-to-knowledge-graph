@@ -85,23 +85,21 @@ async function collectWorkflowProcessAudit(input: {
     "utf8",
   ).then((raw) => collectionCurationSchema.parse(parseYaml(raw)).bookKeys)
     .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT" ? [] : Promise.reject(error)));
+  // `run.status` was previously also checked for the OLD `"published"` status here (a post-commit
+  // re-verification where candidate and authority are intentionally identical) — that status, and
+  // its only caller (Gate 7's now-removed `assertAgentCurationGatePassed`), no longer exist; every
+  // remaining caller reaches this mid-curation, so the byte-comparison path always applies now.
   const changedBookKeys: string[] = [];
-  if (run.status === "published") {
-    // Once promotion has committed, candidate and authority are intentionally identical. The
-    // durable commitments preserve the publication delta that the review originally audited.
-    changedBookKeys.push(...lock.promotionCommitments.map((entry) => entry.bookKey));
-  } else {
-    for (const bookKey of input.bookMaps.keys()) {
-      const candidatePath = join(input.candidateRoot, "curation/books", bookKey, "book-map.yaml");
-      const authorityPath = join(authorityRoot, "curation/books", bookKey, "book-map.yaml");
-      const candidateBytes = await readFile(candidatePath).catch((error: NodeJS.ErrnoException) =>
-        error.code === "ENOENT" ? readFile(authorityPath) : Promise.reject(error),
-      );
-      const authorityBytes = await readFile(authorityPath).catch((error: NodeJS.ErrnoException) =>
-        error.code === "ENOENT" ? null : Promise.reject(error),
-      );
-      if (!authorityCollectionBookKeys.has(bookKey) || authorityBytes === null || !candidateBytes.equals(authorityBytes)) changedBookKeys.push(bookKey);
-    }
+  for (const bookKey of input.bookMaps.keys()) {
+    const candidatePath = join(input.candidateRoot, "curation/books", bookKey, "book-map.yaml");
+    const authorityPath = join(authorityRoot, "curation/books", bookKey, "book-map.yaml");
+    const candidateBytes = await readFile(candidatePath).catch((error: NodeJS.ErrnoException) =>
+      error.code === "ENOENT" ? readFile(authorityPath) : Promise.reject(error),
+    );
+    const authorityBytes = await readFile(authorityPath).catch((error: NodeJS.ErrnoException) =>
+      error.code === "ENOENT" ? null : Promise.reject(error),
+    );
+    if (!authorityCollectionBookKeys.has(bookKey) || authorityBytes === null || !candidateBytes.equals(authorityBytes)) changedBookKeys.push(bookKey);
   }
   changedBookKeys.sort();
   const assessmentValues = await readJsonDirectory(join(input.runRoot, "agent-curation/candidates/promotion-assessments"));

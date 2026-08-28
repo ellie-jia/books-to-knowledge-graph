@@ -62,13 +62,13 @@ async function seedLibraryPackage(workspaceRoot: string): Promise<void> {
   await cp(FIXTURE_PACKAGE_DIR, packageDir, { recursive: true });
 }
 
-async function seedSealedBuild(): Promise<{ readonly runtimeRoot: string; readonly skillRoot: string }> {
+async function seedSealedBuild(routeKey: string = ROUTE): Promise<{ readonly runtimeRoot: string; readonly skillRoot: string }> {
   const buildRoot = await tempDir("bkg-materialize-sealed-build-");
   const runtimeRoot = join(buildRoot, "runtime");
-  await mkdir(join(runtimeRoot, "data", "collections", ROUTE), { recursive: true });
+  await mkdir(join(runtimeRoot, "data", "collections", routeKey), { recursive: true });
   await writeFile(
-    join(runtimeRoot, "data", "collections", ROUTE, "collection.json"),
-    JSON.stringify({ routeKey: ROUTE, name: "Fixture Collection" }),
+    join(runtimeRoot, "data", "collections", routeKey, "collection.json"),
+    JSON.stringify({ routeKey, name: "Fixture Collection" }),
     "utf8",
   );
   await mkdir(join(runtimeRoot, "assets"), { recursive: true });
@@ -105,6 +105,7 @@ describe("materializeActivationCandidate", () => {
     await materializeActivationCandidate({
       workspaceRoot,
       candidateRoot,
+      routeKey: ROUTE,
       sealedRuntimeRoot: runtimeRoot,
       sealedSkillRoot: skillRoot,
       skillTargetRelativePath: ".agents/skills/fixture-skill",
@@ -133,6 +134,7 @@ describe("materializeActivationCandidate", () => {
       workspaceRoot,
       candidateRoot,
       sealedRuntimeRoot: runtimeRoot,
+      routeKey: ROUTE,
       sealedSkillRoot: skillRoot,
       skillTargetRelativePath: ".agents/skills/fixture-skill",
       books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
@@ -161,6 +163,7 @@ describe("materializeActivationCandidate", () => {
       candidateRoot,
       sealedRuntimeRoot: runtimeRoot,
       sealedSkillRoot: skillRoot,
+      routeKey: ROUTE,
       skillTargetRelativePath: ".agents/skills/fixture-skill",
       books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
       distIndexSummaries: [summaryFor(1)],
@@ -189,6 +192,7 @@ describe("materializeActivationCandidate", () => {
         sealedSkillRoot: sealed.skillRoot,
         skillTargetRelativePath: ".agents/skills/fixture-skill",
         books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+        routeKey: ROUTE,
         distIndexSummaries: [summaryFor(1)],
       });
     }
@@ -196,6 +200,84 @@ describe("materializeActivationCandidate", () => {
     const chapterA = await readFile(join(candidateA, "local-sources", "books", BOOK, "chapters", "ch01.json"), "utf8");
     const chapterB = await readFile(join(candidateB, "local-sources", "books", BOOK, "chapters", "ch01.json"), "utf8");
     expect(chapterA).toBe(chapterB);
+  });
+
+  const ROUTE_B = "other-collection--b13f2c";
+
+  it("preserves another already-live Collection's dist and local-sources output", async () => {
+    const workspaceRoot = await tempDir("bkg-materialize-workspace-");
+    await seedLibraryPackage(workspaceRoot);
+
+    // Simulate route A (a different Collection, with a different book) already being live at
+    // workspaceRoot, exactly as a prior activation's promote step would leave it.
+    await mkdir(join(workspaceRoot, "dist", "data", "collections", ROUTE), { recursive: true });
+    await writeFile(
+      join(workspaceRoot, "dist", "data", "collections", ROUTE, "collection.json"),
+      JSON.stringify({ routeKey: ROUTE, name: "Collection A" }),
+      "utf8",
+    );
+    await mkdir(join(workspaceRoot, "dist", "skills", ROUTE), { recursive: true });
+    await writeFile(join(workspaceRoot, "dist", "skills", ROUTE, "SKILL.md"), "# Collection A skill\n", "utf8");
+    await mkdir(join(workspaceRoot, "local-sources", "books", "other-book"), { recursive: true });
+    await writeFile(join(workspaceRoot, "local-sources", "books", "other-book", "index.json"), "{}", "utf8");
+
+    const { runtimeRoot, skillRoot } = await seedSealedBuild(ROUTE_B);
+    const candidateRoot = await tempDir("bkg-materialize-candidate-");
+    await materializeActivationCandidate({
+      workspaceRoot,
+      candidateRoot,
+      routeKey: ROUTE_B,
+      sealedRuntimeRoot: runtimeRoot,
+      sealedSkillRoot: skillRoot,
+      skillTargetRelativePath: ".agents/skills/fixture-skill-b",
+      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      distIndexSummaries: [
+        summaryFor(1),
+        { ...summaryFor(1), collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9b", routeKey: ROUTE_B },
+      ],
+    });
+
+    const candidateDist = join(candidateRoot, "dist");
+    // Route A's previously-live output survived untouched, alongside the freshly built route B.
+    expect(await exists(join(candidateDist, "data", "collections", ROUTE, "collection.json"))).toBe(true);
+    expect(await exists(join(candidateDist, "skills", ROUTE, "SKILL.md"))).toBe(true);
+    expect(await exists(join(candidateDist, "data", "collections", ROUTE_B, "collection.json"))).toBe(true);
+
+    const localSourcesIndex = JSON.parse(
+      await readFile(join(candidateRoot, "local-sources", "index.json"), "utf8"),
+    ) as { books: readonly { bookKey: string }[] };
+    expect(localSourcesIndex.books.map((book) => book.bookKey).sort()).toEqual([BOOK, "other-book"]);
+    expect(await exists(join(candidateRoot, "local-sources", "books", "other-book", "index.json"))).toBe(true);
+  });
+
+  it("removes this build's own stale files that the new build no longer produces", async () => {
+    const workspaceRoot = await tempDir("bkg-materialize-workspace-");
+    await seedLibraryPackage(workspaceRoot);
+
+    await mkdir(join(workspaceRoot, "dist", "data", "collections", ROUTE, "views"), { recursive: true });
+    await writeFile(
+      join(workspaceRoot, "dist", "data", "collections", ROUTE, "views", "retired-method-chain.json"),
+      "{}",
+      "utf8",
+    );
+
+    const { runtimeRoot, skillRoot } = await seedSealedBuild();
+    const candidateRoot = await tempDir("bkg-materialize-candidate-");
+    await materializeActivationCandidate({
+      workspaceRoot,
+      candidateRoot,
+      routeKey: ROUTE,
+      sealedRuntimeRoot: runtimeRoot,
+      sealedSkillRoot: skillRoot,
+      skillTargetRelativePath: ".agents/skills/fixture-skill",
+      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      distIndexSummaries: [summaryFor(1)],
+    });
+
+    expect(
+      await exists(join(candidateRoot, "dist", "data", "collections", ROUTE, "views", "retired-method-chain.json")),
+    ).toBe(false);
+    expect(await exists(join(candidateRoot, "dist", "data", "collections", ROUTE, "collection.json"))).toBe(true);
   });
 });
 

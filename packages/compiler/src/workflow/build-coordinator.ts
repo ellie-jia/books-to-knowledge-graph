@@ -57,9 +57,9 @@ import {
  * Drives a brand new `build` run from its first prepare through `awaiting_book_keys` ->
  * (per-bookKey analyze/reuse + anchor lock) -> Skill conflict detection -> either
  * `awaiting_confirmation` (no conflict, or Overwrite/Rename) or a persistent parent/child handoff
- * (Update/Fold-in owner — see `handoff.ts`). Never reaches `awaiting_curation` or
- * `ready_to_publish` — those stages belong to later tasks. See product-spec.md §8.1 and this
- * repo's P0-F plan Task 15.
+ * (Update/Fold-in owner — see `handoff.ts`). Never reaches `awaiting_curation` or `completed`
+ * itself — those stages belong to later tasks. See product-spec.md §8.1 and this repo's P0-F plan
+ * Task 15.
  */
 
 export class BuildCoordinatorError extends Error {

@@ -123,7 +123,9 @@ describe("Agent curation actions", () => {
   it("refuses high-level completion until every semantic stage has advanced", async () => {
     await freshWorkspace();
     await prepareAgentStage(workspaceRoot, RUN_ID, "chapter-digests");
-    await expect(completeAgentCuration(workspaceRoot, RUN_ID)).rejects.toThrow(/stages 尚未完成/);
+    await expect(
+      completeAgentCuration(workspaceRoot, RUN_ID, { getAnchorResolverFingerprint: async () => "unused" }),
+    ).rejects.toThrow(/stages 尚未完成/);
   });
 
   it("does not accept a completion path outside the run-private directory", async () => {

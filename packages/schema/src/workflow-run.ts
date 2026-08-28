@@ -5,6 +5,7 @@ import { generationDepthSchema, generationPurposeSchema } from "./generation-con
 export { generationDepthSchema, generationPurposeSchema } from "./generation-config.js";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 import { collectionIdSchema, routeKeySchema } from "./runtime.js";
+import { collectionBuildIdSchema } from "./collection-storage.js";
 
 /**
  * `.work/collections/<runId>/workflow-run.json` schema. This is the *internal*, fully detailed
@@ -321,39 +322,15 @@ export const noChangeResultSchema = z
 export const blockedReasonSchema = z.object({ code: z.string().min(1), message: z.string().min(1) }).strict();
 export const staleReasonSchema = z.object({ code: z.string().min(1), message: z.string().min(1) }).strict();
 
-// --- Publication precommit (workflow publication receipt) ----------------------------------------
+// --- Completed build result ----------------------------------------------------------------------
 
 /**
- * One transaction target's content-hash at some point in time. `hash: null` means the target was
- * absent. Deliberately a local duplicate of `workflow-publication-receipt.ts`'s own
- * `workflowTargetHashEntrySchema` shape rather than an import — see this file's module doc for why
- * each schema module here owns its own tiny shared primitives instead of reaching across files.
+ * What a successful direct activation (`workflow/direct-activation.ts`) leaves behind: just the
+ * sealed build's id. `current.json` at `collections/<routeKey>/current.json` is the actual
+ * authority for what is live — this is a diagnostic/audit pointer into run history, not a second
+ * source of truth, so it deliberately carries nothing beyond the id needed to look that build up.
  */
-const publicationTargetHashEntrySchema = z
-  .object({
-    targetId: z.string().min(1),
-    hash: sha256Schema.nullable(),
-  })
-  .strict();
-
-/**
- * Durable write-ahead marker for the self-reference-free publish-with-receipt sequence (see
- * `packages/compiler/src/workflow/publication-receipt.ts`). Written via run-store CAS onto a
- * `ready_to_publish` run *before* the receipt candidate file itself is written, so a crash at any
- * point afterward can be resumed without risking a duplicate publish: `receiptSha256` is what the
- * authority `workflow-receipt.json`'s canonical hash must equal for this run to be considered
- * already committed; `prePublishAuthorityTargetHashes` is what every authority target's hash must
- * still equal (receipt target included) for a not-yet-committed retry to be safe rather than stale.
- */
-export const publicationPrecommitIntentSchema = z
-  .object({
-    requestHash: sha256Schema,
-    nonReceiptTargetHashes: sortedUniqueArray(publicationTargetHashEntrySchema, (entry) => entry.targetId, 1),
-    authorityTargetSetHash: sha256Schema,
-    receiptSha256: sha256Schema,
-    prePublishAuthorityTargetHashes: sortedUniqueArray(publicationTargetHashEntrySchema, (entry) => entry.targetId, 1),
-  })
-  .strict();
+export const completedBuildResultSchema = z.object({ buildId: collectionBuildIdSchema }).strict();
 
 // --- The run record -------------------------------------------------------------------------------
 
@@ -531,24 +508,7 @@ export const awaitingHandoffActivationStateSchema = waitingState(
   { handoff: handoffFromChildSchema },
 );
 
-export const readyToPublishStateSchema = z
-  .object({
-    ...runIdentityShape,
-    status: z.literal("ready_to_publish"),
-    nextAction: z.literal("publish"),
-    requestPath: z.null(),
-    ...decisionsShape,
-    /**
-     * `null` until the publish-with-receipt sequence has captured its pre-publish snapshot and
-     * computed the receipt it intends to commit; set exactly once per attempt via `casAdvanceRun`
-     * before the receipt candidate file is ever written (status stays `ready_to_publish` — this is
-     * not a state transition, just a durable marker within it). See `publicationPrecommitIntentSchema`.
-     */
-    precommitIntent: publicationPrecommitIntentSchema.nullable(),
-  })
-  .strict();
-
-export const publishedStateSchema = terminalState("published", {});
+export const completedStateSchema = terminalState("completed", { completedBuild: completedBuildResultSchema });
 export const noChangesStateSchema = terminalState("no_changes", { noChangeResult: noChangeResultSchema });
 export const blockedStateSchema = terminalState("blocked", { blockedReason: blockedReasonSchema });
 export const staleStateSchema = terminalState("stale", { staleReason: staleReasonSchema });
@@ -564,8 +524,7 @@ export const workflowRunSchema = z.discriminatedUnion("status", [
   handoffPendingStateSchema,
   handedOffStateSchema,
   awaitingHandoffActivationStateSchema,
-  readyToPublishStateSchema,
-  publishedStateSchema,
+  completedStateSchema,
   noChangesStateSchema,
   blockedStateSchema,
   staleStateSchema,
@@ -591,14 +550,13 @@ export type RecurationContext = z.infer<typeof recurationContextSchema>;
 export type HandoffFromParent = z.infer<typeof handoffFromParentSchema>;
 export type HandoffFromChild = z.infer<typeof handoffFromChildSchema>;
 export type NoChangeResult = z.infer<typeof noChangeResultSchema>;
-export type PublicationTargetHashEntry = z.infer<typeof publicationTargetHashEntrySchema>;
-export type PublicationPrecommitIntent = z.infer<typeof publicationPrecommitIntentSchema>;
+export type CompletedBuildResult = z.infer<typeof completedBuildResultSchema>;
 export type WorkflowRun = z.infer<typeof workflowRunSchema>;
 
 /** Statuses that reject every further `casWriteRun` call — resuming one of these must fail. */
 export const TERMINAL_WORKFLOW_STATUSES = new Set<WorkflowRunStatus>([
   "handed_off",
-  "published",
+  "completed",
   "no_changes",
   "blocked",
   "stale",

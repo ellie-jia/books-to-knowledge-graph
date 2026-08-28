@@ -4,7 +4,6 @@ import {
   generationDecisionSchema,
   handoffFromChildSchema,
   handoffFromParentSchema,
-  publicationPrecommitIntentSchema,
   removalDecisionSetSchema,
   runIdSchema,
   skillConflictChoiceSchema,
@@ -73,13 +72,13 @@ const validAwaitingCuration = {
   curationBaselineHash: OTHER_SHA,
 };
 
-const validReadyToPublish = {
+const validCompleted = {
   ...baseIdentity,
-  status: "ready_to_publish" as const,
-  nextAction: "publish" as const,
+  status: "completed" as const,
+  nextAction: null,
   requestPath: null,
   ...nullDecisions,
-  precommitIntent: null,
+  completedBuild: { buildId: `build_${"a".repeat(64)}` },
 };
 
 const validNoChanges = {
@@ -94,104 +93,6 @@ const validNoChanges = {
     publicationFingerprint: "pub_abc123",
   },
 };
-
-const validPrecommitIntent = {
-  requestHash: SHA,
-  nonReceiptTargetHashes: [
-    { targetId: "build-report", hash: OTHER_SHA },
-    { targetId: "dist", hash: SHA },
-  ],
-  authorityTargetSetHash: SHA,
-  receiptSha256: OTHER_SHA,
-  prePublishAuthorityTargetHashes: [
-    { targetId: "dist", hash: null },
-    { targetId: "workflow-receipt", hash: null },
-  ],
-};
-
-describe("publicationPrecommitIntentSchema", () => {
-  it("accepts a well-formed intent", () => {
-    expect(publicationPrecommitIntentSchema.safeParse(validPrecommitIntent).success).toBe(true);
-  });
-
-  it("accepts a null hash entry (target absent) inside either target-hash array", () => {
-    expect(
-      publicationPrecommitIntentSchema.safeParse({
-        ...validPrecommitIntent,
-        nonReceiptTargetHashes: [{ targetId: "dist", hash: null }],
-      }).success,
-    ).toBe(true);
-  });
-
-  it("rejects an empty nonReceiptTargetHashes array", () => {
-    expect(
-      publicationPrecommitIntentSchema.safeParse({ ...validPrecommitIntent, nonReceiptTargetHashes: [] }).success,
-    ).toBe(false);
-  });
-
-  it("rejects an empty prePublishAuthorityTargetHashes array", () => {
-    expect(
-      publicationPrecommitIntentSchema.safeParse({ ...validPrecommitIntent, prePublishAuthorityTargetHashes: [] })
-        .success,
-    ).toBe(false);
-  });
-
-  it("rejects target-hash entries out of sorted order", () => {
-    expect(
-      publicationPrecommitIntentSchema.safeParse({
-        ...validPrecommitIntent,
-        nonReceiptTargetHashes: [
-          { targetId: "dist", hash: SHA },
-          { targetId: "build-report", hash: OTHER_SHA },
-        ],
-      }).success,
-    ).toBe(false);
-  });
-
-  it("rejects a duplicate targetId", () => {
-    expect(
-      publicationPrecommitIntentSchema.safeParse({
-        ...validPrecommitIntent,
-        nonReceiptTargetHashes: [
-          { targetId: "dist", hash: SHA },
-          { targetId: "dist", hash: OTHER_SHA },
-        ],
-      }).success,
-    ).toBe(false);
-  });
-
-  it("rejects extra fields (strict)", () => {
-    expect(
-      publicationPrecommitIntentSchema.safeParse({ ...validPrecommitIntent, extra: "nope" }).success,
-    ).toBe(false);
-  });
-});
-
-describe("ready_to_publish precommitIntent", () => {
-  it("accepts precommitIntent: null (no publish attempt made yet)", () => {
-    expect(workflowRunSchema.safeParse(validReadyToPublish).success).toBe(true);
-  });
-
-  it("accepts a well-formed non-null precommitIntent", () => {
-    expect(
-      workflowRunSchema.safeParse({ ...validReadyToPublish, precommitIntent: validPrecommitIntent }).success,
-    ).toBe(true);
-  });
-
-  it("requires the precommitIntent field to be present (not merely optional)", () => {
-    const { precommitIntent: _omitted, ...withoutField } = validReadyToPublish;
-    expect(workflowRunSchema.safeParse(withoutField).success).toBe(false);
-  });
-
-  it("rejects a malformed precommitIntent (propagates the nested schema's own validation)", () => {
-    expect(
-      workflowRunSchema.safeParse({
-        ...validReadyToPublish,
-        precommitIntent: { ...validPrecommitIntent, requestHash: "not-a-hash" },
-      }).success,
-    ).toBe(false);
-  });
-});
 
 describe("runIdSchema", () => {
   it("accepts the fixed run_ + 32 hex format", () => {
@@ -566,7 +467,7 @@ describe("handoff schemas", () => {
 
 describe("workflowRunSchema discriminated union", () => {
   it("accepts a generation review carrying semantic recuration context", () => {
-    const { precommitIntent: _precommitIntent, ...recurationBase } = validReadyToPublish;
+    const { completedBuild: _completedBuild, ...recurationBase } = validCompleted;
     const result = workflowRunSchema.safeParse({
       ...recurationBase,
       status: "awaiting_generation_review",
@@ -580,7 +481,7 @@ describe("workflowRunSchema discriminated union", () => {
   });
   it("accepts a well-formed run in each documented status", () => {
     expect(workflowRunSchema.safeParse(validAwaitingCuration).success).toBe(true);
-    expect(workflowRunSchema.safeParse(validReadyToPublish).success).toBe(true);
+    expect(workflowRunSchema.safeParse(validCompleted).success).toBe(true);
     expect(workflowRunSchema.safeParse(validNoChanges).success).toBe(true);
   });
 
@@ -596,11 +497,11 @@ describe("workflowRunSchema discriminated union", () => {
 
   it("rejects every documented status/nextAction combination other than its own", () => {
     expect(() =>
-      workflowRunSchema.parse({ ...validReadyToPublish, status: "ready_to_publish", nextAction: null }),
+      workflowRunSchema.parse({ ...validCompleted, status: "completed", nextAction: "edit_curation" }),
     ).toThrow();
   });
 
-  it("covers all 15 documented statuses exactly once", () => {
+  it("covers all 14 documented statuses exactly once", () => {
     const options = (workflowRunSchema.options as { shape: { status: { value: string } } }[]).map(
       (option) => option.shape.status.value,
     );
@@ -616,22 +517,21 @@ describe("workflowRunSchema discriminated union", () => {
         "awaiting_skill_conflict_choice",
         "blocked",
         "cancelled",
+        "completed",
         "handed_off",
         "handoff_pending",
         "no_changes",
-        "published",
-        "ready_to_publish",
         "stale",
       ].sort(),
     );
   });
 
   it("requires changeSetHash on every status, in valid sha256 form", () => {
-    expect(workflowRunSchema.safeParse(validReadyToPublish).success).toBe(true);
-    const { changeSetHash: _omitted, ...withoutHash } = validReadyToPublish;
+    expect(workflowRunSchema.safeParse(validCompleted).success).toBe(true);
+    const { changeSetHash: _omitted, ...withoutHash } = validCompleted;
     expect(workflowRunSchema.safeParse(withoutHash).success).toBe(false);
     expect(
-      workflowRunSchema.safeParse({ ...validReadyToPublish, changeSetHash: "not-a-hash" }).success,
+      workflowRunSchema.safeParse({ ...validCompleted, changeSetHash: "not-a-hash" }).success,
     ).toBe(false);
   });
 
@@ -649,19 +549,19 @@ describe("workflowRunSchema discriminated union", () => {
 
   it("rejects an unknown schema version", () => {
     expect(
-      workflowRunSchema.safeParse({ ...validReadyToPublish, schemaVersion: 1 }).success,
+      workflowRunSchema.safeParse({ ...validCompleted, schemaVersion: 1 }).success,
     ).toBe(false);
   });
 
   it("rejects extra fields on every branch (strict objects)", () => {
     expect(
-      workflowRunSchema.safeParse({ ...validReadyToPublish, unexpectedField: "nope" }).success,
+      workflowRunSchema.safeParse({ ...validCompleted, unexpectedField: "nope" }).success,
     ).toBe(false);
   });
 
   it("marks exactly the documented statuses terminal", () => {
     expect([...TERMINAL_WORKFLOW_STATUSES].sort()).toEqual(
-      ["blocked", "cancelled", "handed_off", "no_changes", "published", "stale"].sort(),
+      ["blocked", "cancelled", "completed", "handed_off", "no_changes", "stale"].sort(),
     );
   });
 });

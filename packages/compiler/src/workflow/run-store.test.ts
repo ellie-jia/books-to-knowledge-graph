@@ -77,7 +77,7 @@ function awaitingConfirmationFixture(runId: string): WorkflowRun {
 }
 
 /** Deliberately packs Chinese text, emoji, ints, null, nested objects and a sorted array. */
-function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: number; hash: string }): WorkflowRun {
+function unicodeHeavyCompletedFixture(runId: string, previous: { revision: number; hash: string }): WorkflowRun {
   return {
     schemaVersion: 5,
     runId,
@@ -111,13 +111,20 @@ function unicodeHeavyReadyToPublishFixture(runId: string, previous: { revision: 
         },
       ],
     },
-    status: "ready_to_publish",
-    nextAction: "publish",
-    requestPath: null,
+    // Deliberately non-terminal (unlike the plain-terminal-status tests elsewhere in this file):
+    // several tests below chain two casAdvanceRun calls on the same runId to exercise CAS
+    // staleness rejection specifically — a terminal status would make the second call fail on
+    // "already terminal" instead, never reaching the staleness check this fixture exists to drive.
+    status: "awaiting_confirmation",
+    nextAction: "confirm_generation",
+    requestPath: `.work/collections/${runId}/generation-request.json`,
+    generationRequestHash: SHA,
+    presentationHash: SHA,
+    presentationRevision: 0,
+    presentationRelativePath: `.work/collections/${runId}/confirmations/generation-presentation-0000.json`,
     bookKeyAssignment: null,
     removalDecision: null,
     skillConflictChoice: null,
-    precommitIntent: null,
     generationDecision: {
       bookKeys: ["advantage", "harvard"],
       collectionName: "谈判策略 🤝",
@@ -220,7 +227,7 @@ describe("casAdvanceRun", () => {
     const created = await createRun(workspaceRoot, awaitingConfirmationFixture(runId));
     const advanced = await casAdvanceRun(
       workspaceRoot,
-      unicodeHeavyReadyToPublishFixture(runId, { revision: created.run.revision, hash: created.hash }),
+      unicodeHeavyCompletedFixture(runId, { revision: created.run.revision, hash: created.hash }),
     );
     expect(advanced.run.revision).toBe(1);
     expect(advanced.run.previousHash).toBe(created.hash);
@@ -232,13 +239,13 @@ describe("casAdvanceRun", () => {
     const created = await createRun(workspaceRoot, awaitingConfirmationFixture(runId));
     await casAdvanceRun(
       workspaceRoot,
-      unicodeHeavyReadyToPublishFixture(runId, { revision: created.run.revision, hash: created.hash }),
+      unicodeHeavyCompletedFixture(runId, { revision: created.run.revision, hash: created.hash }),
     );
     // Retrying with the same (now-stale) previousHash/revision must fail, not silently overwrite.
     await expect(
       casAdvanceRun(
         workspaceRoot,
-        unicodeHeavyReadyToPublishFixture(runId, { revision: created.run.revision, hash: created.hash }),
+        unicodeHeavyCompletedFixture(runId, { revision: created.run.revision, hash: created.hash }),
       ),
     ).rejects.toThrow(RunConcurrencyError);
   });
@@ -248,7 +255,7 @@ describe("casAdvanceRun", () => {
     const runId = generateRunId();
     const created = await createRun(workspaceRoot, awaitingConfirmationFixture(runId));
     const skippingAhead = {
-      ...unicodeHeavyReadyToPublishFixture(runId, { revision: created.run.revision, hash: created.hash }),
+      ...unicodeHeavyCompletedFixture(runId, { revision: created.run.revision, hash: created.hash }),
       revision: 5,
     };
     await expect(casAdvanceRun(workspaceRoot, skippingAhead)).rejects.toThrow(RunConcurrencyError);
@@ -258,7 +265,7 @@ describe("casAdvanceRun", () => {
     const workspaceRoot = await freshWorkspace();
     const runId = generateRunId();
     const created = await createRun(workspaceRoot, noChangesFixture(runId));
-    const attempted = unicodeHeavyReadyToPublishFixture(runId, {
+    const attempted = unicodeHeavyCompletedFixture(runId, {
       revision: created.run.revision,
       hash: created.hash,
     });
@@ -274,7 +281,7 @@ describe("casAdvanceRun", () => {
     const runId = generateRunId();
     const created = await createRun(workspaceRoot, awaitingConfirmationFixture(runId));
     const flipped = {
-      ...unicodeHeavyReadyToPublishFixture(runId, { revision: created.run.revision, hash: created.hash }),
+      ...unicodeHeavyCompletedFixture(runId, { revision: created.run.revision, hash: created.hash }),
       operation: "update" as const,
     };
     await expect(casAdvanceRun(workspaceRoot, flipped)).rejects.toThrow();
@@ -341,7 +348,7 @@ describe("golden byte determinism", () => {
     const created = await createRun(workspaceRoot, awaitingConfirmationFixture(runId));
     const advanced = await casAdvanceRun(
       workspaceRoot,
-      unicodeHeavyReadyToPublishFixture(runId, { revision: created.run.revision, hash: created.hash }),
+      unicodeHeavyCompletedFixture(runId, { revision: created.run.revision, hash: created.hash }),
     );
 
     const bytes = await readFile(join(workspaceRoot, runFileRelativePath(runId)), "utf8");

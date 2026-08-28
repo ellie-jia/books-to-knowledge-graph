@@ -19,7 +19,9 @@ import { hashCanonical } from "../fingerprint.js";
 import { CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { COMPILED_COLLECTIONS_DIR } from "../paths.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
-import { casAdvanceRun, readRun } from "./run-store.js";
+import { readRun } from "./run-store.js";
+import { completeDirectBuild } from "./direct-activation.js";
+import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./workflow-publication.js";
 import { assertGuideOnlyCandidateMutation } from "./guide-recuration-validation.js";
 import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
 
@@ -461,34 +463,21 @@ export async function persistCurationHandoff(
   return { request, requestPath, curationBaselineHash: hashCanonical(baselineObject) };
 }
 
-function sharedRunFields(run: WorkflowRun) {
-  return {
-    schemaVersion: run.schemaVersion,
-    runId: run.runId,
-    operation: run.operation,
-    createdAt: run.createdAt,
-    targetCollectionId: run.targetCollectionId,
-    targetRouteKey: run.targetRouteKey,
-    candidateRoot: run.candidateRoot,
-    inputSnapshot: run.inputSnapshot,
-    changeSetHash: run.changeSetHash,
-    curationScope: run.curationScope,
-    guideRecurationAuthoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
-    bookKeyAssignment: run.bookKeyAssignment,
-    removalDecision: run.removalDecision,
-    skillConflictChoice: run.skillConflictChoice,
-    generationDecision: run.generationDecision,
-  };
-}
-
-/** Validates `curation-complete.json` and advances the persisted run exactly one revision. */
+/**
+ * Validates `curation-complete.json`, then compiles, seals, and activates the candidate directly
+ * — the run's terminal `completed` revision is exactly one direct-activation `runId`/`revision`
+ * write, never a separate `ready_to_publish` waypoint.
+ */
 export async function completeCurationHandoff(
   workspaceRoot: string,
   runId: string,
-  options: { readonly clock?: () => string } = {},
-): Promise<Extract<WorkflowRun, { status: "ready_to_publish" }>> {
+  options: {
+    readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
+    readonly clock?: () => string;
+  },
+): Promise<Extract<WorkflowRun, { status: "completed" }>> {
   const root = resolve(workspaceRoot);
-  const { run, hash } = await readRun(root, runId);
+  const { run } = await readRun(root, runId);
   if (run.status !== "awaiting_curation") {
     throw new CurationHandoffError(`run 必须处于 awaiting_curation，当前是 ${run.status}`);
   }
@@ -520,16 +509,43 @@ export async function completeCurationHandoff(
       : allowedCurationScope(run.targetRouteKey, run.affectedBookKeys),
   );
 
-  const advanced = await casAdvanceRun(root, {
-    ...sharedRunFields(run),
-    status: "ready_to_publish",
-    nextAction: "publish",
-    requestPath: null,
-    revision: run.revision + 1,
-    previousHash: hash,
-    updatedAt: (options.clock ?? (() => new Date().toISOString()))(),
-    precommitIntent: null,
+  if (run.generationDecision === null) {
+    throw new CurationHandoffError("run 缺少 generationDecision，无法直接 activate");
+  }
+  // A rename choice only ever reaches this run's own final activation via a first-time build
+  // (`resolveSkillConflictChoice`) disambiguating a proposed name collision — an already-active
+  // Collection's rename is rejected earlier, at `resolveUpdateSkillConflictChoice`. `targetRouteKey`
+  // is derived once from the *originally proposed* name and is never mutated by that later choice,
+  // so the candidate curation and the activation itself both need the resolved new route here.
+  let targetRouteKeyOverride: string | undefined;
+  if (run.skillConflictChoice?.kind === "rename") {
+    const newSkillName = run.skillConflictChoice.renamedSkillName!;
+    if (run.generationDecision.skillName !== newSkillName) {
+      throw new CurationHandoffError(
+        `run ${runId} 的 skillConflictChoice.renamedSkillName（${newSkillName}）与已确认的 generationDecision.skillName` +
+          `（${run.generationDecision.skillName}）不一致`,
+      );
+    }
+    await applyRenameToCandidateCuration(
+      workspaceRoot,
+      runId,
+      run.targetRouteKey,
+      newSkillName,
+      run.generationDecision.skillOutputPath,
+      run.generationDecision,
+    );
+    targetRouteKeyOverride = deriveRenameRouteKey(newSkillName, run.targetCollectionId);
+  }
+  const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
+  const result = await completeDirectBuild({
+    workspaceRoot,
+    runId,
+    anchorResolverFingerprint,
+    skillOutputPath: run.generationDecision.skillOutputPath,
+    skillName: run.generationDecision.skillName,
+    ...(targetRouteKeyOverride ? { targetRouteKey: targetRouteKeyOverride } : {}),
+    ...(options.clock ? { clock: options.clock } : {}),
   });
-  if (advanced.run.status !== "ready_to_publish") throw new CurationHandoffError("内部状态推进失败");
-  return advanced.run;
+  if (result.run.status !== "completed") throw new CurationHandoffError("内部状态推进失败");
+  return result.run;
 }

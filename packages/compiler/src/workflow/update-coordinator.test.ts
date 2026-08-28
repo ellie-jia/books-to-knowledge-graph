@@ -367,6 +367,9 @@ async function setupPublishedCollection(
     `curation/collections/${options.routeKey}/curation.lock.json`,
     canonicalJsonFile(buildCurationLock(buildCurationDescriptor({ workspaceRoot, collection, routeKey: options.routeKey }), [])),
   );
+  // loadCuration (direct activation's own compile path) requires this file to exist, unlike the
+  // older paths every other test using this fixture only ever exercised.
+  await writeText(workspaceRoot, `curation/collections/${options.routeKey}/connections.yaml`, stringifyYaml({ connections: [] }));
   return { shaByBookKey };
 }
 
@@ -831,6 +834,7 @@ describe("state-entry validation: each stage only accepts a run at its Schema-al
       resolveGenerationConfirmation({
         workspaceRoot,
         runId: prepared.run.runId,
+        getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
         generationDecision: {
           bookKeys: ["advantage"],
           collectionName: "x",
@@ -1065,8 +1069,8 @@ describe("added+reuse_active never invokes the Parser; added+new_key does", () =
   }, 30_000);
 });
 
-describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publish", () => {
-  it("a pure-rename update (no semantic impact) goes straight to ready_to_publish, skipping curation", async () => {
+describe("resolveGenerationConfirmation — awaiting_curation vs direct completion", () => {
+  it("a pure-rename update (no semantic impact) goes straight to completed, skipping curation", async () => {
     const workspaceRoot = await freshWorkspace();
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
@@ -1074,6 +1078,66 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
       skillName: SKILL_NAME,
       books: [{ bookKey: "advantage", relativePath: "data/books/a.epub", content: "AAA content" }],
     });
+    // resolveGenerationConfirmation's fast path now compiles and activates directly
+    // (completeDirectBuild), which loads and strictly verifies the real Book Package —
+    // writeAuthoritativeBook's fixture anchors carry a placeholder textHash/anchorId that don't
+    // reproduce from its own placeholder paragraph text, and that text (5 graphemes) is also far
+    // too short for the quote-hint's 4-grapheme excerpt to clear the 2%-of-body portable-quote
+    // budget. Patch anchors/paragraph text to a real, self-consistent, budget-sized replacement
+    // rather than changing that widely-shared fixture helper for every other test using it.
+    // anchorId mirrors computeAnchorId (validate-book-package.ts): pa_ + sha256(documentRef \0
+    // textHash \0 occurrenceIndex).slice(0, 12); text keeps "占位正文" as a literal substring so
+    // book-map.yaml's own quoteHint ("占位正文") still resolves against it.
+    const ADVANTAGE_FIXTURE_PARAGRAPH_TEXT = `占位正文。${"填充内容用于满足引文预算下限。".repeat(20)}`;
+    const realAdvantageTextHash = sha256Of(ADVANTAGE_FIXTURE_PARAGRAPH_TEXT);
+    const realAdvantageAnchorId = `pa_${createHash("sha256")
+      .update(["text/ch01.xhtml", realAdvantageTextHash, "0"].join("\0"), "utf8")
+      .digest("hex")
+      .slice(0, 12)}`;
+    await writeText(
+      workspaceRoot,
+      "compiled/books/advantage/anchors.json",
+      JSON.stringify({
+        bookKey: "advantage",
+        anchors: [
+          {
+            anchorId: realAdvantageAnchorId,
+            documentRef: "text/ch01.xhtml",
+            sourcePosition: { kind: "epub", href: "text/ch01.xhtml", fragment: null },
+            textHash: realAdvantageTextHash,
+            occurrenceIndexAmongSameHash: 0,
+            previousHash: null,
+            nextHash: null,
+            chapterKey: "ch01",
+            paragraphOrder: 1,
+          },
+        ],
+      }),
+    );
+    await writeText(
+      workspaceRoot,
+      "compiled/books/advantage/chapters.json",
+      JSON.stringify({ bookKey: "advantage", chapters: [{ chapterKey: "ch01", title: "第一章", order: 1, anchorIds: [realAdvantageAnchorId] }] }),
+    );
+    await writeText(
+      workspaceRoot,
+      "compiled/books/advantage/paragraphs.jsonl",
+      `${JSON.stringify({ anchorId: realAdvantageAnchorId, chapterKey: "ch01", order: 1, text: ADVANTAGE_FIXTURE_PARAGRAPH_TEXT })}\n`,
+    );
+    const lockPath = join(workspaceRoot, "curation/books/advantage/anchors.lock.json");
+    const lock = JSON.parse(await readFile(lockPath, "utf8")) as {
+      "some-source": {
+        confirmed: { anchors: Array<Record<string, unknown>> };
+        migration: { anchorOutcomes: Array<Record<string, unknown>> };
+      };
+    };
+    lock["some-source"].confirmed.anchors = [
+      { anchorId: realAdvantageAnchorId, textHash: realAdvantageTextHash, previousHash: null, nextHash: null },
+    ];
+    lock["some-source"].migration.anchorOutcomes = [
+      { anchorId: realAdvantageAnchorId, status: "unchanged", candidateAnchorIds: [realAdvantageAnchorId], candidateBasis: "exact_hash", candidatesTruncated: false },
+    ];
+    await writeText(workspaceRoot, "curation/books/advantage/anchors.lock.json", JSON.stringify(lock));
     await writeText(workspaceRoot, "data/books/b.epub", "AAA content");
     const prepared = await prepareUpdate({
       workspaceRoot,
@@ -1091,6 +1155,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
     const result = await resolveGenerationConfirmation({
       workspaceRoot,
       runId: presented.run.runId,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
       generationDecision: {
         bookKeys: ["advantage"],
         collectionName: "Test Collection",
@@ -1107,7 +1172,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
       },
     });
 
-    expect(result.outcome).toBe("ready_to_publish");
+    expect(result.outcome).toBe("completed");
   });
 
   it("rejects a generationDecision whose requestHash references a stale request", async () => {
@@ -1128,6 +1193,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs ready_to_publis
       resolveGenerationConfirmation({
         workspaceRoot,
         runId: confirmed.run.runId,
+        getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
         generationDecision: {
           bookKeys: ["advantage"],
           collectionName: "Test Collection",
@@ -1227,6 +1293,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
     const afterConfirmation = await resolveGenerationConfirmation({
       workspaceRoot,
       runId: afterSkillChoice.run.runId,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
       generationDecision: {
         bookKeys: ["book-a", "book-b", "book-c", "book-d"],
         collectionName: "Test Collection",

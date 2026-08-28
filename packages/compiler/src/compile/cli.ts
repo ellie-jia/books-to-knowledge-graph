@@ -1,14 +1,10 @@
 import {
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   bookKeyAssignmentSchema,
-  collectionCurationSchema,
-  curationCompleteSubmissionSchema,
   curationProfileSchema,
   removalDecisionSetSchema,
   skillConflictChoiceSchema,
   openCollectionViewSchema,
-  workflowPublicationReceiptSchema,
-  type WorkflowPublicationReceipt,
 } from "@bkg/schema";
 import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, readdir, stat } from "node:fs/promises";
@@ -34,12 +30,10 @@ import { buildCollectionRuntime } from "../publication/build-candidate.js";
 import type { RunGit } from "../publication/git-preflight.js";
 import { withPublicationReadLock } from "../publication/publication-lock.js";
 import { assertPortablePublication } from "../publication/portable-budget.js";
-import { runPublish, type RunPublishDeps } from "../publication/publish.js";
-import type { BuildReportVersions } from "../publication/build-report.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { validateOutputs } from "../validate-outputs.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
-import { assertCurrentGate1Passed, assertCurrentGate1PassedForPublish } from "./gate-1-binding.js";
+import { assertCurrentGate1Passed } from "./gate-1-binding.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
 import { hasCompleteAgentPromotionCommitments } from "../agent-curation/promotion-commitments.js";
 import {
@@ -60,9 +54,7 @@ import {
 import { prepareGuideRecuration, resolveGuideGenerationConfirmation } from "../workflow/guide-recuration.js";
 import { resolveRunBoundGenerationDecision } from "../workflow/generation-decision-resolution.js";
 import { activateHandoffChild } from "../workflow/handoff.js";
-import { locateCollection } from "../workflow/locate-collection.js";
-import { applyRenameToCandidateCuration, deriveRenameRouteKey, finalizeReadyRun } from "../workflow/workflow-publication.js";
-import { assertAgentCurationGatePassed, completeAgentCuration, inspectAgentCuration, prepareAgentStage, validateAgentStage } from "../agent-curation/actions.js";
+import { completeAgentCuration, inspectAgentCuration, prepareAgentStage, validateAgentStage } from "../agent-curation/actions.js";
 import { agentStageSchema } from "@bkg/schema";
 import { resolveSource } from "../source-resolution/resolve-source.js";
 import { completeSkillEvaluation } from "../skill-evaluation/complete.js";
@@ -83,10 +75,8 @@ export type CompileCliDeps = {
     workspaceRoot: string,
     loaded: LoadedCuration,
   ) => Promise<void>;
-  readonly assertGate1PassedForPublish: RunPublishDeps["assertGate1PassedForPublish"];
   readonly runGit?: RunGit;
   readonly clock?: () => string;
-  readonly runtimeVersions?: () => BuildReportVersions;
 };
 
 function readFlag(args: readonly string[], name: string): string | undefined {
@@ -260,11 +250,10 @@ export function renderWorkflowResponse(response: WorkflowCliResponse, json: bool
  * （文件末尾的 isEntrypoint 分支）总是把它原样留在传给 main() 的 argv 里，即使各命令自己的
  * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
  */
-const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "agent-run", "confirm"]);
-const BOOLEAN_FLAGS = new Set(["allow-fixture", "dry-run", "json", "recurate-guides", "recurate"]);
+const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "confirm"]);
+const BOOLEAN_FLAGS = new Set(["allow-fixture", "json", "recurate-guides", "recurate"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   staging: ["route", "staging", "allow-fixture", "workspace"],
-  publish: ["route", "allow-fixture", "dry-run", "workspace", "agent-run"],
   build: ["input", "skill-name", "profile", "candidate-seed", "resume", "workspace", "json"],
   update: ["target", "input", "rebuild", "profile", "resume", "workspace", "json", "recurate-guides", "recurate"],
   "open-collections": [],
@@ -596,7 +585,7 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
  * the exact same way regardless of which directory `uv run --directory parser` was invoked from.
  */
 function workflowRunResponse(run: Awaited<ReturnType<typeof readRun>>["run"]): WorkflowCliResponse {
-  return {
+  const base = {
     runId: run.runId,
     operation: run.operation,
     status: run.status,
@@ -606,15 +595,10 @@ function workflowRunResponse(run: Awaited<ReturnType<typeof readRun>>["run"]): W
     targetCollectionId: run.targetCollectionId,
     targetRouteKey: run.targetRouteKey,
   };
-}
-
-async function runWebBuildForWorkspace(workspaceRoot: string): Promise<void> {
-  await execFileAsync("npm", ["run", "build"], { cwd: REPO_ROOT });
-  const source = join(REPO_ROOT, "packages/web/dist");
-  const destination = join(resolve(workspaceRoot), "packages/web/dist");
-  if (resolve(source) === resolve(destination)) return;
-  await mkdir(dirname(destination), { recursive: true });
-  await cp(source, destination, { recursive: true, force: true });
+  if (run.status === "completed") {
+    return { ...base, buildId: run.completedBuild.buildId, path: `/collections/${run.targetRouteKey}` };
+  }
+  return base;
 }
 
 /**
@@ -626,232 +610,6 @@ async function runWebBuildForWorkspace(workspaceRoot: string): Promise<void> {
 async function getCurrentParserFingerprint(sourceFormat: string, parserProfile: string): Promise<string | null> {
   const report = await runParserCapabilities();
   return currentParserFingerprintFor(report, sourceFormat, parserProfile);
-}
-
-export type ReadyToPublishRun = Extract<Awaited<ReturnType<typeof readRun>>["run"], { status: "ready_to_publish" }>;
-
-/**
- * Every bookKey the state machine itself has already authorized for this run's final Collection —
- * never read from the Agent-editable `collection.yaml`. `build`: every bookKey `bookKeyAssignment`
- * assigned (there is no previous set — this is the Collection's first publish). `update`: the
- * previously-authoritative set minus anything `removalDecision` confirmed `remove` (never
- * `keep_previous`, which was never actually removed), plus anything `bookKeyAssignment` newly
- * assigned — the same removed/added priority `prepareUpdate`'s own tail applies (product-spec
- * §11.1), independent of whatever bookKeys the candidate curation happens to declare.
- */
-async function computeAuthorizedBookKeys(workspaceRoot: string, run: ReadyToPublishRun): Promise<readonly string[]> {
-  const addedBookKeys = run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [];
-  if (run.operation === "build") {
-    return [...new Set(addedBookKeys)].sort();
-  }
-  const located = await locateCollection(workspaceRoot, run.targetCollectionId);
-  const removedBookKeys = new Set(
-    (run.removalDecision?.entries ?? []).filter((entry) => entry.decision === "remove").map((entry) => entry.bookKey),
-  );
-  const survivingBookKeys = located.collection.bookKeys.filter((bookKey) => !removedBookKeys.has(bookKey));
-  return [...new Set([...survivingBookKeys, ...addedBookKeys])].sort();
-}
-
-/**
- * Derives this run's Rename target (if any) purely from its own confirmed
- * `skillConflictChoice`/`generationDecision` — never from a caller-supplied hint — and applies it to
- * the candidate curation before anything reads it. `run.targetRouteKey` itself is never mutated by
- * `resolveUpdateSkillConflictChoice`/`resolveSkillConflictChoice` (a Rename choice only records the
- * decision), so this is the *only* place a real publish ever reconstructs the new route/Skill
- * identity — previously only the Gate 4 test suite's own `driveUpdateRenameToPublish` fixture did
- * this at all, leaving a real Rename choice silently ignored on the formal CLI path.
- */
-async function resolveRenameTarget(
-  workspaceRoot: string,
-  run: ReadyToPublishRun,
-): Promise<{ readonly oldRouteKey: string; readonly newRouteKey: string } | undefined> {
-  if (run.skillConflictChoice?.kind !== "rename") return undefined;
-  const newSkillName = run.skillConflictChoice.renamedSkillName;
-  if (!run.generationDecision) {
-    throw new Error(`run ${run.runId} 选择了 rename，但 generationDecision 缺失，无法确定新 Skill 身份`);
-  }
-  if (run.generationDecision.skillName !== newSkillName) {
-    throw new Error(
-      `run ${run.runId} 的 skillConflictChoice.renamedSkillName（${newSkillName}）与已确认的` +
-        `generationDecision.skillName（${run.generationDecision.skillName}）不一致`,
-    );
-  }
-  const oldRouteKey = run.targetRouteKey;
-  const newRouteKey = deriveRenameRouteKey(newSkillName, run.targetCollectionId);
-  await applyRenameToCandidateCuration(
-    workspaceRoot,
-    run.runId,
-    oldRouteKey,
-    newSkillName,
-    run.generationDecision.skillOutputPath,
-    run.generationDecision,
-  );
-  return { oldRouteKey, newRouteKey };
-}
-
-/**
- * Reads back the run's own candidate `collection.yaml` (falling back to authority when curation was
- * never visited — a pure rename or no-op fold-in skips `awaiting_curation` entirely) and verifies it
- * still says exactly what the state machine already confirmed: `id` must be this run's own
- * `targetCollectionId`, `skill_name`/`skillOutputPath` must match `generationDecision`, and
- * `bookKeys` must equal `computeAuthorizedBookKeys`'s independently derived set — never just trusted
- * from the Agent-editable YAML. A normal curation edit that silently narrows or widens the declared
- * bookKeys beyond what removal/bookKey-assignment actually authorized is rejected here, before it
- * can ever reach a real publish.
- */
-async function verifyReadyCollection(
-  workspaceRoot: string,
-  run: ReadyToPublishRun,
-  authorizedBookKeys: readonly string[],
-): Promise<void> {
-  const candidateCollectionPath = join(
-    resolve(workspaceRoot),
-    `.work/collections/${run.runId}/curation/collections/${run.targetRouteKey}/collection.yaml`,
-  );
-  const authorityCollectionPath = join(resolve(workspaceRoot), `curation/collections/${run.targetRouteKey}/collection.yaml`);
-  let raw: string;
-  try {
-    raw = await readFile(candidateCollectionPath, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    raw = await readFile(authorityCollectionPath, "utf8");
-  }
-  const collection = collectionCurationSchema.parse(parseYaml(raw));
-
-  if (collection.id !== run.targetCollectionId) {
-    throw new Error(
-      `${run.targetRouteKey}/collection.yaml 的 id（${collection.id}）与 run 记录的 targetCollectionId` +
-        `（${run.targetCollectionId}）不一致`,
-    );
-  }
-  if (run.generationDecision) {
-    const confirmedBookKeys = [...run.generationDecision.bookKeys].sort();
-    const expectedBookKeys = [...authorizedBookKeys].sort();
-    if (JSON.stringify(confirmedBookKeys) !== JSON.stringify(expectedBookKeys)) {
-      throw new Error(
-        `generationDecision.bookKeys（${confirmedBookKeys.join(", ")}）与状态机授权书单` +
-          `（${expectedBookKeys.join(", ")}）不一致`,
-      );
-    }
-    if (collection.name !== run.generationDecision.collectionName) {
-      throw new Error(
-        `${run.targetRouteKey}/collection.yaml 的 name（${collection.name}）与已确认的 collectionName` +
-          `（${run.generationDecision.collectionName}）不一致`,
-      );
-    }
-    if (collection.purpose !== run.generationDecision.purpose || collection.depth !== run.generationDecision.depth) {
-      throw new Error(
-        `${run.targetRouteKey}/collection.yaml 的 purpose/depth 与 generationDecision 不一致`,
-      );
-    }
-    if (collection.skill_name !== run.generationDecision.skillName) {
-      throw new Error(
-        `${run.targetRouteKey}/collection.yaml 的 skill_name（${collection.skill_name}）与已确认的` +
-          `generationDecision.skillName（${run.generationDecision.skillName}）不一致`,
-      );
-    }
-    // Compared through resolveSkillDestination, never as raw strings: collection.yaml conventionally
-    // carries a trailing slash on skillOutputPath (bootstrapPublishedCollection/prepareBuild both
-    // write it that way) while generationDecision typically doesn't — the same logical target either
-    // way, and this is the one normalization every other consumer of skillOutputPath already trusts.
-    const [candidateSkillTarget, confirmedSkillTarget] = await Promise.all([
-      resolveSkillDestination(workspaceRoot, collection.skillOutputPath, collection.skill_name),
-      resolveSkillDestination(workspaceRoot, run.generationDecision.skillOutputPath, run.generationDecision.skillName),
-    ]);
-    if (candidateSkillTarget.relativePath !== confirmedSkillTarget.relativePath) {
-      throw new Error(
-        `${run.targetRouteKey}/collection.yaml 的 skillOutputPath（${collection.skillOutputPath}）与已确认的` +
-          `generationDecision.skillOutputPath（${run.generationDecision.skillOutputPath}）不一致`,
-      );
-    }
-  }
-  const declaredBookKeys = [...collection.bookKeys].sort();
-  const expectedBookKeys = [...authorizedBookKeys].sort();
-  if (JSON.stringify(declaredBookKeys) !== JSON.stringify(expectedBookKeys)) {
-    throw new Error(
-      `${run.targetRouteKey}/collection.yaml 的 bookKeys（${declaredBookKeys.join(", ") || "空"}）与状态机已确认的` +
-        `最终集合（${expectedBookKeys.join(", ") || "空"}）不一致；可能存在未经授权的书籍增删`,
-    );
-  }
-}
-
-/**
- * Exported for direct testing (see gate-4.test.ts) — the same function `runWorkflowCommand`'s own
- * `ready_to_publish` resume calls. `prepareWebAssets` defaults to the real `npm run build`
- * (`runWorkflowCommand`'s own call site never overrides it); tests substitute a cheap stand-in so a
- * real Web build isn't a precondition for exercising Rename/bookKeys-binding logic that has nothing
- * to do with it.
- */
-export async function finalizeReadyWorkflowRun(
-  workspaceRoot: string,
-  run: ReadyToPublishRun,
-  deps: RunPublishDeps,
-  options: { readonly prepareWebAssets?: () => Promise<void> } = {},
-): Promise<Awaited<ReturnType<typeof readRun>>["run"]> {
-  const rename = await resolveRenameTarget(workspaceRoot, run);
-  const allBookKeys = await computeAuthorizedBookKeys(workspaceRoot, run);
-  await verifyReadyCollection(workspaceRoot, run, allBookKeys);
-
-  const candidateBooksRoot = join(resolve(workspaceRoot), run.candidateRoot, "books");
-  let candidateBookKeys: string[] = [];
-  try {
-    candidateBookKeys = (await readdir(candidateBooksRoot, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && allBookKeys.includes(entry.name))
-      .map((entry) => entry.name)
-      .sort();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  let curationModifiedFiles: readonly string[] = [];
-  try {
-    const submission = curationCompleteSubmissionSchema.parse(JSON.parse(await readFile(
-      join(resolve(workspaceRoot), `.work/collections/${run.runId}/curation-complete.json`),
-      "utf8",
-    )));
-    curationModifiedFiles = submission.modifiedFiles;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  const rewrittenBookKeys = deriveRewrittenBookKeys(candidateBookKeys, curationModifiedFiles, allBookKeys);
-  const result = await finalizeReadyRun({
-    workspaceRoot,
-    run,
-    allBookKeys,
-    rewrittenBookKeys,
-    sourceInputs: run.inputSnapshot.sourceInputs,
-    prepareWebAssets: options.prepareWebAssets ?? (() => runWebBuildForWorkspace(workspaceRoot)),
-    getCurrentParserFingerprint,
-    ...(rename ? { rename } : {}),
-    deps: {
-      workspaceRoot,
-      getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
-      assertGate1PassedForPublish: deps.assertGate1PassedForPublish,
-      ...(deps.runGit ? { runGit: deps.runGit } : {}),
-      ...(deps.clock ? { clock: deps.clock } : {}),
-      ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),
-    },
-  });
-  return result.run;
-}
-
-/**
- * Source rebuilds expose rewritten books under candidateRoot/books. Semantic recuration has no
- * candidate Book Package, but its verified curation-complete diff names the Book curation
- * directories that must join the same transaction. Union both signals so a successful semantic
- * publication cannot update dist while silently leaving authority Book Maps and Digests behind.
- */
-export function deriveRewrittenBookKeys(
-  candidateBookKeys: readonly string[],
-  curationModifiedFiles: readonly string[],
-  allBookKeys: readonly string[],
-): string[] {
-  const allowed = new Set(allBookKeys);
-  const rewritten = new Set(candidateBookKeys.filter((bookKey) => allowed.has(bookKey)));
-  for (const path of curationModifiedFiles) {
-    const match = /^books\/([^/]+)\//u.exec(path);
-    if (match && allowed.has(match[1]!)) rewritten.add(match[1]!);
-  }
-  return [...rewritten].sort();
 }
 
 async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileCliDeps): Promise<WorkflowCliResponse> {
@@ -957,17 +715,17 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
               workspaceRoot: invocation.workspaceRoot,
               runId: run.runId,
               generationDecision,
+              getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
               getCurrentParserFingerprint,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
       return workflowRunResponse(result.run);
     }
     if (run.status === "awaiting_curation") {
-      await completeAgentCuration(
-        invocation.workspaceRoot,
-        run.runId,
-        deps.clock ? { clock: deps.clock } : {},
-      );
+      await completeAgentCuration(invocation.workspaceRoot, run.runId, {
+        getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+        ...(deps.clock ? { clock: deps.clock } : {}),
+      });
       return workflowRunResponse((await readRun(invocation.workspaceRoot, run.runId)).run);
     }
     if (run.status === "awaiting_handoff_activation") {
@@ -977,9 +735,6 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
         getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
         ...(deps.clock ? { clock: deps.clock } : {}),
       })).run);
-    }
-    if (run.status === "ready_to_publish") {
-      return workflowRunResponse(await finalizeReadyWorkflowRun(invocation.workspaceRoot, run, deps));
     }
     return workflowRunResponse(run);
   }
@@ -1016,48 +771,6 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
   return workflowRunResponse(prepared.run);
 }
 
-/** `compile publish`：把已解析的 argv 转成结构化选项，再委托给 publication/publish.ts 的编排。 */
-async function runPublishCommand(args: readonly string[], deps: CompileCliDeps): Promise<void> {
-  assertWellFormedArgs("publish", args);
-  const routeKeys = readFlags(args, "route");
-  const allowFixture = args.includes("--allow-fixture");
-  const dryRun = args.includes("--dry-run");
-  const agentRunIds = readFlags(args, "agent-run");
-  assertNoDuplicateValues("publish", "agent-run", agentRunIds);
-  const agentCollectionIds = new Set<string>();
-  const republishReceipts: WorkflowPublicationReceipt[] = [];
-  for (const runId of agentRunIds) {
-    const { run } = await readRun(deps.workspaceRoot, runId);
-    if (run.status !== "published") throw new Error(`--agent-run ${runId} 必须是已经原子发布的 published run`);
-    await assertAgentCurationGatePassed(deps.workspaceRoot, runId);
-    const receipt = workflowPublicationReceiptSchema.parse(JSON.parse(await readFile(
-      join(deps.workspaceRoot, `compiled/collections/${run.targetCollectionId}/workflow-receipt.json`),
-      "utf8",
-    )));
-    if (receipt.runId !== run.runId || receipt.collectionId !== run.targetCollectionId || receipt.requestHash !== run.changeSetHash) {
-      throw new Error(`--agent-run ${runId} 与现有 workflow receipt 不匹配`);
-    }
-    republishReceipts.push(receipt);
-    agentCollectionIds.add(run.targetCollectionId);
-  }
-
-  await runPublish(
-    { routeKeys, allowFixture, dryRun },
-    {
-      workspaceRoot: deps.workspaceRoot,
-      getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
-      assertGate1PassedForPublish: async (root, original, projected, mode, reader) => {
-        if (agentCollectionIds.has(original.collection.id)) return;
-        return deps.assertGate1PassedForPublish(root, original, projected, mode, reader);
-      },
-      ...(deps.runGit ? { runGit: deps.runGit } : {}),
-      ...(deps.clock ? { clock: deps.clock } : {}),
-      ...(deps.runtimeVersions ? { runtimeVersions: deps.runtimeVersions } : {}),
-      ...(republishReceipts.length > 0 ? { republishReceipts } : {}),
-    },
-  );
-}
-
 async function runResolveCommand(args: readonly string[], deps: CompileCliDeps): Promise<void> {
   assertWellFormedArgs("resolve", args);
   if (!args.includes("--json")) throw new Error("resolve：Agent 调用必须显式传入 --json");
@@ -1088,7 +801,12 @@ async function runAgentCurationCommand(args: readonly string[], deps: CompileCli
     throw new Error("agent-curation：--confirm 仅在 validate-stage --stage book-maps 时可用");
   }
   if (subcommand === "inspect") return inspectAgentCuration(deps.workspaceRoot, runId);
-  if (subcommand === "complete") return completeAgentCuration(deps.workspaceRoot, runId);
+  if (subcommand === "complete") {
+    return completeAgentCuration(deps.workspaceRoot, runId, {
+      getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
+      ...(deps.clock ? { clock: deps.clock } : {}),
+    });
+  }
   if (!stage) throw new Error(`${subcommand}：缺少 --stage`);
   if (subcommand === "prepare-stage") return prepareAgentStage(deps.workspaceRoot, runId, stage);
   return validateAgentStage(
@@ -1190,9 +908,6 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
       case "staging":
         await runStaging(rest, deps);
         return 0;
-      case "publish":
-        await runPublishCommand(rest, deps);
-        return 0;
       case "resolve":
         await runResolveCommand(rest, deps);
         return 0;
@@ -1227,7 +942,7 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         return 0;
       }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, publish, resolve, build, update, open-collections, open-collection, skill-eval`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：staging, resolve, build, update, open-collections, open-collection, skill-eval`);
     }
     return 0;
   } catch (error) {
@@ -1251,7 +966,6 @@ if (isEntrypoint) {
     workspaceRoot,
     getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
     assertGate1Passed: assertCurrentGate1Passed,
-    assertGate1PassedForPublish: assertCurrentGate1PassedForPublish,
   }).then((code) => {
     process.exitCode = code;
   });

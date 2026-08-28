@@ -60,9 +60,12 @@ import {
   assertValidSkillConflictChoice,
   assessSkillConflict,
   buildSkillOwnerIndex,
+  SkillConflictError,
   toSkillConflictRequest,
   validateSkillRename,
 } from "./skill-conflict.js";
+import { readCurrent } from "../activation/transaction.js";
+import { completeDirectBuild } from "./direct-activation.js";
 
 /**
  * Drives an existing Collection's `update` run through the fixed combined-change order
@@ -1132,6 +1135,17 @@ export async function resolveUpdateSkillConflictChoice(
 
   const skillRoot = options.skillOutputRoot ?? DEFAULT_SKILL_ROOT;
   if (choice.kind === "rename") {
+    // A rename that reaches direct activation would need to retire the old route's dist/index
+    // entry and installed Skill mirror atomically with promoting the new one — activation/
+    // transaction.ts has no rollback-safe way to do that yet (deliberately: it dropped the old
+    // publication flow's generic tombstone mechanism). An update always targets a Collection that
+    // has already activated at least once, so reject here rather than silently publish under the
+    // old route/Skill while claiming the new name. First-activation (build) rename is unaffected.
+    if ((await readCurrent(workspaceRoot, run.targetRouteKey)) !== null) {
+      throw new SkillConflictError(
+        `Rename 暂不支持已激活的 Collection（${run.targetRouteKey}）：直接激活尚无法安全回收旧路由的 dist/index 与已安装 Skill；请改选 update_fold_in 或 overwrite`,
+      );
+    }
     const ownerIndex = await buildSkillOwnerIndex(workspaceRoot);
     await validateSkillRename(workspaceRoot, choice.renamedSkillName!, `${skillRoot}/${choice.renamedSkillName}/`, ownerIndex);
   }
@@ -1199,23 +1213,25 @@ export async function resolveUpdateSkillConflictChoice(
   return { outcome: "awaiting_generation_review", run: advanced.run };
 }
 
-// --- Step 5: resolve generation confirmation -> awaiting_curation or ready_to_publish --------------
+// --- Step 5: resolve generation confirmation -> awaiting_curation or direct activation -------------
 //
-// "需要语义修改时进入 awaiting_curation，否则进入 ready_to_publish" (product-spec §8.1): a pure
-// rename/unchanged update has an empty affectedBookKeys and skips curation entirely; anything
-// with a modified/rebuild-required/removed/newly-added bookKey needs the Agent to review it.
+// "需要语义修改时进入 awaiting_curation，否则直接 activate" (product-spec §8.1, direct-activation.ts
+// successor): a pure rename/unchanged update has an empty affectedBookKeys and skips curation
+// entirely; anything with a modified/rebuild-required/removed/newly-added bookKey needs the Agent
+// to review it.
 
 export type ResolveGenerationConfirmationOptions = {
   readonly workspaceRoot: string;
   readonly runId: string;
   readonly generationDecision: GenerationDecision;
+  readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly clock?: () => string;
 };
 
 export type ResolveGenerationConfirmationResult =
   | { readonly outcome: "awaiting_curation"; readonly run: WorkflowRun }
-  | { readonly outcome: "ready_to_publish"; readonly run: WorkflowRun }
+  | { readonly outcome: "completed"; readonly run: WorkflowRun }
   | { readonly outcome: "blocked"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
   | { readonly outcome: "filesystem_safety_unavailable"; readonly run: WorkflowRun };
@@ -1305,18 +1321,29 @@ export async function resolveGenerationConfirmation(
   }
 
   if (affectedBookKeys.length === 0) {
-    const advanced = await casAdvanceRun(workspaceRoot, {
-      ...baseFields(run),
-      status: "ready_to_publish",
-      nextAction: "publish",
-      requestPath: null,
-      revision: run.revision + 1,
-      previousHash: hash,
-      updatedAt: nowIso(options.clock),
+    // Nothing semantic changed (pure rename/unchanged update) — curation was never seeded for
+    // this run at all (contrast the semantic_recuration branch above, and the chapter-analysis
+    // branch below, which both call seedCandidateCurationForUpdate themselves). Direct activation
+    // always compiles from this run's own candidate curation root, so it must be seeded here,
+    // fresh from current authority, before completeDirectBuild can read it.
+    const curationRoot = `.work/collections/${runId}/curation`;
+    await seedCandidateCurationForUpdate(
+      workspaceRoot,
+      located.routeKey,
+      join(resolve(workspaceRoot), curationRoot),
+      located.collection.bookKeys,
+    );
+    const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
+    const result = await completeDirectBuild({
+      workspaceRoot,
+      runId,
+      anchorResolverFingerprint,
+      skillOutputPath: generationDecision.skillOutputPath,
+      skillName: generationDecision.skillName,
       generationDecision,
-      precommitIntent: null,
+      ...(options.clock ? { clock: options.clock } : {}),
     });
-    return { outcome: "ready_to_publish", run: advanced.run };
+    return { outcome: "completed", run: result.run };
   }
 
   const chapterSelection = await chapterAnalysisBooksForUpdate(

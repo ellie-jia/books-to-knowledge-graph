@@ -18,7 +18,7 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import { buildGenerationRequest } from "../workflow/generation-request.js";
 import { createRun, generateRunId, runDirectoryRelativePath } from "../workflow/run-store.js";
 import { withPublicationWriteLock } from "../publication/publication-lock.js";
-import { deriveRewrittenBookKeys, main, parseBookQualifiedAnchorConfirmations, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
+import { main, parseBookQualifiedAnchorConfirmations, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
 
 /**
  * BOOK_A_ANCHORS/BOOK_B_ANCHORS 各只有 2 段极短占位正文，真实 2% 可携带引文预算下
@@ -73,7 +73,6 @@ async function freshStaging(): Promise<string> {
 
 const fakeResolverFingerprint = async (): Promise<string> => RESOLVER_FINGERPRINT;
 const fakeGate1Passed: CompileCliDeps["assertGate1Passed"] = async () => {};
-const fakeGate1PassedForPublish: CompileCliDeps["assertGate1PassedForPublish"] = async () => {};
 
 function compileDeps(
   workspaceRoot: string,
@@ -83,7 +82,6 @@ function compileDeps(
     workspaceRoot,
     getAnchorResolverFingerprint: fakeResolverFingerprint,
     assertGate1Passed: fakeGate1Passed,
-    assertGate1PassedForPublish: fakeGate1PassedForPublish,
     ...overrides,
   };
 }
@@ -107,36 +105,6 @@ async function run(
     errorSpy.mockRestore();
   }
 }
-
-describe("deriveRewrittenBookKeys", () => {
-  it("includes Book curation changed only by semantic recuration", () => {
-    expect(deriveRewrittenBookKeys(
-      [],
-      [
-        "books/advantage/book-map.yaml",
-        "books/harvard/chapter-digests/ch01.yaml",
-        "collections/negotiation/connections.yaml",
-      ],
-      ["advantage", "harvard"],
-    )).toEqual(["advantage", "harvard"]);
-  });
-
-  it("unions source rebuilds with curation changes and ignores books outside the run", () => {
-    expect(deriveRewrittenBookKeys(
-      ["advantage"],
-      ["books/harvard/book-map.yaml", "books/unrelated/book-map.yaml"],
-      ["advantage", "harvard"],
-    )).toEqual(["advantage", "harvard"]);
-  });
-
-  it("does not turn Collection-only curation into Book transaction targets", () => {
-    expect(deriveRewrittenBookKeys(
-      [],
-      ["collections/negotiation/views/overview.yaml"],
-      ["advantage", "harvard"],
-    )).toEqual([]);
-  });
-});
 
 describe("book-qualified anchor confirmations", () => {
   it("keeps different and same-named labels isolated by book", () => {
@@ -745,107 +713,6 @@ describe("compile build/update — --json only switches the renderer, never stat
       '{"collectionName":"谈判策略 🤝","count":42,"nextAction":null,"note":null,"operation":"build","requestPath":null,"runId":null,"status":"blocked","tags":["a","b","c"]}',
     );
     expect(rendered.endsWith("\n")).toBe(false); // console.log supplies the single trailing newline
-  });
-});
-
-/** `compile publish` now requires a real, captureable `packages/web/dist` Web shell (Task 3). */
-async function writeMinimalWebDist(workspaceRoot: string): Promise<void> {
-  const distRoot = join(workspaceRoot, "packages/web/dist");
-  await mkdir(join(distRoot, ".vite"), { recursive: true });
-  await mkdir(join(distRoot, "assets"), { recursive: true });
-  await writeFile(
-    join(distRoot, "index.html"),
-    '<!doctype html><html><body><div id="root"></div>' +
-      '<script type="module" crossorigin src="/assets/index-cli.js"></script></body></html>',
-    "utf8",
-  );
-  await writeFile(
-    join(distRoot, ".vite/manifest.json"),
-    JSON.stringify({ "src/main.tsx": { file: "assets/index-cli.js", isEntry: true } }),
-    "utf8",
-  );
-  await writeFile(join(distRoot, "assets/index-cli.js"), "console.log('cli test build');", "utf8");
-}
-
-describe("compile publish — argv parsing", () => {
-  it("dispatches to runPublish and succeeds for a well-formed invocation", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, { ...WORKSPACE_WITH_BUDGET_HEADROOM, writeSourceFiles: true });
-    await writeMinimalWebDist(workspaceRoot);
-    const { code } = await run(["publish", "--route", ROUTE_KEY], compileDeps(workspaceRoot));
-    expect(code).toBe(0);
-  });
-
-  it("accepts --allow-fixture and --dry-run as known boolean flags", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, { ...WORKSPACE_WITH_BUDGET_HEADROOM, writeSourceFiles: true });
-    await writeMinimalWebDist(workspaceRoot);
-    const { code } = await run(["publish", "--route", ROUTE_KEY, "--dry-run"], compileDeps(workspaceRoot));
-    expect(code).toBe(0);
-  });
-
-  it("rejects an unknown flag before touching the workspace", async () => {
-    const workspaceRoot = await freshRoot();
-    const { code, stderr } = await run(
-      ["publish", "--route", ROUTE_KEY, "--bogus-flag"],
-      compileDeps(workspaceRoot),
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("未知参数");
-  });
-
-  it("rejects --dry-run=false (this project never supports the --flag=value form)", async () => {
-    const workspaceRoot = await freshRoot();
-    const { code, stderr } = await run(
-      ["publish", "--route", ROUTE_KEY, "--dry-run=false"],
-      compileDeps(workspaceRoot),
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("未知参数");
-  });
-
-  it("rejects a misspelled flag", async () => {
-    const workspaceRoot = await freshRoot();
-    const { code, stderr } = await run(["publish", "--rotue", ROUTE_KEY], compileDeps(workspaceRoot));
-    expect(code).toBe(1);
-    expect(stderr).toContain("未知参数");
-  });
-
-  it("rejects --staging, since it is not a publish flag (unlike staging)", async () => {
-    const workspaceRoot = await freshRoot();
-    const { code, stderr } = await run(
-      ["publish", "--route", ROUTE_KEY, "--staging", "some-dir"],
-      compileDeps(workspaceRoot),
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("未知参数");
-  });
-
-  it("rejects a repeated singleton flag", async () => {
-    const workspaceRoot = await freshRoot();
-    const { code, stderr } = await run(
-      ["publish", "--route", ROUTE_KEY, "--workspace", workspaceRoot, "--workspace", workspaceRoot],
-      compileDeps(workspaceRoot),
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("不得重复");
-  });
-
-  it("rejects a missing --route", async () => {
-    const workspaceRoot = await freshRoot();
-    const { code, stderr } = await run(["publish"], compileDeps(workspaceRoot));
-    expect(code).toBe(1);
-    expect(stderr).toContain("--route");
-  });
-
-  it("rejects a duplicated --route", async () => {
-    const workspaceRoot = await freshRoot();
-    const { code, stderr } = await run(
-      ["publish", "--route", ROUTE_KEY, "--route", ROUTE_KEY],
-      compileDeps(workspaceRoot),
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("不得重复");
   });
 });
 

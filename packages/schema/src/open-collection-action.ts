@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { routeKeySchema } from "./runtime.js";
 import { runIdSchema } from "./workflow-run.js";
+import { collectionBuildIdSchema } from "./collection-storage.js";
 
 export const openCollectionViewSchema = z.enum(["overview", "full_graph", "sources", "skill"]);
 export type OpenCollectionView = z.infer<typeof openCollectionViewSchema>;
@@ -19,7 +20,7 @@ export const openCollectionActionSchema = z
   .object({
     action: z.literal("open_collection"),
     runId: runIdSchema,
-    publicationFingerprint: z.string().regex(/^pub_[a-zA-Z0-9_-]+$/),
+    buildId: collectionBuildIdSchema,
     routeKey: routeKeySchema,
     view: openCollectionViewSchema,
     path: z.string().min(1),
