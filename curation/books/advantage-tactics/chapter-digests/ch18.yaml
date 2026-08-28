@@ -1,0 +1,31 @@
+schemaVersion: 1
+bookKey: advantage-tactics
+chapterKey: ch18
+summary:
+  text: 撤销提议法适用于对方在接近达成一致后仍不断软磨硬泡、试探性追加要求的情形：先不立即让步、把答复推迟到下次接触，再借助"内部核算出错"或"更高权威推翻决定"等理由，收回或部分撤销此前已谈妥的价格或条款。对方看到原先谈好的条件被收回甚至变差后，注意力会从"还能再争取多少"转向"如何保住已谈好的条件"，往往会忘记此前的额外要求、转而主动接受原报价。这是一场赌博，会迫使双方要么成交要么反目，因此只应用于对方软磨硬泡的场合，且宜借助模糊的更高权威而非自己直接出面，避免用于重要条件以免彻底激怒对方。
+  sourceRefs:
+    - chapter-ch18
+concepts: []
+methods:
+  - key: advantage-ch18-withdrawal-method
+    title: 撤销提议法
+    whenToUse: 对方在已接近达成一致后仍不断软磨硬泡、试图进一步蚕食已谈妥的条件，或明显只是在试探你能否继续让步时。
+    how:
+      - 不要在对方试探性追加要求时立即让步，先表示会尽力争取，把答复推迟到下一次接触。
+      - 再次接触时，假借内部核算出错或更高权威推翻决定等理由，收回或部分撤销此前已经答应的价格或条款。
+      - 用一个模糊的更高权威作为撤销的理由，避免自己与对方直接对抗。
+      - 只在重要性较低的条款上使用这一招，避免因收回关键条件而彻底激怒对方。
+    whyItWorks: 当对方看到之前谈妥的条件被收回、甚至变得比原来更差时，注意力会立刻从能否再多争取一点转向如何保住之前谈好的条件，往往会忘记此前还想索取的额外优惠、转而主动接受原先的报价；这是一场赌博，会迫使双方要么就此成交、要么关系破裂。
+    sourceRefs:
+      - chapter-ch18
+    limitations:
+      - key: advantage-ch18-withdrawal-method-limitation
+        text: 这一招具有对抗性质，若用在重要条件上、或对方本是真诚谈判而非软磨硬泡，容易彻底激怒对方、导致谈判破裂，应谨慎评估适用场景后再使用。
+        sourceRefs:
+          - chapter-ch18
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - advantage-ch18-withdrawal-method
+mechanisms: []
+conditions: []
+limitations: []

@@ -1,0 +1,21 @@
+id: 01a03e90-4207-764b-96c7-92ddba386121
+name: negotiation-collection
+description: negotiation-collection
+skill_name: negotiation-collection
+slug: negotiation-collection
+contentLocale: zh-CN
+bookKeys:
+  - advantage-tactics
+  - harvard-course
+  - negotiation
+sourceInputs:
+  - data/books/negotiation
+skillOutputPath: .agents/skills/negotiation-collection
+purpose: synthesis
+depth: study
+curationProfile: deep
+defaultCanvasPresetKey: full-graph
+releasePolicy:
+  minNodeCount: 3
+  minCrossBookEdgeCount: 0
+  minChapterDigestCoverageRatio: 1

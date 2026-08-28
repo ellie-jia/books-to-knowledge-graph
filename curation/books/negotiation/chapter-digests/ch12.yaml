@@ -1,0 +1,18 @@
+schemaVersion: 1
+bookKey: negotiation
+chapterKey: ch12
+summary:
+  text: 本章为作者的致谢辞，感谢编辑、审稿人、同事与家人对本书写作和完成过程的支持与陪伴，不包含任何谈判理论或实践相关的知识内容；其后附带的电子书推广链接与本书正文无关。
+  sourceRefs:
+    - chapter-ch12
+concepts: []
+methods: []
+mechanisms: []
+conditions: []
+limitations:
+  - key: negotiation-ch12-frontmatter-limitation
+    text: 本章是作者的致谢辞，感谢文库总监、编辑、同事和家人对本书完成的支持，未涉及任何谈判理论或实践知识，不构成可提炼的语义内容。
+    sourceRefs:
+      - chapter-ch12
+    promotedNodeRefs: []
+zeroPromotionReason: 当前策展 profile 未将本章语义单元提升为图谱节点。

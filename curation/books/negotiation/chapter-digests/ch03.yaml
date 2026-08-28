@@ -1,0 +1,66 @@
+schemaVersion: 1
+bookKey: negotiation
+chapterKey: ch03
+summary:
+  text: 面对分歧，人们可诉诸第三方裁决、暴力冲突或谈判，选择谈判通常出于促进性动机（相信谈判结果更好）或预防性动机（避免不良后果）。谈判动机可分为与主题直接相关的有形动机和其他心理性的无形动机；谈判满意度取决于结果、关系、自我形象和程序公平四方面评估。禀赋效应与拥有效应说明拥有一件物品（尤其是主观拥有感）会提高卖方对其价值的估计，从而抬高其要价。谈判者通常以立场（要求）而非利益（真实动机）表达自己，聚焦利益而非立场有助于发现双方并不完全对立的真实需求，但这一原则的运用受限于动机难以自知、多重利益需要排序、披露利益依赖信任、易从立场错误推断利益等因素。
+  sourceRefs:
+    - chapter-ch03-s1
+    - chapter-ch03-s2
+concepts:
+  - key: negotiation-ch03-tangible-intangible-concept
+    term: 有形动机与无形动机
+    definition: 有形动机是指与谈判主题直接相关、具体明确的诉求，如价格、薪资等经济利益；无形动机则是导致谈判者行为却不与主题直接相关的其他变量，如维护面子、寻求挑战、维护自尊或价值观。对手在追求有形的经济结果之外，往往同时追求多个无形动机。
+    sourceRefs:
+      - chapter-ch03-s2
+    promotedNodeRefs:
+      - negotiation-ch03-tangible-intangible-concept
+  - key: negotiation-ch03-satisfaction-concept
+    term: 谈判满意度的四个来源
+    definition: 谈判者获得的满意度取决于四个因素的评估：结果评估（实用性结果，即谈判成果本身）、关系评估（与对方关系的质量）、自我评估（是否维护了能力感、面子和价值观带来的自尊）、程序评估（谈判过程是否公平、是否允许各方充分表达意见）。对程序的评估与对对方的评估并不完全相关，四者共同且独立地影响最终满意度。
+    sourceRefs:
+      - chapter-ch03-s1
+    promotedNodeRefs:
+      - negotiation-ch03-satisfaction-concept
+  - key: negotiation-ch03-endowment-concept
+    term: 禀赋效应与拥有效应
+    definition: 禀赋效应指人一旦拥有某物，该物品在其眼中的价值就会提高，卖方索价常两倍于买方或中立挑选者的估价，其心理基础是损失规避（失去已拥有之物的痛苦大于获得同等收益的快乐）。拥有效应与禀赋效应相近但强调主观性：重要的不是客观上拥有与否，而是主观"拥有感"的强弱，拥有感越强，卖方越会抬高要价、越倾向选择更有吸引力的买方，物品与重要他人的情感联系也会提升其象征价值、降低出售意愿。
+    sourceRefs:
+      - chapter-ch03-s1
+    promotedNodeRefs:
+      - negotiation-ch03-endowment-concept
+  - key: negotiation-ch03-position-interest-concept
+    term: 立场与利益的区分
+    definition: 立场是谈判中提出的具体要求，往往比实际需要更极端，因为谈判者会对立场产生认同和拥有感，视其为自身的一部分，任何反对立场的意见都被感知为一种威胁；利益则是促使谈判者提出立场的真正动机，立场之下的利益未必相互排斥（如两姐妹同要橙子，实则一个要果肉一个要果皮）。罗杰·费希尔和威廉·乌里在《谈判力》中提出，聚焦利益而非立场是原则谈判（综合谈判）的关键，能揭示双方利益并不完全对立的事实，为创造性解决方案打开空间。
+    sourceRefs:
+      - chapter-ch03-s2
+    promotedNodeRefs:
+      - negotiation-ch03-position-interest-concept
+methods:
+  - key: negotiation-ch03-interest-method
+    title: 利益导向谈判法
+    whenToUse: 希望突破立场对峙、寻找比表面要求更能满足各方真实需求的解决方案时。
+    how:
+      - 在谈判前主动评估自己真正的动机和利益，不要止步于表面提出的立场或要求。
+      - 反复追问"为什么"，尝试从对方的立场推断其背后的真实利益，而不是仅对立场做出反应。
+      - 当自己拥有多重甚至相互冲突的利益时，为它们排出优先级：对最重要的利益保持坚定，对外围利益保持灵活。
+      - 根据谈判类型（分配谈判还是综合谈判）判断是否值得向对方披露己方利益：分配谈判中泄露信息可能造成重大损失，综合谈判中公开共享信息更有利于寻找双赢方案。
+      - 对群体谈判，留意群体内部可能存在利益并不相同的子派系，需要分别识别和协调。
+    whyItWorks: 关注利益而非立场，能揭示各方利益并不像立场表面看起来那样相互排斥，从而为发现更具创造性、双方都能接受的解决方案打开空间。
+    sourceRefs:
+      - chapter-ch03-s2
+    limitations:
+      - key: negotiation-ch03-interest-method-limitation
+        text: 该方法依赖谈判者能够自知真实动机，而这通常需要事先的准备工作；披露利益信息需要对对方有足够信任，否则有被利用的风险；仅从对方立场直接推断其利益也容易落入零和偏见等推理陷阱而产生误判。
+        sourceRefs:
+          - chapter-ch03-s2
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - negotiation-ch03-interest-method
+mechanisms: []
+conditions:
+  - key: negotiation-ch03-why-negotiate-condition
+    text: 当各方不认可存在足够公正合法的第三方裁决者、且都愿意相互调整初始立场时，才会转向谈判；促使人们谈判的动机可分为促进性（相信谈判能带来比不谈判更好的结果）和预防性（希望通过谈判避免不良后果，如战争或关系破裂）两类。
+    sourceRefs:
+      - chapter-ch03-s1
+    promotedNodeRefs: []
+limitations: []

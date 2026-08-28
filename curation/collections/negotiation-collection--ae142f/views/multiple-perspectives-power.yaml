@@ -1,0 +1,67 @@
+key: power-perspectives
+kind: multi-perspective
+title: 两套权力来源分类的对照
+reason: 两本书独立提出了内容重叠又各有侧重的权力/影响力来源分类体系，并排展示能帮助读者一次性掌握两套互补的筹码盘点框架。
+priority: 6
+requiredForRelease: true
+subject: 个人影响力与谈判权力的来源
+grouping:
+  type: custom
+  groups:
+    - key: advantage-eight-elements
+      title: 《优势谈判》：个人实力8要素
+      order: 1
+      nodeKeys:
+        - advantage-tactics/advantage-ch54-legitimate-power-concept
+        - advantage-tactics/advantage-ch55-reward-power-concept
+        - advantage-tactics/advantage-ch56-coercive-power-concept
+        - advantage-tactics/advantage-ch57-referent-power-concept
+        - advantage-tactics/advantage-ch58-charismatic-power-concept
+        - advantage-tactics/advantage-ch59-expertise-power-concept
+        - advantage-tactics/advantage-ch60-situational-power-concept
+        - advantage-tactics/advantage-ch61-information-power-concept
+    - key: negotiation-five-sources
+      title: 《谈判》：权力的五种来源
+      order: 2
+      nodeKeys:
+        - negotiation/negotiation-ch06-power-sources-concept
+layout: columns
+focusNodeKeys:
+  - advantage-tactics/advantage-ch54-legitimate-power-concept
+  - negotiation/negotiation-ch06-power-sources-concept
+highlightEdgeKeys:
+  - collection/power-taxonomy-cross-check
+guide:
+  summary: 把《优势谈判》的8种个人实力来源和《谈判》的5种权力来源并排展示，帮助读者用两套独立提出、部分重叠又各有侧重的分类体系，完整盘点谈判中可调动的筹码类型。
+  conclusion: 建议不要只记住其中一套分类，而是把两套体系当作互相校对的清单：任何一方漏掉的筹码类型，往往正是另一方着重强调的。
+  steps:
+    - key: compare-two-taxonomies
+      title: 对照两栏，标注己方与对方在每一项上的强弱
+      explanation: 逐一检查左栏8个要素和右栏5个来源，在每一项上标注自己和对方各自的强弱程度。
+      why: 分开检查能避免被单一体系的类目划分方式局限，发现只有另一套体系才会单独强调的筹码。
+      how:
+        - 先过一遍左栏的8个要素
+        - 再过一遍右栏的5个来源
+        - 记录两侧各自独有、未被对方体系覆盖的筹码
+        - 汇总成一份己方与对方的综合筹码对比表
+      nodeKeys:
+        - advantage-tactics/advantage-ch54-legitimate-power-concept
+        - advantage-tactics/advantage-ch60-situational-power-concept
+        - negotiation/negotiation-ch06-power-sources-concept
+      edgeKeys:
+        - collection/power-taxonomy-cross-check
+      sourceRefs:
+        - advantage-tactics/chapter-ch54
+        - advantage-tactics/chapter-ch60
+        - negotiation/chapter-ch06-s1
+  conditions:
+    - text: 两套体系都强调权力本质上是一种主观感知，是否转化为实际影响力取决于对方是否也如此认为，而非只取决于客观拥有量。
+      sourceRefs:
+        - advantage-tactics/chapter-ch54
+        - negotiation/chapter-ch06-s1
+  limitations:
+    - text: 两套分类的类目并非一一对应，逐项强行匹配可能掩盖各自体系里没有直接对应项的独特维度（如情境力）。
+      sourceRefs:
+        - advantage-tactics/chapter-ch60
+        - negotiation/chapter-ch06-s1
+type: canvas-preset

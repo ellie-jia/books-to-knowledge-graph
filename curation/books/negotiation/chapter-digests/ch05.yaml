@@ -1,0 +1,70 @@
+schemaVersion: 1
+bookKey: negotiation
+chapterKey: ch05
+summary:
+  text: 获取对方信息有助于减少零和偏见、发现综合潜力，但信息搜索与处理会受社交投射效应、确认偏差、归因偏差和反应性贬值等多种认知偏见扭曲，克服这些偏见需要同时具备认识动机和充足的认知资源，时间压力会削弱二者并降低协议质量。信息策略应视谈判类型而定：分配谈判中沉默保护己方利益，综合谈判中共享关于根本利益（而非立场）的信息更有利，信息共享依赖建立在互惠基础上的信任，蓄意欺骗一旦发生则难以修复信任。
+  sourceRefs:
+    - chapter-ch05-s1
+    - chapter-ch05-s2
+concepts:
+  - key: negotiation-ch05-projection-concept
+    term: 社交投射效应（虚假共识效应）
+    definition: 认为他人的行为、感受、意见与自己相似的倾向，在合作情境中更明显，且主要投射到被认为对完成任务重要的特征上。该效应具有双重性：一方面提高相似性认知、促进信息共享和信任，有利于开发综合解决方案；另一方面若错误假设对方重视的议题优先级与自己相同，会妨碍识别双方真实的优先级差异，从而阻碍"各有取舍"的交换策略。角度互换（站在对方立场思考）可部分抵消其负面影响，但仅在综合谈判中有效，在高度竞争的情境中作用甚微，甚至可能加剧对立感。
+    sourceRefs:
+      - chapter-ch05-s1
+    promotedNodeRefs:
+      - negotiation-ch05-projection-concept
+  - key: negotiation-ch05-reactive-devaluation-concept
+    term: 反应性贬值
+    definition: 仅因提案由对方而非自己提出，就轻视或低估该提案价值的倾向，由两种机制导致：一是表面化处理，只因知道提案来自对方就自动贬低，未必了解其具体内容；二是深度处理，即花时间分析提案，但对其中模糊要素的解读受到对提案者既有印象的影响。研究认为两种机制可能同时发挥作用。
+    sourceRefs:
+      - chapter-ch05-s2
+    promotedNodeRefs:
+      - negotiation-ch05-reactive-devaluation-concept
+  - key: negotiation-ch05-confirmation-bias-concept
+    term: 信息搜索中的确认偏差
+    definition: 谈判者倾向寻求证实而非反驳自己预期的信息：对对方抱有竞争性预期者会提出更具竞争性的问题，抱有合作性预期者会提出更多合作性问题，且这种倾向与自身实际的合作或竞争意愿无关。确认性信息搜索是默认选择，因为它所需认知资源最少、信息最易获得，也更符合人类追求认知一致性而非不一致的天性。零和偏见会强化这一过程：谈判者的期望越具竞争性，就越倾向搜索和处理具有竞争性的信息，最终导致累积结果下降。
+    sourceRefs:
+      - chapter-ch05-s1
+    promotedNodeRefs:
+      - negotiation-ch05-confirmation-bias-concept
+methods:
+  - key: negotiation-ch05-info-method
+    title: 谈判信息获取与共享方法
+    whenToUse: 准备或进行谈判，需要判断该主动搜集多少对方信息、以及是否及如何向对方披露己方信息时。
+    how:
+      - 主动通过直接提问获取对方信息，而不是被动等待对方主动透露：主动询问方通常比被动获知信息方取得更有利的结果。
+      - 优先获取对方在各个议题上的完整偏好信息，而非只关注单一议题，这是实施"各有取舍"交换策略的前提。
+      - 通过角度互换（站在对方立场思考）部分抵消社交投射效应的负面影响，尤其是在具备综合潜力的谈判中。
+      - 警惕社交投射、确认偏差、归因偏差和反应性贬值对信息处理的扭曲，压力大、信息量大时更容易依赖这些认知捷径。
+      - 避免仓促决策和过紧的时限：时间压力会增加认知闭合需求、加大对启发式判断的依赖，从而降低最终协议质量。
+      - 根据谈判类型决定信息策略：分配谈判中保持沉默以保护己方利益；综合谈判中主动共享关于根本利益（而非立场）的信息，以发掘双赢空间。
+      - 信息共享应遵循互惠原则：由一方率先释放善意信号，若关系中已存在不信任，同样的披露行为反而会被解读为别有企图。
+      - 信任因可疑行为受损时，可通过改变行为的承诺修复；但若涉及蓄意欺骗，信任通常难以恢复。
+    whyItWorks: 高质量、关于对方根本利益而非立场的完整信息能降低零和偏见的影响、支持各有取舍的交换策略、帮助发现综合潜力；但掌握的信息也是双刃剑，对方的立场信息若被用于锚定或公平规范说辞，反而可能压低己方所得。
+    sourceRefs:
+      - chapter-ch05-s1
+      - chapter-ch05-s2
+    limitations:
+      - key: negotiation-ch05-info-method-limitation
+        text: 信息并非越多越好，过量或不相关的信息会造成认知超载、妨碍找到最佳方案；在高度分配式的对立情境中，过度共享信息还可能被对方的机会主义直接利用。
+        sourceRefs:
+          - chapter-ch05-s1
+        promotedNodeRefs: []
+    promotedNodeRefs:
+      - negotiation-ch05-info-method
+mechanisms:
+  - key: negotiation-ch05-attribution-loop-mechanism
+    title: 归因偏差与自证预言的循环
+    explanation: 基本归因错误使人倾向于用对方的人格特质而非情境因素解释其行为，例如将拥有更有吸引力替代方案、因而讨价还价更强硬的谈判者评价为"更讨人喜欢"。这类人格归因会驱动确认偏差式的后续判断，并最终通过自证预言固化最初印象：对不合作对方抱有负面预期的谈判者会自己减少合作行为，进而真正引发对方的攻击性反应，从而验证了最初的负面判断，形成自我强化的循环。
+    sourceRefs:
+      - chapter-ch05-s2
+    promotedNodeRefs:
+      - negotiation-ch05-attribution-loop-mechanism
+conditions:
+  - key: negotiation-ch05-bias-overcoming-condition
+    text: 克服信息搜索与处理中的认知偏见需要同时满足两个条件：一是拥有足够的认识动机，即愿意深入、准确理解情况而非依赖认知捷径；二是拥有充足的认知资源，不受时间压力或信息过载的挤压，二者缺一不可。
+    sourceRefs:
+      - chapter-ch05-s2
+    promotedNodeRefs: []
+limitations: []

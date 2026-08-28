@@ -1,0 +1,32 @@
+schemaVersion: 1
+bookKey: advantage-tactics
+chapterKey: ch04
+summary:
+  text: 听到对方的报价或要求后应立即表现出因吃惊而退缩的反应，即使该要求完全在意料之中或可以接受，因为约70%的人更相信眼见为实，直观的震惊反应比口头回应更有说服力；若不表现出退缩，就等于暗示这个要求轻而易举，对方会因此更倾向于坚持强硬立场，而明显的退缩则常常促使对方主动让步。谈判双方各自的报价区间若存在重叠，这部分"可接受范围"就是双方最终成交价几乎必然落入的区间；若不存在重叠，则一方或双方必须调整目标价才能成交。
+  sourceRefs:
+    - chapter-ch04
+concepts:
+  - key: advantage-ch04-bargaining-range-concept
+    term: 可接受范围（重叠谈判区间）
+    definition: 谈判双方各自设定的报价区间（从开价到底线）如果存在重叠部分，这部分重叠区域就是可接受范围，双方最终成交价几乎必然落在这一区间内；若买方能接受的最高价低于卖方要价的底线（不存在重叠），则一方或双方必须调整自己的目标价，否则无法成交。
+    sourceRefs:
+      - chapter-ch04
+    promotedNodeRefs:
+      - advantage-ch04-flinch-method
+methods:
+  - key: advantage-ch04-flinch-method
+    title: 做出退缩的样子
+    whenToUse: 对方提出报价、条件或附加要求时，无论该要求是否合理。
+    how:
+      - 听到对方的报价或要求后，立即表现出因吃惊而向后一缩的反应，即使这个要求在你意料之中甚至完全可以接受。
+      - 电话或其他非面对面沟通场合，用语气或惊叹声代替肢体动作来传达同样的震惊感。
+      - 默认对方属于视觉主导型（约70%的人更相信眼见为实），因此肢体化的视觉反应通常比单纯口头回应更有说服力。
+    whyItWorks: 对方提出条件时往往是在试探你的反应，并不确定你是否会接受；如果你不表现出惊讶，就等于暗示这个要求对你来说轻而易举，对方会因此更倾向于坚持强硬立场、进一步试探你的底线；而明显的退缩反应则会让对方怀疑自己的要价是否已经足够高、甚至主动做出让步。
+    sourceRefs:
+      - chapter-ch04
+    limitations: []
+    promotedNodeRefs:
+      - advantage-ch04-flinch-method
+mechanisms: []
+conditions: []
+limitations: []

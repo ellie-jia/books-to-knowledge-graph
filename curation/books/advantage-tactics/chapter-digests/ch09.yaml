@@ -1,0 +1,25 @@
+schemaVersion: 1
+bookKey: advantage-tactics
+chapterKey: ch09
+summary:
+  text: 服务和人情的感知价值会随时间迅速衰减，而实物则可能升值——房地产经纪人促成交易后，卖家很快就会觉得6%的佣金过高；供应商紧急救场后，买家当下感激涕零，但几天后谈判依旧艰难。因此在谈判中做出让步后应立即要求对方给予对等回报，不要指望对方日后主动还人情；提供服务前应先谈妥收费标准，而不是事后再谈价钱，水管工等专业服务者深谙此道。
+  sourceRefs:
+    - chapter-ch09
+concepts: []
+methods:
+  - key: advantage-ch09-service-value-method
+    title: 服务与人情的价值会持续衰减
+    whenToUse: 在谈判中做出让步，或在提供帮助、紧急服务之后，指望对方欠你人情来换取未来更好条件时。
+    how:
+      - 做出让步后立即要求对方给予对等回报，不要等待或指望对方日后主动还这份人情。
+      - 提供服务或紧急帮助前，先谈妥收费标准和条件，而不是等事情办完后再谈价钱。
+      - 认识到无论帮助多么令人感激，这份感激在对方心中会随着时间迅速贬值，几小时后其价值就会衰减到微不足道。
+    whyItWorks: 实物可能随时间升值，但服务和人情的感知价值总是会迅速衰减，对方事后往往不再认为自己欠你什么，此时再要求补偿或更好条件，谈判难度和当初提供帮助时相比丝毫不会减少。
+    sourceRefs:
+      - chapter-ch09
+    limitations: []
+    promotedNodeRefs:
+      - advantage-ch09-service-value-method
+mechanisms: []
+conditions: []
+limitations: []

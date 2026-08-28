@@ -1,0 +1,585 @@
+book: harvard-course
+short_title: 谈判力：哈佛经典谈判课
+focus_summary: 以架构、流程、同理心三大杠杆为核心框架，通过外交、商业、体育、家庭等大量真实案例，讲解如何在正面对抗难以奏效时，通过改变问题的呈现方式、掌控谈判的推进节奏、以及理解对方的真实处境，打破看似无解的僵局。
+sources:
+  chapter-ch01:
+    chapterHint: 引言 最古老的和平谈判课
+    rangeHint: p001-p033
+    quoteHint: 当你要应对似乎毫无希望的情形时，把这一点牢记在心尤为重要。当你提供的最慷慨的条件遭到断然拒绝，当你出于好意解决问题的尝试付诸东流，当你无计可施，无法推行一个解决方案时，你需要“他山之石”—
+  chapter-ch02:
+    chapterHint: 第一章 架构之力
+    rangeHint: p001-p034
+    quoteHint: 当NFL谈判陷入僵局时，任何一方都可以通过减少自己的收入需求而让对方对该协议更感兴趣。但是，这将是代价沉重的让步。正如最后的解决方案所呈现的，你不必总是为推动进程、解决问题而砸钱。有时
+  chapter-ch03:
+    chapterHint: 第二章 利用架构之力
+    rangeHint: p001-p053
+    quoteHint: 如果双方有足够的信任，对方就更有可能坦诚相待，告知谈判中的真实阻力在哪里。即使双方信任度较低，谈判者之间专业的坦诚相待，相互尊重，也有助于向对方表明他们是否卡在协议观感上了
+  chapter-ch04:
+    chapterHint: 第三章 适恰性逻辑
+    rangeHint: p001-p042
+    quoteHint: 人们如何做出决策？人们如何确定他应该说“是”还是“不”，该选择“A”还是
+  chapter-ch05:
+    chapterHint: 第四章 战略性歧义
+    rangeHint: p001-p027
+    quoteHint: 具有讽刺意义的是，在双方想要达成综合协议伊始，但相互间的信任还比较薄弱时，战略性歧义也很有用武之地。反其道而用之，双方可能先达成一个不完善、有歧义的初期协议，这样可以让双方保持联系
+  chapter-ch06:
+    chapterHint: 第五章 架构的局限
+    rangeHint: p001-p027
+    quoteHint: 正如《1441号决议》谈判所展示的，各方在未充分考虑未来冲突的可能性时，往往就贸然采取了战略性歧义。我们可以将之归因于他们的战略性目光短浅——也就是说，首先，他们没能充分考虑恶劣后果；其次
+  chapter-ch07:
+    chapterHint: 第六章 先发制人的优势
+    rangeHint: p001-p030
+    quoteHint: 因为你并不总能设置初始框架，所以你需要快速行动进行评估，并且按你的所需改变框架。就在不久前，我知道的一位赫赫有名的心血管专家，因为想要更改合同里的薪资同他所在的医院进行谈判
+  chapter-ch08-s1:
+    chapterHint: 第七章 流程之力
+    rangeHint: p001-p064
+    quoteHint: 麦迪逊于1787年5月3日抵达费城，当时离会议开始还有11天。正如他的性格，他是第一位出现的参会代表。乔治·华盛顿是弗吉尼亚州人——也是当时这片大陆最受欢迎的人—
+  chapter-ch08-s2:
+    chapterHint: 第七章 流程之力
+    rangeHint: p065-p077
+    quoteHint: 对于未参加谈判的人士，改革方案肯定会让他们震惊，你怎样才能让他们支持改革方案呢？所幸的是，对于麦迪逊和其他宪法支持者（将他们称其为联邦党派），批准流程专门为反联邦主义者们量身打造
+  chapter-ch09:
+    chapterHint: 第八章 巧用流程之力
+    rangeHint: p001-p058
+    quoteHint: 调解员的策略对于其他所有类型谈判都非常重要。对谈判者来说，尤其是在接下来
+  chapter-ch10:
+    chapterHint: 第九章 保持前行动力
+    rangeHint: p001-p034
+    quoteHint: 保持前进动力。在使用策略获得谈判优势之前，请思考：是否会在今后影响我们让谈判富有成效的能力？
+  chapter-ch11:
+    chapterHint: 第十章 保持前行动力
+    rangeHint: p001-p034
+    quoteHint: 在所有类型的冲突中都有这样一个问题：谈判者没有为谈判继续而寻找办法。当和
+  chapter-ch12:
+    chapterHint: 第十一章 流程的局限
+    rangeHint: p001-p043
+    quoteHint: 为什么我们同大公司谈判的方法，没有变成像越战时期那些谈判一样是在做无用功
+  chapter-ch13:
+    chapterHint: 第十二章 改变交往规则
+    rangeHint: p001-p035
+    quoteHint: 正如我们刚才讨论过的，不是所有谈判中，都能轻易给你的让步贴上标签，都能轻
+  chapter-ch14-s1:
+    chapterHint: 第十三章 同理心之力
+    rangeHint: p001-p064
+    quoteHint: ·如果你没能来到谈判桌，应帮助谈判者推销协议，或者在别处创造价值来发挥杠杆的作用。
+  chapter-ch14-s2:
+    chapterHint: 第十三章 同理心之力
+    rangeHint: p065-p088
+    quoteHint: 在同国会领导人会晤之后他烦躁不已。随后我们讨论的时候，他却冷静地指出，虽然国会议员们的反应比他激进太多，却和我们上周二刚听到苏联部署导弹的消息时的第一反应一样。80
+  chapter-ch15:
+    chapterHint: 第十四章 利用同理心之力
+    rangeHint: p001-p055
+    quoteHint: 谈判伊始就能理解对方的想法，站在他们的角度考虑问题，还是远远不够的；我们
+  chapter-ch16:
+    chapterHint: 第十五章 以退为进
+    rangeHint: p001-p030
+    quoteHint: 大多情况下，让另一方改变或放弃他们的想法既困难又费时，而且重新构建谈判流
+  chapter-ch17:
+    chapterHint: 第十六章 勾画谈判空间
+    rangeHint: p001-p062
+    quoteHint: 当你尝试去判断谈判中对方的想法之时，如何才能做到理解得到位和精准？我创造了一个名为ICAP（Interest,Constraints,Alternatives,Perspective）的框架
+  chapter-ch18:
+    chapterHint: 第十七章 是合作伙伴，而非敌对方
+    rangeHint: p001-p035
+    quoteHint: 萨姆打电话给美国制造商公司的执行总裁，说他正乘飞机去往该公司准备与这位执行总裁会面。“我有一个主意要跟你分享。如果我不能在20分钟内说服你，我就立马买机票打道回府。”听完萨姆的话
+  chapter-ch19:
+    chapterHint: 第十八章 对比地图
+    rangeHint: p001-p042
+    quoteHint: 人与人之间的矛盾冲突是既自然又正常的现象，然而不同民族间的冲突矛盾特征的
+  chapter-ch20:
+    chapterHint: 第十九章 未来之路
+    rangeHint: p001-p064
+    quoteHint: 尽管途中遇到了很多阻碍，但2007年3月，随着新一轮北爱尔兰地方议会选举，从前的两个敌人如今面对着面，首次达成了妥协，决定组建一个分权共享的自治政府
+  chapter-ch21-s1:
+    chapterHint: 关于作者
+    rangeHint: p001-p064
+    quoteHint: "[43]更多细节请参考：理查德·比曼，《普通诚实的人：美国宪法的制定》，纽约：兰登书屋出版社，2009。"
+  chapter-ch21-s2:
+    chapterHint: 关于作者
+    rangeHint: p065-p114
+    quoteHint: "[103]巴勒斯坦解放组织在1993年承认了以色列的主权。要求公认其“作为一个犹太国家”是大概在2007年左右首次出现在外交协议的。"
+themes:
+  - key: harvard-theme-framing-basics
+    title: 架构的基本原理
+    summary: 本主题引入全书的核心工具：谈判的三大杠杆——架构、流程与同理心，以及谈判、僵局和冲突的基本定义。架构被理解为塑造各方如何看待问题的心理镜头，幕后听众问题和零和游戏思维说明了架构为何常常被误用或被忽视。帮助对方体面让步和多桶架构则是把这一原理转化为具体操作的两个经典手法。
+    sourceRefs:
+      - chapter-ch01
+      - chapter-ch02
+    itemRefs:
+      - harvard-ch01-three-levers-concept
+      - harvard-ch01-broad-definition-concept
+      - harvard-ch01-conflict-types-concept
+      - harvard-ch02-framing-concept
+      - harvard-ch02-audience-zerosum-concept
+      - harvard-ch02-facesaving-method
+      - harvard-ch02-bucket-mechanism
+  - key: harvard-theme-framing-application
+    title: 运用架构打破僵局
+    summary: 本主题展示架构之力在实践中的具体运用。从立场到隐晦利益的转变和用架构打破僵局的方法说明了如何挖掘表面要求背后的真实诉求，适恰性逻辑和提升适恰性的技巧则揭示了默认认知对决策的隐性支配。战略性歧义、寄生性价值和先行者优势进一步说明了架构选择的威力与风险必须两面权衡。
+    sourceRefs:
+      - chapter-ch03
+      - chapter-ch04
+      - chapter-ch05
+      - chapter-ch06
+      - chapter-ch07
+    itemRefs:
+      - harvard-ch03-hidden-interests-concept
+      - harvard-ch03-reframing-method
+      - harvard-ch04-appropriateness-concept
+      - harvard-ch04-appropriateness-method
+      - harvard-ch05-strategic-ambiguity-concept
+      - harvard-ch05-ambiguity-method
+      - harvard-ch06-parasitic-value-concept
+      - harvard-ch06-limits-method
+      - harvard-ch07-first-mover-concept
+      - harvard-ch07-preempt-method
+  - key: harvard-theme-process-discipline
+    title: 谈判流程的纪律与动力
+    summary: 本主题聚焦流程本身作为一种独立杠杆的价值。谈判流程的纪律与应对方法和因流程破裂而退出谈判前的检查清单，说明了何时该坚持流程、何时不该轻易翻脸。保持前进动力及其维系方法则强调，评价一次让步是否明智，要看它对谈判能否持续推进的长期影响，而不只是当下的得失。
+    sourceRefs:
+      - chapter-ch08-s1
+      - chapter-ch08-s2
+      - chapter-ch09
+      - chapter-ch10
+    itemRefs:
+      - harvard-ch08-process-concept
+      - harvard-ch08-process-method
+      - harvard-ch09-walkaway-checklist-concept
+      - harvard-ch09-process-discipline-method
+      - harvard-ch10-momentum-concept
+      - harvard-ch10-momentum-method
+  - key: harvard-theme-process-scope
+    title: 多方参与与流程僵局的化解
+    summary: 本主题把流程之力的视野扩展到多方和长期情境。要么坐在餐桌前、要么待在餐盘里，以及为长期关系预先建立流程，说明了被排除在谈判之外的一方往往付出更大代价。陷入流程僵局的常见原因和避免流程之争失控的方法，配合关系早期重塑合作条款的时机和公信力、让步贴标签等技巧，共同构成了流程治理的完整工具箱。
+    sourceRefs:
+      - chapter-ch11
+      - chapter-ch12
+      - chapter-ch13
+    itemRefs:
+      - harvard-ch11-inclusion-concept
+      - harvard-ch11-longterm-process-method
+      - harvard-ch12-process-trap-concept
+      - harvard-ch12-process-limits-method
+      - harvard-ch13-early-restructure-concept
+      - harvard-ch13-credibility-concept
+      - harvard-ch13-labeling-mechanism
+  - key: harvard-theme-empathy-deescalation
+    title: 同理心化解冲突升级
+    summary: 本主题引入第三大杠杆：同理心。同理心之力和战略灵活性与可信性的取舍说明了理解对方动机、同时保护自身立场的必要平衡，运用同理心化解升级风险和知识的诅咒则揭示了误判和沟通断层如何被同理心化解。谈判中的三类障碍、运用同理心破解强势施压，以及以退为进等方法，进一步把这一原理落实到应对强硬对手的具体场景中。
+    sourceRefs:
+      - chapter-ch14-s1
+      - chapter-ch14-s2
+      - chapter-ch15
+      - chapter-ch16
+    itemRefs:
+      - harvard-ch14-empathy-concept
+      - harvard-ch14-flexibility-credibility-concept
+      - harvard-ch14-deescalation-method
+      - harvard-ch14-curse-of-knowledge-mechanism
+      - harvard-ch15-obstacles-concept
+      - harvard-ch15-empathy-application-method
+      - harvard-ch16-yield-to-win-concept
+      - harvard-ch16-reframe-acceptance-method
+  - key: harvard-theme-broader-context
+    title: 拓展视野与深层身份因素
+    summary: 本主题把分析视野从谈判桌上的双方扩展到更大的谈判空间和历史身份背景。勾画谈判空间与三边思考、视对方为合作方而非敌对方，说明了第三方和长期关系如何重塑谈判可能性。冲突叙事的社会建构性、历史记忆的不对称性和钻石形谈判桌等案例，进一步展示了身份认同和历史包袱在深层冲突中的分量，全书也以没有普适的手段、只有普适的原则作结。
+    sourceRefs:
+      - chapter-ch17
+      - chapter-ch18
+      - chapter-ch19
+      - chapter-ch20
+    itemRefs:
+      - harvard-ch17-negotiation-space-concept
+      - harvard-ch17-space-management-method
+      - harvard-ch18-partner-concept
+      - harvard-ch18-value-creation-method
+      - harvard-ch19-social-construction-concept
+      - harvard-ch19-history-precedence-concept
+      - harvard-ch19-history-aware-method
+      - harvard-ch20-diamond-table-concept
+      - harvard-ch20-principles-not-tactics-concept
+items:
+  - key: harvard-ch01-three-levers-concept
+    type: principle
+    title: 谈判的三大杠杆——架构、流程与同理心
+    summary: 当谈判者认为金钱和精力已耗尽、陷入不可谈的僵局时，往往忽视了架构之力、流程之力与同理心之力这三种可以撬动谈判的杠杆。
+    sourceRefs:
+      - chapter-ch01
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch01-broad-definition-concept
+    type: principle
+    title: 谈判的广义定义
+    summary: 谈判并非狭义的讨价还价，而是持有不同利益或观点的多方试图达成协议的人际互动过程，本质上回答的是应该怎样跟人打交道以增进理解、达成协议这一问题。
+    sourceRefs:
+      - chapter-ch01
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch01-conflict-types-concept
+    type: principle
+    title: 僵局、冲突与激烈冲突
+    summary: 僵局是各方要求互不相容且都不让步的情形，冲突是各方持有相抵触利益或观点的情形，激烈冲突则是面对不信任、仇恨等强大历史障碍、难以达成协议的情形。
+    sourceRefs:
+      - chapter-ch01
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch02-framing-concept
+    type: principle
+    title: 架构——谈判中的意义生发器
+    summary: 架构是谈判中的一种心理镜头，塑造各方如何看待对方、思考问题和评估选择，同一份客观提议可以从不同角度呈现，选择哪种架构会实质性地影响谈判的行为模式和结果。
+    sourceRefs:
+      - chapter-ch02
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch02-audience-zerosum-concept
+    type: principle
+    title: 幕后听众问题与零和游戏思维
+    summary: 幕后听众问题指谈判对方不仅关心自己实际获得了什么，还在意同伴、媒体等如何评判这笔交易；零和游戏思维则指谈判者认定一方所得必然等于另一方所失。
+    sourceRefs:
+      - chapter-ch02
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch02-facesaving-method
+    type: method
+    title: 帮助对方体面让步的方法
+    summary: 当谈判对方需要做出重大让步、却担心在自己人面前显得软弱或失败时，应主动提供能让对方向幕后听众体面交差的说法和框架。
+    sourceRefs:
+      - chapter-ch02
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch02-bucket-mechanism
+    type: claim
+    title: 多桶架构如何让双方都宣称获胜
+    summary: 当各方要求的份额总和超过可分配总量、且任何一方都不愿被视为让步时，把单一分配问题拆成多个独立的资金桶、每桶采用不同比例，即使总体份额几乎不变，也能让每一方在自己看重的桶里宣称获胜。
+    sourceRefs:
+      - chapter-ch02
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch03-hidden-interests-concept
+    type: principle
+    title: 从立场到隐晦利益的转变
+    summary: 立场是谈判双方表面提出的对立要求，隐晦利益则是驱动这些要求的深层动机，当双方停止争论想要什么、转而追问为什么想要这个时，看似不可调和的立场常常能找到共同出路。
+    sourceRefs:
+      - chapter-ch03
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch03-reframing-method
+    type: method
+    title: 用架构打破僵局的方法
+    summary: 谈判卡在某个议题上、双方立场看似不可调和，或对方虽认可提议实质却仍犹豫不决时，应主动更换呈现问题的架构而非反复重申原有立场。
+    sourceRefs:
+      - chapter-ch03
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch04-appropriateness-concept
+    type: principle
+    title: 适恰性逻辑
+    summary: 适恰性逻辑主张人们做决策时往往不进行复杂的成本效益分析，而是简单地问自己像我这样的人在类似情形下会怎么做，这个问题的第一反应答案会对行为选择产生重大影响。
+    sourceRefs:
+      - chapter-ch04
+    provenance: author_explicit
+    titleSource: author_term
+  - key: harvard-ch04-appropriateness-method
+    type: method
+    title: 提升提议适恰性的四项技巧
+    summary: 当对方基于习惯、先入之见或对正常做法的默认认知而抵制一个客观上更优的提议时，应主动运用技巧提升这个提议在对方眼中的适恰性，而不只是强调它更划算。
+    sourceRefs:
+      - chapter-ch04
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch05-strategic-ambiguity-concept
+    type: principle
+    title: 战略性歧义
+    summary: 谈判各方故意使用含糊不清、可作多种解读的语言表述协议，使各方都能按自己偏好的方式向国内受众阐释协议内容，从而在无法就关键原则明说达成一致时仍能达成实质合作。
+    sourceRefs:
+      - chapter-ch05
+    provenance: author_explicit
+    titleSource: author_term
+  - key: harvard-ch05-ambiguity-method
+    type: method
+    title: 运用战略性歧义的方法
+    summary: 当双方在实质利益或底线上其实已经一致或接近一致，但因政治压力、身份认同或幕后听众的存在无法将这一致明确写入协议时，可考虑运用战略性歧义的措辞。
+    sourceRefs:
+      - chapter-ch05
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch06-parasitic-value-concept
+    type: principle
+    title: 寄生性价值生成
+    summary: 谈判桌上的各方为了各自宣称胜利而达成一份含糊或不完整的协议，这种共赢并非源于合作与互惠产生的协同效应，而是以牺牲不在谈判桌上、却将承受该协议后果的其他利益相关方为代价获得的。
+    sourceRefs:
+      - chapter-ch06
+    provenance: author_explicit
+    titleSource: author_term
+  - key: harvard-ch06-limits-method
+    type: method
+    title: 识别战略性歧义失效场景的方法
+    summary: 考虑是否用战略性歧义打破谈判僵局，或需要判断对方提出的模糊协议是否可以接受时，应先辨别这份含糊是否会把代价转嫁给不在场的第三方。
+    sourceRefs:
+      - chapter-ch06
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch07-first-mover-concept
+    type: principle
+    title: 架构的先行者优势与高杠杆时刻
+    summary: 谈判框架越早确立，对后续讨论的影响就越大，能主导谈判之初基调或起草协议初稿的一方具有明显优势，有先见之明的谈判者会主动寻找看似微小却影响深远的高杠杆时刻。
+    sourceRefs:
+      - chapter-ch07
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch07-preempt-method
+    type: method
+    title: 抢占与重塑谈判框架的方法
+    summary: 谈判尚未开始或刚刚展开、需要主动确立有利框架，或发现当前谈判正被对方设定的不利框架主导时，应尽早介入而非等到框架已经固化后才试图扭转。
+    sourceRefs:
+      - chapter-ch07
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch08-process-concept
+    type: principle
+    title: 流程之力
+    summary: 谈判的实质是各方想要获得的东西，流程则是各方如何从当下处境走到理想结果的路径安排，掌握流程之力意味着主动设定持续时间、参与者、议程等要素，而不是被动接受默认流程。
+    sourceRefs:
+      - chapter-ch08-s1
+      - chapter-ch08-s2
+    provenance: author_explicit
+    titleSource: author_term
+  - key: harvard-ch08-process-method
+    type: method
+    title: 掌控谈判流程的方法
+    summary: 面对复杂或多方谈判、希望主动塑造讨论如何展开而不仅仅关注最终实质内容时，应系统评估并主动设计影响谈判走向的流程要素。
+    sourceRefs:
+      - chapter-ch08-s1
+      - chapter-ch08-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch09-walkaway-checklist-concept
+    type: principle
+    title: 因流程破裂而考虑退出谈判前的五个问题
+    summary: 在因对方违背流程而考虑终止谈判前，应确认流程是否真的被破坏、己方提供的价值是否充分、能否基于可接受的原则解释自己的行动，而非仅凭情绪冲动做出反应。
+    sourceRefs:
+      - chapter-ch09
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch09-process-discipline-method
+    type: method
+    title: 谈判流程的纪律与应对方法
+    summary: 谈判进入实质性讨论或做出让步之前，或对方开始偏离此前约定的流程时，应先处理好流程本身的纪律问题，再继续推进实质内容。
+    sourceRefs:
+      - chapter-ch09
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch10-momentum-concept
+    type: principle
+    title: 保持前进动力
+    summary: 评价谈判策略和流程选择是否明智的一个重要标准，是它们对未来推动谈判持续前进的能力有何影响，而不只是当下能否赢得一次性优势。
+    sourceRefs:
+      - chapter-ch10
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch10-momentum-method
+    type: method
+    title: 维系多方或长期谈判前进动力的方法
+    summary: 在多方谈判、复杂交易或需要与同一对象长期反复打交道的持久冲突中，担心追求短期优势或完全一致会拖垮谈判进程时，应优先考虑能维系动力的折中方案。
+    sourceRefs:
+      - chapter-ch10
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch11-inclusion-concept
+    type: principle
+    title: 要么坐在餐桌前，要么待在餐盘里
+    summary: 谈判各方倾向于忽视或牺牲未出席谈判的一方的利益，被排除在谈判之外往往意味着自己的利益会被当作可以牺牲的筹码，而非被认真对待的诉求。
+    sourceRefs:
+      - chapter-ch11
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch11-longterm-process-method
+    type: method
+    title: 为长期关系和潜在冲突预先建立流程的方法
+    summary: 谈判涉及可能引发未来怨恨、需要长期维系合作关系，或己方可能无法直接出席关键谈判时，应提前为未来的参与和申诉建立制度化的流程保障。
+    sourceRefs:
+      - chapter-ch11
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch12-process-trap-concept
+    type: principle
+    title: 陷入流程僵局的常见原因
+    summary: 谈判者可能因为准备不充分、执着于追求不存在的完美流程，或过度追求策略灵活性而迟迟无法确定流程，从而使谈判长期停滞在程序性问题上。
+    sourceRefs:
+      - chapter-ch12
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch12-process-limits-method
+    type: method
+    title: 避免流程之争失控的方法
+    summary: 谈判在议程、座位、发言顺序等流程性问题上陷入僵持、迟迟无法进入实质讨论时，应主动识别并打破导致流程僵局的三种常见陷阱。
+    sourceRefs:
+      - chapter-ch12
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch13-early-restructure-concept
+    type: principle
+    title: 关系早期重塑合作条款的机会
+    summary: 关系越处于早期阶段，以相对较低的成本重塑未来合作条款的空间就越大，而一旦对抗格局持续多年，要在事后再重新协商就会困难得多。
+    sourceRefs:
+      - chapter-ch13
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch13-credibility-concept
+    type: principle
+    title: 公信力作为最后的谈判力
+    summary: 无论代价大小都始终信守承诺所积累的公信力，往往是长期、艰难冲突中重新把对方请回谈判桌的唯一能力来源，因为妥协互让通常依赖于对方相信你会兑现尚未立即实现的承诺。
+    sourceRefs:
+      - chapter-ch13
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch13-labeling-mechanism
+    type: claim
+    title: 为让步贴标签
+    summary: 同样一个善意的让步，可以被对方解读为善良聪明，也可以被解读为软弱愚蠢，解读方式会直接影响对方是否以互惠合作回报这份让步，因此谈判者应主动为自己的让步说明促使自己做出这一选择的真实理由。
+    sourceRefs:
+      - chapter-ch13
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch14-empathy-concept
+    type: principle
+    title: 同理心之力
+    summary: 同理心指理解对方为何会做出某种行为、其真实动机、利益和约束条件，而不是认同或赞许这些行为，理解与赞同是两回事，越能理解各方处境，可选方案就越多。
+    sourceRefs:
+      - chapter-ch14-s1
+    provenance: author_explicit
+    titleSource: author_term
+  - key: harvard-ch14-flexibility-credibility-concept
+    type: principle
+    title: 战略灵活性与可信性的取舍
+    summary: 可信性指对方能看到你坚守承诺的程度，战略灵活性指一旦发现原有方式不妥就能及时调整的能力，公开承诺可信度高但难以变通、私下承诺则灵活但可信度低，两者通常此消彼长。
+    sourceRefs:
+      - chapter-ch14-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch14-deescalation-method
+    type: method
+    title: 运用同理心化解升级风险的方法
+    summary: 面对可能出于误判或压力而非纯粹恶意做出挑衅或强硬行为的对方、担心以牙还牙式反应会导致冲突失控升级时，应先弄清对方行为背后的真实处境再决定如何回应。
+    sourceRefs:
+      - chapter-ch14-s1
+      - chapter-ch14-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch14-curse-of-knowledge-mechanism
+    type: claim
+    title: 知识的诅咒
+    summary: 一旦人们习得了某项知识或得出了某个结论，就很难再理解获得该知识之前的心理状态，也难以理解尚未掌握该知识的人的处境，这会让说服者低估让对方真正理解一个结论所需要的时间和耐心。
+    sourceRefs:
+      - chapter-ch14-s2
+    provenance: author_explicit
+    titleSource: author_term
+  - key: harvard-ch15-obstacles-concept
+    type: principle
+    title: 谈判中的三类障碍
+    summary: 阻碍达成共识的障碍可分为三类：存在于人的思维中的心理障碍、迅速形成的博弈规则式结构障碍，以及双方阵营内部各自面临的组织性障碍。
+    sourceRefs:
+      - chapter-ch15
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch15-empathy-application-method
+    type: method
+    title: 运用同理心破解强势对手施压的方法
+    summary: 对方以某种筹码向己方施压、试图迫使己方在其他议题上让步，且己方一开始误以为除了强硬对抗或全盘妥协别无选择时，可运用同理心找出被忽略的第三条路径。
+    sourceRefs:
+      - chapter-ch15
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch16-yield-to-win-concept
+    type: principle
+    title: 以退为进
+    summary: 当对方的核心立场或框架已经根深蒂固、难以通过正面对抗改变时，与其耗费心力说服对方放弃该框架，不如接受对方的框架、并让其为己所用。
+    sourceRefs:
+      - chapter-ch16
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch16-reframe-acceptance-method
+    type: method
+    title: 借力对方框架推进谈判的方法
+    summary: 谈判双方各执己见、都不愿放弃自己提出的核心框架，正面说服对方改变立场的努力收效甚微或代价过高时，应寻找在对方框架内部依然能推进己方目标的路径。
+    sourceRefs:
+      - chapter-ch16
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch17-negotiation-space-concept
+    type: principle
+    title: 勾画谈判空间与三边思考
+    summary: 谈判空间包括所有会影响谈判结果、或受谈判结果影响的各方，而不只是与自己直接对话的另一方，忽视第三方的存在往往会让谈判者错失真正决定结果走向的关键变量。
+    sourceRefs:
+      - chapter-ch17
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch17-space-management-method
+    type: method
+    title: 评估与运用谈判空间中第三方的方法
+    summary: 谈判涉及复杂的多方利益格局、或谈判双方僵持不下直接对话难以取得进展时，应主动识别并借助谈判空间中的第三方力量打开局面。
+    sourceRefs:
+      - chapter-ch17
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch18-partner-concept
+    type: principle
+    title: 视对方为合作方而非敌对方
+    summary: 把谈判对象贴上敌人、对手等固定标签虽然方便，却具有片面性和局限性，会随局势变化而失效，曾经的对手完全可能在后续阶段成为拯救自己的商业盟友。
+    sourceRefs:
+      - chapter-ch18
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch18-value-creation-method
+    type: method
+    title: 在僵局中寻找创造价值的方法
+    summary: 深陷法律纠纷、家庭矛盾或其他看似零和、各方长期敌对的僵局，感觉已无路可走或对方绝不可能让步时，应重新审视对方能否转化为共同创造价值的合作方。
+    sourceRefs:
+      - chapter-ch18
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch19-social-construction-concept
+    type: principle
+    title: 冲突叙事的社会建构性
+    summary: 同一冲突事件在不同群体的记忆、命名和地图呈现中往往截然不同，这些差异反映了各自不同的历史叙事重心和身份认同，而非对客观事实的简单分歧。
+    sourceRefs:
+      - chapter-ch19
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch19-history-precedence-concept
+    type: principle
+    title: 历史记忆的不对称性与神圣要求的风险
+    summary: 历史事件对冲突各方的意义并不对称，受伤或失利的一方往往记忆更深更持久，因此不能简单要求对方忘记过去、面向未来，这种要求往往适得其反。
+    sourceRefs:
+      - chapter-ch19
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch19-history-aware-method
+    type: method
+    title: 处理历史积怨与身份禁区的方法
+    summary: 谈判双方因历史恩怨、身份认同或宗教信仰等根深蒂固的分歧而彼此猜忌、直接推进实质议题屡屡受挫时，应先正面处理历史记忆本身，再讨论具体议题。
+    sourceRefs:
+      - chapter-ch19
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch20-diamond-table-concept
+    type: principle
+    title: 钻石形谈判桌的创新解法
+    summary: 北爱尔兰和平进程中，双方领袖在座位安排上因各自坚持对立或平等的关系定位而产生分歧，英国谈判团队最终设计出的钻石形谈判桌方案，展示了看似枝节的架构设计如何化解深层的身份对立。
+    sourceRefs:
+      - chapter-ch20
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: harvard-ch20-principles-not-tactics-concept
+    type: principle
+    title: 没有普适的手段，只有普适的原则
+    summary: 具体的谈判手段极少具有普遍适用性，同一手段在不同情境下可能是明智之举也可能招致灾难，真正能广泛适用的是控制框架、先谈流程再谈实质等原则本身。
+    sourceRefs:
+      - chapter-ch20
+    provenance: author_explicit
+    titleSource: curated_label
+relations: []
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

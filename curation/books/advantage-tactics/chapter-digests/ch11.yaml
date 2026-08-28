@@ -1,0 +1,32 @@
+schemaVersion: 1
+bookKey: advantage-tactics
+chapterKey: ch11
+summary:
+  text: 僵局是双方在同一议题上分歧巨大、已影响谈判进展；困境是双方各说各话、毫无进展；死胡同是谈判缺乏进展、双方都心生挫败、认为已无必要继续谈下去。谈判新手容易把常见的僵局误判为罕见的死胡同，从而过早放弃。遇到僵局时应使用"搁置术"：把有分歧的议题暂时放一边，转而讨论其他相对容易达成一致的小问题，先积累共识和谈判动力，再回头处理最初卡住的大问题，而不是把谈判局限在单一议题上、演变成非赢即输的局面。
+  sourceRefs:
+    - chapter-ch11
+concepts:
+  - key: advantage-ch11-deadlock-types-concept
+    term: 僵局、困境与死胡同的区分
+    definition: 僵局是双方在同一议题上分歧巨大、已影响谈判进展；困境是双方各说各话、在解决问题上毫无进展；死胡同是谈判缺乏进展、双方都心生挫败、认为已无必要继续谈下去。谈判新手容易把常见的僵局误判为罕见的死胡同，从而过早放弃本可推进的谈判。
+    sourceRefs:
+      - chapter-ch11
+    promotedNodeRefs:
+      - advantage-ch11-setaside-method
+methods:
+  - key: advantage-ch11-setaside-method
+    title: 搁置术应对僵局
+    whenToUse: 谈判在某个议题上陷入僵局，一方以此为由暗示谈不下去了时。
+    how:
+      - 不要在僵持的议题上纠缠，也不要因此认定整个谈判已无法继续。
+      - 主动提议把这个有分歧的议题暂时搁置，转而讨论其他相对容易达成一致的小问题。
+      - 先在这些外围小问题上积累共识和谈判动力，再回过头处理最初卡住的大问题。
+    whyItWorks: 谈判新手往往认为应优先解决最重要的大问题，但当双方已经在多个小问题上达成一致后，会更倾向于继续配合、也更不愿意让已投入的努力付诸东流，这种积累的动力和心理惯性会让原本僵持的大问题变得更容易解决；只把僵局局限在单一议题上讨论，容易演变成非赢即输的局面。
+    sourceRefs:
+      - chapter-ch11
+    limitations: []
+    promotedNodeRefs:
+      - advantage-ch11-setaside-method
+mechanisms: []
+conditions: []
+limitations: []

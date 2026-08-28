@@ -1,0 +1,145 @@
+connections:
+  - key: contract-drafting-vs-process-power
+    title: 起草权是流程之力的一种具体应用
+    from: advantage-tactics/advantage-ch29-drafting-method
+    to: harvard-course/harvard-ch08-process-method
+    type: complementary_combination
+    explanation: 《优势谈判》建议争取由己方起草合同，从而在措辞细节上占据主动；《哈佛商学院谈判课》把这类举动纳入更系统的流程之力框架，指出持续时间、参与者、议程等要素都可以被主动设计，起草权只是这套流程掌控工具箱中的一项具体应用。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch29
+      - harvard-course/chapter-ch08-s1
+  - key: culture-generalization-vs-empathy-verification
+    title: 跨文化假设需要同理心验证
+    from: advantage-tactics/advantage-ch48-china-concept
+    to: harvard-course/harvard-ch14-empathy-concept
+    type: complementary_combination
+    explanation: 《优势谈判》按国别总结出中国人重面子、重集体等谈判特点，为快速判断对方可能的行事逻辑提供了起点；《哈佛商学院谈判课》提醒真正的同理心是理解对方具体的真实动机和处境、而非套用标签，两者结合使用，才能把文化背景当作待验证的假设、而非直接下的结论。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch48-s1
+      - harvard-course/chapter-ch14-s1
+  - key: culture-tips-vs-stereotype-threat
+    title: 文化归纳是待验证假设，不是标签
+    from: advantage-tactics/advantage-ch46-communication-style-concept
+    to: negotiation/negotiation-ch08-stereotype-threat-concept
+    type: condition_limits
+    explanation: 《优势谈判》把美国人直接坦率等国民性格总结为可操作的谈判提示，但《谈判》中的刻板印象威胁研究表明，把这类群体标签套用在具体个人身上，反而可能激活压力、扭曲对方的真实表现，因此这类文化归纳只能作为待验证的初始假设，不能替代对具体谈判对象的观察。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch46-s1
+      - negotiation/chapter-ch08-s1
+  - key: empathy-vs-attribution-model
+    title: 同理心背后的归因心理机制
+    from: harvard-course/harvard-ch14-empathy-concept
+    to: negotiation/negotiation-ch07-appraisal-concept
+    type: different_levels
+    explanation: 《哈佛商学院谈判课》主张同理心是理解对方行为背后真实动机、而非认同这些行为；《谈判》中情绪的自我/对方归因模型进一步说明了背后的心理机制，同一负面结果归因于自己还是对方会分别引发内疚或愤怒等不同情绪并驱动不同行为，理解这一归因过程正是同理心得以奏效的心理基础。
+    evidenceSourceRefs:
+      - harvard-course/chapter-ch14-s1
+      - negotiation/chapter-ch07-s1
+  - key: face-to-face-vs-emotional-contagion
+    title: 当面沟通才能接收完整的情绪信号
+    from: advantage-tactics/advantage-ch49-face-to-face-method
+    to: negotiation/negotiation-ch07-interpersonal-mechanism
+    type: supports
+    explanation: 《优势谈判》主张能面谈就不用电话或书面沟通，因为大部分反应是非语言的；《谈判》进一步用情绪的人际影响机制解释了原因——对方的表情和语气会通过情感传染和认知推理两条路径直接影响你的判断，这类信号只有当面才能被完整接收到。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch49-s1
+      - negotiation/chapter-ch07-s2
+  - key: framing-lens-vs-gainloss-effect
+    title: 架构之力的心理机制证据
+    from: harvard-course/harvard-ch02-framing-concept
+    to: negotiation/negotiation-ch01-framing-mechanism
+    type: different_levels
+    explanation: 《哈佛商学院谈判课》把架构定义为塑造各方如何看待问题的心理镜头，是全书三大杠杆之一；《谈判》中的收益/损失框架研究则揭示了这面镜子起作用的具体心理机制，同一结果按收益还是损失呈现会让人的风险偏好发生反转，为架构之力提供了实验证据支撑。
+    evidenceSourceRefs:
+      - harvard-course/chapter-ch02
+      - negotiation/chapter-ch01-s2
+  - key: hedge-words-vs-confirmation-bias
+    title: 解读话术信号要警惕确认偏差
+    from: advantage-tactics/advantage-ch50-say-opposite-concept
+    to: negotiation/negotiation-ch05-confirmation-bias-concept
+    type: condition_limits
+    explanation: 《优势谈判》教读者主动捕捉对方口是心非的措辞信号，但《谈判》指出人在信息搜索中普遍存在确认偏差，一旦带着预设的解读框架去听，反而更容易只挑出能印证自己判断的只言片语，因此这类措辞解读必须留意自己是否只在验证既有猜测。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch50
+      - negotiation/chapter-ch05-s1
+  - key: hidden-interests-vs-position-interest
+    title: 从立场到利益是两书共通的基本功
+    from: harvard-course/harvard-ch03-hidden-interests-concept
+    to: negotiation/negotiation-ch03-position-interest-concept
+    type: convergent_conclusion
+    explanation: 《哈佛商学院谈判课》主张从立场转向隐晦利益、追问对方为何提出这一要求；《谈判》中立场与利益的区分给出了同样的核心结论，立场往往比实际需要更极端，而驱动立场的真正利益未必相互排斥，这是两本书从不同传统出发共同抵达的谈判基本功。
+    evidenceSourceRefs:
+      - harvard-course/chapter-ch03
+      - negotiation/chapter-ch03-s2
+  - key: impasse-third-party-vs-empathy-deescalation
+    title: 死胡同未必只能靠第三方
+    from: advantage-tactics/advantage-ch13-impasse-method
+    to: harvard-course/harvard-ch14-deescalation-method
+    type: diverges
+    explanation: 《优势谈判》认为陷入死胡同后，唯一的出路是引入双方都认可的中立第三方；《哈佛商学院谈判课》记录的案例显示，仅凭一方主动运用同理心弄清对方行为背后的真实处境，也可能在没有第三方介入的情况下化解看似无解的僵局，说明第三方并非唯一选项。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch13
+      - harvard-course/chapter-ch14-s1
+  - key: mpp-vs-anchoring-effect
+    title: 狮子大开口是锚定效应的实战化
+    from: advantage-tactics/advantage-ch02-mpp-method
+    to: negotiation/negotiation-ch01-anchoring-mechanism
+    type: knowledge_to_action
+    explanation: 《谈判》中的锚定与调整效应说明，第一个报出的数字会成为心理锚点，人们据此调整判断却往往调整不足；《优势谈判》的狮子大开口正是把这一效应转化为具体开局战术，通过主动抬高首次报价，把最终成交价向对己方有利的方向牵引。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch02-s1
+      - negotiation/chapter-ch01-s2
+  - key: national-tactics-vs-principles-not-tactics
+    title: 国别战术清单需要原则性边界
+    from: advantage-tactics/advantage-ch45-cross-cultural-method
+    to: harvard-course/harvard-ch20-principles-not-tactics-concept
+    type: condition_limits
+    explanation: 《优势谈判》按国家和地区列出具体的跨文化谈判提示；《哈佛商学院谈判课》则提醒具体手段极少具有普遍适用性，同一手段在不同情境下可能是明智之举也可能招致灾难，真正能广泛适用的是原则本身，这为按国别套用具体战术划定了必要的边界。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch45
+      - harvard-course/chapter-ch20
+  - key: nibble-vs-cognitive-consistency
+    title: 蚕食法利用的认知一致性心理
+    from: advantage-tactics/advantage-ch16-nibble-method
+    to: negotiation/negotiation-ch06-dissonance-mechanism
+    type: knowledge_to_action
+    explanation: 《谈判》中认知失准驱动的行为影响策略说明，人有维持信念与行为一致的内在动机，先接受微小请求会提高对更大请求的接受意愿；《优势谈判》的蚕食法正是利用这一心理机制，在对方已就主要条款做出承诺、自我强化心理最强的时刻再追加小要求。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch16
+      - negotiation/chapter-ch06-s2
+  - key: partner-reframe-vs-prisoners-dilemma
+    title: 把对手重新框定为合作方能打破囚徒困境
+    from: harvard-course/harvard-ch18-partner-concept
+    to: negotiation/negotiation-ch02-prisoners-dilemma-mechanism
+    type: knowledge_to_action
+    explanation: 《谈判》中的囚徒困境说明，当双方无法在选择前沟通时，两个理性玩家往往会趋向相互竞争这一对双方都更差的结果；《哈佛商学院谈判课》建议把对方视为合作方而非敌对方，正是在实践中主动打破这种相互猜忌导致双输的均衡的具体方法。
+    evidenceSourceRefs:
+      - harvard-course/chapter-ch18
+      - negotiation/chapter-ch02-s2
+  - key: power-taxonomy-cross-check
+    title: 两套权力来源分类互为补充
+    from: advantage-tactics/advantage-ch54-legitimate-power-concept
+    to: negotiation/negotiation-ch06-power-sources-concept
+    type: multiple_perspectives
+    explanation: 《优势谈判》把个人影响力拆解为合法力、奖赏力等8种来源，《谈判》则从信息、魅力、职位、关系和环境5个维度概括权力来源；两套分类体系部分重叠又各有侧重，合在一起能帮助谈判者更全面地盘点自己和对方各自掌握的筹码类型。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch54
+      - negotiation/chapter-ch06-s1
+  - key: seat-at-table-vs-coalition-power
+    title: 缺席的代价与联盟中的话语权悖论
+    from: harvard-course/harvard-ch11-inclusion-concept
+    to: negotiation/negotiation-ch10-power-allocation-mechanism
+    type: complementary_combination
+    explanation: 《哈佛商学院谈判课》警示被排除在谈判之外的一方往往要付出更大代价；《谈判》中联盟话语权与资源分配的非线性关系进一步说明，即使身处联盟内部，资源最强的一方有时反而最容易被排挤出局，两者共同提醒谈判者，能否真正被纳入决策本身就是需要主动争取的筹码。
+    evidenceSourceRefs:
+      - harvard-course/chapter-ch11
+      - negotiation/chapter-ch10-s2
+  - key: win-win-feeling-vs-subjective-outcome
+    title: 双赢的核心是主观感受而非客观条款
+    from: advantage-tactics/advantage-ch65-win-win-redefined-concept
+    to: negotiation/negotiation-ch04-subjective-objective-concept
+    type: convergent_conclusion
+    explanation: 《优势谈判》主张双赢的关键不在于双方收益是否对等，而在于双方是否都从主观上感觉自己赢了；《谈判》中主观结果与客观结果的区分从行为科学角度印证了同一结论，研究表明主观结果对满意度的影响不亚于甚至超过客观条款本身。
+    evidenceSourceRefs:
+      - advantage-tactics/chapter-ch65
+      - negotiation/chapter-ch04-s1

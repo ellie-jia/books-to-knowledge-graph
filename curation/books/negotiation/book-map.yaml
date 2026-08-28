@@ -1,0 +1,629 @@
+book: negotiation
+short_title: 谈判学
+focus_summary: 以社会心理学和行为决策研究为基础，系统梳理谈判的认知框架、动机结构、权力与影响策略、情绪与社会身份因素，以及代理谈判和多方联盟等扩展情境，为理解和分析谈判提供一套完整的分析框架。
+sources:
+  chapter-ch01-s1:
+    chapterHint: 第1章 克里斯的“甲壳虫”——谈判的要素
+    rangeHint: p001-p064
+    quoteHint: 一些谈判者专注于通过谈判可以获得的收益（最大化收益），而另一些谈判者则首先力图限制损失（最小化损失）。由于在心理上损失大于收益，因此，不同于收益框架
+  chapter-ch01-s2:
+    chapterHint: 第1章 克里斯的“甲壳虫”——谈判的要素
+    rangeHint: p065-p123
+    quoteHint: 在拍卖中，锚定效应具有相反的效果。请注意，以低价出售的商品最终要比起拍价高的商品卖得贵。
+  chapter-ch02-s1:
+    chapterHint: 第2章 影响谈判的人际关系——相互依赖和利益分歧
+    rangeHint: p001-p064
+    quoteHint: 从第2章开始，我们将研究关系。谈判的过程涉及个人间的互动，从定义上讲是人际关系。显然，并非所有关系都具有相同的性质。人们区分家庭关系、朋友关系、同事关系，以及点头之交。有些关系是分成等级的
+  chapter-ch02-s2:
+    chapterHint: 第2章 影响谈判的人际关系——相互依赖和利益分歧
+    rangeHint: p065-p079
+    quoteHint: 第三种是各方有一个共同目标（称为超级目标），并且每个人的利益是可以同时实现的（请回顾“正相互依赖”），但各方实现这一共同目标的方法并不一致（分歧可能会破坏合作局面）。在一个组织中
+  chapter-ch03-s1:
+    chapterHint: 第3章 知己知彼——掌握双方的动机
+    rangeHint: p001-p064
+    quoteHint: 除了关注利益和关系之外，还有其他类型的动机。人们从谈判中获得的满意度将取决于四个因素：结果评估（他们称其为实用性结果）、关系评估、自我评估和程序评估。我们已经提到了前两个因素，那另外两个呢？
+  chapter-ch03-s2:
+    chapterHint: 第3章 知己知彼——掌握双方的动机
+    rangeHint: p065-p076
+    quoteHint: 谈判的动机是通过立场和要求来表达的。这些立场是处理冲突的障碍，因为个人认同它们。反应性贬值现象加剧了这一问题。
+  chapter-ch04-s1:
+    chapterHint: 第4章 “赢得对手”比“赢得谈判”更重要——满意度
+    rangeHint: p001-p064
+    quoteHint: 除了强调主观结果对谈判者的重要性以外，还有两个关键方面。一是个人感到的满意度与结果的真实程度几乎没有关系。这告诉我们，个人实际上很难正确分析他们从谈判中获得的信息
+  chapter-ch04-s2:
+    chapterHint: 第4章 “赢得对手”比“赢得谈判”更重要——满意度
+    rangeHint: p065-p077
+    quoteHint: · 关系类型：在短期关系中，满意度与获得的客观结果直接相关；在长期关系中，获得收益的多少并不决定满意度。能够区分并以不同的方式应对长期和短期关系，将对满意应大有助益。
+  chapter-ch05-s1:
+    chapterHint: 第5章 顺利开展谈判的前提——获取对方的信息
+    rangeHint: p001-p064
+    quoteHint: 信息虽然重要，但不必大量提供。首先，过多的信息会扼杀有效信息的接收，并可能导致谈判者认知超载。其次，信息过剩可能会将不相关的信息引入谈判。因此，要提供高质量的信息
+  chapter-ch05-s2:
+    chapterHint: 第5章 顺利开展谈判的前提——获取对方的信息
+    rangeHint: p065-p080
+    quoteHint: 因此，如果您想增加个人收益，且累积结果对您来说并不重要，那么收集关于对方的信息可能会逐渐减少您的收益，特别是涉及对方的立场而非根本利益的信息。
+  chapter-ch06-s1:
+    chapterHint: 第6章 掌握谈判的杠杆——战略和战术
+    rangeHint: p001-p064
+    quoteHint: 职位与潜在的影响力相对应。它描述了一个人获得其想要的东西和/或强迫他人按照自己的意愿行事的能力。当他行使职权时，可以采取多种形式，从最激进的（如独断专行）到最温和的，以及最积极的（如指导）。
+  chapter-ch06-s2:
+    chapterHint: 第6章 掌握谈判的杠杆——战略和战术
+    rangeHint: p065-p127
+    quoteHint: · 在关系和利益都不重要的情况下回避冲突：当与对方的关系和利益都不重要时。虽然回避似乎是一种“非策略”，但它可以为激烈冲突提供有效的冷静期。
+  chapter-ch07-s1:
+    chapterHint: 第7章 不可避免和难以控制——情绪的力量
+    rangeHint: p001-p064
+    quoteHint: 谈判中用来调节情绪的另一大策略是表达抑制。专家有时建议谈判者遵守沉默规则，以避免传递可能为对方所利用的信息。与此相同的逻辑是抑制情绪表达。这种情绪抑制类似于扑克玩家所注重的无表情（扑克脸）
+  chapter-ch07-s2:
+    chapterHint: 第7章 不可避免和难以控制——情绪的力量
+    rangeHint: p065-p105
+    quoteHint: 每个社会都有一套信念，它们根据背景定义了适合使用的情绪。当您所面对的谈判者是西方人时，表达愤怒将很容易被接受。相反地，在与亚洲谈判者的谈判中请抑制您的消极情绪
+  chapter-ch08-s1:
+    chapterHint: 第8章 谈判桌前的他和她——性别差异
+    rangeHint: p001-p064
+    quoteHint: 尽管近几十年来，女性地位已经有了明显的提升，但在企业中担任高级职位的男女人数仍然存在巨大差距。只要处于金字塔尖的领域没有实现一定的性别平等，性别问题就会一直延续下去。性别平等至关重要
+  chapter-ch08-s2:
+    chapterHint: 第8章 谈判桌前的他和她——性别差异
+    rangeHint: p065-p087
+    quoteHint: · 改变观念：将谈判能力定义为与男性和女性特征均息息相关；重新定义谈判中的成功；认识到认真倾听、善于合作、良好的社交能力与自信、好斗的性格同样重要。
+  chapter-ch09-s1:
+    chapterHint: 第9章 找个谈判高手——代理谈判
+    rangeHint: p001-p064
+    quoteHint: 选择谈判代表的第三个心理层面的决定因素与选择人在其团体中所处的位置有关。我们已经谈到过“相似性吸引”的现象。这一观点表明，群体中的标准成员或特殊成员都喜欢选择自己的同类
+  chapter-ch09-s2:
+    chapterHint: 第9章 找个谈判高手——代理谈判
+    rangeHint: p065-p128
+    quoteHint: 与行动挂钩或与绩效挂钩，与代理人签订哪一种合约会有更有利？这个问题取决于委托人控制代理人的能力。在理想情况下，委托人不仅有观察代理人行为的能力，也具有评估这些行为质量的能力。在这种情况下
+  chapter-ch09-s3:
+    chapterHint: 第9章 找个谈判高手——代理谈判
+    rangeHint: p129-p186
+    quoteHint: 当在内部挑选代理人时，您要当心具有特殊成员特征的代表。为消除疑虑、更舒适地置身于群体中，如果这些人认为进攻型行为符合群体预期，他们可能会过度采取进攻策略。
+  chapter-ch10-s1:
+    chapterHint: 第10章 在多方博弈中获得更多——联盟
+    rangeHint: p001-p064
+    quoteHint: 研究结果显示，优势联盟成员与非优势联盟成员在上述问题上持有不同的观点。如图17所示，与非成员相比
+  chapter-ch10-s2:
+    chapterHint: 第10章 在多方博弈中获得更多——联盟
+    rangeHint: p065-p117
+    quoteHint: 传统的观点认为，资源是选择的前提。资源的作用在于，能确认一个个体可以成功加入的潜在联盟的数量和规模。 研究者将其称为资源的战略功能。
+  chapter-ch11:
+    chapterHint: 结 语
+    rangeHint: p001-p012
+    quoteHint: 有些人不相信谈判是解决冲突的一种方式。要与这类人进行谈判是有难度，甚至是不现实的。在这种情况下，第一次谈判的重点不是谈判中的冲突，而是就是否开展谈判这一行为进行谈判。
+  chapter-ch12:
+    chapterHint: 致 谢
+    rangeHint: p001-p023
+    quoteHint: 也可以在我的网站（周读）www.ireadweek.com 或www.newireadweek.com 自行下载
+themes:
+  - key: negotiation-theme-fundamentals
+    title: 谈判的基本框架
+    summary: 本主题勾勒谈判分析的起点概念。可达成协议的空间划定了协议存在的可能性边界，分配与综合谈判被理解为同一连续统一体的两极。谈判前的基点准备与锚定、收益/损失框架，共同决定了谈判者进场时的心理起点。
+    sourceRefs:
+      - chapter-ch01-s1
+      - chapter-ch01-s2
+    itemRefs:
+      - negotiation-ch01-zopa-concept
+      - negotiation-ch01-continuum-concept
+      - negotiation-ch01-anchor-method
+      - negotiation-ch01-anchoring-mechanism
+      - negotiation-ch01-framing-mechanism
+  - key: negotiation-theme-interdependence
+    title: 相互依赖与竞合动态
+    summary: 本主题分析双方关系结构如何塑造谈判的竞合走向。独立、依赖与相互依赖三种关系决定了谈判能否发生，正负相互依赖、零和偏见与感知分歧类型进一步划分了竞合的具体形态。自我实现预言和囚徒困境说明竞争性预期如何在互动中变成现实。
+    sourceRefs:
+      - chapter-ch02-s1
+      - chapter-ch02-s2
+    itemRefs:
+      - negotiation-ch02-interdependence-concept
+      - negotiation-ch02-positive-negative-concept
+      - negotiation-ch02-zero-sum-bias-concept
+      - negotiation-ch02-divergence-types-concept
+      - negotiation-ch02-selffulfilling-mechanism
+      - negotiation-ch02-prisoners-dilemma-mechanism
+  - key: negotiation-theme-motives-positions
+    title: 动机与立场
+    summary: 本主题区分谈判者真正追求的东西与他们说出口的要求。有形动机与无形动机、满意度的四个来源和禀赋效应说明了立场背后隐藏的心理诉求。立场与利益的区分及利益导向谈判法，则提供了从对峙立场转向共同利益的具体路径。
+    sourceRefs:
+      - chapter-ch03-s1
+      - chapter-ch03-s2
+    itemRefs:
+      - negotiation-ch03-tangible-intangible-concept
+      - negotiation-ch03-satisfaction-concept
+      - negotiation-ch03-endowment-concept
+      - negotiation-ch03-position-interest-concept
+      - negotiation-ch03-interest-method
+  - key: negotiation-theme-satisfaction
+    title: 谈判满意度的心理机制
+    summary: 本主题探讨满意度为何常常与客观结果脱节。主客观结果的区分和满意度的比较系统说明了评价标准如何左右主观感受，差强人意偏见与自我表现高估偏见揭示了两种常见的判断误区。反事实思维则解释了人们如何通过与假想结果的比较来重新评价同一个结果。
+    sourceRefs:
+      - chapter-ch04-s1
+      - chapter-ch04-s2
+    itemRefs:
+      - negotiation-ch04-subjective-objective-concept
+      - negotiation-ch04-comparison-concept
+      - negotiation-ch04-bias-concept
+      - negotiation-ch04-satisfaction-method
+      - negotiation-ch04-counterfactual-mechanism
+  - key: negotiation-theme-cognitive-bias
+    title: 认知偏差与信息处理
+    summary: 本主题聚焦谈判者在信息处理过程中的系统性偏差。社交投射效应、反应性贬值与确认偏差分别说明了人们如何误判对方的偏好、低估对方的提案、以及选择性搜集信息。谈判信息获取与共享方法和归因偏差—自证预言循环，进一步说明了这些偏差如何在互动中被放大或被主动纠正。
+    sourceRefs:
+      - chapter-ch05-s1
+      - chapter-ch05-s2
+    itemRefs:
+      - negotiation-ch05-projection-concept
+      - negotiation-ch05-reactive-devaluation-concept
+      - negotiation-ch05-confirmation-bias-concept
+      - negotiation-ch05-info-method
+      - negotiation-ch05-attribution-loop-mechanism
+  - key: negotiation-theme-power-influence
+    title: 权力与影响策略
+    summary: 本主题讨论权力的来源及其转化为影响力的具体手法。权力的五种来源和认知框架策略说明了谈判者可以调动的资源与话术工具，双重关注模型与各有取舍的交换战略提供了应对分歧、创造价值的系统方法。权力对信息处理的影响和认知失准驱动的行为策略，则揭示了这些手法背后的心理机制。
+    sourceRefs:
+      - chapter-ch06-s1
+      - chapter-ch06-s2
+    itemRefs:
+      - negotiation-ch06-power-sources-concept
+      - negotiation-ch06-framing-concept
+      - negotiation-ch06-dual-concern-method
+      - negotiation-ch06-logrolling-method
+      - negotiation-ch06-power-effect-mechanism
+      - negotiation-ch06-dissonance-mechanism
+  - key: negotiation-theme-emotion
+    title: 情绪在谈判中的作用
+    summary: 本主题说明情绪并非谈判的干扰项，而是深度参与决策和互动的变量。情绪对认知加工的影响和情绪的自我/对方归因模型解释了情绪如何改变判断本身。谈判情绪调节法和情绪的人际影响机制，则说明了谈判者可以如何有意识地管理和运用情绪信号。
+    sourceRefs:
+      - chapter-ch07-s1
+      - chapter-ch07-s2
+    itemRefs:
+      - negotiation-ch07-cognitive-effect-concept
+      - negotiation-ch07-appraisal-concept
+      - negotiation-ch07-emotion-regulation-method
+      - negotiation-ch07-interpersonal-mechanism
+  - key: negotiation-theme-identity
+    title: 社会身份与谈判
+    summary: 本主题考察性别等社会身份如何系统性影响谈判过程和结果。谈判中的性别行为差异与刻板印象威胁说明了身份压力的来源，社交反弹效应和睾丸素信念揭示了这种压力被误解或被放大的具体机制。应对谈判性别差异的策略则提供了主动抵消这些不利影响的思路。
+    sourceRefs:
+      - chapter-ch08-s1
+      - chapter-ch08-s2
+    itemRefs:
+      - negotiation-ch08-behavior-diff-concept
+      - negotiation-ch08-stereotype-threat-concept
+      - negotiation-ch08-gender-strategy-method
+      - negotiation-ch08-backlash-mechanism
+      - negotiation-ch08-testosterone-belief-mechanism
+  - key: negotiation-theme-agents
+    title: 代理谈判
+    summary: 本主题讨论委托他人代为谈判时需要处理的独特问题。何时选择代理谈判和委托与管理代理人的方法说明了决策和治理框架，向代理人透露保留点的锚定风险与委托-代理问题的激励权衡，则揭示了委托关系中容易被忽视的心理和制度风险。
+    sourceRefs:
+      - chapter-ch09-s1
+      - chapter-ch09-s2
+      - chapter-ch09-s3
+    itemRefs:
+      - negotiation-ch09-when-agent-concept
+      - negotiation-ch09-agent-management-method
+      - negotiation-ch09-reservation-disclosure-mechanism
+      - negotiation-ch09-principal-agent-mechanism
+  - key: negotiation-theme-coalitions
+    title: 多方谈判与联盟
+    summary: 本主题探讨超过两方参与时谈判呈现出的独特动态。联盟的类型与特征说明了不同联盟形成的动机和稳定性差异，联盟组建与维护方法提供了参与或发起联盟的实践思路。联盟话语权与资源分配的非线性关系则揭示了资源最多者未必掌握最大话语权这一反直觉现象。
+    sourceRefs:
+      - chapter-ch10-s1
+      - chapter-ch10-s2
+    itemRefs:
+      - negotiation-ch10-coalition-types-concept
+      - negotiation-ch10-coalition-method
+      - negotiation-ch10-power-allocation-mechanism
+  - key: negotiation-theme-synthesis
+    title: 全书核心主题总结
+    summary: 本主题收束全书，对贯穿各章的核心结论做一次整体回顾。它重申了谈判的整合潜力常被低估、竞争与合作双重动机始终并存等反复出现的观察。这为读者提供了一个居高临下审视全书知识体系的视角。
+    sourceRefs:
+      - chapter-ch11
+    itemRefs:
+      - negotiation-ch11-themes-concept
+items:
+  - key: negotiation-ch01-zopa-concept
+    type: principle
+    title: 可达成协议的空间（ZOPA）
+    summary: 可达成协议的空间由双方保留点共同决定：卖方保留点低于买方保留点时空间为正，协议在理论上可能达成，反之则不可能达成任何协议。
+    sourceRefs:
+      - chapter-ch01-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch01-continuum-concept
+    type: principle
+    title: 分配谈判与综合谈判的统一体
+    summary: 分配谈判与综合谈判并非两个截然不同的系统，而是同一连续统一体的两极，现实中的谈判很少是纯粹的竞争或纯粹的合作。
+    sourceRefs:
+      - chapter-ch01-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch01-anchor-method
+    type: method
+    title: 谈判前基点准备法
+    summary: 在准备任何一场正式谈判时，应事先设定目标、底线和开场条件，避免临场被对方的报价或框架牵着走。
+    sourceRefs:
+      - chapter-ch01-s1
+      - chapter-ch01-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch01-anchoring-mechanism
+    type: claim
+    title: 锚定与调整效应
+    summary: 第一次报价等基准会成为决策的心理锚点，人们据此调整判断却往往调整不足，导致最终结果向锚点方向偏移，数字精确的报价比整数报价的锚定效果更强。
+    sourceRefs:
+      - chapter-ch01-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch01-framing-mechanism
+    type: claim
+    title: 收益/损失框架对谈判行为的影响
+    summary: 同一结果按收益还是损失描述会使人们的风险偏好反转：收益框架下人们偏好规避风险，损失框架下人们更愿冒险，自认处于亏损状态的谈判者会设更高期望、更难让步。
+    sourceRefs:
+      - chapter-ch01-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch02-interdependence-concept
+    type: principle
+    title: 独立、依赖与相互依赖三种关系
+    summary: 双方彼此独立时谈判无从谈起，依赖关系中权利分配失衡，唯有相互依赖——各方都需要对方才能实现自身目标——才是谈判得以发生的基础。
+    sourceRefs:
+      - chapter-ch02-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch02-positive-negative-concept
+    type: principle
+    title: 正相互依赖与负相互依赖统一体
+    summary: 负相互依赖指各方目标根本对立、一方所得即另一方所失的零和情况，正相互依赖指各方目标不完全排斥、可部分甚至完全同时实现，但正相互依赖并不保证结果对双方都有利。
+    sourceRefs:
+      - chapter-ch02-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch02-zero-sum-bias-concept
+    type: principle
+    title: 零和偏见
+    summary: 零和偏见指谈判者主观认定的竞争程度高于情境客观竞争程度的倾向，即便客观条件本可支持共赢，也会增加需求性行为、损害合作、推动谈判者转向分配式策略。
+    sourceRefs:
+      - chapter-ch02-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch02-divergence-types-concept
+    type: principle
+    title: 感知分歧的三种类型
+    summary: 感知分歧可分为目标根本冲突型、资源争夺型和方法分歧型三类，其中资源争夺型在深入沟通后常能发现双方真实利益其实并不冲突。
+    sourceRefs:
+      - chapter-ch02-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch02-selffulfilling-mechanism
+    type: claim
+    title: 竞争性期望的自我实现机制
+    summary: 人们对谈判抱有的竞争性预期会通过自证预言和确认偏误两条路径得到印证：预期会微妙地改变自身行为并借互惠标准引发对方的对应反应，从而验证最初的预期。
+    sourceRefs:
+      - chapter-ch02-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch02-prisoners-dilemma-mechanism
+    type: claim
+    title: 囚徒困境的合作—竞争动态
+    summary: 当单方叛逃收益大于相互合作、相互合作收益大于相互竞争、且双方无法在选择前沟通时即构成囚徒困境，单次博弈中两个理性玩家会趋向对双方都更差的相互竞争这一纳什均衡。
+    sourceRefs:
+      - chapter-ch02-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch03-tangible-intangible-concept
+    type: principle
+    title: 有形动机与无形动机
+    summary: 有形动机是与谈判主题直接相关的具体诉求，如价格或薪资；无形动机则是驱动谈判者行为、却不与主题直接相关的因素，如维护面子、自尊或价值观。
+    sourceRefs:
+      - chapter-ch03-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch03-satisfaction-concept
+    type: principle
+    title: 谈判满意度的四个来源
+    summary: 谈判满意度取决于结果评估、关系评估、自我评估和程序评估四个因素的综合，其中对程序公平性的评估往往与对结果本身的评估同样重要。
+    sourceRefs:
+      - chapter-ch03-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch03-endowment-concept
+    type: principle
+    title: 禀赋效应与拥有效应
+    summary: 人一旦拥有某物，该物品在其眼中的价值就会提高，卖方索价常两倍于买方估价，其心理基础是损失规避——失去已拥有之物的痛苦大于获得同等收益的快乐。
+    sourceRefs:
+      - chapter-ch03-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch03-position-interest-concept
+    type: principle
+    title: 立场与利益的区分
+    summary: 立场是谈判中提出的具体要求，往往比实际需要更极端，因为谈判者会对立场产生认同和拥有感；利益则是促使谈判者提出立场的真正动机，立场对立的双方利益未必相互排斥。
+    sourceRefs:
+      - chapter-ch03-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch03-interest-method
+    type: method
+    title: 利益导向谈判法
+    summary: 当谈判陷入立场对峙时，应转而追问双方提出各自立场背后的真实利益，寻找比表面要求更能同时满足各方需求的解决方案。
+    sourceRefs:
+      - chapter-ch03-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch04-subjective-objective-concept
+    type: principle
+    title: 主观结果与客观结果
+    summary: 客观结果指谈判达成的具体条款和经济成果，主观结果指与对方关系、程序公平感和自我形象相关的心理体验，研究表明主观结果对满意度的影响不亚于甚至超过客观结果。
+    sourceRefs:
+      - chapter-ch04-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch04-comparison-concept
+    type: principle
+    title: 满意度的比较系统
+    summary: 满意度取决于把结果与过去结果、期望点或保留点等基准比较后是自上而下还是自下而上，以保留点为基准比以期望点为基准更容易产生令人满意的自上而下比较。
+    sourceRefs:
+      - chapter-ch04-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch04-bias-concept
+    type: principle
+    title: 差强人意偏见与自我表现高估偏见
+    summary: 差强人意偏见指人们倾向于满足于尚可的结果而非持续追求最优协议，自我表现高估偏见指人们即使客观结果不佳，也常常认为自己的谈判表现不错。
+    sourceRefs:
+      - chapter-ch04-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch04-satisfaction-method
+    type: method
+    title: 主动提升谈判满意度的方法
+    summary: 希望在达成协议后维持与对方的良好关系、确保协议被切实履行时，应主动关注对方的主观体验，而不只是盯着客观条款本身。
+    sourceRefs:
+      - chapter-ch04-s1
+      - chapter-ch04-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch04-counterfactual-mechanism
+    type: claim
+    title: 反事实思维对满意度的影响
+    summary: 满意度不直接取决于结果好坏，而取决于结果与本可能发生之事的比较，方向可以是想到本可以更好而降低满意度，也可以是想到本可以更差而提升满意度。
+    sourceRefs:
+      - chapter-ch04-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch05-projection-concept
+    type: principle
+    title: 社交投射效应（虚假共识效应）
+    summary: 人们倾向于认为他人的行为、感受和意见与自己相似，在合作情境中更明显，若错误假设对方重视的议题优先级与自己相同，反而会妨碍发现真正的双赢空间。
+    sourceRefs:
+      - chapter-ch05-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch05-reactive-devaluation-concept
+    type: principle
+    title: 反应性贬值
+    summary: 仅因提案由对方而非自己提出，就轻视或低估该提案价值的倾向，既可能表现为不了解内容就自动贬低，也可能表现为分析时对模糊要素的解读受既有印象左右。
+    sourceRefs:
+      - chapter-ch05-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch05-confirmation-bias-concept
+    type: principle
+    title: 信息搜索中的确认偏差
+    summary: 谈判者倾向寻求证实而非反驳自己预期的信息：对对方抱有竞争性预期者会提出更具竞争性的问题，抱有合作性预期者会提出更多合作性问题，这种倾向与自身实际意愿无关。
+    sourceRefs:
+      - chapter-ch05-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch05-info-method
+    type: method
+    title: 谈判信息获取与共享方法
+    summary: 准备或进行谈判时，需要主动判断该搜集多少对方信息，以及是否、以何种方式向对方披露己方信息，而不是被动接受默认的信息不对称。
+    sourceRefs:
+      - chapter-ch05-s1
+      - chapter-ch05-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch05-attribution-loop-mechanism
+    type: claim
+    title: 归因偏差与自证预言的循环
+    summary: 基本归因错误使人倾向用对方的人格特质而非情境因素解释其行为，这类归因会驱动确认偏差式的后续判断，并最终通过自证预言固化最初印象。
+    sourceRefs:
+      - chapter-ch05-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch06-power-sources-concept
+    type: principle
+    title: 谈判者权利的五种来源
+    summary: 谈判者的权利来自信息优势、个人魅力、职位权利、关系权利和环境背景优势五种来源，权利本质上是一种主观感知，可能偏离客观现实并系统性影响谈判行为和结果。
+    sourceRefs:
+      - chapter-ch06-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch06-framing-concept
+    type: principle
+    title: 认知影响的框架策略
+    summary: 谈判者可通过基准、收益/损失、情感/理性、整体/部分、相对/绝对、短期/长期、公平/平等等多种框架方式，引导对方从有利于己方的角度重新看待情境。
+    sourceRefs:
+      - chapter-ch06-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch06-dual-concern-method
+    type: method
+    title: 双重关注模型——五大分歧管理策略选择法
+    summary: 应分别评估自我关注（利益）和他人关注（关系）这两个独立维度，据此在强制、迁就、解决问题、回避、妥协五种分歧管理策略中做出选择，而非固守单一策略。
+    sourceRefs:
+      - chapter-ch06-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch06-logrolling-method
+    type: method
+    title: 各有取舍的交换战略
+    summary: 当谈判涉及多个议题且各方优先级明显不同时，应在对方看重、己方不太看重的议题上让步，换取对方在己方最看重的议题上做出对等让步。
+    sourceRefs:
+      - chapter-ch06-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch06-power-effect-mechanism
+    type: claim
+    title: 权利对信息处理与策略选择的影响
+    summary: 弱势方因需预测强势方意图而更深入搜索处理信息、多提诊断性问题；强势方更依赖启发式判断、多提倾向性问题，权利更大者提出和获得的更多，也更容易动用惩罚和威胁。
+    sourceRefs:
+      - chapter-ch06-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch06-dissonance-mechanism
+    type: claim
+    title: 认知失准驱动的行为影响策略
+    summary: 人有维持信念与行为一致的内在动机，登门槛效应利用这一点先让对方接受微小请求以提高其对更大请求的接受意愿，门面效应则先提出会被拒绝的夸张请求再回落到合理要求。
+    sourceRefs:
+      - chapter-ch06-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch07-cognitive-effect-concept
+    type: principle
+    title: 情绪对认知加工的影响
+    summary: 情绪一致效应使人做出与当前情绪方向一致的判断，面对原因模糊的消极事件，愤怒的人倾向高估对方责任，悲伤的人则能更准确地分析原因，快乐和愤怒都更依赖启发式判断。
+    sourceRefs:
+      - chapter-ch07-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch07-appraisal-concept
+    type: principle
+    title: 情绪的自我/对方归因行为模型
+    summary: 情绪不仅取决于事件本身的正负价值，还取决于其被归因于自己还是对方：成功归于自己产生自豪并倾向保留收益，失败归于对方产生愤怒并增加竞争和支配倾向。
+    sourceRefs:
+      - chapter-ch07-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch07-emotion-regulation-method
+    type: method
+    title: 谈判情绪调节法
+    summary: 谈判过程中察觉自己情绪波动、或需要有意识地向对方传递情绪信号时，应主动调节情绪表达而非任其自然流露，以免情绪反过来主导谈判走向。
+    sourceRefs:
+      - chapter-ch07-s1
+      - chapter-ch07-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch07-interpersonal-mechanism
+    type: claim
+    title: 情绪的人际影响机制
+    summary: 情绪对他人的影响通过情感传染（本能模仿对方表情并因此产生对应情绪，自动化过程）和认知推理（把对方情绪当信息来源分析并据此调整行为）两条并行路径发生。
+    sourceRefs:
+      - chapter-ch07-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch08-behavior-diff-concept
+    type: principle
+    title: 谈判中的性别行为差异
+    summary: 相较男性，女性在陌生或竞争性谈判任务中自信心更低、设定的目标和期望值更低，而更高的目标和期望值通常带来更好的结果；女性也更倾向将谈判视为长期关系的一环。
+    sourceRefs:
+      - chapter-ch08-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch08-stereotype-threat-concept
+    type: principle
+    title: 刻板印象威胁
+    summary: 当消极的性别刻板印象被激活、且当前任务可被用来验证该刻板印象时，目标群体成员会承受额外心理压力，这种压力消耗认知资源、损害表现，进而自我强化刻板印象。
+    sourceRefs:
+      - chapter-ch08-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch08-gender-strategy-method
+    type: method
+    title: 应对谈判性别差异的策略
+    summary: 处于因社会身份在谈判中可能受到不同对待的一方，或希望减少这种差异对结果的影响时，可运用针对性策略主动抵消刻板印象威胁和社交反弹带来的不利影响。
+    sourceRefs:
+      - chapter-ch08-s1
+      - chapter-ch08-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch08-backlash-mechanism
+    type: claim
+    title: 女性自我倡导的社交反弹效应
+    summary: 主动为自己争取利益的人本身就更容易招致对方合作意愿降低的反弹，但这一效应在女性身上远比男性显著，女性通过自我营销获得能力认可的同时常招致对社交能力的负面评价。
+    sourceRefs:
+      - chapter-ch08-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch08-testosterone-belief-mechanism
+    type: claim
+    title: 睾丸素信念对谈判行为的影响
+    summary: 与睾丸素增强攻击性的流行观念相反，实验显示施用睾丸素的女性在最后通牒博弈中提出的分配方案反而更公平，因为睾丸素更多驱动地位追求而非攻击性本身。
+    sourceRefs:
+      - chapter-ch08-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch09-when-agent-concept
+    type: principle
+    title: 何时选择代理谈判
+    summary: 适合委托代理人的情形包括团体规模过大、己方缺乏专业知识或时间、易代入过多情绪；而与谈判对象关系本身极佳等情形则不适合委托，需逐案判断。
+    sourceRefs:
+      - chapter-ch09-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch09-agent-management-method
+    type: method
+    title: 委托与管理代理人的方法
+    summary: 决定委托代理人谈判时，需要设计委托协议、把握信息披露时机、明确授权范围、建立适度问责机制，并在保护委托人利益与激发代理人创造力之间取得平衡。
+    sourceRefs:
+      - chapter-ch09-s1
+      - chapter-ch09-s2
+      - chapter-ch09-s3
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch09-reservation-disclosure-mechanism
+    type: claim
+    title: 向代理人透露保留点的锚定风险
+    summary: 委托人向代理人透露保留点会产生锚定效应，使成交结果向该预期靠拢而不利于委托人，但完全不透露又会让代理人缺乏把握、更容易陷入僵局，需分阶段折中处理。
+    sourceRefs:
+      - chapter-ch09-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch09-principal-agent-mechanism
+    type: claim
+    title: 委托-代理问题与激励合约的权衡
+    summary: 当代理人与委托人利益不完全一致时可能出现投机行为，即委托-代理问题，委托人可通过与行动挂钩或与结果挂钩两类合约协调双方利益，各有其适用情形和风险。
+    sourceRefs:
+      - chapter-ch09-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch10-coalition-types-concept
+    type: principle
+    title: 联盟的类型与特征
+    summary: 联盟是为在特定问题上共同坚持某一立场而结成的政治性关系网络，规模适中者最为稳固，可分为出于主观意愿组建的计划联盟和因偶发共同利益形成的其他类型。
+    sourceRefs:
+      - chapter-ch10-s1
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch10-coalition-method
+    type: method
+    title: 联盟组建与维护方法
+    summary: 身处多方谈判、希望联合他人巩固自身地位，或需要判断是否及如何加入他人发起的联盟时，应有意识地评估联盟规模和成员构成对稳定性的影响。
+    sourceRefs:
+      - chapter-ch10-s1
+      - chapter-ch10-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch10-power-allocation-mechanism
+    type: claim
+    title: 联盟话语权与资源分配的非线性关系
+    summary: 联盟中成员的实际话语权并不与其掌握的资源成正比，资源最强的一方反而常被排除在联盟之外，因为较弱的成员结盟即可达成目标、且更不易被过度索取。
+    sourceRefs:
+      - chapter-ch10-s2
+    provenance: author_explicit
+    titleSource: curated_label
+  - key: negotiation-ch11-themes-concept
+    type: principle
+    title: 贯穿全书的五个核心主题
+    summary: 结语归纳了贯穿全书的五个主题：谈判的整合潜力常被低估、谈判混合竞争与合作双重动机、动机认知偏差影响深远、权力与情绪塑造过程、个体与情境差异不可忽视。
+    sourceRefs:
+      - chapter-ch11
+    provenance: author_explicit
+    titleSource: curated_label
+relations: []
+retiredKeys:
+  items: []
+  relations: []
+  sources: []

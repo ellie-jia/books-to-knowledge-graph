@@ -1,0 +1,20 @@
+schemaVersion: 1
+bookKey: harvard-course
+chapterKey: ch21
+summary:
+  text: 本章为"关于作者"介绍（哈佛商学院教授迪帕克·马哈拉的履历、著作与咨询工作）及全书107条学术引注和文献出处列表，不包含谈判理论或实践相关的正文知识内容。
+  sourceRefs:
+    - chapter-ch21-s1
+    - chapter-ch21-s2
+concepts: []
+methods: []
+mechanisms: []
+conditions: []
+limitations:
+  - key: harvard-ch21-frontmatter-limitation
+    text: 本章是作者简介与全书注释、文献引用列表，未涉及任何谈判理论或实践知识，不构成可提炼的语义内容。
+    sourceRefs:
+      - chapter-ch21-s1
+      - chapter-ch21-s2
+    promotedNodeRefs: []
+zeroPromotionReason: 当前策展 profile 未将本章语义单元提升为图谱节点。

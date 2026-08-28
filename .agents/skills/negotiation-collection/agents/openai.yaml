@@ -1,0 +1,4 @@
+interface:
+  display_name: "negotiation-collection"
+  short_description: "基于3本书的可追溯概念、方法、比较、证据与原文定位"
+  default_prompt: "使用 $negotiation-collection 回答一个书单相关问题，并给出证据与原文位置。"

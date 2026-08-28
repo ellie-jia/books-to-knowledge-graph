@@ -1,0 +1,233 @@
+type: local-bridges
+title: 跨书连接导读
+bridges:
+  - key: bridge-power-taxonomy-cross-check
+    title: 两套权力来源分类互为补充
+    reason: 两本书独立提出的权力来源分类体系高度互补，是读者建立整体权力认知的最佳入口。
+    priority: 1
+    requiredForRelease: true
+    coreEdgeKeys:
+      - collection/power-taxonomy-cross-check
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 1
+      nodeKeys:
+        - advantage-tactics/advantage-ch54-legitimate-power-concept
+        - negotiation/negotiation-ch06-power-sources-concept
+      edgeKeys:
+        - collection/power-taxonomy-cross-check
+    guide:
+      summary: 《优势谈判》的8种个人实力来源和《谈判》的5种权力来源，是两套独立提出、部分重叠又各有侧重的分类体系，合在一起使用能帮助谈判者更完整地盘点场上各方掌握的筹码类型。
+      conclusion: 读完这条桥梁后，建议在准备下一场谈判时，分别用两套分类体系各自过一遍自己和对方的筹码清单，而不是只套用其中一套，往往能发现单一框架会遗漏的筹码。
+      steps:
+        - key: power-taxonomy-cross-check-step-1
+          title: 对照两套分类，逐项盘点己方与对方的筹码
+          explanation: 先用《优势谈判》的8种个人实力逐一检查自己和对方分别拥有哪些，再用《谈判》的5种权力来源做第二遍检查，记录两套体系各自额外发现的筹码。
+          why: 单一分类体系的类目划分方式会天然引导使用者只沿着该体系的类目去搜索，容易系统性遗漏另一套体系才会突出强调的筹码类型。
+          how:
+            - 列出《优势谈判》8种实力：合法力、奖赏力、强制力、感召力、领袖力、专长力、情境力、信息力
+            - 列出《谈判》5种来源：信息优势、个人魅力、职位权利、关系权利、环境背景优势
+            - 逐项标注己方与对方在每一项上的强弱
+            - 汇总两份清单，标出只在其中一套体系里出现的筹码
+          nodeKeys:
+            - advantage-tactics/advantage-ch54-legitimate-power-concept
+            - negotiation/negotiation-ch06-power-sources-concept
+          edgeKeys:
+            - collection/power-taxonomy-cross-check
+          sourceRefs:
+            - advantage-tactics/chapter-ch54
+            - negotiation/chapter-ch06-s1
+      conditions:
+        - text: 两套体系都强调，权力本质上是一种主观感知，实际掌握的筹码是否转化为影响力，取决于对方是否也这样认为，而非单纯取决于客观拥有量。
+          sourceRefs:
+            - advantage-tactics/chapter-ch54
+            - negotiation/chapter-ch06-s1
+      limitations:
+        - text: 两套分类之间的类目并非一一对应（如《优势谈判》的情境力在《谈判》的分类中没有直接对应项），生搬硬套逐项匹配可能会遗漏各自体系里的独特维度。
+          sourceRefs:
+            - advantage-tactics/chapter-ch54
+            - negotiation/chapter-ch06-s1
+  - key: bridge-hidden-interests-vs-position-interest
+    title: 从立场到利益是两书共通的基本功
+    reason: 立场与利益的区分是两本书从不同传统出发共同抵达的谈判基本功，是理解全书其他技巧的前提概念。
+    priority: 2
+    requiredForRelease: true
+    coreEdgeKeys:
+      - collection/hidden-interests-vs-position-interest
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 1
+      nodeKeys:
+        - harvard-course/harvard-ch03-hidden-interests-concept
+        - negotiation/negotiation-ch03-position-interest-concept
+      edgeKeys:
+        - collection/hidden-interests-vs-position-interest
+    guide:
+      summary: 立场是谈判双方表面提出的对立要求，利益则是驱动这些要求的深层动机；当双方停止争论想要什么、转而追问为什么想要这个时，看似不可调和的立场常常能找到共同出路。
+      conclusion: 在任何谈判卡住的时候，第一反应应该是追问对方为什么坚持这个立场，而不是直接在立场层面讨价还价或正面否定对方的要求。
+      steps:
+        - key: hidden-interests-vs-position-interest-step-1
+          title: 从立场追问到利益
+          explanation: 对方提出一个具体要求（立场）后，不要直接评判这个要求合理与否，而是追问这个要求背后真正想解决的问题或担心的风险（利益）。
+          why: 立场往往比实际需要更极端，因为提出立场的人会对立场本身产生认同和拥有感；而利益未必相互排斥，正面交锋立场只会不断消耗双方在拥有感上的对抗，绕开立场直接讨论利益才能找到新的解法空间。
+          how:
+            - 对方提出要求后，先复述确认自己理解的是对方的字面要求
+            - 追问一句这个要求背后，你最担心或最看重的是什么
+            - 记录下双方各自的深层利益，而不只是最初的要求
+            - 尝试寻找同时满足双方利益、但不同于任何一方最初立场的方案
+          nodeKeys:
+            - harvard-course/harvard-ch03-hidden-interests-concept
+            - negotiation/negotiation-ch03-position-interest-concept
+          edgeKeys:
+            - collection/hidden-interests-vs-position-interest
+          sourceRefs:
+            - harvard-course/chapter-ch03
+            - negotiation/chapter-ch03-s2
+      conditions:
+        - text: 这一转换在双方都愿意暂时放下立场、坦诚说明动机的前提下最有效；如果一方把追问动机本身视为示弱或被套话的风险，转换会更难展开。
+          sourceRefs:
+            - harvard-course/chapter-ch03
+            - negotiation/chapter-ch03-s2
+      limitations:
+        - text: 深挖利益并不保证一定能找到双赢方案，当双方的核心利益确实直接冲突（例如都想要同一笔预算的大部分）时，利益导向讨论只能明确冲突的真正边界，不能凭空创造出更多可分配的资源。
+          sourceRefs:
+            - harvard-course/chapter-ch03
+            - negotiation/chapter-ch03-s2
+  - key: bridge-win-win-feeling-vs-subjective-outcome
+    title: 双赢的核心是主观感受而非客观条款
+    reason: 双赢的主观本质是贯穿全书的核心哲学，也是两本书用完全不同的方法论独立验证的一致结论。
+    priority: 3
+    requiredForRelease: true
+    coreEdgeKeys:
+      - collection/win-win-feeling-vs-subjective-outcome
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 1
+      nodeKeys:
+        - advantage-tactics/advantage-ch65-win-win-redefined-concept
+        - negotiation/negotiation-ch04-subjective-objective-concept
+      edgeKeys:
+        - collection/win-win-feeling-vs-subjective-outcome
+    guide:
+      summary: 双赢不意味着双方收益完全对等，而是双方在谈判结束后都从主观上感觉自己赢了；行为科学研究进一步证实，主观结果对满意度的影响不亚于甚至超过客观条款本身。
+      conclusion: 评估一场谈判是否成功时，除了核对客观条款，也应该主动关心对方在结束时的主观感受，这不是锦上添花的礼貌，而是决定后续履约质量和长期关系的实质变量。
+      steps:
+        - key: win-win-feeling-vs-subjective-outcome-step-1
+          title: 在收尾阶段主动维护对方的主观获胜感
+          explanation: 谈判进入收尾阶段后，除了确认条款文本，还应留出专门的动作让对方感觉自己是这场谈判的赢家，例如在最后一刻给一个小让步、结束时向对方表示祝贺。
+          why: 满意度取决于结果与某个比较基准（过去结果、期望点或保留点）的对比方式，而不是绝对数字本身；一个客观上对己方更有利的条款，如果让对方在主观比较中觉得自己一无所获，履约意愿和未来合作意愿都会打折扣。
+          how:
+            - 在最后一刻预留一个可以体面给出的小让步，而非在此前就一次性用尽
+            - 谈判结束时明确向对方表达祝贺或肯定其谈判能力
+            - 避免在结束后流露得意或过度强调己方赢了多少
+            - 关注对方谈及这次谈判时使用的措辞，判断其主观感受
+          nodeKeys:
+            - advantage-tactics/advantage-ch65-win-win-redefined-concept
+            - negotiation/negotiation-ch04-subjective-objective-concept
+          edgeKeys:
+            - collection/win-win-feeling-vs-subjective-outcome
+          sourceRefs:
+            - advantage-tactics/chapter-ch65
+            - negotiation/chapter-ch04-s1
+      conditions:
+        - text: 主观获胜感的维护应建立在客观条款本身基本公平合理的基础上；条款明显失衡时，姿态性的祝贺或小让步无法长期掩盖对方事后重新评估结果的落差。
+          sourceRefs:
+            - advantage-tactics/chapter-ch65
+            - negotiation/chapter-ch04-s1
+      limitations:
+        - text: 过度关注对方的主观感受、反复确认其是否满意，本身也可能显得刻意或引发怀疑，这类动作应该自然融入谈判收尾流程，而非成为一套明显的表演。
+          sourceRefs:
+            - advantage-tactics/chapter-ch65
+            - negotiation/chapter-ch04-s1
+  - key: bridge-mpp-vs-anchoring-effect
+    title: 狮子大开口是锚定效应的实战化
+    reason: 锚定效应是开局阶段战术选择的心理学基础，说明为何率先报价、报价幅度会系统性影响最终结果。
+    priority: 4
+    requiredForRelease: false
+    coreEdgeKeys:
+      - collection/mpp-vs-anchoring-effect
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 1
+      nodeKeys:
+        - advantage-tactics/advantage-ch02-mpp-method
+        - negotiation/negotiation-ch01-anchoring-mechanism
+      edgeKeys:
+        - collection/mpp-vs-anchoring-effect
+    guide:
+      summary: 第一个报出的数字会成为决策的心理锚点，人们据此调整判断却往往调整不足，最终结果因此向锚点方向偏移；狮子大开口正是把这一效应转化为具体的开局战术。
+      conclusion: 开局阶段的第一次报价不只是表达意愿，而是在为随后的整个讨价还价过程设定心理参照系，因此第一次报价应该主动、经过设计，而不是被动跟随对方。
+      steps:
+        - key: mpp-vs-anchoring-effect-step-1
+          title: 主动设定首次报价而非被动跟随
+          explanation: 在开局阶段，报出一个仍有合理依据支撑、但明显高于（或低于）自己真实目标价的首次报价，而不是直接亮出目标价或等待对方先开口。
+          why: 数字精确的报价比整数报价的锚定效果更强，且越陌生的对手越应该抬高初始要价，因为对方缺乏独立的参照系去质疑这个锚点是否合理。
+          how:
+            - 报价前明确自己的真实目标价和底线
+            - 设定一个仍显得有依据、但高于目标价的首次报价
+            - 避免报出整数，用带零头的数字增强锚定效果
+            - 报价后给出至少一个支撑理由，避免锚点显得毫无根据
+          nodeKeys:
+            - advantage-tactics/advantage-ch02-mpp-method
+            - negotiation/negotiation-ch01-anchoring-mechanism
+          edgeKeys:
+            - collection/mpp-vs-anchoring-effect
+          sourceRefs:
+            - advantage-tactics/chapter-ch02-s1
+            - negotiation/chapter-ch01-s2
+      conditions:
+        - text: 锚定战术在对方对该品类价格缺乏独立信息来源、或急于成交时效果最强；对方掌握充分市场信息时，脱离依据的极端锚点更容易直接被识破而适得其反。
+          sourceRefs:
+            - advantage-tactics/chapter-ch02-s1
+            - negotiation/chapter-ch01-s2
+      limitations:
+        - text: 锚定效应描述的是群体统计规律，不保证对任意特定对手都生效，且过度偏离合理区间的锚点可能被解读为不诚意，从一开始就损害谈判氛围和信任基础。
+          sourceRefs:
+            - advantage-tactics/chapter-ch02-s1
+            - negotiation/chapter-ch01-s2
+  - key: bridge-impasse-third-party-vs-empathy-deescalation
+    title: 死胡同未必只能靠第三方
+    reason: 两本书对同一问题——僵局是否必须靠第三方打破——给出了不同的答案，是全书中少数明确出现分歧的地方，值得读者对照两种真实案例自行判断。
+    priority: 5
+    requiredForRelease: false
+    coreEdgeKeys:
+      - collection/impasse-third-party-vs-empathy-deescalation
+    defaultContext:
+      upstreamDepth: 1
+      downstreamDepth: 1
+      nodeKeys:
+        - advantage-tactics/advantage-ch13-impasse-method
+        - harvard-course/harvard-ch14-deescalation-method
+      edgeKeys:
+        - collection/impasse-third-party-vs-empathy-deescalation
+    guide:
+      summary: 《优势谈判》认为陷入死胡同后唯一的出路是引入中立第三方；《哈佛商学院谈判课》记录的案例显示，仅凭一方主动运用同理心弄清对方真实处境，也可能在没有第三方介入的情况下化解看似无解的僵局。
+      conclusion: 遇到僵局时，引入第三方和运用同理心自行诊断，是两条互不排斥的路径，读者应该根据情境判断先尝试哪一条，而不是把某一本书的结论当作唯一正确答案。
+      steps:
+        - key: impasse-third-party-vs-empathy-deescalation-step-1
+          title: 僵局中先诊断，再决定是否引入第三方
+          explanation: 陷入死胡同时，先尝试运用同理心弄清对方僵持不下背后的真实处境和约束条件，如果这一步仍无法打开局面，再考虑引入双方都认可的中立第三方。
+          why: 两本书基于不同案例得出了不同的默认路径，说明具体手段的有效性依赖情境；直接跳到引入第三方会增加时间和信任成本，但完全排斥第三方又可能在同理心确实无法化解的深层对抗中浪费时间。
+          how:
+            - 僵局出现时，先自问是否真正理解了对方坚持的真实原因
+            - 尝试从对方处境出发提出新的方案，观察僵局是否松动
+            - 若多次尝试后局面仍无变化，评估引入中立第三方的成本和可行性
+            - 选定路径后设定一个复核时间点，避免在无效路径上无限期停留
+          nodeKeys:
+            - advantage-tactics/advantage-ch13-impasse-method
+            - harvard-course/harvard-ch14-deescalation-method
+          edgeKeys:
+            - collection/impasse-third-party-vs-empathy-deescalation
+          sourceRefs:
+            - advantage-tactics/chapter-ch13
+            - harvard-course/chapter-ch14-s1
+      conditions:
+        - text: 同理心路径在双方仍保有基本沟通意愿、僵局主要源于误判而非根本利益对立时更容易奏效；第三方路径则在双方已丧失继续对话的意愿和信心时更为必要。
+          sourceRefs:
+            - advantage-tactics/chapter-ch13
+            - harvard-course/chapter-ch14-s1
+      limitations:
+        - text: 两本书都只提供了各自案例支持的路径，都没有给出判断该先用哪条路径的通用规则，实际选择仍依赖谈判者对具体情境的判断。
+          sourceRefs:
+            - advantage-tactics/chapter-ch13
+            - harvard-course/chapter-ch14-s1

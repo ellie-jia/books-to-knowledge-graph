@@ -1,0 +1,25 @@
+schemaVersion: 1
+bookKey: advantage-tactics
+chapterKey: ch30
+summary:
+  text: 在电脑生成、反复修订合同的时代，即使只要求了某一处改动，也不应仅凭对方声称"已按要求修改"就直接签字，而应从头到尾通读整份合同。研讨会调查显示约20%的参与者曾遭遇对方在自己要求的修改之外偷偷更改其他条款（如把"出厂价"改成"工地交货价"）的经历。可用把两份文本对光叠放查找差异、或用文字处理软件的比较与修订追踪功能来核实新旧版本的所有改动，篇幅较长、经过多轮往来修改的合同尤其需要警惕。
+  sourceRefs:
+    - chapter-ch30
+concepts: []
+methods:
+  - key: advantage-ch30-read-contract-method
+    title: 每次都要读合同
+    whenToUse: 每次收到经过修改的合同文本，即使自己只要求了某一处改动。
+    how:
+      - 不要仅凭对方声称已按要求修改就直接签字，务必从头到尾通读整份合同。
+      - 用比对技巧核实新旧版本的差异，如把两份文本对光叠放查找不一致处、用文字处理软件的比较或修订追踪功能标出所有改动。
+      - 尤其警惕篇幅较长、经过多轮往来修改的合同，改动被悄悄夹带的风险更高。
+    whyItWorks: 若不通读只看签字页或粗略浏览，很容易在毫不知情的情况下对未曾同意的条款负责，事后即便能主张欺诈也徒增大量麻烦，不如在签字前逐字核对。
+    sourceRefs:
+      - chapter-ch30
+    limitations: []
+    promotedNodeRefs:
+      - advantage-ch30-read-contract-method
+mechanisms: []
+conditions: []
+limitations: []
