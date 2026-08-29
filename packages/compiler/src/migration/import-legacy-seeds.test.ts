@@ -7,6 +7,11 @@ import { stringify as stringifyYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { readCurrent } from "../activation/transaction.js";
 import { collectionBuildRoot } from "../collection-storage/paths.js";
+import {
+  ingestSourcePackage,
+  materializeProjectedBookPackage,
+  readProjectedBookPackage,
+} from "../collection-storage/source-library.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
@@ -14,7 +19,11 @@ import { COMPILED_BOOKS_DIR, COMPILED_COLLECTIONS_DIR, CURATION_BOOKS_DIR, CURAT
 import { computeBookKeyAssignmentHash, prepareBuild, resolveBookKeyAssignment } from "../workflow/build-coordinator.js";
 import { prepareBookLock } from "../workflow/prepare-anchor-locks.js";
 import { buildRealEpub, type BookSpec, bookMapYaml } from "../workflow/gate-4-fixtures.js";
-import { importLegacySeeds, LegacySeedImportError } from "./import-legacy-seeds.js";
+import {
+  importLegacySeeds,
+  LegacySeedImportError,
+  stageLegacyBookPackage,
+} from "./import-legacy-seeds.js";
 
 const REPO_ROOT = resolve(new URL("../../../..", import.meta.url).pathname);
 
@@ -237,6 +246,102 @@ async function seedLegacyWorkspace(options: { readonly withConnections?: boolean
 }
 
 describe("importLegacySeeds", () => {
+  it("projects one verified shared package across aliases and fills only missing v4 diagnostics", async () => {
+    const { workspaceRoot } = await seedLegacyWorkspace();
+    const sourcePath = join(workspaceRoot, LEGACY_BOOKS[0]!.relativePath);
+    const sourceBytes = await readFile(sourcePath);
+    const originalRoot = join(workspaceRoot, COMPILED_BOOKS_DIR, "legacy-alpha");
+    const { manifest } = await readBookPackageFiles(originalRoot);
+    const ingested = await ingestSourcePackage({
+      workspaceRoot,
+      sourceBytes,
+      sourceExtension: ".epub",
+      parserFingerprint: manifest.parserFingerprint,
+      packageCandidateRoot: originalRoot,
+    });
+
+    const aliasRoot = join(workspaceRoot, COMPILED_BOOKS_DIR, "legacy-alpha-alias");
+    await materializeProjectedBookPackage(
+      workspaceRoot,
+      ingested.packageId,
+      "legacy-alpha-alias",
+      aliasRoot,
+    );
+    const currentReport = JSON.parse(await readFile(join(originalRoot, "parse-report.json"), "utf8")) as Record<string, unknown>;
+    delete currentReport.sourceFormat;
+    delete currentReport.parserProfile;
+    delete currentReport.physicalUnitCount;
+    delete currentReport.structureSource;
+    await writeFile(
+      join(aliasRoot, "parse-report.json"),
+      canonicalJsonFile({ ...currentReport, bookKey: "legacy-alpha-alias" }),
+      "utf8",
+    );
+
+    const candidateRoot = join(workspaceRoot, ".work/alias-candidate");
+    const staged = await stageLegacyBookPackage({
+      workspaceRoot,
+      legacyPackageRoot: aliasRoot,
+      candidatePackageRoot: candidateRoot,
+      sourceBytes,
+      bookKey: "legacy-alpha-alias",
+    });
+
+    expect(staged).toEqual({ packageId: ingested.packageId, reusedCanonicalPackage: true });
+    const report = JSON.parse(await readFile(join(candidateRoot, "parse-report.json"), "utf8")) as Record<string, unknown>;
+    expect(report).toMatchObject({
+      bookKey: "legacy-alpha-alias",
+      sourceFormat: "epub",
+      parserProfile: "epub-v1",
+      physicalUnitCount: expect.any(Number),
+      structureSource: expect.any(String),
+    });
+    expect((await readProjectedBookPackage(workspaceRoot, staged.packageId, "legacy-alpha-alias")).manifest.bookKey)
+      .toBe("legacy-alpha-alias");
+  }, 90_000);
+
+  it("rejects an exact package whose occurrence set mixes compatible and incompatible parser metadata", async () => {
+    const { workspaceRoot } = await seedLegacyWorkspace();
+    const sourcePath = join(workspaceRoot, LEGACY_BOOKS[0]!.relativePath);
+    const sourceBytes = await readFile(sourcePath);
+    const originalRoot = join(workspaceRoot, COMPILED_BOOKS_DIR, "legacy-alpha");
+    const { manifest } = await readBookPackageFiles(originalRoot);
+    const compatible = await ingestSourcePackage({
+      workspaceRoot,
+      sourceBytes,
+      sourceExtension: ".epub",
+      parserFingerprint: manifest.parserFingerprint,
+      packageCandidateRoot: originalRoot,
+    });
+
+    const incompatibleRoot = join(workspaceRoot, ".work/incompatible-occurrence");
+    await cp(originalRoot, incompatibleRoot, { recursive: true });
+    const incompatibleReport = JSON.parse(
+      await readFile(join(incompatibleRoot, "parse-report.json"), "utf8"),
+    ) as Record<string, unknown>;
+    await writeFile(
+      join(incompatibleRoot, "parse-report.json"),
+      canonicalJsonFile({ ...incompatibleReport, sourceFormat: "html", parserProfile: "html-v1" }),
+      "utf8",
+    );
+    const incompatible = await ingestSourcePackage({
+      workspaceRoot,
+      sourceBytes,
+      sourceExtension: ".epub",
+      parserFingerprint: manifest.parserFingerprint,
+      packageCandidateRoot: incompatibleRoot,
+    });
+    expect(incompatible.packageId).toBe(compatible.packageId);
+
+    await expect(stageLegacyBookPackage({
+      workspaceRoot,
+      legacyPackageRoot: originalRoot,
+      candidatePackageRoot: join(workspaceRoot, ".work/rejected-candidate"),
+      sourceBytes,
+      bookKey: "legacy-alpha",
+    })).rejects.toThrow(/occurrence .*sourceFormat\/parserProfile/u);
+  }, 90_000);
+
   it("preserves and replays multiple non-empty legacy connections", async () => {
     const { workspaceRoot, routeKey, collectionId } = await seedLegacyWorkspace({ withConnections: true });
     const result = await importLegacySeeds(workspaceRoot, routeKey, { anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT });

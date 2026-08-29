@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
@@ -19,7 +19,14 @@ import { readBookPackageFiles } from "../curation/load-curation.js";
 import { loadLegacyCurationIdentitySeed } from "../identity-ledger.js";
 import { createFilesystemReader } from "../authority/reader.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
-import { parserPackageRequestKey, treeHash } from "../collection-storage/source-library.js";
+import {
+  materializeProjectedBookPackage,
+  parserPackageRequestKey,
+  readOccurrenceDiagnostics,
+  readProjectedBookPackage,
+  treeHash,
+} from "../collection-storage/source-library.js";
+import { containedJoin } from "../collection-storage/paths.js";
 import { seedCandidateCurationForUpdate } from "../workflow/curation-handoff.js";
 import { completeDirectBuild } from "../workflow/direct-activation.js";
 import { readAuthoritySourceInventoryForUpdate } from "../workflow/legacy-source-manifest.js";
@@ -77,6 +84,145 @@ async function readExistingManifest(workspaceRoot: string, routeKey: string): Pr
   const raw = await readOptionalFile(join(resolve(workspaceRoot), importManifestRelativePath(routeKey)));
   if (raw === null) return null;
   return legacySeedImportManifestSchema.parse(JSON.parse(raw));
+}
+
+type StageLegacyBookPackageInput = {
+  readonly workspaceRoot: string;
+  readonly legacyPackageRoot: string;
+  readonly candidatePackageRoot: string;
+  readonly sourceBytes: Uint8Array;
+  readonly bookKey: string;
+};
+
+/**
+ * Stages one old global Book Package into an import run. If the same source/parser identity is
+ * already present in the immutable library (possibly under another Collection-local bookKey),
+ * use that strictly-verified package as the v4 source of truth and project it under this alias.
+ *
+ * The only legacy data normalized is occurrence diagnostics: pre-multi-format parse reports did
+ * not carry the four required v4 fields. Those fields are copied from an immutable occurrence for
+ * the exact same packageId, after checking every such occurrence agrees. Conflicting legacy
+ * values, missing canonical diagnostics, or different parsed content fail closed. Ordinary
+ * build/update code never calls this migration-only bridge.
+ */
+export async function stageLegacyBookPackage(input: StageLegacyBookPackageInput): Promise<{
+  readonly packageId: string;
+  readonly reusedCanonicalPackage: boolean;
+}> {
+  const manifestPath = join(input.legacyPackageRoot, "manifest.json");
+  const manifestRaw = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+  const parserFingerprint = manifestRaw.parserFingerprint;
+  const declaredSourceSha256 = manifestRaw.sourceSha256;
+  if (typeof parserFingerprint !== "string" || typeof declaredSourceSha256 !== "string") {
+    throw new LegacySeedImportError(`${manifestPath} 缺少 parserFingerprint/sourceSha256`);
+  }
+  const sourceSha256 = `sha256:${createHash("sha256").update(input.sourceBytes).digest("hex")}`;
+  if (declaredSourceSha256 !== sourceSha256) {
+    throw new LegacySeedImportError(`${input.bookKey}：legacy manifest 的 sourceSha256 与来源文件不一致`);
+  }
+  const packageId = packageIdSchema.parse(`pkg_${parserPackageRequestKey(sourceSha256, parserFingerprint)}`);
+
+  let projected: Awaited<ReturnType<typeof readProjectedBookPackage>>;
+  try {
+    projected = await readProjectedBookPackage(input.workspaceRoot, packageId, input.bookKey);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    await cp(input.legacyPackageRoot, input.candidatePackageRoot, { recursive: true });
+    return { packageId, reusedCanonicalPackage: false };
+  }
+  if (
+    projected.manifest.sourceSha256 !== sourceSha256 ||
+    projected.manifest.parserFingerprint !== parserFingerprint
+  ) {
+    throw new LegacySeedImportError(`${input.bookKey}：canonical package 与 legacy source/parser identity 不一致`);
+  }
+
+  const legacy = await readBookPackageFiles(input.legacyPackageRoot);
+  const semanticPackage = (book: {
+    readonly manifest: typeof legacy.manifest;
+    readonly chapters: typeof legacy.chapters;
+    readonly anchors: typeof legacy.anchors;
+    readonly paragraphs: typeof legacy.paragraphs;
+  }) => ({
+    manifest: {
+      title: book.manifest.title,
+      author: book.manifest.author,
+      language: book.manifest.language,
+      sourceGranularity: book.manifest.sourceGranularity,
+      traceabilityStatus: book.manifest.traceabilityStatus,
+      contentType: book.manifest.contentType,
+    },
+    chapters: book.chapters,
+    anchors: book.anchors,
+    paragraphs: book.paragraphs,
+  });
+  if (hashCanonical(semanticPackage(legacy)) !== hashCanonical(semanticPackage(projected))) {
+    throw new LegacySeedImportError(
+      `${input.bookKey}：legacy package 与同一 packageId 的 canonical parsed content 不一致`,
+    );
+  }
+
+  const occurrenceRoot = containedJoin(
+    input.workspaceRoot,
+    "library",
+    "book-package-occurrences",
+    packageId,
+  );
+  const occurrenceIds = (await readdir(occurrenceRoot)).sort(compareKeys);
+  const verifiedOccurrences = [];
+  for (const occurrenceId of occurrenceIds) {
+    const diagnostics = await readOccurrenceDiagnostics(input.workspaceRoot, packageId, occurrenceId);
+    if (
+      diagnostics.sourceFormat !== projected.manifest.sourceFormat ||
+      diagnostics.parserProfile !== projected.manifest.parserProfile
+    ) {
+      throw new LegacySeedImportError(
+        `${input.bookKey}：canonical package occurrence ${occurrenceId} 的 sourceFormat/parserProfile ` +
+          `与 package manifest 不一致`,
+      );
+    }
+    verifiedOccurrences.push(diagnostics);
+  }
+  if (verifiedOccurrences.length === 0) {
+    throw new LegacySeedImportError(`${input.bookKey}：canonical package 没有可验证的 v4 occurrence diagnostics`);
+  }
+  const occurrenceMetadata = new Map(
+    verifiedOccurrences.map((diagnostics) => [
+      `${diagnostics.physicalUnitCount}\0${diagnostics.structureSource}`,
+      diagnostics,
+    ]),
+  );
+  if (occurrenceMetadata.size !== 1) {
+    throw new LegacySeedImportError(`${input.bookKey}：canonical occurrences 的 physicalUnitCount/structureSource 不一致`);
+  }
+  const reference = occurrenceMetadata.values().next().value!;
+
+  const reportPath = join(input.legacyPackageRoot, "parse-report.json");
+  const legacyReport = JSON.parse(await readFile(reportPath, "utf8")) as Record<string, unknown>;
+  const required = {
+    sourceFormat: projected.manifest.sourceFormat,
+    parserProfile: projected.manifest.parserProfile,
+    physicalUnitCount: reference.physicalUnitCount,
+    structureSource: reference.structureSource,
+  } as const;
+  for (const [key, value] of Object.entries(required)) {
+    if (legacyReport[key] !== undefined && legacyReport[key] !== value) {
+      throw new LegacySeedImportError(`${input.bookKey}：legacy parse-report.${key} 与 canonical occurrence 冲突`);
+    }
+  }
+
+  await materializeProjectedBookPackage(
+    input.workspaceRoot,
+    packageId,
+    input.bookKey,
+    input.candidatePackageRoot,
+  );
+  await writeFile(
+    join(input.candidatePackageRoot, "parse-report.json"),
+    canonicalJsonFile({ ...legacyReport, ...required, bookKey: input.bookKey }),
+    "utf8",
+  );
+  return { packageId, reusedCanonicalPackage: true };
 }
 
 type LegacyCollectionYaml = {
@@ -274,15 +420,18 @@ export async function importLegacySeeds(
   );
   await createRun(workspaceRoot, initialRun);
 
-  // Migration-only bridge: ordinary workflows hydrate from a verified predecessor/library, but
-  // the first isolated build has neither. Copy the already-authoritative legacy packages into
-  // this run's private candidate before invoking the normal fail-closed direct activation path.
+  // Migration-only bridge: ordinary workflows hydrate from a verified predecessor/library. Stage
+  // the old authority into this run's private candidate; when another alias already established
+  // the same canonical package, project that verified v4 package instead of copying stale shape.
   for (const bookKey of bookKeys) {
-    await cp(
-      join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey),
-      join(runRootAbsolute, "compiled", "books", bookKey),
-      { recursive: true },
-    );
+    const file = fileByBookKey.get(bookKey)!;
+    await stageLegacyBookPackage({
+      workspaceRoot,
+      legacyPackageRoot: join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey),
+      candidatePackageRoot: join(runRootAbsolute, "compiled", "books", bookKey),
+      sourceBytes: await readFile(join(resolve(workspaceRoot), file.relativePath)),
+      bookKey,
+    });
   }
 
   await seedCandidateCurationForUpdate(
