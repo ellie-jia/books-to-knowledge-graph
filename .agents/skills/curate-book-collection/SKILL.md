@@ -1,13 +1,13 @@
 ---
 name: curate-book-collection
-description: Curate or recurate 1–N supported book/document files into source-backed ChapterDigests, auditable selected Book Maps, cross-book relations, Canvas/MethodChain views, evidence guides, Web data, and a Collection Skill through the repository's resumable workflow. Use when a books-to-knowledge-graph run is awaiting action, or when the user asks in natural language to build, update, fold in, change profile, semantically recurate, publish, or open a book Collection from supported book/document files or folders.
+description: Curate or recurate 1–N supported book/document files into source-backed ChapterDigests, auditable selected Book Maps, cross-book relations, Canvas/MethodChain views, evidence guides, Web data, and a Collection Skill through the repository's resumable direct-build workflow. Use when a books-to-knowledge-graph run is awaiting action, or when the user asks in natural language to build, update, fold in, change profile, semantically recurate, activate, or open a book Collection from supported book/document files or folders.
 ---
 
 # Curate Book Collection
 
 This Skill is the single generic orchestrator for building and recurating Collections from
 supported book/document files. It does not contain a model SDK, Parser implementation, Compiler
-implementation, or publisher.
+implementation, or a separate post-build activation command.
 
 ## Entry branches
 
@@ -74,12 +74,18 @@ those pairs before sealing `connection-disposition-receipt.json`; an update's
 
 The Skill may write only allowlisted candidate and private work paths returned by `prepare-stage`.
 It never writes authority, `anchors.lock.json`, `identity.lock.json`, `curation.lock.json`, Parser
-outputs, or publication outputs directly. It stops on stale requests, path escapes, validation
+outputs, or activation targets directly. It stops on stale requests, path escapes, validation
 failure, missing consent, ambiguous identity, blocked or cancelled runs, and required user choices.
 
 After `complete`, return to the high-level resume loop. Direct activation happens automatically
-inside `build`/`update`/`complete` themselves — there is no separate publisher to call. When the
+inside `build`/`update`/`complete` themselves — there is no later promotion step to call. When the
 terminal response is `completed`, request the declarative `open_collection` action; only then
 consume its effective route and `buildId`. Opening the Collection page does not authorize
 recuration, transfer source text, or expose private reasoning. The host serves the explicit
 workspace and verifies `/data/index.json` before navigation.
+
+The stable build is sealed at
+`compiled/collections/<collectionId>/builds/<buildId>/`; the active route is selected by
+`collections/<routeKey>/current.json`. Treat root `dist/`, `local-sources/`, and installed Skill
+directories as activation mirrors, never as authority. Only the explicit legacy-seed importer may
+read old workspace-global `curation/**` or `compiled/books/**` trees.

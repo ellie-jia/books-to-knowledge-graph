@@ -688,7 +688,7 @@ async function runCleanup(
  * writes the `COMMITTED` marker — the point after which recovery never rolls back — then runs
  * cleanup (delete backups, `CLEANUP_COMPLETE`, drop `ACTIVE.json`, remove the operation
  * directory). These are low-level transaction primitives; an ordinary activation caller must
- * hold the workspace publication lock continuously across `recoverActivation`, roster snapshot,
+ * hold the workspace activation lock continuously across `recoverActivation`, roster snapshot,
  * `beginActivation`, sealing, and this call. The broker lock is process-scoped and released by the
  * OS on crash, so a competing process fails busy before it can overwrite `ACTIVE.json` or mutate
  * any target. Direct activation enforces that ownership boundary.

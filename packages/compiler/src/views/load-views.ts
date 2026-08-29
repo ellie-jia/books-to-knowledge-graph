@@ -7,11 +7,7 @@ import {
   type OverviewFile,
 } from "@bkg/schema";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
-import {
-  createFilesystemReader,
-  isMissingPathError,
-  type AuthorityReader,
-} from "../publication/authority-inventory.js";
+import { isMissingPathError, type AuthorityReader } from "../authority/reader.js";
 
 /**
  * overview/index 会撞运行时文件；knowledge-canvas 会让统一探索路由的 viewKey 同时指向
@@ -66,15 +62,14 @@ function bridgeToPreset(bridge: BridgeEntry): AuthoredBridgePreset {
  * 引用是否真实解析、展示 key 是否与合成的 full-graph 冲突，分别是 resolve-refs.ts
  * 与 Task 9 的职责。
  *
- * 只通过 `reader` 读盘：省略时默认绑定 `root` 的文件系统行为，与 staging 路径的既有行为
- * 完全一致；publish 路径传入 immutable inventory reader，读到的必须是同一份 byte snapshot。
+ * 只通过调用方选择的显式 `reader` 读盘；本函数不发现 workspace-global authority。
  */
 export async function loadViews(
   root: string,
   routeKey: string,
-  options: { readonly reader?: AuthorityReader } = {},
+  options: { readonly reader: AuthorityReader },
 ): Promise<LoadedViews> {
-  const reader = options.reader ?? createFilesystemReader(root);
+  const reader = options.reader;
   const viewsDir = `${CURATION_COLLECTIONS_DIR}/${routeKey}/views`;
 
   let sourceFiles: string[];

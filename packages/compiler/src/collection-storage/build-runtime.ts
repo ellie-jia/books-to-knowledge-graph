@@ -18,7 +18,7 @@ import { buildCollectionSkill, type SkillBuild } from "../skill/build-skill.js";
 import { buildCanvas } from "../views/emit-canvas.js";
 import { buildMethodChains } from "../views/emit-method-chain.js";
 import { buildViewIndex, presentationKeys } from "../views/emit-view-index.js";
-import { registerSkillExcerptUsage } from "./portable-budget.js";
+import { registerSkillExcerptUsage } from "../portability/excerpt-budget.js";
 
 export type CollectionRuntimeBuild = {
   readonly localSources: LocalSources;
@@ -35,8 +35,8 @@ export type CollectionRuntimeBuild = {
 };
 
 /**
- * Everything D1/D2/the Skill renderer compute purely from a `CompileInput`, shared by `compile
- * staging` and `compile publish` so neither can silently diverge from a copy of the same chain.
+ * Everything D1/D2/the Skill renderer compute purely from a `CompileInput`, shared by candidate
+ * validation and direct activation so neither can silently diverge from the same chain.
  */
 export async function buildCollectionRuntime(
   input: CompileInput,

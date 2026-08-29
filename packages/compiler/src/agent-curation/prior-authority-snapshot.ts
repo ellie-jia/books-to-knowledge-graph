@@ -6,8 +6,8 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import { listActiveCollectionContexts } from "../collection-storage/active-collection.js";
 import { containedJoin } from "../collection-storage/paths.js";
 import { hashCanonical } from "../fingerprint.js";
-import { withPublicationReadLock } from "../publication/publication-lock.js";
-import type { AuthorityReader } from "../publication/authority-inventory.js";
+import { withWorkspaceReadLock } from "../activation/workspace-lock.js";
+import type { AuthorityReader } from "../authority/reader.js";
 
 const sha256 = z.string().regex(/^sha256:[0-9a-f]{64}$/u);
 const buildId = z.string().regex(/^build_[0-9a-f]{64}$/u);
@@ -100,7 +100,7 @@ export async function ensurePriorAuthoritySnapshot(workspaceRoot: string, runId:
   });
   if (existing !== null) return parsePriorAuthoritySnapshot(existing, runId);
 
-  const snapshot = await withPublicationReadLock(root, async () => {
+  const snapshot = await withWorkspaceReadLock(root, async () => {
     const entries: PriorAuthoritySnapshotEntry[] = [];
     for (const context of await listActiveCollectionContexts(root)) {
       const paths = [

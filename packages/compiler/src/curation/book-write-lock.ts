@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const BROKER_CONTENTION_EXIT_CODE = 3;
 
-/** Raised for any kernel-lock contention: a per-book write lock or the workspace publication lock. */
+/** Raised for any kernel-lock contention: a per-book write lock or the workspace activation lock. */
 export class BookLockContentionError extends Error {
   constructor(message: string) {
     super(message);

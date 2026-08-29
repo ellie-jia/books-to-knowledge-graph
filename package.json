@@ -14,7 +14,6 @@
     "typecheck": "tsc -b packages/schema packages/compiler && tsc -p packages/web/tsconfig.json --noEmit",
     "lint": "eslint .",
     "build": "npm run build --workspace @bkg/web",
-    "curate": "node --import tsx packages/compiler/src/curation/cli.ts",
     "compile": "node --import tsx packages/compiler/src/compile/cli.ts",
     "serve:collection": "node --import tsx scripts/serve-published-collection.ts",
     "serve:snapshots": "node --import tsx scripts/serve-published-collection.ts",

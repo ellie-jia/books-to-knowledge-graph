@@ -9,7 +9,7 @@ export type SnapshotFile = {
   readonly size: number;
   /** SHA-256 of the bytes that are served from the finalized snapshot. */
   readonly sha256: string;
-  /** SHA-256 of the source bytes read while holding the publication lock. */
+  /** SHA-256 of the source bytes read while holding the activation read lock. */
   readonly sourceSha256: string;
 };
 
@@ -18,9 +18,9 @@ export type SnapshotManifest = {
   readonly sessionId: string;
   readonly runId: string;
   readonly routeKey: string;
-  readonly publicationFingerprint: string;
+  readonly buildId: string;
   readonly actionHash: string;
-  readonly outputManifestHash: string;
+  readonly manifestHash: string;
   readonly collectionBookKeys: readonly string[];
   readonly files: readonly SnapshotFile[];
 };
@@ -37,9 +37,9 @@ export type SnapshotClosureOptions = {
   readonly sessionId?: string;
   readonly runId: string;
   readonly routeKey: string;
-  readonly publicationFingerprint: string;
+  readonly buildId: string;
   readonly actionHash: string;
-  readonly outputManifestHash: string;
+  readonly manifestHash: string;
   readonly collectionBookKeys: readonly string[];
   readonly distFiles: readonly string[];
   readonly localSourceFiles: readonly string[];
@@ -85,6 +85,7 @@ export class SnapshotClosureError extends Error {
 
 const DEFAULT_PARTIAL_TTL_MS = 24 * 60 * 60 * 1000;
 const SAFE_SESSION_ID = /^[A-Za-z0-9_-]+$/;
+const BUILD_ID = /^build_[0-9a-f]{64}$/;
 const PARTIAL_NAME = /^\.([A-Za-z0-9_-]+)\.partial$/;
 
 function sha256(bytes: Uint8Array): string {
@@ -439,16 +440,16 @@ function parseSnapshotManifest(value: unknown, snapshotId: string): SnapshotMani
     "sessionId",
     "runId",
     "routeKey",
-    "publicationFingerprint",
+    "buildId",
     "actionHash",
-    "outputManifestHash",
+    "manifestHash",
     "collectionBookKeys",
     "files",
   ]);
   if (Object.keys(manifest).some((key) => !expectedKeys.has(key)) || expectedKeys.size !== Object.keys(manifest).length) {
     throw new SnapshotClosureError("snapshot manifest 字段不符合合同");
   }
-  if (manifest.schemaVersion !== 1 || manifest.sessionId !== snapshotId || typeof manifest.runId !== "string" || typeof manifest.routeKey !== "string" || typeof manifest.publicationFingerprint !== "string" || !isSha256(manifest.actionHash) || !isSha256(manifest.outputManifestHash) || !Array.isArray(manifest.collectionBookKeys) || manifest.collectionBookKeys.some((key) => typeof key !== "string") || !Array.isArray(manifest.files)) {
+  if (manifest.schemaVersion !== 1 || manifest.sessionId !== snapshotId || typeof manifest.runId !== "string" || typeof manifest.routeKey !== "string" || typeof manifest.buildId !== "string" || !BUILD_ID.test(manifest.buildId) || !isSha256(manifest.actionHash) || !isSha256(manifest.manifestHash) || !Array.isArray(manifest.collectionBookKeys) || manifest.collectionBookKeys.some((key) => typeof key !== "string") || !Array.isArray(manifest.files)) {
     throw new SnapshotClosureError("snapshot manifest 绑定字段不符合合同");
   }
   assertSafeSessionId(snapshotId);
@@ -472,9 +473,9 @@ function parseSnapshotManifest(value: unknown, snapshotId: string): SnapshotMani
     sessionId: snapshotId,
     runId: manifest.runId,
     routeKey: manifest.routeKey,
-    publicationFingerprint: manifest.publicationFingerprint,
+    buildId: manifest.buildId,
     actionHash: manifest.actionHash,
-    outputManifestHash: manifest.outputManifestHash,
+    manifestHash: manifest.manifestHash,
     collectionBookKeys: [...manifest.collectionBookKeys],
     files,
   };
@@ -519,7 +520,7 @@ export async function createSnapshotClosure(
   const ttlMs = options.partialTtlMs ?? DEFAULT_PARTIAL_TTL_MS;
   if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0) throw new SnapshotClosureError("partialTtlMs 不安全");
   const workspaceRoot = resolve(options.workspaceRoot);
-  const parent = await ensureDirectoryChain(workspaceRoot, [".work", "serve-snapshots"]);
+  const parent = await ensureDirectoryChain(workspaceRoot, [".work", "active-snapshots"]);
 
   const partial = join(parent, `.${sessionId}.partial`);
   const snapshotPath = join(parent, sessionId);
@@ -566,9 +567,9 @@ export async function createSnapshotClosure(
       sessionId,
       runId: options.runId,
       routeKey: options.routeKey,
-      publicationFingerprint: options.publicationFingerprint,
+      buildId: options.buildId,
       actionHash: options.actionHash,
-      outputManifestHash: options.outputManifestHash,
+      manifestHash: options.manifestHash,
       collectionBookKeys: [...options.collectionBookKeys],
       files,
     };
@@ -608,7 +609,7 @@ export async function createSnapshotClosure(
 /** Remove only a finalized snapshot whose manifest proves ownership of its session id. */
 export async function removeOwnedSnapshot(snapshotPath: string, workspaceRoot: string): Promise<void> {
   if (!isAbsolute(snapshotPath) || !isAbsolute(workspaceRoot)) throw new SnapshotClosureError("snapshot cleanup path 必须是绝对路径", { phase: "cleanup" });
-  const parent = resolve(workspaceRoot, ".work", "serve-snapshots");
+  const parent = resolve(workspaceRoot, ".work", "active-snapshots");
   const normalizedSnapshot = resolve(snapshotPath);
   const sessionId = normalizedSnapshot.split(sep).at(-1) ?? "";
   assertSafeSessionId(sessionId);

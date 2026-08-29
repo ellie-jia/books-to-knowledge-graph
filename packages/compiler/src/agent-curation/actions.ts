@@ -21,6 +21,7 @@ import { validateThemeSummaryAssessments } from "./validate-theme-summaries.js";
 import { loadViews } from "../views/load-views.js";
 import { assertPromotionFinalizationReceiptBindings, finalizePromotions, loadPromotionFinalizationSourceDigests, parsePromotionFinalizationReceipt } from "./finalize-promotions.js";
 import { computeAnchorLockCandidate } from "../curation/lock-book.js";
+import { createFilesystemReader } from "../authority/reader.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { deriveThemeDocuments, derivedThemeDocumentsRelativePath, writeDerivedThemeDocuments } from "./theme-documents.js";
@@ -453,6 +454,7 @@ async function validateStageSemantics(
           bookKey,
           compiledRoot: join(root, run.candidateRoot),
           bookMapCurationRoot: join(root, run.curationRoot),
+          previousLockCurationRoot: join(root, run.curationRoot),
           getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
           confirmLabels: confirmAnchorLabelsByBook.get(bookKey) ?? [],
         });
@@ -506,7 +508,10 @@ async function validateStageSemantics(
     return;
   }
   if (stage === "presentations" || stage === "guides") {
-    const loaded = await loadViews(dirname(join(root, run.curationRoot)), run.targetRouteKey);
+    const candidateRoot = dirname(join(root, run.curationRoot));
+    const loaded = await loadViews(candidateRoot, run.targetRouteKey, {
+      reader: createFilesystemReader(candidateRoot),
+    });
     if (loaded.sourceFiles.length === 0) throw new Error(`${stage} 必须产生至少一个严格可解析的 view 文件`);
     return;
   }

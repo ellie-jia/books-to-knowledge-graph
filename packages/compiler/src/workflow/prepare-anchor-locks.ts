@@ -11,9 +11,8 @@ import { hashCanonical } from "../fingerprint.js";
 
 /**
  * Stages anchor lock candidates for build/update workflow runs — never writes the authoritative
- * `curation/books/<bookKey>/anchors.lock.json`. Only `lockBook()` (curation/lock-book.ts, used by
- * the manual P0-C `curate lock-book` command) writes there; this module always writes under the
- * run's own candidate curation root. See product-spec.md §11.
+ * workspace-global `curation/books/<bookKey>/anchors.lock.json`. This module writes only under the
+ * run's candidate authority root; direct activation commits that candidate atomically.
  */
 
 export class PrepareAnchorLocksError extends Error {
@@ -162,7 +161,7 @@ async function planMigrateOrCreate(
     compiledRoot: options.candidateCompiledRoot,
     previousLockCurationRoot: options.predecessorAuthorityRoot ?? options.candidateCurationRoot,
     // A first-version Book Map is Agent-authored in the run-local candidate tree and must not be
-    // copied into authority before the publication transaction. Existing-book migration continues
+    // copied into authority before activation. Existing-book migration continues
     // to read the authoritative Book Map that the candidate is updating.
     bookMapCurationRoot: plan === "create"
       ? options.candidateCurationRoot
@@ -174,8 +173,7 @@ async function planMigrateOrCreate(
 /**
  * Stages one book's candidate anchor lock under `candidateCurationRoot`. Never touches
  * `curation/books/<bookKey>/anchors.lock.json` — success or failure, the authoritative file is
- * always untouched; only the caller's later publication transaction (Task 9-11) may promote a
- * candidate to authority.
+ * always untouched; only the caller's later direct-activation transaction may promote a candidate.
  */
 export async function prepareBookLock(
   options: PrepareAnchorLocksOptions,

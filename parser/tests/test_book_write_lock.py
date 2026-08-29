@@ -11,8 +11,8 @@ from books_to_kg.book_write_lock import (
     BookLockContentionError,
     book_write_lock,
     book_write_lock_dir,
-    publication_lock,
-    publication_lock_path,
+    workspace_activation_lock,
+    workspace_activation_lock_path,
 )
 
 
@@ -158,26 +158,26 @@ def test_concurrent_racers_never_overlap(tmp_path):
     assert max_concurrent_holders == 1
 
 
-def test_publication_lock_exclusive_acquires_and_clears_diagnostics_on_release(tmp_path):
-    lock_path = publication_lock_path(tmp_path)
-    with publication_lock(tmp_path, mode="exclusive", operation="publish") as acquired_path:
+def test_workspace_activation_lock_exclusive_acquires_and_clears_diagnostics_on_release(tmp_path):
+    lock_path = workspace_activation_lock_path(tmp_path)
+    with workspace_activation_lock(tmp_path, mode="exclusive", operation="activate") as acquired_path:
         assert acquired_path == lock_path
         holder = json.loads(lock_path.read_text(encoding="utf-8"))
         assert holder["language"] == "python"
-        assert holder["operation"] == "publish"
+        assert holder["operation"] == "activate"
 
     assert lock_path.read_text(encoding="utf-8") == ""
 
 
-def test_publication_lock_shared_never_writes_diagnostics(tmp_path):
-    lock_path = publication_lock_path(tmp_path)
-    with publication_lock(tmp_path, mode="shared", operation="resolve"):
+def test_workspace_activation_lock_shared_never_writes_diagnostics(tmp_path):
+    lock_path = workspace_activation_lock_path(tmp_path)
+    with workspace_activation_lock(tmp_path, mode="shared", operation="resolve"):
         # 并发 shared holder 会互相覆盖诊断内容；V1 干脆不写，文件内容必须保持为空。
         assert lock_path.read_text(encoding="utf-8") == ""
     assert lock_path.read_text(encoding="utf-8") == ""
 
 
-def test_publication_lock_allows_multiple_concurrent_shared_holders(tmp_path):
+def test_workspace_activation_lock_allows_multiple_concurrent_shared_holders(tmp_path):
     first_acquired = threading.Event()
     second_acquired = threading.Event()
     release_all = threading.Event()
@@ -185,7 +185,7 @@ def test_publication_lock_allows_multiple_concurrent_shared_holders(tmp_path):
 
     def hold_shared(acquired_event: threading.Event) -> None:
         try:
-            with publication_lock(tmp_path, mode="shared", operation="reader"):
+            with workspace_activation_lock(tmp_path, mode="shared", operation="reader"):
                 acquired_event.set()
                 release_all.wait(timeout=5)
         except BaseException as error:  # noqa: BLE001
@@ -204,40 +204,40 @@ def test_publication_lock_allows_multiple_concurrent_shared_holders(tmp_path):
     assert errors == []
 
 
-def test_publication_lock_exclusive_excludes_shared_and_vice_versa(tmp_path):
-    with publication_lock(tmp_path, mode="exclusive", operation="publish"):
+def test_workspace_activation_lock_exclusive_excludes_shared_and_vice_versa(tmp_path):
+    with workspace_activation_lock(tmp_path, mode="exclusive", operation="activate"):
         with pytest.raises(BookLockContentionError):
-            with publication_lock(tmp_path, mode="shared", operation="resolve"):
+            with workspace_activation_lock(tmp_path, mode="shared", operation="resolve"):
                 pass  # pragma: no cover
 
-    with publication_lock(tmp_path, mode="shared", operation="resolve"):
+    with workspace_activation_lock(tmp_path, mode="shared", operation="resolve"):
         with pytest.raises(BookLockContentionError):
-            with publication_lock(tmp_path, mode="exclusive", operation="publish"):
-                pass  # pragma: no cover
-
-
-def test_publication_lock_exclusive_excludes_a_second_exclusive(tmp_path):
-    with publication_lock(tmp_path, mode="exclusive", operation="first"):
-        with pytest.raises(BookLockContentionError):
-            with publication_lock(tmp_path, mode="exclusive", operation="second"):
+            with workspace_activation_lock(tmp_path, mode="exclusive", operation="activate"):
                 pass  # pragma: no cover
 
 
-def test_publication_lock_and_book_lock_use_independent_lock_files(tmp_path):
+def test_workspace_activation_lock_exclusive_excludes_a_second_exclusive(tmp_path):
+    with workspace_activation_lock(tmp_path, mode="exclusive", operation="first"):
+        with pytest.raises(BookLockContentionError):
+            with workspace_activation_lock(tmp_path, mode="exclusive", operation="second"):
+                pass  # pragma: no cover
+
+
+def test_workspace_activation_lock_and_book_lock_use_independent_lock_files(tmp_path):
     # 发布锁与逐书锁是两个完全独立的资源；持有一个不应该影响另一个。
-    with publication_lock(tmp_path, mode="exclusive", operation="publish"):
+    with workspace_activation_lock(tmp_path, mode="exclusive", operation="activate"):
         with book_write_lock(tmp_path, "book-a", operation="analyze"):
             pass
-    assert publication_lock_path(tmp_path) != book_write_lock_dir(tmp_path, "book-a")
+    assert workspace_activation_lock_path(tmp_path) != book_write_lock_dir(tmp_path, "book-a")
 
 
-def test_publication_lock_kernel_releases_when_holder_process_is_killed(tmp_path):
+def test_workspace_activation_lock_kernel_releases_when_holder_process_is_killed(tmp_path):
     script = """
 import sys
 import time
 from pathlib import Path
-from books_to_kg.book_write_lock import publication_lock
-with publication_lock(Path(sys.argv[1]), mode="exclusive", operation="crash-test"):
+from books_to_kg.book_write_lock import workspace_activation_lock
+with workspace_activation_lock(Path(sys.argv[1]), mode="exclusive", operation="crash-test"):
     print("LOCKED", flush=True)
     time.sleep(60)
 """
@@ -253,7 +253,7 @@ with publication_lock(Path(sys.argv[1]), mode="exclusive", operation="crash-test
         child.kill()
         child.wait(timeout=5)
 
-        with publication_lock(tmp_path, mode="exclusive", operation="after-crash"):
+        with workspace_activation_lock(tmp_path, mode="exclusive", operation="after-crash"):
             pass
     finally:
         if child.poll() is None:

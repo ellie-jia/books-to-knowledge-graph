@@ -23,9 +23,9 @@ describe("snapshot closure", () => {
       workspaceRoot: root,
       runId: "run_" + "a".repeat(32),
       routeKey: "route--a00001",
-      publicationFingerprint: "pub_test",
+      buildId: "build_" + "c".repeat(64),
       actionHash: "sha256:" + "a".repeat(64),
-      outputManifestHash: "sha256:" + "b".repeat(64),
+      manifestHash: "sha256:" + "b".repeat(64),
       collectionBookKeys: ["book-a"],
       distFiles: ["index.html", "data/index.json"],
       localSourceFiles: ["index.json"],
@@ -53,8 +53,8 @@ describe("snapshot closure", () => {
     await writeFile(join(root, "dist/data.json"), sourceBytes);
     await writeFile(join(root, "local-sources/index.json"), "{}");
     const result = await createSnapshotClosure({
-      workspaceRoot: root, runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["index.html", "data.json"], localSourceFiles: ["index.json"],
       virtualFiles: { "dist/data.json": { bytes: projectedBytes, sourceSha256: `sha256:${createHash("sha256").update(sourceBytes).digest("hex")}` } },
     });
@@ -74,9 +74,9 @@ describe("snapshot closure", () => {
       workspaceRoot: root,
       runId: "run_a",
       routeKey: "route-a",
-      publicationFingerprint: "pub_test",
+      buildId: "build_" + "c".repeat(64),
       actionHash: "sha256:" + "a".repeat(64),
-      outputManifestHash: "sha256:" + "b".repeat(64),
+      manifestHash: "sha256:" + "b".repeat(64),
       collectionBookKeys: [],
       distFiles: [path],
       localSourceFiles: ["index.json"],
@@ -91,19 +91,19 @@ describe("snapshot closure", () => {
     await writeFile(join(root, "dist/index.html"), "shell");
     await writeFile(join(root, "local-sources/index.json"), "{}");
     await expect(createSnapshotClosure({
-      workspaceRoot: root, runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["index.html", "index.html"], localSourceFiles: ["index.json"],
     })).rejects.toThrow(/重复/);
     await expect(createSnapshotClosure({
-      workspaceRoot: root, runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["missing.html"], localSourceFiles: ["index.json"],
     })).rejects.toThrow(/缺失/);
     await symlink(join(root, "dist/index.html"), join(root, "dist/link.html"));
     await expect(createSnapshotClosure({
-      workspaceRoot: root, runId: "run_b", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, runId: "run_b", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["link.html"], localSourceFiles: ["index.json"],
     })).rejects.toThrow(/symlink/);
   });
@@ -111,32 +111,32 @@ describe("snapshot closure", () => {
   it("does not delete an unrelated partial directory", async () => {
     const root = await mkdtemp(join(tmpdir(), "bkg-snapshot-"));
     roots.push(root);
-    await mkdir(join(root, ".work/serve-snapshots/.other.partial"), { recursive: true });
-    await writeFile(join(root, ".work/serve-snapshots/.other.partial/owner.json"), JSON.stringify({ schemaVersion: 1, sessionId: "other", pid: 1, createdAt: "2020-01-01T00:00:00.000Z", expiresAt: 0 }));
+    await mkdir(join(root, ".work/active-snapshots/.other.partial"), { recursive: true });
+    await writeFile(join(root, ".work/active-snapshots/.other.partial/owner.json"), JSON.stringify({ schemaVersion: 1, sessionId: "other", pid: 1, createdAt: "2020-01-01T00:00:00.000Z", expiresAt: 0 }));
     await mkdir(join(root, "dist"), { recursive: true });
     await mkdir(join(root, "local-sources"), { recursive: true });
     await writeFile(join(root, "dist/index.html"), "shell");
     await writeFile(join(root, "local-sources/index.json"), "{}");
     await expect(createSnapshotClosure({
-      workspaceRoot: root, sessionId: "new", runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, sessionId: "new", runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["index.html"], localSourceFiles: ["index.json"],
     })).resolves.toBeTruthy();
-    await expect(readFile(join(root, ".work/serve-snapshots/.other.partial/owner.json"), "utf8")).resolves.toContain("other");
+    await expect(readFile(join(root, ".work/active-snapshots/.other.partial/owner.json"), "utf8")).resolves.toContain("other");
   });
 
   it("cleans only an expired partial carrying the same owner session", async () => {
     const root = await mkdtemp(join(tmpdir(), "bkg-snapshot-"));
     roots.push(root);
-    await mkdir(join(root, ".work/serve-snapshots/.same.partial"), { recursive: true });
-    await writeFile(join(root, ".work/serve-snapshots/.same.partial/owner.json"), JSON.stringify({ schemaVersion: 1, sessionId: "same", pid: 999999, createdAt: "1970-01-01T00:00:00.000Z", expiresAt: 10 }));
+    await mkdir(join(root, ".work/active-snapshots/.same.partial"), { recursive: true });
+    await writeFile(join(root, ".work/active-snapshots/.same.partial/owner.json"), JSON.stringify({ schemaVersion: 1, sessionId: "same", pid: 999999, createdAt: "1970-01-01T00:00:00.000Z", expiresAt: 10 }));
     await mkdir(join(root, "dist"), { recursive: true });
     await mkdir(join(root, "local-sources"), { recursive: true });
     await writeFile(join(root, "dist/index.html"), "shell");
     await writeFile(join(root, "local-sources/index.json"), "{}");
     await expect(createSnapshotClosure({
-      workspaceRoot: root, sessionId: "same", runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, sessionId: "same", runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["index.html"], localSourceFiles: ["index.json"], now: () => 100, partialTtlMs: 10,
     })).resolves.toBeTruthy();
   });
@@ -149,8 +149,8 @@ describe("snapshot closure", () => {
     await writeFile(join(root, "dist/index.html"), "shell");
     await writeFile(join(root, "local-sources/index.json"), "{}");
     const result = await createSnapshotClosure({
-      workspaceRoot: root, sessionId: "owned", runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, sessionId: "owned", runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["index.html"], localSourceFiles: ["index.json"],
     });
     await removeOwnedSnapshot(result.snapshotPath, root);

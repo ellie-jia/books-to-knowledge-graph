@@ -6,7 +6,7 @@ import type {
   WorkflowRun,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
-import { captureSourceSnapshot } from "../publication/source-snapshot.js";
+import { captureSourceSnapshot } from "../source-resolution/source-snapshot.js";
 import {
   classifyChanges,
   computeChangeSetHash,

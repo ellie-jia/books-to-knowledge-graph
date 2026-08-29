@@ -13,13 +13,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-// Skipped: prepare-p1c3-published-e2e.ts drives a real update all the way through the old
-// ready_to_publish -> publish flow (bootstrapPublishedCollection, driveUpdateRunToPublish,
-// RunPublishDeps — all removed with direct activation, workflow/direct-activation.ts). This
-// P1-C3 e2e-preparation script (and its Playwright consumer, packages/web/e2e/p1c3-global-
-// setup.ts) needs a full rewrite onto completeDirectBuild/completeCurationHandoff, not a field
-// patch — proportionate to Task 9 ("Infrastructure end-to-end acceptance"), not this task.
-describe.skip("prepare-p1c3-published-e2e", () => {
+describe("prepare-p1c3-published-e2e", () => {
   it("builds a fixture-bound workspace with canonical seed metadata and explicit exclusions", async () => {
     const prepared = await prepareP1C3PublishedE2E();
     roots.push(prepared.workspaceRoot);
@@ -43,7 +37,7 @@ describe.skip("prepare-p1c3-published-e2e", () => {
       relativePath: "fixtures/p1c3/published-workspace.seed.json",
       canonicalHash: hashCanonical(seed),
     });
-    expect(launch.run).toMatchObject({ runId: prepared.runId, authorityKind: "workflow_publication" });
+    expect(launch.run).toMatchObject({ runId: prepared.runId, authorityKind: "direct_activation", status: "completed" });
     expect(launch.target).toEqual({
       routeKey: prepared.routeKey,
       bookKeys: ["fixture-alpha", "fixture-beta"],
@@ -71,6 +65,6 @@ describe.skip("prepare-p1c3-published-e2e", () => {
     await expect(assertPublishedSeedBindings(prepared.workspaceRoot, {
       ...seed,
       target: { ...seed.target, bookKeys: [...seed.target.bookKeys, "ghost-book"] },
-    })).rejects.toThrow(/book closure.*seed/);
+    }, { target: prepared.routeKey, unrelated: prepared.unrelatedRouteKey })).rejects.toThrow(/book closure.*seed/);
   }, 120_000);
 });

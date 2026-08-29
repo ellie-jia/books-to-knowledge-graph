@@ -11,16 +11,14 @@ import { COMPILED_COLLECTIONS_DIR } from "../paths.js";
  * today (single collection-level `parserVersion`/`parserConfigHash`/`parserFingerprint`, no
  * `schemaVersion` at all — EPUB was the only format that ever existed). Every legacy file is
  * normalized to `sourceFormat: "epub"`, `parserProfile: "epub-v3-legacy"` — the same synthetic
- * profile `legacy-book-package-v3.ts` uses, which no real adapter ever reports, so Task 8's
- * per-book descriptor-drift check always (correctly) flags it for a rebuild — carrying the old
+ * migration-only profile no real adapter reports, so the importer correctly flags it for a
+ * rebuild while carrying the old
  * top-level `parserFingerprint` forward per file.
  *
- * This is a **one-way** migration reader, mirroring `legacy-book-package-v3.ts`: it must never be
- * imported by publication/build-candidate/overlay/the final validator, and its output can never
- * be mistaken for — or written back as — a real v2 `PublicationSourceManifest`. Only
- * `update`'s omitted-sourceInputs / change-classification path reads through here; everywhere
- * else keeps reading `locate-collection.ts`'s `readAuthoritativeSourceManifest()`, which stays
- * strictly v2-only.
+ * This is a **one-way** migration reader, owned exclusively by `import-legacy-seeds`: it must never be
+ * imported by direct build/runtime validation, and its output can never be mistaken for — or
+ * written back as — a real v2 `PublicationSourceManifest`. Only the seed importer reads through
+ * here; ordinary build/update paths remain strict-current-only.
  */
 export class LegacySourceManifestError extends Error {}
 

@@ -64,7 +64,7 @@ describe("curate-book-collection content contract", () => {
     for (const forbidden of ["优势谈判", "哈佛商学院谈判课", "negotiation", "Harvard", "bargaining", "confidence score", "probability"]) {
       expect(skillText.toLowerCase()).not.toContain(forbidden.toLowerCase());
     }
-    for (const forbidden of ["Parser outputs", "identity.lock.json", "curation.lock.json", "publication outputs"]) {
+    for (const forbidden of ["Parser outputs", "identity.lock.json", "curation.lock.json", "activation targets"]) {
       expect(normalizedSkillText).toContain(forbidden);
     }
   });

@@ -748,7 +748,8 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
 
       const contender = await runContendingHolder(root);
       expect(contender.code).not.toBe(0);
-      expect(contender.stderr).toMatch(/publication lock|被占用/);
+      // Assert the stable semantic error type emitted by the child process, not localized lock text.
+      expect(contender.stderr).toContain("BookLockContentionError");
       expect({
         current: await readText(root, HOLDER_ROUTE_CURRENT_PATH),
         dist: await readText(root, "dist/data.json"),

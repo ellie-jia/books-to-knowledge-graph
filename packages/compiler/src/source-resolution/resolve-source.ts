@@ -12,7 +12,7 @@ import {
 import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { withPublicationReadLock } from "../publication/publication-lock.js";
+import { withWorkspaceReadLock } from "../activation/workspace-lock.js";
 import { hashCanonical } from "../fingerprint.js";
 
 export const MAX_LOCAL_CHAPTER_BYTES = 16_777_216;
@@ -93,7 +93,7 @@ function missing(collectionId: string, sourceKey: string): SourceResolutionResul
 
 /** Read a verified local source projection. This function never writes or copies source text. */
 export async function resolveSource(options: ResolveSourceOptions): Promise<SourceResolutionResult> {
-  return withPublicationReadLock(options.workspaceRoot, async () => {
+  return withWorkspaceReadLock(options.workspaceRoot, async () => {
     const workspaceRoot = await realpath(resolve(options.workspaceRoot));
     const distIndexPath = containedPath(workspaceRoot, "dist/data/index.json");
     const distIndex = await readJson(distIndexPath, (value) => distIndexSchema.parse(value));

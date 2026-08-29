@@ -17,6 +17,7 @@ import { hashCanonical } from "../fingerprint.js";
 import { readCurrent } from "../activation/transaction.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
 import { loadLegacyCurationIdentitySeed } from "../identity-ledger.js";
+import { createFilesystemReader } from "../authority/reader.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { parserPackageRequestKey, treeHash } from "../collection-storage/source-library.js";
 import { seedCandidateCurationForUpdate } from "../workflow/curation-handoff.js";
@@ -371,7 +372,9 @@ export async function importLegacySeeds(
   // completeDirectBuild's own loadAuthoritativeIdentity would see no prior build and start from
   // an empty ledger. Seed it from the legacy global curation/ tree instead, so retired-key history
   // recorded under the old pre-isolation authority is still honored on this first isolated build.
-  const legacyIdentitySeed = await loadLegacyCurationIdentitySeed(workspaceRoot, routeKey, bookKeys);
+  const legacyIdentitySeed = await loadLegacyCurationIdentitySeed(routeKey, bookKeys, {
+    reader: createFilesystemReader(workspaceRoot),
+  });
 
   const buildResult = await completeDirectBuild({
     workspaceRoot,

@@ -3,9 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "./src/cli.ts",
+  "main": "./src/compile/cli.ts",
   "scripts": {
-    "curate": "tsx src/curation/cli.ts",
     "compile": "tsx src/compile/cli.ts"
   },
   "dependencies": {

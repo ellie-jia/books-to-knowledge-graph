@@ -3,13 +3,13 @@
 Two resources share the same flock mechanics:
 
 - per-book write lock (``book_write_lock``): always exclusive, one persistent file per book.
-- workspace publication lock (``publication_lock``): shared *or* exclusive, one persistent file
+- workspace activation lock (``workspace_activation_lock``): shared *or* exclusive, one persistent file
   for the whole workspace. Shared holders (Compiler staging, the Resolver, a local service) may
-  coexist; the publisher holds it exclusively for a complete publish transaction, and a per-book
+  coexist; the activator holds it exclusively for a complete activate transaction, and a per-book
   writer also holds it exclusively for the duration of its own write.
 
 Python callers acquire the POSIX ``flock`` directly. TypeScript callers hold the same lock
-through the parser's ``hold-book-lock`` / ``hold-publication-lock`` broker commands. Kernel
+through the parser's ``hold-book-lock`` / ``hold-activation-lock`` broker commands. Kernel
 ownership is the source of truth: if a process exits unexpectedly, its locks are released
 automatically without stale-file recovery logic.
 """
@@ -30,7 +30,7 @@ LockMode = Literal["shared", "exclusive"]
 
 
 class BookLockContentionError(RuntimeError):
-    """A requested lock (book or publication) is already held in a conflicting mode."""
+    """A requested book or workspace-activation lock is already held in a conflicting mode."""
 
 
 _THREAD_LOCKS_GUARD = threading.Lock()
@@ -47,10 +47,10 @@ def book_write_lock_dir(workspace_root: Path, book_key: str) -> Path:
     return workspace_root.resolve() / ".work" / "locks" / "books" / f"{book_key}.lock"
 
 
-def publication_lock_path(workspace_root: Path) -> Path:
-    """Return the single, persistent workspace publication lock file."""
+def workspace_activation_lock_path(workspace_root: Path) -> Path:
+    """Return the single, persistent workspace activation lock file."""
 
-    return workspace_root.resolve() / ".work" / "locks" / "publication.lock"
+    return workspace_root.resolve() / ".work" / "locks" / "activation.lock"
 
 
 def _thread_lock_for(lock_path: Path) -> threading.Lock:
@@ -140,24 +140,24 @@ def book_write_lock(
 
 
 @contextmanager
-def publication_lock(
+def workspace_activation_lock(
     workspace_root: Path,
     *,
     mode: LockMode,
     operation: str,
     language: str = "python",
 ) -> Iterator[Path]:
-    """Acquire the workspace-wide publication lock without waiting.
+    """Acquire the workspace-wide activation lock without waiting.
 
     `shared` readers (Compiler staging, the Resolver, a local service) may hold it concurrently
-    with each other; the publisher and a per-book writer each hold it `exclusive`. V1 shared
+    with each other; the activator and a per-book writer each hold it `exclusive`. V1 shared
     holders never write diagnostics — concurrent ``LOCK_SH`` holders would only overwrite each
     other's JSON, and it is kernel ownership, not the file's bytes, that determines correctness.
     Only `exclusive` holders write and clear diagnostics, mirroring `book_write_lock`.
     """
 
-    lock_path = publication_lock_path(workspace_root)
-    with _flock(lock_path, mode=mode, resource_label="publication") as lock_file:
+    lock_path = workspace_activation_lock_path(workspace_root)
+    with _flock(lock_path, mode=mode, resource_label="activation") as lock_file:
         if mode != "exclusive":
             yield lock_path
             return

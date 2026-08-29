@@ -36,7 +36,7 @@ import {
   createFilesystemReader,
   isMissingPathError,
   type AuthorityReader,
-} from "../publication/authority-inventory.js";
+} from "../authority/reader.js";
 import { validateBookPackageConsistency, verifyAnchorIdentityReproducible } from "../validate-book-package.js";
 import { loadViews, type LoadedViews } from "../views/load-views.js";
 import {
@@ -128,16 +128,15 @@ export type LoadedBookPackage = {
  * `validate-book --allow-missing-lock` 与 `loadCuration` 都以它为基础，
  * 前者允许在第一次生成 lock 之前调用，后者随后单独加载 lock 并做强校验。
  *
- * 只通过 `reader` 读盘：省略时默认绑定 `workspaceRoot` 的文件系统行为；publish 路径传入
- * immutable inventory reader 后，这里读到的字节必须与 authority inventory 完全一致。
+ * 只通过调用方选择的显式 `reader` 读盘；本函数不发现 workspace-global authority。
  */
 export async function loadBookForCuration(
   workspaceRoot: string,
   bookKey: string,
-  options: { readonly reader?: AuthorityReader } = {},
+  options: { readonly reader: AuthorityReader },
 ): Promise<LoadedBookPackage> {
   semanticKeySchema.parse(bookKey);
-  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
+  const reader = options.reader;
   const packageDir = `${COMPILED_BOOKS_DIR}/${bookKey}`;
 
   let manifestRaw: string;
@@ -207,10 +206,10 @@ export async function loadBookForCuration(
 export async function loadBookLock(
   workspaceRoot: string,
   bookKey: string,
-  options: { readonly reader?: AuthorityReader } = {},
+  options: { readonly reader: AuthorityReader },
 ): Promise<AnchorsLock | null> {
   semanticKeySchema.parse(bookKey);
-  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
+  const reader = options.reader;
   const lockPath = `${CURATION_BOOKS_DIR}/${bookKey}/anchors.lock.json`;
   let raw: string;
   try {
@@ -470,23 +469,22 @@ export function assertConnectionsResolve(
  * 不读取 `fixture.json`，只信任 `collection.bookKeys`；不扫描 `compiled/books/` 目录，
  * 因此属于其他 Collection 的已编译书籍天然被忽略。
  *
- * 只通过 `options.reader` 读盘：省略时默认绑定 `workspaceRoot` 的文件系统行为，与既有
- * staging 调用方（`compile staging`、`curate` CLI）完全兼容；publish 路径传入 immutable
- * inventory reader 后，`curationFingerprint` 也必然只从这些字节推导。
+ * 只通过调用方选择的显式 `options.reader` 读盘；普通生产路径不能回退到 workspace-global
+ * `curation/` 或 `compiled/books/`。
  */
 export async function loadCuration(
   workspaceRoot: string,
   routeKey: string,
   options: {
     readonly anchorResolverFingerprint: string;
-    readonly reader?: AuthorityReader;
+    readonly reader: AuthorityReader;
     /** Run-private candidates retain their original directory while a rename changes identity. */
     readonly collectionDirectoryRouteKey?: string;
   },
 ): Promise<LoadedCuration> {
   routeKeySchema.parse(routeKey);
   const collectionDirectoryRouteKey = routeKeySchema.parse(options.collectionDirectoryRouteKey ?? routeKey);
-  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
+  const reader = options.reader;
 
   const collectionDir = `${CURATION_COLLECTIONS_DIR}/${collectionDirectoryRouteKey}`;
   const collection = collectionCurationSchema.parse(

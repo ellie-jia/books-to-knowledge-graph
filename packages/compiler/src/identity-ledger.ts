@@ -10,11 +10,7 @@ import { verifyActiveBuild } from "./collection-storage/active-build.js";
 import type { CompileInput } from "./compile-input.js";
 import { hashCanonical } from "./fingerprint.js";
 import type { DistData } from "./emit-dist-data.js";
-import {
-  createFilesystemReader,
-  isMissingPathError,
-  type AuthorityReader,
-} from "./publication/authority-inventory.js";
+import { isMissingPathError, type AuthorityReader } from "./authority/reader.js";
 
 export class IdentityLedgerCorruptionError extends Error {
   constructor(message: string) {
@@ -73,12 +69,11 @@ async function readOptionalLedger(reader: AuthorityReader, path: string): Promis
  * touches this shared, mutable tree.
  */
 export async function loadLegacyCurationIdentitySeed(
-  workspaceRoot: string,
   routeKey: string,
   bookKeys: readonly string[],
-  options: { readonly reader?: AuthorityReader } = {},
+  options: { readonly reader: AuthorityReader },
 ): Promise<Authoritative> {
-  const reader = options.reader ?? createFilesystemReader(workspaceRoot);
+  const reader = options.reader;
   const books: Record<string, IdentityLock> = {};
   for (const bookKey of bookKeys) {
     const ledger = await readOptionalLedger(reader, `curation/books/${bookKey}/identity.lock.json`);

@@ -18,7 +18,7 @@ import {
   assertPortablePublication,
   registerSkillExcerptUsage,
   type CollectionPortableArtifacts,
-} from "./portable-budget.js";
+} from "./excerpt-budget.js";
 
 const FIXTURE = "fixtures/ui/views";
 

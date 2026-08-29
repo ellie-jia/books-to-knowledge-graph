@@ -20,10 +20,10 @@ import { hashCanonical } from "../fingerprint.js";
 import { loadCandidateCuration, readBookPackageFiles } from "../curation/load-curation.js";
 import { buildIdentityCandidates, loadAuthoritativeIdentity, type Authoritative, type BookPromotionFinalization, type IdentityCandidates } from "../identity-ledger.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
-import { buildCollectionRuntime, type CollectionRuntimeBuild } from "../publication/build-candidate.js";
+import { buildCollectionRuntime, type CollectionRuntimeBuild } from "../collection-storage/build-runtime.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { validateOutputs } from "../validate-outputs.js";
-import { withPublicationWriteLock } from "../publication/publication-lock.js";
+import { withWorkspaceWriteLock } from "../activation/workspace-lock.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import {
   beginActivation,
@@ -53,7 +53,7 @@ import {
   replayInventoryConnectionClosureLock,
   writeInventoryConnectionClosureLock,
 } from "../agent-curation/connection-closure-lock.js";
-import { createFilesystemReader, readStableAuthorityText } from "../publication/authority-inventory.js";
+import { createFilesystemReader, readStableAuthorityText } from "../authority/reader.js";
 import type { PriorAuthoritySnapshot } from "../agent-curation/prior-authority-snapshot.js";
 
 export class DirectActivationError extends Error {
@@ -602,7 +602,7 @@ async function summaryFromActiveContext(context: Awaited<ReturnType<typeof listA
 
 /**
  * Compiles the candidate, seals it into an immutable build, and activates it — replacing the old
- * `ready_to_publish` → separate `publish` two-step with one direct step. Failure at any point
+ * separate validation and publication steps with one direct step. Failure at any point
  * before the activation transaction's COMMITTED marker leaves the previous build and pointer
  * completely untouched (`runActivationSafely` recovers automatically); this function holds no
  * lock of its own, matching `activation/transaction.ts`'s own "one build at a time by
@@ -797,7 +797,7 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   // The publication broker is the workspace-scoped, crash-safe cross-process mutex for every
   // live projection. Hold it continuously from recovery through roster snapshot, begin, seal and
   // COMMITTED: a competing process fails busy before it can create an operation or touch a target.
-  await withPublicationWriteLock(params.workspaceRoot, async () => {
+  await withWorkspaceWriteLock(params.workspaceRoot, async () => {
     await recoverActivation(params.workspaceRoot);
     alreadyActivated = await findAlreadyActivatedBuild(
       params.workspaceRoot,

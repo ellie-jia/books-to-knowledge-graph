@@ -21,6 +21,8 @@ import {
   type OpenCollectionView,
 } from "@bkg/schema";
 import { buildOpenCollectionAction } from "../packages/compiler/src/actions/open-collection.js";
+import { readCurrent } from "../packages/compiler/src/activation/transaction.js";
+import { verifyActiveBuild } from "../packages/compiler/src/collection-storage/active-build.js";
 import { canonicalJsonFile } from "../packages/compiler/src/canonical-json.js";
 import { hashCanonical } from "../packages/compiler/src/fingerprint.js";
 import {
@@ -30,10 +32,10 @@ import {
   SnapshotClosureError,
   type SnapshotClosureOptions,
   type SnapshotManifest,
-} from "../packages/compiler/src/publication/snapshot-closure.js";
-import { servePublishedSnapshot } from "../packages/compiler/src/publication/serve-snapshot.js";
-import { withPublicationReadLock } from "../packages/compiler/src/publication/publication-lock.js";
-import { captureWebAssetInventory } from "../packages/compiler/src/publication/web-assets.js";
+} from "../packages/compiler/src/activation/snapshot-closure.js";
+import { serveActiveSnapshot } from "../packages/compiler/src/activation/serve-snapshot.js";
+import { withWorkspaceReadLock } from "../packages/compiler/src/activation/workspace-lock.js";
+import { captureWebAssetInventory } from "../packages/compiler/src/activation/web-assets.js";
 
 type LauncherArgs = { readonly workspaceRoot: string; readonly runId: string; readonly view: OpenCollectionView };
 
@@ -58,14 +60,14 @@ function parseArgs(args: readonly string[]): LauncherArgs {
 async function collectFiles(root: string, relativeRoot: string): Promise<string[]> {
   const absoluteRoot = join(root, relativeRoot);
   const info = await lstat(absoluteRoot);
-  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error(`发布闭包目录不安全：${relativeRoot}`);
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error(`激活快照闭包目录不安全：${relativeRoot}`);
   const output: string[] = [];
   for (const entry of await readdir(absoluteRoot, { withFileTypes: true })) {
     const relativePath = join(relativeRoot, entry.name).replaceAll("\\", "/");
-    if (entry.isSymbolicLink()) throw new Error(`发布闭包包含 symlink：${relativePath}`);
+    if (entry.isSymbolicLink()) throw new Error(`激活快照闭包包含 symlink：${relativePath}`);
     if (entry.isDirectory()) output.push(...await collectFiles(root, relativePath));
     else if (entry.isFile()) output.push(relativePath);
-    else throw new Error(`发布闭包包含非常规文件：${relativePath}`);
+    else throw new Error(`激活快照闭包包含非常规文件：${relativePath}`);
   }
   return output.sort();
 }
@@ -80,7 +82,7 @@ async function collectOptionalFiles(root: string, relativeRoot: string): Promise
   return collectFiles(root, relativeRoot);
 }
 
-export async function collectPublishedBookFiles(root: string, bookKey: string): Promise<string[]> {
+export async function collectActiveBookFiles(root: string, bookKey: string): Promise<string[]> {
   const bookRoot = `data/books/${bookKey}`;
   return [`${bookRoot}.json`, ...await collectOptionalFiles(root, bookRoot)];
 }
@@ -107,14 +109,15 @@ type PreparedClosure = {
 async function buildClosureOptions(args: LauncherArgs): Promise<PreparedClosure> {
   const root = args.workspaceRoot;
   const action = await buildOpenCollectionAction({ workspaceRoot: root, runId: args.runId, view: args.view });
-  const report = JSON.parse(await readFile(join(root, "build-report.json"), "utf8")) as { readonly outputManifestHash?: unknown };
-  if (typeof report.outputManifestHash !== "string") throw new Error("build-report 缺少 outputManifestHash");
+  const current = await readCurrent(root, action.routeKey);
+  if (!current || current.buildId !== action.buildId) throw new Error("launcher run is not the active Collection build");
+  await verifyActiveBuild(root, { collectionId: current.collectionId, routeKey: current.routeKey });
   const assetInventory = await captureWebAssetInventory(join(root, "dist"));
   const collectionRoot = `data/collections/${action.routeKey}`;
   const collectionBytes = await readFile(join(root, "dist", `${collectionRoot}/collection.json`));
   const collection = collectionSchema.parse(parseJsonBytes(`${collectionRoot}/collection.json`, collectionBytes));
   if (collection.routeKey !== action.routeKey || collection.skillBrowsePath !== `dist/skills/${action.routeKey}`) {
-    throw new Error("collection skillBrowsePath 或 routeKey 不符合 exact publication contract");
+    throw new Error("collection skillBrowsePath 或 routeKey 不符合 exact activation contract");
   }
   const originalDistIndexBytes = await readFile(join(root, "dist", "data/index.json"));
   const distIndex = distIndexSchema.parse(parseJsonBytes("dist/data/index.json", originalDistIndexBytes));
@@ -144,7 +147,7 @@ async function buildClosureOptions(args: LauncherArgs): Promise<PreparedClosure>
     ...assetInventory.assets.map((asset) => asset.path),
     ...await collectFiles(join(root, "dist"), collectionRoot),
   ];
-  for (const bookKey of collection.bookKeys) distFiles.push(...await collectPublishedBookFiles(join(root, "dist"), bookKey));
+  for (const bookKey of collection.bookKeys) distFiles.push(...await collectActiveBookFiles(join(root, "dist"), bookKey));
   distFiles.push(...await collectFiles(join(root, "dist"), `skills/${action.routeKey}`));
   const localSourceFiles = ["index.json"];
   for (const bookKey of collection.bookKeys) localSourceFiles.push(...await collectFiles(join(root, "local-sources"), `books/${bookKey}`));
@@ -157,9 +160,9 @@ async function buildClosureOptions(args: LauncherArgs): Promise<PreparedClosure>
       workspaceRoot: root,
       runId: args.runId,
       routeKey: action.routeKey,
-      publicationFingerprint: action.publicationFingerprint,
+      buildId: action.buildId,
       actionHash: hashCanonical(action),
-      outputManifestHash: report.outputManifestHash,
+      manifestHash: current.manifestHash,
       collectionBookKeys: collection.bookKeys,
       distFiles: [...new Set(distFiles)].sort(),
       localSourceFiles: [...new Set(localSourceFiles)].sort(),
@@ -191,7 +194,7 @@ function expectedViewPaths(routeKey: string, view: OpenCollectionView, bookKeys:
 async function assertReady(origin: string, snapshotPath: string, args: LauncherArgs, prepared: PreparedClosure): Promise<SnapshotManifest> {
   const snapshot = await loadVerifiedSnapshot(snapshotPath);
   const manifest = snapshot.manifest;
-  if (manifest.runId !== args.runId || manifest.routeKey !== prepared.options.routeKey || manifest.actionHash !== prepared.options.actionHash || manifest.outputManifestHash !== prepared.options.outputManifestHash || manifest.publicationFingerprint !== prepared.options.publicationFingerprint) {
+  if (manifest.runId !== args.runId || manifest.routeKey !== prepared.options.routeKey || manifest.actionHash !== prepared.options.actionHash || manifest.manifestHash !== prepared.options.manifestHash || manifest.buildId !== prepared.options.buildId) {
     throw new Error("snapshot manifest 未绑定当前 run/view/hash");
   }
   for (const entry of manifest.files) {
@@ -254,21 +257,21 @@ async function assertReady(origin: string, snapshotPath: string, args: LauncherA
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   let snapshotPath: string | undefined;
-  let served: Awaited<ReturnType<typeof servePublishedSnapshot>> | undefined;
+  let served: Awaited<ReturnType<typeof serveActiveSnapshot>> | undefined;
   try {
-    const { result, prepared } = await withPublicationReadLock(args.workspaceRoot, async () => {
+    const { result, prepared } = await withWorkspaceReadLock(args.workspaceRoot, async () => {
       const prepared = await buildClosureOptions(args);
       const result = await createSnapshotClosure(prepared.options);
       return { result, prepared };
     });
     snapshotPath = result.snapshotPath;
-    served = await servePublishedSnapshot(snapshotPath);
+    served = await serveActiveSnapshot(snapshotPath);
     const manifest = await assertReady(served.origin, snapshotPath, args, prepared);
     const ready = {
       status: "ready" as const,
       runId: args.runId,
       routeKey: prepared.options.routeKey,
-      publicationFingerprint: prepared.options.publicationFingerprint,
+      buildId: prepared.options.buildId,
       origin: served.origin,
       url: new URL(prepared.actionPath, served.origin).toString(),
       snapshotPath,

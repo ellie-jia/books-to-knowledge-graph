@@ -36,7 +36,7 @@ import {
 import type { DistData } from "../emit-dist-data.js";
 import { hashCanonical } from "../fingerprint.js";
 import { deriveEdgeId, deriveNodeId } from "../ids.js";
-import type { AuthorityReader } from "../publication/authority-inventory.js";
+import type { AuthorityReader } from "../authority/reader.js";
 import { loadViews, type LoadedViews } from "../views/load-views.js";
 import { buildSynthesisNodes } from "../synthesis-nodes.js";
 import { buildCanvas } from "../views/emit-canvas.js";

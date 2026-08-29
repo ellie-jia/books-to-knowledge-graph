@@ -1,7 +1,7 @@
 import type { AnchorsLock, BookMap, Gate1Assessment } from "@bkg/schema";
 import { describe, expect, it } from "vitest";
 import type { CompileInput } from "../compile-input.js";
-import { buildIsolationPlan, projectCompileInput } from "../publication/isolation.js";
+import { buildIsolationPlan, projectCompileInput } from "./gate-isolation.js";
 import {
   Gate1InputError,
   computeGate1SemanticFingerprint,

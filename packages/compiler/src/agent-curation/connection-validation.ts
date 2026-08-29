@@ -20,7 +20,7 @@ import {
   readInventoryConnectionClosureLock,
   replayInventoryConnectionClosureLock,
 } from "./connection-closure-lock.js";
-import type { AuthorityReader } from "../publication/authority-inventory.js";
+import type { AuthorityReader } from "../authority/reader.js";
 import { createPriorAuthoritySnapshotReader, type PriorAuthoritySnapshot } from "./prior-authority-snapshot.js";
 import {
   assertConnectionDispositionPriorAuthoritySnapshot,

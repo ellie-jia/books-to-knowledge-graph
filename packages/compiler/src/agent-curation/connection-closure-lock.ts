@@ -35,7 +35,7 @@ import {
 } from "./connection-disposition.js";
 import { deriveThemeDocuments } from "./theme-documents.js";
 import type { PriorConnection } from "./prior-connections.js";
-import type { AuthorityReader } from "../publication/authority-inventory.js";
+import type { AuthorityReader } from "../authority/reader.js";
 
 const AUTHORITY_LOCK_REPLAY_REASON = "authority-lock-replay" as const;
 

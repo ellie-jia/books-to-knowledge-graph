@@ -4,12 +4,13 @@ import { main, type CompileCliDeps } from "../compile/cli.js";
 import {
   createSourceResolutionTestWorkspace,
   TEST_COLLECTION_ID,
+  TEST_ROUTE_KEY,
   TEST_SOURCE_KEY,
   type SourceResolutionTestWorkspace,
 } from "./test-support.js";
 
-vi.mock("../publication/publication-lock.js", () => ({
-  withPublicationReadLock: async <T>(_workspaceRoot: string, fn: () => Promise<T>) => fn(),
+vi.mock("../activation/workspace-lock.js", () => ({
+  withWorkspaceReadLock: async <T>(_workspaceRoot: string, fn: () => Promise<T>) => fn(),
 }));
 
 let workspace: SourceResolutionTestWorkspace;
@@ -20,7 +21,6 @@ beforeEach(async () => {
   deps = {
     workspaceRoot: workspace.root,
     getAnchorResolverFingerprint: async () => "fingerprint",
-    assertGate1Passed: async () => undefined,
   };
 });
 
@@ -47,7 +47,7 @@ describe("resolve CLI contract", () => {
   });
 
   it("returns structured unavailable JSON with exit code zero", async () => {
-    await rm(`${workspace.root}/local-sources/index.json`);
+    await rm(`${workspace.root}/local-sources/collections/${TEST_ROUTE_KEY}/index.json`);
     const output = vi.spyOn(console, "log").mockImplementation(() => undefined);
     expect(await main(["resolve", "--collection", TEST_COLLECTION_ID, "--source", TEST_SOURCE_KEY, "--context", "span", "--json"], deps)).toBe(0);
     expect(output).toHaveBeenCalledWith(expect.stringContaining('"status":"unavailable"'));

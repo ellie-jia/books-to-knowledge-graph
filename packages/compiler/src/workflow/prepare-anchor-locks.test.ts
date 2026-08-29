@@ -2,7 +2,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { getCurrentAnchorResolverFingerprint } from "../curation/cli.js";
+import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { buildAnchors, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
 import {
   PrepareAnchorLocksError,

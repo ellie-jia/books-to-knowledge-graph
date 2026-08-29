@@ -14,7 +14,7 @@ import { loadFixture } from "./load-fixture.js";
 import {
   assertPortablePublication,
   registerSkillExcerptUsage,
-} from "./publication/portable-budget.js";
+} from "./portability/excerpt-budget.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR, IDENTITY_NEXT_DIR, LOCAL_SOURCES_DIR } from "./paths.js";
 import { validateOutputs } from "./validate-outputs.js";
 import { buildCanvas } from "./views/emit-canvas.js";

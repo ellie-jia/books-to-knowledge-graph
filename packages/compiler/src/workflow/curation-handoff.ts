@@ -19,7 +19,7 @@ import { hashCanonical } from "../fingerprint.js";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { readRun } from "./run-store.js";
 import { completeDirectBuild } from "./direct-activation.js";
-import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./workflow-publication.js";
+import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./route-rename.js";
 import { assertGuideOnlyCandidateMutation } from "./guide-recuration-validation.js";
 import { loadActiveCollectionContext } from "../collection-storage/active-collection.js";
 import { readActiveSourceInventory } from "./locate-collection.js";
@@ -434,7 +434,7 @@ export async function persistCurationHandoff(
 /**
  * Validates `curation-complete.json`, then compiles, seals, and activates the candidate directly
  * — the run's terminal `completed` revision is exactly one direct-activation `runId`/`revision`
- * write, never a separate `ready_to_publish` waypoint.
+ * write, never a separate publication waypoint.
  */
 export async function completeCurationHandoff(
   workspaceRoot: string,

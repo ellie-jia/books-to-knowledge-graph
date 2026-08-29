@@ -4,7 +4,7 @@ import type { Connections, CollectionSynthesis } from "@bkg/schema";
 import type { PortableAuthorityDocument } from "./artifact-scan.js";
 
 /**
- * Builds the one publication-scanner input for parsed authority curation. It deliberately consumes
+ * Builds the portability-scanner input for parsed authority curation. It deliberately consumes
  * LoadedCuration rather than walking the filesystem: the caller's authority reader (or complete
  * candidate root) has already fixed the bytes that compilation used.
  */

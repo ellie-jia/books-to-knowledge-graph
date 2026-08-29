@@ -23,7 +23,7 @@ import {
   crossValidateChapterDigestsWithBookPackage,
   loadDurableChapterDigestCuration,
 } from "./curation/load-chapter-digests.js";
-import { createFilesystemReader } from "./publication/authority-inventory.js";
+import { createFilesystemReader } from "./authority/reader.js";
 import { validateBookPackageConsistency } from "./validate-book-package.js";
 import { loadViews, type LoadedViews } from "./views/load-views.js";
 
@@ -144,7 +144,7 @@ export async function loadFixture(root: string, options: LoadOptions = {}): Prom
   const synthesis = collectionSynthesisSchema.parse(
     await readOptionalYaml(join(collectionDir, "synthesis.yaml")),
   );
-  const views = await loadViews(root, marker.routeKey);
+  const views = await loadViews(root, marker.routeKey, { reader });
 
   assertCollectionBookKeysMatchLoadedBooks(collection, books);
   assertConnectionsResolve(books, connections.connections);

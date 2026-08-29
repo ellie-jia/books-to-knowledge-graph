@@ -367,7 +367,7 @@ export function computeChangeSetHash(changeSet: ChangeSet): string {
  * isn't decided until bookKey assignment), so the caller passes those in separately once known.
  * `unchanged`/`renamed` never appear here — nothing about their content changed. An empty result
  * means the update is a pure rename with no semantic impact at all (see product-spec §8.1 "需要
- * 语义修改时进入 awaiting_curation，否则进入 ready_to_publish").
+ * 语义修改时进入 awaiting_curation，否则可以直接完成并激活").
  */
 export function computeAffectedBookKeys(
   changeSet: ChangeSet,

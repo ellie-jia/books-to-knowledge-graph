@@ -19,7 +19,7 @@ import { canonicalJsonFile } from "../canonical-json.js";
 import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
 import { buildGenerationRequest } from "../workflow/generation-request.js";
 import { createRun, generateRunId, runDirectoryRelativePath } from "../workflow/run-store.js";
-import { withPublicationWriteLock } from "../publication/publication-lock.js";
+import { withWorkspaceWriteLock } from "../activation/workspace-lock.js";
 import { main, parseBookQualifiedAnchorConfirmations, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
 
 /**
@@ -54,13 +54,10 @@ const ABS_WORKSPACE = "/tmp/bkg-cli-grammar-fixture-workspace";
 const RUN_ID = `run_${"1".repeat(32)}`;
 
 let root = "";
-let staging = "";
 
 afterEach(async () => {
   if (root) await rm(root, { recursive: true, force: true });
-  if (staging) await rm(staging, { recursive: true, force: true });
   root = "";
-  staging = "";
 });
 
 async function freshRoot(): Promise<string> {
@@ -68,13 +65,8 @@ async function freshRoot(): Promise<string> {
   return root;
 }
 
-async function freshStaging(): Promise<string> {
-  staging = await mkdtemp(join(tmpdir(), "bkg-compile-e1-staging-"));
-  return staging;
-}
 
 const fakeResolverFingerprint = async (): Promise<string> => RESOLVER_FINGERPRINT;
-const fakeGate1Passed: CompileCliDeps["assertGate1Passed"] = async () => {};
 
 function compileDeps(
   workspaceRoot: string,
@@ -83,7 +75,6 @@ function compileDeps(
   return {
     workspaceRoot,
     getAnchorResolverFingerprint: fakeResolverFingerprint,
-    assertGate1Passed: fakeGate1Passed,
     ...overrides,
   };
 }
@@ -161,358 +152,11 @@ describe("skill-eval argv grammar", () => {
   });
 });
 
-describe("compile staging", () => {
-  it("compiles the formal route into a staging directory", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    const deps = compileDeps(workspaceRoot);
-
-    const { code } = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
-    expect(code).toBe(0);
-    await expect(
-      stat(join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, "nodes.json")),
-    ).resolves.toBeTruthy();
-    for (const relativePath of [
-      "knowledge-canvas.json",
-      "views/index.json",
-      "views/overview.json",
-    ]) {
-      await expect(
-        stat(join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, relativePath)),
-      ).resolves.toBeTruthy();
-    }
-  });
-
-  it("writes Skill outputs and their logical outlets into the emitted registry", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    expect(
-      await main(
-        ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
-        compileDeps(workspaceRoot),
-      ),
-    ).toBe(0);
-    await expect(
-      stat(join(stagingDir, DIST_SKILLS_DIR, ROUTE_KEY, "references/index.json")),
-    ).resolves.toBeTruthy();
-    const registry = JSON.parse(
-      await readFile(
-        join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, "excerpt-registry.json"),
-        "utf8",
-      ),
-    ) as { books: Array<{ entries: Array<{ usedBy: string[] }> }> };
-    const usedBy = registry.books.flatMap((book) => book.entries).flatMap((entry) => entry.usedBy);
-    expect(usedBy).toContain(`dist/skills/${ROUTE_KEY}/references/index.json`);
-    expect(usedBy.some((usage) => usage.startsWith("agent-skill:") && usage.endsWith("/references/index.json"))).toBe(true);
-  });
-
-  it("does not keep the old e1 command as an alias", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    const { code, stderr } = await run(
-      ["e1", "--route", ROUTE_KEY, "--staging", stagingDir],
-      compileDeps(workspaceRoot),
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("未知命令");
-  });
-
-  it("resolves a relative staging path from the workspace, never process cwd", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-
-    expect(
-      await main(
-        ["staging", "--route", ROUTE_KEY, "--staging", ".work/staging/e1"],
-        compileDeps(workspaceRoot),
-      ),
-    ).toBe(0);
-    await expect(
-      stat(
-        join(
-          workspaceRoot,
-          ".work/staging/e1",
-          DIST_DATA_DIR,
-          "collections",
-          ROUTE_KEY,
-          "nodes.json",
-        ),
-      ),
-    ).resolves.toBeTruthy();
-  });
-
-  it("preserves declared book order as the stable visual identity", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, {
-      ...WORKSPACE_WITH_BUDGET_HEADROOM,
-      collectionBookKeys: ["book-b", "book-a"],
-    });
-    const stagingDir = await freshStaging();
-
-    expect(
-      await main(
-        ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
-        compileDeps(workspaceRoot),
-      ),
-    ).toBe(0);
-    const bookA = JSON.parse(
-      await readFile(join(stagingDir, DIST_DATA_DIR, `collections/${ROUTE_KEY}/books/book-a.json`), "utf8"),
-    ) as { displayIndex: number; colorToken: string };
-    const bookB = JSON.parse(
-      await readFile(join(stagingDir, DIST_DATA_DIR, `collections/${ROUTE_KEY}/books/book-b.json`), "utf8"),
-    ) as { displayIndex: number; colorToken: string };
-    expect(bookB).toMatchObject({ displayIndex: 1, colorToken: "book-1" });
-    expect(bookA).toMatchObject({ displayIndex: 2, colorToken: "book-2" });
-  });
-
-  it("rejects duplicate route arguments instead of overwriting the same Collection", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    const { code, stderr } = await run(
-      [
-        "staging",
-        "--route",
-        ROUTE_KEY,
-        "--route",
-        ROUTE_KEY,
-        "--staging",
-        stagingDir,
-      ],
-      compileDeps(workspaceRoot),
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("--route 不得重复");
-  });
-
-  it("builds every requested Collection into one complete index", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const secondRoute = "curation-test-two--a00002";
-    const firstDir = join(workspaceRoot, "curation/collections", ROUTE_KEY);
-    const secondDir = join(workspaceRoot, "curation/collections", secondRoute);
-    await cp(firstDir, secondDir, { recursive: true });
-    const collectionPath = join(secondDir, "collection.yaml");
-    const secondCollection = (await readFile(collectionPath, "utf8"))
-      .replace(
-        /^id: .+$/m,
-        "id: 019c1e7a-4db2-7a68-bc37-12825b7b3c9b",
-      )
-      .replace(/^name: .+$/m, "name: Curation Test Collection Two");
-    await writeFile(collectionPath, secondCollection, "utf8");
-    await rewriteFormalCurationLockIdentity(
-      workspaceRoot,
-      secondRoute,
-      "019c1e7a-4db2-7a68-bc37-12825b7b3c9b",
-    );
-    const stagingDir = await freshStaging();
-
-    const incomplete = await run(
-      ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
-      compileDeps(workspaceRoot),
-    );
-    expect(incomplete.code).toBe(1);
-    expect(incomplete.stderr).toContain("全部 Collection");
-
-    expect(
-      await main(
-        [
-          "staging",
-          "--route",
-          ROUTE_KEY,
-          "--route",
-          secondRoute,
-          "--staging",
-          stagingDir,
-        ],
-        compileDeps(workspaceRoot),
-      ),
-    ).toBe(0);
-    const index = JSON.parse(
-      await readFile(join(stagingDir, DIST_DATA_DIR, "index.json"), "utf8"),
-    ) as { collections: Array<{ routeKey: string }> };
-    expect(index.collections.map((entry) => entry.routeKey).sort()).toEqual(
-      [ROUTE_KEY, secondRoute].sort(),
-    );
-    await expect(
-      stat(join(stagingDir, DIST_DATA_DIR, "collections", ROUTE_KEY, "nodes.json")),
-    ).resolves.toBeTruthy();
-    await expect(
-      stat(join(stagingDir, DIST_DATA_DIR, "collections", secondRoute, "nodes.json")),
-    ).resolves.toBeTruthy();
-  });
-
-  it("passes the live resolver fingerprint into loadCuration", async () => {
-    /** 缺了它 loadCuration 会拿 undefined 去比对 lock 的 anchorResolverFingerprint，
-        于是每条来源都被判成"已过期"。 */
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    const seen: string[] = [];
-    const deps = compileDeps(workspaceRoot, {
-      getAnchorResolverFingerprint: async () => {
-        seen.push("called");
-        return RESOLVER_FINGERPRINT;
-      },
-    });
-    await main(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
-    expect(seen).toEqual(["called"]);
-  });
-
-  it("requires the current formal curation to pass Gate 1 before compiling", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    const seen: string[] = [];
-    const deps = compileDeps(workspaceRoot, {
-      assertGate1Passed: async (_root, loaded) => {
-        seen.push(loaded.curationFingerprint);
-        throw new Error("stale Gate 1 report");
-      },
-    });
-
-    const { code, stderr } = await run(
-      ["staging", "--route", ROUTE_KEY, "--staging", stagingDir],
-      deps,
-    );
-    expect(code).toBe(1);
-    expect(stderr).toContain("stale Gate 1 report");
-    expect(seen).toHaveLength(1);
-  });
-
-  it("uses authoritative identity ledgers as the candidate baseline", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const pinned = `sha256:${"9".repeat(64)}`;
-    // Identity ledgers are build-owned authority now: the baseline loadAuthoritativeIdentity
-    // reads comes from the currently active build's own builds/<buildId>/authority/, addressed
-    // via current.json — never a bare curation/books/<bookKey>/identity.lock.json file.
-    // loadAuthoritativeIdentity also fails closed once current.json exists, so this must be a
-    // real, hash-consistent sealed build — not just a ledger file dropped at the expected path.
-    await createActiveCollectionFixture({
-      workspaceRoot,
-      collectionId: COLLECTION_ID,
-      routeKey: ROUTE_KEY,
-      books: [{ bookKey: "book-a", sourcePath: "books/book-a.epub" }],
-      skillName: "fixture-collection",
-      bookIdentityByBookKey: {
-        "book-a": {
-          schemaVersion: 1,
-          publishedKeys: {
-            items: {
-              "core-concept-item": {
-                status: "active",
-                firstPublishedManifestHash: pinned,
-              },
-            },
-            relations: {},
-            sources: {},
-            presentations: {},
-          },
-        },
-      },
-    });
-    const stagingDir = await freshStaging();
-    const deps = compileDeps(workspaceRoot);
-
-    expect(await main(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps)).toBe(0);
-    const candidate = JSON.parse(
-      await readFile(
-        join(stagingDir, "identity-next/books/book-a/identity.lock.next.json"),
-        "utf8",
-      ),
-    ) as {
-      publishedKeys: {
-        items: Record<string, { firstPublishedManifestHash: string }>;
-      };
-    };
-    expect(
-      candidate.publishedKeys.items["core-concept-item"]!.firstPublishedManifestHash,
-    ).toBe(pinned);
-  });
-
-  it("fails when the lock was migrated under a different resolver fingerprint", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot);
-    const stagingDir = await freshStaging();
-    const deps = compileDeps(workspaceRoot, {
-      getAnchorResolverFingerprint: async () => "resolver_000000000000",
-    });
-    const code = await main(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
-    expect(code).toBe(1);
-  });
-
-  it("refuses a synthetic fixture on the formal route without --allow-fixture", async () => {
-    const stagingDir = await freshStaging();
-    const deps = compileDeps(FIXTURE_WORKSPACE);
-    expect(await main(["staging", "--route", FIXTURE_ROUTE, "--staging", stagingDir], deps)).toBe(1);
-  });
-
-  it("says clearly that staging is not a publish", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    const deps = compileDeps(workspaceRoot);
-    const { stdout } = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
-    expect(stdout).toContain("staging");
-    expect(stdout).not.toContain("published");
-  });
-
-  it("fails loudly when a source label is isolated, and names D3 as the owner", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, { bookALockOverrides: { status: "changed" } });
-    const stagingDir = await freshStaging();
-    const deps = compileDeps(workspaceRoot);
-    const { code, stderr } = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
-    expect(code).toBe(1);
-    expect(stderr).toContain("P0-D3");
-  });
-
-  it("prepares a real build run instead of returning the former placeholder", async () => {
-    const workspaceRoot = await freshRoot();
-    await mkdir(join(workspaceRoot, "data/books"), { recursive: true });
-    await writeFile(join(workspaceRoot, "data/books/x.epub"), "epub-candidate", "utf8");
-    expect(
-      await main(
-        ["build", "--input", "data/books/x.epub", "--skill-name", "test-skill", "--workspace", workspaceRoot],
-        compileDeps(workspaceRoot),
-      ),
-    ).toBe(0);
-  });
-
-  it("cannot read while an exclusive publication lock is held, and succeeds once it is released", async () => {
-    const workspaceRoot = await freshRoot();
-    await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
-    const stagingDir = await freshStaging();
-    const deps = compileDeps(workspaceRoot);
-
-    let signalHeld!: () => void;
-    const held = new Promise<void>((resolvePromise) => {
-      signalHeld = resolvePromise;
-    });
-    let releaseHold!: () => void;
-    const canRelease = new Promise<void>((resolvePromise) => {
-      releaseHold = resolvePromise;
-    });
-
-    const publish = withPublicationWriteLock(workspaceRoot, async () => {
-      signalHeld();
-      await canRelease;
-    });
-    await held;
-
-    const blocked = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
-    expect(blocked.code).toBe(1);
-    expect(blocked.stderr).toMatch(/publication/i);
-
-    releaseHold();
-    await publish;
-
-    const succeeded = await run(["staging", "--route", ROUTE_KEY, "--staging", stagingDir], deps);
-    expect(succeeded.code).toBe(0);
+describe("removed staging grammar", () => {
+  it("rejects the obsolete staging command", async () => {
+    const result = await run(["staging"], compileDeps(ABS_WORKSPACE));
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("未知命令");
   });
 });
 

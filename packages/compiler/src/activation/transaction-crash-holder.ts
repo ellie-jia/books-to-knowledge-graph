@@ -8,7 +8,7 @@ import {
   collectionCurrentRelativePath,
   type ActivationTarget,
 } from "./transaction.js";
-import { withPublicationWriteLock } from "../publication/publication-lock.js";
+import { withWorkspaceWriteLock } from "../activation/workspace-lock.js";
 
 const [workspaceRoot, stopAfterLabel] = process.argv.slice(2);
 if (!workspaceRoot || !stopAfterLabel) {
@@ -23,7 +23,7 @@ const targets: ActivationTarget[] = [
   { id: "retired-skill-target", kind: "remove", relativePath: ".agents/skills/old-skill" },
 ];
 
-await withPublicationWriteLock(workspaceRoot, async () => {
+await withWorkspaceWriteLock(workspaceRoot, async () => {
   await recoverActivation(workspaceRoot);
   const handle = await beginActivation(workspaceRoot, targets);
   const currentCandidatePath = join(handle.candidateRoot, CURRENT_RELATIVE_PATH);

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { hashCanonical } from "./fingerprint.js";
 import { COMPILER_PUBLICATION_VERSION } from "./emit-dist-data.js";
 import { loadViews } from "./views/load-views.js";
+import { createFilesystemReader } from "./authority/reader.js";
 
 const ROUTE = "negotiation-strategy--a13f2c";
 const FORMAL_GUIDE_HASHES = {
@@ -23,7 +24,8 @@ function viewsWorkspaceRoot(): string {
 
 describe("P1-A formal evidence-backed guides", () => {
   it("matches the exact seven-guide golden and remains comfortably within the publication budget", async () => {
-    const views = await loadViews(viewsWorkspaceRoot(), ROUTE);
+    const root = viewsWorkspaceRoot();
+    const views = await loadViews(root, ROUTE, { reader: createFilesystemReader(root) });
     const guides = [
       ...views.presets.map((view) => [view.key, view.guide] as const),
       ...views.methodChains.map((view) => [view.key, view.guide] as const),
@@ -50,7 +52,8 @@ describe("P1-A formal evidence-backed guides", () => {
   });
 
   it("keeps the MethodChain guide on the complete authored main chain exactly once", async () => {
-    const views = await loadViews(viewsWorkspaceRoot(), ROUTE);
+    const root = viewsWorkspaceRoot();
+    const views = await loadViews(root, ROUTE, { reader: createFilesystemReader(root) });
     const chain = views.methodChains.find((view) => view.key === "stalemate-to-audience");
     expect(chain).toBeDefined();
     expect(chain!.guide.steps.flatMap((step) => step.nodeKeys)).toEqual(

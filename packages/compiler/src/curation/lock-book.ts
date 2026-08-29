@@ -1,12 +1,11 @@
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
-import { mkdir, open, readFile, rename } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { anchorsLockSchema, bookMapSchema, semanticKeySchema, type AnchorsLock, type BookMap } from "@bkg/schema";
-import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
-import { CURATION_BOOKS_DIR } from "../paths.js";
+import { canonicalJson } from "../canonical-json.js";
 import { verifyAnchorIdentityReproducible } from "../validate-book-package.js";
 import { withBookWriteLock } from "./book-write-lock.js";
 import { computeBookPackageContentFingerprint } from "./book-package-content.js";
@@ -87,35 +86,17 @@ function runLockInternalWorker(args: readonly string[], stdinBytes: string): Pro
   });
 }
 
-async function atomicWriteJson(targetPath: string, value: unknown): Promise<void> {
-  const dir = dirname(targetPath);
-  await mkdir(dir, { recursive: true });
-  const tmpPath = join(dir, `.${basename(targetPath)}.${randomBytes(6).toString("hex")}.tmp`);
-  const handle = await open(tmpPath, "w");
-  try {
-    await handle.writeFile(canonicalJsonFile(value), "utf8");
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
-  await rename(tmpPath, targetPath);
-}
-
 export type ComputeAnchorLockCandidateOptions = {
   readonly workspaceRoot: string;
   readonly bookKey: string;
   readonly confirmLabels?: readonly string[];
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
-  /** Where to read the candidate Book Package from; defaults to the authoritative `compiled/`. */
-  readonly compiledRoot?: string;
-  /**
-   * Curation root containing the Book Map used for this candidate computation. Defaults to the
-   * authoritative `curation/`; workflow creation may instead provide its run-local candidate root.
-   * The previous anchor lock remains authoritative regardless of this override.
-   */
-  readonly bookMapCurationRoot?: string;
+  /** Explicit run-local or imported seed package root; never inferred from workspace-global state. */
+  readonly compiledRoot: string;
+  /** Explicit authority root containing the Book Map used for this candidate computation. */
+  readonly bookMapCurationRoot: string;
   /** Collection-local predecessor authority containing the previous lock. */
-  readonly previousLockCurationRoot?: string;
+  readonly previousLockCurationRoot: string;
   /**
    * 仅供测试注入：worker 计算完成、TypeScript 比对前后一致性之前触发一次回调，用来确定性地
    * 模拟"另一个进程在这个窗口修改了 YAML/lock/compiled 内容"的并发场景。生产路径永远不传。
@@ -163,12 +144,9 @@ async function computeAnchorLockCandidateUnlocked(
   const bookKey = options.bookKey;
   semanticKeySchema.parse(bookKey);
 
-  const lockPath = join(
-    options.previousLockCurationRoot ?? resolve(workspaceRoot, CURATION_BOOKS_DIR),
-    ...(options.previousLockCurationRoot ? ["books", bookKey, "anchors.lock.json"] : [bookKey, "anchors.lock.json"]),
-  );
-  const compiledRoot = options.compiledRoot ?? resolve(workspaceRoot, "compiled");
-  const bookMapCurationRoot = options.bookMapCurationRoot ?? resolve(workspaceRoot, "curation");
+  const lockPath = join(resolve(options.previousLockCurationRoot), "books", bookKey, "anchors.lock.json");
+  const compiledRoot = resolve(options.compiledRoot);
+  const bookMapCurationRoot = resolve(options.bookMapCurationRoot);
 
   const before = await readBookMap(bookMapCurationRoot, bookKey);
   const resolverFingerprintBefore = await options.getAnchorResolverFingerprint(workspaceRoot);
@@ -281,54 +259,4 @@ export async function computeAnchorLockCandidate(
   return withBookWriteLock(workspaceRoot, options.bookKey, "prepare-anchor-lock", () =>
     computeAnchorLockCandidateUnlocked(options),
   );
-}
-
-/** Explicit authoritative writer: the only place `curation/books/<bookKey>/anchors.lock.json` is written. */
-export async function writeAuthoritativeAnchorLock(
-  workspaceRoot: string,
-  bookKey: string,
-  lock: AnchorsLock,
-): Promise<void> {
-  const lockPath = join(resolve(workspaceRoot, CURATION_BOOKS_DIR), bookKey, "anchors.lock.json");
-  await atomicWriteJson(lockPath, lock);
-}
-
-export type LockBookOptions = ComputeAnchorLockCandidateOptions & {
-  /**
-   * 仅供测试注入：最后一次 compare-and-swap 检查通过之后、rename 落盘之前触发一次回调，
-   * 用来确定性地证明"排他锁在这个最窄的窗口里仍然被持有"——竞争者此时尝试获取同一本书的
-   * 锁必须立即失败。生产路径永远不传。
-   */
-  readonly _testOnlyBeforeRename?: () => Promise<void>;
-};
-
-export type LockBookResult = AnchorLockCandidate;
-
-/**
- * 唯一的公开权威 lock 写入路径（P0-C 手动命令继续使用）。整个操作持有与 Python `analyze`
- * 生产写入共用的逐书排他锁（见 book-write-lock.ts），消除"读检查"到"rename 落盘"之间的
- * 窗口——不再依赖运气，而是从一开始就不允许另一个持锁流程在这个窗口写同一本书。锁内仍然
- * 在操作前后分别核对 Book Map/Resolver fingerprint、compiled 三份核心文件的内容指纹与段落
- * 身份、以及上一版 lock 的字节指纹：锁只挡得住同样遵守协议的写入者，挡不住人工编辑
- * book-map.yaml 或 anchors.lock.json，前后校验才是防住这类越权修改的最后一道防线。任何一处
- * 不一致都放弃写入并显式报错，现有 lock 保持字节不变。
- *
- * P0-F workflow 候选阶段不调用这个函数——`computeAnchorLockCandidate` 才是候选路径，且从不
- * 写权威文件。
- */
-export async function lockBook(options: LockBookOptions): Promise<LockBookResult> {
-  const workspaceRoot = resolve(options.workspaceRoot);
-  const bookKey = options.bookKey;
-  semanticKeySchema.parse(bookKey);
-
-  return withBookWriteLock(workspaceRoot, bookKey, "lock-book", async () => {
-    const candidate = await computeAnchorLockCandidateUnlocked(options);
-
-    if (options._testOnlyBeforeRename) {
-      await options._testOnlyBeforeRename();
-    }
-
-    await writeAuthoritativeAnchorLock(workspaceRoot, bookKey, candidate.lock);
-    return candidate;
-  });
 }

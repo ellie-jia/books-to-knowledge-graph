@@ -1,6 +1,6 @@
 """扫描 build/update 输入表达式，生成稳定、跨语言一致的文件快照。
 
-与 `packages/compiler/src/publication/source-snapshot.ts`（P0-F Task 4）共用同一套扩展名、
+与 `packages/compiler/src/source-resolution/source-snapshot.ts`（P0-F Task 4）共用同一套扩展名、
 排除、symlink 和排序合同；两侧对 `fixtures/workflow/source-scan-cases.json` 的每个 case 必须
 产生相同的 expanded paths。见规格 §8.1、§11。
 """

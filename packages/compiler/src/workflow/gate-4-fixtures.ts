@@ -25,8 +25,7 @@ import {
  * mock the Parser. Everything here spawns the real `analyze` subprocess and writes candidate
  * curation the way an Agent-driven workflow run would.
  *
- * This module used to also drive full end-to-end runs through the old `ready_to_publish` ->
- * `publish` flow (Gate 4's change matrix and fault-injection suite) — direct activation
+ * This module used to also drive full end-to-end runs through the old legacy staged publication flow (Gate 4's change matrix and fault-injection suite) — direct activation
  * (`workflow/direct-activation.ts`) replaced that mechanism, and that driving code (and the
  * gate-4/multi-format-publication test suites it served) went with it. What remains is the
  * generic EPUB/book-map/candidate-curation-edit fixture layer other tests (currently

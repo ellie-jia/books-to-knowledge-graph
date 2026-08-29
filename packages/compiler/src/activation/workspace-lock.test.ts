@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { BookLockContentionError, acquireBookWriteLock } from "../curation/book-write-lock.js";
-import { withPublicationReadLock, withPublicationWriteLock } from "./publication-lock.js";
+import { withWorkspaceReadLock, withWorkspaceWriteLock } from "../activation/workspace-lock.js";
 
 let tempRoot = "";
 
@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 async function freshRoot(): Promise<string> {
-  tempRoot = await mkdtemp(join(tmpdir(), "bkg-publication-lock-"));
+  tempRoot = await mkdtemp(join(tmpdir(), "bkg-workspace-lock-"));
   return tempRoot;
 }
 
@@ -37,29 +37,29 @@ function waitForMarker(child: ReturnType<typeof spawn>, marker: string): Promise
   });
 }
 
-describe("withPublicationWriteLock", () => {
+describe("withWorkspaceWriteLock", () => {
   it("releases the exclusive lock once fn settles, and it is immediately reusable", async () => {
     const root = await freshRoot();
-    await withPublicationWriteLock(root, async () => undefined);
-    await withPublicationWriteLock(root, async () => undefined); // would hang/throw if the first leaked
+    await withWorkspaceWriteLock(root, async () => undefined);
+    await withWorkspaceWriteLock(root, async () => undefined); // would hang/throw if the first leaked
   });
 
   it("releases the lock even when fn throws", async () => {
     const root = await freshRoot();
     await expect(
-      withPublicationWriteLock(root, async () => {
+      withWorkspaceWriteLock(root, async () => {
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
 
-    await withPublicationWriteLock(root, async () => undefined);
+    await withWorkspaceWriteLock(root, async () => undefined);
   });
 
-  it("rejects a second concurrent exclusive publisher immediately", async () => {
+  it("rejects a second concurrent exclusive activator immediately", async () => {
     const root = await freshRoot();
     const order: string[] = [];
     // subprocess broker startup is not instant; synchronize on the lock actually being held
-    // instead of a fixed sleep, or this assertion races the first publisher's own acquisition.
+    // instead of a fixed sleep, or this assertion races the first activator's own acquisition.
     let signalHeld!: () => void;
     const held = new Promise<void>((resolvePromise) => {
       signalHeld = resolvePromise;
@@ -69,7 +69,7 @@ describe("withPublicationWriteLock", () => {
       releaseHold = resolvePromise;
     });
 
-    const first = withPublicationWriteLock(root, async () => {
+    const first = withWorkspaceWriteLock(root, async () => {
       order.push("first-start");
       signalHeld();
       await canRelease;
@@ -77,7 +77,7 @@ describe("withPublicationWriteLock", () => {
     });
     await held;
     const startedAt = Date.now();
-    await expect(withPublicationWriteLock(root, async () => order.push("second-start"))).rejects.toThrow(
+    await expect(withWorkspaceWriteLock(root, async () => order.push("second-start"))).rejects.toThrow(
       BookLockContentionError,
     );
     expect(Date.now() - startedAt).toBeLessThan(1_000);
@@ -87,22 +87,22 @@ describe("withPublicationWriteLock", () => {
     expect(order).toEqual(["first-start", "first-end"]);
   });
 
-  it("mutually excludes an exclusive publisher and any shared reader, in both directions", async () => {
+  it("mutually excludes an exclusive activator and any shared reader, in both directions", async () => {
     const root = await freshRoot();
 
-    await withPublicationWriteLock(root, async () => {
-      await expect(withPublicationReadLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
+    await withWorkspaceWriteLock(root, async () => {
+      await expect(withWorkspaceReadLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
     });
 
-    await withPublicationReadLock(root, async () => {
-      await expect(withPublicationWriteLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
+    await withWorkspaceReadLock(root, async () => {
+      await expect(withWorkspaceWriteLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
     });
   });
 
   it("acquires per-book locks in sorted order regardless of the requested order, and releases them all when fn returns", async () => {
     const root = await freshRoot();
 
-    await withPublicationWriteLock(root, async (publication) => {
+    await withWorkspaceWriteLock(root, async (publication) => {
       const lockedKeys = await publication.withSortedBookLocks(["book-c", "book-a", "book-b"], async (keys) => {
         expect(keys).toEqual(["book-a", "book-b", "book-c"]);
         // 仍在 fn 内部：三本书都应该已经被锁定，analyze/lock-book 必须失败。
@@ -123,7 +123,7 @@ describe("withPublicationWriteLock", () => {
 
   it("de-duplicates repeated book keys before acquiring", async () => {
     const root = await freshRoot();
-    await withPublicationWriteLock(root, async (publication) => {
+    await withWorkspaceWriteLock(root, async (publication) => {
       const lockedKeys = await publication.withSortedBookLocks(["book-a", "book-a", "book-b"], async (keys) => keys);
       expect(lockedKeys).toEqual(["book-a", "book-b"]);
     });
@@ -135,7 +135,7 @@ describe("withPublicationWriteLock", () => {
     const externalHolder = await acquireBookWriteLock(root, "book-c", { operation: "analyze" });
     try {
       await expect(
-        withPublicationWriteLock(root, (publication) =>
+        withWorkspaceWriteLock(root, (publication) =>
           publication.withSortedBookLocks(["book-a", "book-b", "book-c"], async () => {
             throw new Error("fn must not run when acquisition itself fails");
           }),
@@ -155,7 +155,7 @@ describe("withPublicationWriteLock", () => {
   it("releases every acquired book lock, in reverse order, when fn throws inside withSortedBookLocks", async () => {
     const root = await freshRoot();
     await expect(
-      withPublicationWriteLock(root, (publication) =>
+      withWorkspaceWriteLock(root, (publication) =>
         publication.withSortedBookLocks(["book-a", "book-b"], async () => {
           throw new Error("boom");
         }),
@@ -168,11 +168,11 @@ describe("withPublicationWriteLock", () => {
     await reacquiredB.release();
   });
 
-  it("blocks a per-book writer for as long as the publisher holds the sorted book locks", async () => {
+  it("blocks a per-book writer for as long as the activator holds the sorted book locks", async () => {
     const root = await freshRoot();
     const order: string[] = [];
     // subprocess broker startup is not instant; synchronize on the lock actually being held
-    // instead of a fixed sleep, or this assertion races the publisher's own acquisition.
+    // instead of a fixed sleep, or this assertion races the activator's own acquisition.
     let signalHeld!: () => void;
     const held = new Promise<void>((resolvePromise) => {
       signalHeld = resolvePromise;
@@ -182,7 +182,7 @@ describe("withPublicationWriteLock", () => {
       releaseHold = resolvePromise;
     });
 
-    const publish = withPublicationWriteLock(root, (publication) =>
+    const publish = withWorkspaceWriteLock(root, (publication) =>
       publication.withSortedBookLocks(["book-a"], async () => {
         order.push("publish-holds-book-a");
         signalHeld();
@@ -209,7 +209,7 @@ describe("withPublicationWriteLock", () => {
   });
 
   it(
-    "never overlaps exclusive publication holders across 20 rounds of 12 racers",
+    "never overlaps exclusive activation holders across 20 rounds of 12 racers",
     async () => {
       const root = await freshRoot();
       for (let round = 0; round < 20; round += 1) {
@@ -219,7 +219,7 @@ describe("withPublicationWriteLock", () => {
 
         await Promise.all(
           Array.from({ length: 12 }, () =>
-            withPublicationWriteLock(root, async () => {
+            withWorkspaceWriteLock(root, async () => {
               currentlyHeld += 1;
               maxConcurrentHolders = Math.max(maxConcurrentHolders, currentlyHeld);
               await sleep(2);
@@ -241,7 +241,7 @@ describe("withPublicationWriteLock", () => {
 
   it("becomes reusable when the TypeScript holder process is killed", async () => {
     const root = await freshRoot();
-    const holderScript = fileURLToPath(new URL("./publication-lock-crash-holder.ts", import.meta.url));
+    const holderScript = fileURLToPath(new URL("../activation/workspace-lock-crash-holder.ts", import.meta.url));
     const child = spawn(process.execPath, ["--import", "tsx", holderScript, root, "exclusive"], {
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -253,7 +253,7 @@ describe("withPublicationWriteLock", () => {
       let recovered = false;
       for (let attempt = 0; attempt < 20 && !recovered; attempt += 1) {
         try {
-          await withPublicationWriteLock(root, async () => undefined);
+          await withWorkspaceWriteLock(root, async () => undefined);
           recovered = true;
         } catch (error) {
           if (!(error instanceof BookLockContentionError)) throw error;
@@ -267,8 +267,8 @@ describe("withPublicationWriteLock", () => {
   });
 });
 
-describe("withPublicationWriteLock: a long-held critical section never leaks its exclusivity contract", () => {
-  it("blocks a second exclusive publisher and a shared reader for the entire duration a real async critical section runs, then releases cleanly", async () => {
+describe("withWorkspaceWriteLock: a long-held critical section never leaks its exclusivity contract", () => {
+  it("blocks a second exclusive activator and a shared reader for the entire duration a real async critical section runs, then releases cleanly", async () => {
     const root = await freshRoot();
 
     let signalHeld!: () => void;
@@ -280,26 +280,26 @@ describe("withPublicationWriteLock: a long-held critical section never leaks its
       releaseHold = resolvePromise;
     });
 
-    const holderPromise = withPublicationWriteLock(root, async () => {
+    const holderPromise = withWorkspaceWriteLock(root, async () => {
       signalHeld();
       await canRelease;
       return "done";
     });
 
     await held;
-    // 仍在同一把锁被持有期间：第二个 exclusive publisher 和一个 shared reader 都必须立即失败，不能插队。
-    await expect(withPublicationWriteLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
-    await expect(withPublicationReadLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
+    // 仍在同一把锁被持有期间：第二个 exclusive activator 和一个 shared reader 都必须立即失败，不能插队。
+    await expect(withWorkspaceWriteLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
+    await expect(withWorkspaceReadLock(root, async () => undefined)).rejects.toThrow(BookLockContentionError);
 
     releaseHold();
     expect(await holderPromise).toBe("done");
 
     // 持有者结束后锁立即可复用。
-    await withPublicationWriteLock(root, async () => undefined);
+    await withWorkspaceWriteLock(root, async () => undefined);
   });
 });
 
-describe("withPublicationReadLock", () => {
+describe("withWorkspaceReadLock", () => {
   it("allows multiple shared readers to coexist", async () => {
     const root = await freshRoot();
     let currentlyHeld = 0;
@@ -307,7 +307,7 @@ describe("withPublicationReadLock", () => {
 
     await Promise.all(
       Array.from({ length: 6 }, () =>
-        withPublicationReadLock(root, async () => {
+        withWorkspaceReadLock(root, async () => {
           currentlyHeld += 1;
           maxConcurrentHolders = Math.max(maxConcurrentHolders, currentlyHeld);
           await sleep(30);
@@ -319,7 +319,7 @@ describe("withPublicationReadLock", () => {
     expect(maxConcurrentHolders).toBeGreaterThan(1);
   });
 
-  it("holds the lock for fn's entire duration: a publisher cannot start midway through a read", async () => {
+  it("holds the lock for fn's entire duration: an activator cannot start midway through a read", async () => {
     const root = await freshRoot();
     const order: string[] = [];
     let releaseReader!: () => void;
@@ -331,7 +331,7 @@ describe("withPublicationReadLock", () => {
       signalPaused = resolvePromise;
     });
 
-    const reader = withPublicationReadLock(root, async () => {
+    const reader = withWorkspaceReadLock(root, async () => {
       order.push("read-first-file");
       signalPaused();
       await readerPaused;
@@ -339,15 +339,15 @@ describe("withPublicationReadLock", () => {
     });
 
     await pausedSignal;
-    // reader 仍在它自己的 read 区间内部：publisher 必须立即失败，不能插进来。
-    await expect(withPublicationWriteLock(root, async () => order.push("publish"))).rejects.toThrow(
+    // reader 仍在它自己的 read 区间内部：activator 必须立即失败，不能插进来。
+    await expect(withWorkspaceWriteLock(root, async () => order.push("publish"))).rejects.toThrow(
       BookLockContentionError,
     );
 
     releaseReader();
     await reader;
-    // 现在 reader 已经彻底结束，publisher 必须能拿到锁。
-    await withPublicationWriteLock(root, async () => order.push("publish"));
+    // 现在 reader 已经彻底结束，activator 必须能拿到锁。
+    await withWorkspaceWriteLock(root, async () => order.push("publish"));
 
     expect(order).toEqual(["read-first-file", "read-last-file", "publish"]);
   });
@@ -355,17 +355,17 @@ describe("withPublicationReadLock", () => {
   it("releases the shared lock even when fn throws", async () => {
     const root = await freshRoot();
     await expect(
-      withPublicationReadLock(root, async () => {
+      withWorkspaceReadLock(root, async () => {
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
 
-    await withPublicationWriteLock(root, async () => undefined);
+    await withWorkspaceWriteLock(root, async () => undefined);
   });
 
   it("becomes reusable when a shared TypeScript holder process is killed", async () => {
     const root = await freshRoot();
-    const holderScript = fileURLToPath(new URL("./publication-lock-crash-holder.ts", import.meta.url));
+    const holderScript = fileURLToPath(new URL("../activation/workspace-lock-crash-holder.ts", import.meta.url));
     const child = spawn(process.execPath, ["--import", "tsx", holderScript, root, "shared"], {
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -377,7 +377,7 @@ describe("withPublicationReadLock", () => {
       let recovered = false;
       for (let attempt = 0; attempt < 20 && !recovered; attempt += 1) {
         try {
-          await withPublicationWriteLock(root, async () => undefined);
+          await withWorkspaceWriteLock(root, async () => undefined);
           recovered = true;
         } catch (error) {
           if (!(error instanceof BookLockContentionError)) throw error;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LoadedBook } from "../curation/load-curation.js";
-import type { PortableCurationSnapshot } from "./portable-authority-documents.js";
-import { collectPortableAuthorityDocuments } from "./portable-authority-documents.js";
+import type { PortableCurationSnapshot } from "./authority-documents.js";
+import { collectPortableAuthorityDocuments } from "./authority-documents.js";
 
 function snapshot(routeKey: string, books: readonly LoadedBook[]): PortableCurationSnapshot {
   return {

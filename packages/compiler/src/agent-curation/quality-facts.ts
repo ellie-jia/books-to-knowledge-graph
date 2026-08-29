@@ -24,8 +24,8 @@ import { computeBookMapRetrievalQuality } from "./book-map-retrieval-quality.js"
 import { computeBookParticipation } from "./book-participation.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
 import { computeCandidateBookMapFacts, validateLoadedViewsAndGuides } from "./candidate-validation.js";
-import { collectPortableAuthorityDocuments } from "../publication/portable-authority-documents.js";
-import { scanPortableAuthority } from "../publication/artifact-scan.js";
+import { collectPortableAuthorityDocuments } from "../portability/authority-documents.js";
+import { scanPortableAuthority } from "../portability/artifact-scan.js";
 
 export type QualityCheckId = QualityFactCheckId;
 export type QualityFact = SchemaQualityFact;

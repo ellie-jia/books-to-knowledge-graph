@@ -2867,20 +2867,17 @@ scoped ref。Compiler 解析后，运行时 JSON 的对应字段统一使用 `*I
 }
 ```
 
-这是写入 `dist/data` 的可携带运行时对象，不包含 `skillOutputPath`、`sourceInputs`、
-`sourceManifestPath` 或其他本机项目路径。上述构建字段保留在本地
-`compiled/collections/<collectionId>/source-manifest.json` 和策展配置中，不能投影到发布
-JSON。
+这是写入 `dist/data` current mirror 的可携带运行时对象，不包含 `skillOutputPath`、
+`sourceInputs`、`sourceManifestPath` 或其他本机项目路径。上述构建字段封存在
+`compiled/collections/<collectionId>/builds/<buildId>/build-manifest.json` 及其 `authority/`
+树中；`collections/<routeKey>/current.json` 只记录当前 `collectionId`、`buildId` 与
+`manifestHash`，这些本机信息都不能投影到运行时 JSON。
 
-构建时间不写入可携带运行时对象；它属于本地 `build-report.json`。否则相同输入的重复编译无法
-得到逐字节一致的 `dist/`。需要展示“最近生成时间”时，Agent 或本地工具读取构建报告，前端
-知识数据不承担该职责。
+构建时间不写入可携带运行时对象或 build identity，否则相同输入的重复构建无法得到相同
+`buildId` 和逐字节一致的 `dist/`。需要展示诊断时间时，只能读取 workflow run 的本地审计
+元数据，前端知识数据不承担该职责；工作区根不再维护可变 `build-report.json`。
 
-`build-report.json` 由 P0-D3 在发布成功后生成，写入工作区根目录（与 `curation/`、
-`compiled/` 同级，不在 `dist/` 之下），被 `.gitignore` 排除、不进入版本控制，也不参与
-`dist/` 的逐字节一致性比较。
-
-正常产物的 `sourceMaintenanceStatus` 为 `null`。degraded 发布时写入
+正常产物的 `sourceMaintenanceStatus` 为 `null`。degraded 激活时写入
 `{"state":"degraded","isolatedNodeCount":3,"messageKey":"collection.sourceChanged"}`；
 不把候选内容、相似度或置信度写入该对象。
 
@@ -3380,7 +3377,6 @@ uv run --directory parser books-to-knowledge-graph build --resume run_01k1... --
 | `choose_skill_conflict` | `.work/collections/<runId>/decisions/skill-conflict-choice.json` |
 | `confirm_generation` | `.work/collections/<runId>/decisions/generation-decision.json` |
 | `edit_curation` | `.work/collections/<runId>/curation-complete.json` |
-| `publish` | 不写决定文件；resume 运行 Web build、最终校验和可恢复发布事务 |
 
 decision 文件必须通过对应 strict Schema，必须引用当前 request hash/decision hash；未知字段、旧 hash、
 提前出现的下游决定和 operation 不匹配都阻断本次 resume。成功消费后文件保留为审计证据，但后续
@@ -3408,23 +3404,25 @@ hash = decision 引用 hash”；同时替换 request 与 decision 也不能改�
 | `stale` | 恢复前发现权威状态漂移，必须重新 prepare |
 | `cancelled` | Agent/用户主动取消 |
 
-所有等待 Agent/用户输入的状态都以退出码 0 返回；损坏、漂移、门禁失败或发布失败返回非零。
+所有等待 Agent/用户输入的状态都以退出码 0 返回；损坏、漂移、门禁失败或激活失败返回非零。
 
 运行目录中的候选文件（候选 Book Package、候选策展、候选 lock）只在同一 `runId` 的最终事务
-发布成功后才提升为权威产物；发布失败或运行被判 `stale` 都不改写权威状态：
+激活成功后才成为新的当前产物；激活失败或运行被判 `stale` 都不改写权威状态：
 
 ```text
-data/books/**                         原始输入，永不改写
-.work/collections/<runId>/**          可恢复运行、候选 Book Package、候选 lock/curation
-compiled/books/**                     上一次成功发布的权威 Book Package
-curation/**                           上一次成功发布的权威策展与 locks
-compiled/collections/**               上一次成功发布的 source manifest
-dist + local-sources + Skill           上一次成功发布的消费产物
+data/books/**                                                   原始输入，永不改写
+library/sources/<sourceSha256>/**                                内容寻址的原始来源
+library/book-packages/<packageId>/**                             内容寻址的不可变 Book Package
+.work/collections/<runId>/**                                    可恢复运行与候选 authority
+compiled/collections/<collectionId>/builds/<buildId>/**         不可变完整 Collection build
+collections/<routeKey>/current.json                              当前 route 的激活指针
+dist + local-sources + Skill                                     当前 build 的可替换消费镜像
 ```
 
-恢复前重新校验原始输入 hash、权威 source manifest、curation inventory 和 publication
-fingerprint；任何会改变既有计划的漂移都令运行进入 `stale`，要求重新 prepare，不能继续使用旧
-确认。
+恢复前重新校验原始输入 hash、前驱 build manifest 和 `current.json.manifestHash`；任何会改变
+既有计划的漂移都令运行进入 `stale`，要求重新 prepare，不能继续使用旧确认。旧式
+`curation/**`、`compiled/books/**` 仅由一次性 `import-legacy-seeds` 读取，普通 build/update
+不得把它们当作权威状态。
 
 ### 创建 Collection
 
@@ -4782,14 +4780,14 @@ degraded 发布的 identity candidate 必须同时读取原始策展输入、隔
 
 | 文件类型 | 默认策略 |
 |---|---|
-| `SKILL.md`、`modules/`、`books/`、`glossary.md`、`patterns.md`、`cheatsheet.md` | 生成内容与可执行指导层，命中指令注入形状或越权声明即阻止发布 |
+| `SKILL.md`、`modules/`、`books/`、`glossary.md`、`patterns.md`、`cheatsheet.md` | 生成内容与可执行指导层，命中指令注入形状或越权声明即阻止激活 |
 | 类型化 JSON `quote` 字段、`references/books/` 中由 Compiler 生成并明确标记的不可信引用块 | 来源引用层，允许原文讨论提示注入，但引用边界必须由数据结构或 Compiler 标记确定，不能仅按文件路径降级 |
 | `dist/data/*.json` | UI 数据层，必须通过 schema、字符串转义和禁止原始可执行 HTML 校验 |
 | `local-sources/**/*.json` | 本地原文层，允许原书文本但必须是不可执行纯文本、通过 JSON 转义且不进入 Agent 指令上下文 |
 
 扫描器必须递归覆盖本项目实际生成目录，不能只沿用参考项目的 `chapters/*.md` 范围。扫描报告
-写入临时发布目录；包含阻断项时保留上一份可用产物并由 Agent 修复。全部结构校验、摘录预算、
-安全扫描和 UI/Skill 文件 hash 校验通过后，Compiler 才启动发布事务。发布扫描还必须确定性验证：
+写入 run-private candidate；包含阻断项时保留当前 build 并由 Agent 修复。全部结构校验、摘录预算、
+安全扫描和 UI/Skill 文件 hash 校验通过后，Compiler 才启动 direct activation。激活前扫描还必须确定性验证：
 
 - `dist/` 中不存在 Book Package、`full-text.md`、完整章节或全文搜索索引；
 - `curation/`、`dist/data/sources.json`、`dist/skills/**/references/` 和实际 Skill 输出均符合
@@ -4802,23 +4800,24 @@ degraded 发布的 identity candidate 必须同时读取原始策展输入、隔
 
 如果项目位于 Git worktree，候选构建前和最终 CAS 后、创建 ACTIVE journal 前都必须验证：
 
-- `git check-ignore --no-index -q --` 对 `data/`、`.work/`、`compiled/`、`local-sources/` 和
-  `build-report.json` 均返回 `0`，目录参数使用尾部 `/`；
-  返回 `1` 表示未忽略，大于 `1` 表示命令错误，两者都阻止发布；
-- `git ls-files -- data .work compiled local-sources build-report.json` 输出为空，防止
+- `git check-ignore --no-index -q --` 对 `data/`、`.work/`、`library/`、`compiled/`、
+  `collections/` 和 `local-sources/` 均返回 `0`，目录参数使用尾部 `/`；
+  返回 `1` 表示未忽略，大于 `1` 表示命令错误，两者都阻止激活；
+- `git ls-files -- data .work library compiled collections local-sources` 输出为空，防止
   `.gitignore` 无法保护已经被跟踪的本地文件；
 - 初始化器默认忽略可重建的 `dist/`，但不得单独忽略
   本次实际 `skillOutputPath` 下的 `references/`；检查必须从 ValidatedTarget 派生，不能硬编码
   `.agents/skills/`。
 
-通过后在带 journal、backup 和 recovery 的发布事务中替换：
+通过后先封存不可变 build，再在带 journal、backup 和 recovery 的激活事务中更新：
 
 - `dist/data`；
 - `local-sources`；
 - Agent 使用的 Collection Skill；
 - UI Skill 浏览副本；
-- `identity.lock.json`；
-- source manifest。
+- Collection Skill 激活镜像；
+- `collections/<routeKey>/current.json`。`identity.lock.json` 与 source manifest 留在 sealed
+  build 的 `authority/` 中，由 current pointer 选中，不另写工作区全局权威副本。
 
 `anchors.lock.json` 是 D3 发布快照的 authority 输入：发布过程必须在跨语言逐书 kernel lock 内
 读取并在提交前执行 CAS，但没有发生锚点迁移时不重写相同 bytes。只有 `build/update` 的锚点迁移
@@ -4890,24 +4889,31 @@ data/
 └── collections/                   Agent 临时候选和工作文件
 
 compiled/
-├── books/                         可确定性重建的 Book Package 与 anchors.json
 └── collections/
     └── <collectionId>/
-        └── source-manifest.json   输入目录快照
+        └── builds/
+            └── <buildId>/         不可变、内容寻址的完整 Collection build
+                ├── authority/     source manifest、策展与 identity ledger
+                ├── runtime/       可携带 UI 数据
+                ├── skill/         Collection Skill
+                └── build-manifest.json
 
-curation/
-├── books/                         Book Map、anchor lock 与书级 identity lock
-└── collections/                   跨书策展、展示和 Collection identity lock
+library/
+├── book-packages/                 内容寻址的解析结果与原文；不得进入 dist
+└── book-knowledge/                内容寻址的单书知识基线
+
+collections/
+└── <routeKey>/current.json        当前 collectionId/buildId/manifestHash 指针
 
 fixtures/
 └── ui/                            仅供组件开发的 synthetic fixture
 
 dist/
-├── data/                          可发布知识数据与限长引用
-└── skills/                        可发布的 Collection Skill 只读浏览副本
+├── data/                          当前 build 的可携带知识镜像与限长引用
+└── skills/                        当前 Collection Skill 只读浏览镜像
 
 local-sources/
-└── books/                         按章 JSON，本地来源浏览专用
+└── <routeKey>/books/              当前 build 的按章本地来源镜像
 
 .agents/
 └── skills/
@@ -4969,7 +4975,7 @@ JSON / YAML  →   SQLite          →    PostgreSQL
 每次 `build` 或 `update` 扫描输入后，生成：
 
 ```text
-compiled/collections/<collectionId>/source-manifest.json
+compiled/collections/<collectionId>/builds/<buildId>/authority/source-manifest.json
 ```
 
 目录快照至少记录：
@@ -5323,17 +5329,17 @@ P0-E2 的 Canvas、书间关系呈现和 MethodChain 部分依赖 Gate 2b。
 - 实施临时目录构建、write-ahead journal、rollback 和 crash recovery；
 - 全部检查通过后，将 `identity.lock.next.json` 与其他产物一起提交为权威
   `identity.lock.json`；D1、D2 或 D3 失败时不得提前更新账本；
-- 发布成功后写入本地 `build-report.json`，记录 `generatedAt`、`publicationFingerprint`、
-  输入与输出 hash、引文预算结果、安全扫描结果、degraded/发布状态，以及 Node、ICU 和
-  Compiler 版本；该文件不进入 `dist/`，也不参与确定性可携带产物比较；
+- 完整构建元数据、输入与输出 hash、引文预算、安全扫描结果以及 Node、ICU 和 Compiler
+  版本写入 sealed build 的 `build-manifest.json`；工作区根不再维护可变 build report；
 - 保留 `book-to-skill` MIT attribution。
 
 Gate 2c 通过标准：
 
 - Agent Skill 与浏览副本文件 hash 一致；
 - 安全扫描和摘录预算校验通过，`dist/` 中不存在完整原文；
-- 测试 fixture 可以触发并验证依赖隔离、degraded 发布和上一版本保留；
-- 发布失败时权威 identity ledger、`dist`、Skill 和 local-sources 均保持上一份可用版本。
+- 测试 fixture 可以触发并验证依赖隔离、degraded 激活和上一版本保留；
+- 构建或激活失败时 current pointer、权威 identity ledger、`dist`、Skill 和 local-sources
+  均保持上一份可用版本。
 
 P0-E2 的 Skill 浏览部分依赖 Gate 2c；不依赖 Skill 的 E2 部分在 Gate 2b 后即可开始。
 
@@ -5836,21 +5842,21 @@ Licensed under the MIT License
     任何规避访问控制的能力。
 73. P0-E1 的单书知识地图使用主题分组卡片，不依赖 KnowledgeCanvas；主题与 `itemRefs`
     顺序仅用于稳定展示，不推导书内关系，P0-E2 再提供单书图形化知识结构。
-74. degraded identity candidate 同时读取原始策展输入、发布投影和上一版权威账本；临时隔离不
-    退休已发布 key，首次出现但未发布的隔离 key 不激活；
-75. D3 发布复用跨语言 POSIX kernel lock：publisher 先获取 exclusive workspace publication lock，
-    恢复 journal 并发现书单，再按 `bookKey` 排序获取全部逐书锁；Reader 在完整多文件读取期间
-    持有 shared publication lock；
-76. V1 多根发布通过 durable candidate、固定 ACTIVE pointer、write-ahead journal、tree hash、
+74. degraded identity candidate 同时读取当前 build 的原始策展输入、运行时投影和权威账本；
+    临时隔离不退休已激活 key，首次出现但未激活的隔离 key 不进入新账本；
+75. Direct activation 复用跨语言 POSIX kernel lock：activator 先获取 exclusive workspace
+    activation lock，恢复 journal 并发现书单，再按 `bookKey` 排序获取全部逐书锁；Reader 在
+    完整多文件读取期间持有 shared activation lock；
+76. V1 多根激活通过 durable candidate、route-scoped `current.json`、write-ahead journal、tree hash、
     COMMITTED/CLEANUP_COMPLETE marker、fsync 和 recovery 保证命令完成或恢复后版本一致，不
     宣称 rename 期间对无锁读者瞬时原子可见；
 77. quoted 安全策略只适用于 Schema 识别的 `quote` 字段和 Compiler 明确生成的不可信引用块，
     不能把整个 `books/`、`glossary.md` 或 `references/` 目录降级为引用内容；
-78. `compile publish --dry-run` 必须执行完整构建、预算、分区和扫描，但不得启动发布事务或推进
-    identity ledger；未知参数必须失败，不能被静默忽略；
+78. `build`/`update --resume` 必须在切换 `current.json` 前执行完整构建、预算、分区和扫描；
+    验证失败不得启动激活事务或推进 identity ledger，未知命令和参数必须失败；
 79. Gate 1 同时保存完整策展 fingerprint 与语义 fingerprint；来源漂移只能复用未变化的语义判断，
     关系定义、端点、evidence refs 或 confirmed source 身份变化必须重新评估。
-80. V1 只发布到工作区内 allowlisted 项目 Skill roots；个人 Skill roots 推迟到 P1；
+80. V1 只激活到工作区内 allowlisted 项目 Skill roots；个人 Skill roots 推迟到 P1；
 81. 每个 Book Package 持久化完整 parser descriptor；SourceManifest 不从短 fingerprint 或当前
     Parser 运行时反推历史版本和配置；
 82. 可携带 curation 与候选产物合并进入同一 canonical scan report；`quoteHint` 以外的策展字段不
@@ -5862,7 +5868,7 @@ Licensed under the MIT License
 85. 完整章节覆盖与精选图谱是两层数据；`ChapterDigest` 覆盖所有可用章节，但只有
     高价值知识会被提升为 KnowledgeNode，且两者都不宣称穷尽全书每个知识点。
 86. 通用 Agent 策展是 P0-F `awaiting_curation` 的外部 Skill 实现，不在 CLI 内嵌入模型
-    SDK，不跳过用户确认、candidate root、Compiler 校验或可恢复发布。
+    SDK，不跳过用户确认、candidate root、Compiler 校验或可恢复 direct activation。
 87. 策展 Schema、Prompt 或 profile 漂移使用独立 `recuration-required`；原始书籍未变时不得
     为了重做语义策展而伪造 source 变更或无条件重跑 Parser。
 88. P1-B：全书逐章知识覆盖使用 `ChapterDigest` 与 `zeroPromotionReason`，章节、主题和分块都不成为图关系端点；

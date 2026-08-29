@@ -31,7 +31,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from books_to_kg.book_write_lock import publication_lock
+from books_to_kg.book_write_lock import workspace_activation_lock
 
 # UUIDv7：与 TypeScript 侧 collectionIdSchema 同一约束（版本位 7、variant 位 [89ab]）。
 _UUID_V7 = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
@@ -241,15 +241,15 @@ def resolve_local_source(
 ) -> LocalSourceResult:
     """把 sourceKey 解析到本地原文。`root` 必须是已发现的项目根（`find_project_root` 的结果）。
 
-    整个函数体在一次 shared publication lock 内执行（决定七）：`dist/data` 与
-    `local-sources/` 的多个文件必须来自同一次发布，不能读到发布事务重命名到一半的
-    中间状态。`BookLockContentionError`（发布正在进行）不在这里捕获，由调用方决定
+    整个函数体在一次 shared activation lock 内执行（决定七）：`dist/data` 与
+    `local-sources/` 的多个文件必须来自同一次发布，不能读到激活事务重命名到一半的
+    中间状态。`BookLockContentionError`（激活正在进行）不在这里捕获，由调用方决定
     如何呈现——那是"暂时不可用，请稍后重试"，与 `LocalSourceError` 的结构错误语义不同。
     """
     if context not in ("span", "chapter"):
         raise LocalSourceError(f"context 必须是 span 或 chapter：{context!r}")
 
-    with publication_lock(root, mode="shared", operation="resolve", language="python"):
+    with workspace_activation_lock(root, mode="shared", operation="resolve", language="python"):
         return _resolve_local_source_locked(root, collection_id=collection_id, source=source, context=context)
 
 

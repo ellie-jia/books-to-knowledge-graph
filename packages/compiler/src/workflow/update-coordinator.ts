@@ -19,7 +19,7 @@ import type {
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { persistCurationHandoff, seedCandidateCurationForUpdate } from "./curation-handoff.js";
-import { captureSourceSnapshot } from "../publication/source-snapshot.js";
+import { captureSourceSnapshot } from "../source-resolution/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import {
   classifyChanges,
@@ -63,7 +63,7 @@ import {
   validateSkillRename,
 } from "./skill-conflict.js";
 import { completeDirectBuild, type DirectActivationTestHooks } from "./direct-activation.js";
-import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./workflow-publication.js";
+import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./route-rename.js";
 
 /**
  * Drives an existing Collection's `update` run through the fixed combined-change order
@@ -239,7 +239,7 @@ function buildInputSnapshot(
 /**
  * Re-derives the change-set from a fresh authority read + the run's own already-captured input
  * snapshot, and asserts it still matches `run.changeSetHash` — a stale plan is rejected outright,
- * never silently trusted. Exported for `workflow-publication.ts`'s `finalizeReadyRun`, which needs
+ * never silently trusted. Exported for the direct activation completion path, which needs
  * the same verified per-bookKey breakdown to derive a real `changeSummary` for the publication
  * receipt (see product-spec.md §8.1) rather than duplicating this recompute-and-verify logic.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AuthorityReader } from "../publication/authority-inventory.js";
+import type { AuthorityReader } from "../authority/reader.js";
 import { loadRelevantPriorConnectionsFromReader } from "./prior-connections.js";
 
 const ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";

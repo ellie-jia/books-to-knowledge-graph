@@ -1,11 +1,11 @@
 import { readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 
-const withPublicationReadLock = vi.hoisted(() => vi.fn(
+const withWorkspaceReadLock = vi.hoisted(() => vi.fn(
   async <T>(_workspaceRoot: string, fn: () => Promise<T>) => fn(),
 ));
-vi.mock("../publication/publication-lock.js", () => ({
-  withPublicationReadLock,
+vi.mock("../activation/workspace-lock.js", () => ({
+  withWorkspaceReadLock,
 }));
 
 import { hashCanonical } from "../fingerprint.js";
@@ -43,7 +43,7 @@ describe("resolveSource", () => {
       expect(result.context).toBe("span");
       expect(result.paragraphs.map((paragraph) => paragraph.order)).toEqual([1, 2]);
       expect(result.paragraphs.every((paragraph) => paragraph.evidence)).toBe(true);
-      expect(withPublicationReadLock).toHaveBeenCalledWith(root, expect.any(Function));
+      expect(withWorkspaceReadLock).toHaveBeenCalledWith(root, expect.any(Function));
     });
   });
 

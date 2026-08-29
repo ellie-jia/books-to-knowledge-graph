@@ -13,7 +13,7 @@ import {
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { DIGEST_CONTRACT_FINGERPRINT } from "../chapter-analysis/contract.js";
-import { isMissingPathError, type AuthorityReader } from "../publication/authority-inventory.js";
+import { isMissingPathError, type AuthorityReader } from "../authority/reader.js";
 
 export const MAX_DIGEST_YAML_BYTES = 262_144;
 export const MAX_DIGEST_LOCK_BYTES = 16_777_216;

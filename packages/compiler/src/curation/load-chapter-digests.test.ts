@@ -6,7 +6,7 @@ import { stringify as stringifyYaml } from "yaml";
 import type { AnchorRecord, AnchorsFile, AnchorsLock, BookMap, ChapterDigestCuration, ChaptersFile, ParagraphRecord } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { DIGEST_CONTRACT_FINGERPRINT } from "../chapter-analysis/contract.js";
-import { createFilesystemReader, type AuthorityReader } from "../publication/authority-inventory.js";
+import { createFilesystemReader, type AuthorityReader } from "../authority/reader.js";
 import {
   crossValidateChapterDigestsWithBookPackage,
   loadDurableChapterDigestCuration,

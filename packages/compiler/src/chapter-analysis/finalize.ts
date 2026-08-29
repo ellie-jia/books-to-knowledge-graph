@@ -26,7 +26,7 @@ import {
   createFilesystemReader,
   isMissingPathError,
   type AuthorityReader,
-} from "../publication/authority-inventory.js";
+} from "../authority/reader.js";
 import {
   CURATION_BASELINE_FILE,
   allowedCurationScope,
@@ -151,10 +151,12 @@ function assertAbsolute(workspaceRoot: string): void {
   }
 }
 
-function candidateOverlayReader(workspaceRoot: string, run: AwaitingCurationRun): AuthorityReader {
-  const authority = createFilesystemReader(workspaceRoot);
-  const candidateCompiled = createFilesystemReader(join(workspaceRoot, run.candidateRoot));
-  const candidateCuration = createFilesystemReader(join(workspaceRoot, run.curationRoot));
+export function createCandidateAuthorityReader(
+  candidateCompiledRoot: string,
+  candidateCurationRoot: string,
+): AuthorityReader {
+  const candidateCompiled = createFilesystemReader(candidateCompiledRoot);
+  const candidateCuration = createFilesystemReader(candidateCurationRoot);
 
   const selected = (path: string): { reader: AuthorityReader; relativePath: string } | null => {
     if (path === "compiled" || path.startsWith("compiled/")) {
@@ -169,31 +171,13 @@ function candidateOverlayReader(workspaceRoot: string, run: AwaitingCurationRun)
   return {
     async readText(path) {
       const candidate = selected(path);
-      if (candidate) {
-        if (path === "curation" || path.startsWith("curation/")) {
-          return candidate.reader.readText(candidate.relativePath);
-        }
-        try {
-          return await candidate.reader.readText(candidate.relativePath);
-        } catch (error) {
-          if (!isMissingPathError(error)) throw error;
-        }
-      }
-      return authority.readText(path);
+      if (candidate) return candidate.reader.readText(candidate.relativePath);
+      throw new ChapterFinalizeError(`candidate authority path is outside compiled/curation: ${path}`);
     },
     async list(path) {
       const candidate = selected(path);
-      if (candidate) {
-        if (path === "curation" || path.startsWith("curation/")) {
-          return candidate.reader.list(candidate.relativePath);
-        }
-        try {
-          return await candidate.reader.list(candidate.relativePath);
-        } catch (error) {
-          if (!isMissingPathError(error)) throw error;
-        }
-      }
-      return authority.list(path);
+      if (candidate) return candidate.reader.list(candidate.relativePath);
+      throw new ChapterFinalizeError(`candidate authority path is outside compiled/curation: ${path}`);
     },
   };
 }
@@ -787,7 +771,10 @@ export async function finalizeChapterCoverage(
   );
   await loadCuration(root, run.targetRouteKey, {
     anchorResolverFingerprint: generationRequest.anchorResolverFingerprint,
-    reader: candidateOverlayReader(root, run),
+    reader: createCandidateAuthorityReader(
+      join(root, run.candidateRoot),
+      join(root, run.curationRoot),
+    ),
   });
 
   const before = new Map(Object.entries(baseline));

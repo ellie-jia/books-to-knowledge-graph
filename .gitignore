@@ -5,6 +5,9 @@
 /.work/
 /compiled/
 /local-sources/
+# Plan A 本地内容寻址库与路由激活指针；均由 build/direct activation 生成，不是源文件。
+/library/
+/collections/
 # END books-to-knowledge-graph local sources
 /build-report.json
 

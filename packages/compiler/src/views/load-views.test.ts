@@ -2,8 +2,8 @@ import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { captureAuthorityInventory, createInventoryReader } from "../publication/authority-inventory.js";
 import { loadViews } from "./load-views.js";
+import { createFilesystemReader } from "../authority/reader.js";
 
 const FIXTURE = "fixtures/ui/views";
 const ROUTE = "views-collection--f00002";
@@ -48,14 +48,14 @@ const SINGLE_NODE_GUIDE_YAML = [
 
 describe("loadViews", () => {
   it("reads view files in filename order so the artifact is byte-stable", async () => {
-    const views = await loadViews(FIXTURE, ROUTE);
+    const views = await loadViews(FIXTURE, ROUTE, { reader: createFilesystemReader(FIXTURE) });
     expect(views.sourceFiles).toEqual(views.sourceFiles.slice().sort());
     expect(views.sourceFiles.length).toBeGreaterThan(0);
   });
 
   it("treats a missing views directory as no views, not as an error", async () => {
     /** fixtures/ui/minimal 没有 views/；D1 的全部断言必须继续通过。 */
-    const views = await loadViews("fixtures/ui/minimal", "fixture-collection--f00001");
+    const views = await loadViews("fixtures/ui/minimal", "fixture-collection--f00001", { reader: createFilesystemReader("fixtures/ui/minimal") });
     expect(views.presets).toEqual([]);
     expect(views.methodChains).toEqual([]);
     expect(views.overview).toBeNull();
@@ -63,7 +63,7 @@ describe("loadViews", () => {
   });
 
   it("loads the fixture's four view file types into their respective buckets", async () => {
-    const views = await loadViews(FIXTURE, ROUTE);
+    const views = await loadViews(FIXTURE, ROUTE, { reader: createFilesystemReader(FIXTURE) });
     // power-layers.yaml (canvas-preset) + local-bridges.yaml 的一个 bridge
     expect(views.presets.map((preset) => preset.key).sort()).toEqual([
       "authority-bridge",
@@ -114,7 +114,7 @@ describe("loadViews", () => {
       "utf8",
     );
 
-    await expect(loadViews(root, ROUTE)).rejects.toThrow(/预设 key 重复/);
+    await expect(loadViews(root, ROUTE, { reader: createFilesystemReader(root) })).rejects.toThrow(/预设 key 重复/);
   });
 
   it("rejects a method chain key that would collide with a reserved runtime file", async () => {
@@ -139,44 +139,9 @@ describe("loadViews", () => {
         "utf8",
       );
 
-      await expect(loadViews(root, ROUTE)).rejects.toThrow(/保留/);
+      await expect(loadViews(root, ROUTE, { reader: createFilesystemReader(root) })).rejects.toThrow(/保留/);
       await rm(root, { recursive: true, force: true });
       tempRoot = "";
     }
-  });
-});
-
-describe("loadViews bound to an AuthorityReader", () => {
-  it("resolves views/ membership and file bytes from a captured inventory, ignoring a file added to disk afterward", async () => {
-    const root = await copyFixtureToTemp();
-    const inventory = await captureAuthorityInventory(root, [ROUTE], {
-      getAnchorResolverFingerprint: async () => "resolver_aaaaaaaaaaaa",
-    });
-    const reader = createInventoryReader(inventory);
-    const beforeCount = (await loadViews(root, ROUTE, { reader })).sourceFiles.length;
-
-    await writeFile(
-      join(viewsDir(root), "zzz-added-after-capture.yaml"),
-      ["type: method-chain", "key: added-after-capture", "title: 之后添加", "goal: 验证 reader 隔离。", "requiredForRelease: false", "entryNodeKeys: [views-alpha/detect-stall]", "steps:", "  - nodeKey: views-alpha/detect-stall", "    role: judgment", ...SINGLE_NODE_GUIDE_YAML, ""].join("\n"),
-      "utf8",
-    );
-
-    const fromDisk = await loadViews(root, ROUTE);
-    const fromInventory = await loadViews(root, ROUTE, { reader });
-
-    expect(fromDisk.sourceFiles.length).toBe(beforeCount + 1);
-    expect(fromInventory.sourceFiles.length).toBe(beforeCount);
-    expect(fromInventory.methodChains.some((chain) => chain.key === "added-after-capture")).toBe(false);
-  });
-
-  it("treats a views/ directory absent from the inventory as no views, matching filesystem behavior", async () => {
-    const inventory = await captureAuthorityInventory("fixtures/ui/minimal", ["fixture-collection--f00001"], {
-      getAnchorResolverFingerprint: async () => "resolver_aaaaaaaaaaaa",
-    });
-    const reader = createInventoryReader(inventory);
-
-    const views = await loadViews("fixtures/ui/minimal", "fixture-collection--f00001", { reader });
-
-    expect(views).toEqual({ sourceFiles: [], presets: [], methodChains: [], overview: null });
   });
 });

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createSnapshotClosure } from "./snapshot-closure.js";
-import { createVerifiedPublishedSnapshot, servePublishedSnapshot } from "./serve-snapshot.js";
+import { createVerifiedActiveSnapshot, serveActiveSnapshot } from "./serve-snapshot.js";
 
 const roots: string[] = [];
 
@@ -13,8 +13,8 @@ afterEach(async () => {
 
 describe("serve snapshot", () => {
   it("exports locked snapshot and serving entry points", () => {
-    expect(createVerifiedPublishedSnapshot).toBeTypeOf("function");
-    expect(servePublishedSnapshot).toBeTypeOf("function");
+    expect(createVerifiedActiveSnapshot).toBeTypeOf("function");
+    expect(serveActiveSnapshot).toBeTypeOf("function");
   });
 
   it("serves only manifest bytes, keeps static misses terminal, and limits SPA fallback", async () => {
@@ -30,11 +30,11 @@ describe("serve snapshot", () => {
     await writeFile(join(root, "dist/skills/SKILL.md"), "skill");
     await writeFile(join(root, "local-sources/index.json"), "source");
     const closure = await createSnapshotClosure({
-      workspaceRoot: root, runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["index.html", "assets/app.js", "data/index.json", "skills/SKILL.md"], localSourceFiles: ["index.json"],
     });
-    const served = await servePublishedSnapshot(closure.snapshotPath);
+    const served = await serveActiveSnapshot(closure.snapshotPath);
     try {
       await expect(fetch(`${served.origin}/assets/app.js`)).resolves.toMatchObject({ status: 200 });
       await expect(fetch(`${served.origin}/data/missing.json`)).resolves.toMatchObject({ status: 404 });
@@ -56,11 +56,11 @@ describe("serve snapshot", () => {
     await writeFile(join(root, "dist/index.html"), "shell");
     await writeFile(join(root, "local-sources/index.json"), "source");
     const closure = await createSnapshotClosure({
-      workspaceRoot: root, runId: "run_a", routeKey: "route-a", publicationFingerprint: "pub_test",
-      actionHash: "sha256:" + "a".repeat(64), outputManifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
+      workspaceRoot: root, runId: "run_a", routeKey: "route-a", buildId: "build_" + "c".repeat(64),
+      actionHash: "sha256:" + "a".repeat(64), manifestHash: "sha256:" + "b".repeat(64), collectionBookKeys: [],
       distFiles: ["index.html"], localSourceFiles: ["index.json"],
     });
     await writeFile(join(closure.snapshotPath, "dist/index.html"), "tampered");
-    await expect(servePublishedSnapshot(closure.snapshotPath)).rejects.toThrow(/hash/);
+    await expect(serveActiveSnapshot(closure.snapshotPath)).rejects.toThrow(/hash/);
   });
 });

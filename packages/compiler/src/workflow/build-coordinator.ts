@@ -14,7 +14,7 @@ import {
   type WorkflowRun,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
-import { captureSourceSnapshot } from "../publication/source-snapshot.js";
+import { captureSourceSnapshot } from "../source-resolution/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { importCandidateSeed, type BookKeyProposal } from "./candidate-seed.js";
 import { classifyChanges, computeChangeSetHash } from "./change-set.js";

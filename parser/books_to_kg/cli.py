@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock, publication_lock
+from books_to_kg.book_write_lock import BookLockContentionError, book_write_lock, workspace_activation_lock
 from books_to_kg.canonical import dumps, dumps_file
 from books_to_kg.capabilities import build_capabilities_report
 from books_to_kg.config import DEFAULT_PARSER_CONFIG, default_parser_config_for_format, parser_fingerprint
@@ -142,11 +142,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="typescript",
     )
 
-    publication_lock_broker = sub.add_parser("hold-publication-lock", help=argparse.SUPPRESS)
-    publication_lock_broker.add_argument("--workspace", required=True)
-    publication_lock_broker.add_argument("--mode", choices=["shared", "exclusive"], required=True)
-    publication_lock_broker.add_argument("--operation", required=True)
-    publication_lock_broker.add_argument(
+    workspace_activation_lock_broker = sub.add_parser("hold-activation-lock", help=argparse.SUPPRESS)
+    workspace_activation_lock_broker.add_argument("--workspace", required=True)
+    workspace_activation_lock_broker.add_argument("--mode", choices=["shared", "exclusive"], required=True)
+    workspace_activation_lock_broker.add_argument("--operation", required=True)
+    workspace_activation_lock_broker.add_argument(
         "--language",
         choices=["typescript", "python"],
         default="typescript",
@@ -384,7 +384,7 @@ _RESOLVE_EXIT_CODES = {
 #: 结构错误是"产物或策展本身有问题"。两者的 exit code 不能撞在一起，否则调用方
 #: 没法区分该不该继续在别的机器上重试。
 _RESOLVE_STRUCTURAL_ERROR_EXIT_CODE = 2
-#: 发布事务正在进行（exclusive publication lock 被占用）。这是"稍后重试"的瞬时状态，
+#: 激活事务正在进行（exclusive activation lock 被占用）。这是"稍后重试"的瞬时状态，
 #: 既不是降级也不是结构错误，因此不能复用上面任何一个 exit code。
 _RESOLVE_PUBLICATION_IN_PROGRESS_EXIT_CODE = 5
 
@@ -406,7 +406,7 @@ def _resolve(args: argparse.Namespace) -> int:
         sys.stderr.write(f"{error}\n")
         return _RESOLVE_STRUCTURAL_ERROR_EXIT_CODE
     except BookLockContentionError as error:
-        sys.stderr.write(f"发布事务正在进行，请稍后重试：{error}\n")
+        sys.stderr.write(f"激活事务正在进行，请稍后重试：{error}\n")
         return _RESOLVE_PUBLICATION_IN_PROGRESS_EXIT_CODE
 
     if result.status is not LocalSourceStatus.READY:
@@ -442,11 +442,11 @@ def _hold_book_lock(args: argparse.Namespace) -> int:
     return 0
 
 
-def _hold_publication_lock(args: argparse.Namespace) -> int:
-    """Hold the workspace publication lock (shared or exclusive) until stdin closes."""
+def _hold_workspace_activation_lock(args: argparse.Namespace) -> int:
+    """Hold the workspace activation lock (shared or exclusive) until stdin closes."""
 
     try:
-        with publication_lock(
+        with workspace_activation_lock(
             Path(args.workspace),
             mode=args.mode,
             operation=args.operation,
@@ -524,8 +524,8 @@ def main(argv: list[str] | None = None) -> int:
         return _resolve(args)
     if args.command == "hold-book-lock":
         return _hold_book_lock(args)
-    if args.command == "hold-publication-lock":
-        return _hold_publication_lock(args)
+    if args.command == "hold-activation-lock":
+        return _hold_workspace_activation_lock(args)
     if args.command == "curate" and args.curate_command == "lock-internal":
         return _lock_internal(args)
     raise RuntimeError(f"无法分派命令：{args.command}")

@@ -2,13 +2,13 @@ import { createServer, type Server } from "node:http";
 import { extname } from "node:path";
 import { resolvePublishedRoute } from "@bkg/schema/src/published-route.js";
 import { loadVerifiedSnapshot, createSnapshotClosure, type SnapshotClosureOptions, type VerifiedSnapshot } from "./snapshot-closure.js";
-import { withPublicationReadLock } from "./publication-lock.js";
+import { withWorkspaceReadLock } from "../activation/workspace-lock.js";
 
-export async function createVerifiedPublishedSnapshot(options: SnapshotClosureOptions): Promise<{
+export async function createVerifiedActiveSnapshot(options: SnapshotClosureOptions): Promise<{
   readonly snapshotPath: string;
   readonly manifest: Awaited<ReturnType<typeof createSnapshotClosure>>["manifest"];
 }> {
-  return withPublicationReadLock(options.workspaceRoot, () => createSnapshotClosure(options));
+  return withWorkspaceReadLock(options.workspaceRoot, () => createSnapshotClosure(options));
 }
 
 function contentType(path: string): string {
@@ -55,7 +55,7 @@ function createSnapshotHandler(snapshot: VerifiedSnapshot) {
   };
 }
 
-export async function servePublishedSnapshot(snapshotPath: string): Promise<{ readonly server: Server; readonly origin: string; readonly manifest: VerifiedSnapshot["manifest"] }> {
+export async function serveActiveSnapshot(snapshotPath: string): Promise<{ readonly server: Server; readonly origin: string; readonly manifest: VerifiedSnapshot["manifest"] }> {
   const snapshot = await loadVerifiedSnapshot(snapshotPath);
   if (!snapshot.files.has("dist/index.html")) throw new Error("snapshot 缺少 dist/index.html");
   const server = createServer(createSnapshotHandler(snapshot));

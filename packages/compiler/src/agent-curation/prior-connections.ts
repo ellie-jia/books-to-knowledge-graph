@@ -11,7 +11,7 @@ import {
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 import { CURATION_COLLECTIONS_DIR } from "../paths.js";
-import type { AuthorityReader } from "../publication/authority-inventory.js";
+import type { AuthorityReader } from "../authority/reader.js";
 import type { PriorAuthoritySnapshot } from "./prior-authority-snapshot.js";
 
 export type PriorConnection = {

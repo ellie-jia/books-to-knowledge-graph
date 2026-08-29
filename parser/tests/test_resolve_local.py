@@ -7,7 +7,7 @@ import threading
 import pytest
 
 import books_to_kg.resolve_local as resolve_local_module
-from books_to_kg.book_write_lock import BookLockContentionError, publication_lock
+from books_to_kg.book_write_lock import BookLockContentionError, workspace_activation_lock
 from books_to_kg.resolve_local import (
     LocalSourceError,
     LocalSourceStatus,
@@ -264,11 +264,11 @@ def test_no_workspace_flag_is_exposed():
     assert "--workspace" not in resolve.format_help()
 
 
-def test_resolve_raises_contention_while_an_exclusive_publish_is_in_progress(tmp_path):
-    """决定七：publisher 持有 exclusive publication lock 期间，reader 必须立即失败，
+def test_resolve_raises_contention_while_an_exclusive_activate_is_in_progress(tmp_path):
+    """决定七：activator 持有 exclusive activation lock 期间，reader 必须立即失败，
     不能读到发布事务重命名到一半的中间状态。"""
     workspace = _workspace(tmp_path)
-    with publication_lock(workspace, mode="exclusive", operation="publish"):
+    with workspace_activation_lock(workspace, mode="exclusive", operation="activate"):
         with pytest.raises(BookLockContentionError):
             _resolve(workspace, context="span")
 
@@ -280,7 +280,7 @@ def test_resolve_succeeds_while_another_shared_reader_holds_the_lock(tmp_path):
     release_holder = threading.Event()
 
     def hold_shared() -> None:
-        with publication_lock(workspace, mode="shared", operation="other-reader"):
+        with workspace_activation_lock(workspace, mode="shared", operation="other-reader"):
             holder_ready.set()
             release_holder.wait(timeout=5)
 
@@ -315,12 +315,12 @@ def test_resolve_holds_the_shared_lock_for_its_entire_multi_file_read(tmp_path, 
         assert entered_locked_region.wait(timeout=5)
         # resolve_local_source 仍在它自己的 shared 区间内部：并发 exclusive 尝试必须失败。
         with pytest.raises(BookLockContentionError):
-            with publication_lock(workspace, mode="exclusive", operation="publish"):
+            with workspace_activation_lock(workspace, mode="exclusive", operation="activate"):
                 pass  # pragma: no cover
     finally:
         release_locked_region.set()
         resolve_thread.join(timeout=5)
 
     # resolve 完成、锁已释放后，exclusive 必须能立刻拿到。
-    with publication_lock(workspace, mode="exclusive", operation="publish"):
+    with workspace_activation_lock(workspace, mode="exclusive", operation="activate"):
         pass
