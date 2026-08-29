@@ -1,54 +1,12 @@
-import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  BOOK_A_ANCHORS,
-  BOOK_B_ANCHORS,
-  COLLECTION_ID,
-  RESOLVER_FINGERPRINT,
-  ROUTE_KEY,
-  buildAnchors,
-  rewriteFormalCurationLockIdentity,
-  writeFormalWorkspace,
-  type BuiltAnchor,
-  type WorkspaceOptions,
-} from "../curation/formal-workspace.test-support.js";
-import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
+import { RESOLVER_FINGERPRINT } from "../curation/formal-workspace.test-support.js";
 import { canonicalJsonFile } from "../canonical-json.js";
-import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
 import { buildGenerationRequest } from "../workflow/generation-request.js";
 import { createRun, generateRunId, runDirectoryRelativePath } from "../workflow/run-store.js";
-import { withWorkspaceWriteLock } from "../activation/workspace-lock.js";
 import { main, parseBookQualifiedAnchorConfirmations, parseWorkflowInvocation, renderWorkflowResponse, type CompileCliDeps, type WorkflowCliResponse } from "./cli.js";
-
-/**
- * BOOK_A_ANCHORS/BOOK_B_ANCHORS 各只有 2 段极短占位正文，真实 2% 可携带引文预算下
- * 会被自己的唯一 source label 整段引用超支（Task 8 起 buildDistData 会为此拒绝编译）。
- * 附加几段不被任何 source label 引用的填充正文，让书的体量贴近真实书籍比例——
- * 只在追加后重新计算哈希链，不改动原本两段的 anchorId/textHash。
- */
-function withFiller(anchors: readonly BuiltAnchor[], letter: string): BuiltAnchor[] {
-  const base = anchors.map((anchor) => ({
-    documentRef: anchor.documentRef,
-    chapterKey: anchor.chapterKey,
-    text: anchor.text,
-  }));
-  const filler = Array.from({ length: 4 }, (_, index) => ({
-    documentRef: anchors[0]!.documentRef,
-    chapterKey: anchors[0]!.chapterKey,
-    text: `占位填充段落 ${letter}${index + 1}：本段仅用于撑起正文规模，使可携带引文预算的比例换算贴近真实书籍量级，不属于任何策展来源，也不会被任何 source label 引用。`.repeat(3),
-  }));
-  return buildAnchors([...base, ...filler]);
-}
-
-const WORKSPACE_WITH_BUDGET_HEADROOM: WorkspaceOptions = {
-  bookAAnchors: withFiller(BOOK_A_ANCHORS, "A"),
-  bookBAnchors: withFiller(BOOK_B_ANCHORS, "B"),
-};
-
-const FIXTURE_WORKSPACE = "fixtures/ui/minimal";
-const FIXTURE_ROUTE = "fixture-collection--f00001";
 /** build/update read --workspace from argv directly (product-spec §8.1); no filesystem access happens in this task's tests, so any absolute path is fine. */
 const ABS_WORKSPACE = "/tmp/bkg-cli-grammar-fixture-workspace";
 const RUN_ID = `run_${"1".repeat(32)}`;
