@@ -20,7 +20,9 @@ const GENERIC_TEXT = [
 
 function curationRoot(): string {
   const explicit = process.env.P1B_CURATION_ROOT;
-  return explicit ? resolve(explicit) : resolve("curation");
+  return explicit
+    ? resolve(explicit)
+    : resolve("archive/legacy-authority/2026-08-30/curation");
 }
 
 function semanticUnitCount(digest: ChapterDigestCuration): number {

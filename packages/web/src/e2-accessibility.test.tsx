@@ -345,8 +345,8 @@ const SKILL_JSON = '{"a":1}';
 function fetchRouter(url: string): FakeResponse {
   if (url === "/data/index.json") return okJson(DIST_INDEX);
   if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okJson(COLLECTION);
-  if (url === `/data/books/${BOOK_A}.json`) return okJson(BOOKS[0]);
-  if (url === `/data/books/${BOOK_B}.json`) return okJson(BOOKS[1]);
+  if (url === `/data/collections/${ROUTE_KEY}/books/${BOOK_A}.json`) return okJson(BOOKS[0]);
+  if (url === `/data/collections/${ROUTE_KEY}/books/${BOOK_B}.json`) return okJson(BOOKS[1]);
   if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okJson(NODES);
   if (url === `/data/collections/${ROUTE_KEY}/edges.json`) return okJson(EDGES);
   if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return okJson(SOURCES);
@@ -695,8 +695,8 @@ const OVERVIEW_DIST_INDEX = {
 function fetchOverviewRouter(url: string, overview = OVERVIEW_OVERVIEW): FakeResponse {
   if (url === "/data/index.json") return okJson(OVERVIEW_DIST_INDEX);
   if (url === `/data/collections/${OVERVIEW_ROUTE_KEY}/collection.json`) return okJson(OVERVIEW_COLLECTION);
-  if (url === `/data/books/${OVERVIEW_BOOK_A}.json`) return okJson(OVERVIEW_BOOKS[0]);
-  if (url === `/data/books/${OVERVIEW_BOOK_B}.json`) return okJson(OVERVIEW_BOOKS[1]);
+  if (url === `/data/collections/${OVERVIEW_ROUTE_KEY}/books/${OVERVIEW_BOOK_A}.json`) return okJson(OVERVIEW_BOOKS[0]);
+  if (url === `/data/collections/${OVERVIEW_ROUTE_KEY}/books/${OVERVIEW_BOOK_B}.json`) return okJson(OVERVIEW_BOOKS[1]);
   if (url === `/data/collections/${OVERVIEW_ROUTE_KEY}/nodes.json`) return okJson(OVERVIEW_NODES);
   if (url === `/data/collections/${OVERVIEW_ROUTE_KEY}/edges.json`) return okJson(OVERVIEW_EDGES);
   if (url === `/data/collections/${OVERVIEW_ROUTE_KEY}/views/overview.json`) return okJson(overview);

@@ -24,6 +24,7 @@ export async function createActiveCollectionFixture(params: {
   readonly sourcePath?: string;
   readonly books?: readonly { readonly bookKey: string; readonly sourcePath: string; readonly sourceSha256?: string }[];
   readonly authoritySeedRoot?: string;
+  readonly sourcePackageRoot?: string;
   readonly bookIdentityByBookKey?: Readonly<Record<string, unknown>>;
   readonly skillName?: string;
   readonly skillOutputPath?: string;
@@ -69,7 +70,7 @@ export async function createActiveCollectionFixture(params: {
     emptyCollectionIdentity,
     "utf8",
   );
-  const sourcePackage = join(REPO_ROOT, "fixtures/ui/minimal/compiled/books/fixture-alpha");
+  const sourcePackage = params.sourcePackageRoot ?? join(REPO_ROOT, "fixtures/ui/minimal/compiled/books/fixture-alpha");
   const sourceManifest = JSON.parse(await readFile(join(sourcePackage, "manifest.json"), "utf8")) as {
     readonly parserFingerprint: string;
     readonly sourceFormat: string;

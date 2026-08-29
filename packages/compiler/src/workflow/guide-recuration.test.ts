@@ -1,9 +1,19 @@
+import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { bookMapSchema, collectionCurationSchema, type ConnectionDisposition } from "@bkg/schema";
+import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
+import { buildConnectionClosureLock } from "../agent-curation/connection-closure-lock.js";
+import { generateConnectionCandidates } from "../agent-curation/connection-candidates.js";
+import { buildConnectionDispositionReceipt } from "../agent-curation/connection-disposition.js";
+import { deriveThemeDocuments } from "../agent-curation/theme-documents.js";
+import { canonicalJsonFile } from "../canonical-json.js";
+import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
+import { hashCanonical } from "../fingerprint.js";
 import {
   completeCurationHandoff,
   hashCurationTreeSnapshot,
@@ -11,12 +21,12 @@ import {
 } from "./curation-handoff.js";
 import { prepareGuideRecuration, resolveGuideGenerationConfirmation } from "./guide-recuration.js";
 import { presentConfirmation } from "./generation-request-cli.js";
-import { importLegacySeeds } from "../migration/import-legacy-seeds.js";
 
 const getRealAnchorResolverFingerprint = () => getCurrentAnchorResolverFingerprint("");
 
-const ROUTE = "negotiation-strategy--a13f2c";
+const ROUTE = "guide-recuration--f00001";
 const COLLECTION_ID = "019d02d4-8a10-7a68-bc37-12825b7b3caa";
+const FIXTURE_SOURCE_SHA256 = "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d";
 let workspaceRoot = "";
 
 afterEach(async () => {
@@ -26,81 +36,293 @@ afterEach(async () => {
 
 async function freshFormalWorkspace(): Promise<string> {
   workspaceRoot = await mkdtemp(join(tmpdir(), "bkg-guide-recuration-"));
+  const authoritySeedRoot = join(workspaceRoot, ".fixture-authority");
+  const sourcePackageRoot = join(workspaceRoot, ".fixture-package");
+  const collectionRoot = join(authoritySeedRoot, "collections", ROUTE);
+  const bookRoot = join(authoritySeedRoot, "books", "fixture-alpha");
   await Promise.all([
-    cp(`curation/collections/${ROUTE}`, join(workspaceRoot, `curation/collections/${ROUTE}`), { recursive: true }),
-    cp("curation/books/advantage", join(workspaceRoot, "curation/books/advantage"), { recursive: true }),
-    cp("curation/books/harvard", join(workspaceRoot, "curation/books/harvard"), { recursive: true }),
-    // Direct activation always re-ingests every candidate book into the content-addressed library
-    // (even an untouched one, for a guide-only run) — it needs the real source bytes on disk.
-    cp("data/books/优势谈判.epub", join(workspaceRoot, "data/books/优势谈判.epub")),
-    cp("data/books/哈佛商学院谈判课.epub", join(workspaceRoot, "data/books/哈佛商学院谈判课.epub")),
+    cp("fixtures/ui/minimal/curation/books/fixture-alpha", bookRoot, { recursive: true }),
+    cp("fixtures/ui/minimal/compiled/books/fixture-alpha", sourcePackageRoot, { recursive: true }),
+    cp(".agents/skills/curate-book-collection", join(workspaceRoot, ".agents/skills/curate-book-collection"), {
+      recursive: true,
+    }),
   ]);
-  await Promise.all([
-    seedCompiledBook("compiled/books/advantage", "advantage"),
-    seedCompiledBook("compiled/books/harvard", "harvard"),
-  ]);
-  const manifestRoot = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}`);
-  await mkdir(manifestRoot, { recursive: true });
+
+  const anchorIdMap = await makePackageAnchorsReproducible(sourcePackageRoot);
+  const packageAnchors = JSON.parse(await readFile(join(sourcePackageRoot, "anchors.json"), "utf8")) as {
+    anchors: Array<{
+      anchorId: string;
+      textHash: string;
+      previousHash: string | null;
+      nextHash: string | null;
+    }>;
+  };
+  const packageAnchorById = new Map(packageAnchors.anchors.map((anchor) => [anchor.anchorId, anchor]));
+  const anchorsPath = join(bookRoot, "anchors.lock.json");
+  const anchors = JSON.parse(await readFile(anchorsPath, "utf8")) as Record<
+    string,
+    {
+      confirmed: {
+        sourceSha256: string;
+        anchors: Array<{
+          anchorId: string;
+          textHash: string;
+          previousHash: string | null;
+          nextHash: string | null;
+        }>;
+      };
+      migration: {
+        sourceSha256: string;
+        anchorResolverFingerprint: string;
+        anchorOutcomes: Array<{ anchorId: string; candidateAnchorIds: string[] }>;
+      };
+    }
+  >;
+  const resolverFingerprint = await getRealAnchorResolverFingerprint();
+  for (const lock of Object.values(anchors)) {
+    lock.confirmed.sourceSha256 = FIXTURE_SOURCE_SHA256;
+    lock.migration.sourceSha256 = FIXTURE_SOURCE_SHA256;
+    lock.migration.anchorResolverFingerprint = resolverFingerprint;
+    for (const anchor of lock.confirmed.anchors) {
+      const newAnchorId = anchorIdMap.get(anchor.anchorId)!;
+      const packageAnchor = packageAnchorById.get(newAnchorId)!;
+      Object.assign(anchor, {
+        anchorId: newAnchorId,
+        textHash: packageAnchor.textHash,
+        previousHash: packageAnchor.previousHash,
+        nextHash: packageAnchor.nextHash,
+      });
+    }
+    for (const outcome of lock.migration.anchorOutcomes) {
+      const newAnchorId = anchorIdMap.get(outcome.anchorId)!;
+      outcome.anchorId = newAnchorId;
+      outcome.candidateAnchorIds = [newAnchorId];
+    }
+  }
+  await writeFile(anchorsPath, canonicalJsonFile(anchors), "utf8");
+  const secondBookRoot = join(authoritySeedRoot, "books", "fixture-beta");
+  await cp(bookRoot, secondBookRoot, { recursive: true });
+  const secondBookMapPath = join(secondBookRoot, "book-map.yaml");
+  const secondBookMap = parseYaml(await readFile(secondBookMapPath, "utf8")) as Record<string, unknown>;
+  secondBookMap.book = "fixture-beta";
+  secondBookMap.short_title = "Fixture Beta";
+  const secondBookMapRaw = stringifyYaml(secondBookMap);
+  await writeFile(secondBookMapPath, secondBookMapRaw, "utf8");
+
+  await mkdir(join(collectionRoot, "views"), { recursive: true });
+  const connectionsRaw = "connections: []\n";
+  await writeFile(join(collectionRoot, "connections.yaml"), connectionsRaw, "utf8");
+  for (let priority = 1; priority <= 5; priority += 1) {
+    const key = priority === 1 ? "common-question-stalemate" : `guide-fixture-${priority}`;
+    await writeFile(
+      join(collectionRoot, "views", `${key}.yaml`),
+      stringifyYaml({
+        type: "canvas-preset",
+        key,
+        kind: "layered",
+        title: `导读测试 ${priority}`,
+        reason: "验证 guide-only 更新只改变指定导读。",
+        priority,
+        requiredForRelease: false,
+        subject: "僵局处理",
+        grouping: {
+          type: "custom",
+          groups: [
+            {
+              key: "fixture",
+              title: "测试知识点",
+              order: 1,
+              nodeKeys: ["fixture-alpha/suspend-core-dispute"],
+            },
+            {
+              key: "follow-up",
+              title: "后续知识点",
+              order: 2,
+              nodeKeys: ["fixture-alpha/confirm-shared-issue"],
+            },
+          ],
+        },
+        layout: "vertical-bands",
+        highlightEdgeKeys: [],
+        guide: {
+          summary: "解释如何暂时搁置核心争议。",
+          conclusion: "先恢复推进，再回到核心议题。",
+          steps: [
+            {
+              key: "inspect",
+              title: "检查僵局",
+              explanation: "先确认核心争议是否仍可推进。",
+              why: "避免在同一位置重复消耗。",
+              how: ["读取知识点与证据"],
+              nodeKeys: ["fixture-alpha/suspend-core-dispute"],
+              edgeKeys: [],
+              sourceRefs: ["fixture-alpha/deadlock-peripheral-issues"],
+            },
+          ],
+          conditions: [
+            { text: "核心争议暂时无法推进。", sourceRefs: ["fixture-alpha/deadlock-peripheral-issues"] },
+          ],
+          limitations: [
+            { text: "搁置不等于放弃核心议题。", sourceRefs: ["fixture-alpha/deadlock-peripheral-issues"] },
+          ],
+        },
+      }),
+      "utf8",
+    );
+  }
+
+  const collection = collectionCurationSchema.parse({
+    id: COLLECTION_ID,
+    name: "Fixture Collection",
+    description: "用于 active Collection 测试的合成 fixture。",
+    skill_name: "guide-recuration",
+    slug: "guide-recuration",
+    contentLocale: "zh-CN",
+    bookKeys: ["fixture-alpha", "fixture-beta"],
+    sourceInputs: ["data/books/fixture-alpha.epub", "data/books/fixture-beta.epub"],
+    skillOutputPath: ".agents/skills/guide-recuration",
+    purpose: "synthesis",
+    depth: "study",
+    curationProfile: "standard",
+    defaultCanvasPresetKey: "full-graph",
+    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
+  });
+  const descriptor = buildCurationDescriptor({ workspaceRoot, collection, routeKey: ROUTE });
+  const firstBookMapRaw = await readFile(join(bookRoot, "book-map.yaml"), "utf8");
+  const bookMaps = [
+    bookMapSchema.parse(parseYaml(firstBookMapRaw)),
+    bookMapSchema.parse(parseYaml(secondBookMapRaw)),
+  ];
+  const candidateSet = generateConnectionCandidates({
+    documents: deriveThemeDocuments(bookMaps),
+    exhaustiveThemePairLimit: Number.MAX_SAFE_INTEGER,
+  });
+  const dispositions: ConnectionDisposition[] = candidateSet.candidates.map((candidate) => ({
+    candidateKey: candidate.candidateKey,
+    priorRef: null,
+    supplementThemeRefs: null,
+    disposition: "rejected",
+    proposedConnection: null,
+    reason: "Fixture does not publish a cross-book relation.",
+  }));
+  const priorAuthoritySnapshotHash = `sha256:${"b".repeat(64)}`;
+  const receipt = buildConnectionDispositionReceipt({
+    candidates: candidateSet.candidates,
+    mode: candidateSet.mode,
+    deterministicCandidateSetHash: hashCanonical(candidateSet.candidates.map((candidate) => candidate.candidateKey)),
+    agentSupplementThemePairs: [],
+    priorConnections: [],
+    priorAuthoritySnapshotHash,
+    dispositions,
+    acceptedConnections: [],
+  });
+  const connectionLock = buildConnectionClosureLock({
+    routeKey: ROUTE,
+    collectionBookKeys: collection.bookKeys,
+    bookMapSha256: {
+      "fixture-alpha": `sha256:${createHash("sha256").update(firstBookMapRaw, "utf8").digest("hex")}`,
+      "fixture-beta": `sha256:${createHash("sha256").update(secondBookMapRaw, "utf8").digest("hex")}`,
+    },
+    connectionsSha256: `sha256:${createHash("sha256").update(connectionsRaw, "utf8").digest("hex")}`,
+    sourceRunId: `run_${"1".repeat(32)}`,
+    receipt,
+    candidates: candidateSet.candidates,
+    priorConnections: [],
+    acceptedConnections: [],
+  });
   await writeFile(
-    join(manifestRoot, "source-manifest.json"),
-    `${JSON.stringify({
-      collectionId: COLLECTION_ID,
-      sourceInputs: ["data/books/优势谈判.epub", "data/books/哈佛商学院谈判课.epub"],
-      parserVersion: "3.0.0",
-      parserConfigHash: "cfg_guide_recuration_test",
-      parserFingerprint: "parser_guide_recuration_test",
-      anchorResolverFingerprint: "resolver_guide_recuration_test",
-      scannedAt: "2026-08-06T00:00:00.000Z",
-      files: [
-        {
-          sourceKey: "advantage-source",
-          relativePath: "data/books/优势谈判.epub",
-          format: "epub",
-          size: 1,
-          modifiedAt: "2026-08-06T00:00:00.000Z",
-          sha256: `sha256:${"a".repeat(64)}`,
-          bookKey: "advantage",
-          sourceGranularity: "paragraph",
-          traceabilityStatus: "ready",
-        },
-        {
-          sourceKey: "harvard-source",
-          relativePath: "data/books/哈佛商学院谈判课.epub",
-          format: "epub",
-          size: 1,
-          modifiedAt: "2026-08-06T00:00:00.000Z",
-          sha256: `sha256:${"b".repeat(64)}`,
-          bookKey: "harvard",
-          sourceGranularity: "paragraph",
-          traceabilityStatus: "ready",
-        },
-      ],
-    })}\n`,
+    join(collectionRoot, "curation.lock.json"),
+    canonicalJsonFile(buildCurationLock(descriptor)),
     "utf8",
   );
-  await importLegacySeeds(workspaceRoot, ROUTE, { anchorResolverFingerprint: await getRealAnchorResolverFingerprint() });
+  await writeFile(
+    join(collectionRoot, "connection-closure.lock.json"),
+    canonicalJsonFile(connectionLock),
+    "utf8",
+  );
+  await mkdir(join(workspaceRoot, "data/books"), { recursive: true });
+  await Promise.all([
+    writeFile(join(workspaceRoot, "data/books/fixture-alpha.epub"), "fixture", "utf8"),
+    writeFile(join(workspaceRoot, "data/books/fixture-beta.epub"), "fixture", "utf8"),
+  ]);
+  await createActiveCollectionFixture({
+    workspaceRoot,
+    collectionId: COLLECTION_ID,
+    routeKey: ROUTE,
+    books: [
+      {
+        bookKey: "fixture-alpha",
+        sourcePath: "data/books/fixture-alpha.epub",
+        sourceSha256: FIXTURE_SOURCE_SHA256,
+      },
+      {
+        bookKey: "fixture-beta",
+        sourcePath: "data/books/fixture-beta.epub",
+        sourceSha256: FIXTURE_SOURCE_SHA256,
+      },
+    ],
+    authoritySeedRoot,
+    sourcePackageRoot,
+    skillName: "guide-recuration",
+    skillOutputPath: ".agents/skills/guide-recuration",
+  });
   return workspaceRoot;
 }
 
-async function seedCompiledBook(fixtureRoot: string, bookKey: string): Promise<void> {
-  const destination = join(workspaceRoot, "compiled/books", bookKey);
-  await cp(fixtureRoot, destination, { recursive: true });
-  for (const name of ["manifest.json", "chapters.json", "anchors.json"]) {
-    const path = join(destination, name);
-    const parsed = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
-    await writeFile(path, `${JSON.stringify({ ...parsed, bookKey })}\n`, "utf8");
-  }
-  const reportPath = join(destination, "parse-report.json");
-  const report = JSON.parse(await readFile(reportPath, "utf8")) as Record<string, unknown>;
-  const manifest = JSON.parse(await readFile(join(destination, "manifest.json"), "utf8")) as Record<string, unknown>;
-  const chapters = JSON.parse(await readFile(join(destination, "chapters.json"), "utf8")) as { chapters?: unknown[] };
-  await writeFile(reportPath, `${JSON.stringify({
-    ...report,
-    sourceFormat: manifest.sourceFormat,
-    parserProfile: manifest.parserProfile,
-    physicalUnitCount: chapters.chapters?.length ?? 1,
-    structureSource: "nav",
-  })}\n`, "utf8");
+async function makePackageAnchorsReproducible(packageRoot: string): Promise<Map<string, string>> {
+  const paragraphsPath = join(packageRoot, "paragraphs.jsonl");
+  const paragraphs = (await readFile(paragraphsPath, "utf8"))
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { anchorId: string; text: string; [key: string]: unknown });
+  const paragraphByAnchorId = new Map(paragraphs.map((paragraph) => [paragraph.anchorId, paragraph]));
+  const anchorsPath = join(packageRoot, "anchors.json");
+  const anchorFile = JSON.parse(await readFile(anchorsPath, "utf8")) as {
+    bookKey: string;
+    anchors: Array<{
+      anchorId: string;
+      documentRef: string;
+      paragraphOrder: number;
+      occurrenceIndexAmongSameHash: number;
+      textHash: string;
+      previousHash: string | null;
+      nextHash: string | null;
+      [key: string]: unknown;
+    }>;
+  };
+  const ordered = [...anchorFile.anchors].sort((left, right) => left.paragraphOrder - right.paragraphOrder);
+  const seen = new Map<string, number>();
+  const anchorIdMap = new Map<string, string>();
+  const textHashes = ordered.map((anchor) => {
+    const text = paragraphByAnchorId.get(anchor.anchorId)!.text;
+    return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+  });
+  ordered.forEach((anchor, index) => {
+    const textHash = textHashes[index]!;
+    const occurrenceKey = `${anchor.documentRef}\0${textHash}`;
+    const occurrenceIndex = seen.get(occurrenceKey) ?? 0;
+    seen.set(occurrenceKey, occurrenceIndex + 1);
+    const payload = [anchor.documentRef, textHash, String(occurrenceIndex)].join("\0");
+    const newAnchorId = `pa_${createHash("sha256").update(payload, "utf8").digest("hex").slice(0, 12)}`;
+    anchorIdMap.set(anchor.anchorId, newAnchorId);
+    anchor.anchorId = newAnchorId;
+    anchor.textHash = textHash;
+    anchor.occurrenceIndexAmongSameHash = occurrenceIndex;
+    anchor.previousHash = index > 0 && ordered[index - 1]!.documentRef === anchor.documentRef ? textHashes[index - 1]! : null;
+    anchor.nextHash = index + 1 < ordered.length && ordered[index + 1]!.documentRef === anchor.documentRef ? textHashes[index + 1]! : null;
+  });
+  for (const paragraph of paragraphs) paragraph.anchorId = anchorIdMap.get(paragraph.anchorId)!;
+  const chaptersPath = join(packageRoot, "chapters.json");
+  const chapters = JSON.parse(await readFile(chaptersPath, "utf8")) as {
+    chapters: Array<{ anchorIds: string[] }>;
+  };
+  for (const chapter of chapters.chapters) chapter.anchorIds = chapter.anchorIds.map((anchorId) => anchorIdMap.get(anchorId)!);
+  await Promise.all([
+    writeFile(anchorsPath, canonicalJsonFile(anchorFile), "utf8"),
+    writeFile(chaptersPath, canonicalJsonFile(chapters), "utf8"),
+    writeFile(paragraphsPath, `${paragraphs.map((paragraph) => JSON.stringify(paragraph)).join("\n")}\n`, "utf8"),
+  ]);
+  return anchorIdMap;
 }
 
 async function confirm(runId: string) {
@@ -164,20 +386,6 @@ async function submit(runId: string, modifiedFiles: string[]) {
   return completeCurationHandoff(workspaceRoot, runId, { getAnchorResolverFingerprint: getRealAnchorResolverFingerprint });
 }
 
-/**
- * Skipped: direct activation always fully recompiles via `loadCuration`'s strict anchor-
- * reproducibility check, which the old ready_to_publish flow's guide-only path never exercised.
- * Neither available fixture survives it — `fixtures/ui/views/compiled/books/views-alpha`/`-beta`
- * carry placeholder textHash values (shared by ~18 other, unrelated test files — not safe to
- * rewrite here), and the real, checked-in `compiled/books/advantage`/`harvard` predate
- * parse-report.json's current `physicalUnitCount`/`structureSource` fields. Needs a real-EPUB
- * fixture built the way `direct-activation.test.ts`'s own `buildRealEpub` does, not a piecemeal
- * patch of either existing one. The underlying production path this covers (`completeCurationHandoff`
- * with `curationScope: "view_guides"`) shares its direct-activation machinery with
- * `direct-activation.test.ts`'s own passing end-to-end tests; only the view-guide-specific
- * `assertGuideAuthoritySnapshotUnchanged`/`assertGuideOnlyCandidateMutation` checks (untouched by
- * this change) are unverified here in the meantime.
- */
 describe("guide-only workflow integration", () => {
   it("binds a complete authority snapshot, accepts only a guide edit, and declares zero Book transaction targets", async () => {
     await freshFormalWorkspace();

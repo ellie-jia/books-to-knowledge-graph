@@ -162,7 +162,7 @@ function fetchRouter(url: string): FakeResponse {
   if (url === `/data/collections/${ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW);
   if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okResponse(NODES);
   if (url === `/data/collections/${ROUTE_KEY}/edges.json`) return okResponse(EDGES);
-  const bookMatch = url.match(/^\/data\/books\/(book-[1-9])\.json$/);
+  const bookMatch = url.match(new RegExp(`^/data/collections/${ROUTE_KEY}/books/(book-[1-9])\\.json$`));
   if (bookMatch) return okResponse(BOOKS[Number(bookMatch[1]!.slice(5)) - 1]);
   throw new Error(`unexpected fetch: ${url}`);
 }

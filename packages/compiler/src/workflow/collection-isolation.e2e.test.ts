@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
+import { bookMapSchema } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import {
   beginActivation,
@@ -14,6 +15,12 @@ import {
 } from "../activation/transaction.js";
 import { buildOpenCollectionAction } from "../actions/open-collection.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
+import { ensurePriorAuthoritySnapshot } from "../agent-curation/prior-authority-snapshot.js";
+import { loadRelevantPriorConnectionsFromSnapshot } from "../agent-curation/prior-connections.js";
+import { generateConnectionCandidates } from "../agent-curation/connection-candidates.js";
+import { buildConnectionDispositionReceipt } from "../agent-curation/connection-disposition.js";
+import { deriveThemeDocuments } from "../agent-curation/theme-documents.js";
+import { hashCanonical } from "../fingerprint.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { createRun, readRun } from "./run-store.js";
 import { buildRealEpub, type BookSpec, bookMapYaml } from "./gate-4-fixtures.js";
@@ -104,7 +111,6 @@ async function buildCollection(
   options: {
     readonly skillName: string;
     readonly newBooks: readonly BookSpec[];
-    readonly reusedBooks?: readonly { readonly book: BookSpec; readonly sourceSha256: string }[];
     /**
      * Per-bookKey override for `bookMapYaml`'s generated book-map — needed when a `newBooks` entry
      * points at an EPUB some earlier `buildCollection` call already built under a different
@@ -122,7 +128,7 @@ async function buildCollection(
       { recursive: true },
     );
   }
-  const allBooks = [...options.newBooks, ...(options.reusedBooks?.map((entry) => entry.book) ?? [])];
+  const allBooks = [...options.newBooks];
   for (const book of options.newBooks) {
     if (!(await pathExists(join(workspaceRoot, book.relativePath)))) {
       await buildRealEpub(join(workspaceRoot, book.relativePath), book.bookKey);
@@ -133,10 +139,7 @@ async function buildCollection(
   const prepared = await prepareBuild({ workspaceRoot, inputExpressions, proposedSkillName: options.skillName });
   if (prepared.run.status !== "awaiting_book_keys") throw new Error(`test setup: expected awaiting_book_keys, got ${prepared.run.status}`);
 
-  const reusedByPath = new Map((options.reusedBooks ?? []).map((entry) => [entry.book.relativePath, entry]));
   const entries = prepared.run.pendingBookKeys.map((pending) => {
-    const reused = reusedByPath.get(pending.relativePath);
-    if (reused) return { relativePath: pending.relativePath, sourceSha256: reused.sourceSha256, bookKey: reused.book.bookKey, mode: "reuse_active" as const };
     const book = options.newBooks.find((candidate) => pending.relativePath === candidate.relativePath);
     if (!book) throw new Error(`test setup: unexpected pending book key entry ${pending.relativePath}`);
     return { relativePath: pending.relativePath, sourceSha256: pending.sourceSha256, bookKey: book.bookKey, mode: "new_key" as const };
@@ -187,6 +190,42 @@ async function buildCollection(
   const lock = buildCurationLock(descriptor);
   await mkdir(join(candidateCurationRoot, "collections", routeKey), { recursive: true });
   await writeFile(join(candidateCurationRoot, "collections", routeKey, "curation.lock.json"), canonicalJsonFile(lock), "utf8");
+  const priorSnapshot = await ensurePriorAuthoritySnapshot(workspaceRoot, prepared.run.runId);
+  if (allBooks.length > 1) {
+    const priorConnections = loadRelevantPriorConnectionsFromSnapshot(
+      priorSnapshot,
+      allBooks.map((book) => book.bookKey),
+    );
+    const maps = allBooks.map((book) =>
+      bookMapSchema.parse(options.bookMapOverrides?.get(book.bookKey) ?? bookMapYaml(book)),
+    );
+    const candidateSet = generateConnectionCandidates({ documents: deriveThemeDocuments(maps) });
+    const receipt = buildConnectionDispositionReceipt({
+      mode: candidateSet.mode,
+      deterministicCandidateSetHash: hashCanonical(candidateSet.candidates.map((candidate) => candidate.candidateKey)),
+      agentSupplementThemePairs: [],
+      candidates: candidateSet.candidates,
+      priorConnections: priorConnections.priorConnections,
+      priorAuthoritySnapshotHash: priorConnections.priorAuthoritySnapshotHash,
+      dispositions: candidateSet.candidates.map((candidate) => ({
+        candidateKey: candidate.candidateKey,
+        priorRef: null,
+        supplementThemeRefs: null,
+        disposition: "rejected" as const,
+        proposedConnection: null,
+        reason: "隔离测试不策展跨书关系。",
+      })),
+      acceptedConnections: [],
+    });
+    const receiptPath = join(
+      workspaceRoot,
+      ".work/collections",
+      prepared.run.runId,
+      "agent-curation/candidates/connection-disposition-receipt.json",
+    );
+    await mkdir(join(receiptPath, ".."), { recursive: true });
+    await writeFile(receiptPath, canonicalJsonFile(receipt), "utf8");
+  }
 
   const result = await completeDirectBuild({
     workspaceRoot,
@@ -197,10 +236,6 @@ async function buildCollection(
   });
   if (result.run.status !== "completed") throw new Error("test assertion: expected completed");
   return { routeKey, collectionId: resolved.run.targetCollectionId, runId: prepared.run.runId, buildId: result.buildId };
-}
-
-async function sha256OfFile(absolutePath: string): Promise<string> {
-  return `sha256:${createHash("sha256").update(await readFile(absolutePath)).digest("hex")}`;
 }
 
 describe("collection isolation e2e", () => {
@@ -214,12 +249,9 @@ describe("collection isolation e2e", () => {
         sharedBook,
       ],
     });
-    const sharedSha256 = await sha256OfFile(join(workspaceRoot, sharedBook.relativePath));
-
     const second = await buildCollection(workspaceRoot, {
       skillName: "isolation-e2e-beta",
-      newBooks: [],
-      reusedBooks: [{ book: sharedBook, sourceSha256: sharedSha256 }],
+      newBooks: [sharedBook],
     });
 
     expect(second.routeKey).not.toBe(first.routeKey);
@@ -234,7 +266,9 @@ describe("collection isolation e2e", () => {
       ) as { bookKeys: readonly string[] };
       expect(collectionJson.bookKeys).toContain("shared-book");
     }
-    await expect(readFile(join(workspaceRoot, "dist/data/books/shared-book.json"), "utf8")).resolves.toBeTruthy();
+    await expect(
+      readFile(join(workspaceRoot, "dist/data/collections", first.routeKey, "books/shared-book.json"), "utf8"),
+    ).resolves.toBeTruthy();
   }, 120_000);
 
   it("projects the real bookKey back into each Collection's own local-sources when two Collections curate the same source under different bookKeys", async () => {
@@ -270,9 +304,12 @@ describe("collection isolation e2e", () => {
 
     for (const bookKey of ["alias-one", "alias-two"]) {
       const index = JSON.parse(
-        await readFile(join(workspaceRoot, "local-sources/books", bookKey, "index.json"), "utf8"),
+        await readFile(
+          join(workspaceRoot, "local-sources/collections", bookKey === "alias-one" ? first.routeKey : second.routeKey, "books", bookKey, "index.json"),
+          "utf8",
+        ),
       ) as { bookKey: string };
-      expect(index.bookKey, `local-sources/books/${bookKey}/index.json`).toBe(bookKey);
+      expect(index.bookKey, `route-scoped local-sources for ${bookKey}`).toBe(bookKey);
     }
   }, 120_000);
 
@@ -288,7 +325,7 @@ describe("collection isolation e2e", () => {
     });
     const bDistBefore = await readTree(join(workspaceRoot, "dist/data/collections", b.routeKey));
     const bSkillBefore = await readTree(join(workspaceRoot, "dist/skills", b.routeKey));
-    const bLocalSourcesBefore = await readTree(join(workspaceRoot, "local-sources/books/book-b"));
+    const bLocalSourcesBefore = await readTree(join(workspaceRoot, "local-sources/collections", b.routeKey, "books/book-b"));
     expect(bDistBefore.size).toBeGreaterThan(0);
     expect(bLocalSourcesBefore.size).toBeGreaterThan(0);
 
@@ -301,7 +338,11 @@ describe("collection isolation e2e", () => {
 
     assertTreesEqual(bDistBefore, await readTree(join(workspaceRoot, "dist/data/collections", b.routeKey)), "B dist");
     assertTreesEqual(bSkillBefore, await readTree(join(workspaceRoot, "dist/skills", b.routeKey)), "B skill mirror");
-    assertTreesEqual(bLocalSourcesBefore, await readTree(join(workspaceRoot, "local-sources/books/book-b")), "B local-sources");
+    assertTreesEqual(
+      bLocalSourcesBefore,
+      await readTree(join(workspaceRoot, "local-sources/collections", b.routeKey, "books/book-b")),
+      "B local-sources",
+    );
     const bCurrent = await readCurrent(workspaceRoot, b.routeKey);
     expect(bCurrent?.buildId).toBe(b.buildId);
   }, 120_000);

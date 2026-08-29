@@ -22,6 +22,7 @@ import { parseCurationLock } from "../agent-curation/descriptor.js";
 import { assertGenerationDecisionBookKeys, assertGenerationDecisionMatchesRequest, buildGenerationRequest, parseAndVerifyGenerationRequest, summarizeCandidateBooks } from "./generation-request.js";
 import { computeCurationTransferManifest } from "./curation-transfer.js";
 import { assertGuideAuthoritySnapshotUnchanged } from "./curation-handoff.js";
+import { ensurePriorAuthoritySnapshot } from "../agent-curation/prior-authority-snapshot.js";
 
 function sha256(bytes: Buffer | string): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -109,6 +110,7 @@ export async function prepareGuideRecuration(options: {
   const located = await locateCollection(options.workspaceRoot, options.target);
   const runId = generateRunId();
   const createdAt = (options.clock ?? (() => new Date().toISOString()))();
+  await ensurePriorAuthoritySnapshot(options.workspaceRoot, runId);
   const snapshot = await captureGuideRecurationAuthoritySnapshot(options.workspaceRoot, located.routeKey, runId);
   const authorityManifest = readActiveSourceInventory(located);
   const candidateRoot = `.work/collections/${runId}/compiled`;

@@ -40,7 +40,10 @@ const EXPECTED_SUMMARIES = {
 } as const;
 
 function bookMapRoot(): string {
-  return resolve(process.env.P1C1_CURATION_ROOT ?? "curation", "books");
+  return resolve(
+    process.env.P1C1_CURATION_ROOT ?? "archive/legacy-authority/2026-08-30/curation",
+    "books",
+  );
 }
 
 async function loadBookMap(bookKey: (typeof FORMAL_BOOKS)[number]) {

@@ -67,7 +67,11 @@ describe("compile", () => {
         ),
       ),
     ).toBe(true);
-    expect(await exists(join(out, "local-sources/books/fixture-alpha/chapters/ch01.json"))).toBe(true);
+    expect(
+      await exists(
+        join(out, "local-sources/collections/fixture-collection--f00001/books/fixture-alpha/chapters/ch01.json"),
+      ),
+    ).toBe(true);
   });
 
   it("writes the Skill-registered excerpt registry used by the actual compile output", async () => {
@@ -104,20 +108,29 @@ describe("compile", () => {
 
   it("pairs fingerprints across the publishable and local tiers", async () => {
     const out = await compileToTemp();
-    const published = JSON.parse(await readFile(join(out, "dist/data/books/fixture-alpha.json"), "utf8"));
-    const local = JSON.parse(await readFile(join(out, "local-sources/books/fixture-alpha/index.json"), "utf8"));
+    const published = JSON.parse(await readFile(join(out, "dist/data/collections/fixture-collection--f00001/books/fixture-alpha.json"), "utf8"));
+    const local = JSON.parse(
+      await readFile(
+        join(out, "local-sources/collections/fixture-collection--f00001/books/fixture-alpha/index.json"),
+        "utf8",
+      ),
+    );
     expect(published.localSourceFingerprint).toBe(local.localSourceFingerprint);
   });
 
   it("writes the same fingerprint into dist and local-sources for every book", async () => {
     const out = await compileToTemp();
+    const localRoot = join(out, LOCAL_SOURCES_DIR, "collections", "fixture-collection--f00001");
     const rootIndex = JSON.parse(
-      await readFile(join(out, LOCAL_SOURCES_DIR, "index.json"), "utf8"),
+      await readFile(join(localRoot, "index.json"), "utf8"),
     ) as { books: Array<{ bookKey: string; path: string }> };
     for (const entry of rootIndex.books) {
-      const local = JSON.parse(await readFile(join(out, LOCAL_SOURCES_DIR, entry.path), "utf8"));
+      const local = JSON.parse(await readFile(join(localRoot, entry.path), "utf8"));
       const runtime = JSON.parse(
-        await readFile(join(out, DIST_DATA_DIR, "books", `${entry.bookKey}.json`), "utf8"),
+        await readFile(
+          join(out, DIST_DATA_DIR, "collections", "fixture-collection--f00001", "books", `${entry.bookKey}.json`),
+          "utf8",
+        ),
       );
       expect(runtime.localSourceFingerprint).toBe(local.localSourceFingerprint);
       expect(runtime.localSourceFingerprint).not.toBe("lsrc_000000000000");

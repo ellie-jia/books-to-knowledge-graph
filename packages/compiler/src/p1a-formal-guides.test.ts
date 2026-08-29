@@ -19,7 +19,9 @@ const FORMAL_GUIDE_HASHES = {
 
 function viewsWorkspaceRoot(): string {
   const curationRoot = process.env.P1A_CURATION_ROOT;
-  return curationRoot ? dirname(resolve(curationRoot)) : resolve(".");
+  return curationRoot
+    ? dirname(resolve(curationRoot))
+    : resolve("archive/legacy-authority/2026-08-30");
 }
 
 describe("P1-A formal evidence-backed guides", () => {

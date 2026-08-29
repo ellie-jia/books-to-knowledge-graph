@@ -229,8 +229,8 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/edges.json`) return okResponse([]);
-          if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
-          if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
           throw new Error(`unexpected fetch: ${url}`);
         }),
       );
@@ -250,8 +250,8 @@ describe("E1 accessibility — axe across the four pages and their normal/empty/
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/views/overview.json`) return okResponse(OVERVIEW_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
           if (url === `/data/collections/${MULTI_ROUTE_KEY}/edges.json`) return okResponse([]);
-          if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
-          if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
+          if (url === `/data/collections/${MULTI_ROUTE_KEY}/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
           throw new Error(`unexpected fetch: ${url}`);
         }),
       );
@@ -380,14 +380,14 @@ const CHAPTER_01_SOLO = {
 function soloRouter(url: string): FakeResponse {
   if (url === "/data/index.json") return okResponse(DIST_INDEX_SOLO);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/collection.json`) return okResponse(COLLECTION_SOLO);
-  if (url === `/data/books/${SOLO_BOOK}.json`) return okResponse(BOOK_SOLO);
+  if (url === `/data/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}.json`) return okResponse(BOOK_SOLO);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/nodes.json`) return okResponse([NODE_SOLO]);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/edges.json`) return okResponse([]);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/views/index.json`) return okResponse(VIEW_INDEX_SOLO);
   if (url === `/data/collections/${SOLO_ROUTE_KEY}/sources.json`) return okResponse([SOURCE_SOLO]);
-  if (url === "/local-sources/index.json") return okResponse(LOCAL_ROOT_SOLO);
-  if (url === `/local-sources/books/${SOLO_BOOK}/index.json`) return okResponse(LOCAL_BOOK_INDEX_SOLO);
-  if (url === `/local-sources/books/${SOLO_BOOK}/chapters/ch01.json`) return okResponse(CHAPTER_01_SOLO);
+  if (url === `/local-sources/collections/${SOLO_ROUTE_KEY}/index.json`) return okResponse(LOCAL_ROOT_SOLO);
+  if (url === `/local-sources/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}/index.json`) return okResponse(LOCAL_BOOK_INDEX_SOLO);
+  if (url === `/local-sources/collections/${SOLO_ROUTE_KEY}/books/${SOLO_BOOK}/chapters/ch01.json`) return okResponse(CHAPTER_01_SOLO);
   throw new Error(`unexpected fetch: ${url}`);
 }
 
@@ -427,7 +427,7 @@ describe("E1 accessibility — SourceBrowserPage", () => {
   it("unavailable (no ready book)", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) => (url === "/local-sources/index.json" ? okResponse({ books: [] }) : soloRouter(url))),
+      vi.fn(async (url: string) => (url === `/local-sources/collections/${SOLO_ROUTE_KEY}/index.json` ? okResponse({ books: [] }) : soloRouter(url))),
     );
     renderApp(`/collections/${SOLO_ROUTE_KEY}/sources`);
 
@@ -439,8 +439,8 @@ describe("E1 accessibility — SourceBrowserPage", () => {
     const multiBookRouter = (url: string): FakeResponse => {
       if (url === "/data/index.json") return okResponse(DIST_INDEX_MULTI);
       if (url === `/data/collections/${MULTI_ROUTE_KEY}/collection.json`) return okResponse(collectionMulti(false));
-      if (url === `/data/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
-      if (url === `/data/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/books/${MULTI_BOOK_A}.json`) return okResponse(bookRuntime(MULTI_BOOK_A, "样例书 A", 1));
+      if (url === `/data/collections/${MULTI_ROUTE_KEY}/books/${MULTI_BOOK_B}.json`) return okResponse(bookRuntime(MULTI_BOOK_B, "样例书 B", 2));
       if (url === `/data/collections/${MULTI_ROUTE_KEY}/nodes.json`) return okResponse(NODES_MULTI);
       if (url === `/data/collections/${MULTI_ROUTE_KEY}/sources.json`) return okResponse(SOURCES_MULTI);
       throw new Error(`unexpected fetch: ${url}`);
