@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
 import { bookMapSchema, collectionCurationSchema, type BookMap, type CollectionCuration } from "@bkg/schema";
@@ -271,7 +271,7 @@ describe("candidate validation readers", () => {
     expect(after).toBe(before);
   });
 
-  it("loads a per-file stage overlay and hashes only the logical product manifest", async () => {
+  it("loads a complete run-private candidate and hashes only its logical product manifest", async () => {
     root = await mkdtemp(join(tmpdir(), "bkg-candidate-validation-"));
     const runCurationRoot = join(root, ".work", "collections", "run_11111111111111111111111111111111", "curation");
     await writeYaml("curation/books/alpha/book-map.yaml", bookMap("alpha"));
@@ -285,6 +285,9 @@ describe("candidate validation readers", () => {
       type: "overview",
       recommendedConnectionKeys: [],
     });
+    const runRoot = dirname(runCurationRoot);
+    await cp(join(root, "curation"), runCurationRoot, { recursive: true });
+    await cp(join(root, "compiled"), join(runRoot, "compiled"), { recursive: true });
     const runCollection = join(runCurationRoot, "collections", routeKey, "collection.yaml");
     await mkdir(dirname(runCollection), { recursive: true });
     await writeFile(runCollection, stringifyYaml(collection(["beta", "alpha"])), "utf8");
@@ -330,7 +333,7 @@ describe("candidate validation readers", () => {
     ]))));
     expect(loaded.synthesis.items).toEqual([]);
     expect(loaded.books.every((book) => book.normalizedBodyGraphemeCount > 0)).toBe(true);
-    const alphaChaptersPath = join(root, "compiled/books/alpha/chapters.json");
+    const alphaChaptersPath = join(runRoot, "compiled/books/alpha/chapters.json");
     const alphaChaptersRaw = await readFile(alphaChaptersPath, "utf8");
     const wrongKeyChapters = JSON.parse(alphaChaptersRaw);
     wrongKeyChapters.chapters = wrongKeyChapters.chapters.map((chapter: Record<string, unknown>, index: number) =>
@@ -346,24 +349,38 @@ describe("candidate validation readers", () => {
     expect(Object.keys(loaded.manifest)).not.toContain("workflow-run.json");
     await expect(hashTreeSnapshot(join(root, "curation"))).resolves.toBe(beforeAuthority);
     await expect(hashTreeSnapshot(runCurationRoot)).resolves.toBe(beforeRun);
-    const digestLockPath = join(root, "curation/books/alpha/chapter-digests.lock.json");
+    const digestLockPath = join(runCurationRoot, "books/alpha/chapter-digests.lock.json");
     await writeFile(digestLockPath, `${await readFile(digestLockPath, "utf8")}\n`, "utf8");
     const proofBytesChanged = await loadStageCandidateInputs({ workspaceRoot: root, runCurationRoot, routeKey });
     expect(proofBytesChanged.candidateHash).toBe(loaded.candidateHash);
-    const chaptersPath = join(root, "compiled/books/alpha/chapters.json");
+    const chaptersPath = join(runRoot, "compiled/books/alpha/chapters.json");
     const chapters = JSON.parse(await readFile(chaptersPath, "utf8"));
     await writeFile(chaptersPath, JSON.stringify({ ...chapters, chapters: chapters.chapters.map((chapter: Record<string, unknown>, index: number) =>
       index === 0 ? { ...chapter, title: `${String(chapter.title)} changed` } : chapter) }), "utf8");
     const chaptersChanged = await loadStageCandidateInputs({ workspaceRoot: root, runCurationRoot, routeKey });
     expect(chaptersChanged.candidateHash).not.toBe(proofBytesChanged.candidateHash);
-    await writeFile(digestPath, `${await readFile(digestPath, "utf8")}\n`, "utf8");
+    const runDigestPath = join(runCurationRoot, "books/alpha/chapter-digests", basename(digestPath));
+    await writeFile(runDigestPath, `${await readFile(runDigestPath, "utf8")}\n`, "utf8");
     const digestChanged = await loadStageCandidateInputs({ workspaceRoot: root, runCurationRoot, routeKey });
     expect(digestChanged.candidateHash).not.toBe(loaded.candidateHash);
     expect(digestChanged.books.find((book) => book.bookKey === "alpha")?.chapterDigests.state).toBe("present");
-    await writeCompiledManifest("alpha", "Alpha changed legally");
+    const runManifestPath = join(runRoot, "compiled/books/alpha/manifest.json");
+    const runManifest = JSON.parse(await readFile(runManifestPath, "utf8"));
+    await writeFile(runManifestPath, JSON.stringify({ ...runManifest, title: "Alpha changed legally" }), "utf8");
     const changed = await loadStageCandidateInputs({ workspaceRoot: root, runCurationRoot, routeKey });
     expect(changed.candidateHash).not.toBe(digestChanged.candidateHash);
     expect(changed.books.find((book) => book.bookKey === "alpha")?.manifest.title).toBe("Alpha changed legally");
+  });
+
+  it("fails instead of falling through when a run-private Book Map is missing", async () => {
+    root = await mkdtemp(join(tmpdir(), "bkg-candidate-validation-"));
+    const runCurationRoot = join(root, ".work", "collections", "run_11111111111111111111111111111111", "curation");
+    const collectionPath = join(runCurationRoot, "collections", routeKey, "collection.yaml");
+    await mkdir(dirname(collectionPath), { recursive: true });
+    await writeFile(collectionPath, stringifyYaml(collection(["alpha"])), "utf8");
+    await writeYaml("curation/books/alpha/book-map.yaml", bookMap("alpha"));
+    await expect(loadStageCandidateInputs({ workspaceRoot: root, runCurationRoot, routeKey }))
+      .rejects.toThrow(/ENOENT|缺少/);
   });
 
   it("rejects a symlinked workspace ancestor above the run curation root", async () => {

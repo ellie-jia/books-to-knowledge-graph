@@ -13,6 +13,8 @@ import { createActiveCollectionFixture } from "../collection-storage/active-coll
 import { treeHash } from "../collection-storage/source-library.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
+import { finalizePromotions } from "../agent-curation/finalize-promotions.js";
+import { hashCanonical } from "../fingerprint.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
 import { prepareBuild, resolveBookKeyAssignment } from "./build-coordinator.js";
 import {
@@ -21,6 +23,7 @@ import {
   loadDirectBuildIdentityBaseline,
   prepareAuthorityStaging,
   assertRunPredecessorIsStillCurrent,
+  stageFinalConnectionClosure,
 } from "./direct-activation.js";
 
 const REPO_ROOT = resolve(new URL("../../../..", import.meta.url).pathname);
@@ -195,6 +198,17 @@ async function seedRealCandidate(): Promise<{ readonly workspaceRoot: string; re
 }
 
 describe("completeDirectBuild", () => {
+  it("fails closed for a multi-book authority without a closure proof and removes one after multi-to-single", async () => {
+    const workspaceRoot = await tempDir("bkg-final-closure-");
+    const routeKey = "closure--a00001";
+    const lockPath = join(workspaceRoot, "collections", routeKey, "connection-closure.lock.json");
+    await mkdir(join(lockPath, ".."), { recursive: true });
+    await writeFile(lockPath, "legacy\n", "utf8");
+    await expect(stageFinalConnectionClosure(workspaceRoot, routeKey, routeKey, 2, null)).rejects.toThrow(/multi-book/);
+    await stageFinalConnectionClosure(workspaceRoot, routeKey, routeKey, 1, null);
+    expect(await exists(lockPath)).toBe(false);
+  });
+
   it("fails closed when the run predecessor no longer matches current.json", async () => {
     const workspaceRoot = await tempDir("bkg-predecessor-binding-");
     const active = await createActiveCollectionFixture({
@@ -369,6 +383,71 @@ describe("completeDirectBuild", () => {
     expect(await exists(join(authorityCollections, routeKey))).toBe(false);
     expect(await exists(join(authorityRoot, "books/book-a/book-map.yaml"))).toBe(true);
   });
+
+  it("activates a receipt-bound promotion finalization as a book-scoped v2 ledger", async () => {
+    const { workspaceRoot, runId, routeKey } = await seedRealCandidate();
+    const privateRoot = join(workspaceRoot, ".work/collections", runId, "agent-curation/candidates");
+    await mkdir(join(privateRoot, "promotion-assessments"), { recursive: true });
+    await writeFile(
+      join(privateRoot, "promotion-assessments/fixture-alpha.json"),
+      canonicalJsonFile({
+        schemaVersion: 1,
+        bookKey: "fixture-alpha",
+        digestSetHash: hashCanonical([]),
+        assessments: [],
+      }),
+      "utf8",
+    );
+    await finalizePromotions(
+      workspaceRoot,
+      runId,
+      `.work/collections/${runId}/curation`,
+      routeKey,
+      ["fixture-alpha"],
+    );
+
+    const result = await completeDirectBuild({
+      workspaceRoot,
+      runId,
+      anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+      skillOutputPath: ".agents/skills/direct-activation-fixture/",
+      skillName: "direct-activation-fixture",
+    });
+    const ledger = JSON.parse(await readFile(join(
+      collectionBuildRoot(workspaceRoot, result.run.targetCollectionId, result.buildId),
+      "authority/books/fixture-alpha/identity.lock.json",
+    ), "utf8")) as { schemaVersion: number; scope?: string };
+    expect(ledger).toMatchObject({ schemaVersion: 2, scope: "book" });
+  });
+
+  it("fails closed when an assessed book has no run-bound promotion finalization", async () => {
+    const { workspaceRoot, runId } = await seedRealCandidate();
+    const assessmentRoot = join(
+      workspaceRoot,
+      ".work/collections",
+      runId,
+      "agent-curation/candidates/promotion-assessments",
+    );
+    await mkdir(assessmentRoot, { recursive: true });
+    await writeFile(
+      join(assessmentRoot, "fixture-alpha.json"),
+      canonicalJsonFile({
+        schemaVersion: 1,
+        bookKey: "fixture-alpha",
+        digestSetHash: hashCanonical([]),
+        assessments: [],
+      }),
+      "utf8",
+    );
+
+    await expect(completeDirectBuild({
+      workspaceRoot,
+      runId,
+      anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+      skillOutputPath: ".agents/skills/direct-activation-fixture/",
+      skillName: "direct-activation-fixture",
+    })).rejects.toThrow(/缺少 run-bound finalization receipt/);
+  }, 60_000);
 
   it("rejects legacyIdentitySeed whenever a current build already exists", async () => {
     const { workspaceRoot, runId, routeKey } = await seedRealCandidate();

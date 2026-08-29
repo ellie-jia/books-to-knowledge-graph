@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import {
   buildConnectionClosureLock,
   computeConnectionClosureLockHash,
   readConnectionClosureLock,
+  rebaseConnectionClosureLock,
   replayConnectionClosureLock,
   writeConnectionClosureLock,
 } from "./connection-closure-lock.js";
@@ -221,6 +222,15 @@ describe("connection closure authority lock", () => {
     await expect(replayConnectionClosureLock({ root, routeKey, lock })).resolves.toMatchObject({
       acceptedConnections: [acceptedConnection],
     });
+    const renamedRouteKey = "renamed-route--a00001";
+    await rename(join(root, "curation", "collections", routeKey), join(root, "curation", "collections", renamedRouteKey));
+    const rebased = rebaseConnectionClosureLock(lock, routeKey, renamedRouteKey);
+    expect(rebased.routeKey).toBe(renamedRouteKey);
+    expect(rebased.lockHash).not.toBe(lock.lockHash);
+    await expect(replayConnectionClosureLock({ root, routeKey: renamedRouteKey, lock: rebased })).resolves.toMatchObject({
+      acceptedConnections: [acceptedConnection],
+    });
+    await rename(join(root, "curation", "collections", renamedRouteKey), join(root, "curation", "collections", routeKey));
 
     await writeConnectionClosureLock(root, routeKey, lock);
     const persisted = await readConnectionClosureLock(root, routeKey);
@@ -229,6 +239,12 @@ describe("connection closure authority lock", () => {
     expect(await readFile(lockPath, "utf8")).toBe(canonicalJsonFile(lock));
     expect((await readdir(dirname(lockPath))).filter((entry) => entry.startsWith(".connection-closure.lock.json.")).length).toBe(0);
 
+    await rm(lockPath);
+    const outsideLeaf = join(root, "outside-lock.json");
+    await writeFile(outsideLeaf, "do-not-touch\n", "utf8");
+    await symlink(outsideLeaf, lockPath);
+    await expect(writeConnectionClosureLock(root, routeKey, lock)).rejects.toThrow(/symlink|symbolic|regular file/i);
+    expect(await readFile(outsideLeaf, "utf8")).toBe("do-not-touch\n");
     await rm(lockPath);
     const routeDirectory = dirname(lockPath);
     const outsideDirectory = join(root, "outside-lock-parent");

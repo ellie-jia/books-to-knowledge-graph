@@ -280,6 +280,23 @@ function bufferedText(file: AuthorityFile): string {
   return Buffer.from(file.bytes).toString("utf8");
 }
 
+/**
+ * Safely buffers one file below an already-verified authority root. This is the narrow primitive
+ * used by activation-time CAS checks: O_NOFOLLOW, stable inode/stat checks and ancestor/realpath
+ * containment are identical to a full authority inventory capture without assuming a legacy
+ * workspace `curation/` layout.
+ */
+export async function readStableAuthorityText(authorityRoot: string, relativePath: string): Promise<string> {
+  const capture: MutableCapture = {
+    files: new Map(),
+    directories: new Map(),
+    expandedSourceInputs: new Map(),
+  };
+  const file = await captureFile(resolve(authorityRoot), capture, relativePath);
+  if (file.state === "missing") throw enoentError(relativePath);
+  return bufferedText(file);
+}
+
 function seal(capture: MutableCapture, resolverFingerprint: string): AuthorityInventory {
   const files = [...capture.files.values()].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const directories = [...capture.directories.values()].sort((left, right) =>

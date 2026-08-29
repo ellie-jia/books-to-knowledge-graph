@@ -25,7 +25,8 @@ import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-finger
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { deriveThemeDocuments, derivedThemeDocumentsRelativePath, writeDerivedThemeDocuments } from "./theme-documents.js";
 import { ConnectionThemePairBudgetExceededError, connectionCandidatesRelativePath, encodeConnectionCandidateArtifact, generateConnectionCandidates, mergeConnectionSupplements } from "./connection-candidates.js";
-import { loadRelevantPriorConnections } from "./prior-connections.js";
+import { loadRelevantPriorConnectionsFromSnapshot } from "./prior-connections.js";
+import { ensurePriorAuthoritySnapshot, loadPriorAuthoritySnapshot } from "./prior-authority-snapshot.js";
 import { snapshotInputFiles, stageRoots } from "./stage-roots.js";
 import { collectQualityInputs } from "./quality-inputs.js";
 import { computeQualityFacts } from "./quality-facts.js";
@@ -296,17 +297,13 @@ async function readBookMaps(workspaceRoot: string, run: Extract<WorkflowRun, { s
 
 async function readRelevantPriorConnectionsForRun(
   workspaceRoot: string,
+  runId: string,
   collectionBookKeys: readonly string[],
-): Promise<Awaited<ReturnType<typeof loadRelevantPriorConnections>>> {
-  const authorityRoot = join(resolve(workspaceRoot), "curation", "collections");
-  try {
-    const info = await lstat(authorityRoot);
-    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error(`历史 connections authority 非普通目录：${authorityRoot}`);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { collectionBookKeys: [...collectionBookKeys], priorConnections: [], priorAuthoritySnapshotHash: hashCanonical([]) };
-    throw error;
-  }
-  return loadRelevantPriorConnections(workspaceRoot, collectionBookKeys);
+): Promise<ReturnType<typeof loadRelevantPriorConnectionsFromSnapshot>> {
+  return loadRelevantPriorConnectionsFromSnapshot(
+    await loadPriorAuthoritySnapshot(workspaceRoot, runId),
+    collectionBookKeys,
+  );
 }
 
 async function prepareConnectionCandidateArtifact(
@@ -485,7 +482,7 @@ async function validateStageSemantics(
     if (artifact.mode !== candidateSet.mode) throw new Error("connection disposition mode 与 Compiler candidate mode 不一致");
     if (artifact.deterministicCandidateSetHash !== deterministicCandidateSetHash) throw new Error("connection disposition 未绑定确定性候选集合");
     const candidates = mergeConnectionSupplements(candidateSet.candidates, artifact.agentSupplementThemePairs, candidateSet.documents);
-    const prior = await readRelevantPriorConnectionsForRun(root, collection.bookKeys);
+    const prior = await readRelevantPriorConnectionsForRun(root, run.runId, collection.bookKeys);
     const connections = connectionsSchema.parse(parseYaml(await readFile(join(root, run.curationRoot, "collections", run.targetRouteKey, "connections.yaml"), "utf8")));
     const receipt = buildConnectionDispositionReceipt({
       candidates,
@@ -549,6 +546,9 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
   const stages = curationRequest.requiredStages;
   const index = stages.indexOf(stage);
   if (index < 0) throw new Error(`stage 不在当前 request-bound plan：${stage}`);
+  if (stage === "connections" || stage === "quality-review") {
+    await ensurePriorAuthoritySnapshot(workspaceRoot, runId);
+  }
   let progress: AgentCurationProgress | null = null;
   try { progress = await readAgentProgress(workspaceRoot, runId); } catch { /* first prepare */ }
   const requestHash = curationRequest.requestHash;
@@ -702,24 +702,16 @@ export async function completeAgentCuration(
       const assessment = assessmentFiles.find((entry) => entry.bookKey === bookKey);
       if (!assessment) throw new Error(`promotion finalization 缺少 assessment：${bookKey}`);
       const candidateBookRoot = join(resolve(workspaceRoot), run.curationRoot, "books", bookKey);
-      const authorityBookRoot = join(resolve(workspaceRoot), "curation/books", bookKey);
       const bookMap = bookMapSchema.parse(parseYaml(await readFile(
         join(candidateBookRoot, "book-map.yaml"),
         "utf8",
-      ).catch((error: NodeJS.ErrnoException) =>
-        error.code === "ENOENT" ? readFile(join(authorityBookRoot, "book-map.yaml"), "utf8") : Promise.reject(error),
       )));
       const candidateDigestRoot = join(candidateBookRoot, "chapter-digests");
-      const authorityDigestRoot = join(authorityBookRoot, "chapter-digests");
       const digestRoot = await readdir(candidateDigestRoot)
         .then(() => candidateDigestRoot)
         .catch((error: NodeJS.ErrnoException) => {
           if (error.code !== "ENOENT") return Promise.reject(error);
-          return readdir(authorityDigestRoot)
-            .then(() => authorityDigestRoot)
-            .catch((authorityError: NodeJS.ErrnoException) =>
-              authorityError.code === "ENOENT" ? null : Promise.reject(authorityError),
-            );
+          return null;
         });
       const digestNames = digestRoot === null
         ? []
@@ -765,4 +757,3 @@ export async function completeAgentCuration(
   const advanced = await completeCurationHandoff(workspaceRoot, runId, options);
   return { runId, status: advanced.status, nextAction: "resume_workflow", workflowNextAction: advanced.nextAction, requestPath: null, requiredStages: progress.requiredStages, progressRevision: progress.revision };
 }
-

@@ -5,21 +5,30 @@ import { parse as parseYaml } from "yaml";
 import {
   legacySeedImportManifestSchema,
   packageIdSchema,
+  scopedThemeKey,
   WORKFLOW_RUN_SCHEMA_VERSION,
   type GenerationDecision,
   type LegacySeedImportManifest,
+  type ScopedThemeRef,
   type WorkflowRun,
 } from "@bkg/schema";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import { readCurrent } from "../activation/transaction.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
+import { loadLegacyCurationIdentitySeed } from "../identity-ledger.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { parserPackageRequestKey, treeHash } from "../collection-storage/source-library.js";
 import { seedCandidateCurationForUpdate } from "../workflow/curation-handoff.js";
 import { completeDirectBuild } from "../workflow/direct-activation.js";
 import { readAuthoritySourceInventoryForUpdate } from "../workflow/legacy-source-manifest.js";
 import { createRun } from "../workflow/run-store.js";
+import { ensurePriorAuthoritySnapshot } from "../agent-curation/prior-authority-snapshot.js";
+import { loadStageCandidateInputs } from "../agent-curation/candidate-validation.js";
+import { loadRelevantPriorConnectionsFromSnapshot } from "../agent-curation/prior-connections.js";
+import { deriveThemeDocuments } from "../agent-curation/theme-documents.js";
+import { generateConnectionCandidates, mergeConnectionSupplements } from "../agent-curation/connection-candidates.js";
+import { buildConnectionDispositionReceipt } from "../agent-curation/connection-disposition.js";
 
 export class LegacySeedImportError extends Error {
   constructor(message: string) {
@@ -283,12 +292,94 @@ export async function importLegacySeeds(
     join(resolve(workspaceRoot), "curation"),
   );
 
+  // A legacy first import has no predecessor closure proof. Make that exceptional contract
+  // explicit: freeze the empty/current roster and derive a receipt which preserves the legacy
+  // connection set exactly (rather than letting ordinary activation invent an implicit proof).
+  const priorSnapshot = await ensurePriorAuthoritySnapshot(workspaceRoot, runId);
+  if (bookKeys.length > 1) {
+    const stageInputs = await loadStageCandidateInputs({
+      workspaceRoot,
+      runCurationRoot: join(runRootAbsolute, "curation"),
+      routeKey,
+    });
+    const prior = loadRelevantPriorConnectionsFromSnapshot(priorSnapshot, bookKeys);
+    const documents = deriveThemeDocuments(stageInputs.bookMaps.map((entry) => entry.bookMap));
+    const candidateSet = generateConnectionCandidates({ documents });
+    const documentPairs = stageInputs.connections.connections.map((connection) => {
+      const leftDocuments = documents.filter((document) => document.itemRefs.includes(connection.from));
+      const rightDocuments = documents.filter((document) => document.itemRefs.includes(connection.to));
+      const pairs = leftDocuments.flatMap((left) => rightDocuments
+        .filter((right) => left.themeRef.bookKey !== right.themeRef.bookKey)
+        .map((right) => [left.themeRef, right.themeRef] as const));
+      if (pairs.length !== 1) {
+        throw new LegacySeedImportError(`legacy connection ${connection.key} 无法唯一绑定到一对主题`);
+      }
+      return {
+        connection,
+        themeRefs: [...pairs[0]!].sort((left, right) => scopedThemeKey(left).localeCompare(scopedThemeKey(right))) as unknown as readonly [ScopedThemeRef, ScopedThemeRef],
+      };
+    });
+    const supplements = documentPairs
+      .filter(({ themeRefs }) => !candidateSet.candidates.some((candidate) =>
+        scopedThemeKey(candidate.themeRefs[0]) === scopedThemeKey(themeRefs[0]) &&
+        scopedThemeKey(candidate.themeRefs[1]) === scopedThemeKey(themeRefs[1])))
+      .map(({ themeRefs }) => ({ themeRefs, reason: "Legacy import preserves an already-authoritative connection." }));
+    const candidates = mergeConnectionSupplements(candidateSet.candidates, supplements, candidateSet.documents);
+    const acceptedByCandidate = new Map<string, typeof stageInputs.connections.connections[number]>();
+    for (const { connection, themeRefs } of documentPairs) {
+      const candidate = candidates.find((value) =>
+        scopedThemeKey(value.themeRefs[0]) === scopedThemeKey(themeRefs[0]) &&
+        scopedThemeKey(value.themeRefs[1]) === scopedThemeKey(themeRefs[1]));
+      if (!candidate || acceptedByCandidate.has(candidate.candidateKey)) {
+        throw new LegacySeedImportError(`legacy connections 不能一一绑定到 connection candidates：${connection.key}`);
+      }
+      acceptedByCandidate.set(candidate.candidateKey, connection);
+    }
+    const receipt = buildConnectionDispositionReceipt({
+      candidates,
+      mode: candidateSet.mode,
+      deterministicCandidateSetHash: hashCanonical(candidateSet.candidates.map((candidate) => candidate.candidateKey)),
+      agentSupplementThemePairs: supplements,
+      priorConnections: prior.priorConnections,
+      priorAuthoritySnapshotHash: prior.priorAuthoritySnapshotHash,
+      dispositions: [
+        ...candidates.map((candidate) => ({
+          candidateKey: candidate.candidateKey,
+          priorRef: null,
+          supplementThemeRefs: null,
+          disposition: acceptedByCandidate.has(candidate.candidateKey) ? "accepted" as const : "rejected" as const,
+          proposedConnection: acceptedByCandidate.get(candidate.candidateKey) ?? null,
+          reason: "Legacy import preserves the already-authoritative connection set.",
+        })),
+        ...prior.priorConnections.map((connection) => ({
+          candidateKey: null,
+          priorRef: { routeKey: connection.ref.routeKey, connectionKey: connection.ref.connectionKey },
+          supplementThemeRefs: null,
+          disposition: "rejected" as const,
+          proposedConnection: null,
+          reason: "Legacy import preserves the already-authoritative connection set.",
+        })),
+      ],
+      acceptedConnections: stageInputs.connections.connections,
+    });
+    const receiptPath = join(runRootAbsolute, "agent-curation/candidates/connection-disposition-receipt.json");
+    await mkdir(join(receiptPath, ".."), { recursive: true });
+    await writeFile(receiptPath, canonicalJsonFile(receipt), "utf8");
+  }
+
+  // The one-time exception: this route has never been activated (checked above), so
+  // completeDirectBuild's own loadAuthoritativeIdentity would see no prior build and start from
+  // an empty ledger. Seed it from the legacy global curation/ tree instead, so retired-key history
+  // recorded under the old pre-isolation authority is still honored on this first isolated build.
+  const legacyIdentitySeed = await loadLegacyCurationIdentitySeed(workspaceRoot, routeKey, bookKeys);
+
   const buildResult = await completeDirectBuild({
     workspaceRoot,
     runId,
     anchorResolverFingerprint: options.anchorResolverFingerprint,
     skillOutputPath: legacy.skillOutputPath,
     skillName: legacy.skillName,
+    legacyIdentitySeed,
     ...(options.clock ? { clock: options.clock } : {}),
   });
 

@@ -478,6 +478,35 @@ export function assertConnectionClosureLockHash(lock: ConnectionClosureLock): Co
   return parsed;
 }
 
+/** Rebinds a sealed closure proof when the same Collection identity activates under a new route. */
+export function rebaseConnectionClosureLock(
+  lock: ConnectionClosureLock,
+  fromRouteKey: string,
+  toRouteKey: string,
+): ConnectionClosureLock {
+  const parsed = assertConnectionClosureLockHash(lock);
+  const mapRoute = (routeKey: string): string => routeKey === fromRouteKey ? toRouteKey : routeKey;
+  const content = {
+    ...parsed,
+    routeKey: routeKeySchema.parse(toRouteKey),
+    priorConnections: parsed.priorConnections.map((prior) => ({
+      ...prior,
+      ref: { ...prior.ref, routeKey: mapRoute(prior.ref.routeKey) },
+    })),
+    dispositions: parsed.dispositions.map((disposition) => ({
+      ...disposition,
+      priorRef: disposition.priorRef
+        ? { ...disposition.priorRef, routeKey: mapRoute(disposition.priorRef.routeKey) }
+        : null,
+    })),
+  };
+  const { lockHash: _oldHash, ...withoutHash } = content;
+  return assertConnectionClosureLockHash(connectionClosureLockSchema.parse({
+    ...withoutHash,
+    lockHash: computeConnectionClosureLockHash(withoutHash),
+  }));
+}
+
 export function buildConnectionClosureLock(input: BuildConnectionClosureLockInput): ConnectionClosureLock {
   const receipt = assertConnectionDispositionReceiptHash(input.receipt);
   const collectionBookKeys = sortedUniqueSemanticKeys(input.collectionBookKeys, "collectionBookKeys");
@@ -614,19 +643,39 @@ export async function readConnectionClosureLock(root: string, routeKey: string):
   return assertConnectionClosureLockHash(connectionClosureLockSchema.parse(parseBoundedConnectionClosureLockJson(raw)));
 }
 
-export async function writeConnectionClosureLock(candidateRoot: string, routeKey: string, lock: ConnectionClosureLock): Promise<void> {
+async function writeConnectionClosureLockAt(
+  root: string,
+  relativePath: string,
+  routeKey: string,
+  lock: ConnectionClosureLock,
+): Promise<void> {
   const parsedRouteKey = routeKeySchema.parse(routeKey);
   const parsed = assertConnectionClosureLockHash(lock);
   if (parsed.routeKey !== parsedRouteKey) throw new Error("connection closure lock routeKey mismatch");
   const contents = canonicalJsonFile(parsed);
   assertRawUtf8Budget(contents, MAX_CONNECTION_CLOSURE_LOCK_BYTES, "connection closure lock");
-  const relativePath = connectionClosureLockRelativePath(parsedRouteKey);
   try {
-    const existing = await lstat(resolve(candidateRoot, relativePath));
+    const existing = await lstat(resolve(root, relativePath));
     if (existing.isSymbolicLink() || !existing.isFile()) throw new Error(`connection closure lock target must be a regular file: ${relativePath}`);
-    await rewriteRegularFile(candidateRoot, relativePath, contents);
+    await rewriteRegularFile(root, relativePath, contents);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    await writeNewRegularFile(candidateRoot, relativePath, contents);
+    await writeNewRegularFile(root, relativePath, contents);
   }
+}
+
+export async function writeConnectionClosureLock(candidateRoot: string, routeKey: string, lock: ConnectionClosureLock): Promise<void> {
+  const parsedRouteKey = routeKeySchema.parse(routeKey);
+  return writeConnectionClosureLockAt(candidateRoot, connectionClosureLockRelativePath(parsedRouteKey), parsedRouteKey, lock);
+}
+
+/** Hardened writer for a sealed build's portable `authority/` layout (no leading `curation/`). */
+export async function writeInventoryConnectionClosureLock(authorityRoot: string, routeKey: string, lock: ConnectionClosureLock): Promise<void> {
+  const parsedRouteKey = routeKeySchema.parse(routeKey);
+  return writeConnectionClosureLockAt(
+    authorityRoot,
+    `collections/${parsedRouteKey}/${CONNECTION_CLOSURE_LOCK_FILENAME}`,
+    parsedRouteKey,
+    lock,
+  );
 }

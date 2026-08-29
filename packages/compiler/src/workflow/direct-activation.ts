@@ -1,7 +1,12 @@
 import { dirname, join, resolve } from "node:path";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import {
   collectionBuildManifestSchema,
+  bookMapSchema,
+  chapterDigestCurationSchema,
+  collectionCurationSchema,
+  promotionAssessmentFileSchema,
+  type ConnectionClosureLock,
   type CollectionBuildManifest,
   type GenerationDecision,
   type WorkflowRun,
@@ -13,7 +18,7 @@ import { buildChapterDigestOutputs } from "../emit-chapter-digests.js";
 import { buildDistIndexFromSummaries, type DistIndexCollectionSummary } from "../emit-dist-index.js";
 import { hashCanonical } from "../fingerprint.js";
 import { loadCandidateCuration, readBookPackageFiles } from "../curation/load-curation.js";
-import { buildIdentityCandidates, loadAuthoritativeIdentity, type Authoritative, type IdentityCandidates } from "../identity-ledger.js";
+import { buildIdentityCandidates, loadAuthoritativeIdentity, type Authoritative, type BookPromotionFinalization, type IdentityCandidates } from "../identity-ledger.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { buildCollectionRuntime, type CollectionRuntimeBuild } from "../publication/build-candidate.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
@@ -33,6 +38,23 @@ import { sealBuild } from "../collection-storage/sealed-build.js";
 import { ingestSourcePackage, treeHash, type OccurrenceDiagnosticsReference } from "../collection-storage/source-library.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
 import { stringify as stringifyYaml } from "yaml";
+import { parse as parseYaml } from "yaml";
+import {
+  assertPromotionFinalizationReceiptBindings,
+  loadPromotionFinalizationSourceDigests,
+  parsePromotionFinalizationReceipt,
+} from "../agent-curation/finalize-promotions.js";
+import { loadStageCandidateInputs } from "../agent-curation/candidate-validation.js";
+import { validateStageCandidateConnections } from "../agent-curation/connection-validation.js";
+import { loadPriorAuthoritySnapshot } from "../agent-curation/prior-authority-snapshot.js";
+import { loadRelevantPriorConnectionsFromSnapshot } from "../agent-curation/prior-connections.js";
+import {
+  rebaseConnectionClosureLock,
+  replayInventoryConnectionClosureLock,
+  writeInventoryConnectionClosureLock,
+} from "../agent-curation/connection-closure-lock.js";
+import { createFilesystemReader, readStableAuthorityText } from "../publication/authority-inventory.js";
+import type { PriorAuthoritySnapshot } from "../agent-curation/prior-authority-snapshot.js";
 
 export class DirectActivationError extends Error {
   constructor(message: string) {
@@ -96,8 +118,9 @@ export async function loadDirectBuildIdentityBaseline(
   workspaceRoot: string,
   input: CompileInput,
   legacyIdentitySeed?: Authoritative,
+  predecessor?: { readonly collectionId: string; readonly routeKey: string },
 ): Promise<Authoritative> {
-  const activeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
+  const activeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input, predecessor);
   if (legacyIdentitySeed && activeIdentity.collection) {
     throw new DirectActivationError("legacyIdentitySeed 仅允许 current.json 不存在的首次 isolated activation");
   }
@@ -124,6 +147,154 @@ async function ensureCandidateBookPackagesPresent(
       () => false,
     );
     if (!hasCandidate) throw new DirectActivationError(`${bookKey} 缺少 run-private Book Package；candidate 必须完整 seed`);
+  }
+}
+
+async function loadRunPromotionFinalizations(
+  runRoot: string,
+  compileInput: CompileInput,
+): Promise<Readonly<Record<string, BookPromotionFinalization>>> {
+  const finalizationRoot = join(runRoot, "agent-curation", "candidates", "promotion-finalizations");
+  const names = await readdir(finalizationRoot).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  const byBook = new Map(compileInput.books.map((book) => [book.manifest.bookKey, book]));
+  const assessmentRoot = join(runRoot, "agent-curation", "candidates", "promotion-assessments");
+  const assessedBookKeys = (await readdir(assessmentRoot).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }))
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => name.slice(0, -".json".length))
+    .filter((bookKey) => byBook.has(bookKey));
+  const receiptNames = new Set(names.filter((entry) => entry.endsWith(".json")));
+  for (const bookKey of assessedBookKeys) {
+    if (!receiptNames.has(`${bookKey}.json`)) {
+      throw new DirectActivationError(`${bookKey} 有 promotion assessment 但缺少 run-bound finalization receipt`);
+    }
+  }
+  if (names.length === 0) return {};
+  const result: Record<string, BookPromotionFinalization> = {};
+  for (const name of names.filter((entry) => entry.endsWith(".json")).sort()) {
+    const receipt = parsePromotionFinalizationReceipt(await readFile(join(finalizationRoot, name), "utf8"));
+    const book = byBook.get(receipt.bookKey);
+    if (!book) continue; // Removed books have no ledger in the new active manifest.
+    const assessment = promotionAssessmentFileSchema.parse(JSON.parse(await readFile(
+      join(runRoot, "agent-curation", "candidates", "promotion-assessments", `${receipt.bookKey}.json`),
+      "utf8",
+    )));
+    const projectedDigestRoot = join(runRoot, "curation", "books", receipt.bookKey, "chapter-digests");
+    const digestNames = await readdir(projectedDigestRoot).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    const projectedDigests = await Promise.all(digestNames.filter((entry) => entry.endsWith(".yaml")).sort().map(async (entry) =>
+      chapterDigestCurationSchema.parse(parseYaml(await readFile(join(projectedDigestRoot, entry), "utf8"))),
+    ));
+    const sourceDigests = await loadPromotionFinalizationSourceDigests(runRoot, receipt.bookKey);
+    assertPromotionFinalizationReceiptBindings(
+      receipt,
+      assessment,
+      bookMapSchema.parse(book.bookMap),
+      sourceDigests,
+      projectedDigests,
+    );
+    if (result[receipt.bookKey]) throw new DirectActivationError(`重复的 promotion finalization：${receipt.bookKey}`);
+    result[receipt.bookKey] = receipt;
+  }
+  return result;
+}
+
+async function resolveRunBoundConnectionClosure(
+  workspaceRoot: string,
+  runId: string,
+  runRoot: string,
+  curationRoot: string,
+  routeKey: string,
+): Promise<{ readonly lock: ConnectionClosureLock | null; readonly snapshot: PriorAuthoritySnapshot | null }> {
+  const inputs = await loadStageCandidateInputs({ workspaceRoot, runCurationRoot: curationRoot, routeKey });
+  if (inputs.collection.bookKeys.length <= 1) return { lock: null, snapshot: null };
+  // Connections-stage preparation freezes this snapshot before the Agent sees any prior
+  // authority. Activation must only replay those bytes; capturing here would move the boundary
+  // and let a concurrent Collection activation alter the receipt's meaning.
+  const snapshot = await loadPriorAuthoritySnapshot(workspaceRoot, runId);
+  const priorConnections = loadRelevantPriorConnectionsFromSnapshot(snapshot, inputs.collection.bookKeys);
+  const facts = await validateStageCandidateConnections({ stageInputs: inputs, runRoot, priorConnections, priorSnapshot: snapshot });
+  if (!facts?.closureLock) throw new DirectActivationError("multi-book authority 缺少可重放的 connection closure lock");
+  return { lock: facts.closureLock, snapshot };
+}
+
+export async function stageFinalConnectionClosure(
+  authorityRoot: string,
+  fromRouteKey: string,
+  toRouteKey: string,
+  bookCount: number,
+  lock: ConnectionClosureLock | null,
+): Promise<void> {
+  const path = join(authorityRoot, "collections", toRouteKey, "connection-closure.lock.json");
+  if (bookCount <= 1) {
+    await rm(path, { force: true });
+    return;
+  }
+  if (!lock) throw new DirectActivationError("multi-book final authority 缺少 connection closure lock");
+  const rebased = rebaseConnectionClosureLock(lock, fromRouteKey, toRouteKey);
+  await writeInventoryConnectionClosureLock(authorityRoot, toRouteKey, rebased);
+  const filesystemReader = createFilesystemReader(authorityRoot);
+  await replayInventoryConnectionClosureLock({
+    root: authorityRoot,
+    routeKey: toRouteKey,
+    lock: rebased,
+    reader: {
+      list: (path) => filesystemReader.list(path.replace(/^curation\//u, "")),
+      readText: (path) => filesystemReader.readText(path.replace(/^curation\//u, "")),
+    },
+  });
+}
+
+export async function assertRelevantPriorSnapshotCurrent(
+  snapshot: PriorAuthoritySnapshot,
+  contexts: readonly ActiveCollectionContext[],
+  targetBookKeys: readonly string[],
+): Promise<void> {
+  const targetBooks = new Set(targetBookKeys);
+  const currentRelevant = contexts.filter((context) => context.collection.bookKeys.some((key) => targetBooks.has(key)));
+  const snapshotById = new Map(snapshot.entries.map((entry) => [entry.collectionId, entry]));
+  for (const current of currentRelevant) {
+    const entry = snapshotById.get(current.collection.id);
+    if (!entry || current.build.buildId !== entry.buildId || current.build.manifestHash !== entry.manifestHash) {
+      throw new DirectActivationError(`run-bound prior authority 已过期：${current.routeKey}`);
+    }
+    const paths = [
+      `collections/${current.routeKey}/collection.yaml`,
+      `collections/${current.routeKey}/connections.yaml`,
+      `collections/${current.routeKey}/connection-closure.lock.json`,
+      ...current.collection.bookKeys.map((bookKey) => `books/${bookKey}/book-map.yaml`),
+    ];
+    const snapshotFiles = new Map(entry.files.map((file) => [file.relativePath, file]));
+    for (const relativePath of paths) {
+      const expected = snapshotFiles.get(relativePath);
+      let actual: string | null;
+      try {
+        actual = await readStableAuthorityText(current.build.authorityRoot, relativePath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT" && relativePath.endsWith("connection-closure.lock.json")) actual = null;
+        else throw error;
+      }
+      if ((expected?.contentsUtf8 ?? null) !== actual || (expected && expected.sha256 !== hashCanonical(actual))) {
+        throw new DirectActivationError(`run-bound prior authority bytes 已过期：${current.routeKey}/${relativePath}`);
+      }
+      snapshotFiles.delete(relativePath);
+    }
+    if (snapshotFiles.size > 0) throw new DirectActivationError(`run-bound prior authority 包含未绑定文件：${current.routeKey}`);
+    snapshotById.delete(current.collection.id);
+  }
+  for (const entry of snapshotById.values()) {
+    const raw = entry.files.find((file) => file.relativePath === `collections/${entry.routeKey}/collection.yaml`);
+    if (!raw) throw new DirectActivationError(`prior snapshot 缺少 collection.yaml：${entry.routeKey}`);
+    if (collectionCurationSchema.parse(parseYaml(raw.contentsUtf8)).bookKeys.some((key) => targetBooks.has(key))) {
+      throw new DirectActivationError(`run-bound prior authority 已移除：${entry.routeKey}`);
+    }
   }
 }
 
@@ -462,7 +633,6 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     bookFiles.map((file) => file.bookKey),
   );
   const packageIdByBookKey = await ingestCandidateBooks(params.workspaceRoot, runRoot, bookFiles);
-
   // Always locate the candidate directory via the run's own (possibly pre-rename) targetRouteKey
   // — applyRenameToCandidateCuration rewrites that directory's collection.yaml in place, it never
   // moves the directory itself. The compile pipeline downstream is told the effective route key.
@@ -472,6 +642,13 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   });
   const loadedCuration = rawLoadedCuration;
   const compileInput = curationToCompileInput(loadedCuration);
+  const connectionClosure = await resolveRunBoundConnectionClosure(
+    params.workspaceRoot,
+    initialRun.runId,
+    runRoot,
+    join(runRoot, "curation"),
+    initialRun.targetRouteKey,
+  );
   const runtime = await buildCollectionRuntime(compileInput);
 
   const distIndexSummary: DistIndexCollectionSummary = {
@@ -498,12 +675,17 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     params.workspaceRoot,
     compileInput,
     params.legacyIdentitySeed,
+    initialRun.predecessor || effectiveRouteKey !== initialRun.targetRouteKey
+      ? { collectionId: initialRun.targetCollectionId, routeKey: initialRun.targetRouteKey }
+      : undefined,
   );
+  const promotionFinalizations = await loadRunPromotionFinalizations(runRoot, compileInput);
   const identityCandidates = buildIdentityCandidates(
     compileInput,
     runtime.data,
     authoritativeIdentity,
     runtime.presentationKeys,
+    promotionFinalizations,
   );
   validateOutputs(
     runtime.data,
@@ -535,6 +717,13 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     join(authorityStagingRoot, "collections", effectiveRouteKey, "collection.yaml"),
     stringifyYaml({ ...rawLoadedCuration.collection, sourceInputs: [...initialRun.inputSnapshot.sourceInputs] }),
     "utf8",
+  );
+  await stageFinalConnectionClosure(
+    authorityStagingRoot,
+    initialRun.targetRouteKey,
+    effectiveRouteKey,
+    bookKeys.length,
+    connectionClosure.lock,
   );
   // The private candidate was seeded from the predecessor build (or created by the importer).
   // Replace its ledgers with the validated candidates, then preserve occurrence diagnostics in
@@ -620,6 +809,9 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     if (!alreadyActivated) {
     await assertRunPredecessorIsStillCurrent(params.workspaceRoot, initialRun);
     const contextsBeforeActivation = await listActiveCollectionContexts(params.workspaceRoot);
+    if (connectionClosure.snapshot) {
+      await assertRelevantPriorSnapshotCurrent(connectionClosure.snapshot, contextsBeforeActivation, bookKeys);
+    }
     const previousContext = contextsBeforeActivation.find((context) => context.collection.id === initialRun.targetCollectionId);
     const activeRoster = contextsBeforeActivation.filter(
       (context) => context.collection.id !== initialRun.targetCollectionId,

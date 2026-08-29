@@ -113,12 +113,17 @@ export async function loadLegacyCurationIdentitySeed(
  * own seal-time verification exists to prevent — so this re-verifies the same invariants at read
  * time instead of trusting that nothing has touched the build directory since.
  */
-export async function loadAuthoritativeIdentity(workspaceRoot: string, input: CompileInput): Promise<Authoritative> {
+export async function loadAuthoritativeIdentity(
+  workspaceRoot: string,
+  input: CompileInput,
+  predecessor?: { readonly collectionId: string; readonly routeKey: string },
+): Promise<Authoritative> {
+  const identity = predecessor ?? { collectionId: input.collection.id, routeKey: input.routeKey };
   let active;
   try {
     active = await verifyActiveBuild(workspaceRoot, {
-      collectionId: input.collection.id,
-      routeKey: input.routeKey,
+      collectionId: identity.collectionId,
+      routeKey: identity.routeKey,
     });
   } catch (error) {
     throw new IdentityLedgerCorruptionError(
@@ -138,11 +143,11 @@ export async function loadAuthoritativeIdentity(workspaceRoot: string, input: Co
     books[bookKey] = identityLockSchema.parse(JSON.parse(await readFile(bookLockPath, "utf8")) as unknown);
   }
 
-  const collectionLockPath = join(active.authorityRoot, "collections", input.routeKey, "identity.lock.json");
+  const collectionLockPath = join(active.authorityRoot, "collections", active.manifest.routeKey, "identity.lock.json");
   const collectionParsed = JSON.parse(await readFile(collectionLockPath, "utf8")) as unknown;
   const collectionCandidate = identityLockSchema.parse(collectionParsed);
   if (collectionCandidate.schemaVersion === 2) {
-    throw new Error(`Collection identity lock 不得使用 book-scoped v2：${input.routeKey}`);
+    throw new Error(`Collection identity lock 不得使用 book-scoped v2：${active.manifest.routeKey}`);
   }
   return {
     ...(Object.keys(books).length > 0 ? { books } : {}),
@@ -153,8 +158,102 @@ export async function loadAuthoritativeIdentity(workspaceRoot: string, input: Co
 type PublishedKeyEntry = { readonly status: "active" | "retired"; readonly firstPublishedManifestHash: string };
 type ScopeKeys = Readonly<Record<string, PublishedKeyEntry>>;
 
+export type PromotionTransition = {
+  readonly itemKey: string;
+  readonly status: "active" | "profile_inactive";
+  readonly promotionOriginHash: string | null;
+  readonly nodeContentHash: string | null;
+};
+
+export type BookPromotionFinalization = {
+  readonly bookKey: string;
+  readonly identityTransitions: readonly PromotionTransition[];
+};
+
 function ordinaryScope(lock: IdentityLock | undefined, scope: "relations" | "sources" | "presentations"): ScopeKeys | undefined {
   return lock?.publishedKeys[scope];
+}
+
+function buildBookItemsV2(
+  bookKey: string,
+  finalItemKeys: readonly string[],
+  previous: IdentityLock | undefined,
+  finalization: BookPromotionFinalization,
+  manifestHash: string,
+): BookIdentityLockV2["publishedKeys"]["items"] {
+  if (finalization.bookKey !== bookKey) throw new Error(`promotion finalization bookKey 不匹配：${bookKey}`);
+  const finalKeys = new Set(finalItemKeys);
+  const transitions = new Map(finalization.identityTransitions.map((transition) => [transition.itemKey, transition]));
+  if (transitions.size !== finalization.identityTransitions.length) throw new Error(`${bookKey} identity transition 的 itemKey 重复`);
+  for (const key of finalKeys) {
+    if (transitions.get(key)?.status !== "active") throw new Error(`${bookKey} 的最终节点缺少 active identity transition：${key}`);
+  }
+  for (const transition of transitions.values()) {
+    if (transition.status === "active" && !finalKeys.has(transition.itemKey)) {
+      throw new Error(`${bookKey} active transition 没有最终节点：${transition.itemKey}`);
+    }
+    if (transition.status === "profile_inactive" && finalKeys.has(transition.itemKey)) {
+      throw new Error(`${bookKey} profile_inactive 节点仍存在于最终 Book Map：${transition.itemKey}`);
+    }
+  }
+
+  const previousItems = previous?.publishedKeys.items ?? {};
+  const result: Record<string, BookIdentityLockV2["publishedKeys"]["items"][string]> = {};
+  for (const transition of [...transitions.values()].sort((a, b) => a.itemKey.localeCompare(b.itemKey))) {
+    const before = previousItems[transition.itemKey];
+    if (before?.status === "retired") throw new Error(`${bookKey} 中已退休的 item key 不能恢复：${transition.itemKey}`);
+    if (transition.status === "active") {
+      if (!transition.promotionOriginHash || !transition.nodeContentHash) {
+        throw new Error(`${bookKey} active transition 缺少 origin/content hash：${transition.itemKey}`);
+      }
+      if (before?.status === "profile_inactive" &&
+          (before.promotionOriginHash !== transition.promotionOriginHash || before.nodeContentHash !== transition.nodeContentHash)) {
+        throw new Error(`${bookKey} profile_inactive identity 只能按完全相同的 origin/content 恢复：${transition.itemKey}`);
+      }
+      if (before?.status === "active" && "promotionOriginHash" in before &&
+          (before.promotionOriginHash !== transition.promotionOriginHash || before.nodeContentHash !== transition.nodeContentHash)) {
+        throw new Error(`${bookKey} active identity 的 origin/content 已变化，必须分配新 key：${transition.itemKey}`);
+      }
+      result[transition.itemKey] = {
+        status: "active",
+        firstPublishedManifestHash: before?.firstPublishedManifestHash ?? manifestHash,
+        promotionOriginHash: transition.promotionOriginHash,
+        nodeContentHash: transition.nodeContentHash,
+      };
+      continue;
+    }
+    const previousHasContentIdentity = before !== undefined && "promotionOriginHash" in before;
+    const previousOrigin = previousHasContentIdentity ? before.promotionOriginHash : null;
+    const previousContent = previousHasContentIdentity ? before.nodeContentHash : null;
+    const origin = transition.promotionOriginHash ?? previousOrigin;
+    const content = transition.nodeContentHash ?? previousContent;
+    if (!before || !origin || !content) {
+      throw new Error(`${bookKey} 只能把已有且具备 origin/content 的 identity 标记为 profile_inactive：${transition.itemKey}`);
+    }
+    const changesKnownIdentity = previousHasContentIdentity && (
+      (transition.promotionOriginHash !== null && transition.promotionOriginHash !== previousOrigin) ||
+      (transition.nodeContentHash !== null && transition.nodeContentHash !== previousContent)
+    );
+    if (changesKnownIdentity) {
+      throw new Error(`${bookKey} profile deactivation 不得改变 origin/content：${transition.itemKey}`);
+    }
+    result[transition.itemKey] = {
+      status: "profile_inactive",
+      firstPublishedManifestHash: before.firstPublishedManifestHash,
+      promotionOriginHash: origin,
+      nodeContentHash: content,
+    };
+  }
+  for (const [key, before] of Object.entries(previousItems).sort(([a], [b]) => a.localeCompare(b))) {
+    if (result[key] || finalKeys.has(key)) continue;
+    result[key] = {
+      status: "retired",
+      firstPublishedManifestHash: before.firstPublishedManifestHash,
+      promotionOriginHash: "promotionOriginHash" in before ? before.promotionOriginHash : null,
+      nodeContentHash: "nodeContentHash" in before ? before.nodeContentHash : null,
+    };
+  }
+  return result;
 }
 
 /**
@@ -302,12 +401,45 @@ export function buildIdentityCandidates(
   data: DistData,
   previous: Authoritative,
   presentationKeys: readonly string[] = [],
+  promotionFinalizations: Readonly<Record<string, BookPromotionFinalization>> = {},
 ): IdentityCandidates {
   const books: Record<string, IdentityLock> = {};
   for (const book of input.books) {
     const bookKey = book.manifest.bookKey;
     const manifestHash = computeBookManifestHash(book, data);
     const previousLedger = previous.books?.[bookKey];
+    const finalization = promotionFinalizations[bookKey];
+    if (finalization) {
+      books[bookKey] = {
+        schemaVersion: 2,
+        scope: "book",
+        publishedKeys: {
+          items: buildBookItemsV2(
+            bookKey,
+            book.bookMap.items.map((item) => item.key),
+            previousLedger,
+            finalization,
+            manifestHash,
+          ),
+          relations: buildScope(
+            `${bookKey} 的书内 relations`,
+            book.bookMap.relations.map((relation) => relation.key),
+            book.bookMap.retiredKeys.relations,
+            ordinaryScope(previousLedger, "relations"),
+            manifestHash,
+          ),
+          sources: buildScope(
+            `${bookKey} 的 sources`,
+            Object.keys(book.bookMap.sources),
+            book.bookMap.retiredKeys.sources,
+            ordinaryScope(previousLedger, "sources"),
+            manifestHash,
+          ),
+          presentations: {},
+        },
+      };
+      continue;
+    }
     if (previousLedger?.schemaVersion === 2) {
       books[bookKey] = resolveV2BookIdentityLock(bookKey, book, previousLedger);
       continue;

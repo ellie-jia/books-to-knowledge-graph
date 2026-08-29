@@ -37,7 +37,7 @@ async function write(relativePath: string, contents: string): Promise<void> {
 }
 
 describe("agent curation stage roots", () => {
-  it("keeps the existing per-stage root declarations stable", () => {
+  it("declares only run-private stage inputs, including the frozen prior snapshot", () => {
     const run = runContext();
     expect(stageRoots(run, "chapter-digests")).toEqual({
       inputs: [`.work/collections/${RUN_ID}/chapter-analysis`],
@@ -64,7 +64,7 @@ describe("agent curation stage roots", () => {
         `.work/collections/${RUN_ID}/curation/books`,
         `.work/collections/${RUN_ID}/curation/collections/${ROUTE_KEY}/collection.yaml`,
         `.work/collections/${RUN_ID}/agent-curation/candidates/promotion-finalizations`,
-        "curation/collections",
+        `.work/collections/${RUN_ID}/agent-curation/prior-authority-snapshot.json`,
         `.work/collections/${RUN_ID}/agent-curation/connections/requests/derived-theme-documents.json`,
         `.work/collections/${RUN_ID}/agent-curation/connections/requests/connection-candidates.json`,
       ],
@@ -92,6 +92,7 @@ describe("agent curation stage roots", () => {
         `.work/collections/${RUN_ID}/curation`,
         `.work/collections/${RUN_ID}/agent-curation/candidates/promotion-assessments`,
         `.work/collections/${RUN_ID}/agent-curation/candidates/promotion-finalizations`,
+        `.work/collections/${RUN_ID}/agent-curation/prior-authority-snapshot.json`,
         `.work/collections/${RUN_ID}/agent-curation/candidates/connection-disposition-receipt.json`,
         `.work/collections/${RUN_ID}/agent-curation/candidates/theme-summary-assessments.json`,
         `.work/collections/${RUN_ID}/agent-curation/requests/quality-facts.json`,

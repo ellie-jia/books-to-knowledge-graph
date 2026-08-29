@@ -184,7 +184,7 @@ export function buildPromotionFinalizationReceipt(
     const status = selectedRef ? "active" : inactiveRef ? "profile_inactive" : "kept_in_digest";
     mappings.push({ candidateRef: assessment.candidateRef, finalNodeRef, status });
     // Supporting candidates project to the selected node but never create a second identity transition.
-    if (!finalNodeRef || !directSelectedRef) continue;
+    if (!finalNodeRef || (!directSelectedRef && !inactiveRef)) continue;
     const itemKey = itemKeyFromRef(assessmentFile.bookKey, finalNodeRef);
     const item = items.get(itemKey);
     if (status === "active" && !item) throw new Error(`finalization mapping 未解析到 Book Map item：${finalNodeRef}`);
@@ -354,15 +354,8 @@ export async function finalizePromotions(
       const assessmentPath = join(privateRoot, "promotion-assessments", `${bookKey}.json`);
       const assessmentFile = promotionAssessmentFileSchema.parse(JSON.parse(await readFile(assessmentPath, "utf8")));
       const candidateBookRoot = join(root, candidateCurationRoot, "books", bookKey);
-      const authorityBookRoot = join(root, "curation/books", bookKey);
-      const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(candidateBookRoot, "book-map.yaml"), "utf8")
-        .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT"
-          ? readFile(join(authorityBookRoot, "book-map.yaml"), "utf8")
-          : Promise.reject(error))));
-      const originalDigests = await loadDigests(candidateBookRoot).then(async (digests) => {
-        if (digests.length > 0) return digests;
-        return loadDigests(authorityBookRoot);
-      });
+      const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(candidateBookRoot, "book-map.yaml"), "utf8")));
+      const originalDigests = await loadDigests(candidateBookRoot);
       const preliminaryReceipt = originalDigests.length === 0
         ? buildLegacyZeroDigestFinalizationReceipt(assessmentFile, bookMap)
         : buildPromotionFinalizationReceipt(assessmentFile, bookMap, originalDigests);
@@ -405,11 +398,7 @@ export async function finalizePromotions(
       "utf8",
     )));
     const candidateBookRoot = join(root, candidateCurationRoot, "books", book.bookKey);
-    const authorityBookRoot = join(root, "curation/books", book.bookKey);
-    const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(candidateBookRoot, "book-map.yaml"), "utf8")
-      .catch((error: NodeJS.ErrnoException) => error.code === "ENOENT"
-        ? readFile(join(authorityBookRoot, "book-map.yaml"), "utf8")
-        : Promise.reject(error))));
+    const bookMap = bookMapSchema.parse(parseYaml(await readFile(join(candidateBookRoot, "book-map.yaml"), "utf8")));
     assertPromotionFinalizationReceiptBindings(
       book.receipt,
       assessmentFile,

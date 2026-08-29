@@ -36,7 +36,6 @@ import {
 import type { DistData } from "../emit-dist-data.js";
 import { hashCanonical } from "../fingerprint.js";
 import { deriveEdgeId, deriveNodeId } from "../ids.js";
-import { withPublicationReadLock } from "../publication/publication-lock.js";
 import type { AuthorityReader } from "../publication/authority-inventory.js";
 import { loadViews, type LoadedViews } from "../views/load-views.js";
 import { buildSynthesisNodes } from "../synthesis-nodes.js";
@@ -51,14 +50,7 @@ import {
 } from "../views/resolve-refs.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
 import { assertNoSymlinkAncestors } from "../workflow/run-store.js";
-import {
-  preparePublicationConnectionClosureFromInputs,
-  captureStageAuthorityConnectionFactsUnderPublicationLock,
-  validatePublicationConnectionAuthorityLock,
-  type CandidateConnectionFacts,
-  type CandidateConnectionValidationInputs,
-  type PublicationCandidateConnectionClosure,
-} from "./connection-validation.js";
+import type { CandidateConnectionValidationInputs } from "./connection-validation.js";
 
 export type { CandidateConnectionFacts } from "./connection-validation.js";
 
@@ -357,21 +349,6 @@ export async function validateCandidateBookMaps(
   ));
 }
 
-export async function validatePublicationCandidateConnections(
-  candidateRoot: string,
-  routeKey: string,
-): Promise<CandidateConnectionFacts | null> {
-  const collection = await readCandidateCollection(candidateRoot, routeKey);
-  if (collection.bookKeys.length === 1) return null;
-  const bookMaps = await readCandidateBookMaps(candidateRoot, collection.bookKeys);
-  return validatePublicationConnectionAuthorityLock({
-    candidateRoot,
-    routeKey,
-    collection,
-    bookMaps,
-  });
-}
-
 async function readCandidateConnections(candidateRoot: string, routeKey: string): Promise<{
   readonly connections: Connections;
   readonly connectionsSha256: string;
@@ -567,7 +544,7 @@ async function loadOverlayBookProducts(input: {
   });
 }
 
-/** Loads a coherent candidate overlay while publication authority cannot change underneath it. */
+/** Loads the complete run-private candidate. Missing files never fall through to live authority. */
 export async function loadStageCandidateInputs(input: {
   readonly workspaceRoot: string;
   readonly runCurationRoot: string;
@@ -580,13 +557,12 @@ export async function loadStageCandidateInputs(input: {
   }
   const runRoot = rootContainingCuration(suppliedRunRoot);
   await assertRootUnderAuthority(workspaceRoot, runRoot);
-  return withPublicationReadLock(workspaceRoot, async () => {
+  return (async () => {
     const routeKey = routeKeySchema.parse(input.routeKey);
     const collectionRead = await readCandidateText(
       runRoot,
       `curation/collections/${routeKey}/collection.yaml`,
       `${routeKey}/collection.yaml`,
-      workspaceRoot,
     );
     const collection = collectionCurationSchema.parse(parseYaml(collectionRead.raw));
     const manifestEntries: Array<readonly [string, string]> = [[
@@ -596,12 +572,10 @@ export async function loadStageCandidateInputs(input: {
     const bookMaps: CandidateBookMapRead[] = [];
     for (const bookKey of sortedUniqueBookKeys(collection.bookKeys)) {
       const logicalPath = `curation/books/${bookKey}/book-map.yaml`;
-      const sourceRoot = await pathKind(runRoot, logicalPath, workspaceRoot) === "file" ? runRoot : workspaceRoot;
       const read = await readCandidateText(
-        sourceRoot,
+        runRoot,
         logicalPath,
         logicalPath,
-        sourceRoot === runRoot ? workspaceRoot : undefined,
       );
       const bookMap = bookMapSchema.parse(parseYaml(read.raw));
       if (bookMap.book !== bookKey) throw new Error(`Book Map path/book mismatch: ${bookKey}`);
@@ -611,7 +585,7 @@ export async function loadStageCandidateInputs(input: {
     const books = [] as Array<StageCandidateInputs["books"][number]>;
     for (const entry of bookMaps) {
       const products = await loadOverlayBookProducts({
-        authorityRoot: workspaceRoot,
+        authorityRoot: runRoot,
         runRoot,
         bookKey: entry.bookKey,
         bookMap: entry.bookMap,
@@ -628,31 +602,26 @@ export async function loadStageCandidateInputs(input: {
         .filter(([path]) => !path.endsWith("/chapter-digests.lock.json")));
     }
     const connectionsPath = `curation/collections/${routeKey}/connections.yaml`;
-    const connectionsRoot = await pathKind(runRoot, connectionsPath, workspaceRoot) === "file" ? runRoot : workspaceRoot;
     const connectionRead = await readCandidateText(
-      connectionsRoot,
+      runRoot,
       connectionsPath,
       connectionsPath,
-      connectionsRoot === runRoot ? workspaceRoot : undefined,
     );
     const connections = connectionsSchema.parse(parseYaml(connectionRead.raw));
     manifestEntries.push([connectionsPath, connectionRead.sha256]);
     const synthesisPath = `curation/collections/${routeKey}/synthesis.yaml`;
-    const runHasSynthesis = await pathKind(runRoot, synthesisPath, workspaceRoot) === "file";
-    const authorityHasSynthesis = await pathKind(workspaceRoot, synthesisPath) === "file";
+    const runHasSynthesis = await pathKind(runRoot, synthesisPath) === "file";
     let synthesis = collectionSynthesisSchema.parse({});
-    if (runHasSynthesis || authorityHasSynthesis) {
-      const synthesisRoot = runHasSynthesis ? runRoot : workspaceRoot;
+    if (runHasSynthesis) {
       const synthesisRead = await readCandidateText(
-        synthesisRoot,
+        runRoot,
         synthesisPath,
         synthesisPath,
-        synthesisRoot === runRoot ? workspaceRoot : undefined,
       );
       synthesis = collectionSynthesisSchema.parse(parseYaml(synthesisRead.raw));
       manifestEntries.push([synthesisPath, synthesisRead.sha256]);
     }
-    const loadedViews = await loadOverlayViews({ authorityRoot: workspaceRoot, runRoot, routeKey });
+    const loadedViews = await loadOverlayViews({ authorityRoot: runRoot, runRoot, routeKey });
     manifestEntries.push(...Object.entries(loadedViews.files));
     manifestEntries.sort(([left], [right]) => compareCodePoints(left, right));
     const manifest = Object.freeze(Object.fromEntries(manifestEntries));
@@ -673,44 +642,15 @@ export async function loadStageCandidateInputs(input: {
       connections,
       connectionsSha256: connectionRead.sha256,
     };
-    const inheritedAuthorityFacts = collection.bookKeys.length <= 1
-      ? null
-      : await captureStageAuthorityConnectionFactsUnderPublicationLock(connectionInputs);
     return deepFreeze({
       ...connectionInputs,
-      inheritedAuthorityFacts,
-      authorityConnectionSnapshotCaptured: true,
       books: Object.freeze(books),
       synthesis,
       views: loadedViews.views,
       manifest,
       candidateHash: hashCanonical(semanticManifest),
     });
-  });
-}
-
-export async function preparePublicationCandidateConnectionClosure(input: {
-  readonly candidateRoot: string;
-  readonly routeKey: string;
-  readonly runRoot: string;
-  readonly authorityRoot: string;
-  readonly authorityRouteKey?: string;
-}): Promise<PublicationCandidateConnectionClosure | null> {
-  const collection = await readCandidateCollection(input.candidateRoot, input.routeKey);
-  if (collection.bookKeys.length <= 1) return null;
-  const bookMaps = await readCandidateBookMaps(input.candidateRoot, collection.bookKeys);
-  const connections = await readCandidateConnections(input.candidateRoot, input.routeKey);
-  return preparePublicationConnectionClosureFromInputs({
-    ...input,
-    candidateInputs: {
-      workspaceRoot: resolve(input.authorityRoot),
-      routeKey: routeKeySchema.parse(input.routeKey),
-      collection,
-      bookMaps,
-      connections: connections.connections,
-      connectionsSha256: connections.connectionsSha256,
-    },
-  });
+  })();
 }
 
 function candidateCompileInput(

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { readCurrent } from "../activation/transaction.js";
+import { collectionBuildRoot } from "../collection-storage/paths.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
@@ -69,7 +70,7 @@ const LEGACY_BOOKS: readonly BookSpec[] = [
  * shaped output straight into the workspace's authority locations — never calling
  * `completeDirectBuild`, which is exactly the step `importLegacySeeds` itself is responsible for.
  */
-async function seedLegacyWorkspace(): Promise<{
+async function seedLegacyWorkspace(options: { readonly withConnections?: boolean } = {}): Promise<{
   readonly workspaceRoot: string;
   readonly routeKey: string;
   readonly collectionId: string;
@@ -112,7 +113,22 @@ async function seedLegacyWorkspace(): Promise<{
   const candidateCurationRoot = join(runRoot, "curation");
 
   for (const book of LEGACY_BOOKS) {
-    await writeYaml(join(candidateCurationRoot, "books", book.bookKey, "book-map.yaml"), bookMapYaml(book));
+    const base = bookMapYaml(book);
+    await writeYaml(join(candidateCurationRoot, "books", book.bookKey, "book-map.yaml"), options.withConnections ? {
+      ...base,
+      themes: [...base.themes, {
+        key: "second-theme",
+        title: "第二占位主题",
+        summary: "第二主题用于验证同一批 legacy authority 中的多条既有跨书关系。每条关系都必须被逐条绑定并原样迁移。",
+        sourceRefs: ["some-source"],
+        itemRefs: [`${book.bookKey}-item-2`],
+      }],
+      items: [...base.items, {
+        ...base.items[0],
+        key: `${book.bookKey}-item-2`,
+        title: `${book.title}的第二占位节点`,
+      }],
+    } : base);
     await prepareBookLock(
       { workspaceRoot, candidateCompiledRoot, candidateCurationRoot, getAnchorResolverFingerprint: async () => REAL_RESOLVER_FINGERPRINT },
       { bookKey: book.bookKey, plan: "create" },
@@ -136,7 +152,33 @@ async function seedLegacyWorkspace(): Promise<{
     releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };
   await writeYaml(join(candidateCurationRoot, "collections", routeKey, "collection.yaml"), collection);
-  await writeYaml(join(candidateCurationRoot, "collections", routeKey, "connections.yaml"), { connections: [] });
+  const legacyConnections = options.withConnections ? [
+    {
+      key: "legacy-main-connection",
+      title: "第一条旧关系",
+      from: "legacy-alpha/legacy-alpha-item",
+      to: "legacy-beta/legacy-beta-item",
+      type: "complementary_combination",
+      explanation: "第一条已经发布的旧关系必须由迁移 receipt 精确保留。",
+      evidenceSourceRefs: ["legacy-alpha/some-source", "legacy-beta/some-source"],
+    },
+    {
+      key: "legacy-second-connection",
+      title: "第二条旧关系",
+      from: "legacy-alpha/legacy-alpha-item-2",
+      to: "legacy-beta/legacy-beta-item-2",
+      type: "supports",
+      explanation: "第二条已经发布的旧关系也必须独立绑定，不能被全拒绝 receipt 丢失。",
+      evidenceSourceRefs: ["legacy-alpha/some-source", "legacy-beta/some-source"],
+    },
+  ] : [];
+  await writeYaml(join(candidateCurationRoot, "collections", routeKey, "connections.yaml"), { connections: legacyConnections });
+  if (options.withConnections) {
+    await writeYaml(join(candidateCurationRoot, "collections", routeKey, "views/overview.yaml"), {
+      type: "overview",
+      recommendedConnectionKeys: legacyConnections.map((connection) => connection.key),
+    });
+  }
   const descriptor = buildCurationDescriptor({ workspaceRoot, collection, routeKey });
   const lock = buildCurationLock(descriptor);
   await mkdir(join(candidateCurationRoot, "collections", routeKey), { recursive: true });
@@ -195,6 +237,21 @@ async function seedLegacyWorkspace(): Promise<{
 }
 
 describe("importLegacySeeds", () => {
+  it("preserves and replays multiple non-empty legacy connections", async () => {
+    const { workspaceRoot, routeKey, collectionId } = await seedLegacyWorkspace({ withConnections: true });
+    const result = await importLegacySeeds(workspaceRoot, routeKey, { anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT });
+    const lock = JSON.parse(await readFile(join(
+      collectionBuildRoot(workspaceRoot, collectionId, result.buildId),
+      "authority/collections",
+      routeKey,
+      "connection-closure.lock.json",
+    ), "utf8")) as { acceptedConnections: readonly { key: string }[] };
+    expect(lock.acceptedConnections.map((connection) => connection.key).sort()).toEqual([
+      "legacy-main-connection",
+      "legacy-second-connection",
+    ]);
+  }, 90_000);
+
   it("copies legacy semantics without running an LLM", async () => {
     const { workspaceRoot, routeKey, collectionId } = await seedLegacyWorkspace();
 

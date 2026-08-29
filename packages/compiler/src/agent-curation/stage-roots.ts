@@ -8,6 +8,7 @@ import { connectionCandidatesRelativePath } from "./connection-candidates.js";
 import { connectionDispositionRelativePath } from "./connection-disposition.js";
 import { isCompilerOwnedLock } from "./stage-request.js";
 import { derivedThemeDocumentsRelativePath } from "./theme-documents.js";
+import { priorAuthoritySnapshotRelativePath } from "./prior-authority-snapshot.js";
 
 export type AgentStageRootContext = Pick<
   Extract<WorkflowRun, { status: "awaiting_curation" }>,
@@ -72,10 +73,10 @@ export function stageRoots(run: AgentStageRootContext, stage: AgentStage): { inp
         ...run.affectedBookKeys.map((bookKey) => `${run.curationRoot}/books/${bookKey}/book-map.yaml`),
       ],
     };
-    case "connections": return { inputs: [`${run.curationRoot}/books`, `${run.curationRoot}/collections/${run.targetRouteKey}/collection.yaml`, `${privateRoot}/promotion-finalizations`, "curation/collections", derivedThemeDocumentsRelativePath(run.runId), connectionCandidatesRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, connectionDispositionRelativePath(run.runId)] };
+    case "connections": return { inputs: [`${run.curationRoot}/books`, `${run.curationRoot}/collections/${run.targetRouteKey}/collection.yaml`, `${privateRoot}/promotion-finalizations`, priorAuthoritySnapshotRelativePath(run.runId), derivedThemeDocumentsRelativePath(run.runId), connectionCandidatesRelativePath(run.runId)], outputs: [`${collectionRoot}/connections.yaml`, connectionDispositionRelativePath(run.runId)] };
     case "presentations": return { inputs: [`${run.curationRoot}/books`, `${collectionRoot}/connections.yaml`], outputs: [`${collectionRoot}/views`] };
     case "guides": return { inputs: [`${collectionRoot}/views`, `${run.curationRoot}/books`], outputs: [`${collectionRoot}/views`] };
-    case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, connectionDispositionRelativePath(run.runId), `${privateRoot}/theme-summary-assessments.json`, `.work/collections/${run.runId}/agent-curation/requests/quality-facts.json`], outputs: [`${privateRoot}/quality-review.json`] };
+    case "quality-review": return { inputs: [run.curationRoot, `${privateRoot}/promotion-assessments`, `${privateRoot}/promotion-finalizations`, priorAuthoritySnapshotRelativePath(run.runId), connectionDispositionRelativePath(run.runId), `${privateRoot}/theme-summary-assessments.json`, `.work/collections/${run.runId}/agent-curation/requests/quality-facts.json`], outputs: [`${privateRoot}/quality-review.json`] };
   }
 }
 

@@ -8,9 +8,12 @@ import {
   identityLockSchema,
   type BookIdentityLockV2,
   type CollectionBuildManifest,
+  type ChapterDigestCuration,
   type IdentityLock,
   type IdentityLockV1,
+  type PromotionAssessmentFile,
 } from "@bkg/schema";
+import { buildPromotionFinalizationReceipt } from "./agent-curation/finalize-promotions.js";
 import { collectionCurrentRelativePath } from "./activation/transaction.js";
 import { canonicalJsonFile } from "./canonical-json.js";
 import { compile } from "./cli.js";
@@ -240,6 +243,216 @@ describe("identity ledger candidates", () => {
     expect(next.books["fixture-alpha"]).toEqual(v2Ledger);
   });
 
+  it("upgrades a book ledger to v2 from run-bound promotion transitions", async () => {
+    const input = await loadInput();
+    const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    const transitions = alpha.bookMap.items.map((item, index) => ({
+      itemKey: item.key,
+      status: "active" as const,
+      promotionOriginHash: `sha256:${String(index + 1).repeat(64).slice(0, 64)}`,
+      nodeContentHash: hashCanonical(item),
+    }));
+    const next = buildIdentityCandidates(input, build(input), {}, [], {
+      "fixture-alpha": { bookKey: "fixture-alpha", identityTransitions: transitions },
+    });
+    expect(next.books["fixture-alpha"]).toMatchObject({ schemaVersion: 2, scope: "book" });
+    expect(identityLockSchema.parse(next.books["fixture-alpha"])).toBeTruthy();
+    expect(next.books["fixture-beta"]?.schemaVersion).toBe(1);
+  });
+
+  it("records receipt identity when v1 first becomes profile-inactive during v2 upgrade", async () => {
+    const input = await loadInput();
+    const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    const deferredKey = "previously-published-deferred";
+    const firstPublishedManifestHash = `sha256:${"3".repeat(64)}`;
+    const previous = ledgerWith({
+      items: {
+        ...Object.fromEntries(alpha.bookMap.items.map((item) => [item.key, active()])),
+        [deferredKey]: { status: "active", firstPublishedManifestHash },
+      },
+    });
+    const promotionOriginHash = `sha256:${"4".repeat(64)}`;
+    const nodeContentHash = `sha256:${"5".repeat(64)}`;
+    const identityTransitions = [
+      ...alpha.bookMap.items.map((item) => ({
+        itemKey: item.key,
+        status: "active" as const,
+        promotionOriginHash,
+        nodeContentHash: hashCanonical(item),
+      })),
+      { itemKey: deferredKey, status: "profile_inactive" as const, promotionOriginHash, nodeContentHash },
+    ];
+
+    const next = buildIdentityCandidates(input, build(input), {
+      books: { "fixture-alpha": previous },
+    }, [], {
+      "fixture-alpha": { bookKey: "fixture-alpha", identityTransitions },
+    });
+
+    expect(next.books["fixture-alpha"]?.publishedKeys.items[deferredKey]).toEqual({
+      status: "profile_inactive",
+      firstPublishedManifestHash,
+      promotionOriginHash,
+      nodeContentHash,
+    });
+  });
+
+  it("rejects changed content when restoring a profile-inactive v2 identity", async () => {
+    const input = await loadInput();
+    const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    const transitions = alpha.bookMap.items.map((item) => ({
+      itemKey: item.key,
+      status: "active" as const,
+      promotionOriginHash: `sha256:${"4".repeat(64)}`,
+      nodeContentHash: hashCanonical(item),
+    }));
+    const first = buildIdentityCandidates(input, build(input), {}, [], {
+      "fixture-alpha": { bookKey: "fixture-alpha", identityTransitions: transitions },
+    });
+    const previous = first.books["fixture-alpha"] as BookIdentityLockV2;
+    const target = transitions[0]!;
+    const targetBefore = previous.publishedKeys.items[target.itemKey]!;
+    if (targetBefore.status !== "active") throw new Error("expected active item");
+    const inactive: BookIdentityLockV2 = {
+      ...previous,
+      publishedKeys: {
+        ...previous.publishedKeys,
+        items: { ...previous.publishedKeys.items, [target.itemKey]: { ...targetBefore, status: "profile_inactive" } },
+      },
+    };
+    const changed = transitions.map((transition) => transition.itemKey === target.itemKey
+      ? { ...transition, nodeContentHash: `sha256:${"f".repeat(64)}` }
+      : transition);
+    expect(() => buildIdentityCandidates(input, build(input), {
+      books: { "fixture-alpha": inactive },
+    }, [], {
+      "fixture-alpha": { bookKey: "fixture-alpha", identityTransitions: changed },
+    })).toThrow(/完全相同/);
+  });
+
+  it("evolves active → profile-inactive → exact restore from real finalization receipts", async () => {
+    const input = await loadInput();
+    const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    const target = alpha.bookMap.items[0]!;
+    const candidateRef = "fixture-alpha/ch01/receipt-transition";
+    const digest = (definition: string): ChapterDigestCuration => ({
+      schemaVersion: 1,
+      bookKey: "fixture-alpha",
+      chapterKey: "ch01",
+      summary: { text: "Receipt transition fixture.", sourceRefs: [Object.keys(alpha.bookMap.sources)[0]!] },
+      concepts: [{
+        key: "receipt-transition",
+        term: "Receipt transition",
+        definition,
+        sourceRefs: [Object.keys(alpha.bookMap.sources)[0]!],
+        promotedNodeRefs: [],
+      }],
+      methods: [], mechanisms: [], conditions: [], limitations: [],
+      zeroPromotionReason: "Awaiting projection.",
+    });
+    const assessment = (
+      sourceDigest: ChapterDigestCuration,
+      mode: "active" | "profile_inactive",
+    ): PromotionAssessmentFile => ({
+      schemaVersion: 1,
+      bookKey: "fixture-alpha",
+      digestSetHash: hashCanonical([sourceDigest]),
+      assessments: [{
+        schemaVersion: 1,
+        candidateRef,
+        decision: mode === "active" ? "reuse_node" : "keep_in_digest",
+        eligiblePromotion: { kind: "reuse_node", targetNodeRef: `fixture-alpha/${target.key}` },
+        targetNodeRef: mode === "active" ? `fixture-alpha/${target.key}` : null,
+        proposedNodeRef: null,
+        proposedNodeContentHash: null,
+        evidenceSourceRefs: [`fixture-alpha/${target.sourceRefs[0]}`],
+        comparedNodeRefs: [`fixture-alpha/${target.key}`],
+        supportingCandidateRefs: [],
+        convergenceCandidateRefs: mode === "active" ? [candidateRef] : [],
+        valueSignals: {
+          standalone: true,
+          actionableOrExplanatory: true,
+          reusableAcrossContexts: true,
+          supportedAcrossChapters: false,
+          supportedAcrossBooks: false,
+        },
+        reasonCode: mode === "active" ? "reuses_existing_identity" : "profile_cap_deferred",
+        rationale: mode === "active" ? "Restore the same reusable node." : "Defer the reusable node under the current profile.",
+      }],
+    });
+    const initialDigest = digest("Stable semantic meaning.");
+    const targetBookMap = { ...alpha.bookMap, items: [target] };
+    const activeInput: CompileInput = {
+      ...input,
+      books: input.books.map((book) => book.manifest.bookKey === "fixture-alpha"
+        ? { ...book, bookMap: targetBookMap }
+        : book),
+    };
+    const activeReceipt = buildPromotionFinalizationReceipt(assessment(initialDigest, "active"), targetBookMap, [initialDigest]);
+    const initial = buildIdentityCandidates(activeInput, build(input), {}, [], {
+      "fixture-alpha": activeReceipt,
+    });
+    const activeLedger = initial.books["fixture-alpha"] as BookIdentityLockV2;
+    const activeIdentity = activeLedger.publishedKeys.items[target.key]!;
+    expect(activeIdentity.status).toBe("active");
+
+    const inactiveBookMap = {
+      ...targetBookMap,
+      items: [],
+    };
+    const inactiveInput: CompileInput = {
+      ...activeInput,
+      books: activeInput.books.map((book) => book.manifest.bookKey === "fixture-alpha"
+        ? { ...book, bookMap: inactiveBookMap }
+        : book),
+    };
+    const inactiveReceipt = buildPromotionFinalizationReceipt(
+      assessment(initialDigest, "profile_inactive"),
+      inactiveBookMap,
+      [initialDigest],
+    );
+    expect(inactiveReceipt.identityTransitions).toMatchObject([{ itemKey: target.key, status: "profile_inactive" }]);
+    const inactive = buildIdentityCandidates(inactiveInput, build(input), {
+      books: { "fixture-alpha": activeLedger },
+    }, [], { "fixture-alpha": inactiveReceipt });
+    const inactiveLedger = inactive.books["fixture-alpha"] as BookIdentityLockV2;
+    expect(inactiveLedger.publishedKeys.items[target.key]).toEqual({ ...activeIdentity, status: "profile_inactive" });
+
+    const restored = buildIdentityCandidates(activeInput, build(input), {
+      books: { "fixture-alpha": inactiveLedger },
+    }, [], { "fixture-alpha": activeReceipt });
+    expect(restored.books["fixture-alpha"]?.publishedKeys.items[target.key]).toEqual(activeIdentity);
+
+    const changedDigest = digest("Changed semantic meaning must get a new identity.");
+    const changedReceipt = buildPromotionFinalizationReceipt(
+      assessment(changedDigest, "active"),
+      targetBookMap,
+      [changedDigest],
+    );
+    expect(() => buildIdentityCandidates(activeInput, build(input), {
+      books: { "fixture-alpha": inactiveLedger },
+    }, [], { "fixture-alpha": changedReceipt })).toThrow(/完全相同/);
+
+    const changedContentBookMap = {
+      ...targetBookMap,
+      items: [{ ...target, summary: `${target.summary} Changed content.` }],
+    };
+    const changedContentInput: CompileInput = {
+      ...activeInput,
+      books: activeInput.books.map((book) => book.manifest.bookKey === "fixture-alpha"
+        ? { ...book, bookMap: changedContentBookMap }
+        : book),
+    };
+    const changedContentReceipt = buildPromotionFinalizationReceipt(
+      assessment(initialDigest, "active"),
+      changedContentBookMap,
+      [initialDigest],
+    );
+    expect(() => buildIdentityCandidates(changedContentInput, build(input), {
+      books: { "fixture-alpha": inactiveLedger },
+    }, [], { "fixture-alpha": changedContentReceipt })).toThrow(/完全相同/);
+  });
+
   it("fails v2 carry-forward when an item keeps its key but changes content", async () => {
     const input = await loadInput();
     const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
@@ -391,13 +604,33 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
     }
     const collectionDir = join(authorityRoot, "collections", input.routeKey);
     await mkdir(collectionDir, { recursive: true });
+    await writeFile(
+      join(collectionDir, "collection.yaml"),
+      canonicalJsonFile({ ...input.collection, bookKeys: manifestBookKeys }),
+      "utf8",
+    );
     await writeFile(join(collectionDir, "identity.lock.json"), canonicalJsonFile(ledger), "utf8");
     const runtimeRoot = join(stagedRoot, "runtime");
     await mkdir(join(runtimeRoot, "data/collections", input.routeKey), { recursive: true });
-    await writeFile(join(runtimeRoot, "data/collections", input.routeKey, "collection.json"), "{}\n", "utf8");
+    await writeFile(
+      join(runtimeRoot, "data/collections", input.routeKey, "collection.json"),
+      canonicalJsonFile({
+        ...buildDistData(input, { localSourceFingerprints: localSourceFingerprintsFor(input) }).collection,
+        bookKeys: manifestBookKeys,
+      }),
+      "utf8",
+    );
+    await mkdir(join(runtimeRoot, "data/collections", input.routeKey, "books"), { recursive: true });
+    for (const bookKey of manifestBookKeys) {
+      await writeFile(
+        join(runtimeRoot, "data/collections", input.routeKey, "books", `${bookKey}.json`),
+        canonicalJsonFile({ key: bookKey }),
+        "utf8",
+      );
+    }
     const skillRoot = join(stagedRoot, "skill");
     await mkdir(skillRoot, { recursive: true });
-    await writeFile(join(skillRoot, "SKILL.md"), "# Fixture\n", "utf8");
+    await writeFile(join(skillRoot, "SKILL.md"), `---\nname: ${input.collection.skill_name}\n---\n# Fixture\n`, "utf8");
     for (const bookKey of manifestBookKeys) {
       const book = input.books.find((candidate) => candidate.manifest.bookKey === bookKey)!;
       const packageId = `pkg_${parserPackageRequestKey(
@@ -441,7 +674,7 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
       collectionId: input.collection.id,
       routeKey: input.routeKey,
       curationDescriptorFingerprint: `sha256:${"3".repeat(64)}`,
-      sourceInputs: ["books"],
+      sourceInputs: input.collection.sourceInputs,
       books: manifestBookKeys.map((bookKey) => {
         const book = input.books.find((candidate) => candidate.manifest.bookKey === bookKey)!;
         return {
@@ -527,6 +760,25 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
         input.books.map((book) => book.manifest.bookKey).sort(),
       );
       expect(authoritative.collection).toEqual(activeLedger());
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("loads rename identity from the verified predecessor route instead of treating it as a first build", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-rename-"));
+    try {
+      const input = await loadInput();
+      await writeSealedBuild(root, input, activeLedger());
+      const renamed = { ...input, routeKey: "renamed-fixture--a00001" };
+
+      const authoritative = await loadAuthoritativeIdentity(root, renamed, {
+        collectionId: input.collection.id,
+        routeKey: input.routeKey,
+      });
+
+      expect(authoritative.collection).toEqual(activeLedger());
+      expect(Object.keys(authoritative.books ?? {}).sort()).toEqual(input.books.map((book) => book.manifest.bookKey).sort());
     } finally {
       await rm(root, { recursive: true, force: true });
     }
