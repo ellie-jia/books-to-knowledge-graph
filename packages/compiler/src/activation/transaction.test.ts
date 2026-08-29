@@ -168,6 +168,51 @@ describe("beginActivation validation", () => {
     ).rejects.toThrow(/symbolic link/);
   });
 
+  it("rejects a candidate target whose ancestor escapes through a symlink", async () => {
+    const root = await freshRoot();
+    const outside = join(tempRoot, "candidate-outside");
+    await mkdir(outside, { recursive: true });
+    const handle = await beginActivation(root, [{ id: "a", kind: "dist", relativePath: "nested/dist" }]);
+    const linked = await symlink(outside, join(handle.candidateRoot, "nested")).then(
+      () => true,
+      () => false,
+    );
+    if (!linked) return;
+    await mkdir(join(outside, "dist"), { recursive: true });
+    await writeFile(join(outside, "dist", "escaped.txt"), "outside", "utf8");
+
+    await expect(sealActivationCandidate(root, handle)).rejects.toThrow(/symbolic link|candidate/i);
+    await expect(readFile(join(outside, "dist", "escaped.txt"), "utf8")).resolves.toBe("outside");
+  });
+
+  it("rejects a candidate root replaced with a symlink outside its operation", async () => {
+    const root = await freshRoot();
+    const outside = join(tempRoot, "candidate-root-outside");
+    await mkdir(join(outside, "dist"), { recursive: true });
+    await writeFile(join(outside, "dist", "escaped.txt"), "outside", "utf8");
+    const handle = await beginActivation(root, [{ id: "a", kind: "dist", relativePath: "dist" }]);
+    await rm(handle.candidateRoot, { recursive: true });
+    const linked = await symlink(outside, handle.candidateRoot).then(() => true, () => false);
+    if (!linked) return;
+
+    await expect(sealActivationCandidate(root, handle)).rejects.toThrow(/symbolic link|candidate/i);
+    await expect(readFile(join(outside, "dist", "escaped.txt"), "utf8")).resolves.toBe("outside");
+  });
+
+  it("ignores a forged post-seal candidateRoot and remains bound to the operation journal", async () => {
+    const root = await freshRoot();
+    const handle = await beginActivation(root, [{ id: "a", kind: "dist", relativePath: "dist" }]);
+    await writeText(handle.candidateRoot, "dist/data.json", '{"safe":true}');
+    await sealActivationCandidate(root, handle);
+    const outside = join(tempRoot, "forged-candidate-root");
+    await writeText(outside, "dist/data.json", '{"forged":true}');
+
+    await runActivation(root, { ...handle, candidateRoot: outside });
+
+    await expect(readFile(join(root, "dist/data.json"), "utf8")).resolves.toBe('{"safe":true}');
+    await expect(readFile(join(outside, "dist/data.json"), "utf8")).resolves.toBe('{"forged":true}');
+  });
+
   it("rejects a collection-current target whose existing destination is a directory, not a file", async () => {
     const root = await freshRoot();
     await mkdir(join(root, CURRENT_PATH), { recursive: true });
@@ -329,6 +374,29 @@ describe("runActivationSafely", () => {
         },
       }),
     ).rejects.toThrow("injected activation failure");
+
+    expect(await readText(root, CURRENT_PATH)).toBe(OLD_POINTER_JSON);
+    expect(await readText(root, "dist/data.json")).toBe('{"marker":"old"}');
+    expect(await exists(join(root, ".work/activation/ACTIVE.json"))).toBe(false);
+    expect(await exists(join(root, ".work/activation/operations", handle.operationId))).toBe(false);
+  });
+
+  it("restores the previous live target when post-rename verification detects tampering", async () => {
+    const root = await freshRoot();
+    await writeText(root, CURRENT_PATH, OLD_POINTER_JSON);
+    await writeText(root, "dist/data.json", '{"marker":"old"}');
+    const handle = await writeCandidate(root);
+    await sealActivationCandidate(root, handle);
+
+    await expect(
+      runActivationSafely(root, handle, {
+        async onStep(label) {
+          if (label === "target:dir-target:renamed_before_verify") {
+            await writeText(root, "dist/data.json", '{"marker":"tampered"}');
+          }
+        },
+      }),
+    ).rejects.toThrow(/rename 后 hash 不匹配/);
 
     expect(await readText(root, CURRENT_PATH)).toBe(OLD_POINTER_JSON);
     expect(await readText(root, "dist/data.json")).toBe('{"marker":"old"}');

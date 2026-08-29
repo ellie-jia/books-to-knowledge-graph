@@ -393,7 +393,7 @@ async function setupPublishedCollection(
     const occurrenceDestination = join(authorityRoot, "books", book.bookKey, "occurrences", ingested.occurrenceDiagnostics.occurrenceId, "parse-report.json");
     await mkdir(dirname(occurrenceDestination), { recursive: true });
     await cp(ingested.occurrenceDiagnostics.path, occurrenceDestination);
-    books.push({ bookKey: book.bookKey, relativePath: book.relativePath, sourceSha256: manifest.sourceSha256, sourceFormat: manifest.sourceFormat, parserProfile: manifest.parserProfile, parserFingerprint: manifest.parserFingerprint, packageId: ingested.packageId, occurrenceId: ingested.occurrenceDiagnostics.occurrenceId });
+    books.push({ bookKey: book.bookKey, relativePath: book.relativePath, sourceSha256: manifest.sourceSha256, sourceFormat: manifest.sourceFormat, parserProfile: manifest.parserProfile, parserFingerprint: manifest.parserFingerprint, packageId: ingested.packageId, packageTreeHash: ingested.treeHash, occurrenceId: ingested.occurrenceDiagnostics.occurrenceId });
   }
   const runtimeRoot = join(workspaceRoot, ".work/test-runtime");
   const skillRoot = join(workspaceRoot, ".work/test-skill");

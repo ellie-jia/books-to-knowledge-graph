@@ -139,6 +139,7 @@ async function fixture() {
       parserProfile: sourceManifest.parserProfile,
       parserFingerprint: sourceManifest.parserFingerprint,
       packageId,
+      packageTreeHash: await treeHash(packageRoot),
       occurrenceId,
     }],
     artifacts: {
@@ -200,6 +201,26 @@ describe("immutable sealed Collection builds", () => {
 
     await expect(sealBuild(input)).rejects.toThrow(SealedBuildCorruptionError);
     expect(await readFile(join(first.runtimeRoot, "data/collections", ROUTE_KEY, "collection.json"), "utf8")).toBe("corrupt\n");
+  });
+
+  it("rejects schema-valid canonical package content changed after the build pinned its tree hash", async () => {
+    const input = await fixture();
+    await sealBuild(input);
+    const paragraphsPath = join(
+      input.workspaceRoot,
+      "library/book-packages",
+      input.packageId,
+      "paragraphs.jsonl",
+    );
+    const paragraphs = await readFile(paragraphsPath, "utf8");
+    await writeFile(paragraphsPath, paragraphs.replace("占位", "篡改"), "utf8");
+
+    await expect(verifySealedBuild({
+      workspaceRoot: input.workspaceRoot,
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      buildId: input.buildId,
+    })).rejects.toThrow(/package tree hash/);
   });
 
   it("never overwrites an occupied empty destination and serializes concurrent publishers", async () => {

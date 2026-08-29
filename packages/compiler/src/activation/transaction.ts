@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { lstat, mkdir, open, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
 import {
   ACTIVATION_TRANSACTION_SCHEMA_VERSION,
   collectionCurrentPointerSchema,
@@ -360,6 +360,9 @@ async function fsyncTreeBottomUp(absolutePath: string): Promise<void> {
     if (error.code === "ENOENT") return null;
     throw error;
   });
+  if (stat?.isSymbolicLink()) {
+    throw new ActivationError(`activation candidate 不得包含 symbolic link：${absolutePath}`);
+  }
   if (!stat || stat.isFile()) {
     if (stat) await fsyncPath(absolutePath);
     return;
@@ -367,6 +370,9 @@ async function fsyncTreeBottomUp(absolutePath: string): Promise<void> {
   const entries = await readdir(absolutePath, { withFileTypes: true });
   for (const entry of entries) {
     const child = join(absolutePath, entry.name);
+    if (entry.isSymbolicLink()) {
+      throw new ActivationError(`activation candidate 不得包含 symbolic link：${child}`);
+    }
     if (entry.isDirectory()) await fsyncTreeBottomUp(child);
     else await fsyncPath(child);
   }
@@ -388,6 +394,63 @@ async function renameDurable(source: string, destination: string): Promise<void>
 
 function candidatePathFor(handle: { readonly candidateRoot: string }, target: { readonly relativePath: string }): string {
   return join(handle.candidateRoot, ...target.relativePath.split("/"));
+}
+
+async function assertCandidateContained(candidateRoot: string, target: ActivationTarget): Promise<void> {
+  const canonicalRoot = await realpath(candidateRoot);
+  let current = candidateRoot;
+  for (const segment of target.relativePath.split("/")) {
+    current = join(current, segment);
+    const info = await lstat(current).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (!info) break;
+    if (info.isSymbolicLink()) {
+      throw new ActivationError(`activation candidate 路径不得包含 symbolic link：${current}`);
+    }
+  }
+  const candidatePath = candidatePathFor({ candidateRoot }, target);
+  const canonicalCandidate = await realpath(candidatePath).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (canonicalCandidate) {
+    const offset = relative(canonicalRoot, canonicalCandidate);
+    if (offset === ".." || offset.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || resolve(canonicalCandidate) === resolve(canonicalRoot)) {
+      throw new ActivationError(`activation candidate 越出 operation 目录：${candidatePath}`);
+    }
+  }
+}
+
+async function assertCandidateRootOwned(workspaceRoot: string, opDir: string, candidateRoot: string): Promise<void> {
+  const expected = join(opDir, "candidate");
+  if (resolve(candidateRoot) !== resolve(expected)) {
+    throw new ActivationError(`activation candidateRoot 与 operation 不匹配：${candidateRoot}`);
+  }
+  let current = resolve(workspaceRoot);
+  for (const segment of relative(current, expected).split("/")) {
+    current = join(current, segment);
+    const ancestor = await lstat(current);
+    if (ancestor.isSymbolicLink()) {
+      throw new ActivationError(`activation 内部路径不得包含 symbolic link：${current}`);
+    }
+  }
+  const info = await lstat(expected);
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    throw new ActivationError(`activation candidateRoot 必须是 operation 内的真实目录，不得是 symbolic link：${expected}`);
+  }
+  const canonicalOperation = await realpath(opDir);
+  const canonicalCandidate = await realpath(expected);
+  const canonicalWorkspace = await realpath(resolve(workspaceRoot));
+  const operationOffset = relative(canonicalWorkspace, canonicalOperation);
+  if (operationOffset === ".." || operationOffset.startsWith("../") || operationOffset === "") {
+    throw new ActivationError(`activation operation 越出 workspace：${opDir}`);
+  }
+  const offset = relative(canonicalOperation, canonicalCandidate);
+  if (offset === ".." || offset.startsWith("../") || offset === "") {
+    throw new ActivationError(`activation candidateRoot 越出 operation：${candidateRoot}`);
+  }
 }
 
 function backupPathFor(opDir: string, target: { readonly relativePath: string }): string {
@@ -440,8 +503,10 @@ export async function sealActivationCandidate(
   handle: ActivationHandle,
 ): Promise<ActivationJournal> {
   const opDir = operationDir(workspaceRoot, handle.operationId);
+  await assertCandidateRootOwned(workspaceRoot, opDir, handle.candidateRoot);
   const targets: JournalTarget[] = [];
   for (const target of handle.targets) {
+    await assertCandidateContained(handle.candidateRoot, target);
     const candidatePath = candidatePathFor(handle, target);
     if (target.kind !== "remove") await fsyncTreeBottomUp(candidatePath);
     const newTreeHash = await computeTreeHash(candidatePath);
@@ -540,8 +605,10 @@ async function ensureBackedUp(workspaceRoot: string, opDir: string, target: Jour
 /** Idempotent: performs `candidate → dest` only if it has not already happened. */
 async function ensurePromoted(
   workspaceRoot: string,
+  opDir: string,
   handle: { readonly candidateRoot: string },
   target: JournalTarget,
+  onStep: ActivationStepHook | undefined,
 ): Promise<void> {
   const candidatePath = candidatePathFor(handle, target);
   const destinationPath = destinationPathFor(workspaceRoot, target);
@@ -560,8 +627,27 @@ async function ensurePromoted(
   }
   requireTreeHash(target.id, "candidate", candidateHash, target.newTreeHash);
   requireTreeHash(target.id, "destination", destinationHash, null);
+  await assertCandidateContained(handle.candidateRoot, target);
+  await validateTargetAncestorsForKind(workspaceRoot, target);
   await mkdir(dirname(destinationPath), { recursive: true });
   await renameDurable(candidatePath, destinationPath);
+  await emitStep(onStep, `target:${target.id}:renamed_before_verify`);
+  const promotedHash = await treeHashIfPresent(destinationPath);
+  if (promotedHash !== target.newTreeHash) {
+    // Quarantine the rejected bytes inside this operation before surfacing the mismatch so normal
+    // failure recovery can put the backed-up live target back. Node has no directory-fd/openat2 API, so
+    // this does not claim protection from a same-UID attacker continuously swapping path entries
+    // (ABA) between syscalls; the supported threat model is crashes/corruption and non-malicious
+    // concurrency under the workspace lock. Every observable mismatch remains fail-closed.
+    if ((await treeHashIfPresent(candidatePath)) === null && promotedHash !== null) {
+      const rejectedPath = join(opDir, "rejected", ...target.relativePath.split("/"));
+      await mkdir(dirname(rejectedPath), { recursive: true });
+      await renameDurable(destinationPath, rejectedPath);
+    }
+    throw new ActivationError(
+      `目标 ${target.id} rename 后 hash 不匹配：期望 ${target.newTreeHash}，实际 ${String(promotedHash)}`,
+    );
+  }
 }
 
 async function promoteOneTarget(
@@ -593,7 +679,7 @@ async function promoteOneTarget(
     await emitStep(onStep, `target:${targetId}:promote_intent`);
   }
   if (target().state === "promote_intent") {
-    await ensurePromoted(workspaceRoot, handle, target());
+    await ensurePromoted(workspaceRoot, opDir, handle, target(), onStep);
     await emitStep(onStep, `target:${targetId}:promote_rename`);
     current = withTargetState(current, targetId, "promoted");
     await writeJournal(opDir, current);
@@ -700,17 +786,26 @@ export async function runActivation(
 ): Promise<void> {
   const opDir = operationDir(workspaceRoot, handle.operationId);
   let journal = await readJournal(join(opDir, "journal.json"));
+  if (journal.operationId !== handle.operationId) {
+    throw new ActivationError(`activation handle 与 journal operationId 不匹配：${handle.operationId}`);
+  }
+  const boundHandle: ActivationHandle = {
+    operationId: journal.operationId,
+    candidateRoot: join(opDir, "candidate"),
+    targets: journal.targets.map(({ id, kind, relativePath }) => ({ id, kind, relativePath })),
+  };
+  await assertCandidateRootOwned(workspaceRoot, opDir, boundHandle.candidateRoot);
 
   await writeActivePointer(workspaceRoot, handle.operationId);
   await emitStep(options.onStep, "active_pointer_written");
 
   for (const target of journal.targets) {
-    journal = await promoteOneTarget(workspaceRoot, opDir, handle, journal, target.id, options.onStep);
+    journal = await promoteOneTarget(workspaceRoot, opDir, boundHandle, journal, target.id, options.onStep);
   }
 
   await writeCommittedMarker(opDir, journal);
   await emitStep(options.onStep, "committed");
-  await runCleanup(workspaceRoot, handle, options.onStep);
+  await runCleanup(workspaceRoot, boundHandle, options.onStep);
 }
 
 /**
@@ -793,11 +888,13 @@ async function rollbackOneTarget(workspaceRoot: string, opDir: string, target: J
   const candidatePath = backupCandidatePath(opDir, target);
   const destinationPath = destinationPathFor(workspaceRoot, target);
   const backupPath = backupPathFor(opDir, target);
+  const rejectedPath = join(opDir, "rejected", ...target.relativePath.split("/"));
 
-  const [candidateHash, destinationHash, backupHash] = await Promise.all([
+  const [candidateHash, destinationHash, backupHash, rejectedHash] = await Promise.all([
     treeHashIfPresent(candidatePath),
     treeHashIfPresent(destinationPath),
     treeHashIfPresent(backupPath),
+    treeHashIfPresent(rejectedPath),
   ]);
 
   if (target.kind === "remove") {
@@ -818,6 +915,12 @@ async function rollbackOneTarget(workspaceRoot: string, opDir: string, target: J
   }
 
   if (candidateHash === null && destinationHash === null) {
+    if (rejectedHash !== null && target.destinationExisted && backupHash === target.oldTreeHash) {
+      await mkdir(dirname(destinationPath), { recursive: true });
+      await renameDurable(backupPath, destinationPath);
+      return;
+    }
+    if (rejectedHash !== null && !target.destinationExisted && backupHash === null) return;
     throw new ActivationError(`目标 ${target.id} 的 candidate 与 destination 都不存在，无法安全判断状态，阻断恢复`);
   }
 

@@ -4,7 +4,7 @@ import type { DistIndexCollectionSummary } from "../emit-dist-index.js";
 import { buildDistIndexFromSummaries } from "../emit-dist-index.js";
 import { buildBook, type ParsedBookForLocalSources } from "../emit-local-sources.js";
 import { canonicalJsonFile } from "../canonical-json.js";
-import { readProjectedBookPackage } from "./source-library.js";
+import { readProjectedBookPackage, treeHash } from "./source-library.js";
 
 const DIST_TARGET_RELATIVE_PATH = "dist";
 const LOCAL_SOURCES_TARGET_RELATIVE_PATH = "local-sources";
@@ -24,17 +24,20 @@ export type MaterializeActivationCandidateInput = {
   readonly routeKey: string;
   /** Absolute path to the sealed Collection build's own `runtime/` subtree (already-compiled, real files). */
   readonly sealedRuntimeRoot: string;
+  readonly sealedRuntimeTreeHash: string;
   /** Absolute path to the sealed Collection build's own `skill/` subtree (already-built). */
   readonly sealedSkillRoot: string;
+  readonly sealedSkillTreeHash: string;
   /** Where the Skill target belongs — `.agents/skills/<name>` or another approved root; resolved by the caller. */
   readonly skillTargetRelativePath: string;
   /** This Collection build's pinned book packages, exactly as recorded in its build manifest. */
-  readonly books: readonly { readonly bookKey: string; readonly packageId: string }[];
+  readonly books: readonly { readonly bookKey: string; readonly packageId: string; readonly packageTreeHash: string }[];
   /** Complete verified active roster after this activation (candidate replaces the same id). */
   readonly collectionProjections?: readonly {
     readonly routeKey: string;
     readonly sealedRuntimeRoot: string;
-    readonly books: readonly { readonly bookKey: string; readonly packageId: string }[];
+    readonly sealedRuntimeTreeHash: string;
+    readonly books: readonly { readonly bookKey: string; readonly packageId: string; readonly packageTreeHash: string }[];
   }[];
   /**
    * Every currently-active Collection's own portable index summary, including this one's —
@@ -45,7 +48,10 @@ export type MaterializeActivationCandidateInput = {
 };
 
 async function assertNoSymlinks(root: string): Promise<void> {
-  const stat = await lstat(root).catch(() => null);
+  const stat = await lstat(root).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
   if (!stat) return;
   if (stat.isSymbolicLink()) {
     throw new MaterializeCandidateError(`候选目录不得包含 symbolic link：${root}`);
@@ -56,15 +62,43 @@ async function assertNoSymlinks(root: string): Promise<void> {
   }
 }
 
-/** Copies `source` into `destination` as real files — never a symlink, dereferencing any found. */
+/** Copies a verified real-file tree; source symlinks are rejected rather than dereferenced. */
 async function copyReal(source: string, destination: string): Promise<void> {
+  await assertNoSymlinks(source);
   await mkdir(destination, { recursive: true });
-  await cp(source, destination, { recursive: true, dereference: true });
+  await cp(source, destination, { recursive: true, dereference: false, verbatimSymlinks: true });
   await assertNoSymlinks(destination);
 }
 
+/** Verifies every copied projection entry in the union destination without requiring unrelated entries to match. */
+async function assertOverlayMatches(source: string, destination: string): Promise<void> {
+  const sourceStat = await lstat(source);
+  const destinationStat = await lstat(destination).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!destinationStat || sourceStat.isSymbolicLink() || destinationStat.isSymbolicLink()) {
+    throw new MaterializeCandidateError(`runtime overlay 缺失或包含 symbolic link：${destination}`);
+  }
+  if (sourceStat.isDirectory()) {
+    if (!destinationStat.isDirectory()) {
+      throw new MaterializeCandidateError(`runtime overlay 类型不匹配：${destination}`);
+    }
+    for (const entry of await readdir(source, { withFileTypes: true })) {
+      await assertOverlayMatches(join(source, entry.name), join(destination, entry.name));
+    }
+    return;
+  }
+  if (!sourceStat.isFile() || !destinationStat.isFile() || (await treeHash(source)) !== (await treeHash(destination))) {
+    throw new MaterializeCandidateError(`runtime overlay hash 不匹配：${destination}`);
+  }
+}
+
 async function pathExists(path: string): Promise<boolean> {
-  return (await lstat(path).catch(() => null)) !== null;
+  return (await lstat(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  })) !== null;
 }
 
 /**
@@ -119,7 +153,7 @@ async function materializeLocalSources(
   for (const projection of [...projections].sort((a, b) => a.routeKey.localeCompare(b.routeKey))) {
     const routeBooks = [] as { bookKey: string; path: string }[];
     for (const book of [...projection.books].sort((a, b) => a.bookKey.localeCompare(b.bookKey))) {
-      const parsed = await readProjectedBookPackage(workspaceRoot, book.packageId, book.bookKey);
+      const parsed = await readProjectedBookPackage(workspaceRoot, book.packageId, book.bookKey, book.packageTreeHash);
       await writeLocalSourcesForBook(localSourcesRoot, projection.routeKey, book.bookKey, parsed);
       routeBooks.push({ bookKey: book.bookKey, path: `books/${book.bookKey}/index.json` });
       const entries = owners.get(book.bookKey) ?? [];
@@ -169,7 +203,7 @@ async function materializeLocalSources(
  */
 export async function materializeActivationCandidate(input: MaterializeActivationCandidateInput): Promise<void> {
   const hasCompleteRoster = input.collectionProjections !== undefined;
-  const projections = input.collectionProjections ?? [{ routeKey: input.routeKey, sealedRuntimeRoot: input.sealedRuntimeRoot, books: input.books }];
+  const projections = input.collectionProjections ?? [{ routeKey: input.routeKey, sealedRuntimeRoot: input.sealedRuntimeRoot, sealedRuntimeTreeHash: input.sealedRuntimeTreeHash, books: input.books }];
   const distRoot = join(input.candidateRoot, DIST_TARGET_RELATIVE_PATH);
   await seedFromCurrentLive(input.workspaceRoot, DIST_TARGET_RELATIVE_PATH, distRoot);
   if (hasCompleteRoster) {
@@ -181,7 +215,20 @@ export async function materializeActivationCandidate(input: MaterializeActivatio
     await rm(join(distRoot, "skills", input.routeKey), { recursive: true, force: true });
   }
   for (const projection of projections) {
-    await cp(projection.sealedRuntimeRoot, distRoot, { recursive: true, dereference: true });
+    if (await treeHash(projection.sealedRuntimeRoot) !== projection.sealedRuntimeTreeHash) {
+      throw new MaterializeCandidateError(`sealed runtime hash 不匹配：${projection.routeKey}`);
+    }
+    const snapshotRoot = join(input.candidateRoot, ".materialize-snapshots", projection.routeKey, "runtime");
+    await copyReal(projection.sealedRuntimeRoot, snapshotRoot);
+    if (await treeHash(snapshotRoot) !== projection.sealedRuntimeTreeHash) {
+      throw new MaterializeCandidateError(`operation-private runtime snapshot hash 不匹配：${projection.routeKey}`);
+    }
+    if (await treeHash(projection.sealedRuntimeRoot) !== projection.sealedRuntimeTreeHash) {
+      throw new MaterializeCandidateError(`sealed runtime 在复制期间发生变化：${projection.routeKey}`);
+    }
+    await copyReal(snapshotRoot, distRoot);
+    await assertOverlayMatches(snapshotRoot, distRoot);
+    await rm(join(input.candidateRoot, ".materialize-snapshots", projection.routeKey), { recursive: true, force: true });
   }
   // Rebuild legacy portable aliases only for uniquely-owned bookKeys.
   const distOwners = new Map<string, { routeKey: string }[]>();
@@ -216,5 +263,14 @@ export async function materializeActivationCandidate(input: MaterializeActivatio
   await materializeLocalSources(input.workspaceRoot, localSourcesRoot, projections, !hasCompleteRoster);
 
   const skillRoot = join(input.candidateRoot, input.skillTargetRelativePath);
+  if (await treeHash(input.sealedSkillRoot) !== input.sealedSkillTreeHash) {
+    throw new MaterializeCandidateError("sealed skill hash 不匹配");
+  }
   await copyReal(input.sealedSkillRoot, skillRoot);
+  if (await treeHash(skillRoot) !== input.sealedSkillTreeHash) {
+    throw new MaterializeCandidateError("operation-private skill snapshot hash 不匹配");
+  }
+  if (await treeHash(input.sealedSkillRoot) !== input.sealedSkillTreeHash) {
+    throw new MaterializeCandidateError("sealed skill 在复制期间发生变化");
+  }
 }

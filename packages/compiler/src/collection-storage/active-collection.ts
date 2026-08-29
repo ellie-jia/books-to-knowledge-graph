@@ -139,7 +139,7 @@ export async function seedCandidateFromActiveBuild(params: {
   await cp(context.build.authorityRoot, temporaryCuration, { recursive: true });
   for (const book of context.build.manifest.books) {
     const destination = join(temporaryCompiled, "books", book.bookKey);
-    await materializeProjectedBookPackage(workspaceRoot, book.packageId, book.bookKey, destination);
+    await materializeProjectedBookPackage(workspaceRoot, book.packageId, book.bookKey, book.packageTreeHash, destination);
     const diagnostics = await readOccurrenceDiagnostics(workspaceRoot, book.packageId, book.occurrenceId);
     await writeFile(join(destination, "parse-report.json"), canonicalJsonFile(diagnostics), "utf8");
   }

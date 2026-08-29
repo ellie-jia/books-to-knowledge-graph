@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
   identityLockSchema,
@@ -127,15 +127,29 @@ export async function loadAuthoritativeIdentity(
   }
   if (!active) return {};
 
-  // Only bookKeys the *previous* sealed build actually pinned are guaranteed a ledger — a bookKey
-  // new to this candidate build (first publish) legitimately has none yet, which is not corruption.
+  // Current pinned books must always have ledgers. Removed books may also remain as sealed history
+  // so a later re-add cannot reset retired-key protection; a genuinely new book has no such file.
   const previousBookKeys = new Set(active.manifest.books.map((book) => book.bookKey));
   const books: Record<string, IdentityLock> = {};
-  for (const book of input.books) {
-    const bookKey = book.manifest.bookKey;
-    if (!previousBookKeys.has(bookKey)) continue;
+  const booksRoot = join(active.authorityRoot, "books");
+  const entries = await readdir(booksRoot, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT" && previousBookKeys.size === 0) return [];
+    throw error;
+  });
+  for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+    if (!entry.isDirectory()) continue;
+    const bookKey = entry.name;
     const bookLockPath = join(active.authorityRoot, "books", bookKey, "identity.lock.json");
-    books[bookKey] = identityLockSchema.parse(JSON.parse(await readFile(bookLockPath, "utf8")) as unknown);
+    const raw = await readFile(bookLockPath, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT" && !previousBookKeys.has(bookKey)) return null;
+      throw error;
+    });
+    if (raw !== null) books[bookKey] = identityLockSchema.parse(JSON.parse(raw) as unknown);
+  }
+  for (const bookKey of previousBookKeys) {
+    if (!books[bookKey]) {
+      throw new IdentityLedgerCorruptionError(`active build 缺少 manifest-pinned book identity ledger：${bookKey}`);
+    }
   }
 
   const collectionLockPath = join(active.authorityRoot, "collections", active.manifest.routeKey, "identity.lock.json");
@@ -398,7 +412,9 @@ export function buildIdentityCandidates(
   presentationKeys: readonly string[] = [],
   promotionFinalizations: Readonly<Record<string, BookPromotionFinalization>> = {},
 ): IdentityCandidates {
-  const books: Record<string, IdentityLock> = {};
+  // Carry removed-book ledgers forward inside sealed authority. They are not part of the current
+  // manifest roster, but preserve Collection-local retired-key history for a later re-add.
+  const books: Record<string, IdentityLock> = { ...(previous.books ?? {}) };
   for (const book of input.books) {
     const bookKey = book.manifest.bookKey;
     const manifestHash = computeBookManifestHash(book, data);

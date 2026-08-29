@@ -265,6 +265,7 @@ describe("importLegacySeeds", () => {
       workspaceRoot,
       ingested.packageId,
       "legacy-alpha-alias",
+      ingested.treeHash,
       aliasRoot,
     );
     const currentReport = JSON.parse(await readFile(join(originalRoot, "parse-report.json"), "utf8")) as Record<string, unknown>;
@@ -296,7 +297,7 @@ describe("importLegacySeeds", () => {
       physicalUnitCount: expect.any(Number),
       structureSource: expect.any(String),
     });
-    expect((await readProjectedBookPackage(workspaceRoot, staged.packageId, "legacy-alpha-alias")).manifest.bookKey)
+    expect((await readProjectedBookPackage(workspaceRoot, staged.packageId, "legacy-alpha-alias", ingested.treeHash)).manifest.bookKey)
       .toBe("legacy-alpha-alias");
   }, 90_000);
 

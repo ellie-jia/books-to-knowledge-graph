@@ -34,7 +34,7 @@ const KNOWN_FORMATS = new Set([
  * stay recognized-but-not-eligible; this scanner only classifies by extension (the Python `analyze`
  * CLI is what actually verifies magic bytes/container structure and fails closed on mismatch).
  */
-const ELIGIBLE_FORMATS = new Set([
+export const ELIGIBLE_SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
   ".epub", ".pdf", ".docx", ".html", ".htm", ".xhtml", ".md", ".markdown", ".txt", ".text",
   ".rst", ".adoc", ".asciidoc",
 ]);
@@ -265,7 +265,7 @@ export async function captureSourceSnapshot(
     files.push({
       relativePath,
       extension,
-      eligible: ELIGIBLE_FORMATS.has(extension),
+      eligible: ELIGIBLE_SOURCE_EXTENSIONS.has(extension),
       size: stat.size,
       mtimeMs: stat.mtimeMs,
       sha256: await sha256OfFile(absolutePath),

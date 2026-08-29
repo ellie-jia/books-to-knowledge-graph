@@ -121,10 +121,17 @@ export async function stageLegacyBookPackage(input: StageLegacyBookPackageInput)
     throw new LegacySeedImportError(`${input.bookKey}：legacy manifest 的 sourceSha256 与来源文件不一致`);
   }
   const packageId = packageIdSchema.parse(`pkg_${parserPackageRequestKey(sourceSha256, parserFingerprint)}`);
+  const packageTreeHash = await treeHash(containedJoin(input.workspaceRoot, "library", "book-packages", packageId)).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    },
+  );
 
   let projected: Awaited<ReturnType<typeof readProjectedBookPackage>>;
   try {
-    projected = await readProjectedBookPackage(input.workspaceRoot, packageId, input.bookKey);
+    if (!packageTreeHash) throw Object.assign(new Error("canonical package absent"), { code: "ENOENT" });
+    projected = await readProjectedBookPackage(input.workspaceRoot, packageId, input.bookKey, packageTreeHash);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     await cp(input.legacyPackageRoot, input.candidatePackageRoot, { recursive: true });
@@ -215,6 +222,7 @@ export async function stageLegacyBookPackage(input: StageLegacyBookPackageInput)
     input.workspaceRoot,
     packageId,
     input.bookKey,
+    packageTreeHash!,
     input.candidatePackageRoot,
   );
   await writeFile(

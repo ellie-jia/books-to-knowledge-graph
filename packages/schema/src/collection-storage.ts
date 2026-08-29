@@ -64,6 +64,7 @@ export const collectionBuildBookSchema = z
     parserProfile: z.string().min(1),
     parserFingerprint: z.string().min(1),
     packageId: packageIdSchema,
+    packageTreeHash: sha256Schema,
     occurrenceId: occurrenceIdSchema,
   })
   .strict();

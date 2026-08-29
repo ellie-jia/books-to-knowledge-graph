@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cp, link, lstat, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import {
   packageIdSchema,
   sourceFormatSchema,
@@ -14,6 +14,7 @@ import { z } from "zod";
 import { canonicalJson, canonicalJsonFile } from "../canonical-json.js";
 import { readBookPackageFiles, type LoadedBook } from "../curation/load-curation.js";
 import { validateBookPackageConsistency } from "../validate-book-package.js";
+import { ELIGIBLE_SOURCE_EXTENSIONS } from "../source-resolution/source-snapshot.js";
 import { containedJoin, libraryBookPackageRoot, librarySourceRoot } from "./paths.js";
 
 export class SourceLibraryCorruptionError extends Error {
@@ -88,8 +89,29 @@ async function pathExists(path: string): Promise<boolean> {
   try {
     await lstat(path);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+async function assertLibraryPathSafe(workspaceRoot: string, target: string): Promise<void> {
+  const root = resolve(workspaceRoot);
+  const offset = relative(root, resolve(target));
+  if (offset === ".." || offset.startsWith("../") || offset === "") {
+    throw new SourceLibraryCorruptionError(`library path 越出 workspace：${target}`);
+  }
+  let current = root;
+  for (const segment of offset.split("/")) {
+    current = join(current, segment);
+    const info = await lstat(current).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (!info) break;
+    if (info.isSymbolicLink()) {
+      throw new SourceLibraryCorruptionError(`library path 祖先不得是 symbolic link：${current}`);
+    }
   }
 }
 
@@ -152,16 +174,32 @@ async function copyDurable(sourceDir: string, destination: string): Promise<void
   }
 }
 
-/** A source is content-addressed by its own hash: existence at that path is proof of validity. */
+/** A source is content-addressed by its own hash and its stored bytes are revalidated on reuse. */
 async function ensureSourceIngested(
   workspaceRoot: string,
   sourceSha256: string,
   sourceBytes: Uint8Array,
   sourceExtension: string,
 ): Promise<string> {
+  if (!ELIGIBLE_SOURCE_EXTENSIONS.has(sourceExtension)) {
+    throw new SourceLibraryCorruptionError(`不支持或不安全的 source extension：${sourceExtension}`);
+  }
   const sourceRoot = librarySourceRoot(workspaceRoot, sourceSha256);
-  const originalPath = join(sourceRoot, `original${sourceExtension}`);
-  if (await pathExists(originalPath)) return sourceRoot;
+  const originalPath = containedJoin(sourceRoot, `original${sourceExtension}`);
+  await assertLibraryPathSafe(workspaceRoot, originalPath);
+  if (await pathExists(originalPath)) {
+    const info = await lstat(originalPath);
+    if (!info.isFile() || info.isSymbolicLink()) {
+      throw new SourceLibraryCorruptionError(`既有 source original 不是普通文件：${originalPath}`);
+    }
+    const existingHash = sha256Bytes(await readFile(originalPath));
+    if (existingHash !== sourceSha256) {
+      throw new SourceLibraryCorruptionError(
+        `既有 source original 内容与地址不一致（期望 ${sourceSha256}，实际 ${existingHash}）：${originalPath}`,
+      );
+    }
+    return sourceRoot;
+  }
 
   const tmp = `${originalPath}.tmp-${randomBytes(8).toString("hex")}`;
   await mkdir(dirname(tmp), { recursive: true });
@@ -246,6 +284,7 @@ async function publishOccurrenceDiagnostics(
 ): Promise<OccurrenceDiagnosticsReference> {
   const { canonicalReport, occurrenceId } = prepared;
   const path = occurrenceDiagnosticsPath(workspaceRoot, packageId, occurrenceId);
+  await assertLibraryPathSafe(workspaceRoot, path);
   const parent = dirname(path);
   const tmp = join(parent, `.${OCCURRENCE_DIAGNOSTICS_FILE_NAME}.tmp-${randomBytes(8).toString("hex")}`);
   await mkdir(parent, { recursive: true });
@@ -294,6 +333,7 @@ export async function readOccurrenceDiagnostics(
   occurrenceId: string,
 ): Promise<ParseOccurrenceDiagnostics> {
   const path = occurrenceDiagnosticsPath(workspaceRoot, packageId, occurrenceId);
+  await assertLibraryPathSafe(workspaceRoot, path);
   const raw = await readFile(path, "utf8");
   const parsed = parseOccurrenceDiagnosticsSchema.safeParse(JSON.parse(raw) as unknown);
   if (!parsed.success) {
@@ -400,6 +440,7 @@ async function ensurePackageIngested(
   canonicalCandidateRoot: string,
 ): Promise<{ readonly packageRoot: string; readonly treeHash: string }> {
   const packageRoot = libraryBookPackageRoot(workspaceRoot, packageId);
+  await assertLibraryPathSafe(workspaceRoot, packageRoot);
   const candidateHash = await treeHash(canonicalCandidateRoot);
   if (await pathExists(packageRoot)) {
     const existingHash = await treeHash(packageRoot);
@@ -469,6 +510,7 @@ export async function readProjectedBookPackage(
   workspaceRoot: string,
   packageId: string,
   bookKey: string,
+  expectedTreeHash: string,
 ): Promise<{
   readonly manifest: BookManifest;
   readonly chapters: ChaptersFile;
@@ -476,6 +518,13 @@ export async function readProjectedBookPackage(
   readonly paragraphs: readonly ParagraphRecord[];
 }> {
   const packageRoot = libraryBookPackageRoot(workspaceRoot, packageId);
+  await assertLibraryPathSafe(workspaceRoot, packageRoot);
+  const actualTreeHash = await treeHash(packageRoot);
+  if (actualTreeHash !== expectedTreeHash) {
+    throw new SourceLibraryCorruptionError(
+      `library book package ${packageId} tree hash 不匹配（期望 ${expectedTreeHash}，实际 ${actualTreeHash}）`,
+    );
+  }
   const { manifest, chapters, anchors, paragraphs } = await readBookPackageFiles(packageRoot);
   const nonCanonicalBookKey = [
     ["manifest", manifest.bookKey],
@@ -508,9 +557,10 @@ export async function materializeProjectedBookPackage(
   workspaceRoot: string,
   packageId: string,
   bookKey: string,
+  expectedTreeHash: string,
   destinationRoot: string,
 ): Promise<void> {
-  const projected = await readProjectedBookPackage(workspaceRoot, packageId, bookKey);
+  const projected = await readProjectedBookPackage(workspaceRoot, packageId, bookKey, expectedTreeHash);
   await mkdir(destinationRoot, { recursive: true });
   await Promise.all([
     writeFile(join(destinationRoot, "manifest.json"), canonicalJsonFile(projected.manifest), "utf8"),

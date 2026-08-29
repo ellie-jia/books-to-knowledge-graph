@@ -594,6 +594,7 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
     });
     const occurrenceId = `occ_${createHash("sha256").update(occurrenceRaw).digest("hex")}`;
     const packageIdByBookKey = new Map<string, string>();
+    const packageTreeHashByBookKey = new Map<string, string>();
     for (const bookKey of bookKeys) {
       const dir = join(authorityRoot, "books", bookKey);
       await mkdir(dir, { recursive: true });
@@ -658,6 +659,7 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
         `${book.paragraphs.map((paragraph) => JSON.stringify(paragraph)).join("\n")}\n`,
         "utf8",
       );
+      packageTreeHashByBookKey.set(bookKey, await treeHash(packageRoot));
       const libraryOccurrence = join(
         root,
         "library/book-package-occurrences",
@@ -685,6 +687,7 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
           parserProfile: book.manifest.parserProfile,
           parserFingerprint: book.manifest.parserFingerprint,
           packageId: packageIdByBookKey.get(bookKey)!,
+          packageTreeHash: packageTreeHashByBookKey.get(bookKey)!,
           occurrenceId,
         };
       }),
@@ -797,6 +800,48 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
 
       expect(Object.keys(authoritative.books ?? {})).toEqual([onlyBookKey]);
       expect(authoritative.collection).toEqual(activeLedger());
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("retains a removed book ledger and rejects retired-key reuse when that book is re-added", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-readd-"));
+    try {
+      const input = await loadInput();
+      const retainedKey = input.books[1]!.bookMap.items[0]!.key;
+      const removedBookKey = input.books[1]!.manifest.bookKey;
+      const retained: IdentityLock = {
+        schemaVersion: 1,
+        publishedKeys: {
+          items: { [retainedKey]: { status: "retired", firstPublishedManifestHash: `sha256:${"4".repeat(64)}` } },
+          relations: {},
+          sources: {},
+          presentations: {},
+        },
+      };
+      // Start from a genuine A+B active build, then construct the remove-B candidate from its
+      // verified authority. The loader must return B even though it is absent from the new input.
+      await writeSealedBuild(root, input, retained);
+      const keptBookKey = input.books[0]!.manifest.bookKey;
+      const removedInput: CompileInput = {
+        ...input,
+        collection: { ...input.collection, bookKeys: [keptBookKey] },
+        books: [input.books[0]!],
+      };
+      const beforeRemoval = await loadAuthoritativeIdentity(root, removedInput);
+      const removalCandidates = buildIdentityCandidates(removedInput, build(input), beforeRemoval);
+      expect(removalCandidates.books[removedBookKey]).toEqual(retained);
+
+      // Model the sealed remove-B build: manifest roster is A, authority intentionally retains
+      // both A and B ledgers. Re-adding B must recover that history and reject its retired key.
+      await writeSealedBuild(root, input, retained, {
+        bookKeys: input.books.map((book) => book.manifest.bookKey),
+        manifestBookKeys: [keptBookKey],
+      });
+      const authoritative = await loadAuthoritativeIdentity(root, input);
+      expect(authoritative.books?.[removedBookKey]).toEqual(retained);
+      expect(() => buildIdentityCandidates(input, build(input), authoritative)).toThrow(/退休/);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

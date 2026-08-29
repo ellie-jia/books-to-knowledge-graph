@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -208,6 +208,44 @@ describe("ingestSourcePackage", () => {
 
     const written = await readFile(join(result.sourceRoot, "original.epub"));
     expect(new Uint8Array(written)).toEqual(input.sourceBytes);
+  });
+
+  it("revalidates an existing original source instead of trusting its content address path", async () => {
+    const input = await baseInput();
+    const result = await ingestSourcePackage(input);
+    await writeFile(join(result.sourceRoot, "original.epub"), "tampered", "utf8");
+
+    await expect(ingestSourcePackage(input)).rejects.toThrow(SourceLibraryCorruptionError);
+  });
+
+  it("rejects a symlinked library ancestor without writing through it", async () => {
+    const input = await baseInput();
+    const outside = await tempDir("bkg-source-library-outside-");
+    const linked = await symlink(outside, join(input.workspaceRoot, "library")).then(
+      () => true,
+      () => false,
+    );
+    if (!linked) return;
+
+    await expect(ingestSourcePackage(input)).rejects.toThrow(/symbolic link|library/i);
+    expect(await readdir(outside)).toEqual([]);
+  });
+
+  it("rejects a source extension that attempts to escape its content-addressed directory", async () => {
+    const input = await baseInput();
+    await expect(ingestSourcePackage({ ...input, sourceExtension: "/../../escaped.json" })).rejects.toThrow(
+      SourceLibraryCorruptionError,
+    );
+    await expect(readFile(join(input.workspaceRoot, "library", "escaped.json"), "utf8")).rejects.toThrow();
+  });
+
+  it("accepts the source-snapshot text-family extensions without a duplicated allowlist drifting", async () => {
+    for (const extension of [".htm", ".xhtml", ".md", ".markdown", ".text", ".rst", ".adoc", ".asciidoc"]) {
+      const input = await baseInput();
+      await expect(ingestSourcePackage({ ...input, sourceExtension: extension })).resolves.toMatchObject({
+        sourceSha256: expect.stringMatching(/^sha256:/),
+      });
+    }
   });
 
   it("rejects an existing packageId whose stored bytes disagree with a fresh candidate", async () => {
@@ -467,12 +505,12 @@ describe("readProjectedBookPackage", () => {
     });
     expect(second.packageId).toBe(first.packageId);
 
-    const projectedOne = await readProjectedBookPackage(workspaceRoot, first.packageId, "alias-one");
+    const projectedOne = await readProjectedBookPackage(workspaceRoot, first.packageId, "alias-one", first.treeHash);
     expect(projectedOne.manifest.bookKey).toBe("alias-one");
     expect(projectedOne.chapters.bookKey).toBe("alias-one");
     expect(projectedOne.anchors.bookKey).toBe("alias-one");
 
-    const projectedTwo = await readProjectedBookPackage(workspaceRoot, first.packageId, "alias-two");
+    const projectedTwo = await readProjectedBookPackage(workspaceRoot, first.packageId, "alias-two", first.treeHash);
     expect(projectedTwo.manifest.bookKey).toBe("alias-two");
     expect(projectedTwo.chapters.bookKey).toBe("alias-two");
     expect(projectedTwo.anchors.bookKey).toBe("alias-two");
@@ -494,7 +532,7 @@ describe("readProjectedBookPackage", () => {
       await writeFile(join(uncanonicalRoot, fileName), await readFile(join(rawCandidate, fileName)));
     }
 
-    await expect(readProjectedBookPackage(workspaceRoot, packageId, "whatever")).rejects.toThrow(
+    await expect(readProjectedBookPackage(workspaceRoot, packageId, "whatever", await treeHash(uncanonicalRoot))).rejects.toThrow(
       SourceLibraryCorruptionError,
     );
   });
@@ -513,7 +551,7 @@ describe("readProjectedBookPackage", () => {
       const parsed = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
       await writeFile(path, JSON.stringify({ ...parsed, bookKey: "leaked-alias" }), "utf8");
 
-      await expect(readProjectedBookPackage(workspaceRoot, ingested.packageId, "alias-one")).rejects.toThrow(
+      await expect(readProjectedBookPackage(workspaceRoot, ingested.packageId, "alias-one", ingested.treeHash)).rejects.toThrow(
         SourceLibraryCorruptionError,
       );
     }
@@ -532,7 +570,7 @@ describe("readProjectedBookPackage", () => {
     const parsed = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
     await writeFile(path, JSON.stringify({ ...parsed, sourceFile: "collection-local/book.epub" }), "utf8");
 
-    await expect(readProjectedBookPackage(workspaceRoot, ingested.packageId, "alias-one")).rejects.toThrow(
+    await expect(readProjectedBookPackage(workspaceRoot, ingested.packageId, "alias-one", ingested.treeHash)).rejects.toThrow(
       SourceLibraryCorruptionError,
     );
   });

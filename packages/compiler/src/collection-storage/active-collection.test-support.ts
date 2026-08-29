@@ -123,6 +123,7 @@ export async function createActiveCollectionFixture(params: {
       parserProfile: sourceManifest.parserProfile,
       parserFingerprint: sourceManifest.parserFingerprint,
       packageId,
+      packageTreeHash: await treeHash(packageRoot),
       occurrenceId,
     });
   }

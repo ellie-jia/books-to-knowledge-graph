@@ -11,7 +11,7 @@ import {
 import { parse as parseYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
-import { collectionBuildRoot, containedJoin } from "./paths.js";
+import { collectionBuildRoot, containedJoin, libraryBookPackageRoot } from "./paths.js";
 import {
   parserPackageRequestKey,
   readOccurrenceDiagnostics,
@@ -233,10 +233,17 @@ async function verifyBuildAtRoot(params: VerifyBuildParams, buildRoot: string): 
     }
     let projectedPackage;
     try {
+      const actualPackageTreeHash = await treeHash(libraryBookPackageRoot(params.workspaceRoot, book.packageId));
+      if (actualPackageTreeHash !== book.packageTreeHash) {
+        throw new SealedBuildCorruptionError(
+          `canonical package tree hash 与 build manifest 不一致：${book.packageId}`,
+        );
+      }
       projectedPackage = await readProjectedBookPackage(
         params.workspaceRoot,
         book.packageId,
         book.bookKey,
+        book.packageTreeHash,
       );
     } catch (error) {
       throw new SealedBuildCorruptionError(

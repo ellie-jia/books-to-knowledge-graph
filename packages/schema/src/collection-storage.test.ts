@@ -31,6 +31,7 @@ function buildBook() {
     parserProfile: "epub-v4",
     parserFingerprint: VALID_SHA256,
     packageId: VALID_PACKAGE_ID,
+    packageTreeHash: VALID_SHA256,
     occurrenceId: VALID_OCCURRENCE_ID,
   };
 }

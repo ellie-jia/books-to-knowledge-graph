@@ -692,6 +692,7 @@ async function hydratePredecessorPackages(workspaceRoot: string, located: Locate
       workspaceRoot,
       book.packageId,
       book.bookKey,
+      book.packageTreeHash,
       destination,
     );
     const diagnostics = await readOccurrenceDiagnostics(

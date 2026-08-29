@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { materializeActivationCandidate, MaterializeCandidateError } from "./materialize-current.js";
-import { CANONICAL_PACKAGE_BOOK_KEY, CANONICAL_PACKAGE_SOURCE_FILE } from "./source-library.js";
+import { CANONICAL_PACKAGE_BOOK_KEY, CANONICAL_PACKAGE_SOURCE_FILE, treeHash } from "./source-library.js";
 import { libraryBookPackageRoot } from "./paths.js";
 
 const ROUTE = "negotiation-strategy--a13f2c";
@@ -23,6 +23,10 @@ async function tempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
+}
+
+async function pinnedBook(workspaceRoot: string, bookKey = BOOK, packageId = PACKAGE_ID) {
+  return { bookKey, packageId, packageTreeHash: await treeHash(libraryBookPackageRoot(workspaceRoot, packageId)) };
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -128,9 +132,11 @@ describe("materializeActivationCandidate", () => {
       candidateRoot,
       routeKey: ROUTE,
       sealedRuntimeRoot: runtimeRoot,
+      sealedRuntimeTreeHash: await treeHash(runtimeRoot),
       sealedSkillRoot: skillRoot,
+      sealedSkillTreeHash: await treeHash(skillRoot),
       skillTargetRelativePath: ".agents/skills/fixture-skill",
-      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      books: [await pinnedBook(workspaceRoot)],
       distIndexSummaries: [summaryFor(1)],
     });
 
@@ -155,10 +161,12 @@ describe("materializeActivationCandidate", () => {
       workspaceRoot,
       candidateRoot,
       sealedRuntimeRoot: runtimeRoot,
+      sealedRuntimeTreeHash: await treeHash(runtimeRoot),
       routeKey: ROUTE,
       sealedSkillRoot: skillRoot,
+      sealedSkillTreeHash: await treeHash(skillRoot),
       skillTargetRelativePath: ".agents/skills/fixture-skill",
-      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      books: [await pinnedBook(workspaceRoot)],
       distIndexSummaries: [summaryFor(1)],
     });
 
@@ -166,10 +174,11 @@ describe("materializeActivationCandidate", () => {
     expect(index).toEqual({ schemaVersion: 1, collections: [summaryFor(1)] });
   });
 
-  it("dereferences a symlink inside the sealed build rather than copying it as a symlink", async () => {
+  it("rejects a symlink inside the sealed build instead of dereferencing it", async () => {
     const workspaceRoot = await tempDir("bkg-materialize-workspace-");
     await seedLibraryPackage(workspaceRoot);
     const { runtimeRoot, skillRoot } = await seedSealedBuild();
+    const runtimeTreeHash = await treeHash(runtimeRoot);
     const outside = await tempDir("bkg-materialize-outside-");
     await writeFile(join(outside, "linked.txt"), "real content", "utf8");
     const linked = await symlink(join(outside, "linked.txt"), join(runtimeRoot, "linked.txt")).then(
@@ -179,19 +188,19 @@ describe("materializeActivationCandidate", () => {
     if (!linked) return; // platform without symlink privileges
 
     const candidateRoot = await tempDir("bkg-materialize-candidate-");
-    await materializeActivationCandidate({
+    await expect(materializeActivationCandidate({
       workspaceRoot,
       candidateRoot,
       sealedRuntimeRoot: runtimeRoot,
+      sealedRuntimeTreeHash: runtimeTreeHash,
       sealedSkillRoot: skillRoot,
+      sealedSkillTreeHash: await treeHash(skillRoot),
       routeKey: ROUTE,
       skillTargetRelativePath: ".agents/skills/fixture-skill",
-      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      books: [await pinnedBook(workspaceRoot)],
       distIndexSummaries: [summaryFor(1)],
-    });
-
-    expect(await containsSymlink(join(candidateRoot, "dist"))).toBe(false);
-    expect(await readFile(join(candidateRoot, "dist", "linked.txt"), "utf8")).toBe("real content");
+    })).rejects.toThrow(/symbolic link|非常规/);
+    await expect(readFile(join(candidateRoot, "dist", "linked.txt"), "utf8")).rejects.toThrow();
   });
 
   it("reuses the same local-sources bytes for two Collections pinning the same packageId", async () => {
@@ -210,9 +219,11 @@ describe("materializeActivationCandidate", () => {
         workspaceRoot,
         candidateRoot,
         sealedRuntimeRoot: sealed.runtimeRoot,
+        sealedRuntimeTreeHash: await treeHash(sealed.runtimeRoot),
         sealedSkillRoot: sealed.skillRoot,
+        sealedSkillTreeHash: await treeHash(sealed.skillRoot),
         skillTargetRelativePath: ".agents/skills/fixture-skill",
-        books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+        books: [await pinnedBook(workspaceRoot)],
         routeKey: ROUTE,
         distIndexSummaries: [summaryFor(1)],
       });
@@ -249,9 +260,11 @@ describe("materializeActivationCandidate", () => {
       candidateRoot,
       routeKey: ROUTE_B,
       sealedRuntimeRoot: runtimeRoot,
+      sealedRuntimeTreeHash: await treeHash(runtimeRoot),
       sealedSkillRoot: skillRoot,
+      sealedSkillTreeHash: await treeHash(skillRoot),
       skillTargetRelativePath: ".agents/skills/fixture-skill-b",
-      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      books: [await pinnedBook(workspaceRoot)],
       distIndexSummaries: [
         summaryFor(1),
         { ...summaryFor(1), collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9b", routeKey: ROUTE_B },
@@ -289,9 +302,11 @@ describe("materializeActivationCandidate", () => {
       candidateRoot,
       routeKey: ROUTE,
       sealedRuntimeRoot: runtimeRoot,
+      sealedRuntimeTreeHash: await treeHash(runtimeRoot),
       sealedSkillRoot: skillRoot,
+      sealedSkillTreeHash: await treeHash(skillRoot),
       skillTargetRelativePath: ".agents/skills/fixture-skill",
-      books: [{ bookKey: BOOK, packageId: PACKAGE_ID }],
+      books: [await pinnedBook(workspaceRoot)],
       distIndexSummaries: [summaryFor(1)],
     });
 
@@ -307,18 +322,20 @@ describe("materializeActivationCandidate", () => {
     const sealedA = await seedSealedBuild(ROUTE);
     const sealedB = await seedSealedBuild(ROUTE_B);
     const candidateRoot = await tempDir("bkg-materialize-candidate-");
-    const books = [{ bookKey: BOOK, packageId: PACKAGE_ID }];
+    const books = [await pinnedBook(workspaceRoot)];
     await materializeActivationCandidate({
       workspaceRoot,
       candidateRoot,
       routeKey: ROUTE_B,
       sealedRuntimeRoot: sealedB.runtimeRoot,
+      sealedRuntimeTreeHash: await treeHash(sealedB.runtimeRoot),
       sealedSkillRoot: sealedB.skillRoot,
+      sealedSkillTreeHash: await treeHash(sealedB.skillRoot),
       skillTargetRelativePath: ".agents/skills/fixture-skill-b",
       books,
       collectionProjections: [
-        { routeKey: ROUTE, sealedRuntimeRoot: sealedA.runtimeRoot, books },
-        { routeKey: ROUTE_B, sealedRuntimeRoot: sealedB.runtimeRoot, books },
+        { routeKey: ROUTE, sealedRuntimeRoot: sealedA.runtimeRoot, sealedRuntimeTreeHash: await treeHash(sealedA.runtimeRoot), books },
+        { routeKey: ROUTE_B, sealedRuntimeRoot: sealedB.runtimeRoot, sealedRuntimeTreeHash: await treeHash(sealedB.runtimeRoot), books },
       ],
       distIndexSummaries: [summaryFor(1), { ...summaryFor(1), routeKey: ROUTE_B, collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9b" }],
     });

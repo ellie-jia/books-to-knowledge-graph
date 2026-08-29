@@ -308,10 +308,10 @@ async function ingestCandidateBooks(
   workspaceRoot: string,
   runRoot: string,
   bookFiles: readonly { readonly relativePath: string; readonly bookKey: string }[],
-): Promise<ReadonlyMap<string, { readonly packageId: string; readonly occurrence: OccurrenceDiagnosticsReference }>> {
+): Promise<ReadonlyMap<string, { readonly packageId: string; readonly packageTreeHash: string; readonly occurrence: OccurrenceDiagnosticsReference }>> {
   const packageIdByBookKey = new Map<
     string,
-    { readonly packageId: string; readonly occurrence: OccurrenceDiagnosticsReference }
+    { readonly packageId: string; readonly packageTreeHash: string; readonly occurrence: OccurrenceDiagnosticsReference }
   >();
   for (const file of [...bookFiles].sort((left, right) => left.bookKey.localeCompare(right.bookKey))) {
     const packageCandidateRoot = join(runRoot, "compiled", "books", file.bookKey);
@@ -329,6 +329,7 @@ async function ingestCandidateBooks(
     });
     packageIdByBookKey.set(file.bookKey, {
       packageId: ingested.packageId,
+      packageTreeHash: ingested.treeHash,
       occurrence: ingested.occurrenceDiagnostics,
     });
   }
@@ -452,15 +453,12 @@ async function sealBuildManifest(params: {
 async function stageIdentityLedgerForSealing(
   authorityRoot: string,
   routeKey: string,
-  bookKeys: readonly string[],
   identityCandidates: IdentityCandidates,
 ): Promise<void> {
   const collectionLockPath = join(authorityRoot, "collections", routeKey, "identity.lock.json");
   await mkdir(dirname(collectionLockPath), { recursive: true });
   await writeFile(collectionLockPath, canonicalJsonFile(identityCandidates.collection), "utf8");
-  for (const bookKey of bookKeys) {
-    const bookIdentity = identityCandidates.books[bookKey];
-    if (!bookIdentity) throw new DirectActivationError(`${bookKey} 缺少已计算的 identity candidate`);
+  for (const [bookKey, bookIdentity] of Object.entries(identityCandidates.books).sort(([left], [right]) => left.localeCompare(right))) {
     const bookLockPath = join(authorityRoot, "books", bookKey, "identity.lock.json");
     await mkdir(dirname(bookLockPath), { recursive: true });
     await writeFile(bookLockPath, canonicalJsonFile(bookIdentity), "utf8");
@@ -728,7 +726,7 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   // The private candidate was seeded from the predecessor build (or created by the importer).
   // Replace its ledgers with the validated candidates, then preserve occurrence diagnostics in
   // the same sealed authority tree. No global authority tree is read or written here.
-  await stageIdentityLedgerForSealing(authorityStagingRoot, effectiveRouteKey, bookKeys, identityCandidates);
+  await stageIdentityLedgerForSealing(authorityStagingRoot, effectiveRouteKey, identityCandidates);
   await stageOccurrenceDiagnosticsForSealing(
     authorityStagingRoot,
     new Map([...packageIdByBookKey].map(([bookKey, value]) => [bookKey, value.occurrence])),
@@ -755,6 +753,7 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
       parserProfile: book.manifest.parserProfile,
       parserFingerprint: book.manifest.parserFingerprint,
       packageId: packageIdByBookKey.get(book.manifest.bookKey)!.packageId,
+      packageTreeHash: packageIdByBookKey.get(book.manifest.bookKey)!.packageTreeHash,
       occurrenceId: packageIdByBookKey.get(book.manifest.bookKey)!.occurrence.occurrenceId,
     })),
   );
@@ -840,20 +839,24 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     candidateRoot: handle.candidateRoot,
     routeKey: effectiveRouteKey,
     sealedRuntimeRoot: persistedBuild.runtimeRoot,
+    sealedRuntimeTreeHash: persistedBuild.manifest.artifacts.runtime,
     sealedSkillRoot: persistedBuild.skillRoot,
+    sealedSkillTreeHash: persistedBuild.manifest.artifacts.skill,
     skillTargetRelativePath: skillTarget.relativePath,
-    books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
+    books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId, packageTreeHash: book.packageTreeHash })),
     distIndexSummaries: [...rosterSummaries, distIndexSummary],
     collectionProjections: [
       ...activeRoster.map((context) => ({
         routeKey: context.routeKey,
         sealedRuntimeRoot: context.build.runtimeRoot,
-        books: context.build.manifest.books.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
+        sealedRuntimeTreeHash: context.build.manifest.artifacts.runtime,
+        books: context.build.manifest.books.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId, packageTreeHash: book.packageTreeHash })),
       })),
       {
         routeKey: effectiveRouteKey,
         sealedRuntimeRoot: persistedBuild.runtimeRoot,
-        books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
+        sealedRuntimeTreeHash: persistedBuild.manifest.artifacts.runtime,
+        books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId, packageTreeHash: book.packageTreeHash })),
       },
     ],
     });
