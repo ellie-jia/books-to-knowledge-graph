@@ -441,11 +441,16 @@ describe("loadAuthoritativeIdentity reads the currently active build's own autho
       collectionId: input.collection.id,
       routeKey: input.routeKey,
       curationDescriptorFingerprint: `sha256:${"3".repeat(64)}`,
+      sourceInputs: ["books"],
       books: manifestBookKeys.map((bookKey) => {
         const book = input.books.find((candidate) => candidate.manifest.bookKey === bookKey)!;
         return {
           bookKey,
+          relativePath: `books/${bookKey}.epub`,
           sourceSha256: book.manifest.sourceSha256,
+          sourceFormat: book.manifest.sourceFormat,
+          parserProfile: book.manifest.parserProfile,
+          parserFingerprint: book.manifest.parserFingerprint,
           packageId: packageIdByBookKey.get(bookKey)!,
           occurrenceId,
         };

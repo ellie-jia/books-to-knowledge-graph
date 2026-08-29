@@ -65,13 +65,13 @@ export function ChapterDigest({
     }
     const controller = new AbortController();
     setState({ status: "loading" });
-    loadChapterDigest(bookKey, chapter.chapterKey, controller.signal)
+    loadChapterDigest(routeKey, bookKey, chapter.chapterKey, controller.signal)
       .then((digest) => setState({ status: "ready", digest }))
       .catch((error: unknown) => {
         if (!isAbortError(error)) setState({ status: "error" });
       });
     return () => controller.abort();
-  }, [bookKey, chapter.chapterKey, chapter.digestState, retry]);
+  }, [routeKey, bookKey, chapter.chapterKey, chapter.digestState, retry]);
 
   if (state.status === "loading") {
     return <section aria-live="polite" data-testid="chapter-digest-loading"><h3>{t("common:chapterDigest.title")}</h3><p>{t("common:chapterDigest.loading")}</p></section>;

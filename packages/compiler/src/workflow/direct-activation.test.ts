@@ -9,6 +9,7 @@ import { curationToCompileInput } from "../compile-input.js";
 import { loadCandidateCuration } from "../curation/load-curation.js";
 import { readCurrent } from "../activation/transaction.js";
 import { collectionBuildRoot } from "../collection-storage/paths.js";
+import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
 import { treeHash } from "../collection-storage/source-library.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
@@ -19,6 +20,7 @@ import {
   DirectActivationError,
   loadDirectBuildIdentityBaseline,
   prepareAuthorityStaging,
+  assertRunPredecessorIsStillCurrent,
 } from "./direct-activation.js";
 
 const REPO_ROOT = resolve(new URL("../../../..", import.meta.url).pathname);
@@ -193,6 +195,19 @@ async function seedRealCandidate(): Promise<{ readonly workspaceRoot: string; re
 }
 
 describe("completeDirectBuild", () => {
+  it("fails closed when the run predecessor no longer matches current.json", async () => {
+    const workspaceRoot = await tempDir("bkg-predecessor-binding-");
+    const active = await createActiveCollectionFixture({
+      workspaceRoot,
+      collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+      routeKey: "fixture--a13f2c",
+    });
+    const run = {
+      targetCollectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
+      predecessor: { buildId: active.buildId, manifestHash: `sha256:${"f".repeat(64)}` },
+    } as unknown as import("@bkg/schema").WorkflowRun;
+    await expect(assertRunPredecessorIsStillCurrent(workspaceRoot, run)).rejects.toThrow(/predecessor 已变化/);
+  });
   it("compiles, seals, and activates a real single-book candidate end to end", async () => {
     const { workspaceRoot, runId, routeKey } = await seedRealCandidate();
 
@@ -219,8 +234,8 @@ describe("completeDirectBuild", () => {
 
     // ADR 0005: Plan A preserves existing curation semantics — candidate curation must still
     // become the new global authority, so a subsequent update starts from what this run wrote.
-    expect(await exists(join(workspaceRoot, "curation/collections", routeKey, "collection.yaml"))).toBe(true);
-    expect(await exists(join(workspaceRoot, "curation/books/fixture-alpha/book-map.yaml"))).toBe(true);
+    expect(await exists(join(workspaceRoot, "curation/collections", routeKey, "collection.yaml"))).toBe(false);
+    expect(await exists(join(workspaceRoot, "curation/books/fixture-alpha/book-map.yaml"))).toBe(false);
 
     // Identity ledgers are build-owned authority, not part of the shared curation/ tree: they
     // live under this exact sealed build's own immutable builds/<buildId>/authority/, addressed
@@ -278,6 +293,36 @@ describe("completeDirectBuild", () => {
 
     if (result.run.status !== "completed") throw new Error("test assertion: expected completed");
     expect(result.run.completedBuild.buildId).toBe(result.buildId);
+    expect(result.run.completedBuild.routeKey).toBe(routeKey);
+  }, 60_000);
+
+  it.each([
+    ["post-COMMITTED/pre-cleanup", "afterActivationCommitted"],
+    ["pre-run-CAS", "beforeRunCas"],
+  ] as const)("resumes after a %s crash window and completes the same activated build", async (_label, hook) => {
+    const { workspaceRoot, runId, routeKey } = await seedRealCandidate();
+    const injected = new Error(`injected ${hook}`);
+    await expect(completeDirectBuild({
+      workspaceRoot,
+      runId,
+      anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+      skillOutputPath: ".agents/skills/direct-activation-fixture/",
+      skillName: "direct-activation-fixture",
+      testHooks: { [hook]: () => { throw injected; } },
+    })).rejects.toBe(injected);
+
+    const committed = await readCurrent(workspaceRoot, routeKey);
+    expect(committed).not.toBeNull();
+    const resumed = await completeDirectBuild({
+      workspaceRoot,
+      runId,
+      anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+      skillOutputPath: ".agents/skills/direct-activation-fixture/",
+      skillName: "direct-activation-fixture",
+    });
+    expect(resumed.buildId).toBe(committed!.buildId);
+    if (resumed.run.status !== "completed") throw new Error("test assertion: expected completed");
+    expect(resumed.run.completedBuild).toEqual({ buildId: committed!.buildId, routeKey });
   }, 60_000);
 
   it("rejects a run that has already reached a terminal status", async () => {

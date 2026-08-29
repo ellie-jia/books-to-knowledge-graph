@@ -35,7 +35,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<S
   const signal = request.signal;
   const collection = await loadCollection(routeKey, signal);
   const [books, sources, nodes] = await Promise.all([
-    Promise.all(collection.bookKeys.map((bookKey) => loadBook(bookKey, signal))),
+    Promise.all(collection.bookKeys.map((bookKey) => loadBook(routeKey, bookKey, signal))),
     loadSources(routeKey, signal),
     loadNodes(routeKey, signal),
   ]);
@@ -146,14 +146,14 @@ export function SourceBrowserPage() {
       try {
         if (requestedBookKey !== null && bookByKey.has(requestedBookKey)) {
           const book = bookByKey.get(requestedBookKey)!;
-          const availability = await getLocalSourceAvailability(requestedBookKey, book.localSourceFingerprint);
+          const availability = await getLocalSourceAvailability(routeKey, requestedBookKey, book.localSourceFingerprint);
           if (!cancelled) setBookResolution({ status: "resolved", bookKey: requestedBookKey, availability });
           return;
         }
         for (const bookKey of collection.bookKeys) {
           const book = bookByKey.get(bookKey);
           if (!book) continue;
-          const availability = await getLocalSourceAvailability(bookKey, book.localSourceFingerprint);
+          const availability = await getLocalSourceAvailability(routeKey, bookKey, book.localSourceFingerprint);
           if (cancelled) return;
           if (availability.state === "ready") {
             setBookResolution({ status: "resolved", bookKey, availability });

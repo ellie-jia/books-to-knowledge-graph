@@ -58,7 +58,11 @@ export const collectionCurrentPointerSchema = z
 export const collectionBuildBookSchema = z
   .object({
     bookKey: semanticKeySchema,
+    relativePath: z.string().min(1),
     sourceSha256: sha256Schema,
+    sourceFormat: z.enum(["epub", "pdf", "docx", "html", "text", "rtf", "calibre_ebook"]),
+    parserProfile: z.string().min(1),
+    parserFingerprint: z.string().min(1),
     packageId: packageIdSchema,
     occurrenceId: occurrenceIdSchema,
   })
@@ -95,6 +99,7 @@ export const collectionBuildManifestSchema = z
     collectionId: collectionIdSchema,
     routeKey: routeKeySchema,
     curationDescriptorFingerprint: sha256Schema,
+    sourceInputs: z.array(z.string().min(1)),
     books: sortedUniqueArray(collectionBuildBookSchema, (book) => book.bookKey),
     artifacts: collectionBuildArtifactHashesSchema,
     validation: collectionBuildValidationSchema,

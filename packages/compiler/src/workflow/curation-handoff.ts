@@ -16,14 +16,13 @@ import {
   type WorkflowRun,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
-import { CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR } from "../paths.js";
-import { COMPILED_COLLECTIONS_DIR } from "../paths.js";
-import { resolveSkillDestination } from "../skill/manifest.js";
+import { CURATION_COLLECTIONS_DIR } from "../paths.js";
 import { readRun } from "./run-store.js";
 import { completeDirectBuild } from "./direct-activation.js";
 import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./workflow-publication.js";
 import { assertGuideOnlyCandidateMutation } from "./guide-recuration-validation.js";
-import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
+import { loadActiveCollectionContext } from "../collection-storage/active-collection.js";
+import { readActiveSourceInventory } from "./locate-collection.js";
 
 function sha256OfFileBytes(bytes: Buffer): string {
   return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -202,19 +201,18 @@ export async function seedCandidateCurationForUpdate(
   routeKey: string,
   candidateCurationRoot: string,
   collectionBookKeys: readonly string[],
+  legacyAuthorityRoot?: string,
 ): Promise<void> {
   const root = resolve(workspaceRoot);
   const candidateRoot = resolve(candidateCurationRoot);
-
-  await cp(
-    join(root, CURATION_COLLECTIONS_DIR, routeKey),
-    join(candidateRoot, "collections", routeKey),
-    { recursive: true },
-  );
+  const authorityRoot = legacyAuthorityRoot
+    ? resolve(legacyAuthorityRoot)
+    : (await loadActiveCollectionContext(root, routeKey)).build.authorityRoot;
+  await cp(join(authorityRoot, "collections", routeKey), join(candidateRoot, "collections", routeKey), { recursive: true });
   for (const bookKey of collectionBookKeys) {
     const candidateBookDir = join(candidateRoot, "books", bookKey);
     const candidateAlreadyHasFreshLock = await pathExists(join(candidateBookDir, "anchors.lock.json"));
-    await cp(join(root, CURATION_BOOKS_DIR, bookKey), candidateBookDir, {
+    await cp(join(authorityRoot, "books", bookKey), candidateBookDir, {
       recursive: true,
       ...(candidateAlreadyHasFreshLock
         ? { filter: (source: string) => basename(source) !== "anchors.lock.json" }
@@ -354,7 +352,7 @@ async function writeJsonFile(absolutePath: string, value: unknown): Promise<void
 
 export async function assertGuideAuthoritySnapshotUnchanged(
   root: string,
-  run: Pick<WorkflowRun, "runId" | "guideRecurationAuthoritySnapshotHash">,
+  run: Pick<WorkflowRun, "runId" | "guideRecurationAuthoritySnapshotHash" | "predecessor">,
 ): Promise<void> {
   const snapshotPath = join(root, `.work/collections/${run.runId}/guide-recuration-authority-snapshot.json`);
   const snapshot = guideRecurationAuthoritySnapshotSchema.parse(JSON.parse(await readFile(snapshotPath, "utf8")));
@@ -367,8 +365,9 @@ export async function assertGuideAuthoritySnapshotUnchanged(
     throw new CurationHandoffError("guide recuration authority snapshot 与 run 绑定的 hash 不一致");
   }
   const collectionPrefix = `${CURATION_COLLECTIONS_DIR}/${snapshot.routeKey}`;
+  const active = await loadActiveCollectionContext(root, snapshot.collectionId);
   const currentCollectionSnapshot = new Map<string, string>();
-  await walk(join(root, collectionPrefix), "", currentCollectionSnapshot);
+  await walk(join(active.build.authorityRoot, "collections", snapshot.routeKey), "", currentCollectionSnapshot);
   const currentFiles = [...currentCollectionSnapshot]
     .map(([relativePath, sha256]) => ({ relativePath: `${collectionPrefix}/${relativePath}`, sha256 }))
     .sort((left, right) => left.relativePath.localeCompare(right.relativePath));
@@ -386,53 +385,22 @@ export async function assertGuideAuthoritySnapshotUnchanged(
       throw new CurationHandoffError(`snapshot 中的 view contents/hash 不一致：${view.relativePath}`);
     }
   }
-  const hashDirectory = async (directory: string): Promise<string | null> => {
-    const entries: Array<{ relativePath: string; sha256: string }> = [];
-    const walkDirectory = async (current: string, prefix: string): Promise<void> => {
-      let children;
-      try {
-        children = await readdir(current, { withFileTypes: true });
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT" && prefix === "") return;
-        throw error;
-      }
-      for (const child of children.sort((left, right) => left.name.localeCompare(right.name))) {
-        const childRelative = prefix ? `${prefix}/${child.name}` : child.name;
-        const childAbsolute = join(current, child.name);
-        if (child.isDirectory()) await walkDirectory(childAbsolute, childRelative);
-        else if (child.isFile()) entries.push({ relativePath: childRelative, sha256: sha256OfFileBytes(await readFile(childAbsolute)) });
-      }
-    };
-    await walkDirectory(directory, "");
-    return entries.length === 0 ? null : hashCanonical(entries);
-  };
-  const compiledCollectionHash = await hashDirectory(
-    join(root, COMPILED_COLLECTIONS_DIR, snapshot.collectionId),
-  );
-  const skillTarget = await resolveSkillDestination(
-    root,
-    snapshot.identity.skillOutputPath,
-    snapshot.identity.skillName,
-  );
-  const skillTargetHash = await hashDirectory(join(root, skillTarget.relativePath));
   // 必须与 captureGuideRecurationAuthoritySnapshot() 用同一个读取器：那边现在读的是
   // readAuthoritySourceInventoryForUpdate() 归一化后的对象（对 legacy v1 authority 容错），
   // 这里如果直接读原始 JSON 再 hash，形状不同会导致 hash 恒不相等，把每一次合法确认都
   // 错判成"authority 已发生变化"。
-  const sourceManifest = await readAuthoritySourceInventoryForUpdate(root, snapshot.collectionId);
+  const sourceManifest = readActiveSourceInventory({ routeKey: active.routeKey, collection: active.collection, active });
   const sourceManifestHash = hashCanonical(sourceManifest);
   if (
-    compiledCollectionHash !== snapshot.compiledCollectionHash ||
-    skillTargetHash !== snapshot.skillTargetHash ||
+    !run.predecessor ||
+    active.build.buildId !== run.predecessor.buildId ||
+    active.build.manifestHash !== run.predecessor.manifestHash ||
     sourceManifestHash !== snapshot.sourceManifestHash ||
-    hashCanonical({
-      collectionTreeHash: snapshot.collectionTreeHash,
-      compiledCollectionHash,
-      skillTargetHash,
-      sourceManifestHash,
-    }) !== snapshot.authorityInventoryHash
+    snapshot.collectionId !== active.collection.id
   ) {
-    throw new CurationHandoffError("guide-only recuration 的 Collection/Skill/compiled authority 已发生变化");
+    throw new CurationHandoffError(
+      "guide-only recuration 的 verified predecessor authority 已发生变化",
+    );
   }
 }
 
@@ -512,11 +480,9 @@ export async function completeCurationHandoff(
   if (run.generationDecision === null) {
     throw new CurationHandoffError("run 缺少 generationDecision，无法直接 activate");
   }
-  // A rename choice only ever reaches this run's own final activation via a first-time build
-  // (`resolveSkillConflictChoice`) disambiguating a proposed name collision — an already-active
-  // Collection's rename is rejected earlier, at `resolveUpdateSkillConflictChoice`. `targetRouteKey`
-  // is derived once from the *originally proposed* name and is never mutated by that later choice,
-  // so the candidate curation and the activation itself both need the resolved new route here.
+  // A rename choice may originate from a first build or an active Collection update. The run's
+  // original targetRouteKey remains the stable location of its private candidate, while direct
+  // activation receives the deterministic renamed route and transactionally retires the old one.
   let targetRouteKeyOverride: string | undefined;
   if (run.skillConflictChoice?.kind === "rename") {
     const newSkillName = run.skillConflictChoice.renamedSkillName!;

@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { WORKFLOW_RUN_SCHEMA_VERSION, type WorkflowRun } from "@bkg/schema";
-import { ROUTE_KEY, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
+import { COLLECTION_ID, ROUTE_KEY, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
 import { hashCanonical } from "../fingerprint.js";
+import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
+import { loadActiveCollectionContext } from "../collection-storage/active-collection.js";
 import {
   CurationHandoffError,
   allowedCurationScope,
@@ -266,16 +268,24 @@ describe("assertReadyCurationCandidateUnchanged", () => {
 describe("seedCandidateCurationForUpdate", () => {
   it("copies the Collection directory and every listed book's curation into the candidate root", async () => {
     const root = await freshWorkspace();
+    await createActiveCollectionFixture({
+      workspaceRoot: root,
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      bookKey: "book-a",
+      sourcePath: "data/books/book-a.epub",
+      authoritySeedRoot: join(root, "curation"),
+    });
     const candidateRoot = await freshDir("bkg-curation-handoff-candidate-");
     try {
-      await seedCandidateCurationForUpdate(root, ROUTE_KEY, candidateRoot, ["book-a", "book-b"]);
+      await seedCandidateCurationForUpdate(root, ROUTE_KEY, candidateRoot, ["book-a"]);
 
       const seededCollectionYaml = await readFile(
         join(candidateRoot, "collections", ROUTE_KEY, "collection.yaml"),
         "utf8",
       );
       const authoritativeCollectionYaml = await readFile(
-        join(root, "curation/collections", ROUTE_KEY, "collection.yaml"),
+        join((await loadActiveCollectionContext(root, ROUTE_KEY)).build.authorityRoot, "collections", ROUTE_KEY, "collection.yaml"),
         "utf8",
       );
       expect(seededCollectionYaml).toBe(authoritativeCollectionYaml);

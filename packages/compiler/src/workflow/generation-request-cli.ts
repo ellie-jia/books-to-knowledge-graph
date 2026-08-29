@@ -33,6 +33,7 @@ function runBaseFields(run: Awaited<ReturnType<typeof readRun>>["run"]) {
     updatedAt: run.updatedAt,
     targetCollectionId: run.targetCollectionId,
     targetRouteKey: run.targetRouteKey,
+    predecessor: run.predecessor ?? null,
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,

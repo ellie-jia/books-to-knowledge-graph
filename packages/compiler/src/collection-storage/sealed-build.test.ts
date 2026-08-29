@@ -3,6 +3,7 @@ import { cp, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { collectionBuildManifestSchema } from "@bkg/schema";
+import { stringify as stringifyYaml } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
 import { collectionCurrentRelativePath } from "../activation/transaction.js";
 import { canonicalJsonFile } from "../canonical-json.js";
@@ -40,6 +41,22 @@ async function fixture() {
     publishedKeys: { items: {}, relations: {}, sources: {}, presentations: {} },
   });
   await mkdir(join(authorityRoot, "collections", ROUTE_KEY), { recursive: true });
+  await writeFile(join(authorityRoot, "collections", ROUTE_KEY, "collection.yaml"), stringifyYaml({
+    id: COLLECTION_ID,
+    name: "Fixture Collection",
+    description: "用于 sealed build 测试的 fixture。",
+    skill_name: "fixture-skill",
+    slug: "fixture-skill",
+    contentLocale: "zh-CN",
+    bookKeys: ["book-a"],
+    sourceInputs: ["books"],
+    skillOutputPath: ".agents/skills/fixture-skill",
+    purpose: "synthesis",
+    depth: "study",
+    curationProfile: "standard",
+    defaultCanvasPresetKey: "full-graph",
+    releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
+  }), "utf8");
   await writeFile(join(authorityRoot, "collections", ROUTE_KEY, "identity.lock.json"), ledger, "utf8");
   await mkdir(join(authorityRoot, "books/book-a"), { recursive: true });
   await writeFile(join(authorityRoot, "books/book-a/identity.lock.json"), ledger, "utf8");
@@ -59,6 +76,8 @@ async function fixture() {
   const sourcePackage = join(REPO_ROOT, "fixtures/ui/minimal/compiled/books/fixture-alpha");
   const sourceManifest = JSON.parse(await readFile(join(sourcePackage, "manifest.json"), "utf8")) as {
     parserFingerprint: string;
+    sourceFormat: string;
+    parserProfile: string;
     [key: string]: unknown;
   };
   const packageId = `pkg_${parserPackageRequestKey(SOURCE_SHA256, sourceManifest.parserFingerprint)}`;
@@ -88,17 +107,37 @@ async function fixture() {
   await mkdir(dirname(libraryOccurrence), { recursive: true });
   await writeFile(libraryOccurrence, occurrenceRaw, "utf8");
   await mkdir(join(runtimeRoot, "data/collections", ROUTE_KEY), { recursive: true });
-  await writeFile(join(runtimeRoot, "data/collections", ROUTE_KEY, "collection.json"), "{}\n", "utf8");
+  await writeFile(join(runtimeRoot, "data/collections", ROUTE_KEY, "collection.json"), canonicalJsonFile({
+    id: COLLECTION_ID,
+    name: "Fixture Collection",
+    description: "用于 sealed build 测试的 fixture。",
+    slug: "fixture-skill",
+    routeKey: ROUTE_KEY,
+    contentLocale: "zh-CN",
+    skillName: "fixture-skill",
+    skillBrowsePath: `dist/skills/${ROUTE_KEY}`,
+    bookKeys: ["book-a"],
+    defaultCanvasPresetKey: "full-graph",
+    sourceMaintenanceStatus: null,
+    schemaVersion: 1,
+  }), "utf8");
+  await mkdir(join(runtimeRoot, "data/collections", ROUTE_KEY, "books"), { recursive: true });
+  await writeFile(join(runtimeRoot, "data/collections", ROUTE_KEY, "books/book-a.json"), canonicalJsonFile({ key: "book-a" }), "utf8");
   await mkdir(skillRoot, { recursive: true });
-  await writeFile(join(skillRoot, "SKILL.md"), "# Fixture\n", "utf8");
+  await writeFile(join(skillRoot, "SKILL.md"), "---\nname: fixture-skill\ndescription: Fixture\n---\n# Fixture\n", "utf8");
   const manifest = collectionBuildManifestSchema.parse({
     schemaVersion: 1,
     collectionId: COLLECTION_ID,
     routeKey: ROUTE_KEY,
     curationDescriptorFingerprint: `sha256:${"1".repeat(64)}`,
+    sourceInputs: ["books"],
     books: [{
       bookKey: "book-a",
+      relativePath: "books/book-a.epub",
       sourceSha256: SOURCE_SHA256,
+      sourceFormat: sourceManifest.sourceFormat,
+      parserProfile: sourceManifest.parserProfile,
+      parserFingerprint: sourceManifest.parserFingerprint,
       packageId,
       occurrenceId,
     }],
@@ -142,8 +181,8 @@ describe("immutable sealed Collection builds", () => {
     const sealed = await sealBuild(input);
     await rm(input.stagedRoot, { recursive: true, force: true });
 
-    expect(await readFile(join(sealed.runtimeRoot, "data/collections", ROUTE_KEY, "collection.json"), "utf8")).toBe("{}\n");
-    expect(await readFile(join(sealed.skillRoot, "SKILL.md"), "utf8")).toBe("# Fixture\n");
+    expect(JSON.parse(await readFile(join(sealed.runtimeRoot, "data/collections", ROUTE_KEY, "collection.json"), "utf8"))).toMatchObject({ id: COLLECTION_ID, routeKey: ROUTE_KEY, bookKeys: ["book-a"] });
+    expect(await readFile(join(sealed.skillRoot, "SKILL.md"), "utf8")).toContain("name: fixture-skill");
     expect((await verifySealedBuild({
       workspaceRoot: input.workspaceRoot,
       collectionId: COLLECTION_ID,
@@ -195,6 +234,34 @@ describe("immutable sealed Collection builds", () => {
     await expect(sealBuild(input)).rejects.toThrow(/canonical package/);
     await expect(lstat(finalRoot)).rejects.toMatchObject({ code: "ENOENT" });
   });
+
+  it.each(["authority", "runtime", "skill"] as const)(
+    "rejects an internally hashed but cross-file inconsistent %s identity",
+    async (kind) => {
+      const input = await fixture();
+      if (kind === "authority") {
+        const path = join(input.authorityRoot, "collections", ROUTE_KEY, "collection.yaml");
+        const raw = await readFile(path, "utf8");
+        await writeFile(path, raw.replace("sourceInputs:\n  - books", "sourceInputs:\n  - other-books"), "utf8");
+      } else if (kind === "runtime") {
+        const path = join(input.runtimeRoot, "data/collections", ROUTE_KEY, "collection.json");
+        const value = JSON.parse(await readFile(path, "utf8"));
+        await writeFile(path, canonicalJsonFile({ ...value, skillName: "wrong-skill" }), "utf8");
+      } else {
+        await writeFile(join(input.skillRoot, "SKILL.md"), "---\nname: wrong-skill\ndescription: Fixture\n---\n", "utf8");
+      }
+      const manifest = collectionBuildManifestSchema.parse({
+        ...input.manifest,
+        artifacts: {
+          authority: await treeHash(input.authorityRoot),
+          runtime: await treeHash(input.runtimeRoot),
+          skill: await treeHash(input.skillRoot),
+        },
+      });
+      const buildId = `build_${hashCanonical(manifest).slice("sha256:".length)}`;
+      await expect(sealBuild({ ...input, manifest, buildId })).rejects.toThrow(/不一致/);
+    },
+  );
 
   it("rejects a manifest-derived traversal bookKey before any path can escape", async () => {
     const input = await fixture();

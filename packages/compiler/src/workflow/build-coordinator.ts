@@ -1,8 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
-  bookManifestSchema,
   collectionCurationSchema,
   curationProfileSchema,
   WORKFLOW_RUN_SCHEMA_VERSION,
@@ -15,7 +14,6 @@ import {
   type WorkflowRun,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
-import { COMPILED_BOOKS_DIR } from "../paths.js";
 import { captureSourceSnapshot } from "../publication/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { importCandidateSeed, type BookKeyProposal } from "./candidate-seed.js";
@@ -100,6 +98,7 @@ function baseFields(run: WorkflowRun) {
     updatedAt: run.updatedAt,
     targetCollectionId: run.targetCollectionId,
     targetRouteKey: run.targetRouteKey,
+    predecessor: run.predecessor ?? null,
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,
@@ -212,6 +211,7 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
     updatedAt: createdAt,
     targetCollectionId: collectionId,
     targetRouteKey: routeKey,
+    predecessor: null,
     candidateRoot: `.work/collections/${runId}/compiled`,
     inputSnapshot: {
       sourceInputs: [...snapshot.sourceInputs],
@@ -315,21 +315,13 @@ export function computeBookKeyAssignmentHash(entries: readonly BookKeyAssignment
 }
 
 async function listActiveBookKeys(workspaceRoot: string): Promise<ReadonlySet<string>> {
-  const dir = join(resolve(workspaceRoot), COMPILED_BOOKS_DIR);
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Set();
-    throw error;
-  }
-  return new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name));
+  void workspaceRoot;
+  return new Set();
 }
 
 async function readActiveBookManifest(workspaceRoot: string, bookKey: string): Promise<BookManifest> {
-  const path = join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey, "manifest.json");
-  const raw = await readFile(path, "utf8");
-  return bookManifestSchema.parse(JSON.parse(raw));
+  void workspaceRoot;
+  throw new BuildCoordinatorError(`${bookKey}：新 Collection 没有 predecessor，不能跨 Collection reuse_active`);
 }
 
 function assertAssignmentWellFormed(

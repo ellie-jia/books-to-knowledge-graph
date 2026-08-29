@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TERMINAL_WORKFLOW_STATUSES, type WorkflowRun } from "@bkg/schema";
+import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
 import { RunTerminalError, casAdvanceRun, createRun, readRun } from "./run-store.js";
 import {
   HandoffError,
@@ -118,6 +119,18 @@ async function writeOwnerCollection(workspaceRoot: string): Promise<{ readonly s
       "",
     ].join("\n"),
   );
+  await createActiveCollectionFixture({
+    workspaceRoot,
+    collectionId: OWNER_ID,
+    routeKey: OWNER_ROUTE,
+    books: [
+      { bookKey: "book-a", sourcePath: "data/books/a.epub", sourceSha256: shaA },
+      { bookKey: "book-b", sourcePath: "data/books/b.epub", sourceSha256: shaB },
+    ],
+    authoritySeedRoot: join(workspaceRoot, "curation"),
+    skillName: "negotiation-strategy",
+    skillOutputPath: ".agents/skills/negotiation-strategy/",
+  });
   return { shaA, shaB };
 }
 
@@ -487,7 +500,7 @@ describe("activateHandoffChild — validation and drift", () => {
     expect(JSON.parse(requestBytes).pendingRemovals).toEqual([{ relativePath: "data/books/a.epub", bookKey: "book-a" }]);
   });
 
-  it("transitions to stale when the owner's authoritative manifest drifts between child creation and activation", async () => {
+  it("ignores a stale global source manifest after child creation", async () => {
     const { workspaceRoot, parentRun, parentHash } = await setupWorkspaceWithParent();
     const begun = await beginHandoff({
       workspaceRoot,
@@ -553,8 +566,31 @@ describe("activateHandoffChild — validation and drift", () => {
       childRunId: created.run.runId,
       getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
     });
-    expect(activated.outcome).toBe("stale");
-    expect(activated.run.status).toBe("stale");
+    expect(activated.outcome).toBe("activated");
+    expect(activated.run.status).toBe("awaiting_book_keys");
+  });
+
+  it("creates and activates a child when legacy global authority is absent", async () => {
+    const { workspaceRoot, parentRun, parentHash } = await setupWorkspaceWithParent();
+    await rm(join(workspaceRoot, "curation"), { recursive: true, force: true });
+    await rm(join(workspaceRoot, "compiled/collections", OWNER_ID, "source-manifest.json"), { force: true });
+    const { childRun } = await runBuildToUpdateHandoff({
+      workspaceRoot,
+      parentRun,
+      parentHash,
+      ownerCollectionId: OWNER_ID,
+      ownerRouteKey: OWNER_ROUTE,
+    });
+    expect(await readFile(
+      join(workspaceRoot, ".work/collections", childRun.runId, "compiled/books/book-a/manifest.json"),
+      "utf8",
+    )).toContain('"bookKey":"book-a"');
+    const activated = await activateHandoffChild({
+      workspaceRoot,
+      childRunId: childRun.runId,
+      getAnchorResolverFingerprint: neverCalledAnchorResolverFingerprint,
+    });
+    expect(activated.run.status).toBe("awaiting_book_keys");
   });
 });
 

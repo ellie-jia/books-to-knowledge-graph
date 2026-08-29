@@ -30,7 +30,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<C
     return redirect(`/collections/${encodeURIComponent(routeKey)}/books/${encodeURIComponent(collection.bookKeys[0]!)}`);
   }
 
-  const books = await Promise.all(collection.bookKeys.map((bookKey) => loadBook(bookKey, signal)));
+  const books = await Promise.all(collection.bookKeys.map((bookKey) => loadBook(routeKey, bookKey, signal)));
   const model = buildCollectionOverviewModel({ collection, overview, books, nodes, edges });
 
   return { model, sourceMaintenanceStatus: collection.sourceMaintenanceStatus };

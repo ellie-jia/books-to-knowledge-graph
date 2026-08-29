@@ -49,7 +49,7 @@ describe("resolveSource", () => {
 
   it("returns an unavailable result when local sources are absent", async () => {
     await withWorkspace(async ({ root }) => {
-      await rm(`${root}/local-sources/index.json`);
+      await rm(`${root}/local-sources/collections/${TEST_ROUTE_KEY}/index.json`);
       await expect(resolveSource({ workspaceRoot: root, collectionId: TEST_COLLECTION_ID, sourceKey: TEST_SOURCE_KEY, context: "span" }))
         .resolves.toMatchObject({ status: "unavailable", reasonCode: "local_sources_missing" });
     });
@@ -73,7 +73,7 @@ describe("resolveSource", () => {
 
   it("rejects a book runtime whose identity differs from the source route", async () => {
     await withWorkspace(async ({ root }) => {
-      const bookPath = `${root}/dist/data/books/${TEST_BOOK_KEY}.json`;
+      const bookPath = `${root}/dist/data/collections/${TEST_ROUTE_KEY}/books/${TEST_BOOK_KEY}.json`;
       const book = JSON.parse(await readFile(bookPath, "utf8")) as Record<string, unknown>;
       await writeJson(bookPath, { ...book, key: "book-b" });
       await expect(resolveSource({ workspaceRoot: root, collectionId: TEST_COLLECTION_ID, sourceKey: TEST_SOURCE_KEY, context: "span" }))

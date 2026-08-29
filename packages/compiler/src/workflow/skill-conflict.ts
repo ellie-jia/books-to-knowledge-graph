@@ -1,15 +1,13 @@
-import { lstat, readdir, readFile } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
 import {
-  collectionCurationSchema,
   semanticKeySchema,
   type SkillConflictChoiceKind,
   type SkillConflictChoice,
   type SkillConflictKind,
   type SkillConflictRequest,
 } from "@bkg/schema";
-import { CURATION_COLLECTIONS_DIR } from "../paths.js";
+import { listActiveCollectionContexts } from "../collection-storage/active-collection.js";
 import { resolveSkillDestination, type ValidatedTarget } from "../skill/manifest.js";
 
 /**
@@ -28,39 +26,19 @@ export class SkillConflictError extends Error {
 
 export type SkillOwner = { readonly collectionId: string; readonly routeKey: string };
 
-/** `skillOutputPath → owner` — the authority index built from every route's `collection.yaml`. */
+/** `skillOutputPath → owner` — built only from verified current pointers and sealed builds. */
 export type SkillOwnerIndex = ReadonlyMap<string, SkillOwner>;
 
 /**
- * Scans every `curation/collections/<routeKey>/collection.yaml` and resolves each declared
- * `skillOutputPath` to its normalized, journal-safe relative path. Two different routes resolving
- * to the same path is an authority corruption, not a normal conflict case — it's rejected outright
- * rather than silently picking one.
+ * Verifies every active Collection before indexing its sealed `collection.yaml`. Stale global
+ * curation bytes are deliberately invisible. Two active Collections resolving to the same path
+ * are corruption and fail closed.
  */
 export async function buildSkillOwnerIndex(workspaceRoot: string): Promise<SkillOwnerIndex> {
   const root = resolve(workspaceRoot);
-  const collectionsDir = join(root, CURATION_COLLECTIONS_DIR);
-  let routeKeys: readonly string[];
-  try {
-    routeKeys = (await readdir(collectionsDir, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") routeKeys = [];
-    else throw error;
-  }
-
   const index = new Map<string, SkillOwner>();
-  for (const routeKey of routeKeys) {
-    const collectionYamlPath = join(collectionsDir, routeKey, "collection.yaml");
-    let raw: string;
-    try {
-      raw = await readFile(collectionYamlPath, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
-    }
-    const collection = collectionCurationSchema.parse(parseYaml(raw));
+  for (const active of await listActiveCollectionContexts(root)) {
+    const { collection, routeKey } = active;
     const target = await resolveSkillDestination(root, collection.skillOutputPath, collection.skill_name);
     const existing = index.get(target.relativePath);
     if (existing && existing.collectionId !== collection.id) {

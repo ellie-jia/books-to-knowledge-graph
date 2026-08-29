@@ -21,12 +21,19 @@ const OPERATIONS_DIR = `${ACTIVATION_DIR}/operations`;
 const ACTIVE_POINTER_PATH = `${ACTIVATION_DIR}/ACTIVE.json`;
 
 /**
- * Every Collection build activates through exactly these four targets — the pointer, the
- * deployable Web data, the local-only source mirror, and the installed Skill. There is no
- * `obsolete-directory` tombstone kind and no legacy identity/manifest/report file kinds: those
- * belonged to the shared mutable `curation/`/`compiled/` authority this mechanism replaces.
+ * Every Collection build activates its route roster, deployable Web data, local-only source
+ * mirror, and installed Skill together. `remove` is an explicit transactional retirement (used
+ * by rename for the old Skill): it has backup/rollback/recovery semantics, not an unjournaled
+ * post-commit deletion. Legacy identity/manifest/report file kinds belonged to the shared mutable
+ * `curation/`/`compiled/` authority this mechanism replaces and are intentionally absent.
  */
-export type ActivationTargetKind = "collection-current" | "dist" | "local-sources" | "skill";
+export type ActivationTargetKind =
+  | "collection-current"
+  | "collection-routes"
+  | "dist"
+  | "local-sources"
+  | "skill"
+  | "remove";
 
 /** Caller-supplied target description; re-validated in full before any use, never trusted as-is. */
 export type ActivationTarget = {
@@ -150,7 +157,14 @@ const TARGET_STATES: readonly JournalTargetState[] = [
   "promote_intent",
   "promoted",
 ];
-const TARGET_KINDS: readonly ActivationTargetKind[] = ["collection-current", "dist", "local-sources", "skill"];
+const TARGET_KINDS: readonly ActivationTargetKind[] = [
+  "collection-current",
+  "collection-routes",
+  "dist",
+  "local-sources",
+  "skill",
+  "remove",
+];
 
 /**
  * Re-validates every byte of a journal loaded from disk as hostile input: unknown target id,
@@ -209,6 +223,9 @@ function validateJournalShape(value: unknown, journalPath: string): ActivationJo
     if (typeof target.newTreeHash !== "string" || !HASH_PATTERN.test(target.newTreeHash)) {
       throw new ActivationError(`journal targets[${index}].newTreeHash 非法，阻断：${journalPath}`);
     }
+    if (target.kind === "remove" ? target.newTreeHash !== ABSENT_TREE_HASH : target.newTreeHash === ABSENT_TREE_HASH) {
+      throw new ActivationError(`journal targets[${index}] 的 kind 与 newTreeHash 不一致，阻断：${journalPath}`);
+    }
     return {
       id: target.id,
       kind: target.kind as ActivationTargetKind,
@@ -251,7 +268,13 @@ function assertValidTargetPath(relativePath: string, subject: string): void {
 }
 
 /** Directory-kind targets expect a directory leaf; `collection-current` expects a file leaf. */
-const DIRECTORY_TARGET_KINDS: ReadonlySet<ActivationTargetKind> = new Set(["dist", "local-sources", "skill"]);
+const DIRECTORY_TARGET_KINDS: ReadonlySet<ActivationTargetKind> = new Set([
+  "collection-routes",
+  "dist",
+  "local-sources",
+  "skill",
+  "remove",
+]);
 
 /**
  * Re-implements `skill/manifest.ts::validateTargetAncestors` for an activation target rather than
@@ -420,9 +443,13 @@ export async function sealActivationCandidate(
   const targets: JournalTarget[] = [];
   for (const target of handle.targets) {
     const candidatePath = candidatePathFor(handle, target);
-    await fsyncTreeBottomUp(candidatePath);
+    if (target.kind !== "remove") await fsyncTreeBottomUp(candidatePath);
     const newTreeHash = await computeTreeHash(candidatePath);
-    if (newTreeHash === ABSENT_TREE_HASH) {
+    if (target.kind === "remove") {
+      if (newTreeHash !== ABSENT_TREE_HASH) {
+        throw new ActivationError(`删除目标不得写入候选内容：${target.id}`);
+      }
+    } else if (newTreeHash === ABSENT_TREE_HASH) {
       throw new ActivationError(`候选目标未写入任何内容：${target.id}`);
     }
     const destinationPath = destinationPathFor(workspaceRoot, target);
@@ -522,6 +549,11 @@ async function ensurePromoted(
     treeHashIfPresent(candidatePath),
     treeHashIfPresent(destinationPath),
   ]);
+  if (target.kind === "remove") {
+    requireTreeHash(target.id, "candidate", candidateHash, null);
+    requireTreeHash(target.id, "destination", destinationHash, null);
+    return;
+  }
   if (candidateHash === null) {
     requireTreeHash(target.id, "destination", destinationHash, target.newTreeHash);
     return; // already promoted (disk ahead of journal)
@@ -655,9 +687,11 @@ async function runCleanup(
  * Promotes every target in order (`pending → … → promoted`, each step journaled and fsynced),
  * writes the `COMMITTED` marker — the point after which recovery never rolls back — then runs
  * cleanup (delete backups, `CLEANUP_COMPLETE`, drop `ACTIVE.json`, remove the operation
- * directory). The caller must have already run `recoverActivation` in this same process before
- * calling this — this module has no lock of its own; a single local build tool activates one
- * Collection at a time by construction, not by contention control.
+ * directory). These are low-level transaction primitives; an ordinary activation caller must
+ * hold the workspace publication lock continuously across `recoverActivation`, roster snapshot,
+ * `beginActivation`, sealing, and this call. The broker lock is process-scoped and released by the
+ * OS on crash, so a competing process fails busy before it can overwrite `ACTIVE.json` or mutate
+ * any target. Direct activation enforces that ownership boundary.
  */
 export async function runActivation(
   workspaceRoot: string,
@@ -766,6 +800,23 @@ async function rollbackOneTarget(workspaceRoot: string, opDir: string, target: J
     treeHashIfPresent(backupPath),
   ]);
 
+  if (target.kind === "remove") {
+    requireTreeHash(target.id, "candidate", candidateHash, null);
+    if (destinationHash !== null) {
+      requireTreeHash(target.id, "destination", destinationHash, target.oldTreeHash);
+      requireTreeHash(target.id, "backup", backupHash, null);
+      return;
+    }
+    if (target.destinationExisted) {
+      requireTreeHash(target.id, "backup", backupHash, target.oldTreeHash);
+      await mkdir(dirname(destinationPath), { recursive: true });
+      await renameDurable(backupPath, destinationPath);
+    } else {
+      requireTreeHash(target.id, "backup", backupHash, null);
+    }
+    return;
+  }
+
   if (candidateHash === null && destinationHash === null) {
     throw new ActivationError(`目标 ${target.id} 的 candidate 与 destination 都不存在，无法安全判断状态，阻断恢复`);
   }
@@ -816,7 +867,12 @@ async function assertCommittedTargets(workspaceRoot: string, opDir: string, jour
   for (const target of journal.targets) {
     const destinationHash = await treeHashIfPresent(destinationPathFor(workspaceRoot, target));
     const candidateHash = await treeHashIfPresent(backupCandidatePath(opDir, target));
-    requireTreeHash(target.id, "committed destination", destinationHash, target.newTreeHash);
+    requireTreeHash(
+      target.id,
+      "committed destination",
+      destinationHash,
+      target.kind === "remove" ? null : target.newTreeHash,
+    );
     requireTreeHash(target.id, "committed candidate", candidateHash, null);
   }
 }

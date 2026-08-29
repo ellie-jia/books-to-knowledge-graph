@@ -118,13 +118,13 @@ export async function resolveSource(options: ResolveSourceOptions): Promise<Sour
     if (!source || !collection.bookKeys.includes(source.bookKey)) throw new Error(`unknown source: ${options.sourceKey}`);
 
     const runtimeBook = await readJson(
-      containedPath(workspaceRoot, `dist/data/books/${source.bookKey}.json`),
+      containedPath(workspaceRoot, `dist/data/collections/${collectionIndex.routeKey}/books/${source.bookKey}.json`),
       (value) => bookRuntimeSchema.parse(value),
     );
     if (!runtimeBook) throw new Error(`missing book runtime: ${source.bookKey}`);
     if (runtimeBook.key !== source.bookKey) throw new Error(`book runtime identity mismatch: ${source.bookKey}`);
 
-    const localRootBytes = await readRegularFile(containedPath(workspaceRoot, "local-sources/index.json"));
+    const localRootBytes = await readRegularFile(containedPath(workspaceRoot, `local-sources/collections/${collectionIndex.routeKey}/index.json`));
     if (localRootBytes === null) return missing(options.collectionId, options.sourceKey);
     let localRoot;
     try {
@@ -134,7 +134,7 @@ export async function resolveSource(options: ResolveSourceOptions): Promise<Sour
     }
     const rootBook = localRoot.books.find((entry) => entry.bookKey === source.bookKey);
     if (!rootBook) return { schemaVersion: 1, status: "unavailable", collectionId: options.collectionId, sourceKey: options.sourceKey, reasonCode: "book_index_missing" };
-    const localBookBytes = await readRegularFile(containedPath(workspaceRoot, `local-sources/${rootBook.path}`));
+    const localBookBytes = await readRegularFile(containedPath(workspaceRoot, `local-sources/collections/${collectionIndex.routeKey}/${rootBook.path}`));
     if (localBookBytes === null) return { schemaVersion: 1, status: "unavailable", collectionId: options.collectionId, sourceKey: options.sourceKey, reasonCode: "book_index_missing" };
     let localBook;
     try {
@@ -152,7 +152,7 @@ export async function resolveSource(options: ResolveSourceOptions): Promise<Sour
       return { schemaVersion: 1, status: "mismatch", collectionId: options.collectionId, sourceKey: options.sourceKey, reasonCode: "fingerprint_mismatch" };
     }
 
-    const shardPath = containedPath(workspaceRoot, `local-sources/books/${source.bookKey}/${chapter.path}`);
+    const shardPath = containedPath(workspaceRoot, `local-sources/collections/${collectionIndex.routeKey}/books/${source.bookKey}/${chapter.path}`);
     const shardBytes = await readRegularFile(shardPath, MAX_LOCAL_CHAPTER_BYTES);
     if (shardBytes === null) return { schemaVersion: 1, status: "unavailable", collectionId: options.collectionId, sourceKey: options.sourceKey, reasonCode: "chapter_missing" };
     let shard;

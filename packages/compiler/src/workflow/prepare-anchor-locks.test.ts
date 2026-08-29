@@ -35,6 +35,7 @@ function baseOptions(root: string, candidateRoot: string): PrepareAnchorLocksOpt
     workspaceRoot: root,
     candidateCompiledRoot: join(candidateRoot, "compiled"),
     candidateCurationRoot: join(candidateRoot, "curation"),
+    predecessorAuthorityRoot: join(root, "curation"),
     getAnchorResolverFingerprint: getCurrentAnchorResolverFingerprint,
   };
 }
@@ -221,24 +222,27 @@ describe("prepareAnchorLocks (plural)", () => {
 describe("authority lock hashing and resume drift detection", () => {
   it("computeAuthorityLockHash returns null for absent, a stable hash for present", async () => {
     const root = await freshRoot();
-    const hash = await readAuthorityLockHash(root, "book-a");
+    const options = baseOptions(root, join(root, ".work/hash"));
+    const hash = await readAuthorityLockHash(options, "book-a");
     expect(hash).not.toBeNull();
-    expect(hash).toBe(await readAuthorityLockHash(root, "book-a"));
+    expect(hash).toBe(await readAuthorityLockHash(options, "book-a"));
 
     await rm(authorityLockPath(root, "book-a"));
-    expect(await readAuthorityLockHash(root, "book-a")).toBeNull();
+    expect(await readAuthorityLockHash(options, "book-a")).toBeNull();
     expect(computeAuthorityLockHash(null)).toBeNull();
   });
 
   it("assertAuthorityLockUnchangedSince passes when the authoritative lock still matches", async () => {
     const root = await freshRoot();
-    const hash = await readAuthorityLockHash(root, "book-a");
-    await expect(assertAuthorityLockUnchangedSince(root, "book-a", hash)).resolves.not.toThrow();
+    const options = baseOptions(root, join(root, ".work/hash"));
+    const hash = await readAuthorityLockHash(options, "book-a");
+    await expect(assertAuthorityLockUnchangedSince(options, "book-a", hash)).resolves.not.toThrow();
   });
 
   it("assertAuthorityLockUnchangedSince throws once the authoritative lock has drifted since prepare time", async () => {
     const root = await freshRoot();
-    const hashAtPrepareTime = await readAuthorityLockHash(root, "book-a");
+    const options = baseOptions(root, join(root, ".work/hash"));
+    const hashAtPrepareTime = await readAuthorityLockHash(options, "book-a");
 
     // 权威 lock 在恢复前被别的进程改写（这里直接模拟，不经过完整 lockBook 流程）。
     await writeFile(
@@ -248,11 +252,11 @@ describe("authority lock hashing and resume drift detection", () => {
     );
 
     await expect(
-      assertAuthorityLockUnchangedSince(root, "book-a", hashAtPrepareTime),
+      assertAuthorityLockUnchangedSince(options, "book-a", hashAtPrepareTime),
     ).resolves.not.toThrow(); // 字节级改写但内容相同（重新排序/加空白）不改变 canonical hash
 
     await rm(authorityLockPath(root, "book-a"));
-    await expect(assertAuthorityLockUnchangedSince(root, "book-a", hashAtPrepareTime)).rejects.toThrow(
+    await expect(assertAuthorityLockUnchangedSince(options, "book-a", hashAtPrepareTime)).rejects.toThrow(
       PrepareAnchorLocksError,
     );
   });

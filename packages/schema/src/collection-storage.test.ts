@@ -25,7 +25,11 @@ function pointer() {
 function buildBook() {
   return {
     bookKey: "advantage",
+    relativePath: "books/advantage.epub",
     sourceSha256: VALID_SHA256,
+    sourceFormat: "epub" as const,
+    parserProfile: "epub-v4",
+    parserFingerprint: VALID_SHA256,
     packageId: VALID_PACKAGE_ID,
     occurrenceId: VALID_OCCURRENCE_ID,
   };
@@ -37,6 +41,7 @@ function manifest() {
     collectionId: VALID_COLLECTION_ID,
     routeKey: VALID_ROUTE_KEY,
     curationDescriptorFingerprint: VALID_SHA256,
+    sourceInputs: ["books"],
     books: [buildBook(), { ...buildBook(), bookKey: "harvard" }],
     artifacts: { authority: VALID_SHA256, runtime: VALID_SHA256, skill: VALID_SHA256 },
     validation: { passed: true as const, checkedRules: ["evidence", "runtime-schema"] },

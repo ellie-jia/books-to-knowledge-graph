@@ -24,8 +24,8 @@ export async function writeJson(path: string, value: unknown): Promise<void> {
 
 export async function createSourceResolutionTestWorkspace(): Promise<SourceResolutionTestWorkspace> {
   const root = await mkdtemp(join(tmpdir(), "bkg-source-resolution-"));
-  const shardPath = join(root, `local-sources/books/${TEST_BOOK_KEY}/chapters/${TEST_CHAPTER_KEY}.json`);
-  const bookIndexPath = join(root, `local-sources/books/${TEST_BOOK_KEY}/index.json`);
+  const shardPath = join(root, `local-sources/collections/${TEST_ROUTE_KEY}/books/${TEST_BOOK_KEY}/chapters/${TEST_CHAPTER_KEY}.json`);
+  const bookIndexPath = join(root, `local-sources/collections/${TEST_ROUTE_KEY}/books/${TEST_BOOK_KEY}/index.json`);
   const shard = {
     bookKey: TEST_BOOK_KEY,
     chapterKey: TEST_CHAPTER_KEY,
@@ -75,7 +75,7 @@ export async function createSourceResolutionTestWorkspace(): Promise<SourceResol
     display: { chapterLabel: "Chapter One", paragraphStart: 1, paragraphEnd: 2, physicalLocation: { kind: "line", lineStart: 1, lineEnd: 4 } },
     referencedByNodeIds: ["n_a"],
   }]);
-  await writeJson(join(root, `dist/data/books/${TEST_BOOK_KEY}.json`), {
+  await writeJson(join(root, `dist/data/collections/${TEST_ROUTE_KEY}/books/${TEST_BOOK_KEY}.json`), {
     schemaVersion: 3,
     key: TEST_BOOK_KEY,
     displayIndex: 1,
@@ -100,7 +100,7 @@ export async function createSourceResolutionTestWorkspace(): Promise<SourceResol
       edgeIds: [],
     },
   });
-  await writeJson(join(root, "local-sources/index.json"), {
+  await writeJson(join(root, `local-sources/collections/${TEST_ROUTE_KEY}/index.json`), {
     books: [{ bookKey: TEST_BOOK_KEY, path: `books/${TEST_BOOK_KEY}/index.json` }],
   });
   await writeJson(bookIndexPath, {

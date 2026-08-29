@@ -53,7 +53,7 @@ describe("ChapterDigest", () => {
   it("loads the published digest lazily and exposes promoted nodes", async () => {
     const onOpenNode = vi.fn();
     const fetchSpy = vi.fn(async (path: string) => {
-      expect(path).toBe("/data/books/advantage/chapter-digests/ch01.json");
+      expect(path).toBe("/data/collections/route-a/books/advantage/chapter-digests/ch01.json");
       return okResponse(DIGEST);
     });
     vi.stubGlobal("fetch", fetchSpy);

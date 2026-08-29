@@ -152,18 +152,17 @@ describe("resolveNewBookPackage — real analyze subprocess", () => {
 });
 
 describe("reuseAuthorityBookPackage — file copy, never invokes the Parser", () => {
-  async function writeAuthorityBook(workspaceRoot: string, bookKey: string): Promise<void> {
-    await mkdir(join(workspaceRoot, "compiled/books", bookKey), { recursive: true });
-    await mkdir(join(workspaceRoot, "curation/books", bookKey), { recursive: true });
-    await writeFile(join(workspaceRoot, "compiled/books", bookKey, "manifest.json"), JSON.stringify({ bookKey }), "utf8");
-    await writeFile(join(workspaceRoot, "compiled/books", bookKey, "chapters.json"), "{}", "utf8");
-    await writeFile(join(workspaceRoot, "curation/books", bookKey, "book-map.yaml"), "book: x\n", "utf8");
-    await writeFile(join(workspaceRoot, "curation/books", bookKey, "anchors.lock.json"), "{}", "utf8");
+  async function writeSeededBook(workspaceRoot: string, bookKey: string): Promise<void> {
+    await mkdir(join(workspaceRoot, ".work/collections/run_x/compiled/books", bookKey), { recursive: true });
+    await mkdir(join(workspaceRoot, ".work/collections/run_x/curation/books", bookKey), { recursive: true });
+    await writeFile(join(workspaceRoot, ".work/collections/run_x/compiled/books", bookKey, "manifest.json"), JSON.stringify({ bookKey }), "utf8");
+    await writeFile(join(workspaceRoot, ".work/collections/run_x/curation/books", bookKey, "book-map.yaml"), "book: x\n", "utf8");
+    await writeFile(join(workspaceRoot, ".work/collections/run_x/curation/books", bookKey, "anchors.lock.json"), "{}", "utf8");
   }
 
   it("copies both the compiled Book Package and the curation directory into the candidate roots", async () => {
     const workspaceRoot = await freshDir("bkg-parser-worker-reuse-");
-    await writeAuthorityBook(workspaceRoot, "advantage");
+    await writeSeededBook(workspaceRoot, "advantage");
     const candidateCompiledRoot = join(workspaceRoot, ".work/collections/run_x/compiled");
     const candidateCurationRoot = join(workspaceRoot, ".work/collections/run_x/curation");
 
@@ -184,7 +183,7 @@ describe("reuseAuthorityBookPackage — file copy, never invokes the Parser", ()
 
   it("dispatch via resolveBookPackageForAssignment with mode=reuse_active never spawns analyze", async () => {
     const workspaceRoot = await freshDir("bkg-parser-worker-dispatch-reuse-");
-    await writeAuthorityBook(workspaceRoot, "advantage");
+    await writeSeededBook(workspaceRoot, "advantage");
     const candidateCompiledRoot = join(workspaceRoot, ".work/collections/run_x/compiled");
     const candidateCurationRoot = join(workspaceRoot, ".work/collections/run_x/curation");
 

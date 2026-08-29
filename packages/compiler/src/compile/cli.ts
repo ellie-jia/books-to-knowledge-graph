@@ -449,17 +449,12 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
       );
     }
 
-    const localBooks = new Map<
-      string,
-      (typeof builds)[number]["localSources"]["books"][number]
-    >();
+    const localBooks = new Map<string, Array<{ routeKey: string; book: (typeof builds)[number]["localSources"]["books"][number] }>>();
     for (const build of builds) {
       for (const book of build.localSources.books) {
-        const existing = localBooks.get(book.bookKey);
-        if (existing && existing.fingerprint !== book.fingerprint) {
-          throw new Error(`多个 Collection 使用了内容不同的同名书籍：${book.bookKey}`);
-        }
-        localBooks.set(book.bookKey, book);
+        const owners = localBooks.get(book.bookKey) ?? [];
+        owners.push({ routeKey: build.input.routeKey, book });
+        localBooks.set(book.bookKey, owners);
       }
     }
 
@@ -471,9 +466,10 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
     addOutputFile(filesByPath, {
       path: `${LOCAL_SOURCES_DIR}/index.json`,
       contents: canonicalJsonFile({
-        books: [...localBooks.values()]
-          .sort((left, right) => left.bookKey.localeCompare(right.bookKey))
-          .map((book) => ({ bookKey: book.bookKey, path: `books/${book.bookKey}/index.json` })),
+        books: [...localBooks.entries()]
+          .filter(([, owners]) => owners.length === 1)
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([bookKey]) => ({ bookKey, path: `books/${bookKey}/index.json` })),
       }),
     });
 
@@ -517,15 +513,15 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
           contents: canonicalJsonFile(chain),
         })),
         ...bookRuntimes.map((book) => ({
-          path: `${DIST_DATA_DIR}/books/${book.key}.json`,
+          path: `${collectionDir}/books/${book.key}.json`,
           contents: canonicalJsonFile(book),
         })),
         ...build.chapterCoverageReports.map((report) => ({
-          path: `${DIST_DATA_DIR}/books/${report.bookKey}/chapter-coverage.json`,
+          path: `${collectionDir}/books/${report.bookKey}/chapter-coverage.json`,
           contents: canonicalJsonFile(report),
         })),
         ...build.chapterDigests.map((entry) => ({
-          path: `${DIST_DATA_DIR}/books/${entry.bookKey}/chapter-digests/${entry.digest.chapterKey}.json`,
+          path: `${collectionDir}/books/${entry.bookKey}/chapter-digests/${entry.digest.chapterKey}.json`,
           contents: canonicalJsonFile(entry.digest),
         })),
         ...skill.files.map((file) => ({
@@ -543,15 +539,31 @@ async function runStaging(args: readonly string[], deps: CompileCliDeps): Promis
       ]) {
         addOutputFile(filesByPath, file);
       }
-    }
-    for (const book of localBooks.values()) {
       addOutputFile(filesByPath, {
-        path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/index.json`,
+        path: `${LOCAL_SOURCES_DIR}/collections/${input.routeKey}/index.json`,
+        contents: canonicalJsonFile(build.localSources.rootIndex),
+      });
+    }
+    for (const build of builds) for (const book of build.localSources.books) {
+      addOutputFile(filesByPath, {
+        path: `${LOCAL_SOURCES_DIR}/collections/${build.input.routeKey}/books/${book.bookKey}/index.json`,
+        contents: canonicalJsonFile(book.index),
+      });
+      for (const chapter of book.chapters) addOutputFile(filesByPath, {
+        path: `${LOCAL_SOURCES_DIR}/collections/${build.input.routeKey}/books/${book.bookKey}/${chapter.path}`,
+        contents: chapter.contents,
+      });
+    }
+    for (const [bookKey, owners] of localBooks) {
+      if (owners.length !== 1) continue;
+      const book = owners[0]!.book;
+      addOutputFile(filesByPath, {
+        path: `${LOCAL_SOURCES_DIR}/books/${bookKey}/index.json`,
         contents: canonicalJsonFile(book.index),
       });
       for (const chapter of book.chapters) {
         addOutputFile(filesByPath, {
-          path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/${chapter.path}`,
+          path: `${LOCAL_SOURCES_DIR}/books/${bookKey}/${chapter.path}`,
           contents: chapter.contents,
         });
       }
@@ -590,7 +602,12 @@ function workflowRunResponse(run: Awaited<ReturnType<typeof readRun>>["run"]): W
     targetRouteKey: run.targetRouteKey,
   };
   if (run.status === "completed") {
-    return { ...base, buildId: run.completedBuild.buildId, path: `/collections/${run.targetRouteKey}` };
+    return {
+      ...base,
+      activatedRouteKey: run.completedBuild.routeKey,
+      buildId: run.completedBuild.buildId,
+      path: `/collections/${run.completedBuild.routeKey}`,
+    };
   }
   return base;
 }

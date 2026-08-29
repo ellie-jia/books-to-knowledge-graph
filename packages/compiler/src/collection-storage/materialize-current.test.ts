@@ -90,6 +90,8 @@ async function seedSealedBuild(routeKey: string = ROUTE): Promise<{ readonly run
     JSON.stringify({ routeKey, name: "Fixture Collection" }),
     "utf8",
   );
+  await mkdir(join(runtimeRoot, "data", "collections", routeKey, "books"), { recursive: true });
+  await writeFile(join(runtimeRoot, "data", "collections", routeKey, "books", `${BOOK}.json`), JSON.stringify({ key: BOOK }), "utf8");
   await mkdir(join(runtimeRoot, "assets"), { recursive: true });
   await writeFile(join(runtimeRoot, "assets", "app.js"), "console.log('shell');", "utf8");
 
@@ -297,6 +299,36 @@ describe("materializeActivationCandidate", () => {
       await exists(join(candidateRoot, "dist", "data", "collections", ROUTE, "views", "retired-method-chain.json")),
     ).toBe(false);
     expect(await exists(join(candidateRoot, "dist", "data", "collections", ROUTE, "collection.json"))).toBe(true);
+  });
+
+  it("keeps same-bookKey mirrors route-scoped and omits ambiguous legacy aliases", async () => {
+    const workspaceRoot = await tempDir("bkg-materialize-workspace-");
+    await seedLibraryPackage(workspaceRoot);
+    const sealedA = await seedSealedBuild(ROUTE);
+    const sealedB = await seedSealedBuild(ROUTE_B);
+    const candidateRoot = await tempDir("bkg-materialize-candidate-");
+    const books = [{ bookKey: BOOK, packageId: PACKAGE_ID }];
+    await materializeActivationCandidate({
+      workspaceRoot,
+      candidateRoot,
+      routeKey: ROUTE_B,
+      sealedRuntimeRoot: sealedB.runtimeRoot,
+      sealedSkillRoot: sealedB.skillRoot,
+      skillTargetRelativePath: ".agents/skills/fixture-skill-b",
+      books,
+      collectionProjections: [
+        { routeKey: ROUTE, sealedRuntimeRoot: sealedA.runtimeRoot, books },
+        { routeKey: ROUTE_B, sealedRuntimeRoot: sealedB.runtimeRoot, books },
+      ],
+      distIndexSummaries: [summaryFor(1), { ...summaryFor(1), routeKey: ROUTE_B, collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9b" }],
+    });
+
+    for (const routeKey of [ROUTE, ROUTE_B]) {
+      expect(await exists(join(candidateRoot, "dist/data/collections", routeKey, "books", `${BOOK}.json`))).toBe(true);
+      expect(await exists(join(candidateRoot, "local-sources/collections", routeKey, "books", BOOK, "index.json"))).toBe(true);
+    }
+    expect(await exists(join(candidateRoot, "dist/data/books", `${BOOK}.json`))).toBe(false);
+    expect(await exists(join(candidateRoot, "local-sources/books", BOOK, "index.json"))).toBe(false);
   });
 });
 

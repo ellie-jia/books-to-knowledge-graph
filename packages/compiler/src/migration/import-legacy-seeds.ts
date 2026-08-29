@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
@@ -264,7 +264,24 @@ export async function importLegacySeeds(
   );
   await createRun(workspaceRoot, initialRun);
 
-  await seedCandidateCurationForUpdate(workspaceRoot, routeKey, join(runRootAbsolute, "curation"), bookKeys);
+  // Migration-only bridge: ordinary workflows hydrate from a verified predecessor/library, but
+  // the first isolated build has neither. Copy the already-authoritative legacy packages into
+  // this run's private candidate before invoking the normal fail-closed direct activation path.
+  for (const bookKey of bookKeys) {
+    await cp(
+      join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey),
+      join(runRootAbsolute, "compiled", "books", bookKey),
+      { recursive: true },
+    );
+  }
+
+  await seedCandidateCurationForUpdate(
+    workspaceRoot,
+    routeKey,
+    join(runRootAbsolute, "curation"),
+    bookKeys,
+    join(resolve(workspaceRoot), "curation"),
+  );
 
   const buildResult = await completeDirectBuild({
     workspaceRoot,

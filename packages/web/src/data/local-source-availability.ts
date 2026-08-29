@@ -2,14 +2,19 @@ import type { LocalSourceBookIndex, LocalSourceChapter } from "@bkg/schema";
 import { localSourceChapterSchema } from "@bkg/schema/src/local-source.js";
 import { LOCAL_SOURCES_BASE } from "../data-paths.js";
 import { DataLoadError, fetchJson } from "./fetch-json.js";
-import { loadLocalSourceBookIndex, loadLocalSourceRootIndex } from "./runtime-data.js";
+import {
+  loadLocalSourceBookIndex,
+  loadLocalSourceRootIndex,
+  loadScopedLocalSourceBookIndex,
+  loadScopedLocalSourceRootIndex,
+} from "./runtime-data.js";
 
 /**
  * 规格 §8.7：三态刻意不含编译期布尔值——浏览器必须以实际探测结果判断当前环境是否可用。
  * mismatch 不携带 index，调用方无法绕过状态直接拼章节路径。
  */
 export type LocalSourceAvailability =
-  | { readonly state: "ready"; readonly index: LocalSourceBookIndex }
+  | { readonly state: "ready"; readonly routeKey?: string; readonly index: LocalSourceBookIndex }
   | { readonly state: "unavailable" }
   | { readonly state: "mismatch" };
 
@@ -24,29 +29,33 @@ function isAvailabilityFailure(error: unknown): boolean {
   return true;
 }
 
-let rootBookKeysPromise: Promise<ReadonlySet<string> | "unavailable"> | null = null;
+const rootBookKeysPromises = new Map<string, Promise<ReadonlySet<string> | "unavailable">>();
 const bookIndexCache = new Map<string, Promise<LocalSourceBookIndex | "unavailable">>();
 
-function probeRootBookKeys(): Promise<ReadonlySet<string> | "unavailable"> {
-  if (!rootBookKeysPromise) {
-    rootBookKeysPromise = loadLocalSourceRootIndex()
+function probeRootBookKeys(routeKey: string | null): Promise<ReadonlySet<string> | "unavailable"> {
+  const cacheKey = routeKey ?? "\u0000legacy";
+  let pending = rootBookKeysPromises.get(cacheKey);
+  if (!pending) {
+    pending = (routeKey ? loadScopedLocalSourceRootIndex(routeKey) : loadLocalSourceRootIndex())
       .then((rootIndex) => new Set(rootIndex.books.map((book) => book.bookKey)) as ReadonlySet<string>)
       .catch((error: unknown) => {
         if (isAvailabilityFailure(error)) return "unavailable";
         throw error;
       });
+    rootBookKeysPromises.set(cacheKey, pending);
   }
-  return rootBookKeysPromise;
+  return pending;
 }
 
-function probeBookIndex(bookKey: string): Promise<LocalSourceBookIndex | "unavailable"> {
-  let cached = bookIndexCache.get(bookKey);
+function probeBookIndex(routeKey: string | null, bookKey: string): Promise<LocalSourceBookIndex | "unavailable"> {
+  const cacheKey = `${routeKey ?? "\u0000legacy"}\u0000${bookKey}`;
+  let cached = bookIndexCache.get(cacheKey);
   if (!cached) {
-    cached = loadLocalSourceBookIndex(bookKey).catch((error: unknown) => {
+    cached = (routeKey ? loadScopedLocalSourceBookIndex(routeKey, bookKey) : loadLocalSourceBookIndex(bookKey)).catch((error: unknown) => {
       if (isAvailabilityFailure(error)) return "unavailable";
       throw error;
     });
-    bookIndexCache.set(bookKey, cached);
+    bookIndexCache.set(cacheKey, cached);
   }
   return cached;
 }
@@ -57,22 +66,25 @@ function probeBookIndex(bookKey: string): Promise<LocalSourceBookIndex | "unavai
  * 不接受 AbortSignal——一旦发起就应该跑完并写入共享缓存，不能被某一个调用方的卸载打断
  * 而让其余调用方拿到一个被提前中止的探测结果。
  */
-export async function getLocalSourceAvailability(
-  bookKey: string,
-  expectedFingerprint: string,
-): Promise<LocalSourceAvailability> {
-  const rootBookKeys = await probeRootBookKeys();
+export function getLocalSourceAvailability(bookKey: string, expectedFingerprint: string): Promise<LocalSourceAvailability>;
+export function getLocalSourceAvailability(routeKey: string, bookKey: string, expectedFingerprint: string): Promise<LocalSourceAvailability>;
+export async function getLocalSourceAvailability(routeOrBook: string, bookOrFingerprint: string, maybeFingerprint?: string): Promise<LocalSourceAvailability> {
+  const scoped = maybeFingerprint !== undefined;
+  const routeKey = scoped ? routeOrBook : null;
+  const bookKey = scoped ? bookOrFingerprint : routeOrBook;
+  const expectedFingerprint = scoped ? maybeFingerprint : bookOrFingerprint;
+  const rootBookKeys = await probeRootBookKeys(routeKey);
   if (rootBookKeys === "unavailable" || !rootBookKeys.has(bookKey)) return UNAVAILABLE;
 
-  const bookIndex = await probeBookIndex(bookKey);
+  const bookIndex = await probeBookIndex(routeKey, bookKey);
   if (bookIndex === "unavailable") return UNAVAILABLE;
   if (bookIndex.localSourceFingerprint !== expectedFingerprint) return MISMATCH;
-  return { state: "ready", index: bookIndex };
+  return routeKey ? { state: "ready", routeKey, index: bookIndex } : { state: "ready", index: bookIndex };
 }
 
 /** 仅供测试重置模块级缓存；生产组件不得调用。 */
 export function resetLocalSourceCache(): void {
-  rootBookKeysPromise = null;
+  rootBookKeysPromises.clear();
   bookIndexCache.clear();
 }
 
@@ -90,7 +102,9 @@ export async function loadLocalChapter(
     throw new Error(`章节 ${chapterKey} 不在书籍 ${ready.index.bookKey} 的本地来源索引中`);
   }
 
-  const path = `${LOCAL_SOURCES_BASE}/books/${encodeURIComponent(ready.index.bookKey)}/${chapterEntry.path}`;
+  const path = ready.routeKey
+    ? `${LOCAL_SOURCES_BASE}/collections/${encodeURIComponent(ready.routeKey)}/books/${encodeURIComponent(ready.index.bookKey)}/${chapterEntry.path}`
+    : `${LOCAL_SOURCES_BASE}/books/${encodeURIComponent(ready.index.bookKey)}/${chapterEntry.path}`;
   const shard = await fetchJson(path, localSourceChapterSchema, signal);
 
   if (shard.bookKey !== ready.index.bookKey || shard.chapterKey !== chapterKey) {

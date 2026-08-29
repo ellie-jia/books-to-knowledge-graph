@@ -81,6 +81,42 @@ async function writeCandidate(root: string, targets: readonly ActivationTarget[]
 }
 
 describe("beginActivation validation", () => {
+  it("atomically replaces the complete route roster so rename retires the old route", async () => {
+    const root = await freshRoot();
+    await writeText(root, "collections/old-route--abc123/current.json", OLD_POINTER_JSON);
+    const target: ActivationTarget = { id: "routes", kind: "collection-routes", relativePath: "collections" };
+    const handle = await beginActivation(root, [target]);
+    await writeText(handle.candidateRoot, "collections/new-route--abc123/current.json", NEW_POINTER_JSON);
+    await sealActivationCandidate(root, handle);
+    await runActivationSafely(root, handle);
+    expect(await readText(root, "collections/old-route--abc123/current.json")).toBeNull();
+    expect(await readText(root, "collections/new-route--abc123/current.json")).toBe(NEW_POINTER_JSON);
+  });
+
+  it("rolls back an interrupted route rename and allows an idempotent retry", async () => {
+    const root = await freshRoot();
+    await writeText(root, "collections/old-route--abc123/current.json", OLD_POINTER_JSON);
+    const target: ActivationTarget = { id: "routes", kind: "collection-routes", relativePath: "collections" };
+    const interrupted = await beginActivation(root, [target]);
+    await writeText(interrupted.candidateRoot, "collections/new-route--abc123/current.json", NEW_POINTER_JSON);
+    await sealActivationCandidate(root, interrupted);
+    await expect(runActivationSafely(root, interrupted, {
+      onStep(label) {
+        if (label === "target:routes:promote_rename") throw new Error("injected route rename failure");
+      },
+    })).rejects.toThrow("injected route rename failure");
+    expect(await readText(root, "collections/old-route--abc123/current.json")).toBe(OLD_POINTER_JSON);
+    expect(await readText(root, "collections/new-route--abc123/current.json")).toBeNull();
+
+    const retry = await beginActivation(root, [target]);
+    await writeText(retry.candidateRoot, "collections/new-route--abc123/current.json", NEW_POINTER_JSON);
+    await sealActivationCandidate(root, retry);
+    await runActivationSafely(root, retry);
+    await recoverActivation(root);
+    await recoverActivation(root);
+    expect(await readText(root, "collections/old-route--abc123/current.json")).toBeNull();
+    expect(await readText(root, "collections/new-route--abc123/current.json")).toBe(NEW_POINTER_JSON);
+  });
   it("rejects an empty target list", async () => {
     const root = await freshRoot();
     await expect(beginActivation(root, [])).rejects.toThrow(ActivationError);
@@ -152,6 +188,23 @@ describe("sealActivationCandidate", () => {
     const root = await freshRoot();
     const handle = await beginActivation(root, [CURRENT_TARGET]);
     await expect(sealActivationCandidate(root, handle)).rejects.toThrow(/未写入/);
+  });
+
+  it("seals an explicit remove target only when its candidate stays absent", async () => {
+    const root = await freshRoot();
+    await writeText(root, ".agents/skills/old-skill/SKILL.md", "old owner\n");
+    const target: ActivationTarget = {
+      id: "retired-skill",
+      kind: "remove",
+      relativePath: ".agents/skills/old-skill",
+    };
+    const handle = await beginActivation(root, [target]);
+    const journal = await sealActivationCandidate(root, handle);
+    expect(journal.targets[0]).toMatchObject({ destinationExisted: true, oldTreeHash: expect.any(String) });
+
+    const invalid = await beginActivation(root, [{ ...target, id: "invalid-remove" }]);
+    await writeText(invalid.candidateRoot, ".agents/skills/old-skill/SKILL.md", "unexpected\n");
+    await expect(sealActivationCandidate(root, invalid)).rejects.toThrow(/删除目标不得写入/);
   });
 
   it("records destinationExisted=false and oldTreeHash=null for a first-ever activation", async () => {
@@ -238,6 +291,16 @@ describe("runActivation (happy path)", () => {
 
     expect(await readText(root, "curation/books/book-a/book-map.yaml")).toBe("book: book-a\n");
   });
+
+  it("retires an old Skill directory inside the committed transaction", async () => {
+    const root = await freshRoot();
+    await writeText(root, ".agents/skills/old-skill/SKILL.md", "old owner\n");
+    const target: ActivationTarget = { id: "retired-skill", kind: "remove", relativePath: ".agents/skills/old-skill" };
+    const handle = await beginActivation(root, [target]);
+    await sealActivationCandidate(root, handle);
+    await runActivationSafely(root, handle);
+    expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBeNull();
+  });
 });
 
 describe("runActivationSafely", () => {
@@ -291,6 +354,23 @@ describe("runActivationSafely", () => {
     expect(await readText(root, CURRENT_PATH)).toBe(OLD_POINTER_JSON);
     expect(await exists(join(root, ".work/activation/ACTIVE.json"))).toBe(false);
     expect(await exists(join(root, ".work/activation/operations", handle.operationId))).toBe(false);
+  });
+
+  it("restores a retired Skill when activation fails before COMMITTED", async () => {
+    const root = await freshRoot();
+    await writeText(root, ".agents/skills/old-skill/SKILL.md", "old owner\n");
+    const target: ActivationTarget = { id: "retired-skill", kind: "remove", relativePath: ".agents/skills/old-skill" };
+    const handle = await beginActivation(root, [target]);
+    await sealActivationCandidate(root, handle);
+
+    await expect(runActivationSafely(root, handle, {
+      onStep(label) {
+        if (label === "target:retired-skill:promoted") throw new Error("injected Skill retirement failure");
+      },
+    })).rejects.toThrow("injected Skill retirement failure");
+
+    expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBe("old owner\n");
+    expect(await exists(join(root, ".work/activation/ACTIVE.json"))).toBe(false);
   });
 
   it("finishes the committed version when cleanup throws after COMMITTED is durable", async () => {
@@ -590,7 +670,7 @@ describe("readCurrent", () => {
 describe("real-process crash recovery (SIGKILL at every durable boundary)", () => {
   const holderScript = fileURLToPath(new URL("./transaction-crash-holder.ts", import.meta.url));
 
-  async function runUntilReadyThenKill(root: string, stopAfterLabel: string): Promise<void> {
+  async function startAndWaitForReady(root: string, stopAfterLabel: string) {
     const child = spawn(process.execPath, ["--import", "tsx", holderScript, root, stopAfterLabel], {
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -601,7 +681,6 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
       child.stdout.on("data", (chunk: Buffer) => {
         stdout += chunk.toString("utf8");
         if (stdout.includes(marker)) {
-          child.kill("SIGKILL");
           resolvePromise();
         }
       });
@@ -615,7 +694,26 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
         }
       });
     });
+    return child;
+  }
+
+  async function runUntilReadyThenKill(root: string, stopAfterLabel: string): Promise<void> {
+    const child = await startAndWaitForReady(root, stopAfterLabel);
+    child.kill("SIGKILL");
     await new Promise<void>((resolvePromise) => child.once("close", () => resolvePromise()));
+  }
+
+  async function runContendingHolder(root: string): Promise<{ code: number | null; stderr: string }> {
+    const child = spawn(process.execPath, ["--import", "tsx", holderScript, root, "never-reached"], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stderr = "";
+    child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
+    const code = await new Promise<number | null>((resolvePromise, reject) => {
+      child.once("error", reject);
+      child.once("close", resolvePromise);
+    });
+    return { code, stderr };
   }
 
   const HOLDER_ROUTE_CURRENT_PATH = collectionCurrentRelativePath("route-x");
@@ -623,6 +721,7 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
   async function setupPriorContent(root: string): Promise<void> {
     await writeText(root, HOLDER_ROUTE_CURRENT_PATH, OLD_POINTER_JSON);
     await writeText(root, "dist/data.json", '{"marker":"old"}');
+    await writeText(root, ".agents/skills/old-skill/SKILL.md", "old owner\n");
   }
 
   const ROLLED_BACK_LABELS = [
@@ -634,6 +733,37 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
     "target:current-target:promote_rename",
     "target:current-target:promoted", // only current-target done; dir-target never started — must still fully roll back
   ];
+
+  it.each(["active_pointer_written", "target:current-target:promoted"])(
+    "rejects a real competing activation at '%s' without any loser target mutation",
+    async (label) => {
+      const root = await freshRoot();
+      await setupPriorContent(root);
+      const holder = await startAndWaitForReady(root, label);
+      const before = {
+        current: await readText(root, HOLDER_ROUTE_CURRENT_PATH),
+        dist: await readText(root, "dist/data.json"),
+        skill: await readText(root, ".agents/skills/old-skill/SKILL.md"),
+      };
+
+      const contender = await runContendingHolder(root);
+      expect(contender.code).not.toBe(0);
+      expect(contender.stderr).toMatch(/publication lock|被占用/);
+      expect({
+        current: await readText(root, HOLDER_ROUTE_CURRENT_PATH),
+        dist: await readText(root, "dist/data.json"),
+        skill: await readText(root, ".agents/skills/old-skill/SKILL.md"),
+      }).toEqual(before);
+
+      holder.kill("SIGKILL");
+      await new Promise<void>((resolvePromise) => holder.once("close", () => resolvePromise()));
+      expect((await recoverActivation(root)).action).toBe("rolled_back");
+      expect(await readText(root, HOLDER_ROUTE_CURRENT_PATH)).toBe(OLD_POINTER_JSON);
+      expect(await readText(root, "dist/data.json")).toBe('{"marker":"old"}');
+      expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBe("old owner\n");
+    },
+    20_000,
+  );
 
   it.each(ROLLED_BACK_LABELS)(
     "rolls back to the prior content when killed right after '%s'",
@@ -647,6 +777,7 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
 
       expect(await readText(root, HOLDER_ROUTE_CURRENT_PATH)).toBe(OLD_POINTER_JSON);
       expect(await readText(root, "dist/data.json")).toBe('{"marker":"old"}');
+      expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBe("old owner\n");
       expect(await exists(join(root, ".work/activation/ACTIVE.json"))).toBe(false);
 
       // idempotent: a second recovery pass is a clean no-op
@@ -655,7 +786,13 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
     20_000,
   );
 
-  const COMMITTED_RESUMED_LABELS = ["committed", "cleanup_intent", "backup_deleted:current-target", "cleanup_complete"];
+  const COMMITTED_RESUMED_LABELS = [
+    "committed",
+    "cleanup_intent",
+    "backup_deleted:current-target",
+    "backup_deleted:retired-skill-target",
+    "cleanup_complete",
+  ];
 
   it.each(COMMITTED_RESUMED_LABELS)(
     "resumes to completion (never rolls back) when killed right after '%s'",
@@ -669,6 +806,7 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
 
       expect(await readText(root, HOLDER_ROUTE_CURRENT_PATH)).toBe('{"marker":"new"}');
       expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+      expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBeNull();
       expect(await exists(join(root, ".work/activation/ACTIVE.json"))).toBe(false);
 
       expect(await recoverActivation(root)).toEqual({ action: "none" });
@@ -689,6 +827,7 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
 
       expect(await readText(root, HOLDER_ROUTE_CURRENT_PATH)).toBe('{"marker":"new"}');
       expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+      expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBeNull();
     },
     20_000,
   );
@@ -703,6 +842,7 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
       expect(await recoverActivation(root)).toEqual({ action: "none" });
       expect(await readText(root, HOLDER_ROUTE_CURRENT_PATH)).toBe('{"marker":"new"}');
       expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+      expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBeNull();
     },
     20_000,
   );
@@ -722,6 +862,7 @@ describe("real-process crash recovery (SIGKILL at every durable boundary)", () =
     expect(stdout).toContain("DONE");
     expect(await readText(root, HOLDER_ROUTE_CURRENT_PATH)).toBe('{"marker":"new"}');
     expect(await readText(root, "dist/data.json")).toBe('{"marker":"new"}');
+    expect(await readText(root, ".agents/skills/old-skill/SKILL.md")).toBeNull();
   });
 });
 

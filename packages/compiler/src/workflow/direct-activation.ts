@@ -14,23 +14,25 @@ import { buildDistIndexFromSummaries, type DistIndexCollectionSummary } from "..
 import { hashCanonical } from "../fingerprint.js";
 import { loadCandidateCuration, readBookPackageFiles } from "../curation/load-curation.js";
 import { buildIdentityCandidates, loadAuthoritativeIdentity, type Authoritative, type IdentityCandidates } from "../identity-ledger.js";
-import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR, DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
+import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { buildCollectionRuntime, type CollectionRuntimeBuild } from "../publication/build-candidate.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { validateOutputs } from "../validate-outputs.js";
+import { withPublicationWriteLock } from "../publication/publication-lock.js";
 import { writeAll, type OutputFile } from "../write-outputs.js";
 import {
   beginActivation,
-  collectionCurrentRelativePath,
   recoverActivation,
   runActivationSafely,
   sealActivationCandidate,
   type ActivationTarget,
 } from "../activation/transaction.js";
 import { materializeActivationCandidate } from "../collection-storage/materialize-current.js";
+import { listActiveCollectionContexts, type ActiveCollectionContext } from "../collection-storage/active-collection.js";
 import { sealBuild } from "../collection-storage/sealed-build.js";
 import { ingestSourcePackage, treeHash, type OccurrenceDiagnosticsReference } from "../collection-storage/source-library.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
+import { stringify as stringifyYaml } from "yaml";
 
 export class DirectActivationError extends Error {
   constructor(message: string) {
@@ -38,6 +40,11 @@ export class DirectActivationError extends Error {
     this.name = "DirectActivationError";
   }
 }
+
+export type DirectActivationTestHooks = {
+  readonly afterActivationCommitted?: () => void | Promise<void>;
+  readonly beforeRunCas?: () => void | Promise<void>;
+};
 
 export type CompleteDirectBuildParams = {
   readonly workspaceRoot: string;
@@ -75,6 +82,8 @@ export type CompleteDirectBuildParams = {
    */
   readonly legacyIdentitySeed?: Authoritative;
   readonly clock?: () => string;
+  /** Deterministic crash-window injection used only by direct-activation recovery tests. */
+  readonly testHooks?: DirectActivationTestHooks;
 };
 
 export type CompleteDirectBuildResult = {
@@ -95,25 +104,16 @@ export async function loadDirectBuildIdentityBaseline(
   return legacyIdentitySeed ?? activeIdentity;
 }
 
-/** `.work/collections/<runId>/` — the existing, pre-isolation candidate root that already holds
- * `curation/books/`, `curation/collections/`, and `compiled/books/` as siblings (build-coordinator.ts,
- * curation-handoff.ts, update-coordinator.ts all write there today). `loadCandidateCuration` reads
- * exactly this shape already, so activation needs no adapter for curation — only for library
- * ingestion, which this candidate shape has no notion of at all (see `ingestCandidateBooks`). */
+/** `.work/collections/<runId>/`, whose candidate contains complete curation and compiled trees. */
 function runScopedRoot(workspaceRoot: string, candidateRoot: string): string {
   return join(resolve(workspaceRoot), dirname(candidateRoot));
 }
 
 /**
- * `unchanged`/`renamed` bookKeys never get a candidate package written for them (mirrors
- * `update-coordinator.ts`'s own `resolveBookPackageDir`: nothing about their content changed) —
- * so both this run's own library ingestion and `loadCandidateCuration`'s compile-time read need
- * the candidate root to actually hold one. Materializes it from authority
- * (`COMPILED_BOOKS_DIR/<bookKey>`) the one time it's missing, rather than teaching every reader
- * its own fallback.
+ * Candidate seeding is an explicit coordinator responsibility. Activation fails closed when any
+ * package is absent; it never reaches into a predecessor or global namespace to repair a run.
  */
 async function ensureCandidateBookPackagesPresent(
-  workspaceRoot: string,
   runRoot: string,
   bookKeys: readonly string[],
 ): Promise<void> {
@@ -123,8 +123,7 @@ async function ensureCandidateBookPackagesPresent(
       () => true,
       () => false,
     );
-    if (hasCandidate) continue;
-    await cp(join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey), candidateDir, { recursive: true });
+    if (!hasCandidate) throw new DirectActivationError(`${bookKey} 缺少 run-private Book Package；candidate 必须完整 seed`);
   }
 }
 
@@ -173,6 +172,7 @@ async function ingestCandidateBooks(
  */
 function buildDistOutputFiles(input: CompileInput, runtime: CollectionRuntimeBuild): OutputFile[] {
   const collectionDir = `${DIST_DATA_DIR}/collections/${input.routeKey}`;
+  const booksDir = `${collectionDir}/books`;
   return [
     { path: `${collectionDir}/collection.json`, contents: canonicalJsonFile(runtime.data.collection) },
     { path: `${collectionDir}/nodes.json`, contents: canonicalJsonFile(runtime.data.nodes) },
@@ -188,20 +188,20 @@ function buildDistOutputFiles(input: CompileInput, runtime: CollectionRuntimeBui
       contents: canonicalJsonFile(chain),
     })),
     ...runtime.bookRuntimes.map((book) => ({
-      path: `${DIST_DATA_DIR}/books/${book.key}.json`,
+      path: `${booksDir}/${book.key}.json`,
       contents: canonicalJsonFile(book),
     })),
     ...input.books.flatMap((book) => [
       ...(book.chapterDigests
         ? [
             {
-              path: `${DIST_DATA_DIR}/books/${book.manifest.bookKey}/chapter-coverage.json`,
+              path: `${booksDir}/${book.manifest.bookKey}/chapter-coverage.json`,
               contents: canonicalJsonFile(book.chapterDigests.report),
             },
           ]
         : []),
       ...buildChapterDigestOutputs(book).map((digest) => ({
-        path: `${DIST_DATA_DIR}/books/${book.manifest.bookKey}/chapter-digests/${digest.chapterKey}.json`,
+        path: `${booksDir}/${book.manifest.bookKey}/chapter-digests/${digest.chapterKey}.json`,
         contents: canonicalJsonFile(digest.runtime),
       })),
     ]),
@@ -219,9 +219,14 @@ async function sealBuildManifest(params: {
   readonly routeKey: string;
   readonly collectionId: string;
   readonly curationDescriptorFingerprint: string;
+  readonly sourceInputs: readonly string[];
   readonly books: readonly {
     readonly bookKey: string;
     readonly sourceSha256: string;
+    readonly relativePath: string;
+    readonly sourceFormat: string;
+    readonly parserProfile: string;
+    readonly parserFingerprint: string;
     readonly packageId: string;
     readonly occurrenceId: string;
   }[];
@@ -238,6 +243,7 @@ async function sealBuildManifest(params: {
     collectionId: params.collectionId,
     routeKey: params.routeKey,
     curationDescriptorFingerprint: params.curationDescriptorFingerprint,
+    sourceInputs: [...params.sourceInputs],
     books: [...params.books].sort((left, right) => left.bookKey.localeCompare(right.bookKey)),
     artifacts: { authority: authorityHash, runtime: runtimeHash, skill: skillHash },
     validation: { passed: true, checkedRules: ["runtime-schema", "skill-structure"] },
@@ -263,22 +269,6 @@ async function sealBuildManifest(params: {
  * mutable tree — writing one here would let two Collections curating the same route history
  * clobber each other's ledger the same way the old global ledger could.
  */
-async function promoteCandidateCurationToAuthority(
-  workspaceRoot: string,
-  runRoot: string,
-  originalRouteKey: string,
-  effectiveRouteKey: string,
-  bookKeys: readonly string[],
-): Promise<void> {
-  const authorityCollectionDir = join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR, effectiveRouteKey);
-  await rm(authorityCollectionDir, { recursive: true, force: true });
-  await cp(join(runRoot, "curation/collections", originalRouteKey), authorityCollectionDir, { recursive: true });
-  for (const bookKey of bookKeys) {
-    const authorityBookDir = join(resolve(workspaceRoot), CURATION_BOOKS_DIR, bookKey);
-    await rm(authorityBookDir, { recursive: true, force: true });
-    await cp(join(runRoot, "curation/books", bookKey), authorityBookDir, { recursive: true });
-  }
-}
 
 /**
  * Writes this build's own validated `identityCandidates` into the run's private candidate
@@ -332,7 +322,18 @@ async function stageOccurrenceDiagnosticsForSealing(
       "parse-report.json",
     );
     await mkdir(dirname(destination), { recursive: true });
-    await cp(occurrence.path, destination, { errorOnExist: true, force: false });
+    const incoming = await readFile(occurrence.path);
+    const existing = await readFile(destination).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (existing) {
+      if (!existing.equals(incoming)) {
+        throw new DirectActivationError(`${bookKey} 的 occurrence diagnostics 与已播种候选不一致`);
+      }
+      continue;
+    }
+    await writeFile(destination, incoming);
   }
 }
 
@@ -351,32 +352,81 @@ export async function prepareAuthorityStaging(
   await rm(join(collectionsRoot, originalRouteKey), { recursive: true, force: true });
 }
 
-/**
- * Promotes this run's own compiled Book Packages into the shared `compiled/books/` authority —
- * the read side every other reader of `COMPILED_BOOKS_DIR` already assumes is populated:
- * `ensureCandidateBookPackagesPresent`'s own unchanged-book fallback (this same file, above),
- * `build-coordinator.ts`'s `listActiveBookKeys`/`readActiveBookManifest` (what makes a bookKey
- * eligible for `reuse_active`), and `update-coordinator.ts`'s equivalents. Without this, a
- * genuinely new book compiled for the first time would only ever exist in this run's own
- * `.work/collections/<runId>/` candidate and in the content-addressed `library/` — never in the
- * one place every later build/update looks for "does this bookKey already exist" — so no build
- * after the first could ever reuse or update it. `ensureCandidateBookPackagesPresent` already
- * guarantees every bookKey has real content in the candidate (freshly parsed, or itself copied
- * from authority when unchanged), so promoting all of them here is always safe: a genuinely new
- * book is written to authority for the first time, and an already-unchanged book is a harmless
- * self-copy of identical bytes. Same before-`beginActivation` placement and self-healing
- * reasoning as `promoteCandidateCurationToAuthority` above.
- */
-async function promoteCandidateBookPackagesToAuthority(
+export async function assertRunPredecessorIsStillCurrent(
   workspaceRoot: string,
-  runRoot: string,
-  bookKeys: readonly string[],
+  run: WorkflowRun,
 ): Promise<void> {
-  for (const bookKey of bookKeys) {
-    const authorityPackageDir = join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey);
-    await rm(authorityPackageDir, { recursive: true, force: true });
-    await cp(join(runRoot, "compiled/books", bookKey), authorityPackageDir, { recursive: true });
+  const active = (await listActiveCollectionContexts(workspaceRoot)).filter(
+    (context) => context.collection.id === run.targetCollectionId,
+  );
+  if (!run.predecessor) {
+    if (active.length !== 0) {
+      throw new DirectActivationError(`首次 build 的 Collection 已被其他 run 激活；拒绝覆盖 current.json`);
+    }
+    return;
   }
+  if (active.length !== 1) {
+    throw new DirectActivationError(`predecessor 已不存在或存在重复 active route；run 已 stale`);
+  }
+  const current = active[0]!.build;
+  if (current.buildId !== run.predecessor.buildId || current.manifestHash !== run.predecessor.manifestHash) {
+    throw new DirectActivationError(
+      `predecessor 已变化；期望 ${run.predecessor.buildId}/${run.predecessor.manifestHash}，` +
+        `实际 ${current.buildId}/${current.manifestHash}`,
+    );
+  }
+}
+
+async function findAlreadyActivatedBuild(
+  workspaceRoot: string,
+  collectionId: string,
+  routeKey: string,
+  buildId: string,
+  manifestHash: string,
+): Promise<ActiveCollectionContext | null> {
+  const matching = (await listActiveCollectionContexts(workspaceRoot)).filter(
+    (context) => context.collection.id === collectionId,
+  );
+  if (matching.length !== 1) return null;
+  const context = matching[0]!;
+  return context.routeKey === routeKey &&
+    context.build.buildId === buildId &&
+    context.build.manifestHash === manifestHash
+    ? context
+    : null;
+}
+
+async function summaryFromActiveContext(context: Awaited<ReturnType<typeof listActiveCollectionContexts>>[number]): Promise<DistIndexCollectionSummary> {
+  const collection = JSON.parse(
+    await readFile(join(context.build.runtimeRoot, "data", "collections", context.routeKey, "collection.json"), "utf8"),
+  ) as { name: string; description: string; bookKeys: string[] };
+  const edges = JSON.parse(
+    await readFile(join(context.build.runtimeRoot, "data", "collections", context.routeKey, "edges.json"), "utf8"),
+  ) as { crossBook?: boolean }[];
+  const viewIndex = JSON.parse(
+    await readFile(join(context.build.runtimeRoot, "data", "collections", context.routeKey, "views", "index.json"), "utf8"),
+  ) as { views?: unknown[] };
+  const books = await Promise.all(
+    context.build.manifest.books.map(async ({ bookKey }) => {
+      const raw = await readFile(
+        join(context.build.runtimeRoot, "data", "collections", context.routeKey, "books", `${bookKey}.json`),
+        "utf8",
+      );
+      const book = JSON.parse(raw) as { title: string; displayIndex: number; colorToken: string };
+      return { bookKey, title: book.title, displayIndex: book.displayIndex, colorToken: book.colorToken };
+    }),
+  );
+  return {
+    collectionId: context.collection.id,
+    routeKey: context.routeKey,
+    name: collection.name,
+    description: collection.description,
+    books,
+    bookCount: books.length,
+    presentationCount: viewIndex.views?.length ?? 0,
+    crossBookEdgeCount: edges.filter((edge) => edge.crossBook).length,
+    hasSkill: true,
+  };
 }
 
 /**
@@ -408,7 +458,6 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     .filter((file): file is typeof file & { bookKey: string } => file.bookKey !== null)
     .map((file) => ({ relativePath: file.relativePath, bookKey: file.bookKey }));
   await ensureCandidateBookPackagesPresent(
-    params.workspaceRoot,
     runRoot,
     bookFiles.map((file) => file.bookKey),
   );
@@ -417,13 +466,11 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   // Always locate the candidate directory via the run's own (possibly pre-rename) targetRouteKey
   // — applyRenameToCandidateCuration rewrites that directory's collection.yaml in place, it never
   // moves the directory itself. The compile pipeline downstream is told the effective route key.
-  const rawLoadedCuration = await loadCandidateCuration(runRoot, initialRun.targetRouteKey, {
+  const rawLoadedCuration = await loadCandidateCuration(runRoot, effectiveRouteKey, {
     anchorResolverFingerprint: params.anchorResolverFingerprint,
+    collectionDirectoryRouteKey: initialRun.targetRouteKey,
   });
-  const loadedCuration =
-    effectiveRouteKey === rawLoadedCuration.routeKey
-      ? rawLoadedCuration
-      : { ...rawLoadedCuration, routeKey: effectiveRouteKey };
+  const loadedCuration = rawLoadedCuration;
   const compileInput = curationToCompileInput(loadedCuration);
   const runtime = await buildCollectionRuntime(compileInput);
 
@@ -472,8 +519,6 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   );
 
   const bookKeys = compileInput.books.map((book) => book.manifest.bookKey);
-  await promoteCandidateCurationToAuthority(params.workspaceRoot, runRoot, initialRun.targetRouteKey, effectiveRouteKey, bookKeys);
-  await promoteCandidateBookPackagesToAuthority(params.workspaceRoot, runRoot, bookKeys);
   const stagingRoot = join(resolve(params.workspaceRoot), ".work/activation-staging", params.runId);
   await rm(stagingRoot, { recursive: true, force: true });
   const authorityStagingRoot = join(stagingRoot, "authority");
@@ -483,11 +528,17 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     initialRun.targetRouteKey,
     effectiveRouteKey,
   );
-  // Must run after the two promotions above: they copy runRoot/curation/* into the shared
-  // authority tree verbatim, and identity.lock.json must never end up in that shared tree (see
-  // stageIdentityLedgerForSealing's own doc comment) — writing it into runRoot first would leak
-  // it into that copy. Same reasoning for parse-report.json: it belongs in this build's own sealed
-  // authority, not the shared curation/books/<bookKey>/ tree.
+  // Source-only rename/no-semantic-change paths skip Agent curation, so their seeded
+  // collection.yaml still carries the predecessor paths. Bind sealed authority to this run's
+  // effective source inventory before hashing it.
+  await writeFile(
+    join(authorityStagingRoot, "collections", effectiveRouteKey, "collection.yaml"),
+    stringifyYaml({ ...rawLoadedCuration.collection, sourceInputs: [...initialRun.inputSnapshot.sourceInputs] }),
+    "utf8",
+  );
+  // The private candidate was seeded from the predecessor build (or created by the importer).
+  // Replace its ledgers with the validated candidates, then preserve occurrence diagnostics in
+  // the same sealed authority tree. No global authority tree is read or written here.
   await stageIdentityLedgerForSealing(authorityStagingRoot, effectiveRouteKey, bookKeys, identityCandidates);
   await stageOccurrenceDiagnosticsForSealing(
     authorityStagingRoot,
@@ -509,7 +560,11 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   const bookManifestBooks = await Promise.all(
     compileInput.books.map(async (book) => ({
       bookKey: book.manifest.bookKey,
+      relativePath: bookFiles.find((file) => file.bookKey === book.manifest.bookKey)!.relativePath,
       sourceSha256: book.manifest.sourceSha256,
+      sourceFormat: book.manifest.sourceFormat,
+      parserProfile: book.manifest.parserProfile,
+      parserFingerprint: book.manifest.parserFingerprint,
       packageId: packageIdByBookKey.get(book.manifest.bookKey)!.packageId,
       occurrenceId: packageIdByBookKey.get(book.manifest.bookKey)!.occurrence.occurrenceId,
     })),
@@ -521,10 +576,22 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     routeKey: effectiveRouteKey,
     collectionId: initialRun.targetCollectionId,
     curationDescriptorFingerprint,
+    sourceInputs: initialRun.inputSnapshot.sourceInputs,
     books: bookManifestBooks,
     runtimeRoot: stagedRuntimeRoot,
     skillRoot: stagedSkillRoot,
   });
+  // Optimistic concurrency boundary: all expensive generation may happen concurrently, but the
+  // exact predecessor captured at prepare time must still be current immediately before this
+  // candidate becomes a durable/activatable build.
+  let alreadyActivated = await findAlreadyActivatedBuild(
+    params.workspaceRoot,
+    initialRun.targetCollectionId,
+    effectiveRouteKey,
+    sealed.buildId,
+    sealed.manifestHash,
+  );
+  if (!alreadyActivated) await assertRunPredecessorIsStillCurrent(params.workspaceRoot, initialRun);
   // Persists the full authority/runtime/skill trees under builds/<buildId>/ and re-verifies their
   // hashes against sealed.manifest before anything below reads from them — materialization must
   // use this durable copy, not the ephemeral staging root above (see sealBuildAuthority's doc).
@@ -538,20 +605,45 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   });
 
   const skillTarget = await resolveSkillDestination(params.workspaceRoot, params.skillOutputPath, params.skillName);
-  const currentRelativePath = collectionCurrentRelativePath(effectiveRouteKey);
-  const targets: ActivationTarget[] = [
-    { id: "current-target", kind: "collection-current", relativePath: currentRelativePath },
-    { id: "dist-target", kind: "dist", relativePath: "dist" },
-    { id: "local-sources-target", kind: "local-sources", relativePath: "local-sources" },
-    { id: "skill-target", kind: "skill", relativePath: skillTarget.relativePath },
-  ];
-  // Must run before beginActivation (activation/transaction.ts's own precondition) — and before
-  // materializeActivationCandidate's snapshot of "currently live" dist/local-sources content,
-  // since recovering a crashed prior activation can itself change what that snapshot would see.
-  await recoverActivation(params.workspaceRoot);
-  const handle = await beginActivation(params.workspaceRoot, targets);
+  // The publication broker is the workspace-scoped, crash-safe cross-process mutex for every
+  // live projection. Hold it continuously from recovery through roster snapshot, begin, seal and
+  // COMMITTED: a competing process fails busy before it can create an operation or touch a target.
+  await withPublicationWriteLock(params.workspaceRoot, async () => {
+    await recoverActivation(params.workspaceRoot);
+    alreadyActivated = await findAlreadyActivatedBuild(
+      params.workspaceRoot,
+      initialRun.targetCollectionId,
+      effectiveRouteKey,
+      sealed.buildId,
+      sealed.manifestHash,
+    );
+    if (!alreadyActivated) {
+    await assertRunPredecessorIsStillCurrent(params.workspaceRoot, initialRun);
+    const contextsBeforeActivation = await listActiveCollectionContexts(params.workspaceRoot);
+    const previousContext = contextsBeforeActivation.find((context) => context.collection.id === initialRun.targetCollectionId);
+    const activeRoster = contextsBeforeActivation.filter(
+      (context) => context.collection.id !== initialRun.targetCollectionId,
+    );
+    const rosterSummaries = await Promise.all(activeRoster.map(summaryFromActiveContext));
+    const targets: ActivationTarget[] = [
+      { id: "collection-routes-target", kind: "collection-routes", relativePath: "collections" },
+      { id: "dist-target", kind: "dist", relativePath: "dist" },
+      { id: "local-sources-target", kind: "local-sources", relativePath: "local-sources" },
+      { id: "skill-target", kind: "skill", relativePath: skillTarget.relativePath },
+    ];
+    if (previousContext && previousContext.collection.skill_name !== params.skillName) {
+      const retiredSkill = await resolveSkillDestination(
+        params.workspaceRoot,
+        previousContext.collection.skillOutputPath,
+        previousContext.collection.skill_name,
+      );
+      if (retiredSkill.relativePath !== skillTarget.relativePath) {
+        targets.push({ id: "retired-skill-target", kind: "remove", relativePath: retiredSkill.relativePath });
+      }
+    }
+    const handle = await beginActivation(params.workspaceRoot, targets);
 
-  await materializeActivationCandidate({
+    await materializeActivationCandidate({
     workspaceRoot: params.workspaceRoot,
     candidateRoot: handle.candidateRoot,
     routeKey: effectiveRouteKey,
@@ -559,12 +651,40 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     sealedSkillRoot: persistedBuild.skillRoot,
     skillTargetRelativePath: skillTarget.relativePath,
     books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
-    distIndexSummaries: [distIndexSummary],
-  });
+    distIndexSummaries: [...rosterSummaries, distIndexSummary],
+    collectionProjections: [
+      ...activeRoster.map((context) => ({
+        routeKey: context.routeKey,
+        sealedRuntimeRoot: context.build.runtimeRoot,
+        books: context.build.manifest.books.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
+      })),
+      {
+        routeKey: effectiveRouteKey,
+        sealedRuntimeRoot: persistedBuild.runtimeRoot,
+        books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
+      },
+    ],
+    });
 
-  const currentPointerPath = join(handle.candidateRoot, currentRelativePath);
-  await mkdir(dirname(currentPointerPath), { recursive: true });
-  await writeFile(
+    const routesCandidateRoot = join(handle.candidateRoot, "collections");
+    for (const context of activeRoster) {
+    const pointerPath = join(routesCandidateRoot, context.routeKey, "current.json");
+    await mkdir(dirname(pointerPath), { recursive: true });
+    await writeFile(
+      pointerPath,
+      canonicalJsonFile({
+        schemaVersion: 1,
+        collectionId: context.collection.id,
+        routeKey: context.routeKey,
+        buildId: context.build.buildId,
+        manifestHash: context.build.manifestHash,
+      }),
+      "utf8",
+    );
+    }
+    const currentPointerPath = join(routesCandidateRoot, effectiveRouteKey, "current.json");
+    await mkdir(dirname(currentPointerPath), { recursive: true });
+    await writeFile(
     currentPointerPath,
     canonicalJsonFile({
       schemaVersion: 1,
@@ -574,11 +694,15 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
       manifestHash: sealed.manifestHash,
     }),
     "utf8",
-  );
+    );
 
-  await sealActivationCandidate(params.workspaceRoot, handle);
-  await runActivationSafely(params.workspaceRoot, handle);
+    await sealActivationCandidate(params.workspaceRoot, handle);
+    await runActivationSafely(params.workspaceRoot, handle);
+      await params.testHooks?.afterActivationCommitted?.();
+    }
+  });
   await rm(stagingRoot, { recursive: true, force: true });
+  await params.testHooks?.beforeRunCas?.();
 
   const now = params.clock ?? (() => new Date().toISOString());
   const finalized = await casAdvanceRun(params.workspaceRoot, {
@@ -590,7 +714,11 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     createdAt: initialRun.createdAt,
     updatedAt: now(),
     targetCollectionId: initialRun.targetCollectionId,
-    targetRouteKey: effectiveRouteKey,
+    // Workflow identity remains bound to the originally requested route. A rename's effective
+    // route is an activated output derived from the immutable choice + Collection UUID, not a
+    // mutation of the resumable run's identity contract.
+    targetRouteKey: initialRun.targetRouteKey,
+    predecessor: initialRun.predecessor ?? null,
     candidateRoot: initialRun.candidateRoot,
     inputSnapshot: initialRun.inputSnapshot,
     changeSetHash: initialRun.changeSetHash,
@@ -603,7 +731,7 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     status: "completed",
     nextAction: null,
     requestPath: null,
-    completedBuild: { buildId: sealed.buildId },
+    completedBuild: { buildId: sealed.buildId, routeKey: effectiveRouteKey },
   });
   return { outcome: "completed", run: finalized.run, buildId: sealed.buildId };
 }

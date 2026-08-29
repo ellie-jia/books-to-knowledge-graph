@@ -77,7 +77,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<E
   if (singleBookTarget) return { kind: "redirect", targetPath: singleBookTarget };
 
   const [books, nodes, edges, sources, knowledgePresentation, viewIndex] = await Promise.all([
-    Promise.all(collection.bookKeys.map((bookKey) => loadBook(bookKey, signal))),
+    Promise.all(collection.bookKeys.map((bookKey) => loadBook(routeKey, bookKey, signal))),
     loadNodes(routeKey, signal),
     loadEdges(routeKey, signal),
     loadSources(routeKey, signal),

@@ -16,8 +16,13 @@ import {
 import { collectionCurationSchema } from "@bkg/schema";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
 import { canonicalJsonFile } from "../canonical-json.js";
+import { hashCanonical } from "../fingerprint.js";
+import { ingestSourcePackage, treeHash } from "../collection-storage/source-library.js";
+import { sealBuild } from "../collection-storage/sealed-build.js";
+import { collectionBuildManifestSchema } from "@bkg/schema";
 import { stringify as stringifyYaml } from "yaml";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
+import { recoverActivation } from "../activation/transaction.js";
 import { presentConfirmation } from "./generation-request-cli.js";
 import { readRun } from "./run-store.js";
 import {
@@ -93,14 +98,14 @@ async function freshWorkspace(): Promise<string> {
   return dir;
 }
 
-async function writeText(base: string, relativePath: string, contents: string): Promise<void> {
+async function writeText(base: string, relativePath: string, contents: string | Uint8Array): Promise<void> {
   const target = join(base, ...relativePath.split("/"));
   await mkdir(join(target, ".."), { recursive: true });
-  await writeFile(target, contents, "utf8");
+  await writeFile(target, contents, typeof contents === "string" ? "utf8" : undefined);
 }
 
-function sha256Of(bytes: string): string {
-  return `sha256:${createHash("sha256").update(bytes, "utf8").digest("hex")}`;
+function sha256Of(bytes: string | Uint8Array): string {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
 async function buildReadyEpub(destinationAbsolutePath: string): Promise<void> {
@@ -167,14 +172,19 @@ function testParserDescriptor(seed: string) {
  */
 const DEFAULT_ACTIVE_FINGERPRINT = testParserDescriptor("parser_seed_default").fingerprint;
 
-const PLACEHOLDER_ANCHOR_ID = "pa_000000000000";
+const PLACEHOLDER_TEXT = `占位正文。${"填充内容用于满足引文预算下限。".repeat(20)}`;
+const PLACEHOLDER_TEXT_HASH = sha256Of(PLACEHOLDER_TEXT);
+const PLACEHOLDER_ANCHOR_ID = `pa_${createHash("sha256")
+  .update(["text/ch01.xhtml", PLACEHOLDER_TEXT_HASH, "0"].join("\0"), "utf8")
+  .digest("hex")
+  .slice(0, 12)}`;
 
 /** Writes a fully authoritative book (compiled + curation), with real bytes on disk at `relativePath`. */
 async function writeAuthoritativeBook(
   workspaceRoot: string,
   bookKey: string,
   relativePath: string,
-  content: string,
+  content: string | Uint8Array,
   parserFingerprintSeed: string,
   formatOverride?: { readonly sourceFormat: string; readonly parserProfile: string },
 ): Promise<{ readonly sha256: string; readonly parserFingerprint: string }> {
@@ -184,6 +194,7 @@ async function writeAuthoritativeBook(
   const sourceFormat = formatOverride?.sourceFormat ?? "epub";
   const parserProfile = formatOverride?.parserProfile ?? "epub-v1";
 
+  const placeholderTextHash = PLACEHOLDER_TEXT_HASH;
   await writeText(
     workspaceRoot,
     `compiled/books/${bookKey}/manifest.json`,
@@ -215,7 +226,7 @@ async function writeAuthoritativeBook(
   await writeText(
     workspaceRoot,
     `compiled/books/${bookKey}/parse-report.json`,
-    JSON.stringify({ physicalUnitCount: 1, structureSource: "nav" }),
+    JSON.stringify({ sourceFormat, parserProfile, physicalUnitCount: 1, structureSource: "nav" }),
   );
   await writeText(
     workspaceRoot,
@@ -227,7 +238,7 @@ async function writeAuthoritativeBook(
           anchorId: PLACEHOLDER_ANCHOR_ID,
           documentRef: "text/ch01.xhtml",
           sourcePosition: { kind: "epub", href: "text/ch01.xhtml", fragment: null },
-          textHash: `sha256:${"1".repeat(64)}`,
+          textHash: placeholderTextHash,
           occurrenceIndexAmongSameHash: 0,
           previousHash: null,
           nextHash: null,
@@ -240,7 +251,7 @@ async function writeAuthoritativeBook(
   await writeText(
     workspaceRoot,
     `compiled/books/${bookKey}/paragraphs.jsonl`,
-    `${JSON.stringify({ anchorId: PLACEHOLDER_ANCHOR_ID, chapterKey: "ch01", order: 1, text: "占位正文。" })}\n`,
+    `${JSON.stringify({ anchorId: PLACEHOLDER_ANCHOR_ID, chapterKey: "ch01", order: 1, text: PLACEHOLDER_TEXT })}\n`,
   );
   await writeText(
     workspaceRoot,
@@ -271,7 +282,7 @@ async function writeAuthoritativeBook(
     `curation/books/${bookKey}/anchors.lock.json`,
     JSON.stringify({
       "some-source": {
-        confirmed: { anchors: [{ anchorId: PLACEHOLDER_ANCHOR_ID, textHash: `sha256:${"1".repeat(64)}`, previousHash: null, nextHash: null }], sourceSha256: sha256, parserFingerprint: fingerprint },
+        confirmed: { anchors: [{ anchorId: PLACEHOLDER_ANCHOR_ID, textHash: placeholderTextHash, previousHash: null, nextHash: null }], sourceSha256: sha256, parserFingerprint: fingerprint },
         migration: {
           status: "unchanged",
           anchorOutcomes: [
@@ -290,7 +301,7 @@ async function writeAuthoritativeBook(
 type BookSpec = {
   readonly bookKey: string;
   readonly relativePath: string;
-  readonly content: string;
+  readonly content: string | Uint8Array;
   readonly parserFingerprintSeed?: string;
   readonly formatOverride?: { readonly sourceFormat: string; readonly parserProfile: string };
 };
@@ -370,6 +381,32 @@ async function setupPublishedCollection(
   // loadCuration (direct activation's own compile path) requires this file to exist, unlike the
   // older paths every other test using this fixture only ever exercised.
   await writeText(workspaceRoot, `curation/collections/${options.routeKey}/connections.yaml`, stringifyYaml({ connections: [] }));
+  const authorityRoot = join(workspaceRoot, "curation");
+  const emptyIdentity = canonicalJsonFile({ schemaVersion: 1, publishedKeys: { items: {}, relations: {}, sources: {}, presentations: {} } });
+  await writeText(workspaceRoot, `curation/collections/${options.routeKey}/identity.lock.json`, emptyIdentity);
+  const books = [];
+  for (const book of options.books) {
+    await writeText(workspaceRoot, `curation/books/${book.bookKey}/identity.lock.json`, canonicalJsonFile({ schemaVersion: 1, publishedKeys: { items: {}, relations: {}, sources: {}, presentations: {} } }));
+    const sourceBytes = Buffer.from(book.content);
+    const manifest = JSON.parse(await readFile(join(workspaceRoot, `compiled/books/${book.bookKey}/manifest.json`), "utf8"));
+    const ingested = await ingestSourcePackage({ workspaceRoot, sourceBytes, sourceExtension: ".epub", parserFingerprint: manifest.parserFingerprint, packageCandidateRoot: join(workspaceRoot, `compiled/books/${book.bookKey}`) });
+    const occurrenceDestination = join(authorityRoot, "books", book.bookKey, "occurrences", ingested.occurrenceDiagnostics.occurrenceId, "parse-report.json");
+    await mkdir(dirname(occurrenceDestination), { recursive: true });
+    await cp(ingested.occurrenceDiagnostics.path, occurrenceDestination);
+    books.push({ bookKey: book.bookKey, relativePath: book.relativePath, sourceSha256: manifest.sourceSha256, sourceFormat: manifest.sourceFormat, parserProfile: manifest.parserProfile, parserFingerprint: manifest.parserFingerprint, packageId: ingested.packageId, occurrenceId: ingested.occurrenceDiagnostics.occurrenceId });
+  }
+  const runtimeRoot = join(workspaceRoot, ".work/test-runtime");
+  const skillRoot = join(workspaceRoot, ".work/test-skill");
+  await writeText(runtimeRoot, `data/collections/${options.routeKey}/collection.json`, canonicalJsonFile({ id: options.collectionId, name: collection.name, description: collection.description, slug: collection.slug, routeKey: options.routeKey, contentLocale: collection.contentLocale, skillName: collection.skill_name, skillBrowsePath: `dist/skills/${options.routeKey}`, bookKeys: collection.bookKeys, defaultCanvasPresetKey: collection.defaultCanvasPresetKey, sourceMaintenanceStatus: null, schemaVersion: 1 }));
+  for (const book of options.books) {
+    await writeText(runtimeRoot, `data/collections/${options.routeKey}/books/${book.bookKey}.json`, canonicalJsonFile({ key: book.bookKey }));
+  }
+  await writeText(skillRoot, "SKILL.md", `---\nname: ${options.skillName}\ndescription: Fixture\n---\n# fixture\n`);
+  const manifest = collectionBuildManifestSchema.parse({ schemaVersion: 1, collectionId: options.collectionId, routeKey: options.routeKey, curationDescriptorFingerprint: `sha256:${"1".repeat(64)}`, sourceInputs: options.books.map((book) => book.relativePath), books: books.sort((a, b) => a.bookKey.localeCompare(b.bookKey)), artifacts: { authority: await treeHash(authorityRoot), runtime: await treeHash(runtimeRoot), skill: await treeHash(skillRoot) }, validation: { passed: true, checkedRules: [] } });
+  const manifestHash = hashCanonical(manifest);
+  const buildId = `build_${manifestHash.slice(7)}`;
+  await sealBuild({ workspaceRoot, buildId, manifest, authorityRoot, runtimeRoot, skillRoot });
+  await writeText(workspaceRoot, `collections/${options.routeKey}/current.json`, canonicalJsonFile({ schemaVersion: 1, collectionId: options.collectionId, routeKey: options.routeKey, buildId, manifestHash }));
   return { shaByBookKey };
 }
 
@@ -532,26 +569,14 @@ describe("prepareUpdate — locate, expand/hash, change-set, first waiting state
 describe("prepareUpdate — explicit --rebuild forces re-analyze even though nothing changed", () => {
   it("promotes the requested bookKey to rebuild-required and re-analyzes it, keeping the same bookKey", async () => {
     const workspaceRoot = await freshWorkspace();
+    await buildReadyEpub(join(workspaceRoot, "data/books/advantage.epub"));
+    const originalEpub = await readFile(join(workspaceRoot, "data/books/advantage.epub"));
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
       routeKey: ROUTE_KEY,
       skillName: SKILL_NAME,
-      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: originalEpub }],
     });
-    // Real EPUB content replaces the placeholder text bytes at the SAME sha-tracked path — but
-    // since we want sha to stay unchanged (forcing rebuild via hash-unaware --rebuild), overwrite
-    // the source file with byte-identical content and drive re-analysis with real analyze via a
-    // real ready EPUB written to the exact same declared source path instead.
-    await buildReadyEpub(join(workspaceRoot, "data/books/advantage.epub"));
-    // Manifest's sourceSha256 no longer matches this file's real bytes on purpose is avoided:
-    // classifyChanges would then see a hash change and call it "modified", not rebuild-required.
-    // Re-derive the manifest to match the just-written EPUB's real bytes, unchanged from authority's perspective.
-    const epubBytes = await readFile(join(workspaceRoot, "data/books/advantage.epub"));
-    const epubSha = `sha256:${createHash("sha256").update(epubBytes).digest("hex")}`;
-    const manifestPath = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}/source-manifest.json`);
-    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-    manifest.files[0].sha256 = epubSha;
-    await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
 
     const prepared = await prepareUpdate({
       workspaceRoot,
@@ -572,21 +597,14 @@ describe("prepareUpdate — explicit --rebuild forces re-analyze even though not
 describe("prepareUpdate — per-book descriptor drift (Task 8)", () => {
   it("promotes a book whose own format+profile fingerprint drifted to rebuild-required and re-analyzes it, even though its source bytes are unchanged", async () => {
     const workspaceRoot = await freshWorkspace();
+    await buildReadyEpub(join(workspaceRoot, "data/books/advantage.epub"));
+    const originalEpub = await readFile(join(workspaceRoot, "data/books/advantage.epub"));
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
       routeKey: ROUTE_KEY,
       skillName: SKILL_NAME,
-      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content", parserFingerprintSeed: "seed_stored" }],
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: originalEpub, parserFingerprintSeed: "seed_stored" }],
     });
-    // Same real-EPUB substitution as the explicit --rebuild test above: the manifest's sha must
-    // match real, parseable bytes since a promoted (rebuild-required) entry gets truly re-analyzed.
-    await buildReadyEpub(join(workspaceRoot, "data/books/advantage.epub"));
-    const epubBytes = await readFile(join(workspaceRoot, "data/books/advantage.epub"));
-    const epubSha = `sha256:${createHash("sha256").update(epubBytes).digest("hex")}`;
-    const manifestPath = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}/source-manifest.json`);
-    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-    manifest.files[0].sha256 = epubSha;
-    await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
 
     const storedFingerprint = testParserDescriptor("seed_stored").fingerprint;
     const driftedCurrentFingerprint = testParserDescriptor("seed_current_differs").fingerprint;
@@ -634,10 +652,11 @@ describe("prepareUpdate — per-book descriptor drift (Task 8)", () => {
     expect(result.outcome).toBe("awaiting_skill_conflict_choice");
     const outcome = await resolveThroughOwnSkill(workspaceRoot, result.run.runId);
     expect(outcome.outcome).toBe("awaiting_generation_review");
-    // No re-analysis happened at all: the candidate compiled root was never even created.
-    await expect(
-      readFile(join(workspaceRoot, outcome.run.candidateRoot, "books/advantage/manifest.json")),
-    ).rejects.toThrow();
+    // No re-analysis happened: the complete candidate retained the predecessor's projected package.
+    expect(JSON.parse(await readFile(
+      join(workspaceRoot, outcome.run.candidateRoot, "books/advantage/manifest.json"),
+      "utf8",
+    )).parserFingerprint).toBe(stableFingerprint);
   });
 
   it("treats a missing capability (format the current Parser can't report on) as drift, not as unchanged", async () => {
@@ -675,7 +694,7 @@ describe("prepareUpdate — per-book descriptor drift (Task 8)", () => {
 });
 
 describe("prepareUpdate — rename E2E: a.epub -> b.epub, same bytes, never touches the Parser", () => {
-  it("preserves the previous bookKey, updates only the source snapshot path, and writes nothing to the candidate compiled root", async () => {
+  it("preserves the previous bookKey, updates only the source snapshot path, and reuses the seeded package", async () => {
     const workspaceRoot = await freshWorkspace();
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
@@ -699,9 +718,11 @@ describe("prepareUpdate — rename E2E: a.epub -> b.epub, same bytes, never touc
     expect(result.run.inputSnapshot.files).toEqual([
       expect.objectContaining({ relativePath: "data/books/b.epub", bookKey: "advantage" }),
     ]);
-    // Nothing was ever passed to the Parser worker for a pure rename — the candidate compiled
-    // root was never even created.
-    await expect(readFile(join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json"))).rejects.toThrow();
+    // Nothing was passed to the Parser worker: the complete candidate retains the predecessor package.
+    expect(JSON.parse(await readFile(
+      join(workspaceRoot, result.run.candidateRoot, "books/advantage/manifest.json"),
+      "utf8",
+    )).bookKey).toBe("advantage");
 
     const authorityManifestBefore = await readFile(join(workspaceRoot, "compiled/books/advantage/manifest.json"), "utf8");
     const authorityLockBefore = await readFile(join(workspaceRoot, "curation/books/advantage/anchors.lock.json"), "utf8");
@@ -986,8 +1007,8 @@ describe("keep_previous re-verification (product-spec §11.2)", () => {
   });
 });
 
-describe("added+reuse_active never invokes the Parser; added+new_key does", () => {
-  it("reuse_active for an added source skips analyze entirely", async () => {
+describe("added book identity assignment", () => {
+  it("rejects reuse_active for a bookKey that exists only outside the active Collection", async () => {
     const workspaceRoot = await freshWorkspace();
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
@@ -1012,22 +1033,13 @@ describe("added+reuse_active never invokes the Parser; added+new_key does", () =
     const entry = prepared.run.pendingBookKeys[0]!;
 
     const { fingerprint } = testParserDescriptor("parser_shared");
-    const afterAssignment = await resolveUpdateBookKeyAssignment({
-      workspaceRoot,
-      runId: prepared.run.runId,
-      assignment: submitAssignment([{ relativePath: entry.relativePath, sourceSha256: entry.sourceSha256, bookKey: "harvard", mode: "reuse_active" }]),
-      getCurrentParserFingerprint: async () => fingerprint,
-      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
-    });
-    expect(afterAssignment.outcome).toBe("awaiting_skill_conflict_choice");
-    const result = await resolveThroughOwnSkill(workspaceRoot, afterAssignment.run.runId);
-
-    expect(result.outcome).toBe("awaiting_generation_review");
-    if (result.run.status !== "awaiting_generation_review") throw new Error("unreachable");
-    const candidateManifest = JSON.parse(
-      await readFile(join(workspaceRoot, result.run.candidateRoot, "books/harvard/manifest.json"), "utf8"),
-    );
-    expect(candidateManifest.bookKey).toBe("harvard");
+    await expect(resolveUpdateBookKeyAssignment({
+        workspaceRoot,
+        runId: prepared.run.runId,
+        assignment: submitAssignment([{ relativePath: entry.relativePath, sourceSha256: entry.sourceSha256, bookKey: "harvard", mode: "reuse_active" }]),
+        getCurrentParserFingerprint: async () => fingerprint,
+        getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      })).rejects.toThrow(/active Collection|当前 Collection|reuse_active/);
   }, 30_000);
 
   it("new_key for an added source runs a real analyze", async () => {
@@ -1139,6 +1151,7 @@ describe("resolveGenerationConfirmation — awaiting_curation vs direct completi
     ];
     await writeText(workspaceRoot, "curation/books/advantage/anchors.lock.json", JSON.stringify(lock));
     await writeText(workspaceRoot, "data/books/b.epub", "AAA content");
+    await writeText(workspaceRoot, `.agents/skills/${SKILL_NAME}/SKILL.md`, "old skill\n");
     const prepared = await prepareUpdate({
       workspaceRoot,
       target: COLLECTION_ID,
@@ -1146,33 +1159,75 @@ describe("resolveGenerationConfirmation — awaiting_curation vs direct completi
       getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
     });
     expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
-    const confirmed = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
+    const renamedSkillName = "renamed-active-collection";
+    const confirmed = await resolveUpdateSkillConflictChoice({
+      workspaceRoot,
+      runId: prepared.run.runId,
+      choice: { kind: "rename", renamedSkillName },
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
     if (confirmed.run.status !== "awaiting_generation_review") throw new Error("unreachable");
     const presented = await presentConfirmation({ workspaceRoot, runId: confirmed.run.runId, executionMode: "local" });
     if (presented.run.status !== "awaiting_confirmation") throw new Error("unreachable");
     const request = JSON.parse(await readFile(join(workspaceRoot, presented.run.requestPath), "utf8"));
 
+    const generationDecision = {
+      bookKeys: ["advantage"],
+      collectionName: "Test Collection",
+      skillName: renamedSkillName,
+      skillOutputPath: `.agents/skills/${renamedSkillName}`,
+      purpose: "synthesis" as const,
+      depth: "study" as const,
+      executionMode: "local" as const,
+      provider: null,
+      remoteContentConsent: null,
+      chapterTransferEstimate: null,
+      curationTransferEstimate: null,
+      requestHash: request.requestHash,
+      presentationHash: presented.shown.shownHash,
+      presentationRevision: presented.shown.revision,
+    };
+    await expect(resolveGenerationConfirmation({
+      workspaceRoot,
+      runId: presented.run.runId,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      generationDecision,
+      directActivationTestHooks: {
+        beforeRunCas() {
+          throw new Error("injected crash after rename COMMITTED");
+        },
+      },
+    })).rejects.toThrow("injected crash after rename COMMITTED");
+
+    // A different Collection may claim the now-retired Skill name after COMMITTED. Retrying the
+    // old run must recognize its already-active build and never replay the remove target against
+    // the new owner.
+    await writeText(workspaceRoot, `.agents/skills/${SKILL_NAME}/SKILL.md`, "new owner\n");
     const result = await resolveGenerationConfirmation({
       workspaceRoot,
       runId: presented.run.runId,
       getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
-      generationDecision: {
-        bookKeys: ["advantage"],
-        collectionName: "Test Collection",
-        skillName: SKILL_NAME,
-        skillOutputPath: `.agents/skills/${SKILL_NAME}`,
-        purpose: "synthesis",
-        depth: "study",
-        executionMode: "local",
-        provider: null,
-        remoteContentConsent: null,
-        chapterTransferEstimate: null, curationTransferEstimate: null,
-        requestHash: request.requestHash,
-        presentationHash: presented.shown.shownHash, presentationRevision: presented.shown.revision,
-      },
+      generationDecision,
     });
 
     expect(result.outcome).toBe("completed");
+    const renamedRouteKey = `${renamedSkillName}--${COLLECTION_ID.slice(0, 6)}`;
+    if (result.run.status !== "completed") throw new Error("test assertion: expected completed");
+    expect(result.run.completedBuild.routeKey).toBe(renamedRouteKey);
+    await expect(readFile(join(workspaceRoot, `collections/${ROUTE_KEY}/current.json`), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    const newPointer = JSON.parse(await readFile(join(workspaceRoot, `collections/${renamedRouteKey}/current.json`), "utf8"));
+    expect(newPointer).toMatchObject({ collectionId: COLLECTION_ID, routeKey: renamedRouteKey });
+    const distIndex = JSON.parse(await readFile(join(workspaceRoot, "dist/data/index.json"), "utf8"));
+    expect(distIndex.collections.map((entry: { routeKey: string }) => entry.routeKey)).toEqual([renamedRouteKey]);
+    expect(await readFile(join(workspaceRoot, `.agents/skills/${renamedSkillName}/SKILL.md`), "utf8")).toContain(renamedSkillName);
+    expect(await readFile(join(workspaceRoot, `.agents/skills/${SKILL_NAME}/SKILL.md`), "utf8")).toBe("new owner\n");
+
+    // Recovery/retry after COMMITTED is idempotent: no pointer or mirror is recreated under the
+    // retired route, and the renamed Collection remains the only active owner.
+    await recoverActivation(workspaceRoot);
+    await recoverActivation(workspaceRoot);
+    expect(JSON.parse(await readFile(join(workspaceRoot, `collections/${renamedRouteKey}/current.json`), "utf8"))).toEqual(newPointer);
+    await expect(readFile(join(workspaceRoot, `collections/${ROUTE_KEY}/current.json`), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("rejects a generationDecision whose requestHash references a stale request", async () => {
@@ -1271,10 +1326,11 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
     if (afterAssignment.run.status !== "awaiting_skill_conflict_choice") throw new Error("unreachable");
     expect(afterAssignment.run.skillConflictRequest.conflictKind).toBe("same_owner");
 
+    const renamedSkillName = "renamed-mixed-collection";
     const afterSkillChoice = await resolveUpdateSkillConflictChoice({
       workspaceRoot,
       runId: afterAssignment.run.runId,
-      choice: { kind: "update_fold_in", renamedSkillName: null },
+      choice: { kind: "rename", renamedSkillName },
       getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
     });
 
@@ -1286,7 +1342,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
     // Each downstream decision recomputes the generation request hash from scratch.
     const request = JSON.parse(await readFile(join(workspaceRoot, afterSkillChoice.run.requestPath), "utf8"));
     expect(request.requestHash).toMatch(/^sha256:[a-f0-9]{64}$/);
-    expect(request.skillConflictChoice).toEqual({ kind: "update_fold_in", renamedSkillName: null });
+    expect(request.skillConflictChoice).toEqual({ kind: "rename", renamedSkillName });
 
     // Stop 5 (final): curation, since modified/added/kept-removed books all need semantic review.
     const presented = await presentConfirmation({ workspaceRoot, runId: afterSkillChoice.run.runId, executionMode: "local" });
@@ -1297,8 +1353,8 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
       generationDecision: {
         bookKeys: ["book-a", "book-b", "book-c", "book-d"],
         collectionName: "Test Collection",
-        skillName: SKILL_NAME,
-        skillOutputPath: `.agents/skills/${SKILL_NAME}`,
+        skillName: renamedSkillName,
+        skillOutputPath: `.agents/skills/${renamedSkillName}`,
         purpose: "synthesis",
         depth: "study",
         executionMode: "local",

@@ -391,8 +391,8 @@ async function canonicalizePackageCandidate(
  * rerun check should already have ruled out. Hashes and stores the *canonicalized* candidate
  * (see `canonicalizePackageCandidate`), not the raw one, so this check is never a false positive
  * between two Collections that legitimately curate the same source+parser under different
- * bookKeys — `compiled/books/<bookKey>/` (authority) is where each Collection's own bookKey-real
- * copy lives; this shared library entry is deliberately bookKey-agnostic.
+ * bookKeys — each sealed Collection build projects its own bookKey-real copy while this shared
+ * library entry remains deliberately bookKey-agnostic.
  */
 async function ensurePackageIngested(
   workspaceRoot: string,
@@ -501,4 +501,27 @@ export async function readProjectedBookPackage(
     anchors: { ...anchors, bookKey },
     paragraphs,
   };
+}
+
+/** Writes a Collection-local projection of one immutable shared package into a run candidate. */
+export async function materializeProjectedBookPackage(
+  workspaceRoot: string,
+  packageId: string,
+  bookKey: string,
+  destinationRoot: string,
+): Promise<void> {
+  const projected = await readProjectedBookPackage(workspaceRoot, packageId, bookKey);
+  await mkdir(destinationRoot, { recursive: true });
+  await Promise.all([
+    writeFile(join(destinationRoot, "manifest.json"), canonicalJsonFile(projected.manifest), "utf8"),
+    writeFile(join(destinationRoot, "chapters.json"), canonicalJsonFile(projected.chapters), "utf8"),
+    writeFile(join(destinationRoot, "anchors.json"), canonicalJsonFile(projected.anchors), "utf8"),
+    writeFile(
+      join(destinationRoot, "paragraphs.jsonl"),
+      projected.paragraphs.length > 0
+        ? `${projected.paragraphs.map((paragraph) => canonicalJson(paragraph)).join("\n")}\n`
+        : "",
+      "utf8",
+    ),
+  ]);
 }

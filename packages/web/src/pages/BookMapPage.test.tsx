@@ -49,8 +49,8 @@ function stubFetch(overrides: Record<string, unknown> = {}) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, _init?: RequestInit) => {
     if (url in overrides) return response(overrides[url]);
     if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return response(COLLECTION);
-    if (url === "/data/books/advantage.json") return response(ADVANTAGE);
-    if (url === "/data/books/harvard.json") return response(HARVARD);
+    if (url === `/data/collections/${ROUTE_KEY}/books/advantage.json`) return response(ADVANTAGE);
+    if (url === `/data/collections/${ROUTE_KEY}/books/harvard.json`) return response(HARVARD);
     if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return response(NODES);
     if (url === `/data/collections/${ROUTE_KEY}/edges.json`) return response(EDGES);
     if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return response(SOURCES);
@@ -155,21 +155,21 @@ describe("BookMapPage delivery-first reading view", () => {
     renderPage();
     await screen.findByTestId("book-theme-reading");
     const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url]) => url as string);
-    expect(calls).toEqual(expect.arrayContaining(["/data/books/advantage.json", "/data/books/harvard.json", `/data/collections/${ROUTE_KEY}/views/index.json`, `/data/collections/${ROUTE_KEY}/nodes.json`, `/data/collections/${ROUTE_KEY}/edges.json`, `/data/collections/${ROUTE_KEY}/sources.json`]));
-    expect(calls.filter((url) => url === "/data/books/advantage.json")).toHaveLength(1);
+    expect(calls).toEqual(expect.arrayContaining([`/data/collections/${ROUTE_KEY}/books/advantage.json`, `/data/collections/${ROUTE_KEY}/books/harvard.json`, `/data/collections/${ROUTE_KEY}/views/index.json`, `/data/collections/${ROUTE_KEY}/nodes.json`, `/data/collections/${ROUTE_KEY}/edges.json`, `/data/collections/${ROUTE_KEY}/sources.json`]));
+    expect(calls.filter((url) => url === `/data/collections/${ROUTE_KEY}/books/advantage.json`)).toHaveLength(1);
   });
 
   it("passes the page loader's exact AbortSignal to every roster book request", async () => {
     const request = new Request(`http://localhost/collections/${ROUTE_KEY}/books/advantage`);
     const bookSignals: AbortSignal[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/data/books/advantage.json" || url === "/data/books/harvard.json") {
+      if (url === `/data/collections/${ROUTE_KEY}/books/advantage.json` || url === `/data/collections/${ROUTE_KEY}/books/harvard.json`) {
         expect(init?.signal).toBe(request.signal);
         bookSignals.push(init?.signal as AbortSignal);
       }
       if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return response(COLLECTION);
-      if (url === "/data/books/advantage.json") return response(ADVANTAGE);
-      if (url === "/data/books/harvard.json") return response(HARVARD);
+      if (url === `/data/collections/${ROUTE_KEY}/books/advantage.json`) return response(ADVANTAGE);
+      if (url === `/data/collections/${ROUTE_KEY}/books/harvard.json`) return response(HARVARD);
       if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return response(NODES);
       if (url === `/data/collections/${ROUTE_KEY}/edges.json`) return response(EDGES);
       if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return response(SOURCES);
@@ -190,7 +190,7 @@ describe("BookMapPage delivery-first reading view", () => {
     ["reordered roster", { advantage: HARVARD, harvard: ADVANTAGE }, /roster 顺序/],
   ])("rejects %s roster identity at the page loader boundary", async (_label, overrides, error) => {
     stubFetch(Object.fromEntries(Object.entries(overrides).map(([key, value]) => {
-      const url = key === "collection" ? `/data/collections/${ROUTE_KEY}/collection.json` : `/data/books/${key}.json`;
+      const url = key === "collection" ? `/data/collections/${ROUTE_KEY}/collection.json` : `/data/collections/${ROUTE_KEY}/books/${key}.json`;
       return [url, value];
     })));
 

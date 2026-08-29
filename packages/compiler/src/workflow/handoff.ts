@@ -14,8 +14,8 @@ import {
   type CurrentSourceFile,
   type PreviousSourceFile,
 } from "./change-set.js";
-import { locateCollection } from "./locate-collection.js";
-import { readAuthoritySourceInventoryForUpdate, type AuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
+import { seedCandidateFromActiveBuild } from "../collection-storage/active-collection.js";
+import { locateCollection, readActiveSourceInventory } from "./locate-collection.js";
 import { casAdvanceRun, createRun, generateRunId, readRun, runExists } from "./run-store.js";
 import { computeConditionalOutcome, persistConditionalOutcome } from "./update-coordinator.js";
 
@@ -68,6 +68,7 @@ function baseFields(run: WorkflowRun) {
     updatedAt: run.updatedAt,
     targetCollectionId: run.targetCollectionId,
     targetRouteKey: run.targetRouteKey,
+    predecessor: run.predecessor ?? null,
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,
@@ -120,7 +121,7 @@ type FoldInComputation = {
  */
 async function computeFoldIn(
   workspaceRoot: string,
-  ownerManifest: AuthoritySourceInventoryForUpdate,
+  ownerManifest: ReturnType<typeof readActiveSourceInventory>,
   unionExpressions: readonly string[],
 ): Promise<FoldInComputation> {
   const freshSnapshot = await captureSourceSnapshot(unionExpressions, { workspaceRoot });
@@ -244,7 +245,11 @@ export async function createHandoffChild(
     throw new HandoffError("createHandoffChild 需要一个携带 from_parent handoff 记录的 parent run（handoff_pending 或 handed_off）");
   }
 
-  const ownerManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, handoff.ownerCollectionId);
+  const owner = await locateCollection(workspaceRoot, handoff.ownerCollectionId);
+  if (owner.routeKey !== handoff.ownerRouteKey) {
+    throw new HandoffError("handoff owner route 与 verified active Collection 不一致");
+  }
+  const ownerManifest = readActiveSourceInventory(owner);
   const unionExpressions = dedupePreservingOrder([...ownerManifest.sourceInputs, ...parentRun.inputSnapshot.sourceInputs]);
   const foldIn = await computeFoldIn(workspaceRoot, ownerManifest, unionExpressions);
 
@@ -278,7 +283,6 @@ export async function createHandoffChild(
   await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${handoff.childRunId}/rebuild-book-keys.json`), {
     rebuildBookKeys: [],
   });
-  const owner = await locateCollection(workspaceRoot, handoff.ownerRouteKey);
   await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${handoff.childRunId}/curation-profile.json`), {
     profile: owner.collection.curationProfile,
   });
@@ -295,6 +299,7 @@ export async function createHandoffChild(
     updatedAt: createdAt,
     targetCollectionId: handoff.ownerCollectionId,
     targetRouteKey: handoff.ownerRouteKey,
+    predecessor: { buildId: owner.active.build.buildId, manifestHash: owner.active.build.manifestHash },
     candidateRoot: `.work/collections/${handoff.childRunId}/compiled`,
     inputSnapshot: foldIn.inputSnapshot,
     changeSetHash: foldIn.changeSetHash,
@@ -315,6 +320,13 @@ export async function createHandoffChild(
       handoffRequestHash: handoff.handoffRequestHash,
     },
   };
+  const childRoot = join(resolve(workspaceRoot), ".work/collections", handoff.childRunId);
+  await seedCandidateFromActiveBuild({
+    workspaceRoot,
+    context: owner.active,
+    candidateCompiledRoot: join(childRoot, "compiled"),
+    candidateCurationRoot: join(childRoot, "curation"),
+  });
   return createRun(workspaceRoot, childRun);
 }
 
@@ -410,7 +422,11 @@ export async function activateHandoffChild(params: ActivateHandoffChildParams): 
     throw new HandoffError(`child run ${childRunId} 与 parent run ${handoff.parentRunId} 的 handoff 绑定不一致`);
   }
 
-  const ownerManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, handoff.ownerCollectionId);
+  const owner = await locateCollection(workspaceRoot, handoff.ownerCollectionId);
+  if (owner.routeKey !== handoff.ownerRouteKey) {
+    throw new HandoffError("handoff owner route 与 verified active Collection 不一致");
+  }
+  const ownerManifest = readActiveSourceInventory(owner);
   const foldIn = await computeFoldIn(workspaceRoot, ownerManifest, childRun.inputSnapshot.sourceInputs);
 
   if (foldIn.changeSetHash !== childRun.changeSetHash) {
@@ -480,7 +496,7 @@ export async function activateHandoffChild(params: ActivateHandoffChildParams): 
   // exactly the fork every other resolve* step in update-coordinator.ts reaches once removal and
   // book-keys are settled — reuse its own conditional-analyze + Skill-conflict-assessment +
   // generation-request logic rather than re-deriving it here, where it could silently drift.
-  const located = await locateCollection(workspaceRoot, handoff.ownerRouteKey);
+  const located = owner;
   const outcome = await computeConditionalOutcome({
     workspaceRoot,
     runId: childRunId,

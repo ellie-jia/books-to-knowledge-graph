@@ -11,6 +11,7 @@ import {
 } from "./curation-handoff.js";
 import { prepareGuideRecuration, resolveGuideGenerationConfirmation } from "./guide-recuration.js";
 import { presentConfirmation } from "./generation-request-cli.js";
+import { importLegacySeeds } from "../migration/import-legacy-seeds.js";
 
 const getRealAnchorResolverFingerprint = () => getCurrentAnchorResolverFingerprint("");
 
@@ -35,8 +36,8 @@ async function freshFormalWorkspace(): Promise<string> {
     cp("data/books/哈佛商学院谈判课.epub", join(workspaceRoot, "data/books/哈佛商学院谈判课.epub")),
   ]);
   await Promise.all([
-    seedCompiledBook("fixtures/ui/views/compiled/books/views-alpha", "advantage"),
-    seedCompiledBook("fixtures/ui/views/compiled/books/views-beta", "harvard"),
+    seedCompiledBook("compiled/books/advantage", "advantage"),
+    seedCompiledBook("compiled/books/harvard", "harvard"),
   ]);
   const manifestRoot = join(workspaceRoot, `compiled/collections/${COLLECTION_ID}`);
   await mkdir(manifestRoot, { recursive: true });
@@ -77,6 +78,7 @@ async function freshFormalWorkspace(): Promise<string> {
     })}\n`,
     "utf8",
   );
+  await importLegacySeeds(workspaceRoot, ROUTE, { anchorResolverFingerprint: await getRealAnchorResolverFingerprint() });
   return workspaceRoot;
 }
 
@@ -88,6 +90,17 @@ async function seedCompiledBook(fixtureRoot: string, bookKey: string): Promise<v
     const parsed = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
     await writeFile(path, `${JSON.stringify({ ...parsed, bookKey })}\n`, "utf8");
   }
+  const reportPath = join(destination, "parse-report.json");
+  const report = JSON.parse(await readFile(reportPath, "utf8")) as Record<string, unknown>;
+  const manifest = JSON.parse(await readFile(join(destination, "manifest.json"), "utf8")) as Record<string, unknown>;
+  const chapters = JSON.parse(await readFile(join(destination, "chapters.json"), "utf8")) as { chapters?: unknown[] };
+  await writeFile(reportPath, `${JSON.stringify({
+    ...report,
+    sourceFormat: manifest.sourceFormat,
+    parserProfile: manifest.parserProfile,
+    physicalUnitCount: chapters.chapters?.length ?? 1,
+    structureSource: "nav",
+  })}\n`, "utf8");
 }
 
 async function confirm(runId: string) {
@@ -165,7 +178,7 @@ async function submit(runId: string, modifiedFiles: string[]) {
  * `assertGuideAuthoritySnapshotUnchanged`/`assertGuideOnlyCandidateMutation` checks (untouched by
  * this change) are unverified here in the meantime.
  */
-describe.skip("guide-only workflow integration", () => {
+describe("guide-only workflow integration", () => {
   it("binds a complete authority snapshot, accepts only a guide edit, and declares zero Book transaction targets", async () => {
     await freshFormalWorkspace();
     const prepared = await prepareGuideRecuration({ workspaceRoot, target: ROUTE, clock: () => "2026-08-06T00:00:00.000Z" });
@@ -181,7 +194,7 @@ describe.skip("guide-only workflow integration", () => {
     const modified = await changeCandidateSummary(prepared.runId, "（集成测试）");
     const completed = await submit(prepared.runId, [modified]);
     expect(completed.status).toBe("completed");
-  });
+  }, 60_000);
 
   it("rejects a lost update when another guide run's completion already changed authority", async () => {
     await freshFormalWorkspace();
@@ -198,5 +211,5 @@ describe.skip("guide-only workflow integration", () => {
     await expect(submit(second.runId, [secondModified])).rejects.toThrow(
       /guide recuration authority snapshot|Collection 文件/,
     );
-  });
+  }, 60_000);
 });

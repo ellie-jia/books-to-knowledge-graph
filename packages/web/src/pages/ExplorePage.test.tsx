@@ -255,8 +255,8 @@ const METHOD_CHAIN = {
 
 function fetchRouter(url: string): FakeResponse {
   if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okResponse(COLLECTION);
-  if (url === `/data/books/advantage.json`) return okResponse(BOOKS[0]);
-  if (url === `/data/books/harvard.json`) return okResponse(BOOKS[1]);
+  if (url === `/data/collections/${ROUTE_KEY}/books/advantage.json`) return okResponse(BOOKS[0]);
+  if (url === `/data/collections/${ROUTE_KEY}/books/harvard.json`) return okResponse(BOOKS[1]);
   if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okResponse(NODES);
   if (url === `/data/collections/${ROUTE_KEY}/edges.json`) return okResponse(EDGES);
   if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return okResponse(SOURCES);

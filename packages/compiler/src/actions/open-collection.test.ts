@@ -36,7 +36,7 @@ function completedRun(overrides: Partial<Extract<WorkflowRun, { status: "complet
       chapterTransferEstimate: null, curationTransferEstimate: null, requestHash: SHA,
       presentationHash: SHA, presentationRevision: 0,
     },
-    completedBuild: { buildId: BUILD_ID },
+    completedBuild: { buildId: BUILD_ID, routeKey: ROUTE_KEY },
     ...overrides,
   };
 }
@@ -63,6 +63,18 @@ describe("buildOpenCollectionAction", () => {
     await expect(buildOpenCollectionAction({ workspaceRoot: root, runId: RUN_ID, view: "full_graph" })).resolves.toMatchObject({
       action: "open_collection", runId: RUN_ID, routeKey: ROUTE_KEY, buildId: BUILD_ID,
       path: `/collections/${ROUTE_KEY}/explore/knowledge-canvas?preset=full-graph`,
+    });
+  });
+
+  it("opens the activated rename route instead of the immutable request route", async () => {
+    const renamedRoute = "renamed-fixture--a13f2c";
+    await writeWorkspace(
+      completedRun({ completedBuild: { buildId: BUILD_ID, routeKey: renamedRoute } }),
+      { routeKey: renamedRoute, buildId: BUILD_ID },
+    );
+    await expect(buildOpenCollectionAction({ workspaceRoot: root, runId: RUN_ID, view: "overview" })).resolves.toMatchObject({
+      routeKey: renamedRoute,
+      path: `/collections/${renamedRoute}`,
     });
   });
 

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { COLLECTION_ID, ROUTE_KEY, writeFormalWorkspace } from "../curation/formal-workspace.test-support.js";
+import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
 import { assertNoTargetOverlaps, resolveSkillDestination } from "../skill/manifest.js";
 import {
   SkillConflictError,
@@ -25,6 +26,16 @@ afterEach(async () => {
 async function freshWorkspace(): Promise<string> {
   tempRoot = await mkdtemp(join(tmpdir(), "bkg-skill-conflict-"));
   await writeFormalWorkspace(tempRoot);
+  await createActiveCollectionFixture({
+    workspaceRoot: tempRoot,
+    collectionId: COLLECTION_ID,
+    routeKey: ROUTE_KEY,
+    bookKey: "book-a",
+    sourcePath: "data/books/book-a.epub",
+    authoritySeedRoot: join(tempRoot, "curation"),
+    skillName: "curation-test",
+    skillOutputPath: ".agents/skills/curation-test/",
+  });
   return tempRoot;
 }
 
@@ -41,6 +52,18 @@ describe("buildSkillOwnerIndex", () => {
     tempRoot = await mkdtemp(join(tmpdir(), "bkg-skill-conflict-empty-"));
     const index = await buildSkillOwnerIndex(tempRoot);
     expect(index.size).toBe(0);
+  });
+
+  it("ignores stale global curation ownership bytes", async () => {
+    const root = await freshWorkspace();
+    await writeFile(
+      join(root, "curation/collections", ROUTE_KEY, "collection.yaml"),
+      `id: ${OTHER_COLLECTION_ID}\nskillOutputPath: .agents/skills/stale-owner\n`,
+      "utf8",
+    );
+    const index = await buildSkillOwnerIndex(root);
+    expect(index.get(".agents/skills/curation-test")).toEqual({ collectionId: COLLECTION_ID, routeKey: ROUTE_KEY });
+    expect(index.has(".agents/skills/stale-owner")).toBe(false);
   });
 });
 
@@ -232,25 +255,15 @@ describe("assertConfirmedSkillDestinationAuthorized", () => {
 
 async function writeSecondCollection(root: string): Promise<void> {
   const routeKey = "second-collection--b00002";
-  await mkdir(join(root, "curation/collections", routeKey), { recursive: true });
-  const yaml = [
-    `id: ${OTHER_COLLECTION_ID}`,
-    "name: Second Collection",
-    "description: 用于验证多 Collection owner index 的第二份合成 fixture Collection。",
-    "skill_name: second-collection",
-    "slug: second-collection",
-    "contentLocale: zh-CN",
-    "bookKeys: [book-a]",
-    "sourceInputs: [data/books/book-a.epub]",
-    "skillOutputPath: .agents/skills/second-collection/",
-    "purpose: synthesis",
-    "depth: study",
-    "curationProfile: standard",
-    "defaultCanvasPresetKey: full-graph",
-    "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
-    "",
-  ].join("\n");
-  await writeFile(join(root, "curation/collections", routeKey, "collection.yaml"), yaml, "utf8");
+  await createActiveCollectionFixture({
+    workspaceRoot: root,
+    collectionId: OTHER_COLLECTION_ID,
+    routeKey,
+    bookKey: "book-a",
+    sourcePath: "data/books/book-a.epub",
+    skillName: "second-collection",
+    skillOutputPath: ".agents/skills/second-collection/",
+  });
 }
 
 describe("publishing all routes yields one owner per Skill target with no overlaps", () => {
@@ -279,25 +292,15 @@ describe("publishing all routes yields one owner per Skill target with no overla
   it("rejects an authority manifest where two different Collections claim the same Skill path", async () => {
     const root = await freshWorkspace();
     const routeKey = "duplicate-claim--c00003";
-    await mkdir(join(root, "curation/collections", routeKey), { recursive: true });
-    const yaml = [
-      `id: ${OTHER_COLLECTION_ID}`,
-      "name: Duplicate Claim",
-      "description: 与第一个 Collection 声明同一个 skillOutputPath，制造损坏的 authority 清单。",
-      "skill_name: curation-test",
-      "slug: curation-test",
-      "contentLocale: zh-CN",
-      "bookKeys: [book-a]",
-      "sourceInputs: [data/books/book-a.epub]",
-      "skillOutputPath: .agents/skills/curation-test/",
-      "purpose: synthesis",
-      "depth: study",
-      "curationProfile: standard",
-      "defaultCanvasPresetKey: full-graph",
-      "releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 }",
-      "",
-    ].join("\n");
-    await writeFile(join(root, "curation/collections", routeKey, "collection.yaml"), yaml, "utf8");
+    await createActiveCollectionFixture({
+      workspaceRoot: root,
+      collectionId: OTHER_COLLECTION_ID,
+      routeKey,
+      bookKey: "book-a",
+      sourcePath: "data/books/book-a.epub",
+      skillName: "curation-test",
+      skillOutputPath: ".agents/skills/curation-test/",
+    });
 
     await expect(buildSkillOwnerIndex(root)).rejects.toThrow(SkillConflictError);
   });

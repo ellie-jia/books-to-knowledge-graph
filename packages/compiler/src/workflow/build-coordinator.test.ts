@@ -15,6 +15,7 @@ import {
 } from "@bkg/schema";
 import { stringify as stringifyYaml } from "yaml";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
+import { createActiveCollectionFixture } from "../collection-storage/active-collection.test-support.js";
 import { readRun } from "./run-store.js";
 import {
   BuildCoordinatorError,
@@ -253,26 +254,15 @@ async function writeExistingCollectionWithSkill(
   skillOutputPath: string,
   skillName: string,
 ): Promise<void> {
-  await writeText(
+  await createActiveCollectionFixture({
     workspaceRoot,
-    `curation/collections/${routeKey}/collection.yaml`,
-    stringifyYaml({
-      id: collectionId,
-      name: "Existing Collection",
-      description: "既有 Collection，用于制造 Skill 冲突。",
-      skill_name: skillName,
-      slug: skillName,
-      contentLocale: "zh-CN",
-      bookKeys: ["existing-book"],
-      sourceInputs: ["data/books/existing-book.epub"],
-      skillOutputPath,
-      purpose: "synthesis",
-      depth: "study",
-      curationProfile: "standard",
-      defaultCanvasPresetKey: "full-graph",
-      releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
-    }),
-  );
+    collectionId,
+    routeKey,
+    bookKey: "existing-book",
+    sourcePath: "data/owner-books/existing-book.epub",
+    skillName,
+    skillOutputPath,
+  });
 }
 
 describe("generateCollectionUuidV7 / deriveRouteKey", () => {
@@ -433,21 +423,19 @@ describe("resolveBookKeyAssignment — validation rejects before any processing"
     ).rejects.toThrow(BuildCoordinatorError);
   }, 30_000);
 
-  it("rejects new_key when the bookKey is already active", async () => {
+  it("allows the same new_key in a distinct Collection namespace", async () => {
     const workspaceRoot = await freshWorkspace();
     await writeActiveBook(workspaceRoot, "advantage", { sourceSha256: sha256Of("x"), parserFingerprintSeed: "parser_x" });
     const { run } = await preparedRun(workspaceRoot);
     if (run.status !== "awaiting_book_keys") throw new Error("unreachable");
     const entry = run.pendingBookKeys[0]!;
 
-    await expect(
-      resolveBookKeyAssignment({
+    await expect(resolveBookKeyAssignment({
         workspaceRoot,
         runId: run.runId,
         assignment: submitAssignment([{ relativePath: entry.relativePath, sourceSha256: entry.sourceSha256, bookKey: "advantage", mode: "new_key" }]),
         ...baseDeps,
-      }),
-    ).rejects.toThrow(BuildCoordinatorError);
+      })).resolves.toMatchObject({ outcome: "awaiting_generation_review" });
   }, 30_000);
 
   it("rejects reuse_active for a bookKey that is not active", async () => {
@@ -529,7 +517,7 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
     expect(request.skillConflict).toBeNull();
   }, 30_000);
 
-  it("reuse_active never needs the source file to exist on disk — proves the Parser was never invoked", async () => {
+  it("rejects cross-Collection reuse_active even when a legacy global bookKey exists", async () => {
     const workspaceRoot = await freshWorkspace();
     const realSha = sha256Of("whatever, never read");
     await writeActiveBook(workspaceRoot, "advantage", { sourceSha256: realSha, parserFingerprintSeed: "parser_x" });
@@ -555,18 +543,16 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
     );
     await writeFile(runFilePath, `${JSON.stringify(raw)}\n`, "utf8");
 
-    const result = await resolveBookKeyAssignment({
+    await expect(resolveBookKeyAssignment({
       workspaceRoot,
       runId: run.runId,
       assignment: submitAssignment([fabricatedEntry]),
       getCurrentParserFingerprint: async () => testParserFingerprint("parser_x"),
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
-    });
-
-    expect(result.outcome).toBe("awaiting_generation_review");
+    })).rejects.toThrow(/不在 active Book inventory/);
   }, 30_000);
 
-  it("reuse_identity_rebuild runs analyze when the parser fingerprint has drifted, keeping the same bookKey", async () => {
+  it("rejects cross-Collection reuse_identity_rebuild", async () => {
     const workspaceRoot = await freshWorkspace();
     await buildReadyEpub(join(workspaceRoot, "data/books/a.epub"));
     const realSha = `sha256:${createHash("sha256").update(await readFile(join(workspaceRoot, "data/books/a.epub"))).digest("hex")}`;
@@ -575,18 +561,13 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
     if (run.status !== "awaiting_book_keys") throw new Error("unreachable");
     const entry = run.pendingBookKeys[0]!;
 
-    const result = await resolveBookKeyAssignment({
+    await expect(resolveBookKeyAssignment({
       workspaceRoot,
       runId: run.runId,
       assignment: submitAssignment([{ relativePath: entry.relativePath, sourceSha256: entry.sourceSha256, bookKey: "advantage", mode: "reuse_identity_rebuild" }]),
       getCurrentParserFingerprint: async () => "parser_new",
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
-    });
-
-    expect(result.outcome).toBe("awaiting_generation_review");
-    const candidateManifestPath = join(workspaceRoot, run.candidateRoot, "books/advantage/manifest.json");
-    const candidateManifest = JSON.parse(await readFile(candidateManifestPath, "utf8"));
-    expect(candidateManifest.bookKey).toBe("advantage");
+    })).rejects.toThrow(/不在 active Book inventory/);
   }, 45_000);
 });
 
@@ -705,58 +686,16 @@ describe("resolveSkillConflictChoice", () => {
     expect(result.outcome).toBe("awaiting_generation_review");
   }, 30_000);
 
-  it("Update/Fold-in owner hands off to a new update run bound to the owner, and never reaches awaiting_generation_review on the parent", async () => {
+  it("does not authorize Update/Fold-in for an unowned legacy Skill directory", async () => {
     const workspaceRoot = await freshWorkspace();
-    const ownerId = "019c1e7a-4db2-7a68-bc37-12825b7b3c9b";
-    const ownerRoute = "owner-route--b00002";
-    await writeExistingCollectionWithSkill(workspaceRoot, ownerId, ownerRoute, ".agents/skills/other-owner/", "other-owner");
-    const ownerSha = sha256Of("owner book content");
-    // Deliberately outside data/books/ — the new build's own scan (conflictedRun below) sweeps
-    // that whole directory, and the owner's existing file must never be swept into the NEW
-    // build's own pendingBookKeys.
-    await writeText(workspaceRoot, "data/owner-books/existing-book.epub", "owner book content");
-    await writeText(
-      workspaceRoot,
-      `compiled/collections/${ownerId}/source-manifest.json`,
-      JSON.stringify({
-        collectionId: ownerId,
-        sourceInputs: ["data/owner-books/existing-book.epub"],
-        parserVersion: "test-1",
-        parserConfigHash: "cfg_test",
-        parserFingerprint: "parser_test",
-        anchorResolverFingerprint: FAKE_RESOLVER_FINGERPRINT,
-        scannedAt: "2026-01-01T00:00:00Z",
-        files: [
-          {
-            sourceKey: "existing-book",
-            relativePath: "data/owner-books/existing-book.epub",
-            format: "epub",
-            size: 10,
-            modifiedAt: "2026-01-01T00:00:00Z",
-            sha256: ownerSha,
-            bookKey: "existing-book",
-            sourceGranularity: "paragraph",
-            traceabilityStatus: "ready",
-          },
-        ],
-      }),
-    );
-    const run = await conflictedRun(workspaceRoot, "other-owner", ownerId, ownerRoute);
+    const run = await conflictedRun(workspaceRoot, "other-owner");
 
-    const result = await resolveSkillConflictChoice({
+    await expect(resolveSkillConflictChoice({
       workspaceRoot,
       runId: run.runId,
       choice: { kind: "update_fold_in", renamedSkillName: null },
       getAnchorResolverFingerprint: getFakeAnchorResolverFingerprint,
-    });
-
-    expect(result.outcome).toBe("handed_off");
-    if (result.outcome !== "handed_off") throw new Error("unreachable");
-    expect(result.parentRun.status).toBe("handed_off");
-    expect(result.childRun.operation).toBe("update");
-    expect(result.childRun.targetCollectionId).toBe(ownerId);
-    const { run: rereadParent } = await readRun(workspaceRoot, run.runId);
-    expect(rereadParent.status).toBe("handed_off");
+    })).rejects.toThrow(/不允许|unowned_legacy/);
   }, 30_000);
 
   it("different choices produce different generation request hashes (recomputed after every choice)", async () => {

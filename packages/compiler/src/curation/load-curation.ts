@@ -477,12 +477,18 @@ export function assertConnectionsResolve(
 export async function loadCuration(
   workspaceRoot: string,
   routeKey: string,
-  options: { readonly anchorResolverFingerprint: string; readonly reader?: AuthorityReader },
+  options: {
+    readonly anchorResolverFingerprint: string;
+    readonly reader?: AuthorityReader;
+    /** Run-private candidates retain their original directory while a rename changes identity. */
+    readonly collectionDirectoryRouteKey?: string;
+  },
 ): Promise<LoadedCuration> {
   routeKeySchema.parse(routeKey);
+  const collectionDirectoryRouteKey = routeKeySchema.parse(options.collectionDirectoryRouteKey ?? routeKey);
   const reader = options.reader ?? createFilesystemReader(workspaceRoot);
 
-  const collectionDir = `${CURATION_COLLECTIONS_DIR}/${routeKey}`;
+  const collectionDir = `${CURATION_COLLECTIONS_DIR}/${collectionDirectoryRouteKey}`;
   const collection = collectionCurationSchema.parse(
     parseYaml(await reader.readText(`${collectionDir}/collection.yaml`)),
   );
@@ -585,7 +591,7 @@ export async function loadCuration(
 export async function loadCandidateCuration(
   candidateWorkspaceRoot: string,
   routeKey: string,
-  options: { readonly anchorResolverFingerprint: string },
+  options: { readonly anchorResolverFingerprint: string; readonly collectionDirectoryRouteKey?: string },
 ): Promise<LoadedCuration> {
   return loadCuration(candidateWorkspaceRoot, routeKey, {
     ...options,

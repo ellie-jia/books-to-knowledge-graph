@@ -3,9 +3,12 @@ import { cp, link, lstat, mkdir, open, readFile, readdir, rename, rm, unlink, wr
 import { dirname, join, relative, resolve } from "node:path";
 import {
   collectionBuildManifestSchema,
+  collectionCurationSchema,
+  collectionSchema as runtimeCollectionSchema,
   identityLockSchema,
   type CollectionBuildManifest,
 } from "@bkg/schema";
+import { parse as parseYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { hashCanonical } from "../fingerprint.js";
 import { collectionBuildRoot, containedJoin } from "./paths.js";
@@ -159,8 +162,26 @@ async function verifyBuildAtRoot(params: VerifyBuildParams, buildRoot: string): 
         `runtime ${runtimeHash}/${manifest.artifacts.runtime}；skill ${skillHash}/${manifest.artifacts.skill}）`,
     );
   }
+  for (const manifestBook of manifest.books) {
+    const runtimeBook = JSON.parse(await requireRegularFile(
+      containedJoin(runtimeRoot, "data", "collections", params.routeKey, "books", `${manifestBook.bookKey}.json`),
+    )) as { key?: unknown };
+    if (runtimeBook.key !== manifestBook.bookKey) {
+      throw new SealedBuildCorruptionError(`sealed runtime Book 与 manifest bookKey 不一致：${manifestBook.bookKey}`);
+    }
+  }
 
   const collectionLedgerPath = containedJoin(authorityRoot, "collections", params.routeKey, "identity.lock.json");
+  const collectionYamlPath = containedJoin(authorityRoot, "collections", params.routeKey, "collection.yaml");
+  const collection = collectionCurationSchema.parse(parseYaml(await requireRegularFile(collectionYamlPath)));
+  const manifestBookKeys = manifest.books.map((book) => book.bookKey);
+  if (
+    collection.id !== manifest.collectionId ||
+    collection.bookKeys.slice().sort().join("\0") !== manifestBookKeys.join("\0") ||
+    collection.sourceInputs.join("\0") !== manifest.sourceInputs.join("\0")
+  ) {
+    throw new SealedBuildCorruptionError("build manifest 与 sealed collection.yaml 的 identity/books/sourceInputs 不一致");
+  }
   const collectionLedger = identityLockSchema.parse(JSON.parse(await requireRegularFile(collectionLedgerPath)) as unknown);
   if (collectionLedger.schemaVersion === 2) {
     throw new SealedBuildCorruptionError(`Collection identity lock 不得使用 book-scoped v2：${collectionLedgerPath}`);
@@ -227,6 +248,13 @@ async function verifyBuildAtRoot(params: VerifyBuildParams, buildRoot: string): 
         `build manifest sourceSha256 与 canonical package 不一致：${book.bookKey}`,
       );
     }
+    if (
+      projectedPackage.manifest.sourceFormat !== book.sourceFormat ||
+      projectedPackage.manifest.parserProfile !== book.parserProfile ||
+      projectedPackage.manifest.parserFingerprint !== book.parserFingerprint
+    ) {
+      throw new SealedBuildCorruptionError(`build manifest parser identity 与 canonical package 不一致：${book.bookKey}`);
+    }
     const derivedPackageId = `pkg_${parserPackageRequestKey(
       projectedPackage.manifest.sourceSha256,
       projectedPackage.manifest.parserFingerprint,
@@ -237,8 +265,23 @@ async function verifyBuildAtRoot(params: VerifyBuildParams, buildRoot: string): 
       );
     }
   }
-  await requireRegularFile(containedJoin(runtimeRoot, "data", "collections", params.routeKey, "collection.json"));
-  await requireRegularFile(containedJoin(skillRoot, "SKILL.md"));
+  const runtimeCollection = runtimeCollectionSchema.parse(JSON.parse(await requireRegularFile(
+    containedJoin(runtimeRoot, "data", "collections", params.routeKey, "collection.json"),
+  )) as unknown);
+  if (
+    runtimeCollection.id !== manifest.collectionId ||
+    runtimeCollection.routeKey !== manifest.routeKey ||
+    runtimeCollection.bookKeys.join("\0") !== collection.bookKeys.join("\0") ||
+    runtimeCollection.skillName !== collection.skill_name
+  ) {
+    throw new SealedBuildCorruptionError("sealed runtime Collection 与 manifest/authority identity 不一致");
+  }
+  const skillMd = await requireRegularFile(containedJoin(skillRoot, "SKILL.md"));
+  const frontmatter = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(skillMd);
+  const skillIdentity = frontmatter ? (parseYaml(frontmatter[1]!) as Record<string, unknown>) : null;
+  if (skillIdentity?.name !== collection.skill_name) {
+    throw new SealedBuildCorruptionError("sealed Skill identity 与 collection.skill_name 不一致");
+  }
 
   return { buildId: params.buildId, buildRoot, manifest, manifestHash, authorityRoot, runtimeRoot, skillRoot };
 }

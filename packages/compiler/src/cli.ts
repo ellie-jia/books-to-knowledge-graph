@@ -141,19 +141,19 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
       contents: canonicalJsonFile(chain),
     })),
     ...bookRuntimes.map((book) => ({
-      path: `${DIST_DATA_DIR}/books/${book.key}.json`,
+      path: `${collectionDir}/books/${book.key}.json`,
       contents: canonicalJsonFile(book),
     })),
     ...input.books.flatMap((book) =>
       [
         ...(book.chapterDigests
           ? [{
-              path: `${DIST_DATA_DIR}/books/${book.manifest.bookKey}/chapter-coverage.json`,
+              path: `${collectionDir}/books/${book.manifest.bookKey}/chapter-coverage.json`,
               contents: canonicalJsonFile(book.chapterDigests.report),
             }]
           : []),
         ...buildChapterDigestOutputs(book).map((digest) => ({
-          path: `${DIST_DATA_DIR}/books/${book.manifest.bookKey}/chapter-digests/${digest.chapterKey}.json`,
+          path: `${collectionDir}/books/${book.manifest.bookKey}/chapter-digests/${digest.chapterKey}.json`,
           contents: canonicalJsonFile(digest.runtime),
         })),
       ],
@@ -166,11 +166,23 @@ export async function compile(options: CompileOptions = {}): Promise<void> {
       path: `${LOCAL_SOURCES_DIR}/index.json`,
       contents: canonicalJsonFile(localSources.rootIndex),
     },
+    {
+      path: `${LOCAL_SOURCES_DIR}/collections/${fixture.routeKey}/index.json`,
+      contents: canonicalJsonFile(localSources.rootIndex),
+    },
     ...localSources.books.flatMap((book) => [
+      {
+        path: `${LOCAL_SOURCES_DIR}/collections/${fixture.routeKey}/books/${book.bookKey}/index.json`,
+        contents: canonicalJsonFile(book.index),
+      },
       {
         path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/index.json`,
         contents: canonicalJsonFile(book.index),
       },
+      ...book.chapters.map((chapter) => ({
+        path: `${LOCAL_SOURCES_DIR}/collections/${fixture.routeKey}/books/${book.bookKey}/${chapter.path}`,
+        contents: chapter.contents,
+      })),
       ...book.chapters.map((chapter) => ({
         path: `${LOCAL_SOURCES_DIR}/books/${book.bookKey}/${chapter.path}`,
         contents: chapter.contents,

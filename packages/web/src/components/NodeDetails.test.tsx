@@ -107,8 +107,8 @@ function stubFetch(router: (path: string) => FakeResponse) {
 }
 
 function readyRouter(path: string): FakeResponse {
-  if (path === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
-  if (path === `/local-sources/books/${BOOK_KEY}/index.json`) return okResponse(LOCAL_SOURCE_BOOK_INDEX);
+  if (path === `/local-sources/collections/${ROUTE_KEY}/index.json`) return okResponse(LOCAL_SOURCE_ROOT_INDEX);
+  if (path === `/local-sources/collections/${ROUTE_KEY}/books/${BOOK_KEY}/index.json`) return okResponse(LOCAL_SOURCE_BOOK_INDEX);
   throw new Error(`unexpected fetch: ${path}`);
 }
 
@@ -243,7 +243,7 @@ describe("NodeDetails — sources", () => {
   });
 
   it("disables the chapter entry point and explains unavailability when the root has no local sources", async () => {
-    stubFetch((path) => (path === "/local-sources/index.json" ? okResponse({ books: [] }) : notFoundResponse()));
+    stubFetch((path) => (path === `/local-sources/collections/${ROUTE_KEY}/index.json` ? okResponse({ books: [] }) : notFoundResponse()));
     renderNodeDetails({ sources: [SOURCE_1] });
 
     await screen.findByText("完整原文仅在本地可用。");
@@ -252,8 +252,8 @@ describe("NodeDetails — sources", () => {
 
   it("disables the chapter entry point and explains a fingerprint mismatch", async () => {
     stubFetch((path) => {
-      if (path === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
-      if (path === `/local-sources/books/${BOOK_KEY}/index.json`) {
+      if (path === `/local-sources/collections/${ROUTE_KEY}/index.json`) return okResponse(LOCAL_SOURCE_ROOT_INDEX);
+      if (path === `/local-sources/collections/${ROUTE_KEY}/books/${BOOK_KEY}/index.json`) {
         return okResponse({ ...LOCAL_SOURCE_BOOK_INDEX, localSourceFingerprint: "lsrc_stale00" });
       }
       return notFoundResponse();
@@ -266,8 +266,8 @@ describe("NodeDetails — sources", () => {
 
   it("disables the chapter entry point and reports corruption (not unavailability) for a malformed index", async () => {
     stubFetch((path) => {
-      if (path === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
-      if (path === `/local-sources/books/${BOOK_KEY}/index.json`) {
+      if (path === `/local-sources/collections/${ROUTE_KEY}/index.json`) return okResponse(LOCAL_SOURCE_ROOT_INDEX);
+      if (path === `/local-sources/collections/${ROUTE_KEY}/books/${BOOK_KEY}/index.json`) {
         return okResponse({
           ...LOCAL_SOURCE_BOOK_INDEX,
           chapters: [{ ...LOCAL_SOURCE_BOOK_INDEX.chapters[0], path: "chapters/wrong.json" }],

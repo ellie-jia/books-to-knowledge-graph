@@ -78,7 +78,7 @@ const validCompleted = {
   nextAction: null,
   requestPath: null,
   ...nullDecisions,
-  completedBuild: { buildId: `build_${"a".repeat(64)}` },
+  completedBuild: { buildId: `build_${"a".repeat(64)}`, routeKey: ROUTE_KEY },
 };
 
 const validNoChanges = {

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { WORKFLOW_RUN_SCHEMA_VERSION, bookManifestSchema, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, recurationContextSchema, type CurationProfile } from "@bkg/schema";
+import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, recurationContextSchema, type CurationProfile } from "@bkg/schema";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type {
   BookKeyAssignment,
@@ -18,7 +18,6 @@ import type {
   AgentStage,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
-import { COMPILED_BOOKS_DIR } from "../paths.js";
 import { persistCurationHandoff, seedCandidateCurationForUpdate } from "./curation-handoff.js";
 import { captureSourceSnapshot } from "../publication/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
@@ -40,9 +39,9 @@ import {
 } from "./generation-request.js";
 import { computeCurationTransferManifest } from "./curation-transfer.js";
 import { recurationRequiredStages } from "./recuration.js";
-import { locateCollection, type LocatedCollection } from "./locate-collection.js";
-import { readAuthoritySourceInventoryForUpdate } from "./legacy-source-manifest.js";
-import { readLegacyBookAuthorityIdentity } from "./legacy-book-package-v3.js";
+import { locateCollection, readActiveSourceInventory, type LocatedCollection } from "./locate-collection.js";
+import { materializeProjectedBookPackage, readOccurrenceDiagnostics } from "../collection-storage/source-library.js";
+import { canonicalJsonFile } from "../canonical-json.js";
 import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
 import { materializeChapterChunkRequests, prepareChapterAnalysis, type ChapterAnalysisBook } from "../chapter-analysis/materialize.js";
@@ -60,12 +59,11 @@ import {
   assertValidSkillConflictChoice,
   assessSkillConflict,
   buildSkillOwnerIndex,
-  SkillConflictError,
   toSkillConflictRequest,
   validateSkillRename,
 } from "./skill-conflict.js";
-import { readCurrent } from "../activation/transaction.js";
-import { completeDirectBuild } from "./direct-activation.js";
+import { completeDirectBuild, type DirectActivationTestHooks } from "./direct-activation.js";
+import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./workflow-publication.js";
 
 /**
  * Drives an existing Collection's `update` run through the fixed combined-change order
@@ -170,6 +168,7 @@ function baseFields(run: WorkflowRun) {
     updatedAt: run.updatedAt,
     targetCollectionId: run.targetCollectionId,
     targetRouteKey: run.targetRouteKey,
+    predecessor: run.predecessor ?? null,
     candidateRoot: run.candidateRoot,
     inputSnapshot: run.inputSnapshot,
     changeSetHash: run.changeSetHash,
@@ -250,7 +249,7 @@ export async function recomputeAndVerifyChangeSet(
   getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
 ): Promise<{ readonly changeSet: ChangeSet; readonly located: LocatedCollection }> {
   const located = await locateCollection(workspaceRoot, run.targetCollectionId);
-  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, run.targetCollectionId);
+  const authorityManifest = readActiveSourceInventory(located);
   const rebuildBookKeys = await readPersistedRebuildBookKeys(workspaceRoot, run.runId);
   const previous: readonly PreviousSourceFile[] = authorityManifest.files.map((file) => ({
     relativePath: file.relativePath,
@@ -265,7 +264,7 @@ export async function recomputeAndVerifyChangeSet(
   // run.changeSetHash was computed with it, so a resume that silently drops it here would always
   // (wrongly) report "change-set 已过期" for any run that ever involved descriptor drift.
   const descriptorDriftBookKeys = getCurrentParserFingerprint
-    ? await computeDescriptorDriftBookKeys(workspaceRoot, located.collection.bookKeys, getCurrentParserFingerprint)
+    ? await computeDescriptorDriftBookKeys(located, located.collection.bookKeys, getCurrentParserFingerprint)
     : [];
   const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys, descriptorDriftBookKeys });
   if (computeChangeSetHash(changeSet) !== run.changeSetHash) {
@@ -372,10 +371,10 @@ export function assignmentModeRequiresFullChapterAnalysis(mode: BookKeyAssignmen
   return mode === "new_key" || mode === "reuse_identity_rebuild";
 }
 
-async function readAuthorityChapterLock(workspaceRoot: string, bookKey: string) {
+async function readAuthorityChapterLock(authorityRoot: string, bookKey: string) {
   try {
     return chapterDigestsLockSchema.parse(JSON.parse(await readFile(
-      join(resolve(workspaceRoot), "curation/books", bookKey, "chapter-digests.lock.json"),
+      join(resolve(authorityRoot), "books", bookKey, "chapter-digests.lock.json"),
       "utf8",
     )));
   } catch (error) {
@@ -386,6 +385,7 @@ async function readAuthorityChapterLock(workspaceRoot: string, bookKey: string) 
 
 async function chapterAnalysisBooksForUpdate(
   workspaceRoot: string,
+  located: LocatedCollection,
   candidateRoot: string,
   changeSet: ChangeSet,
   assignment: BookKeyAssignment | null,
@@ -411,7 +411,7 @@ async function chapterAnalysisBooksForUpdate(
       paragraphs: files.paragraphs,
       anchors: files.anchors,
     });
-    const reuse = planChapterReuse(plan, files.anchors, await readAuthorityChapterLock(workspaceRoot, bookKey));
+    const reuse = planChapterReuse(plan, files.anchors, await readAuthorityChapterLock(located.active.build.authorityRoot, bookKey));
     if (reuse.affectedChapterKeys.length > 0) {
       books.push({ bookKey, packageDir, affectedChapterKeys: reuse.affectedChapterKeys });
     }
@@ -485,6 +485,7 @@ export async function computeConditionalOutcome(params: {
 
   const { books: analysisBooks } = await chapterAnalysisBooksForUpdate(
     workspaceRoot,
+    params.located,
     params.candidateRoot,
     params.changeSet,
     params.bookKeyAssignment,
@@ -549,10 +550,8 @@ export async function computeConditionalOutcome(params: {
 }
 
 /**
- * `unchanged`/`renamed` bookKeys are never processed by `processConditionalAnalyze` — nothing
- * about their content changed, so no candidate package is ever written for them. Their summary
- * must come from authority (`compiled/books/<bookKey>`) instead of the (nonexistent) candidate
- * copy; only bookKeys that were actually re-analyzed or reused this run have a candidate one.
+ * The update coordinator seeds a complete candidate before conditional analysis. Every summary
+ * therefore resolves from the run-private package, including unchanged and renamed books.
  */
 async function resolveBookPackageDir(workspaceRoot: string, candidateRoot: string, bookKey: string): Promise<string> {
   const candidateDir = join(resolve(workspaceRoot), candidateRoot, "books", bookKey);
@@ -562,7 +561,7 @@ async function resolveBookPackageDir(workspaceRoot: string, candidateRoot: strin
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  return join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey);
+  throw new UpdateCoordinatorError(`${bookKey} 缺少 run-private package；update candidate 必须完整 seed`);
 }
 
 async function writeGenerationRequest(params: {
@@ -634,15 +633,10 @@ type ActiveBookParserIdentity = {
  * ever reports — so it always drifts under `computeDescriptorDriftBookKeys`, correctly forcing the
  * v3→v4 migration rebuild it needs (product-spec §8.2, Task 8 Step 2).
  */
-async function readActiveBookParserIdentity(workspaceRoot: string, bookKey: string): Promise<ActiveBookParserIdentity> {
-  const manifestPath = join(resolve(workspaceRoot), COMPILED_BOOKS_DIR, bookKey, "manifest.json");
-  const raw: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
-  if ((raw as { bookPackageSchemaVersion?: unknown } | null)?.bookPackageSchemaVersion === 4) {
-    const manifest = bookManifestSchema.parse(raw);
-    return { sourceFormat: manifest.sourceFormat, parserProfile: manifest.parserProfile, parserFingerprint: manifest.parserFingerprint };
-  }
-  const legacy = await readLegacyBookAuthorityIdentity(workspaceRoot, bookKey);
-  return { sourceFormat: legacy.sourceFormat, parserProfile: legacy.parserProfile, parserFingerprint: legacy.legacyParserFingerprint };
+async function readActiveBookParserIdentity(located: LocatedCollection, bookKey: string): Promise<ActiveBookParserIdentity> {
+  const book = located.active.booksByKey.get(bookKey);
+  if (!book) throw new UpdateCoordinatorError(`${bookKey} 不在 verified predecessor manifest 中`);
+  return { sourceFormat: book.sourceFormat, parserProfile: book.parserProfile, parserFingerprint: book.parserFingerprint };
 }
 
 /**
@@ -653,13 +647,13 @@ async function readActiveBookParserIdentity(workspaceRoot: string, bookKey: stri
  * (product-spec §8.2 decision: "capability 缺失时对应书 fail-closed，不退化为 reuse").
  */
 async function computeDescriptorDriftBookKeys(
-  workspaceRoot: string,
+  located: LocatedCollection,
   activeBookKeys: readonly string[],
   getCurrentParserFingerprint: (sourceFormat: string, parserProfile: string) => Promise<string | null>,
 ): Promise<readonly string[]> {
   const drifted: string[] = [];
   for (const bookKey of activeBookKeys) {
-    const identity = await readActiveBookParserIdentity(workspaceRoot, bookKey);
+    const identity = await readActiveBookParserIdentity(located, bookKey);
     const current = await getCurrentParserFingerprint(identity.sourceFormat, identity.parserProfile);
     if (current === null || current !== identity.parserFingerprint) {
       drifted.push(bookKey);
@@ -691,10 +685,28 @@ export type PrepareUpdateOptions = {
   readonly clock?: () => string;
 };
 
+async function hydratePredecessorPackages(workspaceRoot: string, located: LocatedCollection, candidateRoot: string): Promise<void> {
+  for (const book of located.active.build.manifest.books) {
+    const destination = join(resolve(candidateRoot), "books", book.bookKey);
+    await materializeProjectedBookPackage(
+      workspaceRoot,
+      book.packageId,
+      book.bookKey,
+      destination,
+    );
+    const diagnostics = await readOccurrenceDiagnostics(
+      workspaceRoot,
+      book.packageId,
+      book.occurrenceId,
+    );
+    await writeFile(join(destination, "parse-report.json"), canonicalJsonFile(diagnostics), "utf8");
+  }
+}
+
 export async function prepareUpdate(options: PrepareUpdateOptions): Promise<UpdateCoordinatorResult> {
   const { workspaceRoot } = options;
   const located = await locateCollection(workspaceRoot, options.target);
-  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, located.collection.id);
+  const authorityManifest = readActiveSourceInventory(located);
   const sourceInputs =
     options.inputExpressions && options.inputExpressions.length > 0 ? options.inputExpressions : authorityManifest.sourceInputs;
 
@@ -709,7 +721,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   }));
   const current: readonly CurrentSourceFile[] = eligibleFiles.map((file) => ({ relativePath: file.relativePath, sha256: file.sha256 }));
   const descriptorDriftBookKeys = options.getCurrentParserFingerprint
-    ? await computeDescriptorDriftBookKeys(workspaceRoot, located.collection.bookKeys, options.getCurrentParserFingerprint)
+    ? await computeDescriptorDriftBookKeys(located, located.collection.bookKeys, options.getCurrentParserFingerprint)
     : [];
   const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys, descriptorDriftBookKeys });
   const changeSetHash = computeChangeSetHash(changeSet);
@@ -722,6 +734,13 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   await persistRebuildBookKeys(workspaceRoot, runId, rebuildBookKeys);
   const createdAt = nowIso(options.clock);
   const candidateRoot = `.work/collections/${runId}/compiled`;
+  await hydratePredecessorPackages(workspaceRoot, located, join(resolve(workspaceRoot), candidateRoot));
+  await seedCandidateCurationForUpdate(
+    workspaceRoot,
+    located.routeKey,
+    join(resolve(workspaceRoot), `.work/collections/${runId}/curation`),
+    located.collection.bookKeys,
+  );
   const identity = {
     schemaVersion: WORKFLOW_RUN_SCHEMA_VERSION,
     runId,
@@ -732,6 +751,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     updatedAt: createdAt,
     targetCollectionId: located.collection.id,
     targetRouteKey: located.routeKey,
+    predecessor: { buildId: located.active.build.buildId, manifestHash: located.active.build.manifestHash },
     candidateRoot,
     changeSetHash,
     curationScope: "source_changes",
@@ -745,7 +765,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   const targetProfile = options.profile ?? located.collection.curationProfile;
   const hasSourceChanges = changeSet.added.length > 0 || changeSet.modified.length > 0 || changeSet.removed.length > 0 || changeSet.renamed.length > 0 || changeSet.rebuildRequired.length > 0;
   if (!hasSourceChanges && (options.recurate === true || targetProfile !== located.collection.curationProfile)) {
-    const authorityLockPath = join(resolve(workspaceRoot), "curation/collections", located.routeKey, "curation.lock.json");
+    const authorityLockPath = join(located.active.build.authorityRoot, "collections", located.routeKey, "curation.lock.json");
     let previousDescriptorFingerprint: string | null = null;
     try {
       const authorityLock = curationLockSchema.parse(JSON.parse(await readFile(authorityLockPath, "utf8")));
@@ -954,7 +974,7 @@ export async function resolveRemovalConfirmation(options: ResolveRemovalConfirma
     ...reverified[index]!,
   }));
   const effectiveCurrentFiles = [...run.inputSnapshot.files, ...keptFiles];
-  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, run.targetCollectionId);
+  const authorityManifest = readActiveSourceInventory(await locateCollection(workspaceRoot, run.targetCollectionId));
   const rebuildBookKeys = await readPersistedRebuildBookKeys(workspaceRoot, runId);
   const previous: readonly PreviousSourceFile[] = authorityManifest.files.map((file) => ({
     relativePath: file.relativePath,
@@ -1135,17 +1155,6 @@ export async function resolveUpdateSkillConflictChoice(
 
   const skillRoot = options.skillOutputRoot ?? DEFAULT_SKILL_ROOT;
   if (choice.kind === "rename") {
-    // A rename that reaches direct activation would need to retire the old route's dist/index
-    // entry and installed Skill mirror atomically with promoting the new one — activation/
-    // transaction.ts has no rollback-safe way to do that yet (deliberately: it dropped the old
-    // publication flow's generic tombstone mechanism). An update always targets a Collection that
-    // has already activated at least once, so reject here rather than silently publish under the
-    // old route/Skill while claiming the new name. First-activation (build) rename is unaffected.
-    if ((await readCurrent(workspaceRoot, run.targetRouteKey)) !== null) {
-      throw new SkillConflictError(
-        `Rename 暂不支持已激活的 Collection（${run.targetRouteKey}）：直接激活尚无法安全回收旧路由的 dist/index 与已安装 Skill；请改选 update_fold_in 或 overwrite`,
-      );
-    }
     const ownerIndex = await buildSkillOwnerIndex(workspaceRoot);
     await validateSkillRename(workspaceRoot, choice.renamedSkillName!, `${skillRoot}/${choice.renamedSkillName}/`, ownerIndex);
   }
@@ -1170,6 +1179,7 @@ export async function resolveUpdateSkillConflictChoice(
   );
   const { books: analysisBooks } = await chapterAnalysisBooksForUpdate(
     workspaceRoot,
+    located,
     run.candidateRoot,
     changeSet,
     run.bookKeyAssignment,
@@ -1227,6 +1237,8 @@ export type ResolveGenerationConfirmationOptions = {
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly clock?: () => string;
+  /** Fault injection for activation recovery tests; production callers omit it. */
+  readonly directActivationTestHooks?: DirectActivationTestHooks;
 };
 
 export type ResolveGenerationConfirmationResult =
@@ -1256,15 +1268,43 @@ export async function resolveGenerationConfirmation(
   assertGenerationDecisionBookKeys(generationRequest, generationDecision);
   assertGenerationDecisionMatchesRequest(generationRequest, generationDecision);
 
-  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
+  const locatedBeforeChangeCheck = await locateCollection(workspaceRoot, run.targetCollectionId);
+  // A process may die after activation COMMITTED but before the run CAS. In that state current no
+  // longer equals the recorded predecessor, so recomputing the original change-set against the
+  // newly-active build would report a false stale-source error. Re-enter the deterministic direct
+  // build instead: it accepts only the exact same sealed build/manifest/route, and still rejects a
+  // genuinely different concurrent current via its predecessor check.
+  if (
+    run.predecessor &&
+    (locatedBeforeChangeCheck.active.build.buildId !== run.predecessor.buildId ||
+      locatedBeforeChangeCheck.active.build.manifestHash !== run.predecessor.manifestHash)
+  ) {
+    const retryRouteKey = run.skillConflictChoice?.kind === "rename"
+      ? deriveRenameRouteKey(run.skillConflictChoice.renamedSkillName!, run.targetCollectionId)
+      : undefined;
+    const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
+    const result = await completeDirectBuild({
+      workspaceRoot,
+      runId,
+      anchorResolverFingerprint,
+      skillOutputPath: generationDecision.skillOutputPath,
+      skillName: generationDecision.skillName,
+      generationDecision,
+      ...(retryRouteKey ? { targetRouteKey: retryRouteKey } : {}),
+      ...(options.clock ? { clock: options.clock } : {}),
+      ...(options.directActivationTestHooks ? { testHooks: options.directActivationTestHooks } : {}),
+    });
+    return { outcome: "completed", run: result.run };
+  }
   await assertConfirmedSkillDestinationAuthorized(
     workspaceRoot,
     generationDecision.skillName,
     generationDecision.skillOutputPath,
-    located.collection.id,
+    locatedBeforeChangeCheck.collection.id,
     run.skillConflictChoice,
     { allowImplicitSameOwner: run.curationScope === "semantic_recuration" },
   );
+  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
   const addedBookKeys = run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [];
   const affectedBookKeys = computeAffectedBookKeys(changeSet, addedBookKeys);
 
@@ -1282,7 +1322,7 @@ export async function resolveGenerationConfirmation(
       located.routeKey,
       generationRequest.confirmationDefaults.curationProfile,
     );
-    const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, located.collection.id);
+    const authorityManifest = readActiveSourceInventory(located);
     const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
       curationScope: "semantic_recuration",
       authoritySnapshotHash: null,
@@ -1333,6 +1373,25 @@ export async function resolveGenerationConfirmation(
       join(resolve(workspaceRoot), curationRoot),
       located.collection.bookKeys,
     );
+    let targetRouteKeyOverride: string | undefined;
+    if (run.skillConflictChoice?.kind === "rename") {
+      const newSkillName = run.skillConflictChoice.renamedSkillName!;
+      if (generationDecision.skillName !== newSkillName) {
+        throw new UpdateCoordinatorError(
+          `run ${runId} 的 rename Skill（${newSkillName}）与已确认的 generationDecision.skillName` +
+            `（${generationDecision.skillName}）不一致`,
+        );
+      }
+      await applyRenameToCandidateCuration(
+        workspaceRoot,
+        runId,
+        run.targetRouteKey,
+        newSkillName,
+        generationDecision.skillOutputPath,
+        generationDecision,
+      );
+      targetRouteKeyOverride = deriveRenameRouteKey(newSkillName, run.targetCollectionId);
+    }
     const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
     const result = await completeDirectBuild({
       workspaceRoot,
@@ -1341,13 +1400,16 @@ export async function resolveGenerationConfirmation(
       skillOutputPath: generationDecision.skillOutputPath,
       skillName: generationDecision.skillName,
       generationDecision,
+      ...(targetRouteKeyOverride ? { targetRouteKey: targetRouteKeyOverride } : {}),
       ...(options.clock ? { clock: options.clock } : {}),
+      ...(options.directActivationTestHooks ? { testHooks: options.directActivationTestHooks } : {}),
     });
     return { outcome: "completed", run: result.run };
   }
 
   const chapterSelection = await chapterAnalysisBooksForUpdate(
     workspaceRoot,
+    located,
     run.candidateRoot,
     changeSet,
     run.bookKeyAssignment,
@@ -1418,7 +1480,7 @@ export async function resolveGenerationConfirmation(
     generationRequest.confirmationDefaults.curationProfile,
   );
   await pruneRemovedChapterDigests(join(resolve(workspaceRoot), curationRoot), chapterSelection.removedByBook);
-  const authorityManifest = await readAuthoritySourceInventoryForUpdate(workspaceRoot, located.collection.id);
+  const authorityManifest = readActiveSourceInventory(located);
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     curationScope: "source_changes",
     authoritySnapshotHash: null,

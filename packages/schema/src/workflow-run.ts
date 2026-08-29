@@ -325,12 +325,14 @@ export const staleReasonSchema = z.object({ code: z.string().min(1), message: z.
 // --- Completed build result ----------------------------------------------------------------------
 
 /**
- * What a successful direct activation (`workflow/direct-activation.ts`) leaves behind: just the
- * sealed build's id. `current.json` at `collections/<routeKey>/current.json` is the actual
- * authority for what is live — this is a diagnostic/audit pointer into run history, not a second
- * source of truth, so it deliberately carries nothing beyond the id needed to look that build up.
+ * What a successful direct activation leaves behind. `targetRouteKey` remains the immutable
+ * request identity, while this routeKey records the route that was actually activated (which may
+ * differ after Rename). The live current.json remains authoritative; this pair is its audit link.
  */
-export const completedBuildResultSchema = z.object({ buildId: collectionBuildIdSchema }).strict();
+export const completedBuildResultSchema = z.object({
+  buildId: collectionBuildIdSchema,
+  routeKey: routeKeySchema,
+}).strict();
 
 // --- The run record -------------------------------------------------------------------------------
 
@@ -346,6 +348,7 @@ const runIdentityShape = {
   updatedAt: isoDateTimeSchema,
   targetCollectionId: collectionIdSchema,
   targetRouteKey: routeKeySchema,
+  predecessor: z.object({ buildId: collectionBuildIdSchema, manifestHash: sha256Schema }).strict().nullable().optional(),
   candidateRoot: workspaceRelativePathSchema,
   inputSnapshot: workflowInputSnapshotSchema,
   /**

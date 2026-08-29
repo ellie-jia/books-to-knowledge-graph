@@ -39,27 +39,44 @@ export function loadCollection(routeKey: string, signal?: AbortSignal): Promise<
   return fetchJson(`${collectionDir(routeKey)}/collection.json`, collectionSchema, signal);
 }
 
-export function loadBook(bookKey: string, signal?: AbortSignal): Promise<BookRuntime> {
-  return fetchJson(`${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}.json`, bookRuntimeSchema, signal);
+export function loadBook(bookKey: string, signal?: AbortSignal): Promise<BookRuntime>;
+export function loadBook(routeKey: string, bookKey: string, signal?: AbortSignal): Promise<BookRuntime>;
+export function loadBook(routeOrBook: string, bookOrSignal?: string | AbortSignal, signal?: AbortSignal): Promise<BookRuntime> {
+  const scoped = typeof bookOrSignal === "string";
+  const bookKey = scoped ? bookOrSignal : routeOrBook;
+  const requestSignal = scoped ? signal : bookOrSignal;
+  const path = scoped
+    ? `${collectionDir(routeOrBook)}/books/${encodeURIComponent(bookKey)}.json`
+    : `${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}.json`;
+  return fetchJson(path, bookRuntimeSchema, requestSignal);
 }
 
-export function loadChapterDigest(
-  bookKey: string,
-  chapterKey: string,
-  signal?: AbortSignal,
-): Promise<ChapterDigestRuntime> {
+export function loadChapterDigest(bookKey: string, chapterKey: string, signal?: AbortSignal): Promise<ChapterDigestRuntime>;
+export function loadChapterDigest(routeKey: string, bookKey: string, chapterKey: string, signal?: AbortSignal): Promise<ChapterDigestRuntime>;
+export function loadChapterDigest(routeOrBook: string, bookOrChapter: string, chapterOrSignal?: string | AbortSignal, signal?: AbortSignal): Promise<ChapterDigestRuntime> {
+  const scoped = typeof chapterOrSignal === "string";
+  const bookKey = scoped ? bookOrChapter : routeOrBook;
+  const chapterKey = scoped ? chapterOrSignal : bookOrChapter;
   return fetchJson(
-    `${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}/chapter-digests/${encodeURIComponent(chapterKey)}.json`,
+    scoped
+      ? `${collectionDir(routeOrBook)}/books/${encodeURIComponent(bookKey)}/chapter-digests/${encodeURIComponent(chapterKey)}.json`
+      : `${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}/chapter-digests/${encodeURIComponent(chapterKey)}.json`,
     chapterDigestRuntimeSchema,
-    signal,
+    scoped ? signal : chapterOrSignal,
   );
 }
 
-export function loadChapterCoverage(bookKey: string, signal?: AbortSignal): Promise<ChapterCoverageReport> {
+export function loadChapterCoverage(bookKey: string, signal?: AbortSignal): Promise<ChapterCoverageReport>;
+export function loadChapterCoverage(routeKey: string, bookKey: string, signal?: AbortSignal): Promise<ChapterCoverageReport>;
+export function loadChapterCoverage(routeOrBook: string, bookOrSignal?: string | AbortSignal, signal?: AbortSignal): Promise<ChapterCoverageReport> {
+  const scoped = typeof bookOrSignal === "string";
+  const bookKey = scoped ? bookOrSignal : routeOrBook;
   return fetchJson(
-    `${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}/chapter-coverage.json`,
+    scoped
+      ? `${collectionDir(routeOrBook)}/books/${encodeURIComponent(bookKey)}/chapter-coverage.json`
+      : `${DIST_DATA_BASE}/books/${encodeURIComponent(bookKey)}/chapter-coverage.json`,
     chapterCoverageReportSchema,
-    signal,
+    scoped ? signal : bookOrSignal,
   );
 }
 
@@ -109,6 +126,18 @@ export function loadLocalSourceRootIndex(signal?: AbortSignal): Promise<LocalSou
 export function loadLocalSourceBookIndex(bookKey: string, signal?: AbortSignal): Promise<LocalSourceBookIndex> {
   return fetchJson(
     `${LOCAL_SOURCES_BASE}/books/${encodeURIComponent(bookKey)}/index.json`,
+    localSourceBookIndexSchema,
+    signal,
+  );
+}
+
+export function loadScopedLocalSourceRootIndex(routeKey: string, signal?: AbortSignal): Promise<LocalSourceRootIndex> {
+  return fetchJson(`${LOCAL_SOURCES_BASE}/collections/${encodeURIComponent(routeKey)}/index.json`, localSourceRootIndexSchema, signal);
+}
+
+export function loadScopedLocalSourceBookIndex(routeKey: string, bookKey: string, signal?: AbortSignal): Promise<LocalSourceBookIndex> {
+  return fetchJson(
+    `${LOCAL_SOURCES_BASE}/collections/${encodeURIComponent(routeKey)}/books/${encodeURIComponent(bookKey)}/index.json`,
     localSourceBookIndexSchema,
     signal,
   );

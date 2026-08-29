@@ -53,8 +53,8 @@ function stubFetch(router: (url: string) => FakeResponse): ReturnType<typeof vi.
 }
 
 function readyRouter(url: string): FakeResponse {
-  if (url === "/local-sources/index.json") return okResponse({ books: [{ bookKey: BOOK_KEY, path: `books/${BOOK_KEY}/index.json` }] });
-  if (url === `/local-sources/books/${encodeURIComponent(BOOK_KEY)}/index.json`) return okResponse(BOOK_INDEX);
+  if (url === `/local-sources/collections/${ROUTE_KEY}/index.json`) return okResponse({ books: [{ bookKey: BOOK_KEY, path: `books/${BOOK_KEY}/index.json` }] });
+  if (url === `/local-sources/collections/${ROUTE_KEY}/books/${encodeURIComponent(BOOK_KEY)}/index.json`) return okResponse(BOOK_INDEX);
   throw new Error(`unexpected fetch: ${url}`);
 }
 
@@ -102,7 +102,7 @@ describe("SourceQuoteItem", () => {
 
   it("shows unavailable state and never fetches a chapter", async () => {
     const fetchMock = stubFetch((url) => {
-      if (url === "/local-sources/index.json") return okResponse({ books: [] });
+      if (url === `/local-sources/collections/${ROUTE_KEY}/index.json`) return okResponse({ books: [] });
       throw new Error(`unexpected fetch: ${url}`);
     });
     renderQuote();
@@ -115,10 +115,10 @@ describe("SourceQuoteItem", () => {
 
   it("shows mismatch state and never fetches a chapter", async () => {
     const fetchMock = stubFetch((url) => {
-      if (url === "/local-sources/index.json") {
+      if (url === `/local-sources/collections/${ROUTE_KEY}/index.json`) {
         return okResponse({ books: [{ bookKey: BOOK_KEY, path: `books/${BOOK_KEY}/index.json` }] });
       }
-      if (url === `/local-sources/books/${encodeURIComponent(BOOK_KEY)}/index.json`) {
+      if (url === `/local-sources/collections/${ROUTE_KEY}/books/${encodeURIComponent(BOOK_KEY)}/index.json`) {
         return okResponse({ ...BOOK_INDEX, localSourceFingerprint: "lsrc_stale00" });
       }
       throw new Error(`unexpected fetch: ${url}`);

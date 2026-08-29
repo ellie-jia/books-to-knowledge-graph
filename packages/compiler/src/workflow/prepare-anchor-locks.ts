@@ -8,7 +8,6 @@ import {
   type AnchorLockCandidate,
 } from "../curation/lock-book.js";
 import { hashCanonical } from "../fingerprint.js";
-import { CURATION_BOOKS_DIR } from "../paths.js";
 
 /**
  * Stages anchor lock candidates for build/update workflow runs — never writes the authoritative
@@ -64,24 +63,26 @@ export type PrepareAnchorLocksOptions = {
   readonly candidateCompiledRoot: string;
   /** Candidate curation root, e.g. `.work/collections/<runId>/curation`. */
   readonly candidateCurationRoot: string;
+  /** Explicit predecessor authority root; ordinary workflows pass the verified sealed build root. */
+  readonly predecessorAuthorityRoot?: string;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
 };
 
-function authorityLockPath(workspaceRoot: string, bookKey: string): string {
-  return join(resolve(workspaceRoot, CURATION_BOOKS_DIR), bookKey, "anchors.lock.json");
+function authorityLockPath(options: PrepareAnchorLocksOptions, bookKey: string): string {
+  return join(resolve(options.predecessorAuthorityRoot ?? options.candidateCurationRoot), "books", bookKey, "anchors.lock.json");
 }
 
-async function readAuthoritativeLockBytes(workspaceRoot: string, bookKey: string): Promise<string | null> {
+async function readAuthoritativeLockBytes(options: PrepareAnchorLocksOptions, bookKey: string): Promise<string | null> {
   try {
-    return await readFile(authorityLockPath(workspaceRoot, bookKey), "utf8");
+    return await readFile(authorityLockPath(options, bookKey), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
 }
 
-async function readAuthoritativeLock(workspaceRoot: string, bookKey: string): Promise<AnchorsLock | null> {
-  const raw = await readAuthoritativeLockBytes(workspaceRoot, bookKey);
+async function readAuthoritativeLock(options: PrepareAnchorLocksOptions, bookKey: string): Promise<AnchorsLock | null> {
+  const raw = await readAuthoritativeLockBytes(options, bookKey);
   return raw === null ? null : anchorsLockSchema.parse(JSON.parse(raw));
 }
 
@@ -90,8 +91,8 @@ export function computeAuthorityLockHash(lock: AnchorsLock | null): string | nul
   return lock === null ? null : hashCanonical(lock);
 }
 
-export async function readAuthorityLockHash(workspaceRoot: string, bookKey: string): Promise<string | null> {
-  return computeAuthorityLockHash(await readAuthoritativeLock(workspaceRoot, bookKey));
+export async function readAuthorityLockHash(options: PrepareAnchorLocksOptions, bookKey: string): Promise<string | null> {
+  return computeAuthorityLockHash(await readAuthoritativeLock(options, bookKey));
 }
 
 /**
@@ -101,11 +102,11 @@ export async function readAuthorityLockHash(workspaceRoot: string, bookKey: stri
  * resume, not during the initial prepare itself.
  */
 export async function assertAuthorityLockUnchangedSince(
-  workspaceRoot: string,
+  options: PrepareAnchorLocksOptions,
   bookKey: string,
   expectedHash: string | null,
 ): Promise<void> {
-  const actual = await readAuthorityLockHash(workspaceRoot, bookKey);
+  const actual = await readAuthorityLockHash(options, bookKey);
   if (actual !== expectedHash) {
     throw new PrepareAnchorLocksError(
       `${bookKey}：权威 anchors.lock.json 自上次 prepare 后发生了变化` +
@@ -138,7 +139,7 @@ async function planReuseUnchanged(
   options: PrepareAnchorLocksOptions,
   bookKey: string,
 ): Promise<{ readonly lock: AnchorsLock; readonly rawBytes: string; readonly authorityHash: string | null }> {
-  const rawBytes = await readAuthoritativeLockBytes(options.workspaceRoot, bookKey);
+  const rawBytes = await readAuthoritativeLockBytes(options, bookKey);
   if (rawBytes === null) {
     throw new PrepareAnchorLocksError(
       `${bookKey}：reuse_unchanged 要求权威 anchors.lock.json 已存在，但当前缺失`,
@@ -153,16 +154,19 @@ async function planMigrateOrCreate(
   bookKey: string,
   plan: "migrate" | "create",
 ): Promise<{ readonly candidate: AnchorLockCandidate; readonly authorityHash: string | null }> {
-  const authorityHash = await readAuthorityLockHash(options.workspaceRoot, bookKey);
+  const authorityHash = await readAuthorityLockHash(options, bookKey);
   const candidate = await computeAnchorLockCandidate({
     workspaceRoot: options.workspaceRoot,
     bookKey,
     getAnchorResolverFingerprint: options.getAnchorResolverFingerprint,
     compiledRoot: options.candidateCompiledRoot,
+    previousLockCurationRoot: options.predecessorAuthorityRoot ?? options.candidateCurationRoot,
     // A first-version Book Map is Agent-authored in the run-local candidate tree and must not be
     // copied into authority before the publication transaction. Existing-book migration continues
     // to read the authoritative Book Map that the candidate is updating.
-    ...(plan === "create" ? { bookMapCurationRoot: options.candidateCurationRoot } : {}),
+    bookMapCurationRoot: plan === "create"
+      ? options.candidateCurationRoot
+      : (options.predecessorAuthorityRoot ?? options.candidateCurationRoot),
   });
   return { candidate, authorityHash };
 }

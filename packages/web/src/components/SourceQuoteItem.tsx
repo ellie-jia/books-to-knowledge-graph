@@ -37,7 +37,7 @@ export function SourceQuoteItem({
   useEffect(() => {
     if (localSourceFingerprint === null) return;
     let cancelled = false;
-    getLocalSourceAvailability(source.bookKey, localSourceFingerprint)
+    getLocalSourceAvailability(routeKey, source.bookKey, localSourceFingerprint)
       .then((availability) => {
         if (!cancelled) setProbe({ status: "resolved", availability });
       })
@@ -47,7 +47,7 @@ export function SourceQuoteItem({
     return () => {
       cancelled = true;
     };
-  }, [source.bookKey, localSourceFingerprint]);
+  }, [routeKey, source.bookKey, localSourceFingerprint]);
 
   const locationText =
     formatPhysicalLocation(source.display.physicalLocation, t) ??

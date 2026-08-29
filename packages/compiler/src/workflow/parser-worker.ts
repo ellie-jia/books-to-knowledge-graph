@@ -1,11 +1,10 @@
 import { execFile } from "node:child_process";
-import { cp, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { BookKeyAssignmentMode } from "@bkg/schema";
 import { readBookPackageFiles } from "../curation/load-curation.js";
-import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR } from "../paths.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -228,17 +227,14 @@ export type ReuseActiveOptions = {
  * compatibility before calling this — this function performs the copy unconditionally.
  */
 export async function reuseAuthorityBookPackage(options: ReuseActiveOptions): Promise<void> {
-  const root = resolve(options.workspaceRoot);
-  await cp(
-    join(root, COMPILED_BOOKS_DIR, options.bookKey),
-    join(resolve(options.candidateCompiledRoot), "books", options.bookKey),
-    { recursive: true },
-  );
-  await cp(
-    join(root, CURATION_BOOKS_DIR, options.bookKey),
-    join(resolve(options.candidateCurationRoot), "books", options.bookKey),
-    { recursive: true },
-  );
+  await Promise.all([
+    readFile(join(resolve(options.candidateCompiledRoot), "books", options.bookKey, "manifest.json"), "utf8"),
+    readFile(join(resolve(options.candidateCurationRoot), "books", options.bookKey, "book-map.yaml"), "utf8"),
+  ]).catch((error) => {
+    throw new ParserWorkerError(
+      `${options.bookKey}：reuse_active 要求候选已从 verified predecessor 完整 seed：${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
 }
 
 // --- parser-capabilities: per-format descriptor query, used for reuse_active identity checks ----

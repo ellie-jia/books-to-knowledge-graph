@@ -145,13 +145,13 @@ const CHAPTER_01 = {
 
 function fetchRouter(url: string): FakeResponse {
   if (url === `/data/collections/${ROUTE_KEY}/collection.json`) return okResponse(COLLECTION);
-  if (url === `/data/books/${BOOK_A}.json`) return okResponse(BOOK_A_RUNTIME);
-  if (url === `/data/books/${BOOK_B}.json`) return okResponse(BOOK_B_RUNTIME);
+  if (url === `/data/collections/${ROUTE_KEY}/books/${BOOK_A}.json`) return okResponse(BOOK_A_RUNTIME);
+  if (url === `/data/collections/${ROUTE_KEY}/books/${BOOK_B}.json`) return okResponse(BOOK_B_RUNTIME);
   if (url === `/data/collections/${ROUTE_KEY}/nodes.json`) return okResponse(NODES);
   if (url === `/data/collections/${ROUTE_KEY}/sources.json`) return okResponse(SOURCES);
-  if (url === "/local-sources/index.json") return okResponse(LOCAL_SOURCE_ROOT_INDEX);
-  if (url === `/local-sources/books/${BOOK_A}/index.json`) return okResponse(BOOK_A_LOCAL_INDEX);
-  if (url === `/local-sources/books/${BOOK_A}/chapters/ch01.json`) return okResponse(CHAPTER_01);
+  if (url === `/local-sources/collections/${ROUTE_KEY}/index.json`) return okResponse(LOCAL_SOURCE_ROOT_INDEX);
+  if (url === `/local-sources/collections/${ROUTE_KEY}/books/${BOOK_A}/index.json`) return okResponse(BOOK_A_LOCAL_INDEX);
+  if (url === `/local-sources/collections/${ROUTE_KEY}/books/${BOOK_A}/chapters/ch01.json`) return okResponse(CHAPTER_01);
   throw new Error(`unexpected fetch: ${url}`);
 }
 
@@ -213,7 +213,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
   });
 
   it("respects an explicit ?book= even when it isn't ready, without falling back to a different ready book", async () => {
-    stubFetch({ "/local-sources/index.json": { books: [] } });
+    stubFetch({ [`/local-sources/collections/${ROUTE_KEY}/index.json`]: { books: [] } });
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}`);
 
     await screen.findByText("完整原文仅在本地可用。");
@@ -225,10 +225,10 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
   it("lets the user leave an unavailable explicit book without editing the URL by hand", async () => {
     const user = userEvent.setup();
     stubFetch({
-      "/local-sources/index.json": {
+      [`/local-sources/collections/${ROUTE_KEY}/index.json`]: {
         books: [{ bookKey: BOOK_B, path: `books/${BOOK_B}/index.json` }],
       },
-      [`/local-sources/books/${BOOK_B}/index.json`]: {
+      [`/local-sources/collections/${ROUTE_KEY}/books/${BOOK_B}/index.json`]: {
         ...BOOK_A_LOCAL_INDEX,
         bookKey: BOOK_B,
         localSourceFingerprint: BOOK_B_FINGERPRINT,
@@ -245,7 +245,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
 
   it("shows the mismatch message, not the unavailable one, and doesn't load a chapter when the fingerprint disagrees", async () => {
     stubFetch({
-      [`/local-sources/books/${BOOK_A}/index.json`]: { ...BOOK_A_LOCAL_INDEX, localSourceFingerprint: "lsrc_stale00" },
+      [`/local-sources/collections/${ROUTE_KEY}/books/${BOOK_A}/index.json`]: { ...BOOK_A_LOCAL_INDEX, localSourceFingerprint: "lsrc_stale00" },
     });
     const router = renderPage(`/collections/${ROUTE_KEY}/sources?book=${BOOK_A}`);
 
@@ -263,7 +263,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
   });
 
   it("shows an honest empty state when no book in the collection is ready", async () => {
-    stubFetch({ "/local-sources/index.json": { books: [] } });
+    stubFetch({ [`/local-sources/collections/${ROUTE_KEY}/index.json`]: { books: [] } });
     renderPage();
 
     expect(await screen.findByText("这个 Collection 暂无可用的本地原文。")).toBeTruthy();
@@ -287,7 +287,7 @@ describe("SourceBrowserPage — book/chapter resolution", () => {
 
   it("reports corruption, not unavailability, when the local source index fails schema validation", async () => {
     stubFetch({
-      "/local-sources/index.json": { books: [{ bookKey: BOOK_A, path: "books/other/index.json" }] }, // fails cross-field refine
+      [`/local-sources/collections/${ROUTE_KEY}/index.json`]: { books: [{ bookKey: BOOK_A, path: "books/other/index.json" }] }, // fails cross-field refine
     });
     renderPage();
 
@@ -317,7 +317,7 @@ describe("SourceBrowserPage — chapter loading and abort", () => {
     await screen.findByTestId("chapter-reader");
 
     const chapterFetches = fetchSpy.mock.calls.map((call) => call[0]).filter((url) => (url as string).includes("/chapters/"));
-    expect(chapterFetches).toEqual([`/local-sources/books/${BOOK_A}/chapters/ch01.json`]);
+    expect(chapterFetches).toEqual([`/local-sources/collections/${ROUTE_KEY}/books/${BOOK_A}/chapters/ch01.json`]);
   });
 
   it("aborts the previous chapter request when switching chapters, without showing an error for the aborted one", async () => {
@@ -331,7 +331,7 @@ describe("SourceBrowserPage — chapter loading and abort", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: { signal?: AbortSignal }) => {
-        if (url === `/local-sources/books/${BOOK_A}/chapters/ch01.json`) {
+        if (url === `/local-sources/collections/${ROUTE_KEY}/books/${BOOK_A}/chapters/ch01.json`) {
           return new Promise<FakeResponse>((_resolve, reject) => {
             init?.signal?.addEventListener("abort", () => {
               abortedPaths.push(url);
@@ -340,7 +340,7 @@ describe("SourceBrowserPage — chapter loading and abort", () => {
             void ch01Pending.then(() => _resolve(okResponse(CHAPTER_01)));
           });
         }
-        if (url === `/local-sources/books/${BOOK_A}/chapters/ch02.json`) {
+        if (url === `/local-sources/collections/${ROUTE_KEY}/books/${BOOK_A}/chapters/ch02.json`) {
           return okResponse({ ...CHAPTER_01, chapterKey: "ch02", title: "第二章：僵局" });
         }
         return fetchRouter(url);
@@ -356,7 +356,7 @@ describe("SourceBrowserPage — chapter loading and abort", () => {
     // (now aria-current) and the chapter heading — so scope the check to the reader itself.
     const reader = await screen.findByTestId("chapter-reader");
     await within(reader).findByText("第二章：僵局");
-    expect(abortedPaths).toEqual([`/local-sources/books/${BOOK_A}/chapters/ch01.json`]);
+    expect(abortedPaths).toEqual([`/local-sources/collections/${ROUTE_KEY}/books/${BOOK_A}/chapters/ch01.json`]);
     expect(screen.queryByText("原文章节加载失败，请重试。")).toBeNull();
     resolveCh01?.();
   });
@@ -467,7 +467,7 @@ describe("SourceBrowserPage — evidence audit mode", () => {
 
   it("keeps evidence usable when local full text is unavailable and links each source to reader identity", async () => {
     const availabilitySpy = vi.spyOn(localSourceAvailability, "getLocalSourceAvailability");
-    stubFetch({ "/local-sources/index.json": { books: [] } });
+    stubFetch({ [`/local-sources/collections/${ROUTE_KEY}/index.json`]: { books: [] } });
     renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence&book=${BOOK_A}&chapter=ch01&source=advantage/s1`);
 
     const item = (await screen.findAllByTestId("source-evidence-item"))[0]!;
@@ -534,7 +534,7 @@ describe("SourceBrowserPage — evidence audit mode", () => {
   });
 
   it("keeps the shared header and strip visible for a no-ready reader state", async () => {
-    stubFetch({ "/local-sources/index.json": { books: [] } });
+    stubFetch({ [`/local-sources/collections/${ROUTE_KEY}/index.json`]: { books: [] } });
     renderPage(`/collections/${ROUTE_KEY}/sources?mode=reader`);
 
     expect(await screen.findByText("这个 Collection 暂无可用的本地原文。")).toBeTruthy();
@@ -543,7 +543,7 @@ describe("SourceBrowserPage — evidence audit mode", () => {
   });
 
   it("keeps corrupted portable runtime distinct from an empty evidence state", async () => {
-    stubFetch({ [`/data/books/${BOOK_A}.json`]: { ...BOOK_A_RUNTIME, schemaVersion: 99 } });
+    stubFetch({ [`/data/collections/${ROUTE_KEY}/books/${BOOK_A}.json`]: { ...BOOK_A_RUNTIME, schemaVersion: 99 } });
     renderPage(`/collections/${ROUTE_KEY}/sources?mode=evidence`);
 
     expect(await screen.findByText("数据加载失败")).toBeTruthy();

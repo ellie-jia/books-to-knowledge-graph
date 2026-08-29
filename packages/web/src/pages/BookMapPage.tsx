@@ -64,7 +64,7 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<B
   if (!collection.bookKeys.includes(bookKey)) throw new Response("Not Found", { status: 404 });
 
   const [bookRoster, viewIndex, nodes, edges, sources] = await Promise.all([
-    Promise.all(collection.bookKeys.map((key) => loadBook(key, signal))),
+    Promise.all(collection.bookKeys.map((key) => loadBook(routeKey, key, signal))),
     loadViewIndex(routeKey, signal),
     loadNodes(routeKey, signal),
     loadEdges(routeKey, signal),

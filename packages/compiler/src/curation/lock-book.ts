@@ -114,6 +114,8 @@ export type ComputeAnchorLockCandidateOptions = {
    * The previous anchor lock remains authoritative regardless of this override.
    */
   readonly bookMapCurationRoot?: string;
+  /** Collection-local predecessor authority containing the previous lock. */
+  readonly previousLockCurationRoot?: string;
   /**
    * 仅供测试注入：worker 计算完成、TypeScript 比对前后一致性之前触发一次回调，用来确定性地
    * 模拟"另一个进程在这个窗口修改了 YAML/lock/compiled 内容"的并发场景。生产路径永远不传。
@@ -161,7 +163,10 @@ async function computeAnchorLockCandidateUnlocked(
   const bookKey = options.bookKey;
   semanticKeySchema.parse(bookKey);
 
-  const lockPath = join(resolve(workspaceRoot, CURATION_BOOKS_DIR), bookKey, "anchors.lock.json");
+  const lockPath = join(
+    options.previousLockCurationRoot ?? resolve(workspaceRoot, CURATION_BOOKS_DIR),
+    ...(options.previousLockCurationRoot ? ["books", bookKey, "anchors.lock.json"] : [bookKey, "anchors.lock.json"]),
+  );
   const compiledRoot = options.compiledRoot ?? resolve(workspaceRoot, "compiled");
   const bookMapCurationRoot = options.bookMapCurationRoot ?? resolve(workspaceRoot, "curation");
 
