@@ -105,6 +105,14 @@ async function buildCollection(
     readonly skillName: string;
     readonly newBooks: readonly BookSpec[];
     readonly reusedBooks?: readonly { readonly book: BookSpec; readonly sourceSha256: string }[];
+    /**
+     * Per-bookKey override for `bookMapYaml`'s generated book-map — needed when a `newBooks` entry
+     * points at an EPUB some earlier `buildCollection` call already built under a different
+     * bookKey: `buildRealEpub`'s nav-label seed is fixed at file-creation time, so the default
+     * `bookMapYaml(book)` (whose chapterHint seed is `book.bookKey`) would generate a hint that no
+     * longer matches the real, already-parsed chapter title.
+     */
+    readonly bookMapOverrides?: ReadonlyMap<string, ReturnType<typeof bookMapYaml>>;
   },
 ): Promise<{ readonly routeKey: string; readonly collectionId: string; readonly runId: string; readonly buildId: string }> {
   if (!(await pathExists(join(workspaceRoot, ".agents/skills/curate-book-collection")))) {
@@ -149,7 +157,8 @@ async function buildCollection(
   const candidateCurationRoot = join(runRoot, "curation");
 
   for (const book of options.newBooks) {
-    await writeYaml(join(candidateCurationRoot, "books", book.bookKey, "book-map.yaml"), bookMapYaml(book));
+    const bookMap = options.bookMapOverrides?.get(book.bookKey) ?? bookMapYaml(book);
+    await writeYaml(join(candidateCurationRoot, "books", book.bookKey, "book-map.yaml"), bookMap);
     await prepareBookLock(
       { workspaceRoot, candidateCompiledRoot, candidateCurationRoot, getAnchorResolverFingerprint: async () => REAL_RESOLVER_FINGERPRINT },
       { bookKey: book.bookKey, plan: "create" },
@@ -226,6 +235,45 @@ describe("collection isolation e2e", () => {
       expect(collectionJson.bookKeys).toContain("shared-book");
     }
     await expect(readFile(join(workspaceRoot, "dist/data/books/shared-book.json"), "utf8")).resolves.toBeTruthy();
+  }, 120_000);
+
+  it("projects the real bookKey back into each Collection's own local-sources when two Collections curate the same source under different bookKeys", async () => {
+    // Mirrors this repo's own real negotiation-strategy ("advantage") vs negotiation-collection
+    // ("advantage-tactics") data: the exact same physical source, each Collection running its own
+    // fresh new_key build and choosing its own bookKey. The shared library entry is stored under a
+    // canonical placeholder bookKey (see source-library.ts); this test proves that placeholder
+    // never leaks into either Collection's own local-sources output.
+    const workspaceRoot = await tempDir("bkg-isolation-e2e-aliased-");
+    const aliasedRelativePath = "data/books/aliased-source.epub";
+
+    const aliasOne: BookSpec = { bookKey: "alias-one", title: "Aliased Source", relativePath: aliasedRelativePath };
+    const aliasTwo: BookSpec = { bookKey: "alias-two", title: "Aliased Source", relativePath: aliasedRelativePath };
+
+    const first = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-alias-one",
+      newBooks: [aliasOne],
+    });
+    const second = await buildCollection(workspaceRoot, {
+      skillName: "isolation-e2e-alias-two",
+      newBooks: [aliasTwo],
+      // aliasTwo reuses aliasOne's already-built EPUB (same relativePath) — buildRealEpub baked
+      // its nav-label seed as "alias-one" the first time around, so this Collection's own
+      // chapterHint must still target that seed even though it curates the book as "alias-two".
+      bookMapOverrides: new Map([[aliasTwo.bookKey, { ...bookMapYaml(aliasTwo), sources: { "some-source": { chapterHint: `第1章 ${aliasOne.bookKey}`, rangeHint: "p001-p001", quoteHint: "占位正文" } } }]]),
+    });
+    expect(second.routeKey).not.toBe(first.routeKey);
+
+    const packageDirs = await readdir(join(workspaceRoot, "library/book-packages"));
+    // Same source bytes + same parser fingerprint, curated under two different bookKeys: one
+    // shared package, not two.
+    expect(packageDirs.length).toBe(1);
+
+    for (const bookKey of ["alias-one", "alias-two"]) {
+      const index = JSON.parse(
+        await readFile(join(workspaceRoot, "local-sources/books", bookKey, "index.json"), "utf8"),
+      ) as { bookKey: string };
+      expect(index.bookKey, `local-sources/books/${bookKey}/index.json`).toBe(bookKey);
+    }
   }, 120_000);
 
   it("updating one Collection leaves another already-live Collection's dist and local-sources byte-for-byte unchanged", async () => {

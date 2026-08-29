@@ -4,8 +4,7 @@ import type { DistIndexCollectionSummary } from "../emit-dist-index.js";
 import { buildDistIndexFromSummaries } from "../emit-dist-index.js";
 import { buildBook, type ParsedBookForLocalSources } from "../emit-local-sources.js";
 import { canonicalJsonFile } from "../canonical-json.js";
-import { readBookPackageFiles } from "../curation/load-curation.js";
-import { libraryBookPackageRoot } from "./paths.js";
+import { readProjectedBookPackage } from "./source-library.js";
 
 const DIST_TARGET_RELATIVE_PATH = "dist";
 const LOCAL_SOURCES_TARGET_RELATIVE_PATH = "local-sources";
@@ -110,8 +109,7 @@ async function materializeLocalSources(
 ): Promise<void> {
   const sortedBooks = [...books].sort((left, right) => left.bookKey.localeCompare(right.bookKey));
   for (const book of sortedBooks) {
-    const packageDir = libraryBookPackageRoot(workspaceRoot, book.packageId);
-    const parsed = await readBookPackageFiles(packageDir);
+    const parsed = await readProjectedBookPackage(workspaceRoot, book.packageId, book.bookKey);
     await writeLocalSourcesForBook(localSourcesRoot, book.bookKey, parsed);
   }
   const bookKeys = await readdir(join(localSourcesRoot, "books"), { withFileTypes: true })

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { materializeActivationCandidate, MaterializeCandidateError } from "./materialize-current.js";
+import { CANONICAL_PACKAGE_BOOK_KEY, CANONICAL_PACKAGE_SOURCE_FILE } from "./source-library.js";
 import { libraryBookPackageRoot } from "./paths.js";
 
 const ROUTE = "negotiation-strategy--a13f2c";
@@ -56,10 +57,28 @@ async function containsText(root: string, needle: string): Promise<boolean> {
   return false;
 }
 
+/**
+ * Seeds a library package the way `ingestSourcePackage` actually leaves one: stored under the
+ * canonical placeholder bookKey, never the real `BOOK`. `materializeActivationCandidate` must
+ * project it back to `BOOK` on read — this fixture would otherwise silently stop exercising that.
+ */
 async function seedLibraryPackage(workspaceRoot: string): Promise<void> {
   const packageDir = libraryBookPackageRoot(workspaceRoot, PACKAGE_ID);
   await mkdir(packageDir, { recursive: true });
   await cp(FIXTURE_PACKAGE_DIR, packageDir, { recursive: true });
+  for (const fileName of ["manifest.json", "anchors.json", "chapters.json"]) {
+    const filePath = join(packageDir, fileName);
+    const parsed = JSON.parse(await readFile(filePath, "utf8")) as Record<string, unknown>;
+    await writeFile(
+      filePath,
+      JSON.stringify({
+        ...parsed,
+        bookKey: CANONICAL_PACKAGE_BOOK_KEY,
+        ...(fileName === "manifest.json" ? { sourceFile: CANONICAL_PACKAGE_SOURCE_FILE } : {}),
+      }),
+      "utf8",
+    );
+  }
 }
 
 async function seedSealedBuild(routeKey: string = ROUTE): Promise<{ readonly runtimeRoot: string; readonly skillRoot: string }> {
