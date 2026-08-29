@@ -1,4 +1,12 @@
-import { identityLockSchema, type IdentityLock, type IdentityLockV1 } from "@bkg/schema";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  identityLockSchema,
+  type BookIdentityLockV2,
+  type IdentityLock,
+  type IdentityLockV1,
+} from "@bkg/schema";
+import { verifyActiveBuild } from "./collection-storage/active-build.js";
 import type { CompileInput } from "./compile-input.js";
 import { hashCanonical } from "./fingerprint.js";
 import type { DistData } from "./emit-dist-data.js";
@@ -7,6 +15,13 @@ import {
   isMissingPathError,
   type AuthorityReader,
 } from "./publication/authority-inventory.js";
+
+export class IdentityLedgerCorruptionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "IdentityLedgerCorruptionError";
+  }
+}
 
 /**
  * identity ledger 候选。
@@ -49,36 +64,89 @@ async function readOptionalLedger(reader: AuthorityReader, path: string): Promis
 }
 
 /**
- * 只读加载已发布的权威 ledger。D1 不修改这些文件，但必须以它们为基线生成候选：
- * 否则每次更新都会重置 firstPublishedManifestHash，也无法发现退休 key 被复用。
- *
- * 只通过 `options.reader` 读盘：省略时默认绑定 `workspaceRoot` 的文件系统行为；publish
- * 路径传入 immutable inventory reader 后，权威 ledger 基线与本次候选读到的是同一份字节。
+ * Reads a Collection's identity ledger baseline the way it looked under the old, pre-isolation
+ * global `curation/` authority. Only `migration/import-legacy-seeds.ts` may call this now — it is
+ * the *one-time* seed a pre-isolation Collection's very first isolated build reads, before that
+ * Collection has ever gone through a real, `buildId`-addressed activation of its own (so it takes
+ * plain `routeKey`/`bookKeys`, not a `CompileInput` — the importer has no compiled input yet at
+ * the point it needs this). Every other caller uses `loadAuthoritativeIdentity` below, which never
+ * touches this shared, mutable tree.
  */
-export async function loadAuthoritativeIdentity(
+export async function loadLegacyCurationIdentitySeed(
   workspaceRoot: string,
-  input: CompileInput,
+  routeKey: string,
+  bookKeys: readonly string[],
   options: { readonly reader?: AuthorityReader } = {},
 ): Promise<Authoritative> {
   const reader = options.reader ?? createFilesystemReader(workspaceRoot);
   const books: Record<string, IdentityLock> = {};
-  for (const book of input.books) {
-    const bookKey = book.manifest.bookKey;
+  for (const bookKey of bookKeys) {
     const ledger = await readOptionalLedger(reader, `curation/books/${bookKey}/identity.lock.json`);
     if (ledger) books[bookKey] = ledger;
   }
 
-  const collectionCandidate = await readOptionalLedger(
-    reader,
-    `curation/collections/${input.routeKey}/identity.lock.json`,
-  );
+  const collectionCandidate = await readOptionalLedger(reader, `curation/collections/${routeKey}/identity.lock.json`);
   if (collectionCandidate?.schemaVersion === 2) {
-    throw new Error(`Collection identity lock 不得使用 book-scoped v2：${input.routeKey}`);
+    throw new Error(`Collection identity lock 不得使用 book-scoped v2：${routeKey}`);
   }
   const collection = collectionCandidate;
   return {
     ...(Object.keys(books).length > 0 ? { books } : {}),
     ...(collection ? { collection } : {}),
+  };
+}
+
+/**
+ * Reads a Collection's identity ledger baseline from the currently active build's own immutable
+ * `builds/<buildId>/authority/` — never the shared, mutable `curation/` tree. Identity ledgers are
+ * build-owned authority, not a replaceable activation mirror: each sealed build carries its own
+ * ledger, and `current.json`'s `buildId` alone determines which one is authoritative right now.
+ * Empty when the Collection has never been activated (`readCurrent` returns `null`) — a genuinely
+ * new Collection has no prior identity to load, and `completeDirectBuild` computes candidates
+ * against that empty baseline the same way it always has.
+ *
+ * Fails closed, never silently empty, once `current.json` exists: a missing build manifest, a
+ * manifest hash that disagrees with what `current.json` recorded, an authority tree hash that no
+ * longer matches the manifest, or a ledger the manifest's own `books` list says should be there but
+ * isn't, all mean the sealed build this pointer names is corrupt. Returning `{}` in any of those
+ * cases would silently reset every retired key's history — the exact failure `sealBuildAuthority`'s
+ * own seal-time verification exists to prevent — so this re-verifies the same invariants at read
+ * time instead of trusting that nothing has touched the build directory since.
+ */
+export async function loadAuthoritativeIdentity(workspaceRoot: string, input: CompileInput): Promise<Authoritative> {
+  let active;
+  try {
+    active = await verifyActiveBuild(workspaceRoot, {
+      collectionId: input.collection.id,
+      routeKey: input.routeKey,
+    });
+  } catch (error) {
+    throw new IdentityLedgerCorruptionError(
+      `active build identity baseline 验证失败：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (!active) return {};
+
+  // Only bookKeys the *previous* sealed build actually pinned are guaranteed a ledger — a bookKey
+  // new to this candidate build (first publish) legitimately has none yet, which is not corruption.
+  const previousBookKeys = new Set(active.manifest.books.map((book) => book.bookKey));
+  const books: Record<string, IdentityLock> = {};
+  for (const book of input.books) {
+    const bookKey = book.manifest.bookKey;
+    if (!previousBookKeys.has(bookKey)) continue;
+    const bookLockPath = join(active.authorityRoot, "books", bookKey, "identity.lock.json");
+    books[bookKey] = identityLockSchema.parse(JSON.parse(await readFile(bookLockPath, "utf8")) as unknown);
+  }
+
+  const collectionLockPath = join(active.authorityRoot, "collections", input.routeKey, "identity.lock.json");
+  const collectionParsed = JSON.parse(await readFile(collectionLockPath, "utf8")) as unknown;
+  const collectionCandidate = identityLockSchema.parse(collectionParsed);
+  if (collectionCandidate.schemaVersion === 2) {
+    throw new Error(`Collection identity lock 不得使用 book-scoped v2：${input.routeKey}`);
+  }
+  return {
+    ...(Object.keys(books).length > 0 ? { books } : {}),
+    collection: collectionCandidate,
   };
 }
 
@@ -165,6 +233,70 @@ function computeCollectionManifestHash(
   });
 }
 
+/**
+ * A book whose previous ledger is already `schemaVersion: 2` (book-scoped, promotion-aware) must
+ * never be silently downgraded to v1 — that would discard `promotionOriginHash`/`nodeContentHash`
+ * history for every key already recorded, exactly the "history reset" ADR 0007 reserves for Plan
+ * B's cutover, not an ordinary build. This function only ever *carries the v2 ledger forward
+ * unchanged*: valid whenever nothing about the book's own declared active item set has moved
+ * since that ledger was written (true for `migration/import-legacy-seeds.ts`'s mechanical replay,
+ * which changes nothing). A book whose active item set genuinely changed needs a real v2 update —
+ * computing fresh `promotionOriginHash`/`nodeContentHash` values from a run-bound promotion
+ * finalization (see `agent-curation/finalize-promotions.ts`) — which this function deliberately
+ * does not attempt; it fails loudly instead of guessing, since a wrong guess here is exactly the
+ * kind of silent identity corruption the v2 schema exists to prevent.
+ *
+ * This carry-forward-or-fail behavior is Plan A's *complete*, intended scope for v2 — not a
+ * placeholder for evolution work still to come. ADR 0005 scopes Plan A to preserving existing
+ * curation semantics while isolation lands, deferring semantic changes to Plan B; ADR 0007 then
+ * settles what v2 continuity actually needs across that boundary: Plan B's `rebuild-experiment`
+ * never reads the prior ledger at all; it seeds a *fresh* Collection-local tombstone ledger with no
+ * predecessor. So no code path in either plan ever needs this function to compute a genuinely new
+ * v2 ledger — only a real Agent-driven promotion-finalization flow (which owns the run-bound
+ * `promotionOriginHash`/`nodeContentHash` inputs this function deliberately refuses to guess) could
+ * ever produce one, and neither plan calls this function from that flow. If a future plan does need
+ * v2 to evolve under direct build, that is new work — extending this function, not a gap in it.
+ */
+function resolveV2BookIdentityLock(bookKey: string, book: CompileInput["books"][number], previousLedger: BookIdentityLockV2): IdentityLock {
+  const currentItems = new Map(book.bookMap.items.map((item) => [item.key, item]));
+  const itemStateMatches = Object.entries(previousLedger.publishedKeys.items).every(([key, entry]) => {
+    const item = currentItems.get(key);
+    if (entry.status !== "active") return item === undefined;
+    return item !== undefined && entry.nodeContentHash === hashCanonical(item);
+  }) && book.bookMap.items.every((item) => {
+    const previous = previousLedger.publishedKeys.items[item.key];
+    return previous?.status === "active";
+  });
+
+  const scopeMatches = (
+    scope: "relations" | "sources" | "presentations",
+    currentKeys: readonly string[],
+  ): boolean => {
+    const current = new Set(currentKeys);
+    const previous = previousLedger.publishedKeys[scope];
+    return (
+      Object.entries(previous).every(([key, entry]) =>
+        entry.status === "active" ? current.has(key) : !current.has(key),
+      ) && currentKeys.every((key) => previous[key]?.status === "active")
+    );
+  };
+  const relationKeys = book.bookMap.relations.map((relation) => relation.key);
+  const sourceKeys = Object.keys(book.bookMap.sources);
+  const unchanged =
+    itemStateMatches &&
+    scopeMatches("relations", relationKeys) &&
+    scopeMatches("sources", sourceKeys) &&
+    scopeMatches("presentations", []);
+  if (!unchanged) {
+    throw new Error(
+      `${bookKey} 已使用 identity v2；Book Map 的 identity-relevant state 已变化，` +
+        `这种变化需要真实的 run-bound promotion finalization 才能生成新的 v2 账本，` +
+        `direct build 本身不猜测新的 promotionOriginHash/nodeContentHash`,
+    );
+  }
+  return previousLedger;
+}
+
 export function buildIdentityCandidates(
   input: CompileInput,
   data: DistData,
@@ -176,6 +308,10 @@ export function buildIdentityCandidates(
     const bookKey = book.manifest.bookKey;
     const manifestHash = computeBookManifestHash(book, data);
     const previousLedger = previous.books?.[bookKey];
+    if (previousLedger?.schemaVersion === 2) {
+      books[bookKey] = resolveV2BookIdentityLock(bookKey, book, previousLedger);
+      continue;
+    }
     books[bookKey] = {
       schemaVersion: 1,
       publishedKeys: {
@@ -239,4 +375,3 @@ export function buildIdentityCandidates(
 
   return { books, collection };
 }
-

@@ -46,7 +46,24 @@ export function librarySourceRoot(workspaceRoot: string, sourceSha256: string): 
   return containedJoin(workspaceRoot, ...LIBRARY_SOURCES_SEGMENTS, sourceDirName(sourceSha256));
 }
 
-/** `library/book-packages/<packageId>/` — one exact source's immutable Parser output. */
+/**
+ * `library/book-packages/<packageId>/` — one exact source's immutable Parser output, stored under
+ * a canonical placeholder `bookKey` shared by every Collection that curates it. Do not read the
+ * files at this path directly (`readBookPackageFiles`) outside `source-library.ts` itself — every
+ * other caller wants `readProjectedBookPackage(workspaceRoot, packageId, bookKey)`, which restores
+ * the real, Collection-local `bookKey` before handing the content back.
+ */
 export function libraryBookPackageRoot(workspaceRoot: string, packageId: string): string {
   return containedJoin(workspaceRoot, ...LIBRARY_BOOK_PACKAGES_SEGMENTS, packageId);
+}
+
+const COLLECTION_BUILDS_SEGMENTS = ["compiled", "collections"] as const;
+
+/**
+ * `compiled/collections/<collectionId>/builds/<buildId>/` — one sealed build's own immutable
+ * storage. `current.json` (see `activation/transaction.ts`) is the only mutable pointer into this
+ * content-addressed space; nothing under a given `buildId` is ever rewritten once sealed.
+ */
+export function collectionBuildRoot(workspaceRoot: string, collectionId: string, buildId: string): string {
+  return containedJoin(workspaceRoot, ...COLLECTION_BUILDS_SEGMENTS, collectionId, "builds", buildId);
 }

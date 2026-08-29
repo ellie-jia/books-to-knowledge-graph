@@ -1,21 +1,38 @@
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { cp, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { identityLockSchema, type IdentityLock, type IdentityLockV1 } from "@bkg/schema";
+import {
+  collectionBuildManifestSchema,
+  identityLockSchema,
+  type BookIdentityLockV2,
+  type CollectionBuildManifest,
+  type IdentityLock,
+  type IdentityLockV1,
+} from "@bkg/schema";
+import { collectionCurrentRelativePath } from "./activation/transaction.js";
 import { canonicalJsonFile } from "./canonical-json.js";
 import { compile } from "./cli.js";
+import { collectionBuildRoot } from "./collection-storage/paths.js";
+import {
+  CANONICAL_PACKAGE_BOOK_KEY,
+  CANONICAL_PACKAGE_SOURCE_FILE,
+  parserPackageRequestKey,
+  treeHash,
+} from "./collection-storage/source-library.js";
 import { fixtureToCompileInput, type CompileInput } from "./compile-input.js";
 import { buildDistData, type DistData } from "./emit-dist-data.js";
+import { hashCanonical } from "./fingerprint.js";
 import {
   type Authoritative,
   buildIdentityCandidates,
+  IdentityLedgerCorruptionError,
   loadAuthoritativeIdentity,
 } from "./identity-ledger.js";
 import { loadFixture } from "./load-fixture.js";
 import { localSourceFingerprintsFor } from "./local-source-fingerprints.test-support.js";
 import { DIST_DIR, IDENTITY_NEXT_DIR } from "./paths.js";
-import { createInventoryReader, type AuthorityInventory } from "./publication/authority-inventory.js";
 
 const FIXTURE = "fixtures/ui/minimal";
 
@@ -185,6 +202,122 @@ describe("identity ledger candidates", () => {
     expect(() => buildIdentityCandidates(input, build(input), previous)).toThrow(/退休/);
   });
 
+  it("carries v2 forward when active hashes match and profile_inactive/retired items stay absent", async () => {
+    /** import-legacy-seeds.ts's whole premise: replay already-curated content unchanged. A v2
+     * ledger must never be silently downgraded to v1 just because this build recomputed it. */
+    const input = await loadInput();
+    const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    const v2Ledger: BookIdentityLockV2 = {
+      schemaVersion: 2,
+      scope: "book",
+      publishedKeys: {
+        items: Object.fromEntries(
+          alpha.bookMap.items.map((item) => [
+            item.key,
+            {
+              status: "active" as const,
+              firstPublishedManifestHash: `sha256:${"3".repeat(64)}`,
+              promotionOriginHash: `sha256:${"4".repeat(64)}`,
+              nodeContentHash: hashCanonical(item),
+            },
+          ]),
+        ),
+        relations: Object.fromEntries(alpha.bookMap.relations.map((relation) => [relation.key, active()])),
+        sources: Object.fromEntries(Object.keys(alpha.bookMap.sources).map((key) => [key, active()])),
+        presentations: {},
+      },
+    };
+    v2Ledger.publishedKeys.items["profile-deferred-item"] = {
+      status: "profile_inactive",
+      firstPublishedManifestHash: `sha256:${"3".repeat(64)}`,
+      promotionOriginHash: `sha256:${"4".repeat(64)}`,
+      nodeContentHash: `sha256:${"5".repeat(64)}`,
+    };
+    const previous: Authoritative = { books: { "fixture-alpha": v2Ledger }, collection: emptyLedger() };
+
+    const next = buildIdentityCandidates(input, build(input), previous);
+
+    expect(next.books["fixture-alpha"]).toEqual(v2Ledger);
+  });
+
+  it("fails v2 carry-forward when an item keeps its key but changes content", async () => {
+    const input = await loadInput();
+    const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+    const v2Ledger: BookIdentityLockV2 = {
+      schemaVersion: 2,
+      scope: "book",
+      publishedKeys: {
+        items: Object.fromEntries(alpha.bookMap.items.map((item) => [item.key, {
+          status: "active" as const,
+          firstPublishedManifestHash: `sha256:${"3".repeat(64)}`,
+          promotionOriginHash: `sha256:${"4".repeat(64)}`,
+          nodeContentHash: hashCanonical({ ...item, summary: `${item.summary} changed` }),
+        }])),
+        relations: Object.fromEntries(alpha.bookMap.relations.map((relation) => [relation.key, active()])),
+        sources: Object.fromEntries(Object.keys(alpha.bookMap.sources).map((key) => [key, active()])),
+        presentations: {},
+      },
+    };
+
+    expect(() => buildIdentityCandidates(input, build(input), {
+      books: { "fixture-alpha": v2Ledger },
+      collection: emptyLedger(),
+    })).toThrow(/identity-relevant state/);
+  });
+
+  it.each(["relations", "sources", "presentations"] as const)(
+    "fails v2 carry-forward when %s identity changes",
+    async (scope) => {
+      const input = await loadInput();
+      const alpha = input.books.find((book) => book.manifest.bookKey === "fixture-alpha")!;
+      const v2Ledger: BookIdentityLockV2 = {
+        schemaVersion: 2,
+        scope: "book",
+        publishedKeys: {
+          items: Object.fromEntries(alpha.bookMap.items.map((item) => [item.key, {
+            status: "active" as const,
+            firstPublishedManifestHash: `sha256:${"3".repeat(64)}`,
+            promotionOriginHash: `sha256:${"4".repeat(64)}`,
+            nodeContentHash: hashCanonical(item),
+          }])),
+          relations: Object.fromEntries(alpha.bookMap.relations.map((relation) => [relation.key, active()])),
+          sources: Object.fromEntries(Object.keys(alpha.bookMap.sources).map((key) => [key, active()])),
+          presentations: {},
+        },
+      };
+      (v2Ledger.publishedKeys[scope] as Record<string, ReturnType<typeof active>>)["unexpected-key"] = active();
+
+      expect(() => buildIdentityCandidates(input, build(input), {
+        books: { "fixture-alpha": v2Ledger },
+        collection: emptyLedger(),
+      })).toThrow(/identity-relevant state/);
+    },
+  );
+
+  it("fails rather than silently downgrading a v2 ledger when the active item set changed", async () => {
+    const input = await loadInput();
+    const v2Ledger: BookIdentityLockV2 = {
+      schemaVersion: 2,
+      scope: "book",
+      publishedKeys: {
+        items: {
+          "some-item-no-longer-in-book-map": {
+            status: "active",
+            firstPublishedManifestHash: `sha256:${"3".repeat(64)}`,
+            promotionOriginHash: `sha256:${"4".repeat(64)}`,
+            nodeContentHash: `sha256:${"5".repeat(64)}`,
+          },
+        },
+        relations: {},
+        sources: {},
+        presentations: {},
+      },
+    };
+    const previous: Authoritative = { books: { "fixture-alpha": v2Ledger }, collection: emptyLedger() };
+
+    expect(() => buildIdentityCandidates(input, build(input), previous)).toThrow(/identity v2/);
+  });
+
   it("is byte-identical across repeated compiles", async () => {
     const input = await loadInput();
     const data = build(input);
@@ -211,88 +344,272 @@ describe("identity ledger candidates", () => {
   });
 });
 
-describe("loadAuthoritativeIdentity bound to an AuthorityReader", () => {
-  async function writeLedgerFiles(root: string, input: CompileInput, ledger: IdentityLock): Promise<void> {
-    for (const book of input.books) {
-      const dir = join(root, "curation", "books", book.manifest.bookKey);
+describe("loadAuthoritativeIdentity reads the currently active build's own authority/", () => {
+  /**
+   * Writes a real, hash-consistent sealed build (`build-manifest.json` + `authority/` + a matching
+   * `current.json`) — never just the ledger files a hand-rolled fixture would skip straight to.
+   * `loadAuthoritativeIdentity` now re-verifies the manifest hash and the authority tree hash
+   * before trusting anything under it (Plan A build corruption must fail closed, not return `{}`),
+   * so every happy-path test needs a build that actually satisfies those checks.
+   */
+  async function writeSealedBuild(
+    root: string,
+    input: CompileInput,
+    ledger: IdentityLock,
+    options: {
+      /** bookKeys to actually write a ledger file for. Defaults to every book in `input`. */
+      readonly bookKeys?: readonly string[];
+      /**
+       * bookKeys the sealed manifest itself claims were pinned. Defaults to `bookKeys` — pass a
+       * superset to simulate a manifest/authority mismatch (a book the manifest lists but whose
+       * ledger was never actually written), independent of the authority tree hash check: the
+       * hash is always computed from what's *actually on disk*, so it stays self-consistent even
+       * when `manifestBookKeys` diverges from `bookKeys`.
+       */
+      readonly manifestBookKeys?: readonly string[];
+    } = {},
+  ): Promise<{ readonly authorityRoot: string; readonly manifest: CollectionBuildManifest; readonly buildId: string }> {
+    const bookKeys = [...(options.bookKeys ?? input.books.map((book) => book.manifest.bookKey))].sort();
+    const manifestBookKeys = [...(options.manifestBookKeys ?? bookKeys)].sort();
+    const stagedRoot = join(root, `.fixture-build-${Math.random().toString(16).slice(2)}`);
+    const authorityRoot = join(stagedRoot, "authority");
+    const occurrenceRaw = canonicalJsonFile({
+      sourceFormat: "epub",
+      parserProfile: "fixture",
+      physicalUnitCount: 1,
+      structureSource: "nav",
+    });
+    const occurrenceId = `occ_${createHash("sha256").update(occurrenceRaw).digest("hex")}`;
+    const packageIdByBookKey = new Map<string, string>();
+    for (const bookKey of bookKeys) {
+      const dir = join(authorityRoot, "books", bookKey);
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, "identity.lock.json"), canonicalJsonFile(ledger), "utf8");
+      const occurrenceDir = join(dir, "occurrences", occurrenceId);
+      await mkdir(occurrenceDir, { recursive: true });
+      await writeFile(join(occurrenceDir, "parse-report.json"), occurrenceRaw, "utf8");
     }
-    const collectionDir = join(root, "curation", "collections", input.routeKey);
+    const collectionDir = join(authorityRoot, "collections", input.routeKey);
     await mkdir(collectionDir, { recursive: true });
     await writeFile(join(collectionDir, "identity.lock.json"), canonicalJsonFile(ledger), "utf8");
+    const runtimeRoot = join(stagedRoot, "runtime");
+    await mkdir(join(runtimeRoot, "data/collections", input.routeKey), { recursive: true });
+    await writeFile(join(runtimeRoot, "data/collections", input.routeKey, "collection.json"), "{}\n", "utf8");
+    const skillRoot = join(stagedRoot, "skill");
+    await mkdir(skillRoot, { recursive: true });
+    await writeFile(join(skillRoot, "SKILL.md"), "# Fixture\n", "utf8");
+    for (const bookKey of manifestBookKeys) {
+      const book = input.books.find((candidate) => candidate.manifest.bookKey === bookKey)!;
+      const packageId = `pkg_${parserPackageRequestKey(
+        book.manifest.sourceSha256,
+        book.manifest.parserFingerprint,
+      )}`;
+      packageIdByBookKey.set(bookKey, packageId);
+      const packageRoot = join(root, "library/book-packages", packageId);
+      await mkdir(packageRoot, { recursive: true });
+      await writeFile(join(packageRoot, "manifest.json"), canonicalJsonFile({
+        ...book.manifest,
+        bookKey: CANONICAL_PACKAGE_BOOK_KEY,
+        sourceFile: CANONICAL_PACKAGE_SOURCE_FILE,
+      }), "utf8");
+      await writeFile(join(packageRoot, "chapters.json"), canonicalJsonFile({
+        ...book.chapters,
+        bookKey: CANONICAL_PACKAGE_BOOK_KEY,
+      }), "utf8");
+      await writeFile(join(packageRoot, "anchors.json"), canonicalJsonFile({
+        ...book.anchors,
+        bookKey: CANONICAL_PACKAGE_BOOK_KEY,
+      }), "utf8");
+      await writeFile(
+        join(packageRoot, "paragraphs.jsonl"),
+        `${book.paragraphs.map((paragraph) => JSON.stringify(paragraph)).join("\n")}\n`,
+        "utf8",
+      );
+      const libraryOccurrence = join(
+        root,
+        "library/book-package-occurrences",
+        packageId,
+        occurrenceId,
+        "parse-report.json",
+      );
+      await mkdir(join(libraryOccurrence, ".."), { recursive: true });
+      await writeFile(libraryOccurrence, occurrenceRaw, "utf8");
+    }
+
+    const manifest = collectionBuildManifestSchema.parse({
+      schemaVersion: 1,
+      collectionId: input.collection.id,
+      routeKey: input.routeKey,
+      curationDescriptorFingerprint: `sha256:${"3".repeat(64)}`,
+      books: manifestBookKeys.map((bookKey) => {
+        const book = input.books.find((candidate) => candidate.manifest.bookKey === bookKey)!;
+        return {
+          bookKey,
+          sourceSha256: book.manifest.sourceSha256,
+          packageId: packageIdByBookKey.get(bookKey)!,
+          occurrenceId,
+        };
+      }),
+      artifacts: {
+        // Always the hash of what was actually written above, not of manifestBookKeys — a real
+        // sealBuildAuthority hashes the tree it just wrote, it never trusts its own book list.
+        authority: await treeHash(authorityRoot),
+        runtime: await treeHash(runtimeRoot),
+        skill: await treeHash(skillRoot),
+      },
+      validation: { passed: true, checkedRules: [] },
+    });
+    const buildId = `build_${hashCanonical(manifest).slice("sha256:".length)}`;
+    const buildRoot = collectionBuildRoot(root, input.collection.id, buildId);
+    await mkdir(buildRoot, { recursive: true });
+    await cp(authorityRoot, join(buildRoot, "authority"), { recursive: true });
+    await cp(runtimeRoot, join(buildRoot, "runtime"), { recursive: true });
+    await cp(skillRoot, join(buildRoot, "skill"), { recursive: true });
+    await writeFile(join(buildRoot, "build-manifest.json"), canonicalJsonFile(manifest), "utf8");
+
+    await writeCurrentPointer(root, input, buildId, hashCanonical(manifest));
+    return { authorityRoot: join(buildRoot, "authority"), manifest, buildId };
   }
 
-  function fakeInventory(files: readonly { path: string; contents: string }[]): AuthorityInventory {
-    return {
-      files: files.map((file) => ({
-        state: "buffered" as const,
-        path: file.path,
-        bytes: Buffer.from(file.contents, "utf8"),
-        size: Buffer.byteLength(file.contents, "utf8"),
-        modifiedAt: "2026-01-01T00:00:00.000Z",
-        sha256: `sha256:${"0".repeat(64)}`,
-      })),
-      directories: [],
-      expandedSourceInputs: [],
-      resolverFingerprint: "resolver_aaaaaaaaaaaa",
-      inventoryHash: `sha256:${"0".repeat(64)}`,
-    };
+  async function writeCurrentPointer(
+    root: string,
+    input: CompileInput,
+    buildId: string,
+    manifestHash: string,
+  ): Promise<void> {
+    const currentPath = join(root, collectionCurrentRelativePath(input.routeKey));
+    await mkdir(join(currentPath, ".."), { recursive: true });
+    await writeFile(
+      currentPath,
+      canonicalJsonFile({
+        schemaVersion: 1,
+        collectionId: input.collection.id,
+        routeKey: input.routeKey,
+        buildId,
+        manifestHash,
+      }),
+      "utf8",
+    );
   }
 
-  it("resolves from the filesystem by default, matching pre-D3 behavior", async () => {
+  it("is empty when the Collection has never been activated (no current.json)", async () => {
     const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
     try {
       const input = await loadInput();
-      await writeLedgerFiles(root, input, activeLedger());
+
+      const authoritative = await loadAuthoritativeIdentity(root, input);
+
+      expect(authoritative).toEqual({});
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("reads every book and collection ledger from the build current.json names, not curation/", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      await writeSealedBuild(root, input, activeLedger());
+      // A stray curation/ ledger must never be consulted — proves this reads builds/<buildId>/
+      // authority/ specifically, not the shared global tree.
+      const staleDir = join(root, "curation", "collections", input.routeKey);
+      await mkdir(staleDir, { recursive: true });
+      await writeFile(join(staleDir, "identity.lock.json"), canonicalJsonFile(emptyLedger()), "utf8");
 
       const authoritative = await loadAuthoritativeIdentity(root, input);
 
       expect(Object.keys(authoritative.books ?? {}).sort()).toEqual(
         input.books.map((book) => book.manifest.bookKey).sort(),
       );
-      expect(authoritative.collection).toBeDefined();
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-
-  it("resolves entirely from an injected AuthorityReader, ignoring what is actually on disk", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
-    try {
-      const input = await loadInput();
-      // 磁盘上完全没有任何 ledger 文件——如果实现偷偷回退到 readFile，会得到空 Authoritative。
-      const bookKey = input.books[0]!.manifest.bookKey;
-      const inventory = fakeInventory([
-        {
-          path: `curation/books/${bookKey}/identity.lock.json`,
-          contents: canonicalJsonFile(activeLedger()),
-        },
-        {
-          path: `curation/collections/${input.routeKey}/identity.lock.json`,
-          contents: canonicalJsonFile(activeLedger()),
-        },
-      ]);
-      const reader = createInventoryReader(inventory);
-
-      const authoritative = await loadAuthoritativeIdentity(root, input, { reader });
-
-      expect(authoritative.books?.[bookKey]).toEqual(activeLedger());
       expect(authoritative.collection).toEqual(activeLedger());
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   });
 
-  it("omits a book/collection ledger the reader reports as missing, exactly like a first publish", async () => {
+  it("does not throw for a book absent from the previous build's own manifest (legitimate first publish)", async () => {
     const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
     try {
       const input = await loadInput();
-      const reader = createInventoryReader(fakeInventory([]));
+      const onlyBookKey = input.books[0]!.manifest.bookKey;
+      // The previous sealed build only ever pinned one of the two books this candidate now has —
+      // the other book is new to this Collection, so it legitimately has no prior ledger yet.
+      await writeSealedBuild(root, input, activeLedger(), { bookKeys: [onlyBookKey] });
 
-      const authoritative = await loadAuthoritativeIdentity(root, input, { reader });
+      const authoritative = await loadAuthoritativeIdentity(root, input);
 
-      expect(authoritative).toEqual({});
+      expect(Object.keys(authoritative.books ?? {})).toEqual([onlyBookKey]);
+      expect(authoritative.collection).toEqual(activeLedger());
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fails closed when current.json names a build with no build-manifest.json at all", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      const buildId = `build_${"2".repeat(64)}`;
+      // current.json points at a real-looking buildId, but nothing was ever sealed there — must
+      // be treated as build corruption, never as an empty first-activation baseline.
+      await writeCurrentPointer(root, input, buildId, `sha256:${"0".repeat(64)}`);
+
+      await expect(loadAuthoritativeIdentity(root, input)).rejects.toThrow(IdentityLedgerCorruptionError);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fails closed when current.json's manifestHash disagrees with the sealed build's own manifest", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      const { buildId } = await writeSealedBuild(root, input, activeLedger());
+      // Overwrite current.json with a manifestHash that no longer matches the real manifest —
+      // simulates a pointer written for a different build, or a manifest that changed after seal.
+      await writeCurrentPointer(root, input, buildId, `sha256:${"9".repeat(64)}`);
+
+      await expect(loadAuthoritativeIdentity(root, input)).rejects.toThrow(IdentityLedgerCorruptionError);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fails closed when the persisted authority tree hash disagrees with the build manifest", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      const { authorityRoot } = await writeSealedBuild(root, input, activeLedger());
+      // Mutate the persisted authority/ tree after sealing — the manifest's own authority hash no
+      // longer matches what's actually on disk, exactly the tamper/corruption case Issue 4 covers.
+      await writeFile(
+        join(authorityRoot, "collections", input.routeKey, "identity.lock.json"),
+        canonicalJsonFile(emptyLedger()),
+        "utf8",
+      );
+
+      await expect(loadAuthoritativeIdentity(root, input)).rejects.toThrow(IdentityLedgerCorruptionError);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fails closed when the manifest lists a book whose own ledger file is missing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bkg-identity-authority-"));
+    try {
+      const input = await loadInput();
+      const allBookKeys = input.books.map((book) => book.manifest.bookKey);
+      // The manifest claims every book was pinned, but only the first one actually got a ledger
+      // written — sealBuildAuthority's own book loop silently skipping one, or a partial write
+      // that finished the manifest without finishing every ledger file, would look exactly like
+      // this. The authority tree hash still matches (it's computed from what's really on disk),
+      // so this specifically exercises the per-book existence check, not the tree-hash check.
+      await writeSealedBuild(root, input, activeLedger(), {
+        bookKeys: [allBookKeys[0]!],
+        manifestBookKeys: allBookKeys,
+      });
+
+      await expect(loadAuthoritativeIdentity(root, input)).rejects.toThrow(IdentityLedgerCorruptionError);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

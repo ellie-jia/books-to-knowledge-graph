@@ -7,6 +7,7 @@ import {
 
 const VALID_SHA256 = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const VALID_PACKAGE_ID = "pkg_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const VALID_OCCURRENCE_ID = "occ_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const VALID_BUILD_ID = "build_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const VALID_COLLECTION_ID = "019c1e7a-4db2-7a68-bc37-12825b7b3c9a";
 const VALID_ROUTE_KEY = "negotiation-strategy--a13f2c";
@@ -26,6 +27,7 @@ function buildBook() {
     bookKey: "advantage",
     sourceSha256: VALID_SHA256,
     packageId: VALID_PACKAGE_ID,
+    occurrenceId: VALID_OCCURRENCE_ID,
   };
 }
 
@@ -53,6 +55,9 @@ describe("collectionBuildBookSchema", () => {
     const book = collectionBuildBookSchema.parse(buildBook());
     expect(book.sourceSha256).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(book.packageId).toMatch(/^pkg_[0-9a-f]{64}$/);
+    expect(book.occurrenceId).toMatch(/^occ_[0-9a-f]{64}$/);
+    expect(collectionBuildBookSchema.safeParse({ ...buildBook(), occurrenceId: undefined }).success).toBe(false);
+    expect(collectionBuildBookSchema.safeParse({ ...buildBook(), bookKey: "../escape" }).success).toBe(false);
   });
 });
 

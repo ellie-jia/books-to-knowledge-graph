@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BOOK_A_ANCHORS,
   BOOK_B_ANCHORS,
+  COLLECTION_ID,
   RESOLVER_FINGERPRINT,
   ROUTE_KEY,
   buildAnchors,
@@ -13,6 +15,16 @@ import {
   type BuiltAnchor,
   type WorkspaceOptions,
 } from "../curation/formal-workspace.test-support.js";
+import { collectionBuildManifestSchema } from "@bkg/schema";
+import { collectionCurrentRelativePath } from "../activation/transaction.js";
+import { sealBuild } from "../collection-storage/sealed-build.js";
+import {
+  CANONICAL_PACKAGE_BOOK_KEY,
+  CANONICAL_PACKAGE_SOURCE_FILE,
+  parserPackageRequestKey,
+  treeHash,
+} from "../collection-storage/source-library.js";
+import { hashCanonical } from "../fingerprint.js";
 import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { buildGenerationRequest } from "../workflow/generation-request.js";
@@ -385,8 +397,17 @@ describe("compile staging", () => {
     const workspaceRoot = await freshRoot();
     await writeFormalWorkspace(workspaceRoot, WORKSPACE_WITH_BUDGET_HEADROOM);
     const pinned = `sha256:${"9".repeat(64)}`;
+    // Identity ledgers are build-owned authority now: the baseline loadAuthoritativeIdentity
+    // reads comes from the currently active build's own builds/<buildId>/authority/, addressed
+    // via current.json — never a bare curation/books/<bookKey>/identity.lock.json file.
+    // loadAuthoritativeIdentity also fails closed once current.json exists, so this must be a
+    // real, hash-consistent sealed build — not just a ledger file dropped at the expected path.
+    const priorBuildStage = join(workspaceRoot, ".prior-build-stage");
+    const authorityRoot = join(priorBuildStage, "authority");
+    const authorityBookDir = join(authorityRoot, "books/book-a");
+    await mkdir(authorityBookDir, { recursive: true });
     await writeFile(
-      join(workspaceRoot, "curation/books/book-a/identity.lock.json"),
+      join(authorityBookDir, "identity.lock.json"),
       `${JSON.stringify({
         schemaVersion: 1,
         publishedKeys: {
@@ -401,6 +422,100 @@ describe("compile staging", () => {
           presentations: {},
         },
       })}\n`,
+      "utf8",
+    );
+    const occurrenceRaw = canonicalJsonFile({
+      sourceFormat: "epub",
+      parserProfile: "fixture",
+      physicalUnitCount: 1,
+      structureSource: "nav",
+    });
+    const occurrenceId = `occ_${createHash("sha256").update(occurrenceRaw).digest("hex")}`;
+    const occurrenceDir = join(authorityBookDir, "occurrences", occurrenceId);
+    await mkdir(occurrenceDir, { recursive: true });
+    await writeFile(join(occurrenceDir, "parse-report.json"), occurrenceRaw, "utf8");
+    const sourcePackageRoot = join(workspaceRoot, "compiled/books/book-a");
+    const packageManifest = JSON.parse(await readFile(join(sourcePackageRoot, "manifest.json"), "utf8")) as {
+      sourceSha256: string;
+      parserFingerprint: string;
+      [key: string]: unknown;
+    };
+    const packageId = `pkg_${parserPackageRequestKey(
+      packageManifest.sourceSha256,
+      packageManifest.parserFingerprint,
+    )}`;
+    const canonicalPackageRoot = join(workspaceRoot, "library/book-packages", packageId);
+    await cp(sourcePackageRoot, canonicalPackageRoot, { recursive: true });
+    await writeFile(join(canonicalPackageRoot, "manifest.json"), canonicalJsonFile({
+      ...packageManifest,
+      bookKey: CANONICAL_PACKAGE_BOOK_KEY,
+      sourceFile: CANONICAL_PACKAGE_SOURCE_FILE,
+    }), "utf8");
+    for (const fileName of ["chapters.json", "anchors.json"] as const) {
+      const parsed = JSON.parse(await readFile(join(canonicalPackageRoot, fileName), "utf8")) as Record<string, unknown>;
+      await writeFile(
+        join(canonicalPackageRoot, fileName),
+        canonicalJsonFile({ ...parsed, bookKey: CANONICAL_PACKAGE_BOOK_KEY }),
+        "utf8",
+      );
+    }
+    const libraryOccurrenceDir = join(
+      workspaceRoot,
+      "library/book-package-occurrences",
+      packageId,
+      occurrenceId,
+    );
+    await mkdir(libraryOccurrenceDir, { recursive: true });
+    await writeFile(join(libraryOccurrenceDir, "parse-report.json"), occurrenceRaw, "utf8");
+    const authorityCollectionDir = join(authorityRoot, "collections", ROUTE_KEY);
+    await mkdir(authorityCollectionDir, { recursive: true });
+    await writeFile(
+      join(authorityCollectionDir, "identity.lock.json"),
+      canonicalJsonFile({
+        schemaVersion: 1,
+        publishedKeys: { items: {}, relations: {}, sources: {}, presentations: {} },
+      }),
+      "utf8",
+    );
+    const runtimeRoot = join(priorBuildStage, "runtime");
+    await mkdir(join(runtimeRoot, "data/collections", ROUTE_KEY), { recursive: true });
+    await writeFile(join(runtimeRoot, "data/collections", ROUTE_KEY, "collection.json"), "{}\n", "utf8");
+    const skillRoot = join(priorBuildStage, "skill");
+    await mkdir(skillRoot, { recursive: true });
+    await writeFile(join(skillRoot, "SKILL.md"), "# Fixture\n", "utf8");
+    const manifest = collectionBuildManifestSchema.parse({
+      schemaVersion: 1,
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      curationDescriptorFingerprint: `sha256:${"3".repeat(64)}`,
+      // Only book-a was pinned by this (fabricated) prior build — book-b is new to this candidate
+      // and legitimately has no prior ledger, so it's absent from both authority/ and here.
+      books: [{
+        bookKey: "book-a",
+        sourceSha256: packageManifest.sourceSha256,
+        packageId,
+        occurrenceId,
+      }],
+      artifacts: {
+        authority: await treeHash(authorityRoot),
+        runtime: await treeHash(runtimeRoot),
+        skill: await treeHash(skillRoot),
+      },
+      validation: { passed: true, checkedRules: [] },
+    });
+    const buildId = `build_${hashCanonical(manifest).slice("sha256:".length)}`;
+    await sealBuild({ workspaceRoot, buildId, manifest, authorityRoot, runtimeRoot, skillRoot });
+    const currentPath = join(workspaceRoot, collectionCurrentRelativePath(ROUTE_KEY));
+    await mkdir(join(currentPath, ".."), { recursive: true });
+    await writeFile(
+      currentPath,
+      canonicalJsonFile({
+        schemaVersion: 1,
+        collectionId: COLLECTION_ID,
+        routeKey: ROUTE_KEY,
+        buildId,
+        manifestHash: hashCanonical(manifest),
+      }),
       "utf8",
     );
     const stagingDir = await freshStaging();

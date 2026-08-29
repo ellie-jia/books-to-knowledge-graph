@@ -1,16 +1,25 @@
-import { readFile, rm, cp } from "node:fs/promises";
+import { readFile, readdir, rm, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
 import { canonicalJsonFile } from "../canonical-json.js";
+import { curationToCompileInput } from "../compile-input.js";
+import { loadCandidateCuration } from "../curation/load-curation.js";
 import { readCurrent } from "../activation/transaction.js";
+import { collectionBuildRoot } from "../collection-storage/paths.js";
+import { treeHash } from "../collection-storage/source-library.js";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import { buildCurationDescriptor, buildCurationLock } from "../agent-curation/descriptor.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
 import { prepareBuild, resolveBookKeyAssignment } from "./build-coordinator.js";
-import { completeDirectBuild, DirectActivationError } from "./direct-activation.js";
+import {
+  completeDirectBuild,
+  DirectActivationError,
+  loadDirectBuildIdentityBaseline,
+  prepareAuthorityStaging,
+} from "./direct-activation.js";
 
 const REPO_ROOT = resolve(new URL("../../../..", import.meta.url).pathname);
 
@@ -213,17 +222,59 @@ describe("completeDirectBuild", () => {
     expect(await exists(join(workspaceRoot, "curation/collections", routeKey, "collection.yaml"))).toBe(true);
     expect(await exists(join(workspaceRoot, "curation/books/fixture-alpha/book-map.yaml"))).toBe(true);
 
-    // ADR 0007: Plan A imports/advances each Collection's own identity ledger so retired-key
-    // reuse is still caught, matching compile staging's own loadAuthoritativeIdentity ->
-    // buildIdentityCandidates -> validateOutputs pattern.
+    // Identity ledgers are build-owned authority, not part of the shared curation/ tree: they
+    // live under this exact sealed build's own immutable builds/<buildId>/authority/, addressed
+    // by current.json's buildId, matching loadAuthoritativeIdentity -> buildIdentityCandidates ->
+    // validateOutputs already running against that same baseline before this build was sealed.
+    expect(await exists(join(workspaceRoot, "curation/collections", routeKey, "identity.lock.json"))).toBe(false);
+    expect(await exists(join(workspaceRoot, "curation/books/fixture-alpha/identity.lock.json"))).toBe(false);
+    const authorityRoot = join(
+      collectionBuildRoot(workspaceRoot, result.run.targetCollectionId, result.buildId),
+      "authority",
+    );
     const collectionIdentity = JSON.parse(
-      await readFile(join(workspaceRoot, "curation/collections", routeKey, "identity.lock.json"), "utf8"),
+      await readFile(join(authorityRoot, "collections", routeKey, "identity.lock.json"), "utf8"),
     ) as { schemaVersion: number };
     expect(collectionIdentity.schemaVersion).toBeGreaterThan(0);
     const bookIdentity = JSON.parse(
-      await readFile(join(workspaceRoot, "curation/books/fixture-alpha/identity.lock.json"), "utf8"),
+      await readFile(join(authorityRoot, "books/fixture-alpha/identity.lock.json"), "utf8"),
     ) as { schemaVersion: number };
     expect(bookIdentity.schemaVersion).toBeGreaterThan(0);
+    const buildRoot = collectionBuildRoot(workspaceRoot, result.run.targetCollectionId, result.buildId);
+    const buildManifest = JSON.parse(
+      await readFile(join(buildRoot, "build-manifest.json"), "utf8"),
+    ) as {
+      schemaVersion: number;
+      books: Array<{ bookKey: string; occurrenceId: string }>;
+      artifacts: { authority: string; runtime: string; skill: string };
+    };
+    expect(buildManifest.schemaVersion).toBe(1);
+
+    // The sealed build is a complete, independently recoverable artifact, not just the identity
+    // ledger + manifest: runtime and Skill are real, durable copies under builds/<buildId>/, not
+    // only in the ephemeral .work/activation-staging/ directory that gets deleted after activation.
+    expect(await exists(join(buildRoot, "runtime/data/collections", routeKey, "collection.json"))).toBe(true);
+    expect(await exists(join(buildRoot, "skill/SKILL.md"))).toBe(true);
+    expect(await exists(join(workspaceRoot, ".work/activation-staging", runId))).toBe(false);
+
+    // Parse occurrence diagnostics are stripped from the shared library package (canonicalization
+    // is bookKey/occurrence-agnostic) but never simply discarded — they survive durably here,
+    // scoped to the exact build that produced them.
+    const manifestBook = buildManifest.books[0]!;
+    expect(manifestBook.occurrenceId).toMatch(/^occ_[0-9a-f]{64}$/);
+    expect(
+      await exists(
+        join(
+          buildRoot,
+          "authority/books/fixture-alpha/occurrences",
+          manifestBook.occurrenceId,
+          "parse-report.json",
+        ),
+      ),
+    ).toBe(true);
+    expect(await treeHash(join(buildRoot, "authority"))).toBe(buildManifest.artifacts.authority);
+    expect(await treeHash(join(buildRoot, "runtime"))).toBe(buildManifest.artifacts.runtime);
+    expect(await treeHash(join(buildRoot, "skill"))).toBe(buildManifest.artifacts.skill);
 
     if (result.run.status !== "completed") throw new Error("test assertion: expected completed");
     expect(result.run.completedBuild.buildId).toBe(result.buildId);
@@ -248,5 +299,47 @@ describe("completeDirectBuild", () => {
         skillName: "direct-activation-fixture",
       }),
     ).rejects.toThrow(DirectActivationError);
+  }, 60_000);
+
+  it("projects the complete collection authority under the effective renamed route", async () => {
+    const workspaceRoot = await tempDir("bkg-authority-rename-");
+    const runRoot = join(workspaceRoot, ".work/collections/run-fixture");
+    const routeKey = "original-direct--a00001";
+    const renamedRouteKey = "renamed-direct--a00001";
+    for (const fileName of ["collection.yaml", "connections.yaml", "curation.lock.json"]) {
+      const path = join(runRoot, "curation/collections", routeKey, fileName);
+      await mkdir(join(path, ".."), { recursive: true });
+      await writeFile(path, `${fileName}\n`, "utf8");
+    }
+    await mkdir(join(runRoot, "curation/books/book-a"), { recursive: true });
+    await writeFile(join(runRoot, "curation/books/book-a/book-map.yaml"), "book: book-a\n", "utf8");
+    const authorityRoot = join(workspaceRoot, ".work/activation-staging/run-fixture/authority");
+    await prepareAuthorityStaging(runRoot, authorityRoot, routeKey, renamedRouteKey);
+    const authorityCollections = join(authorityRoot, "collections");
+
+    expect((await readdir(authorityCollections)).sort()).toEqual([renamedRouteKey]);
+    for (const fileName of ["collection.yaml", "connections.yaml", "curation.lock.json"]) {
+      expect(await exists(join(authorityCollections, renamedRouteKey, fileName))).toBe(true);
+    }
+    expect(await exists(join(authorityCollections, routeKey))).toBe(false);
+    expect(await exists(join(authorityRoot, "books/book-a/book-map.yaml"))).toBe(true);
+  });
+
+  it("rejects legacyIdentitySeed whenever a current build already exists", async () => {
+    const { workspaceRoot, runId, routeKey } = await seedRealCandidate();
+    await completeDirectBuild({
+      workspaceRoot,
+      runId,
+      anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+      skillOutputPath: ".agents/skills/direct-activation-fixture/",
+      skillName: "direct-activation-fixture",
+    });
+    const loaded = await loadCandidateCuration(join(workspaceRoot, ".work/collections", runId), routeKey, {
+      anchorResolverFingerprint: REAL_RESOLVER_FINGERPRINT,
+    });
+
+    await expect(
+      loadDirectBuildIdentityBaseline(workspaceRoot, curationToCompileInput(loaded), {}),
+    ).rejects.toThrow(/legacyIdentitySeed/);
   }, 60_000);
 });

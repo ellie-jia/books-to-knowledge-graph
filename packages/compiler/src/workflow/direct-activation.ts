@@ -13,7 +13,7 @@ import { buildChapterDigestOutputs } from "../emit-chapter-digests.js";
 import { buildDistIndexFromSummaries, type DistIndexCollectionSummary } from "../emit-dist-index.js";
 import { hashCanonical } from "../fingerprint.js";
 import { loadCandidateCuration, readBookPackageFiles } from "../curation/load-curation.js";
-import { buildIdentityCandidates, loadAuthoritativeIdentity, type IdentityCandidates } from "../identity-ledger.js";
+import { buildIdentityCandidates, loadAuthoritativeIdentity, type Authoritative, type IdentityCandidates } from "../identity-ledger.js";
 import { COMPILED_BOOKS_DIR, CURATION_BOOKS_DIR, CURATION_COLLECTIONS_DIR, DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
 import { buildCollectionRuntime, type CollectionRuntimeBuild } from "../publication/build-candidate.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
@@ -28,7 +28,8 @@ import {
   type ActivationTarget,
 } from "../activation/transaction.js";
 import { materializeActivationCandidate } from "../collection-storage/materialize-current.js";
-import { ingestSourcePackage, treeHash } from "../collection-storage/source-library.js";
+import { sealBuild } from "../collection-storage/sealed-build.js";
+import { ingestSourcePackage, treeHash, type OccurrenceDiagnosticsReference } from "../collection-storage/source-library.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
 
 export class DirectActivationError extends Error {
@@ -65,6 +66,14 @@ export type CompleteDirectBuildParams = {
    * `targetRouteKey` (a rename updates that directory's content, not its path).
    */
   readonly targetRouteKey?: string;
+  /**
+   * The one-time legacy identity seed a pre-isolation Collection's very first isolated build reads
+   * instead of `loadAuthoritativeIdentity`'s own (empty, on a first activation) result — see
+   * `migration/import-legacy-seeds.ts`, the only intended caller. Omit for every ordinary build or
+   * update; a Collection that has already been activated once must never receive this, since its
+   * real baseline is now whatever `current.json`'s own `buildId` names, not the legacy tree.
+   */
+  readonly legacyIdentitySeed?: Authoritative;
   readonly clock?: () => string;
 };
 
@@ -73,6 +82,18 @@ export type CompleteDirectBuildResult = {
   readonly run: WorkflowRun;
   readonly buildId: string;
 };
+
+export async function loadDirectBuildIdentityBaseline(
+  workspaceRoot: string,
+  input: CompileInput,
+  legacyIdentitySeed?: Authoritative,
+): Promise<Authoritative> {
+  const activeIdentity = await loadAuthoritativeIdentity(workspaceRoot, input);
+  if (legacyIdentitySeed && activeIdentity.collection) {
+    throw new DirectActivationError("legacyIdentitySeed 仅允许 current.json 不存在的首次 isolated activation");
+  }
+  return legacyIdentitySeed ?? activeIdentity;
+}
 
 /** `.work/collections/<runId>/` — the existing, pre-isolation candidate root that already holds
  * `curation/books/`, `curation/collections/`, and `compiled/books/` as siblings (build-coordinator.ts,
@@ -117,8 +138,11 @@ async function ingestCandidateBooks(
   workspaceRoot: string,
   runRoot: string,
   bookFiles: readonly { readonly relativePath: string; readonly bookKey: string }[],
-): Promise<ReadonlyMap<string, string>> {
-  const packageIdByBookKey = new Map<string, string>();
+): Promise<ReadonlyMap<string, { readonly packageId: string; readonly occurrence: OccurrenceDiagnosticsReference }>> {
+  const packageIdByBookKey = new Map<
+    string,
+    { readonly packageId: string; readonly occurrence: OccurrenceDiagnosticsReference }
+  >();
   for (const file of [...bookFiles].sort((left, right) => left.bookKey.localeCompare(right.bookKey))) {
     const packageCandidateRoot = join(runRoot, "compiled", "books", file.bookKey);
     const parsed = await readBookPackageFiles(packageCandidateRoot);
@@ -133,7 +157,10 @@ async function ingestCandidateBooks(
       parserFingerprint: parsed.manifest.parserFingerprint,
       packageCandidateRoot,
     });
-    packageIdByBookKey.set(file.bookKey, ingested.packageId);
+    packageIdByBookKey.set(file.bookKey, {
+      packageId: ingested.packageId,
+      occurrence: ingested.occurrenceDiagnostics,
+    });
   }
   return packageIdByBookKey;
 }
@@ -188,16 +215,21 @@ function buildDistOutputFiles(input: CompileInput, runtime: CollectionRuntimeBui
 /** Seals a `collectionBuildManifestSchema` candidate: hashes the just-written authority, runtime,
  * and skill trees, plus each pinned book package, into one content-addressed `buildId`. */
 async function sealBuildManifest(params: {
-  readonly runRoot: string;
+  readonly authorityRoot: string;
   readonly routeKey: string;
   readonly collectionId: string;
   readonly curationDescriptorFingerprint: string;
-  readonly books: readonly { readonly bookKey: string; readonly sourceSha256: string; readonly packageId: string }[];
+  readonly books: readonly {
+    readonly bookKey: string;
+    readonly sourceSha256: string;
+    readonly packageId: string;
+    readonly occurrenceId: string;
+  }[];
   readonly runtimeRoot: string;
   readonly skillRoot: string;
 }): Promise<{ readonly buildId: string; readonly manifest: CollectionBuildManifest; readonly manifestHash: string }> {
   const [authorityHash, runtimeHash, skillHash] = await Promise.all([
-    treeHash(join(params.runRoot, "curation")),
+    treeHash(params.authorityRoot),
     treeHash(params.runtimeRoot),
     treeHash(params.skillRoot),
   ]);
@@ -226,13 +258,10 @@ async function sealBuildManifest(params: {
  * untouched candidate, never from authority. The reverse ordering would risk the opposite failure
  * (dist/skill/pointer already live, authority silently stuck on stale content, no retry path).
  *
- * Also writes each already-validated `identityCandidates` entry as this build's new
- * `identity.lock.json` — never something the Agent/candidate writes itself (like
- * `curation.lock.json`, it's compiler-computed), so it lands after the wholesale directory copy,
- * not as part of it. `identityCandidates` must already have been computed against the *old*
- * authoritative ledger (`loadAuthoritativeIdentity`, called before this function) — validating
- * against ledger state this same call is about to overwrite would make retired-key detection
- * vacuous.
+ * Deliberately never touches `identity.lock.json`: identity ledgers are build-owned authority
+ * (see `stageIdentityLedgerForSealing`/`sealBuildAuthority` below), not part of this shared,
+ * mutable tree — writing one here would let two Collections curating the same route history
+ * clobber each other's ledger the same way the old global ledger could.
  */
 async function promoteCandidateCurationToAuthority(
   workspaceRoot: string,
@@ -240,25 +269,86 @@ async function promoteCandidateCurationToAuthority(
   originalRouteKey: string,
   effectiveRouteKey: string,
   bookKeys: readonly string[],
-  identityCandidates: IdentityCandidates,
 ): Promise<void> {
   const authorityCollectionDir = join(resolve(workspaceRoot), CURATION_COLLECTIONS_DIR, effectiveRouteKey);
   await rm(authorityCollectionDir, { recursive: true, force: true });
   await cp(join(runRoot, "curation/collections", originalRouteKey), authorityCollectionDir, { recursive: true });
-  await writeFile(
-    join(authorityCollectionDir, "identity.lock.json"),
-    canonicalJsonFile(identityCandidates.collection),
-    "utf8",
-  );
   for (const bookKey of bookKeys) {
     const authorityBookDir = join(resolve(workspaceRoot), CURATION_BOOKS_DIR, bookKey);
     await rm(authorityBookDir, { recursive: true, force: true });
     await cp(join(runRoot, "curation/books", bookKey), authorityBookDir, { recursive: true });
-    const bookIdentity = identityCandidates.books[bookKey];
-    if (bookIdentity) {
-      await writeFile(join(authorityBookDir, "identity.lock.json"), canonicalJsonFile(bookIdentity), "utf8");
-    }
   }
+}
+
+/**
+ * Writes this build's own validated `identityCandidates` into the run's private candidate
+ * curation tree (`runRoot/curation/...`) — never the shared `curation/` authority
+ * `promoteCandidateCurationToAuthority` promotes above. Runs before `sealBuildManifest`
+ * specifically so this content becomes part of what its `authority` tree hash (and therefore
+ * `buildId` itself) covers: identity is build-owned, sealed alongside everything else this build
+ * produced, not written eagerly to a location any other build could also be reading or writing.
+ */
+async function stageIdentityLedgerForSealing(
+  authorityRoot: string,
+  routeKey: string,
+  bookKeys: readonly string[],
+  identityCandidates: IdentityCandidates,
+): Promise<void> {
+  const collectionLockPath = join(authorityRoot, "collections", routeKey, "identity.lock.json");
+  await mkdir(dirname(collectionLockPath), { recursive: true });
+  await writeFile(collectionLockPath, canonicalJsonFile(identityCandidates.collection), "utf8");
+  for (const bookKey of bookKeys) {
+    const bookIdentity = identityCandidates.books[bookKey];
+    if (!bookIdentity) throw new DirectActivationError(`${bookKey} 缺少已计算的 identity candidate`);
+    const bookLockPath = join(authorityRoot, "books", bookKey, "identity.lock.json");
+    await mkdir(dirname(bookLockPath), { recursive: true });
+    await writeFile(bookLockPath, canonicalJsonFile(bookIdentity), "utf8");
+  }
+}
+
+/**
+ * Copies each book's parse occurrence diagnostics (`parse-report.json` — timing, generatedAt, a
+ * parser-version-dependent shape) from this run's candidate `compiled/books/<bookKey>/` into the
+ * candidate curation tree, so it becomes part of what `sealBuildManifest`'s `authority` hash covers
+ * and rides along into `builds/<buildId>/authority/books/<bookKey>/` when `sealBuildAuthority` seals
+ * the whole tree. `source-library.ts`'s canonicalization deliberately strips this same file from
+ * the *shared* library package (it's occurrence-specific, not part of package identity) — this is
+ * the other half of that: the file is never simply discarded, only kept out of the bookKey-agnostic
+ * shared copy while still durably preserved here, scoped to the build that actually produced it.
+ * Silently skips a book with no `parse-report.json` (an `unchanged`/reused book this run never
+ * re-parsed) — this is diagnostic data, not required authority, so its absence is never corruption.
+ */
+async function stageOccurrenceDiagnosticsForSealing(
+  authorityRoot: string,
+  occurrences: ReadonlyMap<string, OccurrenceDiagnosticsReference>,
+): Promise<void> {
+  for (const [bookKey, occurrence] of [...occurrences].sort(([left], [right]) => left.localeCompare(right))) {
+    const destination = join(
+      authorityRoot,
+      "books",
+      bookKey,
+      "occurrences",
+      occurrence.occurrenceId,
+      "parse-report.json",
+    );
+    await mkdir(dirname(destination), { recursive: true });
+    await cp(occurrence.path, destination, { errorOnExist: true, force: false });
+  }
+}
+
+export async function prepareAuthorityStaging(
+  runRoot: string,
+  authorityRoot: string,
+  originalRouteKey: string,
+  effectiveRouteKey: string,
+): Promise<void> {
+  await cp(join(runRoot, "curation"), authorityRoot, { recursive: true, errorOnExist: true, force: false });
+  if (originalRouteKey === effectiveRouteKey) return;
+  const collectionsRoot = join(authorityRoot, "collections");
+  const projected = join(collectionsRoot, effectiveRouteKey);
+  await rm(projected, { recursive: true, force: true });
+  await cp(join(collectionsRoot, originalRouteKey), projected, { recursive: true });
+  await rm(join(collectionsRoot, originalRouteKey), { recursive: true, force: true });
 }
 
 /**
@@ -354,9 +444,14 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     hasSkill: true,
   };
 
-  // Must read the *old* ledger before promoteCandidateCurationToAuthority below overwrites it —
-  // see that function's own doc comment for why the ordering matters.
-  const authoritativeIdentity = await loadAuthoritativeIdentity(params.workspaceRoot, compileInput);
+  // Reads the *currently active build's own* ledger (or the one-time legacy seed a caller like
+  // migration/import-legacy-seeds.ts supplies for a Collection's very first isolated activation)
+  // — never the shared curation/ tree. See loadAuthoritativeIdentity's own doc comment.
+  const authoritativeIdentity = await loadDirectBuildIdentityBaseline(
+    params.workspaceRoot,
+    compileInput,
+    params.legacyIdentitySeed,
+  );
   const identityCandidates = buildIdentityCandidates(
     compileInput,
     runtime.data,
@@ -376,22 +471,29 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     { skill: runtime.skill, chapterDigests: runtime.chapterDigests, chapterCoverageReports: runtime.chapterCoverageReports },
   );
 
-  await promoteCandidateCurationToAuthority(
-    params.workspaceRoot,
-    runRoot,
-    initialRun.targetRouteKey,
-    effectiveRouteKey,
-    compileInput.books.map((book) => book.manifest.bookKey),
-    identityCandidates,
-  );
-  await promoteCandidateBookPackagesToAuthority(
-    params.workspaceRoot,
-    runRoot,
-    compileInput.books.map((book) => book.manifest.bookKey),
-  );
-
+  const bookKeys = compileInput.books.map((book) => book.manifest.bookKey);
+  await promoteCandidateCurationToAuthority(params.workspaceRoot, runRoot, initialRun.targetRouteKey, effectiveRouteKey, bookKeys);
+  await promoteCandidateBookPackagesToAuthority(params.workspaceRoot, runRoot, bookKeys);
   const stagingRoot = join(resolve(params.workspaceRoot), ".work/activation-staging", params.runId);
   await rm(stagingRoot, { recursive: true, force: true });
+  const authorityStagingRoot = join(stagingRoot, "authority");
+  await prepareAuthorityStaging(
+    runRoot,
+    authorityStagingRoot,
+    initialRun.targetRouteKey,
+    effectiveRouteKey,
+  );
+  // Must run after the two promotions above: they copy runRoot/curation/* into the shared
+  // authority tree verbatim, and identity.lock.json must never end up in that shared tree (see
+  // stageIdentityLedgerForSealing's own doc comment) — writing it into runRoot first would leak
+  // it into that copy. Same reasoning for parse-report.json: it belongs in this build's own sealed
+  // authority, not the shared curation/books/<bookKey>/ tree.
+  await stageIdentityLedgerForSealing(authorityStagingRoot, effectiveRouteKey, bookKeys, identityCandidates);
+  await stageOccurrenceDiagnosticsForSealing(
+    authorityStagingRoot,
+    new Map([...packageIdByBookKey].map(([bookKey, value]) => [bookKey, value.occurrence])),
+  );
+
   const runtimeStagingRoot = join(stagingRoot, "runtime");
   const skillStagingRoot = join(stagingRoot, "skill");
   // buildDistOutputFiles()'s paths already start with `dist/` (DIST_DATA_DIR / DIST_SKILLS_DIR),
@@ -401,26 +503,38 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     skillStagingRoot,
     runtime.skill.files.map((file) => ({ path: `dist/${file.path}`, contents: file.contents })),
   );
-  const runtimeRoot = join(runtimeStagingRoot, "dist");
-  const skillRoot = join(skillStagingRoot, "dist");
+  const stagedRuntimeRoot = join(runtimeStagingRoot, "dist");
+  const stagedSkillRoot = join(skillStagingRoot, "dist");
 
   const bookManifestBooks = await Promise.all(
     compileInput.books.map(async (book) => ({
       bookKey: book.manifest.bookKey,
       sourceSha256: book.manifest.sourceSha256,
-      packageId: packageIdByBookKey.get(book.manifest.bookKey)!,
+      packageId: packageIdByBookKey.get(book.manifest.bookKey)!.packageId,
+      occurrenceId: packageIdByBookKey.get(book.manifest.bookKey)!.occurrence.occurrenceId,
     })),
   );
   const curationDescriptorFingerprint =
     loadedCuration.curationLock?.descriptor.fingerprint ?? hashCanonical(loadedCuration.collection);
   const sealed = await sealBuildManifest({
-    runRoot,
+    authorityRoot: authorityStagingRoot,
     routeKey: effectiveRouteKey,
     collectionId: initialRun.targetCollectionId,
     curationDescriptorFingerprint,
     books: bookManifestBooks,
-    runtimeRoot,
-    skillRoot,
+    runtimeRoot: stagedRuntimeRoot,
+    skillRoot: stagedSkillRoot,
+  });
+  // Persists the full authority/runtime/skill trees under builds/<buildId>/ and re-verifies their
+  // hashes against sealed.manifest before anything below reads from them — materialization must
+  // use this durable copy, not the ephemeral staging root above (see sealBuildAuthority's doc).
+  const persistedBuild = await sealBuild({
+    workspaceRoot: params.workspaceRoot,
+    buildId: sealed.buildId,
+    manifest: sealed.manifest,
+    authorityRoot: authorityStagingRoot,
+    runtimeRoot: stagedRuntimeRoot,
+    skillRoot: stagedSkillRoot,
   });
 
   const skillTarget = await resolveSkillDestination(params.workspaceRoot, params.skillOutputPath, params.skillName);
@@ -441,8 +555,8 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     workspaceRoot: params.workspaceRoot,
     candidateRoot: handle.candidateRoot,
     routeKey: effectiveRouteKey,
-    sealedRuntimeRoot: runtimeRoot,
-    sealedSkillRoot: skillRoot,
+    sealedRuntimeRoot: persistedBuild.runtimeRoot,
+    sealedSkillRoot: persistedBuild.skillRoot,
     skillTargetRelativePath: skillTarget.relativePath,
     books: bookManifestBooks.map((book) => ({ bookKey: book.bookKey, packageId: book.packageId })),
     distIndexSummaries: [distIndexSummary],

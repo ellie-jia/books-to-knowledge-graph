@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sha256Schema } from "./primitives.js";
+import { semanticKeySchema, sha256Schema } from "./primitives.js";
 import { collectionIdSchema, routeKeySchema } from "./runtime.js";
 
 /**
@@ -9,6 +9,7 @@ import { collectionIdSchema, routeKeySchema } from "./runtime.js";
  */
 
 export const packageIdSchema = z.string().regex(/^pkg_[0-9a-f]{64}$/);
+export const occurrenceIdSchema = z.string().regex(/^occ_[0-9a-f]{64}$/);
 export const collectionBuildIdSchema = z.string().regex(/^build_[0-9a-f]{64}$/);
 
 /** Keep array ordering aligned with compiler manifests for non-BMP Unicode path segments. */
@@ -56,9 +57,10 @@ export const collectionCurrentPointerSchema = z
 /** One book's exact, immutable inputs pinned into a Collection build. */
 export const collectionBuildBookSchema = z
   .object({
-    bookKey: z.string().min(1),
+    bookKey: semanticKeySchema,
     sourceSha256: sha256Schema,
     packageId: packageIdSchema,
+    occurrenceId: occurrenceIdSchema,
   })
   .strict();
 
