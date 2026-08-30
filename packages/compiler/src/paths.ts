@@ -15,3 +15,12 @@ export const CURATION_BOOKS_DIR = "curation/books";
 export const CURATION_COLLECTIONS_DIR = "curation/collections";
 export const CHAPTER_DIGESTS_DIR = "chapter-digests";
 export const CHAPTER_ANALYSIS_DIR = "chapter-analysis";
+
+/**
+ * Reusable, Collection-independent semantic result libraries (ADR 0002/0004). Each is a
+ * `semantic-library/store.ts` root: `requests/<requestKey>.json` maps to the first sealed
+ * `objects/<contentId>/content.json`. Distinct from `library/sources` and `library/book-packages`
+ * (collection-storage/paths.ts), which hold Parser input/output, not LLM-generated results.
+ */
+export const LIBRARY_BOOK_KNOWLEDGE_DIR = "library/book-knowledge";
+export const LIBRARY_COLLECTION_SYNTHESIS_DIR = "library/collection-synthesis";
