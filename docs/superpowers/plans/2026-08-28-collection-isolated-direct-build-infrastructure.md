@@ -410,7 +410,7 @@ Delete publisher, publication locks, publication receipts, repo-wide authority i
 
 During Plan A, each isolated Collection retains its imported identity-ledger history and continues to reject retired-key reuse within that Collection. Removing the global ledger intentionally removes cross-Collection detection of the same retired key; this accepted boundary is recorded in ADR 0006. Plan B does not carry this legacy history into its new item-key namespace: ADR 0007 defines the one-time ledger reset at semantic cutover.
 
-- [ ] **Step 3: Retire global mutable book authority recoverably**
+- [x] **Step 3: Retire global mutable book authority recoverably**
 
 After seed-import acceptance, move `curation/books/` and superseded Collection authority into a dated workspace archive excluded from runtime lookup. Do not recursively delete the only copy. Record the archive tree hash in the acceptance document.
 
@@ -418,7 +418,7 @@ After seed-import acceptance, move `curation/books/` and superseded Collection a
 
 The Skill follows `building`, `needs_input`, `completed`, and `failed`; it never invokes a publisher. Product documentation states that `dist` and `local-sources` are mirrors and that semantic behavior remains the preexisting behavior until Plan B.
 
-- [ ] **Step 5: Run full checks**
+- [x] **Step 5: Run full checks**
 
 Run: `npm run typecheck && npm run lint && npm test`
 
@@ -442,11 +442,11 @@ refactor: remove publisher and global mutable book authority
 
 Cover same-package reuse by two Collections, one-Collection update with another byte-for-byte unchanged, crash recovery at every activation target, failed build preserving the old page, direct completion without publish, and restore of the previous build.
 
-- [ ] **Step 2: Test unchanged consumer behavior**
+- [x] **Step 2: Test unchanged consumer behavior**
 
 Open the Collection list, overview, Book Map, Explore views, Sources, and Skill pages for every imported Collection. Verify existing routes and `/local-sources` paths without UI component redesign.
 
-- [ ] **Step 3: Run regression on a clean implementation commit**
+- [x] **Step 3: Run regression on a clean implementation commit**
 
 Run: `npm run typecheck`
 
@@ -460,7 +460,7 @@ Run: `npm run build`
 
 Expected: all commands PASS.
 
-- [ ] **Step 4: Record tested commit and results**
+- [x] **Step 4: Record tested commit and results**
 
 The acceptance document records the clean implementation commit, commands, routes, build IDs, archive tree hash, and pass/fail result. Commit evidence separately:
 
