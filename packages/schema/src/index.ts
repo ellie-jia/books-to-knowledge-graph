@@ -30,6 +30,8 @@ export * from "./collection-curation.js";
 export * from "./collection-overview.js";
 export * from "./collection-storage.js";
 export * from "./collection-synthesis.js";
+export * from "./book-knowledge.js";
+export * from "./collection-learning-synthesis.js";
 export * from "./view-curation.js";
 export * from "./canvas-runtime.js";
 export * from "./method-chain-runtime.js";
