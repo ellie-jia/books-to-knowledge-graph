@@ -7,6 +7,7 @@ import { parserConfigHash, parserDescriptorFingerprint } from "@bkg/schema";
 import {
   SourceLibraryCorruptionError,
   CANONICAL_PACKAGE_SOURCE_FILE,
+  attestPackageCandidateAgainstLibrary,
   ingestSourcePackage,
   readOccurrenceDiagnostics,
   readProjectedBookPackage,
@@ -262,6 +263,28 @@ describe("ingestSourcePackage", () => {
     await expect(
       ingestSourcePackage({ ...input, packageCandidateRoot: mutatedCandidate }),
     ).rejects.toThrow(/不一致/);
+  });
+
+  it("attests a regenerated package without writing and rejects tampered library bytes", async () => {
+    const input = await baseInput();
+    const ingested = await ingestSourcePackage(input);
+    const regenerated = await tempFullBookPackageCandidate("a-different-collection-book-key");
+    await expect(attestPackageCandidateAgainstLibrary({
+      workspaceRoot: input.workspaceRoot,
+      packageId: ingested.packageId,
+      sourceSha256: ingested.sourceSha256,
+      parserFingerprint: input.parserFingerprint,
+      packageCandidateRoot: regenerated,
+    })).resolves.toBe(ingested.treeHash);
+
+    await writeFile(join(ingested.packageRoot, "paragraphs.jsonl"), "tampered\n", "utf8");
+    await expect(attestPackageCandidateAgainstLibrary({
+      workspaceRoot: input.workspaceRoot,
+      packageId: ingested.packageId,
+      sourceSha256: ingested.sourceSha256,
+      parserFingerprint: input.parserFingerprint,
+      packageCandidateRoot: regenerated,
+    })).rejects.toThrow(/不一致/);
   });
 
   it("shares one package between two Collections curating the same source+parser under different bookKeys", async () => {

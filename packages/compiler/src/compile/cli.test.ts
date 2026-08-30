@@ -118,6 +118,24 @@ describe("removed staging grammar", () => {
   });
 });
 
+describe("migrate-package-tree-hashes grammar", () => {
+  it("requires structured JSON mode and the exact absolute workspace", async () => {
+    const missingJson = await run(
+      ["migrate-package-tree-hashes", "--workspace", ABS_WORKSPACE],
+      compileDeps(ABS_WORKSPACE),
+    );
+    expect(missingJson.code).toBe(1);
+    expect(missingJson.stderr).toContain("必须显式传入 --json");
+
+    const mismatch = await run(
+      ["migrate-package-tree-hashes", "--workspace", "/tmp/other", "--json"],
+      compileDeps(ABS_WORKSPACE),
+    );
+    expect(mismatch.code).toBe(1);
+    expect(mismatch.stderr).toContain("argv --workspace 与 CLI workspace 不一致");
+  });
+});
+
 describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)", () => {
   it("build prepare: a single --input", () => {
     const invocation = parseWorkflowInvocation("build", ["--input", "data/books/x.epub", "--skill-name", "test-skill", "--workspace", ABS_WORKSPACE]);

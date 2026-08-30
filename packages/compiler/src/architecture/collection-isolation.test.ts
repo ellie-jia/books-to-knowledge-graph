@@ -47,7 +47,7 @@ describe("Plan A collection-isolation architecture", () => {
     }
   });
 
-  it("allows workspace-root legacy filesystem resolution only in the importer or fixture loader", async () => {
+  it("allows workspace-root legacy filesystem resolution only in explicit migration tools or fixture loaders", async () => {
     const filesystemReaderCallAllowlist = new Map<string, readonly string[]>([
       ["agent-curation/actions.ts", ["candidateRoot"]],
       ["authority/reader.ts", ["authorityRoot"]], // The constructor declaration itself.
@@ -55,6 +55,8 @@ describe("Plan A collection-isolation architecture", () => {
       ["curation/load-curation.ts", ["candidateWorkspaceRoot"]],
       ["load-fixture.ts", ["root"]], // Fixture compiler, unreachable from the production entrypoint.
       ["migration/import-legacy-seeds.ts", ["workspaceRoot"]], // Sole legacy global reader.
+      // One-shot prehash sealed-build migrator; reads current pointers/builds but never old curation.
+      ["migration/attest-package-tree-hashes.ts", []],
       ["workflow/direct-activation.ts", ["authorityRoot"]],
     ]);
     const filesystemReaderOffenders: string[] = [];
@@ -76,6 +78,7 @@ describe("Plan A collection-isolation architecture", () => {
       if (rawFilesystemLegacyPath.test(source) && ![
         "load-fixture.ts", // Fixture compiler, unreachable from the production entrypoint.
         "migration/import-legacy-seeds.ts", // Sole production migration from the pre-isolation tree.
+        "migration/attest-package-tree-hashes.ts", // One-shot migration of prehash isolated builds.
       ].includes(name)) {
         rawLegacyPathOffenders.push(name);
       }

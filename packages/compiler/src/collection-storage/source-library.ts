@@ -424,6 +424,45 @@ async function canonicalizePackageCandidate(
 }
 
 /**
+ * Migration-only attestation: canonicalizes a freshly Parser-regenerated candidate in a private
+ * temporary directory and proves its complete tree is byte-identical to the already-stored
+ * immutable package. It never writes source, package, or occurrence state.
+ */
+export async function attestPackageCandidateAgainstLibrary(input: {
+  readonly workspaceRoot: string;
+  readonly packageId: string;
+  readonly sourceSha256: string;
+  readonly parserFingerprint: string;
+  readonly packageCandidateRoot: string;
+}): Promise<string> {
+  const derivedPackageId = packageIdFor(input.sourceSha256, input.parserFingerprint);
+  if (derivedPackageId !== input.packageId) {
+    throw new SourceLibraryCorruptionError(
+      `packageId 与 source/parser identity 不绑定：${input.packageId}/${derivedPackageId}`,
+    );
+  }
+  const canonicalRoot = await canonicalizePackageCandidate(
+    input.packageCandidateRoot,
+    input.sourceSha256,
+    input.parserFingerprint,
+  );
+  try {
+    const [candidateHash, existingHash] = await Promise.all([
+      treeHash(canonicalRoot),
+      treeHash(libraryBookPackageRoot(input.workspaceRoot, input.packageId)),
+    ]);
+    if (candidateHash !== existingHash) {
+      throw new SourceLibraryCorruptionError(
+        `重新解析的 package ${input.packageId} 与 library 内容不一致（${candidateHash}/${existingHash}）`,
+      );
+    }
+    return existingHash;
+  } finally {
+    await rm(canonicalRoot, { recursive: true, force: true });
+  }
+}
+
+/**
  * A packageId combines two independent inputs (source hash, parser fingerprint) rather than
  * hashing the parsed output itself, so — unlike a source — an existing packageId's bytes must be
  * re-verified against the fresh candidate on every call: a match is a cache hit, a mismatch means

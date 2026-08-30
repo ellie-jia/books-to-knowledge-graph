@@ -34,6 +34,7 @@ import { completeAgentCuration, inspectAgentCuration, prepareAgentStage, validat
 import { agentStageSchema } from "@bkg/schema";
 import { resolveSource } from "../source-resolution/resolve-source.js";
 import { importLegacySeeds } from "../migration/import-legacy-seeds.js";
+import { migrateActiveBuildPackageTreeHashes } from "../migration/attest-package-tree-hashes.js";
 import { completeSkillEvaluation } from "../skill-evaluation/complete.js";
 import {
   attestSkillEvaluationIsolation,
@@ -231,6 +232,7 @@ const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
   resolve: ["collection", "source", "context", "workspace", "json"],
   "skill-eval": ["workspace", "suite", "run", "case", "attempt", "phase", "json"],
   "import-legacy-seeds": ["route", "workspace", "json"],
+  "migrate-package-tree-hashes": ["workspace", "json"],
 };
 
 /**
@@ -500,6 +502,19 @@ async function runImportLegacySeedsCommand(args: readonly string[], deps: Compil
   return result;
 }
 
+async function runPackageTreeHashMigrationCommand(
+  args: readonly string[],
+  deps: CompileCliDeps,
+): Promise<Record<string, unknown>> {
+  assertWellFormedArgs("migrate-package-tree-hashes", args);
+  if (!args.includes("--json")) throw new Error("migrate-package-tree-hashes：必须显式传入 --json");
+  const workspace = assertAbsoluteWorkspace("migrate-package-tree-hashes", requireFlag(args, "workspace"));
+  if (resolve(workspace) !== resolve(deps.workspaceRoot)) {
+    throw new Error("migrate-package-tree-hashes：argv --workspace 与 CLI workspace 不一致");
+  }
+  return migrateActiveBuildPackageTreeHashes(deps.workspaceRoot);
+}
+
 async function runAgentCurationCommand(args: readonly string[], deps: CompileCliDeps): Promise<Record<string, unknown>> {
   const [subcommand, ...rest] = args;
   if (!subcommand || !["inspect", "prepare-stage", "validate-stage", "complete"].includes(subcommand)) {
@@ -656,8 +671,13 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         console.log(canonicalJson(result));
         return 0;
       }
+      case "migrate-package-tree-hashes": {
+        const result = await runPackageTreeHashMigrationCommand(rest, deps);
+        console.log(canonicalJson(result));
+        return 0;
+      }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds, migrate-package-tree-hashes`);
     }
     return 0;
   } catch (error) {
