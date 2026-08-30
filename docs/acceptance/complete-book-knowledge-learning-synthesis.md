@@ -1,9 +1,9 @@
 # 完整书籍知识与学习综合：实现验收记录
 
-> 状态：Task 1–10 全部实现并通过完整自动化验证（`testedImplementationCommit`：`b85db3c`）；
-> Task 11 中依赖真实内容生成的产品级验收（Step 3 端到端产品验收、Step 4 部分）**按已记录的同一
-> 原因保持未完成**——本代码库尚无真实模型/LLM 集成，也没有任何真实书籍生成过 Book Knowledge。
-> Task 11 Step 5（retention/GC dry-run 行为）与 Step 1/2（干净提交 + 完整自动化验证）已完整完成。
+> 状态：Task 1–10 与普通 `build`/`update` 的 Agent-native 生成、校验、封版、直接激活接线全部实现，
+> 并在 `testedImplementationCommit` `d460909` 上通过完整自动化验证。Task 11 的真实生产书籍迁移和
+> 浏览器人工验收仍未执行；这是避免未经用户审阅就替换现有 Collection 内容的产品门槛，不再是代码
+> 缺少生成路径。Task 11 Step 1/2/5 已完成。
 >
 > 依据：[Plan](../superpowers/plans/2026-08-28-complete-book-knowledge-learning-synthesis.md)、
 > [ADR 0001](../adr/0001-whole-book-hash-invalidation.md)、
@@ -14,22 +14,33 @@
 > [ADR 0006](../adr/0006-scope-semantic-identities-to-collections.md)、
 > [ADR 0007](../adr/0007-reset-ledgers-at-plan-b-cutover.md)。
 
-## 背景：为什么产品级验收范围被收窄
+## 背景：为什么真实生产内容仍未自动替换
 
 Task 9 与 Task 11 都要求对真实内容（现有三个 Collection：`negotiation-collection--ae142f`、
-`negotiation-strategy--a13f2c`、`regenerative-growing--477e79`）做端到端验证。执行前核查发现：
+`negotiation-strategy--a13f2c`、`regenerative-growing--477e79`）做端到端验证。最初核查发现：
 
 - 本代码库中不存在任何真实模型/LLM 客户端（`anthropic`、`@anthropic-ai`、`ANTHROPIC_API_KEY` 等
   关键字在生产代码中零匹配）。Book Knowledge（Task 4）与 Collection Learning Synthesis（Task 6）
-  的生成步骤本就设计为注入式回调，供测试或未来的真实生成器调用，而非自带生成能力。
+  的生成步骤当时只有注入式回调，没有普通工作流可调用的 Agent handoff。
 - `library/book-knowledge/` 目录尚不存在——本工作区内没有任何真实书籍生成过 Book Knowledge。
 
-在没有真实生成路径的情况下，真实迁移或真实新建 Collection 只能通过两种方式之一完成：接入一个
-真实模型（超出本计划范围的独立基础设施工作），或由我本人阅读真实书籍并手写 Book
-Knowledge/Synthesis 内容来产出/替换真实生产数据。用户已就 Task 9 明确指示：两者都不做，仅在
-fixture 上完整证明机制本身；真实三个 Collection 保持不动。Task 11 的产品级步骤（Step 3、Step 4
-的服务器实际访问部分）依赖同一条真实内容生成路径，因此按相同原则处理：机制与架构保证已通过自动化
-测试完整证明，真实产品验收留待真实生成路径接入后执行。
+用户因此就 Task 9 明确指示：不手写并替换三个真实 Collection，只在 fixture 上证明迁移机制。后续
+提交 `d460909` 已补上真正的 Agent-native handoff：Compiler 生成并绑定 request，项目 Skill 使用
+当前 Agent 宿主生成 candidate，Compiler 独占证据/覆盖校验、内容寻址封存、ledger 与原子激活。
+它刻意不嵌入任何模型 SDK。现有三个 Collection 仍保持不动，直到用户单独发起并审阅真实内容运行。
+
+## Agent-native 普通构建接线——已证明的行为
+
+1. 普通 build/update 在确认后进入 `awaiting_book_knowledge`，缓存未命中时只允许 Agent 写 request
+   声明的 candidate；固定全部 `knowledgeId` 后进入 `awaiting_collection_synthesis`。
+2. request、生成合同和整份 learning manifest 都由 run 自身哈希绑定；编辑、替换书籍、切换模型或
+   改写 Package 路径都会在读取 candidate 前失败。
+3. Compiler 校验逐章覆盖、digest/node 一一归属、同章 anchor 证据、完整书籍角色以及真正跨书的
+   relation，再执行确定性 fallback、Plan B ledger、封版和原子激活。
+4. 精确相同的 Package + 合同复用 Book Knowledge；精确相同的 knowledge IDs + 综合合同 + focus
+   复用 synthesis。首次成功后重复 complete 幂等返回同一内容 ID。
+5. `--focus` 只进入跨书综合；`--keep-previous` 只在完整文件 hash 改变且用户明确选择时固定旧
+   Package/Knowledge，并将该决定写入 build manifest。
 
 ## Task 9：rebuild-experiment 迁移机制——已证明的行为
 
@@ -84,8 +95,8 @@ fixture 证明，未涉及本工作区任何真实 Collection：
 
 ## 明确遗留
 
-- **真实内容生成**：本代码库仍无真实模型集成；Book Knowledge/Synthesis 的注入式回调仍待接入真实
-  生成器或由人工策展流程产出。
+- **真实生产内容运行**：Agent-native 生成路径已经接通，但尚未对真实生产书籍运行并由用户审阅；
+  Compiler 不会自行调用远程模型或静默替换现有 Collection。
 - **真实 Collection 迁移 / 真实新建 Collection**：`negotiation-collection--ae142f`、
   `negotiation-strategy--a13f2c`、`regenerative-growing--477e79` 三者的 legacy active build
   未被读取、未被迁移、未被激活替换；`current.json` 对三者均未变更。Task 11 Step 3 要求的"一次
@@ -108,12 +119,12 @@ fixture 证明，未涉及本工作区任何真实 Collection：
 
 ## 自动化验收
 
-`testedImplementationCommit`：`b85db3c25aede27dd7cf4a2cca2f968024f09d35`
+`testedImplementationCommit`：`d4609091272360b0324efdd4df194531ffc4e161`
 
 | 命令 | 结果 |
 | --- | --- |
 | `npm run typecheck`（`tsc -b packages/schema packages/compiler && tsc -p packages/web/tsconfig.json --noEmit`） | PASS |
-| `npm test`（完整套件，仓库根目录） | PASS：337 files；3348 passed，6 skipped |
+| `npm test`（完整套件，仓库根目录；允许本机回环测试服务器） | PASS：339 files；3353 passed，6 skipped |
 | `npm run build` | PASS：`@bkg/web` vite build 成功产出 `dist/` |
 | `uv run --directory parser pytest -q` | PASS：545 passed，2 skipped |
 
@@ -127,6 +138,8 @@ fixture 证明，未涉及本工作区任何真实 Collection：
   契约的投影，含端到端 `buildDistData` 接受性证明。
 - `packages/compiler/src/runtime/learning-build.test.ts`（Task 8）：prepare/activate 分离、并发、
   幂等、隔离、校验失败、崩溃恢复。
+- `packages/compiler/src/learning-curation/handoff.test.ts`、`runner.test.ts`：Agent request/manifest/
+  contract 绑定、证据与覆盖校验、内容寻址缓存、focus、完整生成到原子激活，以及全缓存命中的第二次构建。
 - `packages/compiler/src/migration/import-baseline-seeds.test.ts`、
   `packages/compiler/src/migration/rebuild-experiment.test.ts`（Task 9）：见上文"Task 9"9 条。
 - `packages/compiler/src/workflow/operation-liveness.test.ts`、
@@ -136,8 +149,8 @@ fixture 证明，未涉及本工作区任何真实 Collection：
 
 ## 后续建议
 
-真实产品验收应作为独立的、后续任务执行：先接入真实内容生成路径（模型或人工策展），再对三个真实
-Collection 依次运行 `compile rebuild-experiment prepare` → 人工审阅 → `compile rebuild-experiment
-accept`，并对至少一个新建 Collection 和一次 changed-source rebuild 走完整 `build`/`update` 流程；
+真实产品验收应作为独立的、后续任务执行：使用已经接通的 Agent-native 路径，对三个真实 Collection
+依次运行 `compile rebuild-experiment prepare` → 人工审阅 → `compile rebuild-experiment accept`，
+并对至少一个新建 Collection 和一次 changed-source rebuild 走完整 `build`/`update` 流程；
 在验收文档中补充真实 build ID、真实 ledger hash、浏览器级检查结果与 `npm run serve:published`
 下的网络请求检查，最后执行 Task 9 Step 5 删除临时命令。
