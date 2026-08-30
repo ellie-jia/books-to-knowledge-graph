@@ -73,7 +73,7 @@ function completion(request: AgentStageRequest, outputFiles: readonly unknown[] 
 describe("Agent curation security boundaries", () => {
   it("rejects path traversal, URL paths, and every Compiler-owned lock in stage declarations", () => {
     const base = {
-      runId: RUN_ID, requestHash: SHA, profile: "standard" as const, stage: "connections" as const, stageIndex: 2,
+      runId: RUN_ID, requestHash: SHA, stage: "connections" as const, stageIndex: 2,
       allowedRoot: ".work/collections/run/agent-curation", declaredInputs: ["curation/books/book-a/book-map.yaml"],
       declaredOutputs: ["curation/collections/connections.yaml"], inputBytes: 0, inputHash: SHA,
       confirmedTransferManifestHash: SHA, execution: { mode: "local" as const, provider: null, model: null },
@@ -90,7 +90,7 @@ describe("Agent curation security boundaries", () => {
 
   it("rejects raw chapter fields and unknown completion fields at the later-stage boundary", () => {
     const valid = completion({
-      schemaVersion: 1, runId: RUN_ID, requestHash: SHA, profile: "standard", stage: "connections", stageIndex: 2,
+      schemaVersion: 1, runId: RUN_ID, requestHash: SHA, stage: "connections", stageIndex: 2,
       allowedRoot: ".work/collections/run/agent-curation", declaredInputs: [], declaredOutputs: [], inputBytes: 0, inputHash: SHA,
       confirmedTransferManifestHash: SHA, execution: { mode: "local", provider: null, model: null },
     });

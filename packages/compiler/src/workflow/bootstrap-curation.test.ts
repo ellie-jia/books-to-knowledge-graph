@@ -7,7 +7,7 @@ import { buildCurationDescriptor } from "../agent-curation/descriptor.js";
 import { bootstrapFreshCuration } from "./bootstrap-curation.js";
 
 const SHA = "sha256:" + "a".repeat(64);
-const collection: CollectionCuration = { id: "0190abcd-1234-7abc-8def-0123456789ab", name: "Books", description: "A collection", skill_name: "garden-systems", slug: "garden-systems", contentLocale: "zh-CN", bookKeys: ["book-a"], sourceInputs: ["input"], skillOutputPath: ".agents/skills/garden-systems", purpose: "knowledge-graph", depth: "study", curationProfile: "standard", defaultCanvasPresetKey: "full-graph", releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 1 } };
+const collection: CollectionCuration = { id: "0190abcd-1234-7abc-8def-0123456789ab", name: "Books", description: "A collection", skill_name: "garden-systems", slug: "garden-systems", contentLocale: "zh-CN", bookKeys: ["book-a"], sourceInputs: ["input"], skillOutputPath: ".agents/skills/garden-systems", purpose: "knowledge-graph", depth: "study", defaultCanvasPresetKey: "full-graph", releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 1 } };
 
 describe("bootstrapFreshCuration", () => {
   it("writes only collection lock and private text-free inventories, replaying byte-identically", async () => {

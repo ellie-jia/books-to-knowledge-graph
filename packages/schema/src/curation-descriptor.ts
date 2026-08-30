@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { curationProfileSchema } from "./curation-profile.js";
 import { collectionIdSchema, routeKeySchema } from "./runtime.js";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 
@@ -24,7 +23,6 @@ const dependencyScopeSchema = z.array(stageSchema).superRefine((values, ctx) => 
 
 const dependencyScopesSchema = z
   .object({
-    curationProfile: dependencyScopeSchema,
     chapterDigest: dependencyScopeSchema,
     bookMap: dependencyScopeSchema,
     connections: dependencyScopeSchema,
@@ -39,7 +37,6 @@ export const curationDescriptorSchema = z
     schemaVersion: z.literal(CURATION_DESCRIPTOR_SCHEMA_VERSION),
     collectionId: collectionIdSchema,
     routeKey: routeKeySchema,
-    profile: curationProfileSchema,
     agentSkill: z
       .object({
         name: z.literal("curate-book-collection"),
@@ -49,7 +46,6 @@ export const curationDescriptorSchema = z
       .strict(),
     contracts: z
       .object({
-        curationProfile: semverSchema,
         chapterDigest: semverSchema,
         bookMap: semverSchema,
         connections: semverSchema,

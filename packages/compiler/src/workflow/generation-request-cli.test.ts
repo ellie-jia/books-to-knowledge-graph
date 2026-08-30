@@ -58,7 +58,6 @@ function requestInput(overrides: Partial<GenerationRequestInput> = {}): Generati
       skillOutputPath: ".agents/skills/negotiation-strategy",
       purpose: "synthesis",
       depth: "study",
-      curationProfile: "standard",
     },
     chapterTransferManifest: null,
     curationTransferManifest: null,
@@ -77,7 +76,6 @@ const RECURATION_PAYLOAD = {
   affectedViewKeys: [],
   targetDescriptorFingerprint: `sha256:${"c".repeat(64)}`,
   previousDescriptorFingerprint: null,
-  profileTransition: { from: "standard", to: "deep" },
 };
 
 function validRecurationContext() {
@@ -91,7 +89,6 @@ function validRecurationContext() {
     },
     targetDescriptorFingerprint: RECURATION_PAYLOAD.targetDescriptorFingerprint,
     previousDescriptorFingerprint: RECURATION_PAYLOAD.previousDescriptorFingerprint,
-    profileTransition: RECURATION_PAYLOAD.profileTransition,
     recurationRequestHash: hashCanonical(RECURATION_PAYLOAD),
   };
 }

@@ -1,6 +1,5 @@
 import {
   bookKeyAssignmentSchema,
-  curationProfileSchema,
   removalDecisionSetSchema,
   skillConflictChoiceSchema,
   openCollectionViewSchema,
@@ -99,7 +98,7 @@ function assertAbsoluteWorkspace(command: string, value: string): string {
 // grammar onto the other before spawning this process, never the other way around.
 
 export type WorkflowInvocation =
-  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly skillName: string; readonly profile?: "quick" | "standard" | "deep"; readonly candidateSeedRoot: string | null; readonly workspaceRoot: string; readonly json: boolean }
+  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly skillName: string; readonly candidateSeedRoot: string | null; readonly workspaceRoot: string; readonly json: boolean }
   | { readonly mode: "resume"; readonly operation: "build"; readonly runId: string; readonly workspaceRoot: string; readonly json: boolean }
   | {
       readonly mode: "prepare";
@@ -109,7 +108,6 @@ export type WorkflowInvocation =
       readonly rebuildBookKeys: readonly string[];
       readonly recurateGuides: boolean;
       readonly recurate?: boolean;
-      readonly profile?: "quick" | "standard" | "deep";
       readonly workspaceRoot: string;
       readonly json: boolean;
     }
@@ -128,12 +126,10 @@ export function parseWorkflowInvocation(
 
   if (operation === "build") {
     const skillName = readFlag(args, "skill-name");
-    const profileRaw = readFlag(args, "profile");
-    const profile = profileRaw === undefined ? undefined : curationProfileSchema.parse(profileRaw);
     const candidateSeed = readFlag(args, "candidate-seed");
-    const hasPrepareFields = inputs.length > 0 || skillName !== undefined || candidateSeed !== undefined || profileRaw !== undefined;
+    const hasPrepareFields = inputs.length > 0 || skillName !== undefined || candidateSeed !== undefined;
     if (hasResume && hasPrepareFields) {
-      throw new Error("build：--resume 不得与 --input/--skill-name/--profile/--candidate-seed 同时出现（prepare/resume 互斥）");
+      throw new Error("build：--resume 不得与 --input/--skill-name/--candidate-seed 同时出现（prepare/resume 互斥）");
     }
     if (!hasResume && inputs.length === 0) {
       throw new Error(
@@ -150,7 +146,6 @@ export function parseWorkflowInvocation(
       operation: "build",
       inputs,
       skillName,
-      ...(profile ? { profile } : {}),
       candidateSeedRoot: candidateSeed ?? null,
       workspaceRoot,
       json,
@@ -158,8 +153,6 @@ export function parseWorkflowInvocation(
   }
 
   const target = readFlag(args, "target");
-  const profileRaw = readFlag(args, "profile");
-  const profile = profileRaw === undefined ? undefined : curationProfileSchema.parse(profileRaw);
   const rebuildBookKeys = readFlags(args, "rebuild");
   assertNoDuplicateValues("update", "rebuild", rebuildBookKeys);
   const recurateGuides = args.includes("--recurate-guides");
@@ -167,9 +160,9 @@ export function parseWorkflowInvocation(
   if ((recurateGuides || recurate) && (inputs.length > 0 || rebuildBookKeys.length > 0)) {
     throw new Error("update：--recurate-guides 只能与 target 一起使用，不能与 --input/--rebuild 同时出现");
   }
-  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0 || recurateGuides || recurate || profileRaw !== undefined;
+  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0 || recurateGuides || recurate;
   if (hasResume && hasPrepareFields) {
-    throw new Error("update：--resume 不得与 --target/--input/--rebuild/--profile/--recurate 同时出现（prepare/resume 互斥）");
+    throw new Error("update：--resume 不得与 --target/--input/--rebuild/--recurate 同时出现（prepare/resume 互斥）");
   }
   if (hasResume) return { mode: "resume", operation: "update", runId: resume!, workspaceRoot, json };
   if (target === undefined) {
@@ -183,7 +176,6 @@ export function parseWorkflowInvocation(
     rebuildBookKeys,
     recurateGuides,
     ...(recurate ? { recurate } : {}),
-    ...(profile ? { profile } : {}),
     workspaceRoot,
     json,
   };
@@ -224,8 +216,8 @@ export function renderWorkflowResponse(response: WorkflowCliResponse, json: bool
 const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "confirm"]);
 const BOOLEAN_FLAGS = new Set(["allow-fixture", "json", "recurate-guides", "recurate"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
-  build: ["input", "skill-name", "profile", "candidate-seed", "resume", "workspace", "json"],
-  update: ["target", "input", "rebuild", "profile", "resume", "workspace", "json", "recurate-guides", "recurate"],
+  build: ["input", "skill-name", "candidate-seed", "resume", "workspace", "json"],
+  update: ["target", "input", "rebuild", "resume", "workspace", "json", "recurate-guides", "recurate"],
   "open-collections": [],
   "open-collection": ["run-id", "view", "workspace"],
   "agent-curation": ["run-id", "stage", "completion", "confirm", "workspace", "json"],
@@ -442,7 +434,6 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
       workspaceRoot: invocation.workspaceRoot,
       inputExpressions: invocation.inputs,
       proposedSkillName: invocation.skillName,
-      profile: invocation.profile ?? "standard",
       ...(invocation.candidateSeedRoot ? { candidateSeedRoot: invocation.candidateSeedRoot } : {}),
       ...(deps.clock ? { clock: deps.clock } : {}),
     });
@@ -461,7 +452,6 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
     target: invocation.target,
     ...(invocation.inputs.length > 0 ? { inputExpressions: invocation.inputs } : {}),
     rebuildBookKeys: invocation.rebuildBookKeys,
-    ...(invocation.profile ? { profile: invocation.profile } : {}),
     ...(invocation.recurate ? { recurate: true } : {}),
     getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
     getCurrentParserFingerprint,

@@ -3,7 +3,6 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   collectionCurationSchema,
-  curationProfileSchema,
   WORKFLOW_RUN_SCHEMA_VERSION,
   type BookKeyAssignment,
   type BookKeyAssignmentEntry,
@@ -149,8 +148,6 @@ export type PrepareBuildOptions = {
   readonly inputExpressions: readonly string[];
   /** Doubles as the Collection's route slug — must already be a valid kebab-case semantic key. */
   readonly proposedSkillName: string;
-  /** Semantic curation profile persisted with the run before any Agent stage begins. */
-  readonly profile?: "quick" | "standard" | "deep";
   readonly candidateSeedRoot?: string;
   readonly clock?: () => string;
 };
@@ -196,9 +193,6 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
 
   const requestPath = `.work/collections/${runId}/book-key-request.json`;
   await writeJsonFile(join(resolve(workspaceRoot), requestPath), { pendingBookKeys, proposals: seedProposals });
-  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${runId}/curation-profile.json`), {
-    profile: options.profile ?? "standard",
-  });
 
   const createdAt = nowIso(options.clock);
   const run: WorkflowRun = {
@@ -262,8 +256,6 @@ async function advanceToAwaitingConfirmation(params: {
   const chapterAnalysis = await prepareChapterAnalysis(workspaceRoot, run.runId, analysisBooks);
   const sortedBookKeys = [...new Set(bookKeys)].sort();
   const skillName = run.targetRouteKey.split("--")[0]!;
-  const profileRaw = await readFile(join(resolve(workspaceRoot), `.work/collections/${run.runId}/curation-profile.json`), "utf8");
-  const curationProfile = curationProfileSchema.parse((JSON.parse(profileRaw) as { readonly profile?: unknown }).profile);
 
   const request = buildGenerationRequest({
     candidateBooks: [...candidateBooks],
@@ -275,12 +267,10 @@ async function advanceToAwaitingConfirmation(params: {
       collectionName: skillName,
       skillName,
       skillOutputPath: `${DEFAULT_SKILL_ROOT}/${skillName}`,
-      curationProfile,
       ...DEFAULT_GENERATION_CONFIG,
     },
     chapterTransferManifest: chapterAnalysis.manifest,
     curationTransferManifest: computeCurationTransferManifest({
-      profile: curationProfile,
       collectionBookKeys: sortedBookKeys,
       affectedBookKeys: sortedBookKeys,
       affectedChapterCount: chapterAnalysis.manifest.totals.chapterCount,
@@ -649,7 +639,6 @@ export async function resolveBuildGenerationConfirmation(options: {
     });
     return { outcome: "blocked", run: blocked.run };
   }
-  const profile = generationRequest.confirmationDefaults.curationProfile;
   const freshCollection = collectionCurationSchema.parse({
     id: run.targetCollectionId,
     name: generationDecision.collectionName,
@@ -662,7 +651,6 @@ export async function resolveBuildGenerationConfirmation(options: {
     skillOutputPath: generationDecision.skillOutputPath,
     purpose: generationDecision.purpose,
     depth: generationDecision.depth,
-    curationProfile: profile,
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: affectedBookKeys.length, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 1 },
   });
@@ -695,7 +683,6 @@ export async function resolveBuildGenerationConfirmation(options: {
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     curationScope: "source_changes",
     authoritySnapshotHash: null,
-    curationProfile: profile,
     curationDescriptorFingerprint: descriptor.fingerprint,
     requiredStages: affectedChapters.length > 0 ? ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"] : ["book-maps", "connections", "presentations", "guides", "quality-review"],
     operation: "build",

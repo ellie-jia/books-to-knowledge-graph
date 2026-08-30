@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   chapterDigestCurationSchema,
   chapterDigestsLockSchema,
-  collectionCurationSchema,
   type ChapterDigestCuration,
 } from "@bkg/schema";
 import { hashCanonical } from "./fingerprint.js";
@@ -67,9 +66,12 @@ describe("formal chapter coverage", () => {
   });
 
   it("keeps the formal release policy at complete chapter coverage", async () => {
-    const collection = collectionCurationSchema.parse(
-      parseYaml(await readFile(join(curationRoot(), "collections", FORMAL_ROUTE, "collection.yaml"), "utf8")),
-    );
+    // Archived legacy authority predates the profile-free collectionCurationSchema (Task 5), so
+    // this reads the frozen historical record as plain YAML rather than through the current,
+    // stricter schema — see the same note in workflow/gate-7.test.ts.
+    const collection = parseYaml(await readFile(join(curationRoot(), "collections", FORMAL_ROUTE, "collection.yaml"), "utf8")) as {
+      readonly releasePolicy: { readonly minChapterDigestCoverageRatio: number };
+    };
     expect(collection.releasePolicy.minChapterDigestCoverageRatio).toBe(1);
   });
 });

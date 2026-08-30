@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { curationProfileSchema } from "./curation-profile.js";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 
 export const MAX_DIGEST_TRANSFER_BYTES = 65_536 as const;
@@ -59,7 +58,6 @@ const stageBudgetSchema = z.object({
 
 export const curationTransferManifestSchema = z.object({
   schemaVersion: z.literal(2),
-  profile: curationProfileSchema,
   collectionBookKeys: sortedUnique(semanticKeySchema, 1),
   affectedBookKeys: sortedUnique(semanticKeySchema),
   upstreamOutputCeilings: z.array(z.object({

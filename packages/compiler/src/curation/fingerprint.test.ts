@@ -114,7 +114,6 @@ function makeSnapshot(overrides: Partial<CurationSnapshot> = {}): CurationSnapsh
       skillOutputPath: ".agents/skills/curation-test/",
       purpose: "synthesis",
       depth: "study",
-      curationProfile: "standard",
       defaultCanvasPresetKey: "full-graph",
       releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
     },
@@ -156,7 +155,6 @@ describe("computeCurationFingerprint", () => {
       bookKeys: c.bookKeys,
       sourceInputs: c.sourceInputs,
       skillOutputPath: c.skillOutputPath,
-      curationProfile: c.curationProfile,
       defaultCanvasPresetKey: c.defaultCanvasPresetKey,
     };
     const reordered = { ...snapshot, collection: reorderedCollection };

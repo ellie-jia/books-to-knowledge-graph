@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { curationDescriptorSchema, curationLockSchema } from "./curation-descriptor.js";
 
 const dependencyScopes = {
-  curationProfile: ["book-maps", "connections", "guides", "presentations", "quality-review"],
   chapterDigest: ["book-maps", "chapter-digests", "connections", "guides", "presentations", "quality-review"],
   bookMap: ["book-maps", "connections", "guides", "presentations", "quality-review"],
   connections: ["connections", "guides", "presentations", "quality-review"],
@@ -15,14 +14,12 @@ const descriptor = {
   schemaVersion: 1,
   collectionId: "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
   routeKey: "fixture-collection--f00001",
-  profile: "standard",
   agentSkill: {
     name: "curate-book-collection",
     skillVersion: "1.0.0",
     treeHash: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   },
   contracts: {
-    curationProfile: "2.0.0",
     chapterDigest: "1.0.0",
     bookMap: "1.0.0",
     connections: "2.0.0",

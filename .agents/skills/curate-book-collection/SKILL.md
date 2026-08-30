@@ -1,6 +1,6 @@
 ---
 name: curate-book-collection
-description: Curate or recurate 1–N supported book/document files into source-backed ChapterDigests, auditable selected Book Maps, cross-book relations, Canvas/MethodChain views, evidence guides, Web data, and a Collection Skill through the repository's resumable direct-build workflow. Use when a books-to-knowledge-graph run is awaiting action, or when the user asks in natural language to build, update, fold in, change profile, semantically recurate, activate, or open a book Collection from supported book/document files or folders.
+description: Curate or recurate 1–N supported book/document files into source-backed ChapterDigests, auditable selected Book Maps, cross-book relations, Canvas/MethodChain views, evidence guides, Web data, and a Collection Skill through the repository's resumable direct-build workflow. Use when a books-to-knowledge-graph run is awaiting action, or when the user asks in natural language to build, update, fold in, semantically recurate, activate, or open a book Collection from supported book/document files or folders.
 ---
 
 # Curate Book Collection
@@ -12,7 +12,7 @@ implementation, or a separate post-build activation command.
 ## Entry branches
 
 Treat a bare request such as "make the books in this folder a Collection" as a complete user entry;
-do not require the user to know profiles, Skill paths, identity reuse, or workflow commands. Resolve
+do not require the user to know Skill paths, identity reuse, or workflow commands. Resolve
 the folder to an absolute path and inspect existing Collection ownership before starting a run. If
 the books could update an existing Collection but the user did not say whether to update or create,
 show the matching Collection and ask which intent they mean, then **end the current turn**.
@@ -27,16 +27,14 @@ For a new Collection, propose a user-facing Collection name and a kebab-case Ski
 state that the route slug will use the Skill name, and **end the current turn**. Do not call `build`
 or silently pass an inferred `--skill-name` until a later user message explicitly accepts or changes
 the proposal. A changed proposal requires another naming turn. For an update, keep the existing
-Collection and Skill identity unless the user explicitly requests a rename. Use `standard` when the
-user does not request a profile; do not ask about Parser versions, identity reuse, or other technical
-defaults. Exact-source reuse and incompatible rebuild behavior are automatic workflow decisions.
+Collection and Skill identity unless the user explicitly requests a rename. Do not ask about Parser
+versions, identity reuse, curation budgets, or other technical defaults. Exact-source reuse and
+incompatible rebuild behavior are automatic workflow decisions.
 
-Never conflate `curationProfile` with `parserProfile`, even in a shortened "profile" reference to the
-user. `curationProfile` (`quick`/`standard`/`deep`) is the only thing a `depth` choice affects — it
-sizes the semantic curation budget. `parserProfile` is a deterministic identity fixed by each book's
-own format and the code that parsed it; it is never a user choice, and it never changes because the
-user picked a deeper curation profile. A user asking for `deep` on a PDF does not switch, upgrade, or
-otherwise touch the PDF Parser backend.
+There is one fixed curation budget (see `references/profiles.md`) — never ask the user to choose one,
+and never present it as a setting. `parserProfile` is a separate, deterministic identity fixed by each
+book's own format and the code that parsed it; it is never a user choice and never changes based on
+anything about curation.
 
 After the target and, for a new Collection, its name are confirmed, invoke the documented high-level
 `build` or `update` command. When the structured status is `awaiting_generation_review`, call
@@ -60,7 +58,7 @@ human-readable summary to choose the next action.
 ## Staged curation
 
 The canonical stages are `chapter-digests`, `book-maps`, `connections`, `presentations`, `guides`,
-and `quality-review`. Use the machine-readable contract and profile references in this directory.
+and `quality-review`. Use the machine-readable contract and budget references in this directory.
 Do not create a Book Map node, relation, view, guide, or source identity without a confirmed source
 reference. Every Digest semantic unit receives exactly one private promotion assessment.
 The `connections` stage consumes Compiler-derived theme documents and connection candidates across

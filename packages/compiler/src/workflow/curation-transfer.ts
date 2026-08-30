@@ -4,7 +4,6 @@ import {
   MAX_CURATION_STAGE_INPUT_BYTES,
   MAX_DIGEST_TRANSFER_BYTES,
   type AgentStage,
-  type CurationProfile,
   type CurationTransferManifest,
   type CurationTransferStage,
 } from "@bkg/schema";
@@ -27,7 +26,6 @@ const INPUT_KINDS: Record<CurationTransferStage, CurationTransferManifest["stage
 };
 
 export function computeCurationTransferManifest(input: {
-  readonly profile: CurationProfile;
   readonly collectionBookKeys: readonly string[];
   readonly affectedBookKeys: readonly string[];
   readonly affectedChapterCount: number;
@@ -66,7 +64,7 @@ export function computeCurationTransferManifest(input: {
     maxOutputBytes: stages.reduce((sum, stage) => sum + stage.maxOutputBytes, 0),
     maxOutputTokens: Math.ceil(stages.reduce((sum, stage) => sum + stage.maxOutputBytes, 0) / 3),
   };
-  const content = { schemaVersion: 2 as const, profile: input.profile, collectionBookKeys, affectedBookKeys, upstreamOutputCeilings, stages, totals };
+  const content = { schemaVersion: 2 as const, collectionBookKeys, affectedBookKeys, upstreamOutputCeilings, stages, totals };
   return curationTransferManifestSchema.parse({ ...content, manifestHash: hashCanonical(content) });
 }
 

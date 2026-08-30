@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CURATION_PROFILE_CONTRACTS } from "@bkg/schema";
+import { CURATION_BUDGET } from "@bkg/schema";
 import { loadSkillContract } from "./load-skill-contract.js";
 
 const skillRoot = `${process.cwd()}/.agents/skills/curate-book-collection`;
@@ -54,8 +54,8 @@ describe("curate-book-collection content contract", () => {
       "kebab-case Skill name",
       "Do not call `build`",
       "explicitly accepts or changes the proposal",
-      "Use `standard`",
-      "do not ask about Parser versions, identity reuse",
+      "one fixed curation budget",
+      "Do not ask about Parser versions, identity reuse",
     ]) expect(normalizedSkillText).toContain(required);
     expect(skillText.indexOf("Do not call `build`")).toBeLessThan(skillText.indexOf("invoke the documented high-level"));
   });
@@ -69,17 +69,13 @@ describe("curate-book-collection content contract", () => {
     }
   });
 
-  it("keeps the documented profile caps identical to the machine source", () => {
-    const profileRows: Record<string, string> = {
-      quick: "| quick | 20 | 8 | 3 | 1 | required |",
-      standard: "| standard | 50 | 24 | 8 | 3 | required |",
-      deep: "| deep | 100 | 60 | 16 | 6 | required |",
-    };
-    for (const [profile, contract] of Object.entries(CURATION_PROFILE_CONTRACTS)) {
-      expect(profilesText).toContain(profileRows[profile]);
-      expect(contract.chapterDigestCoverageRatio).toBe(1);
-      expect(contract.requireConnectionDisposition).toBe(true);
-    }
+  it("keeps the documented budget caps identical to the machine source", () => {
+    expect(profilesText).toContain(
+      `| ${CURATION_BUDGET.maxNodesPerBook} | ${CURATION_BUDGET.maxCrossBookConnections} | ` +
+        `${CURATION_BUDGET.maxAuthoredCanvasViews} | ${CURATION_BUDGET.maxMethodChains} | required |`,
+    );
+    expect(CURATION_BUDGET.chapterDigestCoverageRatio).toBe(1);
+    expect(CURATION_BUDGET.requireConnectionDisposition).toBe(true);
   });
 
   it("documents the same canonical stage order and lets the loader validate the contract", () => {
@@ -91,9 +87,8 @@ describe("curate-book-collection content contract", () => {
       previous = position;
     }
     expect(loadSkillContract(skillRoot).name).toBe("curate-book-collection");
-    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.2.1");
+    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.3.0");
     expect(loadSkillContract(skillRoot).promptVersions.bookMap).toBe("1.2.0");
-    expect(loadSkillContract(skillRoot).profileContractVersion).toBe("2.0.0");
     expect(loadSkillContract(skillRoot).promptVersions.connections).toBe("2.0.0");
     expect(loadSkillContract(skillRoot).promptVersions.qualityReview).toBe("3.0.0");
   });

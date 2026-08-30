@@ -4,12 +4,11 @@
     "schemaVersion": 1,
     "collectionId": "019c1e7a-4db2-7a68-bc37-12825b7b3c9a",
     "routeKey": "fixture-collection--f00001",
-    "profile": "standard",
     "agentSkill": { "name": "curate-book-collection", "skillVersion": "1.0.0", "treeHash": "sha256:f93fd79ae298eb4e1b0582161aa3dd12d97ec4467070dfa0010e73cb78512956" },
-    "contracts": { "curationProfile": "1.0.0", "chapterDigest": "1.0.0", "bookMap": "1.0.0", "connections": "1.0.0", "presentations": "1.0.0", "viewGuide": "1.0.0", "qualityReview": "1.0.0" },
+    "contracts": { "chapterDigest": "1.0.0", "bookMap": "1.0.0", "connections": "1.0.0", "presentations": "1.0.0", "viewGuide": "1.0.0", "qualityReview": "1.0.0" },
     "promptVersions": { "chapterDigest": "1.0.0", "bookMap": "1.0.0", "connections": "1.0.0", "presentations": "1.0.0", "viewGuide": "1.0.0", "qualityReview": "1.0.0" },
-    "dependencyScopes": { "curationProfile": ["book-maps", "connections", "guides", "presentations", "quality-review"], "chapterDigest": ["book-maps", "chapter-digests", "connections", "guides", "presentations", "quality-review"], "bookMap": ["book-maps", "connections", "guides", "presentations", "quality-review"], "connections": ["connections", "guides", "presentations", "quality-review"], "presentations": ["guides", "presentations", "quality-review"], "viewGuide": ["guides", "quality-review"], "qualityReview": ["quality-review"] },
-    "fingerprint": "sha256:d881988a32dcf88836105bb22c31e929d3dbad78ae7bf8b4dcccf503e06b77b4"
+    "dependencyScopes": { "chapterDigest": ["book-maps", "chapter-digests", "connections", "guides", "presentations", "quality-review"], "bookMap": ["book-maps", "connections", "guides", "presentations", "quality-review"], "connections": ["connections", "guides", "presentations", "quality-review"], "presentations": ["guides", "presentations", "quality-review"], "viewGuide": ["guides", "quality-review"], "qualityReview": ["quality-review"] },
+    "fingerprint": "sha256:23ddb36279a7cb286f2d4908bc852388566f5e74f90d34c3bb1c3a2292a45c1f"
   },
   "promotionCommitments": []
 }

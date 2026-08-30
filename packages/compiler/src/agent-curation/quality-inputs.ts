@@ -10,7 +10,6 @@ import {
   themeSummaryAssessmentFileSchema,
   workflowRunSchema,
   type BookMap,
-  type CurationProfile,
 } from "@bkg/schema";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
 import type { LoadedCuration } from "../curation/load-curation.js";
@@ -60,7 +59,6 @@ async function collectWorkflowProcessAudit(input: {
   readonly candidateRoot: string;
   readonly runRoot: string;
   readonly routeKey: string;
-  readonly profile: CurationProfile;
   readonly bookMaps: ReadonlyMap<string, BookMap>;
 }): Promise<ProcessAuditInputs> {
   const run = workflowRunSchema.parse(JSON.parse(await readFile(join(input.runRoot, "workflow-run.json"), "utf8")));
@@ -116,7 +114,6 @@ async function collectWorkflowProcessAudit(input: {
     // assessment file still participates in finalization hashing, but there is no semantic unit
     // inventory (and therefore no selected node) for the normal promotion-quality gate to assess.
     if (assessment && refs.length > 0) validateBookMapAssessments({
-      profile: input.profile,
       bookKeys: [bookKey],
       digestCandidateRefs: refs,
       coreCandidateRefs: coreRefs,
@@ -217,7 +214,6 @@ export type CollectQualityInputsOptions = {
   readonly runCurationRoot: string;
   readonly runRoot: string;
   readonly routeKey: string;
-  readonly profile: CurationProfile;
 };
 
 /**
@@ -250,7 +246,6 @@ export async function collectQualityInputs(options: CollectQualityInputsOptions)
     candidateRoot: runCandidateRoot,
     runRoot: resolve(options.workspaceRoot, options.runRoot),
     routeKey: options.routeKey,
-    profile: options.profile,
     bookMaps: new Map(stageInputs.bookMaps.map((entry) => [entry.bookKey, entry.bookMap])),
   });
   const bookMapByKey = new Map(stageInputs.bookMaps.map((entry) => [entry.bookKey, entry.bookMap]));
@@ -274,7 +269,6 @@ export async function collectQualityInputs(options: CollectQualityInputsOptions)
   } as unknown as LoadedCuration;
   return collectLoadedQualityInputs({
     loaded,
-    profile: options.profile,
     connections,
     candidateHash: stageInputs.candidateHash,
     processAudit,

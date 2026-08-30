@@ -368,7 +368,6 @@ async function setupPublishedCollection(
       skillOutputPath: `.agents/skills/${options.skillName}/`,
       purpose: "synthesis",
       depth: "study",
-      curationProfile: "standard",
       defaultCanvasPresetKey: "full-graph",
       releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   });

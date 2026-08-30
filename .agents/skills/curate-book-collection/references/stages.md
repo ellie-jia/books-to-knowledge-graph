@@ -8,9 +8,9 @@ are hash-bound, resumable, and limited to the declared candidate roots.
 | chapter-digests | bounded chapter requests and private anchor inventories | chapter-source registries, Digest YAML, provisional receipts |
 | book-maps | provisional/authority Digests and source registries | private promotion assessments and Book Map YAML |
 | connections | final maps, bounded source evidence, and Compiler candidate artifacts | connections YAML and connection disposition receipt |
-| presentations | graph and profile | Canvas/MethodChain YAML |
+| presentations | graph | Canvas/MethodChain YAML |
 | guides | authored views, graph, and sources | evidence-backed guide fields |
-| quality-review | complete candidate, Compiler-owned `quality-facts.json`, and run-bound semantic assessments | quality-review JSON containing only `schemaVersion`, `profile`, `factsHash`, and optional sorted notes |
+| quality-review | complete candidate, Compiler-owned `quality-facts.json`, and run-bound semantic assessments | quality-review JSON containing only `schemaVersion`, `factsHash`, and optional sorted notes |
 
 The `book-maps` stage must write the private
 `.work/collections/<runId>/agent-curation/candidates/theme-summary-assessments.json`

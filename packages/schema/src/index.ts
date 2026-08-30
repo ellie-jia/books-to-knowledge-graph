@@ -48,7 +48,7 @@ export * from "./generation-config.js";
 export * from "./chapter-transfer.js";
 export * from "./agent-action.js";
 export * from "./open-collection-action.js";
-export * from "./curation-profile.js";
+export * from "./curation-budget.js";
 export * from "./curation-descriptor.js";
 export * from "./agent-curation.js";
 export * from "./curation-transfer.js";

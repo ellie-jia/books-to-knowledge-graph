@@ -52,7 +52,6 @@ function baseRequestInput(overrides: Partial<CurationRequestInput> = {}): Curati
     operation: "update",
     curationScope: "source_changes",
     authoritySnapshotHash: null,
-    curationProfile: "standard",
     curationDescriptorFingerprint: `sha256:${"b".repeat(64)}`,
     requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"],
     routeKey: ROUTE_KEY,

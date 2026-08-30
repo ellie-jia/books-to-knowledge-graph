@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { curationProfileSchema } from "./curation-profile.js";
 import { runIdSchema, sortedUniqueArray, workspaceRelativePathSchema } from "./workflow-run.js";
 import { sha256Schema } from "./primitives.js";
 
@@ -68,7 +67,6 @@ export const agentCurationProgressSchema = z
     schemaVersion: z.literal(AGENT_CURATION_SCHEMA_VERSION),
     runId: runIdSchema,
     requestHash: sha256Schema,
-    profile: curationProfileSchema,
     requiredStages: stageListSchema,
     currentStageIndex: z.number().int().nonnegative(),
     completedStageHashes: completedStageHashesSchema,
@@ -94,7 +92,6 @@ export const agentStageRequestSchema = z
     schemaVersion: z.literal(AGENT_CURATION_SCHEMA_VERSION),
     runId: runIdSchema,
     requestHash: sha256Schema,
-    profile: curationProfileSchema,
     stage: agentStageSchema,
     stageIndex: z.number().int().nonnegative(),
     allowedRoot: workspaceRelativePathSchema,

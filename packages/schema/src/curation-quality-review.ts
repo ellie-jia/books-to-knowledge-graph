@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { curationProfileSchema } from "./curation-profile.js";
 import { sha256Schema } from "./primitives.js";
 
 export const QUALITY_REVIEW_CONTRACT_VERSION = "3.0.0" as const;
@@ -22,7 +21,6 @@ export const qualityReviewNoteSchema = z.object({
 export const qualityReviewSchema = z
   .object({
     schemaVersion: z.literal(2),
-    profile: curationProfileSchema,
     factsHash: sha256Schema,
     notes: z.array(qualityReviewNoteSchema),
   })

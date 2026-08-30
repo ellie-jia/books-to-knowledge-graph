@@ -156,7 +156,6 @@ async function seedLegacyWorkspace(options: { readonly withConnections?: boolean
     skillOutputPath: `.agents/skills/${skillName}/`,
     purpose: "synthesis" as const,
     depth: "study" as const,
-    curationProfile: "standard" as const,
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };

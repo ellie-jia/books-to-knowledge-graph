@@ -56,7 +56,6 @@ function requestInput(): GenerationRequestInput {
       skillOutputPath: ".agents/skills/negotiation-strategy",
       purpose: "synthesis",
       depth: "study",
-      curationProfile: "standard",
     },
     chapterTransferManifest: null, curationTransferManifest: null,
     recurationContext: null,

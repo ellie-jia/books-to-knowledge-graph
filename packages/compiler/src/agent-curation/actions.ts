@@ -226,13 +226,12 @@ async function curationTransferForRun(workspaceRoot: string, run: Extract<Workfl
   return request.curationTransferManifest;
 }
 
-async function profileForRun(workspaceRoot: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>): Promise<"quick" | "standard" | "deep"> {
+async function assertCandidateLockIdentity(workspaceRoot: string, run: Extract<WorkflowRun, { status: "awaiting_curation" }>): Promise<void> {
   const collectionPath = join(resolve(workspaceRoot), run.curationRoot, "collections", run.targetRouteKey, "collection.yaml");
   const lockPath = join(resolve(workspaceRoot), run.curationRoot, "collections", run.targetRouteKey, "curation.lock.json");
   const collection = collectionCurationSchema.parse(parseYaml(await readFile(collectionPath, "utf8")));
   const lock = parseCurationLock(await readFile(lockPath, "utf8"));
   assertCurationLockIdentity(lock, collection, run.targetRouteKey);
-  return lock.descriptor.profile;
 }
 
 async function assertCandidateMatchesGenerationDecision(
@@ -397,7 +396,6 @@ async function validateStageSemantics(
   workspaceRoot: string,
   run: Extract<WorkflowRun, { status: "awaiting_curation" }>,
   stage: AgentStage,
-  profile: "quick" | "standard" | "deep",
   stages: readonly AgentStage[],
   expectedCandidateHash?: string,
   maxOutputBytes = Number.POSITIVE_INFINITY,
@@ -431,7 +429,7 @@ async function validateStageSemantics(
         refs.push(...digestUnitRefs(bookKey, digest));
         coreRefs.push(...digestCoreUnitRefs(bookKey, digest));
       }
-      const result = validateBookMapAssessments({ profile, bookKeys: [bookKey], digestCandidateRefs: refs, coreCandidateRefs: coreRefs, assessments: file.assessments });
+      const result = validateBookMapAssessments({ bookKeys: [bookKey], digestCandidateRefs: refs, coreCandidateRefs: coreRefs, assessments: file.assessments });
       const itemRefs = new Set((maps.get(bookKey)?.items ?? []).map((item) => `${bookKey}/${item.key}`));
       for (const assessment of result.selected) {
         const finalRef = assessment.targetNodeRef ?? assessment.proposedNodeRef;
@@ -530,9 +528,8 @@ async function validateStageSemantics(
     runCurationRoot: run.curationRoot,
     runRoot: `.work/collections/${run.runId}`,
     routeKey: run.targetRouteKey,
-    profile,
   }));
-  validateQualityReview(review, profile, facts);
+  validateQualityReview(review, facts);
 }
 
 export async function inspectAgentCuration(workspaceRoot: string, runId: string): Promise<Record<string, unknown>> {
@@ -541,7 +538,7 @@ export async function inspectAgentCuration(workspaceRoot: string, runId: string)
   let progress: AgentCurationProgress | null = null;
   try { progress = await readAgentProgress(workspaceRoot, runId); } catch { /* no stage prepared yet */ }
   const request = await requestForRun(workspaceRoot, run);
-  return { runId, status: run.status, nextAction: run.nextAction, requestPath: run.requestPath, targetRouteKey: run.targetRouteKey, runHash: hash, profile: request.curationProfile, currentStage: progress ? progress.requiredStages[progress.currentStageIndex] ?? null : null, requiredStages: progress?.requiredStages ?? request.requiredStages, allowedRoot: `.work/collections/${run.runId}` };
+  return { runId, status: run.status, nextAction: run.nextAction, requestPath: run.requestPath, targetRouteKey: run.targetRouteKey, runHash: hash, currentStage: progress ? progress.requiredStages[progress.currentStageIndex] ?? null : null, requiredStages: progress?.requiredStages ?? request.requiredStages, allowedRoot: `.work/collections/${run.runId}` };
 }
 
 export async function prepareAgentStage(workspaceRoot: string, runId: string, stage: AgentStage): Promise<AgentStageRequest> {
@@ -558,11 +555,10 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
   try { progress = await readAgentProgress(workspaceRoot, runId); } catch { /* first prepare */ }
   const requestHash = curationRequest.requestHash;
   if (!progress) {
-    const currentProfile = await profileForRun(workspaceRoot, run);
-    if (currentProfile !== curationRequest.curationProfile) throw new Error("candidate curation profile 与 request 不一致");
+    await assertCandidateLockIdentity(workspaceRoot, run);
     const currentLock = parseCurationLock(await readFile(join(resolve(workspaceRoot), run.curationRoot, "collections", run.targetRouteKey, "curation.lock.json"), "utf8"));
     if (currentLock.descriptor.fingerprint !== curationRequest.curationDescriptorFingerprint) throw new Error("candidate curation descriptor 与 request 不一致");
-    const initial: AgentCurationProgress = { schemaVersion: 1, runId, requestHash, profile: curationRequest.curationProfile, requiredStages: [...stages], currentStageIndex: 0, completedStageHashes: [], revision: 0, previousHash: null };
+    const initial: AgentCurationProgress = { schemaVersion: 1, runId, requestHash, requiredStages: [...stages], currentStageIndex: 0, completedStageHashes: [], revision: 0, previousHash: null };
     await writeAgentProgress(workspaceRoot, initial);
     progress = initial;
   }
@@ -606,7 +602,6 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
       runCurationRoot: run.curationRoot,
       runRoot: `.work/collections/${run.runId}`,
       routeKey: run.targetRouteKey,
-      profile: progress.profile,
     })));
     const factsPath = join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests/quality-facts.json`);
     await mkdir(dirname(factsPath), { recursive: true, mode: 0o700 });
@@ -615,7 +610,7 @@ export async function prepareAgentStage(workspaceRoot: string, runId: string, st
   }
   if (stageBudget && input.bytes > stageBudget.maxInputBytes) throw new Error(`${stage} 实际输入 ${input.bytes} bytes 超过确认上限 ${stageBudget.maxInputBytes}`);
   if (stage === "chapter-digests" && transferManifest.upstreamOutputCeilings.length !== 1) throw new Error("chapter-digests 缺少确认的 upstream output ceiling");
-  const request = buildAgentStageRequest({ runId, requestHash, profile: progress.profile, stage, stageIndex: stageIndex(stage), allowedRoot: `.work/collections/${run.runId}`, declaredInputs: input.paths, declaredOutputs: roots.outputs.sort(), inputBytes: input.bytes, inputHash: input.hash, confirmedTransferManifestHash: transferManifest.manifestHash, execution: executionForRun(run) });
+  const request = buildAgentStageRequest({ runId, requestHash, stage, stageIndex: stageIndex(stage), allowedRoot: `.work/collections/${run.runId}`, declaredInputs: input.paths, declaredOutputs: roots.outputs.sort(), inputBytes: input.bytes, inputHash: input.hash, confirmedTransferManifestHash: transferManifest.manifestHash, execution: executionForRun(run) });
   const path = stageRequestPath(workspaceRoot, runId, stage);
   await mkdir(join(resolve(workspaceRoot), `.work/collections/${runId}/agent-curation/requests`), { recursive: true, mode: 0o700 });
   try {
@@ -659,7 +654,7 @@ export async function validateAgentStage(
     throw new Error("stage input 在 prepare 与 completion 之间发生变化或 completion 未绑定真实输入");
   }
   await assertCompletionOutputs(workspaceRoot, run, request, completion, stageBudget?.maxOutputBytes ?? Number.POSITIVE_INFINITY);
-  await validateStageSemantics(workspaceRoot, run, stage, progress.profile, progress.requiredStages, request.inputHash, stageBudget?.maxOutputBytes, confirmAnchorLabelsByBook);
+  await validateStageSemantics(workspaceRoot, run, stage, progress.requiredStages, request.inputHash, stageBudget?.maxOutputBytes, confirmAnchorLabelsByBook);
   const completionHash = hashCanonical(completion);
   const next: AgentCurationProgress = { ...progress, currentStageIndex: progress.currentStageIndex + 1, completedStageHashes: [...progress.completedStageHashes, { stage, completionHash }], revision: progress.revision + 1, previousHash: hashAgentProgress(progress) };
   await writeAgentProgress(workspaceRoot, next, { expectedRevision: progress.revision, expectedPreviousHash: hashAgentProgress(progress) });
@@ -678,14 +673,12 @@ export async function completeAgentCuration(
   if (run.status !== "awaiting_curation") throw new Error(`run 当前状态不是 awaiting_curation：${run.status}`);
   const progress = await readAgentProgress(workspaceRoot, runId);
   if (progress.currentStageIndex !== progress.requiredStages.length) throw new Error("所有 request-bound stages 尚未完成");
-  const currentProfile = await profileForRun(workspaceRoot, run);
-  if (currentProfile !== progress.profile) throw new Error("candidate curation profile 与 request-bound progress 不一致");
+  await assertCandidateLockIdentity(workspaceRoot, run);
   await assertCandidateMatchesGenerationDecision(workspaceRoot, run);
   const baselineRaw = await readFile(join(resolve(workspaceRoot), `.work/collections/${runId}/curation-baseline.json`), "utf8");
   const baseline = parseAndVerifyCurationBaseline(baselineRaw, run.curationBaselineHash);
   if (!baseline[`collections/${run.targetRouteKey}/curation.lock.json`]) throw new Error("curation baseline 未绑定 Compiler-owned curation.lock.json");
   const lock = parseCurationLock(await readFile(join(resolve(workspaceRoot), run.curationRoot, "collections", run.targetRouteKey, "curation.lock.json"), "utf8"));
-  if (lock.descriptor.profile !== progress.profile) throw new Error("final curation lock profile 与 request 不一致");
   if (progress.requiredStages.includes("book-maps")) {
     const collection = collectionCurationSchema.parse(parseYaml(await readFile(
       join(resolve(workspaceRoot), run.curationRoot, "collections", run.targetRouteKey, "collection.yaml"),

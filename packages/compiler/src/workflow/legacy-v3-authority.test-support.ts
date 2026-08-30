@@ -238,7 +238,6 @@ export async function writeLegacyV3AuthorityWorkspace(options: LegacyV3Authority
     skillOutputPath: `.agents/skills/${skillName}/`,
     purpose: "synthesis" as const,
     depth: "study" as const,
-    curationProfile: "standard" as const,
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };

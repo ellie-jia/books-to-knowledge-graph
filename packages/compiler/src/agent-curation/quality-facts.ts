@@ -1,11 +1,10 @@
 import {
+  CURATION_BUDGET,
   DEFAULT_PORTABLE_EXCERPT_POLICY,
   QUALITY_FACT_CHECK_IDS,
   countGraphemes,
-  getCurationProfileContract,
   qualityFactsSchema,
   type BookMapRetrievalQualityFacts,
-  type CurationProfile,
   type QualityFact as SchemaQualityFact,
   type QualityFactCheckId,
   type QualityFacts as SchemaQualityFacts,
@@ -40,7 +39,6 @@ export type CandidateViewFacts = {
 };
 
 export type QualityInputs = {
-  readonly profile: CurationProfile;
   readonly collectionBookKeys: readonly string[];
   readonly bookMapFacts: readonly CandidateBookMapFacts[];
   readonly bookMapQuality: readonly BookMapRetrievalQualityFacts[];
@@ -106,7 +104,6 @@ function countGuideFields(loaded: LoadedCuration): { guideFieldCount: number; gu
 /** Converts an already strongly-loaded product view into the shared quality fact inputs. */
 export async function collectLoadedQualityInputs(input: {
   readonly loaded: LoadedCuration;
-  readonly profile: CurationProfile;
   readonly connections: CandidateConnectionFacts | null;
   readonly processAudit?: ProcessAuditInputs | null;
   readonly candidateHash?: string;
@@ -150,7 +147,6 @@ export async function collectLoadedQualityInputs(input: {
     else scanHits.raw_text += 1;
   }
   return {
-    profile: input.profile,
     collectionBookKeys: loaded.collection.bookKeys,
     bookMapFacts,
     bookMapQuality: loaded.books.map(({ bookMap }) => computeBookMapRetrievalQuality(bookMap)),
@@ -318,7 +314,7 @@ function bookMapRetrievalQualityFact(inputs: QualityInputs): QualityFact {
 }
 
 function profileCapsFact(inputs: QualityInputs): QualityFact {
-  const contract = getCurationProfileContract(inputs.profile);
+  const contract = CURATION_BUDGET;
   const violations: string[] = [];
   for (const facts of inputs.bookMapFacts) {
     if (facts.itemCount > contract.maxNodesPerBook) violations.push(`${facts.bookKey}.items`);
@@ -332,7 +328,7 @@ function profileCapsFact(inputs: QualityInputs): QualityFact {
     "profile-caps",
     violations.length,
     violations.length === 0,
-    `profileCaps profile=${inputs.profile} violations=${violations.join(",") || "none"}`,
+    `profileCaps violations=${violations.join(",") || "none"}`,
   );
 }
 
@@ -442,7 +438,7 @@ function processAuditFacts(inputs: QualityInputs): Record<ProcessAuditId, Qualit
     };
   }
 
-  const contract = getCurationProfileContract(inputs.profile);
+  const contract = CURATION_BUDGET;
   const promotionTotal = sum(inputs.collectionBookKeys.map((bookKey) => audit.promotionCountsByBook[bookKey] ?? 0));
   const promotionCountsWithinProfile = inputs.collectionBookKeys.every((bookKey) => {
     const count = audit.promotionCountsByBook[bookKey];
@@ -480,7 +476,7 @@ function processAuditFacts(inputs: QualityInputs): Record<ProcessAuditId, Qualit
       "promotion-counts",
       promotionTotal,
       promotionCountsWithinProfile,
-      `promotionCounts total=${promotionTotal} profile=${inputs.profile}`,
+      `promotionCounts total=${promotionTotal}`,
     ),
     "theme-summary-grounding": applicable(
       "theme-summary-grounding",

@@ -74,7 +74,6 @@ async function assertRecurationRequestBinding(workspaceRoot: string, runId: stri
     affectedViewKeys: context.reason.affectedViewKeys,
     targetDescriptorFingerprint: context.targetDescriptorFingerprint,
     previousDescriptorFingerprint: context.previousDescriptorFingerprint,
-    profileTransition: context.profileTransition,
   };
   const expectedHash = hashCanonical(payload);
   if (context.recurationRequestHash !== expectedHash || file.recurationRequestHash !== expectedHash) {
@@ -156,7 +155,6 @@ export function buildShownFromRequest(options: ShowConfirmationOptions & {
     skillOutputPath: selectedPath,
     purpose: generationPurposeSchema.parse(options.purpose ?? request.confirmationDefaults.purpose),
     depth: generationDepthSchema.parse(options.depth ?? request.confirmationDefaults.depth),
-    curationProfile: request.confirmationDefaults.curationProfile,
   };
   if (effectiveConfig.collectionName.trim().length === 0) throw new GenerationRequestCliError("collectionName 不能为空");
 

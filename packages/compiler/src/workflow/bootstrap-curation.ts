@@ -63,8 +63,8 @@ export async function bootstrapFreshCuration(options: FreshBootstrapOptions): Pr
   const collection = collectionCurationSchema.parse(options.collection);
   const routeSlug = options.routeKey.split("--")[0];
   if (collection.slug !== routeSlug) throw new BootstrapCurationError("bootstrap routeKey 的 slug 部分必须等于 Collection slug");
-  if (options.descriptor.collectionId !== collection.id || options.descriptor.routeKey !== options.routeKey || options.descriptor.profile !== collection.curationProfile) {
-    throw new BootstrapCurationError("bootstrap descriptor 与 Collection identity/profile/route 不一致");
+  if (options.descriptor.collectionId !== collection.id || options.descriptor.routeKey !== options.routeKey) {
+    throw new BootstrapCurationError("bootstrap descriptor 与 Collection identity/route 不一致");
   }
   const bookKeys = [...collection.bookKeys].sort();
   const books = [...options.books].sort((left, right) => left.bookKey.localeCompare(right.bookKey));

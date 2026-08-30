@@ -7,12 +7,11 @@ const stageSchema = z.enum(["chapter-digests", "book-maps", "connections", "pres
 const contractSchema = z.object({
   schemaVersion: z.literal(1),
   skillVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
-  profileContractVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
   promptVersions: z.object({
     chapterDigest: z.string(), bookMap: z.string(), connections: z.string(), presentations: z.string(), viewGuide: z.string(), qualityReview: z.string(),
   }).strict(),
   dependencyScopes: z.object({
-    curationProfile: z.array(stageSchema), chapterDigest: z.array(stageSchema), bookMap: z.array(stageSchema),
+    chapterDigest: z.array(stageSchema), bookMap: z.array(stageSchema),
     connections: z.array(stageSchema), presentations: z.array(stageSchema), viewGuide: z.array(stageSchema), qualityReview: z.array(stageSchema),
   }).strict(),
 }).strict();

@@ -9,7 +9,7 @@ function collection(bookKeys: readonly string[]) {
     id: ID, name: "Collection", description: "Collection description", skill_name: "skill-name",
     slug: "skill-name", contentLocale: "en-US", bookKeys, sourceInputs: ["fixture.epub"],
     skillOutputPath: ".agents/skills/skill-name", purpose: "synthesis", depth: "study",
-    curationProfile: "standard", defaultCanvasPresetKey: "full-graph",
+    defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   };
 }

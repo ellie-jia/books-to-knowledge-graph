@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, curationProfileSchema, recurationContextSchema, type CurationProfile } from "@bkg/schema";
+import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, recurationContextSchema } from "@bkg/schema";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type {
   BookKeyAssignment,
@@ -99,26 +99,23 @@ async function writeJsonFile(absolutePath: string, value: unknown): Promise<void
   await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
 }
 
-async function readRunCurationProfile(workspaceRoot: string, runId: string): Promise<CurationProfile> {
-  const raw = JSON.parse(await readFile(join(resolve(workspaceRoot), `.work/collections/${runId}/curation-profile.json`), "utf8")) as { readonly profile?: unknown };
-  return curationProfileSchema.parse(raw.profile);
-}
-
-async function applyConfirmedCurationProfile(
+/**
+ * Rebuilds a candidate's curation descriptor/lock from its already-confirmed collection.yaml —
+ * used when a recuration needs the descriptor fingerprint recomputed (e.g. the Skill changed)
+ * without any change to the collection record itself.
+ */
+async function refreshCurationDescriptor(
   workspaceRoot: string,
   candidateCurationRoot: string,
   routeKey: string,
-  profile: CurationProfile,
 ): Promise<ReturnType<typeof parseCurationLock>> {
   const root = resolve(workspaceRoot);
   const collectionPath = join(root, candidateCurationRoot, "collections", routeKey, "collection.yaml");
   const lockPath = join(root, candidateCurationRoot, "collections", routeKey, "curation.lock.json");
-  const currentCollection = collectionCurationSchema.parse(parseYaml(await readFile(collectionPath, "utf8")));
+  const collection = collectionCurationSchema.parse(parseYaml(await readFile(collectionPath, "utf8")));
   const currentLock = parseCurationLock(await readFile(lockPath, "utf8"));
-  const collection = collectionCurationSchema.parse({ ...currentCollection, curationProfile: profile });
   const descriptor = buildCurationDescriptor({ workspaceRoot: root, collection, routeKey });
   const lock = buildCurationLock(descriptor, currentLock.promotionCommitments);
-  await writeFile(collectionPath, stringifyYaml(collection), "utf8");
   await writeFile(lockPath, `${JSON.stringify(lock)}\n`, "utf8");
   return lock;
 }
@@ -536,7 +533,6 @@ export async function computeConditionalOutcome(params: {
       skillOutputPath: target.relativePath,
       purpose: params.located.collection.purpose,
       depth: params.located.collection.depth,
-      curationProfile: await readRunCurationProfile(workspaceRoot, runId),
     },
     chapterTransferManifest: chapterAnalysis?.manifest ?? null,
   });
@@ -592,7 +588,6 @@ async function writeGenerationRequest(params: {
     confirmationDefaults: params.confirmationDefaults,
     chapterTransferManifest: params.chapterTransferManifest,
     curationTransferManifest: computeCurationTransferManifest({
-      profile: params.confirmationDefaults.curationProfile,
       collectionBookKeys: params.collectionBookKeys,
       affectedBookKeys: params.affectedBookKeys,
       affectedChapterCount: params.chapterTransferManifest?.totals.chapterCount ?? 0,
@@ -670,8 +665,6 @@ export type PrepareUpdateOptions = {
   /** Omitted (or empty) to reuse the Collection's last authoritative `sourceInputs` (product-spec §8.1 "更新 Collection"). */
   readonly inputExpressions?: readonly string[];
   readonly rebuildBookKeys?: readonly string[];
-  /** Optional semantic profile transition; authority profile is reused when omitted. */
-  readonly profile?: "quick" | "standard" | "deep";
   readonly recurate?: boolean;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   /**
@@ -729,9 +722,6 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
   const initialInputSnapshot = buildInputSnapshot(snapshot.sourceInputs, eligibleFiles, changeSet);
 
   const runId = generateRunId();
-  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${runId}/curation-profile.json`), {
-    profile: options.profile ?? located.collection.curationProfile,
-  });
   await persistRebuildBookKeys(workspaceRoot, runId, rebuildBookKeys);
   const createdAt = nowIso(options.clock);
   const candidateRoot = `.work/collections/${runId}/compiled`;
@@ -763,9 +753,8 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     generationDecision: null,
   } as const;
 
-  const targetProfile = options.profile ?? located.collection.curationProfile;
   const hasSourceChanges = changeSet.added.length > 0 || changeSet.modified.length > 0 || changeSet.removed.length > 0 || changeSet.renamed.length > 0 || changeSet.rebuildRequired.length > 0;
-  if (!hasSourceChanges && (options.recurate === true || targetProfile !== located.collection.curationProfile)) {
+  if (!hasSourceChanges && options.recurate === true) {
     const authorityLockPath = join(located.active.build.authorityRoot, "collections", located.routeKey, "curation.lock.json");
     let previousDescriptorFingerprint: string | null = null;
     try {
@@ -774,21 +763,16 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    const targetCollection = { ...located.collection, curationProfile: targetProfile };
-    const targetDescriptor = buildCurationDescriptor({ workspaceRoot, collection: targetCollection, routeKey: located.routeKey });
+    const targetDescriptor = buildCurationDescriptor({ workspaceRoot, collection: located.collection, routeKey: located.routeKey });
     const recurationRequest = {
       schemaVersion: 1,
       kind: "recuration-required" as const,
-      causes: [
-        ...(targetProfile !== located.collection.curationProfile ? ["profile_changed" as const] : []),
-        ...(options.recurate === true ? ["explicit_recuration" as const] : []),
-      ].sort(),
+      causes: ["explicit_recuration" as const],
       affectedBookKeys: [...located.collection.bookKeys].sort(),
       affectedChapters: [],
       affectedViewKeys: [],
       targetDescriptorFingerprint: targetDescriptor.fingerprint,
       previousDescriptorFingerprint,
-      profileTransition: { from: located.collection.curationProfile, to: targetProfile },
     };
     const recurationRequestHash = hashCanonical(recurationRequest);
     const recurationRequestPath = `.work/collections/${runId}/recuration-request.json`;
@@ -803,7 +787,6 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
       },
       targetDescriptorFingerprint: recurationRequest.targetDescriptorFingerprint,
       previousDescriptorFingerprint: recurationRequest.previousDescriptorFingerprint,
-      profileTransition: recurationRequest.profileTransition,
       recurationRequestHash,
     });
     const generation = await writeGenerationRequest({
@@ -821,7 +804,6 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
         skillOutputPath: located.collection.skillOutputPath.replace(/\/+$/, ""),
         purpose: located.collection.purpose,
         depth: located.collection.depth,
-        curationProfile: targetProfile,
       },
       chapterTransferManifest: null,
       recurationContext,
@@ -1205,7 +1187,6 @@ export async function resolveUpdateSkillConflictChoice(
       skillOutputPath: effectiveSkillPath.relativePath,
       purpose: located.collection.purpose,
       depth: located.collection.depth,
-      curationProfile: await readRunCurationProfile(workspaceRoot, runId),
     },
     chapterTransferManifest: chapterAnalysis?.manifest ?? null,
   });
@@ -1317,17 +1298,11 @@ export async function resolveGenerationConfirmation(
       join(resolve(workspaceRoot), curationRoot),
       located.collection.bookKeys,
     );
-    const candidateLock = await applyConfirmedCurationProfile(
-      workspaceRoot,
-      curationRoot,
-      located.routeKey,
-      generationRequest.confirmationDefaults.curationProfile,
-    );
+    const candidateLock = await refreshCurationDescriptor(workspaceRoot, curationRoot, located.routeKey);
     const authorityManifest = readActiveSourceInventory(located);
     const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
       curationScope: "semantic_recuration",
       authoritySnapshotHash: null,
-      curationProfile: candidateLock.descriptor.profile,
       curationDescriptorFingerprint: candidateLock.descriptor.fingerprint,
       requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"],
       operation: "update",
@@ -1474,18 +1449,12 @@ export async function resolveGenerationConfirmation(
     join(resolve(workspaceRoot), curationRoot),
     located.collection.bookKeys,
   );
-  const candidateLock = await applyConfirmedCurationProfile(
-    workspaceRoot,
-    curationRoot,
-    located.routeKey,
-    generationRequest.confirmationDefaults.curationProfile,
-  );
+  const candidateLock = await refreshCurationDescriptor(workspaceRoot, curationRoot, located.routeKey);
   await pruneRemovedChapterDigests(join(resolve(workspaceRoot), curationRoot), chapterSelection.removedByBook);
   const authorityManifest = readActiveSourceInventory(located);
   const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
     curationScope: "source_changes",
     authoritySnapshotHash: null,
-    curationProfile: candidateLock.descriptor.profile,
     curationDescriptorFingerprint: candidateLock.descriptor.fingerprint,
     requiredStages: chapterAnalysis ? ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"] : ["book-maps", "connections", "presentations", "guides", "quality-review"],
     operation: "update",

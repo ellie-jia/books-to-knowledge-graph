@@ -69,8 +69,6 @@ def build_typescript_argv(operation: str, args: argparse.Namespace) -> list[str]
                     f"--candidate-seed 必须是绝对路径，当前是 {candidate_seed}"
                 )
             argv += ["--candidate-seed", str(candidate_seed.resolve())]
-        if getattr(args, "profile", None) is not None:
-            argv += ["--profile", args.profile]
         if operation == "update":
             for book_key in args.rebuild:
                 argv += ["--rebuild", book_key]

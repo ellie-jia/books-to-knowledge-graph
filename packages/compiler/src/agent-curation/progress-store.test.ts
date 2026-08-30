@@ -9,7 +9,7 @@ import type { AgentCurationProgress } from "@bkg/schema";
 const RUN = `run_${"b".repeat(32)}`;
 const SHA = `sha256:${"b".repeat(64)}`;
 const initial: AgentCurationProgress = {
-  schemaVersion: 1, runId: RUN, requestHash: SHA, profile: "quick",
+  schemaVersion: 1, runId: RUN, requestHash: SHA,
   requiredStages: ["book-maps", "connections"], currentStageIndex: 0, completedStageHashes: [],
   revision: 0, previousHash: null,
 };

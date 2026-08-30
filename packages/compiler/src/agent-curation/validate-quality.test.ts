@@ -9,8 +9,8 @@ describe("quality review registry", () => {
     const byId = Object.fromEntries(QUALITY_FACT_CHECK_IDS.map((id) => [id, { id, applicability: "not_applicable", actualCount: 0, passed: true, evidence: "test" }]));
     const candidateHash = SHA;
     const factsHash = hashCanonical({ byId, candidateHash });
-    const facts = { schemaVersion: 1 as const, byId, candidateHash, factsHash } as Parameters<typeof validateQualityReview>[2];
-    const review = { schemaVersion: 2, profile: "quick", factsHash, notes: [] };
-    expect(validateQualityReview(review, "quick", facts).factsHash).toBe(factsHash);
+    const facts = { schemaVersion: 1 as const, byId, candidateHash, factsHash } as Parameters<typeof validateQualityReview>[1];
+    const review = { schemaVersion: 2, factsHash, notes: [] };
+    expect(validateQualityReview(review, facts).factsHash).toBe(factsHash);
   });
 });

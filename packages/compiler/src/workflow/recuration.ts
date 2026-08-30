@@ -1,16 +1,9 @@
-import { curationProfileSchema, type CurationProfile } from "@bkg/schema";
-
 export type RecurationClassification = "source_changes" | "no_changes" | "awaiting_generation_review";
 
 export function classifyRecuration(options: { readonly sourceChanged: boolean; readonly descriptorChanged: boolean; readonly explicitRecurate: boolean }): RecurationClassification {
   if (options.sourceChanged) return "source_changes";
   if (options.descriptorChanged || options.explicitRecurate) return "awaiting_generation_review";
   return "no_changes";
-}
-
-export function assertProfileTransition(from: CurationProfile | null, to: CurationProfile): void {
-  curationProfileSchema.parse(to);
-  if (from === to) throw new Error("profile 未发生变化；需要显式 --recurate 才能请求同 profile recuration");
 }
 
 export function recurationRequiredStages(options: { readonly digestContractChanged: boolean }): readonly string[] {

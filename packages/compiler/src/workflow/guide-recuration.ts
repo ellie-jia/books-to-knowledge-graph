@@ -143,11 +143,9 @@ export async function prepareGuideRecuration(options: {
       skillOutputPath: located.collection.skillOutputPath.replace(/\/+$/, ""),
       purpose: located.collection.purpose,
       depth: located.collection.depth,
-      curationProfile: located.collection.curationProfile,
     },
     chapterTransferManifest: null,
     curationTransferManifest: computeCurationTransferManifest({
-      profile: located.collection.curationProfile,
       collectionBookKeys: located.collection.bookKeys,
       affectedBookKeys: [],
       affectedChapterCount: 0,
@@ -230,7 +228,6 @@ export async function resolveGuideGenerationConfirmation(options: {
   const requestInput: CurationRequestInput = {
     curationScope: "view_guides",
     authoritySnapshotHash: run.guideRecurationAuthoritySnapshotHash,
-    curationProfile: authorityLock.descriptor.profile,
     curationDescriptorFingerprint: authorityLock.descriptor.fingerprint,
     requiredStages: ["guides", "quality-review"],
     operation: "update",

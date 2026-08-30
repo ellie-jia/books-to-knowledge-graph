@@ -14,7 +14,7 @@ function assessment(candidateRef: string, supportedAcrossBooks: boolean): Promot
 }
 describe("promotion ordering", () => {
   it("orders cross-book supported candidates deterministically", () => {
-    const ordered = orderPromotionAssessments([assessment("alpha/z", false), assessment("alpha/a", true)], "quick");
+    const ordered = orderPromotionAssessments([assessment("alpha/z", false), assessment("alpha/a", true)]);
     expect(ordered.map((item) => item.candidateRef)).toEqual(["alpha/a", "alpha/z"]);
   });
 });

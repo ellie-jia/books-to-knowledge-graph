@@ -186,7 +186,7 @@ async function writeStageOutputs(root: string, run: Extract<WorkflowRun, { statu
   } else {
     const path = `${privateRoot}/quality-review.json`;
     const qualityFacts = JSON.parse(await readFile(join(root, `.work/collections/${run.runId}/agent-curation/requests/quality-facts.json`), "utf8")) as { factsHash: string };
-    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 2, profile: "standard", factsHash: qualityFacts.factsHash, notes: [] }), "utf8");
+    await writeFile(join(root, path), canonicalJsonFile({ schemaVersion: 2, factsHash: qualityFacts.factsHash, notes: [] }), "utf8");
     paths.push(path);
   }
   return Promise.all(paths.map(async (path) => {

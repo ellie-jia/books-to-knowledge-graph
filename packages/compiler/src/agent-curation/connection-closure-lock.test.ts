@@ -88,7 +88,6 @@ function collection(bookKeys: readonly string[] = ["alpha", "beta"]) {
     skillOutputPath: ".agents/skills/fixture-collection",
     purpose: "test replay",
     depth: "study",
-    curationProfile: "standard",
     defaultCanvasPresetKey: "default",
     releasePolicy: {
       minNodeCount: 0,

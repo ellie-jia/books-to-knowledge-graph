@@ -168,7 +168,6 @@ export async function buildAndActivateFixtureCollection(options: {
     skillOutputPath: `.agents/skills/${options.skillName}/`,
     purpose: "synthesis" as const,
     depth: "study" as const,
-    curationProfile: "standard" as const,
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 1, minCrossBookEdgeCount: options.connections?.length ? 1 : 0, minChapterDigestCoverageRatio: 0 },
   };

@@ -2,7 +2,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { describe, expect, it } from "vitest";
-import { bookMapSchema, chapterDigestCurationSchema, collectionCurationSchema, connectionsSchema, viewCurationFileSchema } from "@bkg/schema";
+import { bookMapSchema, chapterDigestCurationSchema, connectionsSchema, viewCurationFileSchema } from "@bkg/schema";
 
 const ROUTE = "regenerative-growing--477e79";
 const BOOKS = ["soil-ecosystems", "urban-balcony-gardening"] as const;
@@ -10,7 +10,14 @@ const CURATION_ROOT = resolve("archive/legacy-authority/2026-08-30/curation");
 
 describe("Gate 7 generic curation authority", () => {
   it("publishes two cross-domain books with complete chapter coverage and a defensible selected graph", async () => {
-    const collection = collectionCurationSchema.parse(parseYaml(await readFile(join(CURATION_ROOT, "collections", ROUTE, "collection.yaml"), "utf8")));
+    // Archived legacy authority predates the profile-free collectionCurationSchema (Task 5) and
+    // still carries curationProfile, so this reads the frozen historical record as plain YAML
+    // rather than through the current, stricter schema.
+    const collection = parseYaml(await readFile(join(CURATION_ROOT, "collections", ROUTE, "collection.yaml"), "utf8")) as {
+      readonly name: string;
+      readonly bookKeys: readonly string[];
+      readonly curationProfile: string;
+    };
     expect(collection.name).toBe("再生种植知识");
     expect(collection.bookKeys).toEqual([...BOOKS]);
     expect(collection.curationProfile).toBe("standard");

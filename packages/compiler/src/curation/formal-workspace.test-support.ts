@@ -406,7 +406,6 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     skillOutputPath: ".agents/skills/curation-test/",
     purpose: "synthesis",
     depth: "study",
-    curationProfile: "deep",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   } as const;
@@ -415,12 +414,10 @@ export async function writeFormalWorkspace(root: string, options: WorkspaceOptio
     schemaVersion: 1 as const,
     collectionId: COLLECTION_ID,
     routeKey,
-    profile: collection.curationProfile,
     agentSkill: { name: "curate-book-collection" as const, skillVersion: "1.0.0", treeHash: `sha256:${"1".repeat(64)}` },
-    contracts: { curationProfile: "2.0.0", chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
+    contracts: { chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
     promptVersions: { chapterDigest: "1.0.0", bookMap: "1.0.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
     dependencyScopes: {
-      curationProfile: ["book-maps", "connections", "presentations", "guides", "quality-review"],
       chapterDigest: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],
       bookMap: ["book-maps", "connections", "presentations", "guides", "quality-review"],
       connections: ["connections", "presentations", "guides", "quality-review"],

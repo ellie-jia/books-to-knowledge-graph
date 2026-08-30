@@ -110,7 +110,6 @@ async function writeOwnerCollection(workspaceRoot: string): Promise<{ readonly s
       "skillOutputPath: .agents/skills/negotiation-strategy/",
       "purpose: synthesis",
       "depth: study",
-      "curationProfile: standard",
       "defaultCanvasPresetKey: full-graph",
       "releasePolicy:",
       "  minNodeCount: 0",

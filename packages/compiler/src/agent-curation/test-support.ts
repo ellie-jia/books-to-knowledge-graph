@@ -112,7 +112,6 @@ export async function seedAgentCurationTestWorkspace(
     skillOutputPath: run.generationDecision?.skillOutputPath ?? `.agents/skills/${skillName}`,
     purpose: "synthesis" as const,
     depth: "study" as const,
-    curationProfile: "standard" as const,
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: bookKeys.length, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 1 },
   };
@@ -123,12 +122,10 @@ export async function seedAgentCurationTestWorkspace(
     schemaVersion: 1 as const,
     collectionId: collection.id,
     routeKey: run.targetRouteKey,
-    profile: collection.curationProfile,
     agentSkill: { name: "curate-book-collection" as const, skillVersion: "1.2.0", treeHash: SHA },
-    contracts: { curationProfile: "2.0.0", chapterDigest: "1.0.0", bookMap: "1.2.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
+    contracts: { chapterDigest: "1.0.0", bookMap: "1.2.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
     promptVersions: { chapterDigest: "1.0.0", bookMap: "1.2.0", connections: "2.0.0", presentations: "1.0.0", viewGuide: "1.0.0", qualityReview: "3.0.0" },
     dependencyScopes: {
-      curationProfile: ["book-maps", "connections", "presentations", "guides", "quality-review"],
       chapterDigest: ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"],
       bookMap: ["book-maps", "connections", "presentations", "guides", "quality-review"],
       connections: ["connections", "presentations", "guides", "quality-review"],
@@ -147,7 +144,6 @@ export async function seedAgentCurationTestWorkspace(
     operation: run.operation,
     curationScope: run.curationScope,
     authoritySnapshotHash: run.curationScope === "view_guides" ? run.guideRecurationAuthoritySnapshotHash : null,
-    curationProfile: collection.curationProfile,
     curationDescriptorFingerprint: hashCanonical(descriptorBase),
     requiredStages: run.curationScope === "view_guides"
       ? ["guides", "quality-review"]
@@ -168,7 +164,6 @@ export async function seedAgentCurationTestWorkspace(
     requiredSelfChecks: ["connections_resolve"],
   });
   const transferManifest = computeCurationTransferManifest({
-    profile: collection.curationProfile,
     collectionBookKeys: bookKeys,
     affectedBookKeys: bookKeys,
     affectedChapterCount: run.affectedChapters.reduce((sum, entry) => sum + entry.chapterKeys.length, 0),
@@ -182,7 +177,7 @@ export async function seedAgentCurationTestWorkspace(
     recurationContext: null,
     anchorResolverFingerprint: "test-resolver",
     inputSnapshot: run.inputSnapshot,
-    confirmationDefaults: { bookKeys, collectionName: collection.name, skillName: collection.skill_name, skillOutputPath: collection.skillOutputPath, purpose: collection.purpose, depth: collection.depth, curationProfile: collection.curationProfile },
+    confirmationDefaults: { bookKeys, collectionName: collection.name, skillName: collection.skill_name, skillOutputPath: collection.skillOutputPath, purpose: collection.purpose, depth: collection.depth },
     chapterTransferManifest: null,
     curationTransferManifest: transferManifest,
     skillConflict: null,

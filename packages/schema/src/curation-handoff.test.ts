@@ -53,7 +53,6 @@ function sourceChangesRequest(overrides: Record<string, unknown> = {}) {
   return {
     curationScope: "source_changes" as const,
     authoritySnapshotHash: null,
-    curationProfile: "standard" as const,
     curationDescriptorFingerprint: `sha256:${"c".repeat(64)}`,
     requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"] as const,
     operation: "update" as const,
@@ -75,7 +74,6 @@ function viewGuidesRequest(overrides: Record<string, unknown> = {}) {
   return {
     curationScope: "view_guides" as const,
     authoritySnapshotHash: `sha256:${"a".repeat(64)}`,
-    curationProfile: "standard" as const,
     curationDescriptorFingerprint: `sha256:${"c".repeat(64)}`,
     requiredStages: ["guides", "quality-review"] as const,
     operation: "update" as const,

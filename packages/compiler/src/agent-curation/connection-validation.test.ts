@@ -74,7 +74,6 @@ function collection(bookKeys: readonly string[]): CollectionCuration {
     skillOutputPath: ".agents/skills/fixture-collection",
     purpose: "test candidate connection validation",
     depth: "study",
-    curationProfile: "standard",
     defaultCanvasPresetKey: "default",
     releasePolicy: {
       minNodeCount: 0,

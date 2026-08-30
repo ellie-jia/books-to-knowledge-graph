@@ -4,7 +4,7 @@ import type { StageRequestInput } from "./stage-request.js";
 
 const SHA = `sha256:${"c".repeat(64)}`;
 const base: StageRequestInput = {
-  runId: `run_${"c".repeat(32)}`, requestHash: SHA, profile: "standard", stage: "connections",
+  runId: `run_${"c".repeat(32)}`, requestHash: SHA, stage: "connections",
   stageIndex: 2, allowedRoot: ".work/collections/run/agent-curation", declaredInputs: ["curation/books/a/book-map.yaml"],
   declaredOutputs: ["curation/collections/connections.yaml"], inputBytes: 10, inputHash: SHA,
   confirmedTransferManifestHash: SHA, execution: { mode: "local", provider: null, model: null },

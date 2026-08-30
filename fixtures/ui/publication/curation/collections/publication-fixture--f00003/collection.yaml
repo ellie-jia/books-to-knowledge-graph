@@ -9,7 +9,6 @@ sourceInputs: [fixtures/ui/publication/books]
 skillOutputPath: .agents/skills/publication-fixture/
 purpose: synthesis
 depth: study
-curationProfile: standard
 defaultCanvasPresetKey: required-publication-preset
 releasePolicy:
   minNodeCount: 4

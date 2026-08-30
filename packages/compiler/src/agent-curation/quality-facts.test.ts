@@ -158,7 +158,6 @@ function processAudit(): ProcessAuditInputs {
 
 function baseQualityInputs(overrides: ConnectionCountOverrides = {}): QualityInputs {
   return {
-    profile: "standard",
     collectionBookKeys: ["alpha", "beta"],
     bookMapFacts: [bookMapFact("alpha"), bookMapFact("beta")],
     bookMapQuality: [retrievalQuality("alpha"), retrievalQuality("beta")],

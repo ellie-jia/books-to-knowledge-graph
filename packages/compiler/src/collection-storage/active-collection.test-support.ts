@@ -51,7 +51,6 @@ export async function createActiveCollectionFixture(params: {
     skillOutputPath: params.skillOutputPath ?? `.agents/skills/${skillName}`,
     purpose: "synthesis",
     depth: "study",
-    curationProfile: "standard",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   });

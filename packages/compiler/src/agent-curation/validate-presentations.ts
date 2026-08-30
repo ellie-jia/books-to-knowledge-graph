@@ -1,7 +1,6 @@
-import { getCurationProfileContract, viewCurationFileSchema, type CurationProfile } from "@bkg/schema";
+import { CURATION_BUDGET, viewCurationFileSchema } from "@bkg/schema";
 
 export type PresentationValidationInput = {
-  readonly profile: CurationProfile;
   readonly bookKeys: readonly string[];
   readonly nodeRefs: ReadonlySet<string>;
   readonly guideRefs: ReadonlySet<string>;
@@ -9,7 +8,7 @@ export type PresentationValidationInput = {
 };
 
 export function validatePresentations(input: PresentationValidationInput): void {
-  const contract = getCurationProfileContract(input.profile);
+  const contract = CURATION_BUDGET;
   let authoredCanvas = 0;
   let methodChains = 0;
   for (const raw of input.views) {

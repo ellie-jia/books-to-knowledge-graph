@@ -207,14 +207,12 @@ describe("assertBookMapRetrievalQuality", () => {
 describe("validateBookMapAssessments", () => {
   it("requires exact one-to-one Digest coverage", () => {
     expect(validateBookMapAssessments({
-      profile: "quick",
       bookKeys: ["alpha"],
       digestCandidateRefs: [selectedAssessment.candidateRef],
       coreCandidateRefs: [selectedAssessment.candidateRef],
       assessments: [selectedAssessment],
     }).selected).toHaveLength(1);
     expect(() => validateBookMapAssessments({
-      profile: "quick",
       bookKeys: ["alpha"],
       digestCandidateRefs: [selectedAssessment.candidateRef, "alpha/ch02/other"],
       coreCandidateRefs: [selectedAssessment.candidateRef],
@@ -234,14 +232,12 @@ describe("validateBookMapAssessments", () => {
       convergenceCandidateRefs: [selectedAssessment.candidateRef, member.candidateRef],
     };
     expect(() => validateBookMapAssessments({
-      profile: "quick",
       bookKeys: ["alpha"],
       digestCandidateRefs: [selectedAssessment.candidateRef, member.candidateRef],
       coreCandidateRefs: [selectedAssessment.candidateRef, member.candidateRef],
       assessments: [asymmetric, member],
     })).toThrow(/对称/);
     expect(() => validateBookMapAssessments({
-      profile: "quick",
       bookKeys: ["alpha"],
       digestCandidateRefs: [selectedAssessment.candidateRef],
       coreCandidateRefs: [selectedAssessment.candidateRef],
@@ -255,7 +251,6 @@ describe("validateBookMapAssessments", () => {
   it("requires every core unit to be selected or explicitly covered by one selected node", () => {
     const detail = keptAssessment("alpha/ch01/method");
     expect(() => validateBookMapAssessments({
-      profile: "quick",
       bookKeys: ["alpha"],
       digestCandidateRefs: [selectedAssessment.candidateRef, detail.candidateRef],
       coreCandidateRefs: [selectedAssessment.candidateRef, detail.candidateRef],
@@ -263,7 +258,6 @@ describe("validateBookMapAssessments", () => {
     })).toThrow(/核心语义单元/);
 
     expect(validateBookMapAssessments({
-      profile: "quick",
       bookKeys: ["alpha"],
       digestCandidateRefs: [selectedAssessment.candidateRef, detail.candidateRef],
       coreCandidateRefs: [selectedAssessment.candidateRef, detail.candidateRef],
@@ -283,7 +277,6 @@ describe("validateBookMapAssessments", () => {
       convergenceCandidateRefs: ["alpha/ch02/core"],
     };
     const base = {
-      profile: "quick" as const,
       bookKeys: ["alpha"],
       digestCandidateRefs: [selectedAssessment.candidateRef, detail.candidateRef],
       coreCandidateRefs: [selectedAssessment.candidateRef, detail.candidateRef],
@@ -310,7 +303,6 @@ describe("validateBookMapAssessments", () => {
       }],
     })).toThrow(/已选/);
     expect(() => validateBookMapAssessments({
-      profile: "quick",
       bookKeys: ["alpha"],
       digestCandidateRefs: [...base.digestCandidateRefs, otherSelected.candidateRef],
       coreCandidateRefs: base.coreCandidateRefs,

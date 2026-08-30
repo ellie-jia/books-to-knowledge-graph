@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
-  "skillVersion": "1.2.1",
-  "profileContractVersion": "2.0.0",
+  "skillVersion": "1.3.0",
   "promptVersions": {
     "chapterDigest": "1.0.0",
     "bookMap": "1.2.0",
@@ -11,7 +10,6 @@
     "qualityReview": "3.0.0"
   },
   "dependencyScopes": {
-    "curationProfile": ["book-maps", "connections", "guides", "presentations", "quality-review"],
     "chapterDigest": ["book-maps", "chapter-digests", "connections", "guides", "presentations", "quality-review"],
     "bookMap": ["book-maps", "connections", "guides", "presentations", "quality-review"],
     "connections": ["connections", "guides", "presentations", "quality-review"],

@@ -9,7 +9,6 @@ import {
 const SHA = `sha256:${"a".repeat(64)}`;
 const base = {
   schemaVersion: 2,
-  profile: "standard",
   collectionBookKeys: ["alpha", "beta"],
   affectedBookKeys: ["alpha"],
   upstreamOutputCeilings: [{

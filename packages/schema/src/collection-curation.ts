@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { curationProfileSchema } from "./curation-profile.js";
 import { generationDepthSchema, generationPurposeSchema } from "./generation-config.js";
 import { countGraphemes } from "./graphemes.js";
 import { semanticKeySchema, semanticRelationTypeSchema } from "./primitives.js";
@@ -31,7 +30,6 @@ export const collectionCurationSchema = z
     skillOutputPath: z.string().min(1),
     purpose: generationPurposeSchema,
     depth: generationDepthSchema,
-    curationProfile: curationProfileSchema,
     defaultCanvasPresetKey: semanticKeySchema,
     releasePolicy: z
       .object({

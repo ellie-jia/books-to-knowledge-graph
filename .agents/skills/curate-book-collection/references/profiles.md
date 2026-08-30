@@ -1,13 +1,12 @@
-# Profiles
+# Curation budget
 
-The machine source is `packages/schema/src/curation-profile.ts`. The three profiles all require
-complete ChapterDigest coverage; their values are upper bounds, never quotas.
+The machine source is `packages/schema/src/curation-budget.ts`. There is exactly one budget —
+no `quick`/`standard`/`deep` selection. Every Collection book requires complete ChapterDigest
+coverage; the values below are upper bounds, never quotas.
 
-| profile | nodes/book | cross-book connections | authored Canvas views | MethodChains | connection disposition |
-|---|---:|---:|---:|---:|---|
-| quick | 20 | 8 | 3 | 1 | required |
-| standard | 50 | 24 | 8 | 3 | required |
-| deep | 100 | 60 | 16 | 6 | required |
+| nodes/book | cross-book connections | authored Canvas views | MethodChains | connection disposition |
+|---:|---:|---:|---:|---|
+| 100 | 60 | 16 | 6 | required |
 
 `full-graph` is Compiler-synthesized and is not counted as an authored view. A one-book Collection
 has no connection disposition, cross-book connection, or bridge view. The Agent must leave defensible

@@ -283,10 +283,6 @@ export async function createHandoffChild(
   await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${handoff.childRunId}/rebuild-book-keys.json`), {
     rebuildBookKeys: [],
   });
-  await writeJsonFile(join(resolve(workspaceRoot), `.work/collections/${handoff.childRunId}/curation-profile.json`), {
-    profile: owner.collection.curationProfile,
-  });
-
   const createdAt = nowIso(params.clock);
   const childRun: WorkflowRun = {
     // Handoff children are constructed directly here; v5 is the persisted review-state contract.

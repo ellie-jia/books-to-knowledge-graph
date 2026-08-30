@@ -183,7 +183,6 @@ async function freshFormalWorkspace(): Promise<string> {
     skillOutputPath: ".agents/skills/guide-recuration",
     purpose: "synthesis",
     depth: "study",
-    curationProfile: "standard",
     defaultCanvasPresetKey: "full-graph",
     releasePolicy: { minNodeCount: 0, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 0 },
   });

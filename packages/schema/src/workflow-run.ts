@@ -445,9 +445,8 @@ export const awaitingConfirmationStateSchema = waitingState("awaiting_confirmati
   presentationRelativePath: workspaceRelativePathSchema,
 });
 
-export const recurationCauseSchema = z.enum(["profile_changed", "skill_changed", "schema_changed", "prompt_changed", "explicit_recuration"]);
+export const recurationCauseSchema = z.enum(["skill_changed", "schema_changed", "prompt_changed", "explicit_recuration"]);
 export const recurationAffectedChapterSchema = z.object({ bookKey: semanticKeySchema, chapterKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1) }).strict();
-export const recurationProfileTransitionSchema = z.object({ from: semanticKeySchema.nullable(), to: semanticKeySchema }).strict();
 export const recurationContextSchema = z.object({
   reason: z.object({
     kind: z.literal("recuration-required"),
@@ -458,7 +457,6 @@ export const recurationContextSchema = z.object({
   }).strict(),
   targetDescriptorFingerprint: sha256Schema,
   previousDescriptorFingerprint: sha256Schema.nullable(),
-  profileTransition: recurationProfileTransitionSchema,
   recurationRequestHash: sha256Schema,
 }).strict();
 

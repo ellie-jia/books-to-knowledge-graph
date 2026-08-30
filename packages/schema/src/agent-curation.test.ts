@@ -8,7 +8,7 @@ const execution = { mode: "local", provider: null, model: null } as const;
 describe("generic Agent curation stage protocol", () => {
   it("accepts a canonical request and completion without raw-text fields", () => {
     const request = {
-      schemaVersion: 1, runId: RUN, requestHash: SHA, profile: "standard", stage: "book-maps", stageIndex: 1,
+      schemaVersion: 1, runId: RUN, requestHash: SHA, stage: "book-maps", stageIndex: 1,
       allowedRoot: ".work/collections/run/curation", declaredInputs: ["curation/books/a/digests.yaml"],
       declaredOutputs: ["agent-curation/candidates/book-maps/a.yaml"], inputBytes: 100, inputHash: SHA,
       confirmedTransferManifestHash: SHA, execution,
@@ -28,7 +28,7 @@ describe("generic Agent curation stage protocol", () => {
 
   it("rejects out-of-order or skipped progress", () => {
     const result = agentCurationProgressSchema.safeParse({
-      schemaVersion: 1, runId: RUN, requestHash: SHA, profile: "standard",
+      schemaVersion: 1, runId: RUN, requestHash: SHA,
       requiredStages: ["connections", "book-maps"], currentStageIndex: 0, completedStageHashes: [], revision: 0, previousHash: null,
     });
     expect(result.success).toBe(false);

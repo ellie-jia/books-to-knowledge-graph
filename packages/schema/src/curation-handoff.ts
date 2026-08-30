@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 import { routeKeySchema } from "./runtime.js";
-import { curationProfileSchema } from "./curation-profile.js";
 import { agentStageSchema, AGENT_STAGE_ORDER } from "./agent-curation.js";
 import { sortedUniqueArray, workflowOperationSchema, workspaceRelativePathSchema } from "./workflow-run.js";
 
@@ -57,7 +56,6 @@ export const curationScopeSchema = z.enum(["source_changes", "view_guides", "sem
 const curationScopeFields = {
   curationScope: curationScopeSchema.default("source_changes"),
   authoritySnapshotHash: sha256Schema.nullable().default(null),
-  curationProfile: curationProfileSchema,
   curationDescriptorFingerprint: sha256Schema,
   requiredStages: z.array(agentStageSchema).min(1).superRefine((stages, ctx) => {
     const indices = stages.map((stage) => AGENT_STAGE_ORDER.indexOf(stage));

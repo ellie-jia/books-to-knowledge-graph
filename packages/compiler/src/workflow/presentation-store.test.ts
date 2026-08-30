@@ -14,7 +14,6 @@ const baseEffectiveConfig = {
   skillOutputPath: ".agents/skills/x",
   purpose: "reference" as const,
   depth: "study" as const,
-  curationProfile: "deep" as const,
 };
 
 const roots: string[] = [];

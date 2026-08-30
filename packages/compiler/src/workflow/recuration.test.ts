@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertProfileTransition, classifyRecuration, recurationRequiredStages } from "./recuration.js";
+import { classifyRecuration, recurationRequiredStages } from "./recuration.js";
 
 describe("semantic recuration precedence", () => {
   it("does not turn source changes into a second recuration confirmation", () => {
@@ -7,8 +7,7 @@ describe("semantic recuration precedence", () => {
     expect(classifyRecuration({ sourceChanged: false, descriptorChanged: true, explicitRecurate: false })).toBe("awaiting_generation_review");
     expect(classifyRecuration({ sourceChanged: false, descriptorChanged: false, explicitRecurate: false })).toBe("no_changes");
   });
-  it("derives a narrower stage closure for profile-only drift", () => {
+  it("derives a narrower stage closure when the digest contract is unchanged", () => {
     expect(recurationRequiredStages({ digestContractChanged: false })).toEqual(["book-maps", "connections", "presentations", "guides", "quality-review"]);
-    expect(() => assertProfileTransition("standard", "standard")).toThrow();
   });
 });

@@ -1,8 +1,7 @@
 import {
-  getCurationProfileContract,
+  CURATION_BUDGET,
   promotionAssessmentFileSchema,
   type BookMap,
-  type CurationProfile,
   type PromotionAssessment,
 } from "@bkg/schema";
 import {
@@ -13,7 +12,6 @@ import {
 import { orderPromotionAssessments } from "./promotion-order.js";
 
 export type BookMapValidationInput = {
-  readonly profile: CurationProfile;
   readonly bookKeys: readonly string[];
   readonly digestCandidateRefs: readonly string[];
   /** Top-level concepts, methods, and mechanisms that must remain visible through the Book Map. */
@@ -85,7 +83,7 @@ export function validateBookMapAssessments(input: BookMapValidationInput): BookM
     if (!input.bookKeys.includes(assessment.candidateRef.split("/", 1)[0]!)) throw new Error(`assessment 引用了未包含的书：${assessment.candidateRef}`);
     if (assessment.decision === "reuse_node" && assessment.targetNodeRef === null) throw new Error("reuse assessment 缺少 targetNodeRef");
   }
-  const selected = orderPromotionAssessments(parsed.filter((assessment) => assessment.decision !== "keep_in_digest" && assessment.reasonCode !== "profile_cap_deferred"), input.profile);
+  const selected = orderPromotionAssessments(parsed.filter((assessment) => assessment.decision !== "keep_in_digest" && assessment.reasonCode !== "profile_cap_deferred"));
   const activeSelectedRefs = new Set(selected.map((assessment) => assessment.candidateRef));
   const coveredBySelectedNode = new Map<string, string>();
   for (const owner of selected) {
@@ -113,8 +111,8 @@ export function validateBookMapAssessments(input: BookMapValidationInput): BookM
     const book = ref.split("/", 1)[0]!;
     perBook.set(book, (perBook.get(book) ?? 0) + 1);
   }
-  const contract = getCurationProfileContract(input.profile);
-  for (const [book, count] of perBook) if (count > contract.maxNodesPerBook) throw new Error(`${book} 超出 ${input.profile} profile 节点上限`);
+  const contract = CURATION_BUDGET;
+  for (const [book, count] of perBook) if (count > contract.maxNodesPerBook) throw new Error(`${book} 超出节点上限`);
   for (const bookKey of input.bookKeys) {
     if ((perBook.get(bookKey) ?? 0) === 0) throw new Error(`${bookKey} 至少需要一个通过证据门槛的精选节点`);
   }

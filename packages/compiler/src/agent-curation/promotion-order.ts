@@ -1,4 +1,4 @@
-import { getCurationProfileContract, type CurationProfile, type PromotionAssessment } from "@bkg/schema";
+import { CURATION_BUDGET, type PromotionAssessment } from "@bkg/schema";
 
 function bookKey(candidateRef: string): string { return candidateRef.split("/", 1)[0]!; }
 function rank(assessment: PromotionAssessment): readonly number[] {
@@ -13,8 +13,8 @@ function rank(assessment: PromotionAssessment): readonly number[] {
   ];
 }
 
-export function orderPromotionAssessments(assessments: readonly PromotionAssessment[], profile: CurationProfile): readonly PromotionAssessment[] {
-  const cap = getCurationProfileContract(profile).maxNodesPerBook;
+export function orderPromotionAssessments(assessments: readonly PromotionAssessment[]): readonly PromotionAssessment[] {
+  const cap = CURATION_BUDGET.maxNodesPerBook;
   const grouped = new Map<string, PromotionAssessment>();
   for (const assessment of assessments) {
     if (assessment.decision === "keep_in_digest") continue;
