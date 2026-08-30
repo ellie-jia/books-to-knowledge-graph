@@ -126,11 +126,12 @@ describe("P1-C1 theme summary product contract", () => {
     });
 
     it("keeps the P1-C narrative and decision appendix tied to the amended summary contract", () => {
-      const p1c = section(productSpec, "#### P1-C：通用 Agent 策展");
+      const p1c = section(productSpec, "#### P1-C / Plan B：通用 Agent 学习综合");
       const decision = snippet(productSpec, "101. 正式 Book Map 主题必须带 `themes[].summary`");
 
-      expect(p1c).toContain("themes[].summary");
-      expect(p1c).toContain("profile 只能影响提升上限与工作量");
+      expect(p1c).toContain("完整主题目录");
+      expect(p1c).toContain("不再存在 `quick | standard | deep`");
+      expect(p1c).toContain("可选 focus");
 
       expect(decision).toContain("themes[].summary");
       expect(decision).toContain("40–320 grapheme");

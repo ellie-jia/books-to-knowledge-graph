@@ -9,11 +9,11 @@ describe("P1-C product contract", () => {
   it("names the generic Agent curation and launch boundary", () => {
     for (const term of [
       "curate-book-collection", retiredRecurationState, "recuration-required",
-      "quick", "standard", "deep", "PromotionAssessment", "eligiblePromotion",
+      "不再存在 `quick | standard | deep`", "PromotionAssessment", "eligiblePromotion",
       "proposedNodeRef", "convergenceCandidateRefs", "upstreamOutputCeilings",
       "supportingCandidateRefs", "核心语义覆盖", "不是节点数量配额",
       "open_collection", "curationTransferManifest", "完成后打开页面",
-      "所有 profile 都覆盖全部可用章节", "CLI 内不嵌入模型 SDK", "Gate 7",
+      "Book Knowledge", "Collection synthesis", "可选 focus", "CLI 内不嵌入模型 SDK", "Gate 7",
     ]) expect(productSpec).toContain(term);
   });
 

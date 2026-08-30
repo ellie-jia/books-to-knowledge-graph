@@ -2,8 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, collectionCurationSchema, curationLockSchema, recurationContextSchema } from "@bkg/schema";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { WORKFLOW_RUN_SCHEMA_VERSION, chapterDigestsLockSchema, curationLockSchema, recurationContextSchema } from "@bkg/schema";
 import type {
   BookKeyAssignment,
   BookKeyAssignmentEntry,
@@ -18,7 +17,7 @@ import type {
   AgentStage,
 } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
-import { persistCurationHandoff, seedCandidateCurationForUpdate } from "./curation-handoff.js";
+import { seedCandidateCurationForUpdate } from "./curation-handoff.js";
 import { captureSourceSnapshot } from "../source-resolution/source-snapshot.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import {
@@ -44,11 +43,9 @@ import { materializeProjectedBookPackage, readOccurrenceDiagnostics } from "../c
 import { canonicalJsonFile } from "../canonical-json.js";
 import { resolveBookPackageForAssignment, resolveNewBookPackage } from "./parser-worker.js";
 import { prepareBookLock } from "./prepare-anchor-locks.js";
-import { materializeChapterChunkRequests, prepareChapterAnalysis, type ChapterAnalysisBook } from "../chapter-analysis/materialize.js";
-import { ChapterInputOversizeError } from "../chapter-analysis/types.js";
-import { requiredSelfChecks } from "../chapter-analysis/self-check-registry.js";
+import { prepareChapterAnalysis, type ChapterAnalysisBook } from "../chapter-analysis/materialize.js";
 import { buildChapterChunkPlan } from "../chapter-analysis/chunk-plan.js";
-import { buildCurationDescriptor, buildCurationLock, parseCurationLock } from "../agent-curation/descriptor.js";
+import { buildCurationDescriptor } from "../agent-curation/descriptor.js";
 import { planChapterReuse } from "../chapter-analysis/reuse.js";
 import { readBookPackageFiles } from "../curation/load-curation.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
@@ -62,8 +59,10 @@ import {
   toSkillConflictRequest,
   validateSkillRename,
 } from "./skill-conflict.js";
-import { completeDirectBuild, type DirectActivationTestHooks } from "./direct-activation.js";
-import { applyRenameToCandidateCuration, deriveRenameRouteKey } from "./route-rename.js";
+import { deriveRenameRouteKey } from "./route-rename.js";
+import { enterBookKnowledgeStage } from "../learning-curation/workflow.js";
+import { readSourceReuseDecisions, writeSourceReuseDecisions } from "./source-reuse-decisions.js";
+import { readLearningFocus, writeLearningFocus } from "./learning-focus.js";
 
 /**
  * Drives an existing Collection's `update` run through the fixed combined-change order
@@ -90,10 +89,6 @@ function nowIso(clock?: () => string): string {
   return (clock ?? (() => new Date().toISOString()))();
 }
 
-function isChapterInputOversize(error: unknown): error is ChapterInputOversizeError {
-  return error instanceof ChapterInputOversizeError;
-}
-
 async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
   await mkdir(dirname(absolutePath), { recursive: true });
   await writeFile(absolutePath, `${JSON.stringify(value)}\n`, "utf8");
@@ -104,22 +99,6 @@ async function writeJsonFile(absolutePath: string, value: unknown): Promise<void
  * used when a recuration needs the descriptor fingerprint recomputed (e.g. the Skill changed)
  * without any change to the collection record itself.
  */
-async function refreshCurationDescriptor(
-  workspaceRoot: string,
-  candidateCurationRoot: string,
-  routeKey: string,
-): Promise<ReturnType<typeof parseCurationLock>> {
-  const root = resolve(workspaceRoot);
-  const collectionPath = join(root, candidateCurationRoot, "collections", routeKey, "collection.yaml");
-  const lockPath = join(root, candidateCurationRoot, "collections", routeKey, "curation.lock.json");
-  const collection = collectionCurationSchema.parse(parseYaml(await readFile(collectionPath, "utf8")));
-  const currentLock = parseCurationLock(await readFile(lockPath, "utf8"));
-  const descriptor = buildCurationDescriptor({ workspaceRoot: root, collection, routeKey });
-  const lock = buildCurationLock(descriptor, currentLock.promotionCommitments);
-  await writeFile(lockPath, `${JSON.stringify(lock)}\n`, "utf8");
-  return lock;
-}
-
 function sha256OfFile(absolutePath: string): Promise<string> {
   return new Promise((resolvePromise, reject) => {
     const hash = createHash("sha256");
@@ -477,14 +456,20 @@ export async function computeConditionalOutcome(params: {
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
 }): Promise<ConditionalOutcome> {
   const { workspaceRoot, runId, inputSnapshot } = params;
+  const explicitReuse = await readSourceReuseDecisions(workspaceRoot, runId);
+  const effectiveChangeSet: ChangeSet = {
+    ...params.changeSet,
+    modified: params.changeSet.modified.filter((entry) => !explicitReuse.has(entry.bookKey)),
+    rebuildRequired: params.changeSet.rebuildRequired.filter((entry) => !explicitReuse.has(entry.bookKey)),
+  };
   const anchorResolverFingerprint = await params.getAnchorResolverFingerprint(workspaceRoot);
-  await processConditionalAnalyze(workspaceRoot, params.candidateRoot, runId, params.changeSet, params.bookKeyAssignment, anchorResolverFingerprint);
+  await processConditionalAnalyze(workspaceRoot, params.candidateRoot, runId, effectiveChangeSet, params.bookKeyAssignment, anchorResolverFingerprint);
 
   const { books: analysisBooks } = await chapterAnalysisBooksForUpdate(
     workspaceRoot,
     params.located,
     params.candidateRoot,
-    params.changeSet,
+    effectiveChangeSet,
     params.bookKeyAssignment,
   );
   const chapterAnalysis = analysisBooks.length > 0
@@ -523,7 +508,7 @@ export async function computeConditionalOutcome(params: {
     skillConflictChoice: null,
     collectionBookKeys: effectiveCollectionBookKeys,
     affectedBookKeys: computeAffectedBookKeys(
-      params.changeSet,
+      effectiveChangeSet,
       params.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [],
     ).filter((bookKey) => effectiveCollectionBookKeys.includes(bookKey)),
     confirmationDefaults: {
@@ -665,6 +650,10 @@ export type PrepareUpdateOptions = {
   /** Omitted (or empty) to reuse the Collection's last authoritative `sourceInputs` (product-spec §8.1 "更新 Collection"). */
   readonly inputExpressions?: readonly string[];
   readonly rebuildBookKeys?: readonly string[];
+  /** Changed-source books that must remain pinned to the predecessor package/knowledge. */
+  readonly keepPreviousBookKeys?: readonly string[];
+  /** Optional learning emphasis; it affects synthesis only, never the reusable whole-book baseline. */
+  readonly focus?: string;
   readonly recurate?: boolean;
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   /**
@@ -718,11 +707,27 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
     ? await computeDescriptorDriftBookKeys(located, located.collection.bookKeys, options.getCurrentParserFingerprint)
     : [];
   const changeSet = classifyChanges(previous, current, { explicitRebuildBookKeys: rebuildBookKeys, descriptorDriftBookKeys });
+  const keepPreviousBookKeys = [...new Set(options.keepPreviousBookKeys ?? [])].sort();
+  if (keepPreviousBookKeys.length !== (options.keepPreviousBookKeys ?? []).length) {
+    throw new UpdateCoordinatorError("keep_previous bookKey 不得重复");
+  }
+  const modifiedBookKeys = new Set(changeSet.modified.map((entry) => entry.bookKey));
+  const invalidKeepPrevious = keepPreviousBookKeys.filter((bookKey) => !modifiedBookKeys.has(bookKey));
+  if (invalidKeepPrevious.length > 0) {
+    throw new UpdateCoordinatorError(
+      `keep_previous 只适用于本次完整文件 hash 已变化的现有书籍：${invalidKeepPrevious.join(", ")}`,
+    );
+  }
+  if (keepPreviousBookKeys.some((bookKey) => rebuildBookKeys.includes(bookKey))) {
+    throw new UpdateCoordinatorError("同一本书不能同时选择 rebuild 与 keep_previous");
+  }
   const changeSetHash = computeChangeSetHash(changeSet);
   const initialInputSnapshot = buildInputSnapshot(snapshot.sourceInputs, eligibleFiles, changeSet);
 
   const runId = generateRunId();
   await persistRebuildBookKeys(workspaceRoot, runId, rebuildBookKeys);
+  await writeSourceReuseDecisions(workspaceRoot, runId, keepPreviousBookKeys);
+  await writeLearningFocus(workspaceRoot, runId, options.focus);
   const createdAt = nowIso(options.clock);
   const candidateRoot = `.work/collections/${runId}/compiled`;
   await hydratePredecessorPackages(workspaceRoot, located, join(resolve(workspaceRoot), candidateRoot));
@@ -789,6 +794,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
       previousDescriptorFingerprint: recurationRequest.previousDescriptorFingerprint,
       recurationRequestHash,
     });
+    const focus = await readLearningFocus(workspaceRoot, runId);
     const generation = await writeGenerationRequest({
       workspaceRoot,
       runId,
@@ -804,6 +810,7 @@ export async function prepareUpdate(options: PrepareUpdateOptions): Promise<Upda
         skillOutputPath: located.collection.skillOutputPath.replace(/\/+$/, ""),
         purpose: located.collection.purpose,
         depth: located.collection.depth,
+        ...(focus ? { focus } : {}),
       },
       chapterTransferManifest: null,
       recurationContext,
@@ -1170,6 +1177,7 @@ export async function resolveUpdateSkillConflictChoice(
   const chapterAnalysis = analysisBooks.length > 0
     ? await prepareChapterAnalysis(workspaceRoot, runId, analysisBooks)
     : null;
+  const focus = await readLearningFocus(workspaceRoot, runId);
   const { requestPath, requestHash } = await writeGenerationRequest({
     workspaceRoot,
     runId,
@@ -1187,6 +1195,7 @@ export async function resolveUpdateSkillConflictChoice(
       skillOutputPath: effectiveSkillPath.relativePath,
       purpose: located.collection.purpose,
       depth: located.collection.depth,
+      ...(focus ? { focus } : {}),
     },
     chapterTransferManifest: chapterAnalysis?.manifest ?? null,
   });
@@ -1205,12 +1214,10 @@ export async function resolveUpdateSkillConflictChoice(
   return { outcome: "awaiting_generation_review", run: advanced.run };
 }
 
-// --- Step 5: resolve generation confirmation -> awaiting_curation or direct activation -------------
+// --- Step 5: resolve generation confirmation -> complete Book Knowledge + synthesis ----------------
 //
-// "需要语义修改时进入 awaiting_curation，否则直接 activate" (product-spec §8.1, direct-activation.ts
-// successor): a pure rename/unchanged update has an empty affectedBookKeys and skips curation
-// entirely; anything with a modified/rebuild-required/removed/newly-added bookKey needs the Agent
-// to review it.
+// Plan B sends every ordinary confirmed update through the reusable Book Knowledge pipeline;
+// unchanged books resolve from the semantic cache and successful synthesis activates directly.
 
 export type ResolveGenerationConfirmationOptions = {
   readonly workspaceRoot: string;
@@ -1219,14 +1226,10 @@ export type ResolveGenerationConfirmationOptions = {
   readonly getAnchorResolverFingerprint: (workspaceRoot: string) => Promise<string>;
   readonly getCurrentParserFingerprint?: (sourceFormat: string, parserProfile: string) => Promise<string | null>;
   readonly clock?: () => string;
-  /** Fault injection for activation recovery tests; production callers omit it. */
-  readonly directActivationTestHooks?: DirectActivationTestHooks;
 };
 
 export type ResolveGenerationConfirmationResult =
-  | { readonly outcome: "awaiting_curation"; readonly run: WorkflowRun }
-  | { readonly outcome: "completed"; readonly run: WorkflowRun }
-  | { readonly outcome: "blocked"; readonly run: WorkflowRun }
+  | { readonly outcome: "awaiting_book_knowledge"; readonly run: WorkflowRun }
   | { readonly outcome: "awaiting_confirmation"; readonly run: WorkflowRun }
   | { readonly outcome: "filesystem_safety_unavailable"; readonly run: WorkflowRun };
 
@@ -1234,7 +1237,7 @@ export async function resolveGenerationConfirmation(
   options: ResolveGenerationConfirmationOptions,
 ): Promise<ResolveGenerationConfirmationResult> {
   const { workspaceRoot, runId, generationDecision } = options;
-  const { run, hash } = await readRun(workspaceRoot, runId);
+  const { run } = await readRun(workspaceRoot, runId);
   if (run.status !== "awaiting_confirmation") {
     throw new UpdateCoordinatorError(`run 必须处于 awaiting_confirmation 状态，当前是 ${run.status}`);
   }
@@ -1251,33 +1254,6 @@ export async function resolveGenerationConfirmation(
   assertGenerationDecisionMatchesRequest(generationRequest, generationDecision);
 
   const locatedBeforeChangeCheck = await locateCollection(workspaceRoot, run.targetCollectionId);
-  // A process may die after activation COMMITTED but before the run CAS. In that state current no
-  // longer equals the recorded predecessor, so recomputing the original change-set against the
-  // newly-active build would report a false stale-source error. Re-enter the deterministic direct
-  // build instead: it accepts only the exact same sealed build/manifest/route, and still rejects a
-  // genuinely different concurrent current via its predecessor check.
-  if (
-    run.predecessor &&
-    (locatedBeforeChangeCheck.active.build.buildId !== run.predecessor.buildId ||
-      locatedBeforeChangeCheck.active.build.manifestHash !== run.predecessor.manifestHash)
-  ) {
-    const retryRouteKey = run.skillConflictChoice?.kind === "rename"
-      ? deriveRenameRouteKey(run.skillConflictChoice.renamedSkillName!, run.targetCollectionId)
-      : undefined;
-    const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
-    const result = await completeDirectBuild({
-      workspaceRoot,
-      runId,
-      anchorResolverFingerprint,
-      skillOutputPath: generationDecision.skillOutputPath,
-      skillName: generationDecision.skillName,
-      generationDecision,
-      ...(retryRouteKey ? { targetRouteKey: retryRouteKey } : {}),
-      ...(options.clock ? { clock: options.clock } : {}),
-      ...(options.directActivationTestHooks ? { testHooks: options.directActivationTestHooks } : {}),
-    });
-    return { outcome: "completed", run: result.run };
-  }
   await assertConfirmedSkillDestinationAuthorized(
     workspaceRoot,
     generationDecision.skillName,
@@ -1286,217 +1262,16 @@ export async function resolveGenerationConfirmation(
     run.skillConflictChoice,
     { allowImplicitSameOwner: run.curationScope === "semantic_recuration" },
   );
-  const { changeSet, located } = await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
-  const addedBookKeys = run.bookKeyAssignment?.entries.map((entry) => entry.bookKey) ?? [];
-  const affectedBookKeys = computeAffectedBookKeys(changeSet, addedBookKeys);
-
-  if (run.curationScope === "semantic_recuration") {
-    const curationRoot = `.work/collections/${runId}/curation`;
-    await seedCandidateCurationForUpdate(
-      workspaceRoot,
-      located.routeKey,
-      join(resolve(workspaceRoot), curationRoot),
-      located.collection.bookKeys,
-    );
-    const candidateLock = await refreshCurationDescriptor(workspaceRoot, curationRoot, located.routeKey);
-    const authorityManifest = readActiveSourceInventory(located);
-    const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
-      curationScope: "semantic_recuration",
-      authoritySnapshotHash: null,
-      curationDescriptorFingerprint: candidateLock.descriptor.fingerprint,
-      requiredStages: ["book-maps", "connections", "presentations", "guides", "quality-review"],
-      operation: "update",
-      routeKey: located.routeKey,
-      candidateBookPackages: located.collection.bookKeys.map((bookKey) => ({ bookKey, candidatePackageDir: `${run.candidateRoot}/books/${bookKey}` })),
-      changedSources: { modified: [], renamed: [], added: [], removed: [], rebuildRequired: [] },
-      affectedBookKeys: [...located.collection.bookKeys].sort(),
-      affectedChapters: [],
-      chapterAnalysisRoot: null,
-      previousAuthorityInventoryHash: hashCanonical(authorityManifest),
-      gateProfile: "normal",
-      candidateCurationRoot: curationRoot,
-      requiredSelfChecks: requiredSelfChecks("source_changes", { includeChapterAnalysis: false }),
-    });
-    const advanced = await casAdvanceRun(workspaceRoot, {
-      ...baseFields(run),
-      status: "awaiting_curation",
-      nextAction: "edit_curation",
-      requestPath,
-      revision: run.revision + 1,
-      previousHash: hash,
-      updatedAt: nowIso(options.clock),
-      generationDecision,
-      affectedBookKeys: [...located.collection.bookKeys].sort(),
-      affectedChapters: [],
-      chapterAnalysisRoot: null,
-      curationRoot,
-      curationRequestHash: request.requestHash,
-      curationBaselineHash,
-    });
-    return { outcome: "awaiting_curation", run: advanced.run };
-  }
-
-  if (affectedBookKeys.length === 0) {
-    // Nothing semantic changed (pure rename/unchanged update) — curation was never seeded for
-    // this run at all (contrast the semantic_recuration branch above, and the chapter-analysis
-    // branch below, which both call seedCandidateCurationForUpdate themselves). Direct activation
-    // always compiles from this run's own candidate curation root, so it must be seeded here,
-    // fresh from current authority, before completeDirectBuild can read it.
-    const curationRoot = `.work/collections/${runId}/curation`;
-    await seedCandidateCurationForUpdate(
-      workspaceRoot,
-      located.routeKey,
-      join(resolve(workspaceRoot), curationRoot),
-      located.collection.bookKeys,
-    );
-    let targetRouteKeyOverride: string | undefined;
-    if (run.skillConflictChoice?.kind === "rename") {
-      const newSkillName = run.skillConflictChoice.renamedSkillName!;
-      if (generationDecision.skillName !== newSkillName) {
-        throw new UpdateCoordinatorError(
-          `run ${runId} 的 rename Skill（${newSkillName}）与已确认的 generationDecision.skillName` +
-            `（${generationDecision.skillName}）不一致`,
-        );
-      }
-      await applyRenameToCandidateCuration(
-        workspaceRoot,
-        runId,
-        run.targetRouteKey,
-        newSkillName,
-        generationDecision.skillOutputPath,
-        generationDecision,
-      );
-      targetRouteKeyOverride = deriveRenameRouteKey(newSkillName, run.targetCollectionId);
-    }
-    const anchorResolverFingerprint = await options.getAnchorResolverFingerprint(workspaceRoot);
-    const result = await completeDirectBuild({
-      workspaceRoot,
-      runId,
-      anchorResolverFingerprint,
-      skillOutputPath: generationDecision.skillOutputPath,
-      skillName: generationDecision.skillName,
-      generationDecision,
-      ...(targetRouteKeyOverride ? { targetRouteKey: targetRouteKeyOverride } : {}),
-      ...(options.clock ? { clock: options.clock } : {}),
-      ...(options.directActivationTestHooks ? { testHooks: options.directActivationTestHooks } : {}),
-    });
-    return { outcome: "completed", run: result.run };
-  }
-
-  const chapterSelection = await chapterAnalysisBooksForUpdate(
+  await recomputeAndVerifyChangeSet(workspaceRoot, run, options.getCurrentParserFingerprint);
+  const targetRouteKey = run.skillConflictChoice?.kind === "rename"
+    ? deriveRenameRouteKey(run.skillConflictChoice.renamedSkillName!, run.targetCollectionId)
+    : run.targetRouteKey;
+  const learningRun = await enterBookKnowledgeStage({
     workspaceRoot,
-    located,
-    run.candidateRoot,
-    changeSet,
-    run.bookKeyAssignment,
-  );
-  const analysisBooks = chapterSelection.books;
-  let chapterAnalysis;
-  if (analysisBooks.length > 0 && generationRequest.chapterTransferManifest === null) {
-    throw new UpdateCoordinatorError("确认后的受影响章节缺少 generation request 传输清单，拒绝继续");
-  }
-  try {
-    chapterAnalysis = generationRequest.chapterTransferManifest === null
-      ? null
-      : await prepareChapterAnalysis(workspaceRoot, runId, analysisBooks);
-  } catch (error) {
-    if (!isChapterInputOversize(error)) throw error;
-    await rm(join(resolve(workspaceRoot), `.work/collections/${runId}/chapter-analysis`), { recursive: true, force: true });
-    const blocked = await casAdvanceRun(workspaceRoot, {
-      ...baseFields(run),
-      status: "blocked",
-      nextAction: null,
-      requestPath: null,
-      revision: run.revision + 1,
-      previousHash: hash,
-      updatedAt: nowIso(options.clock),
-      generationDecision,
-      blockedReason: { code: error.code, message: error.message },
-    });
-    return { outcome: "blocked", run: blocked.run };
-  }
-  if (chapterAnalysis && hashCanonical(chapterAnalysis.manifest) !== hashCanonical(generationRequest.chapterTransferManifest)) {
-    throw new UpdateCoordinatorError("generation request 的章节传输清单与确认后候选 Book Package 不一致，拒绝继续");
-  }
-  if (generationRequest.chapterTransferManifest !== null && chapterAnalysis === null) {
-    throw new UpdateCoordinatorError("generation request 声明了章节传输清单，但没有可分析的候选书");
-  }
-  if (chapterAnalysis) {
-    try {
-      await materializeChapterChunkRequests(workspaceRoot, runId, chapterAnalysis.analysisRoot, analysisBooks, generationDecision);
-    } catch (error) {
-      if (!isChapterInputOversize(error)) throw error;
-      await rm(chapterAnalysis.analysisRoot, { recursive: true, force: true });
-      const blocked = await casAdvanceRun(workspaceRoot, {
-        ...baseFields(run),
-        status: "blocked",
-        nextAction: null,
-        requestPath: null,
-        revision: run.revision + 1,
-        previousHash: hash,
-        updatedAt: nowIso(options.clock),
-        generationDecision,
-        blockedReason: { code: error.code, message: error.message },
-      });
-      return { outcome: "blocked", run: blocked.run };
-    }
-  }
-
-  const curationRoot = `.work/collections/${runId}/curation`;
-  await seedCandidateCurationForUpdate(
-    workspaceRoot,
-    located.routeKey,
-    join(resolve(workspaceRoot), curationRoot),
-    located.collection.bookKeys,
-  );
-  const candidateLock = await refreshCurationDescriptor(workspaceRoot, curationRoot, located.routeKey);
-  await pruneRemovedChapterDigests(join(resolve(workspaceRoot), curationRoot), chapterSelection.removedByBook);
-  const authorityManifest = readActiveSourceInventory(located);
-  const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
-    curationScope: "source_changes",
-    authoritySnapshotHash: null,
-    curationDescriptorFingerprint: candidateLock.descriptor.fingerprint,
-    requiredStages: chapterAnalysis ? ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"] : ["book-maps", "connections", "presentations", "guides", "quality-review"],
-    operation: "update",
-    routeKey: located.routeKey,
-    candidateBookPackages: affectedBookKeys.map((bookKey) => ({
-      bookKey,
-      candidatePackageDir: `${run.candidateRoot}/books/${bookKey}`,
-    })),
-    changedSources: {
-      modified: changeSet.modified.map((entry) => entry.bookKey),
-      renamed: changeSet.renamed.map((entry) => ({
-        previousPath: entry.previousPath,
-        currentPath: entry.currentPath,
-        bookKey: entry.bookKey,
-      })),
-      added: addedBookKeys,
-      removed: changeSet.removed.map((entry) => entry.bookKey),
-      rebuildRequired: changeSet.rebuildRequired.map((entry) => entry.bookKey),
-    },
-    affectedBookKeys: [...affectedBookKeys],
-    affectedChapters: chapterAnalysis?.affectedChapters.map((group) => ({ bookKey: group.bookKey, chapterKeys: [...group.chapterKeys] })) ?? [],
-    chapterAnalysisRoot: chapterAnalysis ? `.work/collections/${runId}/chapter-analysis` : null,
-    previousAuthorityInventoryHash: hashCanonical(authorityManifest),
-    gateProfile: "normal",
-    candidateCurationRoot: curationRoot,
-    requiredSelfChecks: requiredSelfChecks("source_changes", { includeChapterAnalysis: chapterAnalysis !== null }),
-  });
-  const advanced = await casAdvanceRun(workspaceRoot, {
-    ...baseFields(run),
-    status: "awaiting_curation",
-    nextAction: "edit_curation",
-    requestPath,
-    revision: run.revision + 1,
-    previousHash: hash,
-    updatedAt: nowIso(options.clock),
+    runId,
     generationDecision,
-    affectedBookKeys: [...affectedBookKeys],
-    affectedChapters: chapterAnalysis?.affectedChapters.map((group) => ({ bookKey: group.bookKey, chapterKeys: [...group.chapterKeys] })) ?? [],
-    chapterAnalysisRoot: chapterAnalysis ? `.work/collections/${runId}/chapter-analysis` : null,
-    curationRoot,
-    curationRequestHash: request.requestHash,
-    curationBaselineHash,
+    targetRouteKey,
+    ...(options.clock ? { clock: options.clock } : {}),
   });
-  return { outcome: "awaiting_curation", run: advanced.run };
+  return { outcome: "awaiting_book_knowledge", run: learningRun };
 }

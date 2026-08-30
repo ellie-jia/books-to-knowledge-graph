@@ -69,9 +69,15 @@ def build_typescript_argv(operation: str, args: argparse.Namespace) -> list[str]
                     f"--candidate-seed 必须是绝对路径，当前是 {candidate_seed}"
                 )
             argv += ["--candidate-seed", str(candidate_seed.resolve())]
+        if operation == "build" and getattr(args, "focus", None) is not None:
+            argv += ["--focus", args.focus]
         if operation == "update":
             for book_key in args.rebuild:
                 argv += ["--rebuild", book_key]
+            for book_key in args.keep_previous:
+                argv += ["--keep-previous", book_key]
+            if args.focus is not None:
+                argv += ["--focus", args.focus]
             if getattr(args, "recurate_guides", False):
                 argv.append("--recurate-guides")
             if getattr(args, "recurate", False):

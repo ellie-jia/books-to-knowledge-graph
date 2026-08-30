@@ -19,7 +19,9 @@ describe("generic Skill contract loader", () => {
     expect(skill.name).toBe("curate-book-collection");
     expect(skill.semanticFiles).toEqual([
       "SKILL.md",
+      "references/book-knowledge.md",
       "references/contract.json",
+      "references/learning-synthesis.md",
       "references/profiles.md",
       "references/quality-rubric.md",
       "references/stages.md",
@@ -59,4 +61,3 @@ describe("generic Skill contract loader", () => {
     expect(() => loadSkillContract(root)).toThrow();
   });
 });
-

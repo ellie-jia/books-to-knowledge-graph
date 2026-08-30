@@ -496,7 +496,7 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
   it("new_key runs analyze and reaches awaiting_generation_review with a real generation request", async () => {
     const workspaceRoot = await freshWorkspace();
     await buildReadyEpub(join(workspaceRoot, "data/books/a.epub"));
-    const { run } = await prepareBuild({ workspaceRoot, inputExpressions: ["data/books"], proposedSkillName: "negotiation-strategy" });
+    const { run } = await prepareBuild({ workspaceRoot, inputExpressions: ["data/books"], proposedSkillName: "negotiation-strategy", focus: "如何处理僵局" });
     if (run.status !== "awaiting_book_keys") throw new Error("unreachable");
     const entry = run.pendingBookKeys[0]!;
 
@@ -514,6 +514,7 @@ describe("resolveBookKeyAssignment — real per-mode processing", () => {
     const requestBytes = await readFile(join(workspaceRoot, result.run.requestPath!), "utf8");
     const request = JSON.parse(requestBytes);
     expect(request.candidateBooks).toEqual([expect.objectContaining({ bookKey: "advantage", traceabilityStatus: "ready" })]);
+    expect(request.confirmationDefaults.focus).toBe("如何处理僵局");
     expect(request.skillConflict).toBeNull();
   }, 30_000);
 

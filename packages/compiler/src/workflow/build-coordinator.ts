@@ -1,8 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
-  collectionCurationSchema,
   WORKFLOW_RUN_SCHEMA_VERSION,
   type BookKeyAssignment,
   type BookKeyAssignmentEntry,
@@ -26,18 +25,13 @@ import {
   summarizeCandidateBooks,
 } from "./generation-request.js";
 import { computeCurationTransferManifest } from "./curation-transfer.js";
-import { persistCurationHandoff } from "./curation-handoff.js";
-import { bootstrapFreshCuration } from "./bootstrap-curation.js";
-import { buildCurationDescriptor } from "../agent-curation/descriptor.js";
-import { computeBookPackageContentFingerprint } from "../curation/book-package-content.js";
-import { readBookPackageFiles } from "../curation/load-curation.js";
 import { runBuildToUpdateHandoff } from "./handoff.js";
 import { locateCollection } from "./locate-collection.js";
 import { resolveBookPackageForAssignment } from "./parser-worker.js";
+import { enterBookKnowledgeStage } from "../learning-curation/workflow.js";
+import { readLearningFocus, writeLearningFocus } from "./learning-focus.js";
 import { prepareBookLock, type BookLockPlanKind } from "./prepare-anchor-locks.js";
-import { materializeChapterChunkRequests, prepareChapterAnalysis, type ChapterAnalysisBook } from "../chapter-analysis/materialize.js";
-import { ChapterInputOversizeError } from "../chapter-analysis/types.js";
-import { requiredSelfChecks } from "../chapter-analysis/self-check-registry.js";
+import { prepareChapterAnalysis, type ChapterAnalysisBook } from "../chapter-analysis/materialize.js";
 import { casAdvanceRun, createRun, generateRunId, readRun } from "./run-store.js";
 import { resolveRunBoundGenerationDecision } from "./generation-decision-resolution.js";
 import {
@@ -54,7 +48,7 @@ import {
  * Drives a brand new `build` run from its first prepare through `awaiting_book_keys` ->
  * (per-bookKey analyze/reuse + anchor lock) -> Skill conflict detection -> either
  * `awaiting_confirmation` (no conflict, or Overwrite/Rename) or a persistent parent/child handoff
- * (Update/Fold-in owner — see `handoff.ts`). Never reaches `awaiting_curation` or `completed`
+ * (Update/Fold-in owner — see `handoff.ts`). Never reaches `awaiting_book_knowledge` or `completed`
  * itself — those stages belong to later tasks. See product-spec.md §8.1 and this repo's P0-F plan
  * Task 15.
  */
@@ -68,10 +62,6 @@ export class BuildCoordinatorError extends Error {
 
 function nowIso(clock?: () => string): string {
   return (clock ?? (() => new Date().toISOString()))();
-}
-
-function isChapterInputOversize(error: unknown): error is ChapterInputOversizeError {
-  return error instanceof ChapterInputOversizeError;
 }
 
 async function writeJsonFile(absolutePath: string, value: unknown): Promise<void> {
@@ -149,6 +139,7 @@ export type PrepareBuildOptions = {
   /** Doubles as the Collection's route slug — must already be a valid kebab-case semantic key. */
   readonly proposedSkillName: string;
   readonly candidateSeedRoot?: string;
+  readonly focus?: string;
   readonly clock?: () => string;
 };
 
@@ -171,6 +162,7 @@ export async function prepareBuild(options: PrepareBuildOptions): Promise<Prepar
   }
 
   const runId = generateRunId();
+  await writeLearningFocus(workspaceRoot, runId, options.focus);
   const collectionId = generateCollectionUuidV7();
   const routeKey = deriveRouteKey(options.proposedSkillName);
 
@@ -256,6 +248,7 @@ async function advanceToAwaitingConfirmation(params: {
   const chapterAnalysis = await prepareChapterAnalysis(workspaceRoot, run.runId, analysisBooks);
   const sortedBookKeys = [...new Set(bookKeys)].sort();
   const skillName = run.targetRouteKey.split("--")[0]!;
+  const focus = await readLearningFocus(workspaceRoot, run.runId);
 
   const request = buildGenerationRequest({
     candidateBooks: [...candidateBooks],
@@ -268,6 +261,7 @@ async function advanceToAwaitingConfirmation(params: {
       skillName,
       skillOutputPath: `${DEFAULT_SKILL_ROOT}/${skillName}`,
       ...DEFAULT_GENERATION_CONFIG,
+      ...(focus ? { focus } : {}),
     },
     chapterTransferManifest: chapterAnalysis.manifest,
     curationTransferManifest: computeCurationTransferManifest({
@@ -370,7 +364,7 @@ async function assertEntryIdentityMatches(
 
 /**
  * `new_key` has no prior `curation/books/<bookKey>/book-map.yaml` yet — the Agent hasn't written
- * curation for it (that happens at a later stage, `awaiting_curation`), so anchor lock
+ * Book Knowledge for it (that happens after confirmation), so anchor lock
  * preparation, which is computed *from* an existing book map's declared source labels, has
  * nothing to compute against and does not apply. Only the two reuse modes touch an existing book.
  */
@@ -563,9 +557,9 @@ export async function resolveBuildGenerationConfirmation(options: {
   readonly runId: string;
   readonly generationDecision: GenerationDecision;
   readonly clock?: () => string;
-}): Promise<{ readonly outcome: "awaiting_curation" | "blocked" | "awaiting_confirmation" | "filesystem_safety_unavailable"; readonly run: WorkflowRun }> {
+}): Promise<{ readonly outcome: "awaiting_book_knowledge" | "blocked" | "awaiting_confirmation" | "filesystem_safety_unavailable"; readonly run: WorkflowRun }> {
   const { workspaceRoot, runId, generationDecision } = options;
-  const { run, hash } = await readRun(workspaceRoot, runId);
+  const { run } = await readRun(workspaceRoot, runId);
   if (run.operation !== "build" || run.status !== "awaiting_confirmation") {
     throw new BuildCoordinatorError(`build run 必须处于 awaiting_confirmation，当前是 ${run.status}`);
   }
@@ -587,140 +581,11 @@ export async function resolveBuildGenerationConfirmation(options: {
     null,
     run.skillConflictChoice,
   );
-  const affectedBookKeys = run.inputSnapshot.files
-    .map((file) => file.bookKey)
-    .filter((bookKey): bookKey is string => bookKey !== null)
-    .sort();
-  const analysisBooks: ChapterAnalysisBook[] = [...new Set(affectedBookKeys)].sort().map((bookKey) => ({
-    bookKey,
-    packageDir: join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey),
-  }));
-  if (generationRequest.chapterTransferManifest === null) {
-    throw new BuildCoordinatorError("build generation request 缺少章节传输清单");
-  }
-  const chapterAnalysisRoot = join(resolve(workspaceRoot), ".work/collections", runId, "chapter-analysis");
-  let confirmedManifest;
-  try {
-    confirmedManifest = await prepareChapterAnalysis(workspaceRoot, runId, analysisBooks);
-  } catch (error) {
-    if (!isChapterInputOversize(error)) throw error;
-    await rm(chapterAnalysisRoot, { recursive: true, force: true });
-    const blocked = await casAdvanceRun(workspaceRoot, {
-      ...baseFields(run),
-      status: "blocked",
-      nextAction: null,
-      requestPath: null,
-      revision: run.revision + 1,
-      previousHash: hash,
-      updatedAt: nowIso(options.clock),
-      generationDecision,
-      blockedReason: { code: error.code, message: error.message },
-    });
-    return { outcome: "blocked", run: blocked.run };
-  }
-  if (hashCanonical(confirmedManifest.manifest) !== hashCanonical(generationRequest.chapterTransferManifest)) {
-    throw new BuildCoordinatorError("generation request 的章节传输清单与确认后候选 Book Package 不一致，拒绝继续");
-  }
-  try {
-    await materializeChapterChunkRequests(workspaceRoot, runId, chapterAnalysisRoot, analysisBooks, generationDecision);
-  } catch (error) {
-    if (!isChapterInputOversize(error)) throw error;
-    await rm(chapterAnalysisRoot, { recursive: true, force: true });
-    const blocked = await casAdvanceRun(workspaceRoot, {
-      ...baseFields(run),
-      status: "blocked",
-      nextAction: null,
-      requestPath: null,
-      revision: run.revision + 1,
-      previousHash: hash,
-      updatedAt: nowIso(options.clock),
-      generationDecision,
-      blockedReason: { code: error.code, message: error.message },
-    });
-    return { outcome: "blocked", run: blocked.run };
-  }
-  const freshCollection = collectionCurationSchema.parse({
-    id: run.targetCollectionId,
-    name: generationDecision.collectionName,
-    description: generationDecision.collectionName,
-    skill_name: generationDecision.skillName,
-    slug: run.targetRouteKey.split("--")[0]!,
-    contentLocale: "zh-CN",
-    bookKeys: [...affectedBookKeys].sort(),
-    sourceInputs: [...run.inputSnapshot.sourceInputs],
-    skillOutputPath: generationDecision.skillOutputPath,
-    purpose: generationDecision.purpose,
-    depth: generationDecision.depth,
-    defaultCanvasPresetKey: "full-graph",
-    releasePolicy: { minNodeCount: affectedBookKeys.length, minCrossBookEdgeCount: 0, minChapterDigestCoverageRatio: 1 },
-  });
-  const descriptor = buildCurationDescriptor({ workspaceRoot, collection: freshCollection, routeKey: run.targetRouteKey });
-  const inventoryBooks = await Promise.all(affectedBookKeys.map(async (bookKey) => {
-    const loaded = await readBookPackageFiles(join(resolve(workspaceRoot), run.candidateRoot, "books", bookKey));
-    return {
-      schemaVersion: 1 as const,
-      bookKey,
-      bookPackageHash: computeBookPackageContentFingerprint(loaded.rawBytes),
-      anchors: loaded.anchors.anchors
-        .map((anchor) => ({ anchorId: anchor.anchorId, chapterKey: anchor.chapterKey, paragraphOrder: anchor.paragraphOrder, textHash: anchor.textHash, previousHash: anchor.previousHash, nextHash: anchor.nextHash }))
-        .sort((left, right) => left.anchorId < right.anchorId ? -1 : left.anchorId > right.anchorId ? 1 : 0),
-    };
-  }));
-  await bootstrapFreshCuration({
+  const learningRun = await enterBookKnowledgeStage({
     workspaceRoot,
     runId,
-    candidateCurationRoot: join(resolve(workspaceRoot), `.work/collections/${runId}/curation`),
-    routeKey: run.targetRouteKey,
-    collection: freshCollection,
-    descriptor,
-    books: inventoryBooks,
-  });
-  const affectedChapters = generationRequest.chapterTransferManifest.books.map((book) => ({
-    bookKey: book.bookKey,
-    chapterKeys: book.chapters.map((chapter) => chapter.chapterKey).sort(),
-  }));
-  const curationRoot = `.work/collections/${runId}/curation`;
-  const { requestPath, request, curationBaselineHash } = await persistCurationHandoff(workspaceRoot, runId, {
-    curationScope: "source_changes",
-    authoritySnapshotHash: null,
-    curationDescriptorFingerprint: descriptor.fingerprint,
-    requiredStages: affectedChapters.length > 0 ? ["chapter-digests", "book-maps", "connections", "presentations", "guides", "quality-review"] : ["book-maps", "connections", "presentations", "guides", "quality-review"],
-    operation: "build",
-    routeKey: run.targetRouteKey,
-    candidateBookPackages: affectedBookKeys.map((bookKey) => ({
-      bookKey,
-      candidatePackageDir: `${run.candidateRoot}/books/${bookKey}`,
-    })),
-    changedSources: {
-      modified: [],
-      renamed: [],
-      added: affectedBookKeys,
-      removed: [],
-      rebuildRequired: [],
-    },
-    affectedBookKeys,
-    affectedChapters,
-    chapterAnalysisRoot: `.work/collections/${runId}/chapter-analysis`,
-    previousAuthorityInventoryHash: null,
-    gateProfile: "normal",
-    candidateCurationRoot: curationRoot,
-    requiredSelfChecks: requiredSelfChecks("source_changes"),
-  });
-  const advanced = await casAdvanceRun(workspaceRoot, {
-    ...baseFields(run),
-    status: "awaiting_curation",
-    nextAction: "edit_curation",
-    requestPath,
-    revision: run.revision + 1,
-    previousHash: hash,
-    updatedAt: nowIso(options.clock),
     generationDecision,
-    affectedBookKeys,
-    affectedChapters,
-    chapterAnalysisRoot: `.work/collections/${runId}/chapter-analysis`,
-    curationRoot,
-    curationRequestHash: request.requestHash,
-    curationBaselineHash,
+    ...(options.clock ? { clock: options.clock } : {}),
   });
-  return { outcome: "awaiting_curation", run: advanced.run };
+  return { outcome: "awaiting_book_knowledge", run: learningRun };
 }

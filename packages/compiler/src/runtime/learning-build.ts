@@ -91,6 +91,7 @@ export type LearningBuildBookInput = {
   readonly packageId: string;
   readonly packageTreeHash: string;
   readonly occurrenceDiagnostics: OccurrenceDiagnosticsReference;
+  readonly sourceReuseDecision?: "reuse" | "reparse_and_regenerate" | "reuse_explicitly";
 };
 
 export type PrepareLearningBuildOptions = {
@@ -105,6 +106,12 @@ export type PrepareLearningBuildOptions = {
   readonly books: readonly LearningBuildBookInput[];
   readonly synthesis: CollectionLearningSynthesis;
   readonly curationFingerprint: string;
+  /**
+   * The active build observed when the workflow started. Supplying it binds activation to that
+   * original predecessor across resumptions. Omit it only for callers that intentionally capture
+   * the current predecessor when preparation begins.
+   */
+  readonly expectedPredecessor?: BuildPredecessor | null;
   readonly portableExcerptPolicy?: Partial<PortableExcerptPolicy>;
   /**
    * ADR 0007's Collection-local ledger. Optional because ordinary `prepareLearningBuild` tests
@@ -249,9 +256,12 @@ export async function prepareLearningBuild(options: PrepareLearningBuildOptions)
   const activeBefore = (await listActiveCollectionContexts(options.workspaceRoot)).find(
     (context) => context.collection.id === options.collectionId,
   );
-  const predecessor: BuildPredecessor | null = activeBefore
+  const capturedPredecessor: BuildPredecessor | null = activeBefore
     ? { buildId: activeBefore.build.buildId, manifestHash: activeBefore.build.manifestHash }
     : null;
+  const predecessor = options.expectedPredecessor !== undefined
+    ? options.expectedPredecessor
+    : capturedPredecessor;
 
   const compileInput = adaptSynthesisToCompileInput({
     routeKey: options.routeKey,
@@ -287,7 +297,7 @@ export async function prepareLearningBuild(options: PrepareLearningBuildOptions)
     const stagedSkillRoot = join(skillStagingRoot, "dist");
 
     const bookManifestBooks = options.books
-      .map(({ book, relativePath, packageId, packageTreeHash, occurrenceDiagnostics }) => ({
+      .map(({ book, relativePath, packageId, packageTreeHash, occurrenceDiagnostics, sourceReuseDecision }) => ({
         bookKey: book.bookSlug,
         relativePath,
         sourceSha256: book.loadedBook.manifest.sourceSha256,
@@ -297,6 +307,7 @@ export async function prepareLearningBuild(options: PrepareLearningBuildOptions)
         packageId,
         packageTreeHash,
         occurrenceId: occurrenceDiagnostics.occurrenceId,
+        ...(sourceReuseDecision ? { sourceReuseDecision } : {}),
       }))
       .sort((left, right) => left.bookKey.localeCompare(right.bookKey));
 

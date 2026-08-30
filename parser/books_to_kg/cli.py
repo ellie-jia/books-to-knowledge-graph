@@ -84,6 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("inputs", nargs="*", help="目录、文件或 glob；与 --resume 互斥，二者必须恰好提供一个")
     build.add_argument("--skill-name", help="首次 build 必填的 kebab-case Skill 名称")
     build.add_argument("--candidate-seed", help="可选的 semantic YAML seed 绝对路径")
+    build.add_argument("--focus", help="可选的 Collection 学习重点；只影响跨书综合，不改变单书基线")
     build.add_argument("--resume", metavar="RUN_ID", help="恢复既有 build run；与位置 inputs 互斥")
     build.add_argument("--workspace", required=True, help="工作区绝对路径")
     build.add_argument("--json", action="store_true", help="stdout 输出 canonical workflow response JSON")
@@ -97,6 +98,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="强制重新解析实际未变化的来源；可重复；只允许 update 的 prepare 形态",
+    )
+    update.add_argument("--focus", help="可选的 Collection 学习重点；只影响跨书综合，不改变单书基线")
+    update.add_argument(
+        "--keep-previous",
+        metavar="BOOK_KEY",
+        action="append",
+        default=[],
+        help="源文件 hash 已变化时明确继续使用上一版 package/knowledge；可重复；不会把新文件视为旧文件",
     )
     update.add_argument("--resume", metavar="RUN_ID", help="恢复既有 update run；与 target/inputs/--rebuild 互斥")
     update.add_argument("--workspace", required=True, help="工作区绝对路径")

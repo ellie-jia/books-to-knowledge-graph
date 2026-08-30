@@ -1,4 +1,8 @@
-# Stage contract
+# Legacy stage contract
+
+This table is used only by runs whose structured state is `awaiting_curation`. Plan B runs use the
+Book Knowledge and Collection Synthesis contracts in `book-knowledge.md` and
+`learning-synthesis.md`; do not translate those runs into these stages.
 
 Each stage is prepared and validated through the internal `agent-curation` action runner. Requests
 are hash-bound, resumable, and limited to the declared candidate roots.

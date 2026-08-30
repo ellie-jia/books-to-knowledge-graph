@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "skillVersion": "1.3.0",
+  "skillVersion": "2.0.0",
   "promptVersions": {
     "chapterDigest": "1.0.0",
     "bookMap": "1.2.0",

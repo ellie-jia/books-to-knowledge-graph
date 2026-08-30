@@ -6,6 +6,7 @@ export { generationDepthSchema, generationPurposeSchema } from "./generation-con
 import { sha256Schema, semanticKeySchema } from "./primitives.js";
 import { collectionIdSchema, routeKeySchema } from "./runtime.js";
 import { collectionBuildIdSchema } from "./collection-storage.js";
+import { bookKnowledgeIdSchema } from "./book-knowledge.js";
 
 /**
  * `.work/collections/<runId>/workflow-run.json` schema. This is the *internal*, fully detailed
@@ -226,6 +227,7 @@ export const generationDecisionSchema = z
     /** V1 only ships the synthesis purpose described in product-spec §8.1; not a free-form enum. */
     purpose: generationPurposeSchema,
     depth: generationDepthSchema,
+    focus: z.string().trim().min(1).max(500).nullable().optional(),
     executionMode: executionModeSchema,
     /** Required (non-null) exactly when executionMode is "remote"; CLI must never guess this. */
     provider: z.string().min(1).nullable(),
@@ -490,6 +492,32 @@ export const awaitingCurationStateSchema = waitingState("awaiting_curation", "ed
   curationBaselineHash: sha256Schema,
 });
 
+const learningBookBindingSchema = z.object({
+  bookKey: semanticKeySchema,
+  knowledgeId: bookKnowledgeIdSchema,
+}).strict();
+
+export const awaitingBookKnowledgeStateSchema = waitingState(
+  "awaiting_book_knowledge",
+  "generate_book_knowledge",
+  {
+    learningRoot: workspaceRelativePathSchema,
+    learningManifestHash: sha256Schema,
+    pendingBookKeys: sortedUniqueArray(semanticKeySchema, (key) => key, 1),
+    completedBookKnowledge: sortedUniqueArray(learningBookBindingSchema, (entry) => entry.bookKey),
+  },
+);
+
+export const awaitingCollectionSynthesisStateSchema = waitingState(
+  "awaiting_collection_synthesis",
+  "generate_collection_synthesis",
+  {
+    learningRoot: workspaceRelativePathSchema,
+    learningManifestHash: sha256Schema,
+    bookKnowledge: sortedUniqueArray(learningBookBindingSchema, (entry) => entry.bookKey, 1),
+  },
+);
+
 export const handoffPendingStateSchema = z
   .object({
     ...runIdentityShape,
@@ -522,6 +550,8 @@ export const workflowRunSchema = z.discriminatedUnion("status", [
   awaitingGenerationReviewStateSchema,
   awaitingConfirmationStateSchema,
   awaitingCurationStateSchema,
+  awaitingBookKnowledgeStateSchema,
+  awaitingCollectionSynthesisStateSchema,
   handoffPendingStateSchema,
   handedOffStateSchema,
   awaitingHandoffActivationStateSchema,

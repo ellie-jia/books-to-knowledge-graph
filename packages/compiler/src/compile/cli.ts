@@ -46,6 +46,12 @@ import {
 } from "../skill-evaluation/review.js";
 import { prepareFormalSkillEvaluation } from "../skill-evaluation/prepare.js";
 import { validateSkillEvaluation } from "../skill-evaluation/validate.js";
+import {
+  completeLearningBook,
+  completeLearningSynthesis,
+  inspectLearningAgentWork,
+  prepareLearningAgentWork,
+} from "../learning-curation/runner.js";
 
 export type CompileCliDeps = {
   readonly workspaceRoot: string;
@@ -102,7 +108,7 @@ function assertAbsoluteWorkspace(command: string, value: string): string {
 // grammar onto the other before spawning this process, never the other way around.
 
 export type WorkflowInvocation =
-  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly skillName: string; readonly candidateSeedRoot: string | null; readonly workspaceRoot: string; readonly json: boolean }
+  | { readonly mode: "prepare"; readonly operation: "build"; readonly inputs: readonly string[]; readonly skillName: string; readonly candidateSeedRoot: string | null; readonly focus?: string; readonly workspaceRoot: string; readonly json: boolean }
   | { readonly mode: "resume"; readonly operation: "build"; readonly runId: string; readonly workspaceRoot: string; readonly json: boolean }
   | {
       readonly mode: "prepare";
@@ -110,6 +116,8 @@ export type WorkflowInvocation =
       readonly target: string;
       readonly inputs: readonly string[];
       readonly rebuildBookKeys: readonly string[];
+      readonly keepPreviousBookKeys: readonly string[];
+      readonly focus?: string;
       readonly recurateGuides: boolean;
       readonly recurate?: boolean;
       readonly workspaceRoot: string;
@@ -131,7 +139,8 @@ export function parseWorkflowInvocation(
   if (operation === "build") {
     const skillName = readFlag(args, "skill-name");
     const candidateSeed = readFlag(args, "candidate-seed");
-    const hasPrepareFields = inputs.length > 0 || skillName !== undefined || candidateSeed !== undefined;
+    const focus = readFlag(args, "focus");
+    const hasPrepareFields = inputs.length > 0 || skillName !== undefined || candidateSeed !== undefined || focus !== undefined;
     if (hasResume && hasPrepareFields) {
       throw new Error("build：--resume 不得与 --input/--skill-name/--candidate-seed 同时出现（prepare/resume 互斥）");
     }
@@ -151,6 +160,7 @@ export function parseWorkflowInvocation(
       inputs,
       skillName,
       candidateSeedRoot: candidateSeed ?? null,
+      ...(focus ? { focus } : {}),
       workspaceRoot,
       json,
     };
@@ -159,12 +169,18 @@ export function parseWorkflowInvocation(
   const target = readFlag(args, "target");
   const rebuildBookKeys = readFlags(args, "rebuild");
   assertNoDuplicateValues("update", "rebuild", rebuildBookKeys);
+  const keepPreviousBookKeys = readFlags(args, "keep-previous");
+  const focus = readFlag(args, "focus");
+  assertNoDuplicateValues("update", "keep-previous", keepPreviousBookKeys);
   const recurateGuides = args.includes("--recurate-guides");
   const recurate = args.includes("--recurate");
-  if ((recurateGuides || recurate) && (inputs.length > 0 || rebuildBookKeys.length > 0)) {
-    throw new Error("update：--recurate-guides 只能与 target 一起使用，不能与 --input/--rebuild 同时出现");
+  if (recurateGuides && focus !== undefined) {
+    throw new Error("update：--focus 只用于完整学习综合，不能与仅重做导读的 --recurate-guides 同时出现");
   }
-  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0 || recurateGuides || recurate;
+  if ((recurateGuides || recurate) && (inputs.length > 0 || rebuildBookKeys.length > 0 || keepPreviousBookKeys.length > 0)) {
+    throw new Error("update：--recurate-guides/--recurate 只能与 target 一起使用，不能与 --input/--rebuild/--keep-previous 同时出现");
+  }
+  const hasPrepareFields = target !== undefined || inputs.length > 0 || rebuildBookKeys.length > 0 || keepPreviousBookKeys.length > 0 || focus !== undefined || recurateGuides || recurate;
   if (hasResume && hasPrepareFields) {
     throw new Error("update：--resume 不得与 --target/--input/--rebuild/--recurate 同时出现（prepare/resume 互斥）");
   }
@@ -178,6 +194,8 @@ export function parseWorkflowInvocation(
     target,
     inputs,
     rebuildBookKeys,
+    keepPreviousBookKeys,
+    ...(focus ? { focus } : {}),
     recurateGuides,
     ...(recurate ? { recurate } : {}),
     workspaceRoot,
@@ -217,14 +235,15 @@ export function renderWorkflowResponse(response: WorkflowCliResponse, json: bool
  * （文件末尾的 isEntrypoint 分支）总是把它原样留在传给 main() 的 argv 里，即使各命令自己的
  * 逻辑从不读它——workspaceRoot 权威地来自 deps.workspaceRoot。
  */
-const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "confirm"]);
+const REPEATED_FLAGS = new Set(["route", "input", "rebuild", "keep-previous", "confirm"]);
 const BOOLEAN_FLAGS = new Set(["allow-fixture", "json", "recurate-guides", "recurate"]);
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
-  build: ["input", "skill-name", "candidate-seed", "resume", "workspace", "json"],
-  update: ["target", "input", "rebuild", "resume", "workspace", "json", "recurate-guides", "recurate"],
+  build: ["input", "skill-name", "candidate-seed", "focus", "resume", "workspace", "json"],
+  update: ["target", "input", "rebuild", "keep-previous", "focus", "resume", "workspace", "json", "recurate-guides", "recurate"],
   "open-collections": [],
   "open-collection": ["run-id", "view", "workspace"],
   "agent-curation": ["run-id", "stage", "completion", "confirm", "workspace", "json"],
+  "learning-curation": ["run-id", "book", "provider", "model", "workspace", "json"],
   resolve: ["collection", "source", "context", "workspace", "json"],
   "skill-eval": ["workspace", "suite", "run", "case", "attempt", "phase", "json"],
   "import-legacy-seeds": ["route", "workspace", "json"],
@@ -438,6 +457,7 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
       workspaceRoot: invocation.workspaceRoot,
       inputExpressions: invocation.inputs,
       proposedSkillName: invocation.skillName,
+      ...(invocation.focus ? { focus: invocation.focus } : {}),
       ...(invocation.candidateSeedRoot ? { candidateSeedRoot: invocation.candidateSeedRoot } : {}),
       ...(deps.clock ? { clock: deps.clock } : {}),
     });
@@ -456,6 +476,8 @@ async function runWorkflowCommand(invocation: WorkflowInvocation, deps: CompileC
     target: invocation.target,
     ...(invocation.inputs.length > 0 ? { inputExpressions: invocation.inputs } : {}),
     rebuildBookKeys: invocation.rebuildBookKeys,
+    keepPreviousBookKeys: invocation.keepPreviousBookKeys,
+    ...(invocation.focus ? { focus: invocation.focus } : {}),
     ...(invocation.recurate ? { recurate: true } : {}),
     getAnchorResolverFingerprint: deps.getAnchorResolverFingerprint,
     getCurrentParserFingerprint,
@@ -538,6 +560,31 @@ async function runAgentCurationCommand(args: readonly string[], deps: CompileCli
     readFlag(rest, "completion"),
     parseBookQualifiedAnchorConfirmations(confirmAnchorValues),
   );
+}
+
+async function runLearningCurationCommand(args: readonly string[], deps: CompileCliDeps): Promise<Record<string, unknown>> {
+  const [subcommand, ...rest] = args;
+  if (!subcommand || !["inspect", "prepare-books", "complete-book", "complete-synthesis"].includes(subcommand)) {
+    throw new Error("learning-curation：命令必须是 inspect|prepare-books|complete-book|complete-synthesis");
+  }
+  assertWellFormedArgs("learning-curation", rest);
+  if (!rest.includes("--json")) throw new Error("learning-curation：必须显式传入 --json");
+  const runId = requireFlag(rest, "run-id");
+  const has = (name: string) => readFlag(rest, name) !== undefined;
+  if (subcommand === "inspect") {
+    if (has("book") || has("provider") || has("model")) throw new Error("learning-curation inspect：不接受 --book/--provider/--model");
+    return inspectLearningAgentWork(deps.workspaceRoot, runId);
+  }
+  if (subcommand === "prepare-books") {
+    if (has("book")) throw new Error("learning-curation prepare-books：不接受 --book");
+    return prepareLearningAgentWork(deps.workspaceRoot, runId, requireFlag(rest, "provider"), requireFlag(rest, "model"));
+  }
+  if (subcommand === "complete-book") {
+    if (has("provider") || has("model")) throw new Error("learning-curation complete-book：不接受 --provider/--model");
+    return completeLearningBook(deps.workspaceRoot, runId, requireFlag(rest, "book"));
+  }
+  if (has("book") || has("provider") || has("model")) throw new Error("learning-curation complete-synthesis：不接受 --book/--provider/--model");
+  return completeLearningSynthesis(deps.workspaceRoot, runId);
 }
 
 /**
@@ -655,6 +702,11 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         console.log(canonicalJson(result));
         return 0;
       }
+      case "learning-curation": {
+        const result = await runLearningCurationCommand(rest, deps);
+        console.log(canonicalJson(result));
+        return 0;
+      }
       case "skill-eval": {
         const result = await runSkillEvaluationCommand(rest, deps);
         console.log(canonicalJson(result));
@@ -690,7 +742,7 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         return 0;
       }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds, migrate-package-tree-hashes, rebuild-experiment, prune-builds, gc-library`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, agent-curation, learning-curation, skill-eval, import-legacy-seeds, migrate-package-tree-hashes, rebuild-experiment, prune-builds, gc-library`);
     }
     return 0;
   } catch (error) {

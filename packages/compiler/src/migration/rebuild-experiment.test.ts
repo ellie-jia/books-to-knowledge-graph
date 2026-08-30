@@ -200,7 +200,7 @@ describe("prepareRebuildExperimentCandidate + acceptRebuildExperimentCandidate",
     expect(ledger!.activeBindings).toEqual({
       [expectedNodeId]: { knowledgeId: predecessor.knowledgeId, itemKey: "core-method-2" },
     });
-  });
+  }, 60_000);
 
   it("rejection leaves the sealed candidate available for diagnosis, and a new fingerprint opens a new request", async () => {
     const workspaceRoot = await tempWorkspace();

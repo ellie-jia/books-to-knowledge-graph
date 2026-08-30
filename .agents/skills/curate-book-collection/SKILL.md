@@ -31,6 +31,12 @@ Collection and Skill identity unless the user explicitly requests a rename. Do n
 versions, identity reuse, curation budgets, or other technical defaults. Exact-source reuse and
 incompatible rebuild behavior are automatic workflow decisions.
 
+When a tracked book's complete source hash changes, default to parsing it again and generating a
+new Book Knowledge baseline. Use update's repeated `--keep-previous <BOOK_KEY>` only when the user
+explicitly asks to keep that book's prior parsing and nodes. An optional `--focus <TEXT>` may add a
+learning emphasis to Collection synthesis; it never narrows or invalidates the reusable whole-book
+baseline.
+
 There is one fixed curation budget (see `references/profiles.md`) — never ask the user to choose one,
 and never present it as a setting. `parserProfile` is a separate, deterministic identity fixed by each
 book's own format and the code that parsed it; it is never a user choice and never changes based on
@@ -48,14 +54,31 @@ with `present-confirmation` and **end the current turn** again. Approval is vali
 presentation revision and destination shown in that later turn.
 
 Follow only the structured JSON fields `status`, `nextAction`, `runId`, `requestPath`, and
-`targetRouteKey` until the workflow pauses or reaches `awaiting_curation`.
+`targetRouteKey`. New semantic builds enter `awaiting_book_knowledge`; never redirect them into
+the legacy six-stage curation path.
+
+When `nextAction` is `generate_book_knowledge`, run `learning-curation prepare-books` with the
+actual provider and model identity of this Agent runtime. Read every returned hash-bound request,
+read only its referenced immutable Book Package, and write exactly the declared `candidatePath`
+according to `references/book-knowledge.md`. Then call `learning-curation complete-book` for that
+book. Repeat from the freshly inspected run; cache hits may advance without any Agent-authored
+candidate.
+
+When `nextAction` is `generate_collection_synthesis`, read the hash-bound request and every pinned
+Book Knowledge object, write exactly its `candidatePath` according to
+`references/learning-synthesis.md`, and call `learning-curation complete-synthesis`. Compiler owns
+fallback coverage, validation, sealing, the Plan B ledger, and atomic activation. Never edit a
+request, semantic-library object, ledger, build, `current.json`, `dist`, or installed Skill.
 
 For a pending run, inspect the run first. Verify the required confirmation and consent decisions,
 then read only the reference for the current stage. Prepare one stage, edit only its declared
 candidate outputs, validate it, and repeat until the stage plan is complete. Never parse the
 human-readable summary to choose the next action.
 
-## Staged curation
+## Legacy staged curation
+
+The following protocol applies only when an older run explicitly returns `awaiting_curation` /
+`edit_curation`. It is not the generation path for a new Plan B build.
 
 The canonical stages are `chapter-digests`, `book-maps`, `connections`, `presentations`, `guides`,
 and `quality-review`. Use the machine-readable contract and budget references in this directory.

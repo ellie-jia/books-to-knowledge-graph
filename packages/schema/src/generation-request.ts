@@ -54,6 +54,7 @@ export const generationConfirmationDefaultsSchema = z
     skillOutputPath: workspaceRelativePathSchema,
     purpose: generationPurposeSchema,
     depth: generationDepthSchema,
+    focus: z.string().trim().min(1).max(500).nullable().optional(),
   })
   .strict();
 

@@ -3311,9 +3311,9 @@ Agent/用户输入时停在明确的等待态，由 Agent 完成对应动作后�
 四种互斥形态：
 
 ```text
-build  <INPUT> [<INPUT> ...] --skill-name <SKILL_NAME> [--candidate-seed <ABS>] --workspace <ABS> [--json]
+build  <INPUT> [<INPUT> ...] --skill-name <SKILL_NAME> [--focus <TEXT>] [--candidate-seed <ABS>] --workspace <ABS> [--json]
 build  --resume <RUN_ID>     --workspace <ABS> [--json]
-update <TARGET> [<INPUT> ...] [--rebuild <BOOK_KEY> ...] --workspace <ABS> [--json]
+update <TARGET> [<INPUT> ...] [--rebuild <BOOK_KEY> ...] [--keep-previous <BOOK_KEY> ...] [--focus <TEXT>] --workspace <ABS> [--json]
 update --resume <RUN_ID>      --workspace <ABS> [--json]
 ```
 
@@ -3335,6 +3335,10 @@ uv run --directory parser books-to-knowledge-graph build data/books/优势谈判
   source manifest、workflow receipt、dist 和 Skill owner；
 - `--rebuild <BOOK_KEY>` 只允许出现在 `update` 的 prepare 形态，可重复，用于强制重新解析实际
   未变化的来源（见 §11.1 的 `explicit_rebuild`）；
+- `--keep-previous <BOOK_KEY>` 只允许用于完整文件 hash 已改变的现有书，可重复；它明确固定上一版
+  Book Package/Book Knowledge，不谎称新文件没有变化，也不能与同一本书的 `--rebuild` 并用；
+- `--focus <TEXT>` 是可选学习重点，只影响 Collection synthesis 的附加 focus 视图，不改变或过滤
+  可复用的完整单书 Book Knowledge；
 - `--json` 只切换 stdout 的呈现形式：开启时 stdout 恰为一个 canonical workflow response
   JSON，关闭时是人类摘要；它不改变状态推进、产物或退出码。**Agent 与调用方只消费 JSON
   字段，不解析人类摘要文案判断状态**（见 `AGENTS.md`）。
@@ -3342,7 +3346,7 @@ uv run --directory parser books-to-knowledge-graph build data/books/优势谈判
 以上是 Agent/用户实际输入的 Python 命令行 grammar；它只是外壳。`books-to-knowledge-graph`
 的 `build`/`update` 子命令把已解析的 positional `<INPUT>`/`<TARGET>` 转成一次
 `packages/compiler/src/compile/cli.ts` 子进程调用，flag 化为 `--input`（可重复）/`--target`，
-`--resume`/`--rebuild`/`--workspace`/`--json` 原样传递；prepare 与 resume 互斥的强校验、未知
+`--resume`/`--rebuild`/`--keep-previous`/`--focus`/`--workspace`/`--json` 原样传递；prepare 与 resume 互斥的强校验、未知
 flag、重复 singleton 等只在 TypeScript 侧统一实现一次，Python 层不重复一份规则。子进程的
 `cwd` 固定为代码仓库根（不是 Parser 自身 cwd，也不是 `--workspace` 指向的数据 workspace），
 stdout/stderr/exit code 原样转发给调用方——`--json` 模式下两侧输出的 canonical JSON 因此逐字节
@@ -3376,6 +3380,8 @@ uv run --directory parser books-to-knowledge-graph build --resume run_01k1... --
 | `assign_book_keys` | `.work/collections/<runId>/decisions/book-key-assignment.json` |
 | `choose_skill_conflict` | `.work/collections/<runId>/decisions/skill-conflict-choice.json` |
 | `confirm_generation` | `.work/collections/<runId>/decisions/generation-decision.json` |
+| `generate_book_knowledge` | Agent 按 hash-bound request 写入声明的 `learning-curation/books/<bookKey>/candidate.json`，再调用 `learning-curation complete-book` |
+| `generate_collection_synthesis` | Agent 按 hash-bound request 写入声明的 `learning-curation/synthesis/candidate.json`，再调用 `learning-curation complete-synthesis` |
 | `edit_curation` | `.work/collections/<runId>/curation-complete.json` |
 
 decision 文件必须通过对应 strict Schema，必须引用当前 request hash/decision hash；未知字段、旧 hash、
@@ -3396,6 +3402,8 @@ hash = decision 引用 hash”；同时替换 request 与 decision 也不能改�
 | `awaiting_skill_conflict_choice` | 检测到同名 Skill，需要选择 Update/Fold-in、Overwrite 或 Rename |
 | `awaiting_removal_confirmation` | 检测到来源被删除，需要逐项确认 `remove` 或 `keep_previous` |
 | `awaiting_curation` | 需要 Agent 编辑候选策展（新增/修改书籍或连接） |
+| `awaiting_book_knowledge` | 等待 Agent 为尚未命中内容寻址缓存的书生成完整、逐章、有来源的 Book Knowledge；缓存命中不会调用模型 |
+| `awaiting_collection_synthesis` | 等待 Agent 基于本次固定的 Book Knowledge IDs 生成领域总览、主题、书籍角色、跨书关系和学习视图 |
 | `handoff_pending` / `handed_off` | build 遇到同名 Skill 并选择 Update/Fold-in owner 后，原 build run 的过渡态与不可发布终态 |
 | `awaiting_handoff_activation` | 因 handoff 新建的 update run 在激活前的状态 |
 | `completed` | 直接构建并激活成功：Compiler 编译、封版、原子替换 `current.json` 一步完成，没有独立发布事务 |
@@ -3533,6 +3541,15 @@ uv run --directory parser books-to-knowledge-graph update negotiation-strategy--
 把对应 unchanged 来源显式提升为 `rebuild-required`（reason=`explicit_rebuild`），并把排序后的
 key 列表纳入本次运行的确认摘要与 request hash。build、resume、未知 key 和重复 key 一律拒绝。
 
+若完整文件 hash 已改变、但用户明确要求暂时沿用旧解析和旧节点，则使用 `--keep-previous`：
+
+```fish
+uv run --directory parser books-to-knowledge-graph update negotiation-strategy--a13f2c --keep-previous advantage --workspace $bkg_workspace --json
+```
+
+该选择会写入 build manifest；默认仍是重新解析并生成新基线。`--focus` 可用于新建或完整 update，
+例如 `--focus "如何重新推进僵局"`；它只进入跨书综合 request，不进入单书 request key。
+
 #### 组合变更的唯一等待顺序
 
 一次 update 可能同时出现新增、修改、删除和 Skill 同名冲突。coordinator 固定按以下顺序推进，
@@ -3544,8 +3561,12 @@ key 列表纳入本次运行的确认摘要与 request hash。build、resume、�
 4. 只对 `modified`、`rebuild-required` 和需要重新解析的新增来源运行 Parser；
 5. 检查 Skill ownership，需要选择时进入 `awaiting_skill_conflict_choice`；
 6. 进入 `awaiting_confirmation`，确认生成请求；
-7. 需要语义修改时进入 `awaiting_curation`；否则直接编译、封版并激活，进入终态 `completed`；
-8. `awaiting_curation` 完成提交后同样直接编译、封版并激活到 `completed`——没有独立的最终发布事务。
+7. 确认后进入 `awaiting_book_knowledge`：逐书按 `packageId + Book Knowledge contract` 查缓存，
+   只为未命中的书生成完整基线；同一精确来源和合同在不同 Collection 中复用同一不可变 `knowledgeId`；
+8. 固定全部 `knowledgeId` 后进入 `awaiting_collection_synthesis`，按书单、综合合同和可选 focus 查缓存或生成综合；
+9. Compiler 校验证据、完整章节覆盖、书籍角色、跨书引用和全节点可达性；遗漏节点确定性落入书籍专属区域并写入 review；
+10. 校验通过后直接编译、封版并原子激活到 `completed`，没有独立 publish/review 闸门。旧 run 显式返回
+    `awaiting_curation` 时才继续兼容六阶段协议。
 
 早到的决定一律拒绝：例如尚未完成删除确认时提交 bookKey 或 Skill 选择会被拒绝；任何前序决定
 改变都会使后续确认的 request hash 失效，需要重新确认。
@@ -4900,7 +4921,8 @@ compiled/
 
 library/
 ├── book-packages/                 内容寻址的解析结果与原文；不得进入 dist
-└── book-knowledge/                内容寻址的单书知识基线
+├── book-knowledge/                内容寻址的单书知识基线
+└── collection-syntheses/          由固定 Book Knowledge 集合与生成合同寻址的跨书学习综合
 
 collections/
 └── <routeKey>/current.json        当前 collectionId/buildId/manifestHash 指针
@@ -5468,21 +5490,21 @@ MethodChain 导读与主链顺序一致；桌面和窄屏均能阅读摘要、�
 - P1-B 使用 P1-A 同一 `guide` 合同重新生成受影响推理，不重做前端；
 - 未变化章节复用已确认 Digest，受影响节点、关系和导读通过明确依赖图增量重建。
 
-#### P1-C：通用 Agent 策展
+#### P1-C / Plan B：通用 Agent 学习综合
 
-- 把 P1-A/P1-B 已验证的策展步骤封装为领域无关的项目 Agent Skill；
-- Skill 只处理 P0-F `awaiting_curation` 指向的 candidate root，不直接改写 authority；
-- Agent 生成 ChapterDigest、Book Map、候选跨书连接、最终关系、Canvas/MethodChain
-  和 `guide`，通过 Compiler 校验后提交 P0-F 完成凭证；
-- CLI 内不嵌入模型 SDK；Agent 使用当前宿主的实际 provider/config，并记录生成凭证；
-- 同一文件夹输入支持 `quick | standard | deep` 策展 profile；profile、Schema 与 Prompt
-  版本进入 `curationFingerprint`；
-- 正式 Book Map 主题必须携带来源可追溯的 `themes[].summary`；profile 只能影响提升上限与工作量，
-  不能把主题数量、主题摘要长度之外的合同退化成建议项；
-- 原始书籍未变、但策展合同或 profile 变化时进入 `recuration-required`，只重跑语义策展和
-  受影响编译输出，不重跑 Parser；
-- 至少使用一组非谈判类 EPUB 做通用性验收，禁止在 Prompt、Schema、Compiler 或 UI
-  中硬编码正式 Demo 的书名、问题和关系。
+- 领域无关项目 Skill 处理 `awaiting_book_knowledge` 与 `awaiting_collection_synthesis`；旧 run 的
+  `awaiting_curation` 六阶段流程仅作兼容，不再是普通 build/update 的生成路径；
+- CLI 不嵌入模型 SDK。Agent 使用当前宿主的实际 provider/model，读取 hash-bound request，且只写
+  request 声明的 candidate；Compiler 独占验证、内容 ID、ledger、封版与激活；
+- 每个精确 Book Package 只按固定的完整 Book Knowledge 合同生成一份逐章、有来源的单书基线。
+  不再存在 `quick | standard | deep` 产品 profile，也不让 Collection 主题改变单书基线；
+- Collection synthesis 基于固定 `knowledgeId` 生成领域总览、完整主题目录、每本书角色、跨书关系和
+  topic/question/method-path/book-map/guide/Skill 视图；可选 focus 只能增加视图，不能过滤基线；
+- 原始文件 hash 或 Parser 合同变化会产生新的 `packageId` 并提示重新生成；用户明确要求沿用旧书时，
+  才可继续固定旧 `knowledgeId`。Prompt/Schema/模型合同变化产生新的 request key，旧内容保持不可变；
+- 模型遗漏的合法节点由 Compiler 确定性放入书籍专属区域并记入 review，不为凑覆盖率制造空泛主题；
+- 至少使用一组非谈判类、多格式书籍做通用性验收，禁止在 Prompt、Schema、Compiler 或 UI 中硬编码
+  正式 Demo 的书名、问题和关系。
 
 #### P1-D：策展效率、多格式与大图
 
@@ -5885,8 +5907,9 @@ Licensed under the MIT License
 93. 违反段落上限的手写、过期或合同不匹配候选进入终态 `blocked`，`blockedReason.code` 固定为
     `chapter_input_oversize`，不静默从覆盖率中剔除该章节。下一阶段 P1-C：通用 Agent 策展负责把
     本阶段证明过的流程封装为领域无关 Skill。
-94. P1-C 的项目 Skill 名称固定为 `curate-book-collection`；`quick`、`standard`、`deep` 是唯一
-    profile，所有 profile 都覆盖全部可用章节，profile 上限是上限而不是填充配额。
+94. P1-C / Plan B 的项目 Skill 名称固定为 `curate-book-collection`；普通生成只有一份完整基线合同，
+    不再暴露 `quick`、`standard`、`deep`。所有可用章节都进入 Book Knowledge，Collection 主题只影响
+    后续 synthesis，不影响单书基线。
 95. 每个语义单元必须由一个私有 `PromotionAssessment` 恰好记账；`eligiblePromotion`、
     `proposedNodeRef`、`convergenceCandidateRefs` 与 `valueSignals` 是机器合同字段，私有判断不进入
     Web、Collection Skill 或发布数据。
@@ -6072,9 +6095,9 @@ Licensed under the MIT License
 132. 用户确认后的输入清单 fail-closed：任何一本确认书籍解析失败，run 不得静默跳过后继续发布。
 133. 现有 EPUB 结果必须在 Book Package schema cutover 后做一次受控 rebuild；旧 Book Map/curation
      通过 anchor migration 处理，不能用脚本覆盖 authority。
-134. `curationProfile` 只指 `quick | standard | deep` 的语义策展预算；`parserProfile` 只指标识
-     确定性解析后端的格式配置，例如 `pdf-text-v1`。普通用户无需选择 parser profile，二者不得在
-     Schema、Skill 或用户说明中简称为同一个 `profile`。
+134. `curationProfile` 已从普通 Plan B 生成合同移除；`parserProfile` 只指标识确定性解析后端的格式
+     配置，例如 `pdf-text-v1`，普通用户无需选择。历史 run 可以保留旧 profile 字段用于只读兼容，
+     新的 request、Skill 和 UI 不得再把语义生成档位呈现为用户设置。
 135. v3 Book Package 与旧 SourceManifest 只允许由 workflow 的受限 legacy authority reader
      （返回只读 `LegacyBookAuthorityIdentity`）读取，用于形成迁移输入，是一条单向迁移边界。
      Parser candidate、publication candidate 和最终 authority 一律只接受 v4/新版 SourceManifest，

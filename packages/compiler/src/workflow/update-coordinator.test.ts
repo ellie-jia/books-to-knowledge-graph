@@ -22,7 +22,6 @@ import { sealBuild } from "../collection-storage/sealed-build.js";
 import { collectionBuildManifestSchema } from "@bkg/schema";
 import { stringify as stringifyYaml } from "yaml";
 import { getCurrentAnchorResolverFingerprint } from "../curation/resolver-fingerprint.js";
-import { recoverActivation } from "../activation/transaction.js";
 import { presentConfirmation } from "./generation-request-cli.js";
 import { readRun } from "./run-store.js";
 import {
@@ -1080,8 +1079,69 @@ describe("added book identity assignment", () => {
   }, 30_000);
 });
 
-describe("resolveGenerationConfirmation — awaiting_curation vs direct completion", () => {
-  it("a pure-rename update (no semantic impact) goes straight to completed, skipping curation", async () => {
+describe("resolveGenerationConfirmation — Plan B learning handoff", () => {
+  it("keeps the predecessor package only for an explicit changed-source keep_previous choice", async () => {
+    const workspaceRoot = await freshWorkspace();
+    const seeded = await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await writeText(workspaceRoot, "data/books/advantage.epub", "changed bytes that must not be parsed");
+
+    const prepared = await prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      keepPreviousBookKeys: ["advantage"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    });
+    expect(prepared.outcome).toBe("awaiting_skill_conflict_choice");
+    const confirmed = await resolveThroughOwnSkill(workspaceRoot, prepared.run.runId);
+    if (confirmed.run.status !== "awaiting_generation_review") throw new Error("unreachable");
+    const presented = await presentConfirmation({ workspaceRoot, runId: confirmed.run.runId, executionMode: "local" });
+    if (presented.run.status !== "awaiting_confirmation") throw new Error("unreachable");
+    const request = JSON.parse(await readFile(join(workspaceRoot, presented.run.requestPath), "utf8"));
+    const result = await resolveGenerationConfirmation({
+      workspaceRoot,
+      runId: presented.run.runId,
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+      generationDecision: {
+        bookKeys: ["advantage"], collectionName: "Test Collection", skillName: SKILL_NAME,
+        skillOutputPath: `.agents/skills/${SKILL_NAME}`, purpose: "synthesis", depth: "study",
+        executionMode: "local", provider: null, remoteContentConsent: null,
+        chapterTransferEstimate: null, curationTransferEstimate: null,
+        requestHash: request.requestHash, presentationHash: presented.shown.shownHash,
+        presentationRevision: presented.shown.revision,
+      },
+    });
+    if (result.run.status !== "awaiting_book_knowledge") throw new Error("unreachable");
+    const manifest = JSON.parse(await readFile(join(workspaceRoot, result.run.requestPath), "utf8"));
+    expect(manifest.books[0]).toMatchObject({
+      bookKey: "advantage",
+      sourceReuseDecision: "reuse_explicitly",
+    });
+    expect(manifest.books[0].packageId).not.toBeUndefined();
+    expect(result.run.inputSnapshot.files[0]!.sha256).not.toBe(seeded.shaByBookKey.get("advantage"));
+  });
+
+  it("rejects keep_previous for an unchanged or unknown book before creating a run", async () => {
+    const workspaceRoot = await freshWorkspace();
+    await setupPublishedCollection(workspaceRoot, {
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+      skillName: SKILL_NAME,
+      books: [{ bookKey: "advantage", relativePath: "data/books/advantage.epub", content: "AAA content" }],
+    });
+    await expect(prepareUpdate({
+      workspaceRoot,
+      target: COLLECTION_ID,
+      keepPreviousBookKeys: ["advantage"],
+      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
+    })).rejects.toThrow(/只适用于/);
+  });
+
+  it("a pure rename enters Book Knowledge with the new route pinned in the learning manifest", async () => {
     const workspaceRoot = await freshWorkspace();
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
@@ -1186,47 +1246,23 @@ describe("resolveGenerationConfirmation — awaiting_curation vs direct completi
       presentationHash: presented.shown.shownHash,
       presentationRevision: presented.shown.revision,
     };
-    await expect(resolveGenerationConfirmation({
-      workspaceRoot,
-      runId: presented.run.runId,
-      getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
-      generationDecision,
-      directActivationTestHooks: {
-        beforeRunCas() {
-          throw new Error("injected crash after rename COMMITTED");
-        },
-      },
-    })).rejects.toThrow("injected crash after rename COMMITTED");
-
-    // A different Collection may claim the now-retired Skill name after COMMITTED. Retrying the
-    // old run must recognize its already-active build and never replay the remove target against
-    // the new owner.
-    await writeText(workspaceRoot, `.agents/skills/${SKILL_NAME}/SKILL.md`, "new owner\n");
     const result = await resolveGenerationConfirmation({
       workspaceRoot,
       runId: presented.run.runId,
       getAnchorResolverFingerprint: getRealAnchorResolverFingerprint,
       generationDecision,
     });
-
-    expect(result.outcome).toBe("completed");
+    expect(result.outcome).toBe("awaiting_book_knowledge");
     const renamedRouteKey = `${renamedSkillName}--${COLLECTION_ID.slice(0, 6)}`;
-    if (result.run.status !== "completed") throw new Error("test assertion: expected completed");
-    expect(result.run.completedBuild.routeKey).toBe(renamedRouteKey);
-    await expect(readFile(join(workspaceRoot, `collections/${ROUTE_KEY}/current.json`), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-    const newPointer = JSON.parse(await readFile(join(workspaceRoot, `collections/${renamedRouteKey}/current.json`), "utf8"));
-    expect(newPointer).toMatchObject({ collectionId: COLLECTION_ID, routeKey: renamedRouteKey });
-    const distIndex = JSON.parse(await readFile(join(workspaceRoot, "dist/data/index.json"), "utf8"));
-    expect(distIndex.collections.map((entry: { routeKey: string }) => entry.routeKey)).toEqual([renamedRouteKey]);
-    expect(await readFile(join(workspaceRoot, `.agents/skills/${renamedSkillName}/SKILL.md`), "utf8")).toContain(renamedSkillName);
-    expect(await readFile(join(workspaceRoot, `.agents/skills/${SKILL_NAME}/SKILL.md`), "utf8")).toBe("new owner\n");
-
-    // Recovery/retry after COMMITTED is idempotent: no pointer or mirror is recreated under the
-    // retired route, and the renamed Collection remains the only active owner.
-    await recoverActivation(workspaceRoot);
-    await recoverActivation(workspaceRoot);
-    expect(JSON.parse(await readFile(join(workspaceRoot, `collections/${renamedRouteKey}/current.json`), "utf8"))).toEqual(newPointer);
-    await expect(readFile(join(workspaceRoot, `collections/${ROUTE_KEY}/current.json`), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    if (result.run.status !== "awaiting_book_knowledge") throw new Error("test assertion: expected Book Knowledge");
+    const manifest = JSON.parse(await readFile(join(workspaceRoot, result.run.requestPath), "utf8"));
+    expect(manifest.targetRouteKey).toBe(renamedRouteKey);
+    expect(manifest.skillName).toBe(renamedSkillName);
+    expect(result.run.pendingBookKeys).toEqual(["advantage"]);
+    expect(JSON.parse(await readFile(join(workspaceRoot, `collections/${ROUTE_KEY}/current.json`), "utf8"))).toMatchObject({
+      collectionId: COLLECTION_ID,
+      routeKey: ROUTE_KEY,
+    });
   });
 
   it("rejects a generationDecision whose requestHash references a stale request", async () => {
@@ -1267,8 +1303,8 @@ describe("resolveGenerationConfirmation — awaiting_curation vs direct completi
   });
 });
 
-describe("mixed fixture: added + removed + modified + Skill conflict — sequential stops through to curation", () => {
-  it("stops at removal -> book keys -> Skill choice -> generation confirmation -> curation, in order, with keep_previous/modified books surviving into the final snapshot", async () => {
+describe("mixed fixture: added + removed + modified + Skill conflict — sequential stops through to Book Knowledge", () => {
+  it("stops at removal -> book keys -> Skill choice -> generation confirmation -> Book Knowledge, in order, with keep_previous/modified books surviving into the final snapshot", async () => {
     const workspaceRoot = await freshWorkspace();
     await setupPublishedCollection(workspaceRoot, {
       collectionId: COLLECTION_ID,
@@ -1343,7 +1379,7 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
     expect(request.requestHash).toMatch(/^sha256:[a-f0-9]{64}$/);
     expect(request.skillConflictChoice).toEqual({ kind: "rename", renamedSkillName });
 
-    // Stop 5 (final): curation, since modified/added/kept-removed books all need semantic review.
+    // Stop 5 (final): the new Book Knowledge stage owns the complete effective book closure.
     const presented = await presentConfirmation({ workspaceRoot, runId: afterSkillChoice.run.runId, executionMode: "local" });
     const afterConfirmation = await resolveGenerationConfirmation({
       workspaceRoot,
@@ -1365,12 +1401,10 @@ describe("mixed fixture: added + removed + modified + Skill conflict — sequent
       },
     });
 
-    expect(afterConfirmation.outcome).toBe("awaiting_curation");
-    if (afterConfirmation.run.status !== "awaiting_curation") throw new Error("unreachable");
-    // book-b (kept via keep_previous) is unchanged, not modified/added/removed -> not "affected".
-    expect(afterConfirmation.run.affectedBookKeys).toEqual(["book-c", "book-d"]);
-    // The seeded candidate curation root carries the FULL authoritative snapshot, including b and a.
-    const seededBookMaps = await readFile(join(workspaceRoot, afterConfirmation.run.curationRoot, "books/book-b/book-map.yaml"), "utf8");
-    expect(seededBookMaps).toContain("book-b");
+    expect(afterConfirmation.outcome).toBe("awaiting_book_knowledge");
+    if (afterConfirmation.run.status !== "awaiting_book_knowledge") throw new Error("unreachable");
+    expect(afterConfirmation.run.pendingBookKeys).toEqual(["book-a", "book-b", "book-c", "book-d"]);
+    const manifest = JSON.parse(await readFile(join(workspaceRoot, afterConfirmation.run.requestPath), "utf8"));
+    expect(manifest.books.map((book: { bookKey: string }) => book.bookKey)).toEqual(["book-a", "book-b", "book-c", "book-d"]);
   }, 45_000);
 });

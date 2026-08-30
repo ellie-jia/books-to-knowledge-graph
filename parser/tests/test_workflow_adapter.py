@@ -57,7 +57,7 @@ class TestBuildTypescriptArgv:
         args = build_parser().parse_args(["build", "--resume", "run_x", "--workspace", ABS_WORKSPACE])
         assert build_typescript_argv("build", args) == ["build", "--resume", "run_x", "--workspace", ABS_WORKSPACE]
 
-    def test_update_prepare_target_and_repeated_rebuild(self):
+    def test_update_prepare_target_and_source_policy_flags(self):
         from books_to_kg.workflow_adapter import build_typescript_argv
 
         args = build_parser().parse_args(
@@ -68,6 +68,10 @@ class TestBuildTypescriptArgv:
                 "advantage",
                 "--rebuild",
                 "harvard",
+                "--keep-previous",
+                "fisher-ury",
+                "--focus",
+                "僵局处理",
                 "--workspace",
                 ABS_WORKSPACE,
             ]
@@ -80,6 +84,10 @@ class TestBuildTypescriptArgv:
             "advantage",
             "--rebuild",
             "harvard",
+            "--keep-previous",
+            "fisher-ury",
+            "--focus",
+            "僵局处理",
             "--workspace",
             ABS_WORKSPACE,
         ]

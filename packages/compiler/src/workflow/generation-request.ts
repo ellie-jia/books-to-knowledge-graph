@@ -235,6 +235,9 @@ export function assertGenerationDecisionMatchesRequest(
   request: GenerationRequest,
   decision: GenerationDecision,
 ): void {
+  if ((decision.focus ?? null) !== (request.confirmationDefaults.focus ?? null)) {
+    throw new GenerationRequestError("generationDecision.focus 与 generation request 不一致");
+  }
   if (decision.executionMode === "remote" && request.chapterTransferManifest === null && request.curationTransferManifest === null) {
     throw new GenerationRequestError("没有任何 transfer manifest 时不得选择 remote；请重新确认并使用 local");
   }

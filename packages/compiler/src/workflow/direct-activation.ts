@@ -317,7 +317,7 @@ export async function assertRelevantPriorSnapshotCurrent(
  * original source bytes fresh from the workspace and re-derives `sourceSha256` itself, matching
  * `ingestSourcePackage`'s own "never trust a claimed hash" contract.
  */
-async function ingestCandidateBooks(
+export async function ingestCandidateBooks(
   workspaceRoot: string,
   runRoot: string,
   bookFiles: readonly { readonly relativePath: string; readonly bookKey: string }[],

@@ -87,7 +87,7 @@ describe("curate-book-collection content contract", () => {
       previous = position;
     }
     expect(loadSkillContract(skillRoot).name).toBe("curate-book-collection");
-    expect(loadSkillContract(skillRoot).skillVersion).toBe("1.3.0");
+    expect(loadSkillContract(skillRoot).skillVersion).toBe("2.0.0");
     expect(loadSkillContract(skillRoot).promptVersions.bookMap).toBe("1.2.0");
     expect(loadSkillContract(skillRoot).promptVersions.connections).toBe("2.0.0");
     expect(loadSkillContract(skillRoot).promptVersions.qualityReview).toBe("3.0.0");

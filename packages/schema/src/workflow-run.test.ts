@@ -501,7 +501,7 @@ describe("workflowRunSchema discriminated union", () => {
     ).toThrow();
   });
 
-  it("covers all 14 documented statuses exactly once", () => {
+  it("covers all documented statuses exactly once", () => {
     const options = (workflowRunSchema.options as { shape: { status: { value: string } } }[]).map(
       (option) => option.shape.status.value,
     );
@@ -509,6 +509,8 @@ describe("workflowRunSchema discriminated union", () => {
     expect(options.sort()).toEqual(
       [
         "awaiting_book_keys",
+        "awaiting_book_knowledge",
+        "awaiting_collection_synthesis",
         "awaiting_confirmation",
         "awaiting_curation",
         "awaiting_handoff_activation",

@@ -186,13 +186,14 @@ describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)"
       target: "negotiation-strategy--a13f2c",
       inputs: [],
       rebuildBookKeys: [],
+      keepPreviousBookKeys: [],
       recurateGuides: false,
       workspaceRoot: ABS_WORKSPACE,
       json: false,
     });
   });
 
-  it("update prepare: --target with --input and repeated --rebuild", () => {
+  it("update prepare: --target with source policy flags", () => {
     const invocation = parseWorkflowInvocation("update", [
       "--target",
       "negotiation-strategy--a13f2c",
@@ -202,6 +203,10 @@ describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)"
       "advantage",
       "--rebuild",
       "harvard",
+      "--keep-previous",
+      "fisher-ury",
+      "--focus",
+      "僵局处理",
       "--workspace",
       ABS_WORKSPACE,
     ]);
@@ -211,6 +216,8 @@ describe("parseWorkflowInvocation — the four legal forms (product-spec §8.1)"
       target: "negotiation-strategy--a13f2c",
       inputs: ["data/books/negotiation"],
       rebuildBookKeys: ["advantage", "harvard"],
+      keepPreviousBookKeys: ["fisher-ury"],
+      focus: "僵局处理",
       recurateGuides: false,
       workspaceRoot: ABS_WORKSPACE,
       json: false,

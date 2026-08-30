@@ -65,10 +65,6 @@ export type SynthesisAdapterOptions = {
   readonly curationFingerprint: string;
 };
 
-function refKey(ref: BookKnowledgeNodeRef): string {
-  return `${ref.knowledgeId}::${ref.itemKey}`;
-}
-
 function bookByKnowledgeId(books: readonly PinnedSynthesisBook[]): ReadonlyMap<string, PinnedSynthesisBook> {
   return new Map(books.map((book) => [book.knowledgeId, book] as const));
 }

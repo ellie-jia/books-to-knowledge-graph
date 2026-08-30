@@ -155,6 +155,7 @@ export function buildShownFromRequest(options: ShowConfirmationOptions & {
     skillOutputPath: selectedPath,
     purpose: generationPurposeSchema.parse(options.purpose ?? request.confirmationDefaults.purpose),
     depth: generationDepthSchema.parse(options.depth ?? request.confirmationDefaults.depth),
+    ...(request.confirmationDefaults.focus ? { focus: request.confirmationDefaults.focus } : {}),
   };
   if (effectiveConfig.collectionName.trim().length === 0) throw new GenerationRequestCliError("collectionName 不能为空");
 
