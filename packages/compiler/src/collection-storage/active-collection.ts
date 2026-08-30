@@ -5,11 +5,13 @@ import {
   collectionCurationSchema,
   collectionIdSchema,
   routeKeySchema,
+  viewIndexSchema,
   type CollectionBuildBook,
   type CollectionCuration,
 } from "@bkg/schema";
 import { readCurrent } from "../activation/transaction.js";
 import { canonicalJsonFile } from "../canonical-json.js";
+import type { DistIndexCollectionSummary } from "../emit-dist-index.js";
 import { materializeProjectedBookPackage, readOccurrenceDiagnostics } from "./source-library.js";
 import { containedJoin } from "./paths.js";
 import { verifySealedBuild, type VerifiedSealedBuild } from "./sealed-build.js";
@@ -118,6 +120,43 @@ export async function loadActiveCollectionContext(
 
 export async function listActiveCollectionContexts(workspaceRoot: string): Promise<readonly ActiveCollectionContext[]> {
   return Promise.all((await routeKeys(workspaceRoot)).map((routeKey) => contextForRoute(workspaceRoot, routeKey)));
+}
+
+/**
+ * Projects an already-active Collection into a portable dist-index summary, reading only its own
+ * sealed runtime tree — used when materializing a roster that includes Collections this activation
+ * did not itself just compile (so no in-memory `CollectionRuntimeBuild` exists for them).
+ */
+export async function buildDistIndexSummaryFromActiveContext(
+  context: ActiveCollectionContext,
+): Promise<DistIndexCollectionSummary> {
+  const collectionDir = join(context.build.runtimeRoot, "data", "collections", context.routeKey);
+  const collection = JSON.parse(await readFile(join(collectionDir, "collection.json"), "utf8")) as {
+    name: string;
+    description: string;
+  };
+  const edges = JSON.parse(await readFile(join(collectionDir, "edges.json"), "utf8")) as { crossBook?: boolean }[];
+  const viewIndex = viewIndexSchema.parse(
+    JSON.parse(await readFile(join(collectionDir, "views", "index.json"), "utf8")) as unknown,
+  );
+  const books = await Promise.all(
+    context.build.manifest.books.map(async ({ bookKey }) => {
+      const raw = await readFile(join(collectionDir, "books", `${bookKey}.json`), "utf8");
+      const book = JSON.parse(raw) as { title: string; displayIndex: number; colorToken: string };
+      return { bookKey, title: book.title, displayIndex: book.displayIndex, colorToken: book.colorToken };
+    }),
+  );
+  return {
+    collectionId: context.collection.id,
+    routeKey: context.routeKey,
+    name: collection.name,
+    description: collection.description,
+    books,
+    bookCount: books.length,
+    presentationCount: viewIndex.entries.length,
+    crossBookEdgeCount: edges.filter((edge) => edge.crossBook).length,
+    hasSkill: true,
+  };
 }
 
 /** Seeds a complete private candidate from one verified predecessor build. */

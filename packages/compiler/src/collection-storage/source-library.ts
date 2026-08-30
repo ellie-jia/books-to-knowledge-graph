@@ -535,6 +535,43 @@ export async function ingestSourcePackage(input: IngestSourcePackageInput): Prom
 }
 
 /**
+ * Copies each book's parse occurrence diagnostics (`parse-report.json` — timing, generatedAt, a
+ * parser-version-dependent shape) from the shared library into a build's own authority tree, so it
+ * becomes part of what that build's sealed `authority` hash covers — `sealBuild`'s own verification
+ * requires it at exactly this path for every book a manifest references, legacy or Plan B alike.
+ * Shared by every activation path that stages authority ahead of `sealBuild`. Idempotent: staging
+ * the same (bookKey, occurrence) pair twice is a no-op as long as the bytes agree.
+ */
+export async function stageOccurrenceDiagnosticsForSealing(
+  authorityRoot: string,
+  occurrences: ReadonlyMap<string, OccurrenceDiagnosticsReference>,
+): Promise<void> {
+  for (const [bookKey, occurrence] of [...occurrences].sort(([left], [right]) => left.localeCompare(right))) {
+    const destination = join(
+      authorityRoot,
+      "books",
+      bookKey,
+      "occurrences",
+      occurrence.occurrenceId,
+      "parse-report.json",
+    );
+    await mkdir(dirname(destination), { recursive: true });
+    const incoming = await readFile(occurrence.path);
+    const existing = await readFile(destination).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (existing) {
+      if (!existing.equals(incoming)) {
+        throw new SourceLibraryCorruptionError(`${bookKey} 的 occurrence diagnostics 与已播种候选不一致`);
+      }
+      continue;
+    }
+    await writeFile(destination, incoming);
+  }
+}
+
+/**
  * Reads one Collection's own view of a shared library package, with the canonical placeholder
  * `bookKey` (see `CANONICAL_PACKAGE_BOOK_KEY` above) replaced by the real, Collection-local
  * `bookKey` in every field that carries it (`manifest`, `chapters`, `anchors` — the same three

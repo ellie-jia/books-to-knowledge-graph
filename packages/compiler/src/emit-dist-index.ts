@@ -1,4 +1,5 @@
 import type { DistIndex } from "@bkg/schema";
+import type { CollectionRuntimeBuild } from "./collection-storage/build-runtime.js";
 import type { CompileInput } from "./compile-input.js";
 import type { DistData } from "./emit-dist-data.js";
 
@@ -40,6 +41,36 @@ export function buildDistIndexEntry({
     presentationCount,
     crossBookEdgeCount: data.edges.filter((edge) => edge.crossBook).length,
     hasSkill,
+  };
+}
+
+/**
+ * Same projection as `buildDistIndexEntry`, but callers (activation paths) already hold explicit
+ * `collectionId`/`routeKey` values that must win over whatever a compiled `CollectionRuntimeBuild`
+ * would otherwise imply — e.g. a route rename in flight, where the effective route key differs
+ * from what the freshly-compiled input still carries. `hasSkill` is always true here: every caller
+ * of this helper only reaches it after a Skill has already been built as part of `runtime`.
+ */
+export function buildDistIndexSummaryFromRuntime(
+  collectionId: string,
+  routeKey: string,
+  runtime: CollectionRuntimeBuild,
+): DistIndexCollectionSummary {
+  return {
+    collectionId,
+    routeKey,
+    name: runtime.data.collection.name,
+    description: runtime.data.collection.description,
+    books: runtime.data.books.map((book) => ({
+      bookKey: book.key,
+      title: book.title,
+      displayIndex: book.displayIndex,
+      colorToken: book.colorToken,
+    })),
+    bookCount: runtime.data.books.length,
+    presentationCount: runtime.presentationKeys.length,
+    crossBookEdgeCount: runtime.data.edges.filter((edge) => edge.crossBook).length,
+    hasSkill: true,
   };
 }
 

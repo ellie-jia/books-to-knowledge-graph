@@ -6,7 +6,6 @@ import {
   chapterDigestCurationSchema,
   collectionCurationSchema,
   promotionAssessmentFileSchema,
-  viewIndexSchema,
   type ConnectionClosureLock,
   type CollectionBuildManifest,
   type GenerationDecision,
@@ -15,17 +14,15 @@ import {
 import { canonicalJsonFile } from "../canonical-json.js";
 import type { CompileInput } from "../compile-input.js";
 import { curationToCompileInput } from "../compile-input.js";
-import { buildChapterDigestOutputs } from "../emit-chapter-digests.js";
-import { buildDistIndexFromSummaries, type DistIndexCollectionSummary } from "../emit-dist-index.js";
+import { buildDistIndexFromSummaries, buildDistIndexSummaryFromRuntime, type DistIndexCollectionSummary } from "../emit-dist-index.js";
 import { hashCanonical } from "../fingerprint.js";
 import { loadCandidateCuration, readBookPackageFiles } from "../curation/load-curation.js";
 import { buildIdentityCandidates, loadAuthoritativeIdentity, type Authoritative, type BookPromotionFinalization, type IdentityCandidates } from "../identity-ledger.js";
-import { DIST_DATA_DIR, DIST_SKILLS_DIR } from "../paths.js";
-import { buildCollectionRuntime, type CollectionRuntimeBuild } from "../collection-storage/build-runtime.js";
+import { buildCollectionRuntime } from "../collection-storage/build-runtime.js";
 import { resolveSkillDestination } from "../skill/manifest.js";
 import { validateOutputs } from "../validate-outputs.js";
 import { withWorkspaceWriteLock } from "../activation/workspace-lock.js";
-import { writeAll, type OutputFile } from "../write-outputs.js";
+import { writeAll } from "../write-outputs.js";
 import {
   beginActivation,
   recoverActivation,
@@ -33,10 +30,25 @@ import {
   sealActivationCandidate,
   type ActivationTarget,
 } from "../activation/transaction.js";
+import {
+  assertPredecessorIsStillCurrent,
+  findAlreadyActivatedBuild as findAlreadyActivatedBuildShared,
+  PredecessorMismatchError,
+} from "../activation/predecessor-check.js";
 import { materializeActivationCandidate } from "../collection-storage/materialize-current.js";
-import { listActiveCollectionContexts, type ActiveCollectionContext } from "../collection-storage/active-collection.js";
+import {
+  buildDistIndexSummaryFromActiveContext,
+  listActiveCollectionContexts,
+  type ActiveCollectionContext,
+} from "../collection-storage/active-collection.js";
+import { buildDistOutputFiles } from "../collection-storage/dist-output-files.js";
 import { sealBuild } from "../collection-storage/sealed-build.js";
-import { ingestSourcePackage, treeHash, type OccurrenceDiagnosticsReference } from "../collection-storage/source-library.js";
+import {
+  ingestSourcePackage,
+  stageOccurrenceDiagnosticsForSealing,
+  treeHash,
+  type OccurrenceDiagnosticsReference,
+} from "../collection-storage/source-library.js";
 import { casAdvanceRun, readRun } from "./run-store.js";
 import { stringify as stringifyYaml } from "yaml";
 import { parse as parseYaml } from "yaml";
@@ -337,53 +349,6 @@ async function ingestCandidateBooks(
   return packageIdByBookKey;
 }
 
-/**
- * The exact mapping from a compiled `CollectionRuntimeBuild` to dist-shaped output files —
- * mirrors `packages/compiler/src/cli.ts`'s own fixture pipeline, minus `local-sources` (which
- * `materializeActivationCandidate` derives separately, fresh from `library/`) and `identity-next`
- * (cross-build identity-ledger continuity is deliberately deferred — see the module doc below).
- */
-function buildDistOutputFiles(input: CompileInput, runtime: CollectionRuntimeBuild): OutputFile[] {
-  const collectionDir = `${DIST_DATA_DIR}/collections/${input.routeKey}`;
-  const booksDir = `${collectionDir}/books`;
-  return [
-    { path: `${collectionDir}/collection.json`, contents: canonicalJsonFile(runtime.data.collection) },
-    { path: `${collectionDir}/nodes.json`, contents: canonicalJsonFile(runtime.data.nodes) },
-    { path: `${collectionDir}/edges.json`, contents: canonicalJsonFile(runtime.data.edges) },
-    { path: `${collectionDir}/sources.json`, contents: canonicalJsonFile(runtime.data.sources) },
-    { path: `${collectionDir}/excerpt-registry.json`, contents: canonicalJsonFile(runtime.data.excerptRegistry) },
-    { path: `${collectionDir}/views/overview.json`, contents: canonicalJsonFile(runtime.overview) },
-    { path: `${collectionDir}/knowledge-canvas.json`, contents: canonicalJsonFile(runtime.canvas) },
-    { path: `${collectionDir}/views/index.json`, contents: canonicalJsonFile(runtime.viewIndex) },
-    { path: `${collectionDir}/skill.json`, contents: canonicalJsonFile(runtime.skill.collectionSkillManifest) },
-    ...runtime.methodChains.map((chain) => ({
-      path: `${collectionDir}/views/${chain.key}.json`,
-      contents: canonicalJsonFile(chain),
-    })),
-    ...runtime.bookRuntimes.map((book) => ({
-      path: `${booksDir}/${book.key}.json`,
-      contents: canonicalJsonFile(book),
-    })),
-    ...input.books.flatMap((book) => [
-      ...(book.chapterDigests
-        ? [
-            {
-              path: `${booksDir}/${book.manifest.bookKey}/chapter-coverage.json`,
-              contents: canonicalJsonFile(book.chapterDigests.report),
-            },
-          ]
-        : []),
-      ...buildChapterDigestOutputs(book).map((digest) => ({
-        path: `${booksDir}/${book.manifest.bookKey}/chapter-digests/${digest.chapterKey}.json`,
-        contents: canonicalJsonFile(digest.runtime),
-      })),
-    ]),
-    ...runtime.skill.files.map((file) => ({
-      path: `${DIST_SKILLS_DIR}/${input.routeKey}/${file.path}`,
-      contents: file.contents,
-    })),
-  ];
-}
 
 /** Seals a `collectionBuildManifestSchema` candidate: hashes the just-written authority, runtime,
  * and skill trees, plus each pinned book package, into one content-addressed `buildId`. */
@@ -466,47 +431,6 @@ async function stageIdentityLedgerForSealing(
   }
 }
 
-/**
- * Copies each book's parse occurrence diagnostics (`parse-report.json` — timing, generatedAt, a
- * parser-version-dependent shape) from this run's candidate `compiled/books/<bookKey>/` into the
- * candidate curation tree, so it becomes part of what `sealBuildManifest`'s `authority` hash covers
- * and rides along into `builds/<buildId>/authority/books/<bookKey>/` when `sealBuildAuthority` seals
- * the whole tree. `source-library.ts`'s canonicalization deliberately strips this same file from
- * the *shared* library package (it's occurrence-specific, not part of package identity) — this is
- * the other half of that: the file is never simply discarded, only kept out of the bookKey-agnostic
- * shared copy while still durably preserved here, scoped to the build that actually produced it.
- * Silently skips a book with no `parse-report.json` (an `unchanged`/reused book this run never
- * re-parsed) — this is diagnostic data, not required authority, so its absence is never corruption.
- */
-async function stageOccurrenceDiagnosticsForSealing(
-  authorityRoot: string,
-  occurrences: ReadonlyMap<string, OccurrenceDiagnosticsReference>,
-): Promise<void> {
-  for (const [bookKey, occurrence] of [...occurrences].sort(([left], [right]) => left.localeCompare(right))) {
-    const destination = join(
-      authorityRoot,
-      "books",
-      bookKey,
-      "occurrences",
-      occurrence.occurrenceId,
-      "parse-report.json",
-    );
-    await mkdir(dirname(destination), { recursive: true });
-    const incoming = await readFile(occurrence.path);
-    const existing = await readFile(destination).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return null;
-      throw error;
-    });
-    if (existing) {
-      if (!existing.equals(incoming)) {
-        throw new DirectActivationError(`${bookKey} 的 occurrence diagnostics 与已播种候选不一致`);
-      }
-      continue;
-    }
-    await writeFile(destination, incoming);
-  }
-}
-
 export async function prepareAuthorityStaging(
   runRoot: string,
   authorityRoot: string,
@@ -522,28 +446,17 @@ export async function prepareAuthorityStaging(
   await rm(join(collectionsRoot, originalRouteKey), { recursive: true, force: true });
 }
 
+/** Thin `WorkflowRun`-shaped wrapper — the actual check is shared with the Plan B learning
+ * pipeline via `activation/predecessor-check.ts` so both paths stay behaviorally identical. */
 export async function assertRunPredecessorIsStillCurrent(
   workspaceRoot: string,
   run: WorkflowRun,
 ): Promise<void> {
-  const active = (await listActiveCollectionContexts(workspaceRoot)).filter(
-    (context) => context.collection.id === run.targetCollectionId,
-  );
-  if (!run.predecessor) {
-    if (active.length !== 0) {
-      throw new DirectActivationError(`首次 build 的 Collection 已被其他 run 激活；拒绝覆盖 current.json`);
-    }
-    return;
-  }
-  if (active.length !== 1) {
-    throw new DirectActivationError(`predecessor 已不存在或存在重复 active route；run 已 stale`);
-  }
-  const current = active[0]!.build;
-  if (current.buildId !== run.predecessor.buildId || current.manifestHash !== run.predecessor.manifestHash) {
-    throw new DirectActivationError(
-      `predecessor 已变化；期望 ${run.predecessor.buildId}/${run.predecessor.manifestHash}，` +
-        `实际 ${current.buildId}/${current.manifestHash}`,
-    );
+  try {
+    await assertPredecessorIsStillCurrent(workspaceRoot, run.targetCollectionId, run.predecessor ?? null);
+  } catch (error) {
+    if (error instanceof PredecessorMismatchError) throw new DirectActivationError(error.message);
+    throw error;
   }
 }
 
@@ -554,54 +467,7 @@ async function findAlreadyActivatedBuild(
   buildId: string,
   manifestHash: string,
 ): Promise<ActiveCollectionContext | null> {
-  const matching = (await listActiveCollectionContexts(workspaceRoot)).filter(
-    (context) => context.collection.id === collectionId,
-  );
-  if (matching.length !== 1) return null;
-  const context = matching[0]!;
-  return context.routeKey === routeKey &&
-    context.build.buildId === buildId &&
-    context.build.manifestHash === manifestHash
-    ? context
-    : null;
-}
-
-async function summaryFromActiveContext(context: Awaited<ReturnType<typeof listActiveCollectionContexts>>[number]): Promise<DistIndexCollectionSummary> {
-  const collection = JSON.parse(
-    await readFile(join(context.build.runtimeRoot, "data", "collections", context.routeKey, "collection.json"), "utf8"),
-  ) as { name: string; description: string; bookKeys: string[] };
-  const edges = JSON.parse(
-    await readFile(join(context.build.runtimeRoot, "data", "collections", context.routeKey, "edges.json"), "utf8"),
-  ) as { crossBook?: boolean }[];
-  const viewIndex = viewIndexSchema.parse(
-    JSON.parse(
-      await readFile(
-        join(context.build.runtimeRoot, "data", "collections", context.routeKey, "views", "index.json"),
-        "utf8",
-      ),
-    ) as unknown,
-  );
-  const books = await Promise.all(
-    context.build.manifest.books.map(async ({ bookKey }) => {
-      const raw = await readFile(
-        join(context.build.runtimeRoot, "data", "collections", context.routeKey, "books", `${bookKey}.json`),
-        "utf8",
-      );
-      const book = JSON.parse(raw) as { title: string; displayIndex: number; colorToken: string };
-      return { bookKey, title: book.title, displayIndex: book.displayIndex, colorToken: book.colorToken };
-    }),
-  );
-  return {
-    collectionId: context.collection.id,
-    routeKey: context.routeKey,
-    name: collection.name,
-    description: collection.description,
-    books,
-    bookCount: books.length,
-    presentationCount: viewIndex.entries.length,
-    crossBookEdgeCount: edges.filter((edge) => edge.crossBook).length,
-    hasSkill: true,
-  };
+  return findAlreadyActivatedBuildShared(workspaceRoot, collectionId, routeKey, buildId, manifestHash);
 }
 
 /**
@@ -655,22 +521,11 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
   );
   const runtime = await buildCollectionRuntime(compileInput);
 
-  const distIndexSummary: DistIndexCollectionSummary = {
-    collectionId: initialRun.targetCollectionId,
-    routeKey: effectiveRouteKey,
-    name: runtime.data.collection.name,
-    description: runtime.data.collection.description,
-    books: runtime.data.books.map((book) => ({
-      bookKey: book.key,
-      title: book.title,
-      displayIndex: book.displayIndex,
-      colorToken: book.colorToken,
-    })),
-    bookCount: runtime.data.books.length,
-    presentationCount: runtime.presentationKeys.length,
-    crossBookEdgeCount: runtime.data.edges.filter((edge) => edge.crossBook).length,
-    hasSkill: true,
-  };
+  const distIndexSummary: DistIndexCollectionSummary = buildDistIndexSummaryFromRuntime(
+    initialRun.targetCollectionId,
+    effectiveRouteKey,
+    runtime,
+  );
 
   // Reads the *currently active build's own* ledger (or the one-time legacy seed a caller like
   // migration/import-legacy-seeds.ts supplies for a Collection's very first isolated activation)
@@ -821,7 +676,7 @@ export async function completeDirectBuild(params: CompleteDirectBuildParams): Pr
     const activeRoster = contextsBeforeActivation.filter(
       (context) => context.collection.id !== initialRun.targetCollectionId,
     );
-    const rosterSummaries = await Promise.all(activeRoster.map(summaryFromActiveContext));
+    const rosterSummaries = await Promise.all(activeRoster.map(buildDistIndexSummaryFromActiveContext));
     const targets: ActivationTarget[] = [
       { id: "collection-routes-target", kind: "collection-routes", relativePath: "collections" },
       { id: "dist-target", kind: "dist", relativePath: "dist" },
