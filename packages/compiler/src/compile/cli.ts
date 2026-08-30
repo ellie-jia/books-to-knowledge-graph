@@ -37,6 +37,7 @@ import { migrateActiveBuildPackageTreeHashes } from "../migration/attest-package
 // TEMPORARY (plan Task 9) — remove this import and the "rebuild-experiment" case below once every
 // existing Collection has accepted or rejected its migration candidate.
 import { runRebuildExperimentCommand } from "../migration/rebuild-experiment-cli.js";
+import { runGcLibraryCommand, runPruneBuildsCommand } from "../library/gc-cli.js";
 import { completeSkillEvaluation } from "../skill-evaluation/complete.js";
 import {
   attestSkillEvaluationIsolation,
@@ -676,8 +677,20 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         console.log(canonicalJson(result));
         return 0;
       }
+      case "prune-builds": {
+        const workspace = assertAbsoluteWorkspace("prune-builds", readFlag(rest, "workspace") ?? deps.workspaceRoot);
+        const result = await runPruneBuildsCommand(workspace, rest);
+        console.log(canonicalJson(result));
+        return 0;
+      }
+      case "gc-library": {
+        const workspace = assertAbsoluteWorkspace("gc-library", readFlag(rest, "workspace") ?? deps.workspaceRoot);
+        const result = await runGcLibraryCommand(workspace, rest);
+        console.log(canonicalJson(result));
+        return 0;
+      }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds, migrate-package-tree-hashes, rebuild-experiment`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds, migrate-package-tree-hashes, rebuild-experiment, prune-builds, gc-library`);
     }
     return 0;
   } catch (error) {

@@ -74,6 +74,13 @@ function sha256OfCanonical(value: unknown): string {
   return createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
 }
 
+/** The exact content-id derivation `SemanticLibraryStore` uses internally, exposed so a reader
+ * that only has raw bytes off disk (e.g. `library/gc.ts`'s retention derivation) can recompute the
+ * same id without duplicating the hash — never re-implement this independently. */
+export function computeContentId(idPrefix: string, content: unknown): string {
+  return `${idPrefix}_${sha256OfCanonical(content)}`;
+}
+
 export type SemanticLibraryStoreOptions = {
   readonly workspaceRoot: string;
   /** Relative path from workspaceRoot to this library's own subtree, e.g. "library/book-knowledge". */
@@ -101,7 +108,7 @@ export class SemanticLibraryStore<T> {
   }
 
   private contentIdFor(content: T): string {
-    return `${this.options.idPrefix}_${sha256OfCanonical(content)}`;
+    return computeContentId(this.options.idPrefix, content);
   }
 
   /**
