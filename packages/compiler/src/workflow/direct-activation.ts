@@ -6,6 +6,7 @@ import {
   chapterDigestCurationSchema,
   collectionCurationSchema,
   promotionAssessmentFileSchema,
+  viewIndexSchema,
   type ConnectionClosureLock,
   type CollectionBuildManifest,
   type GenerationDecision,
@@ -572,9 +573,14 @@ async function summaryFromActiveContext(context: Awaited<ReturnType<typeof listA
   const edges = JSON.parse(
     await readFile(join(context.build.runtimeRoot, "data", "collections", context.routeKey, "edges.json"), "utf8"),
   ) as { crossBook?: boolean }[];
-  const viewIndex = JSON.parse(
-    await readFile(join(context.build.runtimeRoot, "data", "collections", context.routeKey, "views", "index.json"), "utf8"),
-  ) as { views?: unknown[] };
+  const viewIndex = viewIndexSchema.parse(
+    JSON.parse(
+      await readFile(
+        join(context.build.runtimeRoot, "data", "collections", context.routeKey, "views", "index.json"),
+        "utf8",
+      ),
+    ) as unknown,
+  );
   const books = await Promise.all(
     context.build.manifest.books.map(async ({ bookKey }) => {
       const raw = await readFile(
@@ -592,7 +598,7 @@ async function summaryFromActiveContext(context: Awaited<ReturnType<typeof listA
     description: collection.description,
     books,
     bookCount: books.length,
-    presentationCount: viewIndex.views?.length ?? 0,
+    presentationCount: viewIndex.entries.length,
     crossBookEdgeCount: edges.filter((edge) => edge.crossBook).length,
     hasSkill: true,
   };

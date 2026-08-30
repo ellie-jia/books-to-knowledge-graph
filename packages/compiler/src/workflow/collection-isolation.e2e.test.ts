@@ -326,8 +326,15 @@ describe("collection isolation e2e", () => {
     const bDistBefore = await readTree(join(workspaceRoot, "dist/data/collections", b.routeKey));
     const bSkillBefore = await readTree(join(workspaceRoot, "dist/skills", b.routeKey));
     const bLocalSourcesBefore = await readTree(join(workspaceRoot, "local-sources/collections", b.routeKey, "books/book-b"));
+    const indexBefore = JSON.parse(await readFile(join(workspaceRoot, "dist/data/index.json"), "utf8")) as {
+      collections: { routeKey: string; presentationCount: number }[];
+    };
+    const bPresentationCountBefore = indexBefore.collections.find(
+      (collection) => collection.routeKey === b.routeKey,
+    )?.presentationCount;
     expect(bDistBefore.size).toBeGreaterThan(0);
     expect(bLocalSourcesBefore.size).toBeGreaterThan(0);
+    expect(bPresentationCountBefore).toBeGreaterThan(0);
 
     // Rebuild A's candidate from its own (unchanged) authority — an update-shaped second build.
     const rebuiltA = await buildCollection(workspaceRoot, {
@@ -345,6 +352,11 @@ describe("collection isolation e2e", () => {
     );
     const bCurrent = await readCurrent(workspaceRoot, b.routeKey);
     expect(bCurrent?.buildId).toBe(b.buildId);
+    const indexAfter = JSON.parse(await readFile(join(workspaceRoot, "dist/data/index.json"), "utf8")) as {
+      collections: { routeKey: string; presentationCount: number }[];
+    };
+    expect(indexAfter.collections.find((collection) => collection.routeKey === b.routeKey)?.presentationCount)
+      .toBe(bPresentationCountBefore);
   }, 120_000);
 
   it("recovers automatically from an interrupted activation before the next build proceeds", async () => {
