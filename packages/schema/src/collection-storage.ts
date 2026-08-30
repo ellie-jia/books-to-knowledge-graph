@@ -54,6 +54,15 @@ export const collectionCurrentPointerSchema = z
   })
   .strict();
 
+/**
+ * How this build settled on `packageId` for this exact `sourceSha256` (ADR 0001, plan Task 7):
+ * `reuse` — the hash matched the prior build, reuse was automatic; `reparse_and_regenerate` — the
+ * hash changed and the whole book was reparsed; `reuse_explicitly` — the hash changed but the
+ * update request chose `keep_previous`, pinning the prior package instead. Optional so every
+ * existing Plan A build manifest (sealed before this decision existed) keeps validating unchanged.
+ */
+export const bookSourceReuseDecisionSchema = z.enum(["reuse", "reparse_and_regenerate", "reuse_explicitly"]);
+
 /** One book's exact, immutable inputs pinned into a Collection build. */
 export const collectionBuildBookSchema = z
   .object({
@@ -66,6 +75,7 @@ export const collectionBuildBookSchema = z
     packageId: packageIdSchema,
     packageTreeHash: sha256Schema,
     occurrenceId: occurrenceIdSchema,
+    sourceReuseDecision: bookSourceReuseDecisionSchema.optional(),
   })
   .strict();
 

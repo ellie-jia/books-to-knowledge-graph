@@ -65,6 +65,14 @@ describe("collectionBuildBookSchema", () => {
     expect(collectionBuildBookSchema.safeParse({ ...buildBook(), occurrenceId: undefined }).success).toBe(false);
     expect(collectionBuildBookSchema.safeParse({ ...buildBook(), bookKey: "../escape" }).success).toBe(false);
   });
+
+  it("records an optional source-reuse decision without requiring it of existing builds", () => {
+    expect(collectionBuildBookSchema.parse(buildBook()).sourceReuseDecision).toBeUndefined();
+    expect(collectionBuildBookSchema.parse({ ...buildBook(), sourceReuseDecision: "reuse_explicitly" }).sourceReuseDecision).toBe(
+      "reuse_explicitly",
+    );
+    expect(collectionBuildBookSchema.safeParse({ ...buildBook(), sourceReuseDecision: "kept" }).success).toBe(false);
+  });
 });
 
 describe("collectionBuildManifestSchema", () => {
