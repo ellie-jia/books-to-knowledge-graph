@@ -46,10 +46,18 @@ async function discoverAllBuilds(workspaceRoot: string): Promise<readonly Discov
   return builds;
 }
 
-/** Every Plan B rebuild-experiment candidate this workspace has ever prepared, as an
- * `OperationLiveness` record. A prepared-but-unaccepted candidate is always `needs_input` — it has
- * no lease, since Task 9's mechanism only ever exits via explicit accept, not a timeout. */
-async function discoverRebuildExperimentOperations(workspaceRoot: string): Promise<readonly OperationLiveness[]> {
+/**
+ * Every Plan B rebuild-experiment candidate this workspace has ever prepared. Task 9's CLI names
+ * each handoff file exactly `<candidateBuildId>.json` (see `rebuild-experiment-cli.ts`'s
+ * `preparedFilePath`), so the file name doubles as the build it targets — used here to keep
+ * `prune-builds` from ever accepting an explicit request to prune a candidate still awaiting
+ * review, on top of `gc-library` treating it as a live `needs_input` operation. A prepared-but-
+ * unaccepted candidate has no lease: Task 9's mechanism only ever exits via explicit accept, never
+ * a timeout.
+ */
+async function discoverRebuildExperimentCandidates(
+  workspaceRoot: string,
+): Promise<readonly { readonly buildId: string; readonly operation: OperationLiveness }[]> {
   const dir = join(workspaceRoot, ".work/rebuild-experiments");
   const files = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
@@ -57,15 +65,19 @@ async function discoverRebuildExperimentOperations(workspaceRoot: string): Promi
   });
   return files
     .filter((name) => name.endsWith(".json"))
-    .map((name) =>
-      operationLivenessSchema.parse({
-        operationId: `rebuild_experiment_${name.replace(/\.json$/, "")}`,
-        workflowStatus: "needs_input",
-        disposition: "active",
-        leaseExpiresAt: null,
-        updatedAt: new Date(0).toISOString(),
-      }),
-    );
+    .map((name) => {
+      const buildId = name.replace(/\.json$/, "");
+      return {
+        buildId,
+        operation: operationLivenessSchema.parse({
+          operationId: `rebuild_experiment_${buildId}`,
+          workflowStatus: "needs_input",
+          disposition: "active",
+          leaseExpiresAt: null,
+          updatedAt: new Date(0).toISOString(),
+        }),
+      };
+    });
 }
 
 async function retainedBuildDescriptors(
@@ -113,8 +125,10 @@ export async function runPruneBuildsCommand(workspaceRoot: string, args: readonl
     buildId,
     isCurrent: currentBuildIds.has(buildId),
   }));
+  const rebuildExperimentCandidates = await discoverRebuildExperimentCandidates(workspaceRoot);
+  const inProgressBuildIds = new Set(rebuildExperimentCandidates.map((candidate) => candidate.buildId));
 
-  const prunable = selectPrunableBuilds(candidates, requestedPruneBuildIds, pinnedBuildIds);
+  const prunable = selectPrunableBuilds(candidates, requestedPruneBuildIds, pinnedBuildIds, inProgressBuildIds);
   if (apply) {
     for (const build of builds) {
       if (!prunable.includes(build.buildId)) continue;
@@ -139,7 +153,7 @@ export async function runGcLibraryCommand(workspaceRoot: string, args: readonly 
   const apply = args.includes("--apply");
   const builds = await discoverAllBuilds(workspaceRoot);
   const descriptors = await retainedBuildDescriptors(workspaceRoot, builds);
-  const operations = await discoverRebuildExperimentOperations(workspaceRoot);
+  const operations = (await discoverRebuildExperimentCandidates(workspaceRoot)).map((candidate) => candidate.operation);
   const roots = computeRetentionRoots(descriptors, operations);
   const report = await gcDryRun(workspaceRoot, roots, operations);
   if (apply) await applyGc(workspaceRoot, report);
