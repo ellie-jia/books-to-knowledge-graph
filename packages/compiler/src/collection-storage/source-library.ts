@@ -226,7 +226,7 @@ function parseOccurrenceId(occurrenceId: string): string {
   return occurrenceId;
 }
 
-function occurrenceDiagnosticsPath(workspaceRoot: string, packageId: string, occurrenceId: string): string {
+export function occurrenceDiagnosticsPath(workspaceRoot: string, packageId: string, occurrenceId: string): string {
   return containedJoin(
     workspaceRoot,
     ...OCCURRENCE_DIAGNOSTICS_SEGMENTS,

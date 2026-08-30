@@ -1,17 +1,11 @@
-import { createHash } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { BookKnowledge, BookManifest, CollectionLearningSynthesis } from "@bkg/schema";
+import type { CollectionLearningSynthesis } from "@bkg/schema";
 import { listActiveCollectionContexts } from "../collection-storage/active-collection.js";
-import { ingestSourcePackage, type OccurrenceDiagnosticsReference } from "../collection-storage/source-library.js";
-import {
-  TEST_PARSER_DESCRIPTOR,
-  TEST_PARSER_FINGERPRINT,
-  buildAnchors,
-  type BuiltAnchor,
-} from "../curation/formal-workspace.test-support.js";
+import { buildAnchors } from "../curation/formal-workspace.test-support.js";
+import { bookKnowledgeFor, ingestTestBook, loadedBookFor } from "./learning-build.test-support.js";
 import type { PinnedSynthesisBook } from "./synthesis-adapter.js";
 import {
   LearningBuildValidationError,
@@ -35,161 +29,6 @@ async function tempWorkspace(): Promise<string> {
   return dir;
 }
 
-async function tempCandidateDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "bkg-learning-build-candidate-"));
-  tempDirs.push(dir);
-  return dir;
-}
-
-function sha256Of(text: string): string {
-  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
-}
-
-function manifestFor(bookSlug: string, sourceSha256: string): BookManifest {
-  return {
-    bookKey: bookSlug,
-    title: bookSlug,
-    author: "Test Author",
-    language: "zh-CN",
-    sourceFile: `data/books/${bookSlug}.epub`,
-    sourceSha256,
-    sourceFormat: "epub",
-    parserProfile: "epub-v1",
-    parserFingerprint: TEST_PARSER_FINGERPRINT,
-    parserDescriptor: TEST_PARSER_DESCRIPTOR,
-    bookPackageSchemaVersion: 4,
-    sourceGranularity: "paragraph",
-    traceabilityStatus: "ready",
-    contentType: "text",
-  };
-}
-
-function loadedBookFor(bookSlug: string, sourceSha256: string, anchors: readonly BuiltAnchor[]): PinnedSynthesisBook["loadedBook"] {
-  return {
-    manifest: manifestFor(bookSlug, sourceSha256),
-    chapters: {
-      bookKey: bookSlug,
-      chapters: [{ chapterKey: "ch01", title: "第一章", order: 1, anchorIds: anchors.map((a) => a.anchorId) }],
-    },
-    anchors: {
-      bookKey: bookSlug,
-      anchors: anchors.map((a) => ({
-        anchorId: a.anchorId,
-        documentRef: a.documentRef,
-        sourcePosition: { kind: "epub" as const, href: a.documentRef, fragment: null },
-        textHash: a.textHash,
-        occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
-        previousHash: a.previousHash,
-        nextHash: a.nextHash,
-        chapterKey: a.chapterKey,
-        paragraphOrder: a.paragraphOrder,
-      })),
-    },
-    paragraphs: anchors.map((a) => ({
-      anchorId: a.anchorId,
-      chapterKey: a.chapterKey,
-      order: a.paragraphOrder,
-      text: a.text,
-    })),
-  };
-}
-
-function bookKnowledgeFor(itemKey: string, anchors: readonly BuiltAnchor[]): BookKnowledge {
-  return {
-    schemaVersion: 1,
-    packageId: `pkg_${"1".repeat(64)}`,
-    chapterDigests: [{ chapterKey: "ch01", summary: "章节摘要说明内容。", itemKeys: [itemKey] }],
-    nodes: [
-      {
-        itemKey,
-        type: "method",
-        title: itemKey,
-        titleSource: "curated_label",
-        summary: `${itemKey} 的摘要说明，介绍这一方法的核心用途。`,
-        chapterKey: "ch01",
-        evidenceRefs: [{ chapterKey: "ch01", anchorIds: [anchors[0]!.anchorId] }],
-      },
-    ],
-    relations: [],
-    coverage: { chapterCount: 1, coveredChapterCount: 1, nodeCount: 1 },
-    generator: {
-      contractFingerprint: "x",
-      provider: "anthropic",
-      model: "claude-test",
-      generatedAt: "2026-08-28T00:00:00Z",
-    },
-  };
-}
-
-/**
- * Ingests a lightweight, synthetic Book Package into `workspaceRoot`'s real content-addressed
- * library — `sealBuild`'s own verification cross-checks every book against this library (package
- * tree hash, occurrence diagnostics, derived packageId), so a build can only seal successfully
- * over a book that has genuinely gone through `ingestSourcePackage`. This mirrors
- * `source-library.test.ts`'s own `tempFullBookPackageCandidate` + `baseInput` pattern, which is the
- * proven-working shape for a minimal candidate `readBookPackageFiles` accepts.
- */
-async function ingestTestBook(
-  workspaceRoot: string,
-  bookSlug: string,
-  anchors: readonly BuiltAnchor[],
-): Promise<{ readonly sourceSha256: string; readonly packageId: string; readonly packageTreeHash: string; readonly occurrenceDiagnostics: OccurrenceDiagnosticsReference }> {
-  const sourceText = `${bookSlug}-source-bytes`;
-  const sourceSha256 = sha256Of(sourceText);
-  const candidateRoot = await tempCandidateDir();
-  await writeFile(join(candidateRoot, "manifest.json"), JSON.stringify(manifestFor(bookSlug, sourceSha256)), "utf8");
-  await writeFile(
-    join(candidateRoot, "chapters.json"),
-    JSON.stringify({
-      bookKey: bookSlug,
-      chapters: [{ chapterKey: "ch01", title: "第一章", order: 1, anchorIds: anchors.map((a) => a.anchorId) }],
-    }),
-    "utf8",
-  );
-  await writeFile(
-    join(candidateRoot, "anchors.json"),
-    JSON.stringify({
-      bookKey: bookSlug,
-      anchors: anchors.map((a) => ({
-        anchorId: a.anchorId,
-        documentRef: a.documentRef,
-        sourcePosition: { kind: "epub", href: a.documentRef, fragment: null },
-        textHash: a.textHash,
-        occurrenceIndexAmongSameHash: a.occurrenceIndexAmongSameHash,
-        previousHash: a.previousHash,
-        nextHash: a.nextHash,
-        chapterKey: a.chapterKey,
-        paragraphOrder: a.paragraphOrder,
-      })),
-    }),
-    "utf8",
-  );
-  await writeFile(
-    join(candidateRoot, "paragraphs.jsonl"),
-    anchors.map((a) => JSON.stringify({ anchorId: a.anchorId, chapterKey: a.chapterKey, order: a.paragraphOrder, text: a.text })).join("\n"),
-    "utf8",
-  );
-  await writeFile(
-    join(candidateRoot, "parse-report.json"),
-    JSON.stringify({ sourceFormat: "epub", parserProfile: "epub-v1", physicalUnitCount: 1, structureSource: "nav" }),
-    "utf8",
-  );
-
-  const result = await ingestSourcePackage({
-    workspaceRoot,
-    sourceBytes: new TextEncoder().encode(sourceText),
-    sourceExtension: ".epub",
-    parserFingerprint: TEST_PARSER_FINGERPRINT,
-    packageCandidateRoot: candidateRoot,
-  });
-  return {
-    sourceSha256: result.sourceSha256,
-    packageId: result.packageId,
-    packageTreeHash: result.treeHash,
-    occurrenceDiagnostics: result.occurrenceDiagnostics,
-  };
-}
-
 /** One minimal, self-contained pinned book + its synthesis, keyed by a unique `id` so two
  * independent Collections in the same test never share a bookSlug, knowledgeId, or itemKey. */
 async function singleBookFixture(
@@ -206,7 +45,7 @@ async function singleBookFixture(
       text: `第一段正文，用较长的篇幅介绍第 ${id} 本书的核心方法，说明其适用场景与基本步骤，帮助读者建立初步的直觉理解。`,
     },
   ]);
-  const ingested = await ingestTestBook(workspaceRoot, bookSlug, anchors);
+  const ingested = await ingestTestBook(workspaceRoot, bookSlug, anchors, (dir) => tempDirs.push(dir));
   const pinned: PinnedSynthesisBook = {
     bookSlug,
     title: `测试书籍 ${id}`,

@@ -34,6 +34,9 @@ import { agentStageSchema } from "@bkg/schema";
 import { resolveSource } from "../source-resolution/resolve-source.js";
 import { importLegacySeeds } from "../migration/import-legacy-seeds.js";
 import { migrateActiveBuildPackageTreeHashes } from "../migration/attest-package-tree-hashes.js";
+// TEMPORARY (plan Task 9) — remove this import and the "rebuild-experiment" case below once every
+// existing Collection has accepted or rejected its migration candidate.
+import { runRebuildExperimentCommand } from "../migration/rebuild-experiment-cli.js";
 import { completeSkillEvaluation } from "../skill-evaluation/complete.js";
 import {
   attestSkillEvaluationIsolation,
@@ -666,8 +669,15 @@ export async function main(argv: readonly string[], deps: CompileCliDeps): Promi
         console.log(canonicalJson(result));
         return 0;
       }
+      // TEMPORARY (plan Task 9) — remove once every existing Collection has accepted or rejected
+      // its migration candidate.
+      case "rebuild-experiment": {
+        const result = await runRebuildExperimentCommand(rest);
+        console.log(canonicalJson(result));
+        return 0;
+      }
       default:
-        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds, migrate-package-tree-hashes`);
+        throw new Error(`未知命令：${command ?? "(空)"}。可用命令：resolve, build, update, open-collections, open-collection, skill-eval, import-legacy-seeds, migrate-package-tree-hashes, rebuild-experiment`);
     }
     return 0;
   } catch (error) {

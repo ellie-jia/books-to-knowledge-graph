@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { bookKnowledgeIdSchema, semanticKeySchema } from "@bkg/schema";
 import { hashCanonical } from "../fingerprint.js";
 
 /**
@@ -14,19 +16,28 @@ import { hashCanonical } from "../fingerprint.js";
  * calls `advancePlanBIdentityLedger` against the *current* Plan B ledger.
  */
 
-export type PlanBIdentityBinding = {
-  readonly knowledgeId: string;
-  readonly itemKey: string;
-};
+export const planBIdentityBindingSchema = z
+  .object({
+    knowledgeId: bookKnowledgeIdSchema,
+    itemKey: semanticKeySchema,
+  })
+  .strict();
+
+export type PlanBIdentityBinding = z.infer<typeof planBIdentityBindingSchema>;
 
 export const PLAN_B_IDENTITY_LEDGER_SCHEMA_VERSION = 1;
 
-export type PlanBIdentityLedger = {
-  readonly schemaVersion: typeof PLAN_B_IDENTITY_LEDGER_SCHEMA_VERSION;
-  readonly previousLedgerId: string | null;
-  readonly retiredKeys: readonly string[];
-  readonly activeBindings: Readonly<Record<string, PlanBIdentityBinding>>;
-};
+/** Validates a ledger read back from a sealed build's authority tree (see `learning-build.ts`). */
+export const planBIdentityLedgerSchema = z
+  .object({
+    schemaVersion: z.literal(PLAN_B_IDENTITY_LEDGER_SCHEMA_VERSION),
+    previousLedgerId: z.string().nullable(),
+    retiredKeys: z.array(z.string()),
+    activeBindings: z.record(z.string(), planBIdentityBindingSchema),
+  })
+  .strict();
+
+export type PlanBIdentityLedger = z.infer<typeof planBIdentityLedgerSchema>;
 
 export class PlanBIdentityLedgerError extends Error {
   constructor(message: string) {

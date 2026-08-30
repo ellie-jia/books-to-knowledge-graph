@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 import {
@@ -30,7 +30,15 @@ import { withWorkspaceWriteLock } from "../activation/workspace-lock.js";
 import { canonicalJsonFile } from "../canonical-json.js";
 import { buildCollectionRuntime } from "../collection-storage/build-runtime.js";
 import { buildDistOutputFiles } from "../collection-storage/dist-output-files.js";
-import { buildDistIndexSummaryFromActiveContext, listActiveCollectionContexts } from "../collection-storage/active-collection.js";
+import {
+  buildDistIndexSummaryFromActiveContext,
+  listActiveCollectionContexts,
+  type ActiveCollectionContext,
+} from "../collection-storage/active-collection.js";
+import {
+  planBIdentityLedgerSchema,
+  type PlanBIdentityLedger,
+} from "../collection-synthesis/identity-ledger.js";
 import { materializeActivationCandidate } from "../collection-storage/materialize-current.js";
 import { sealBuild, type VerifiedSealedBuild } from "../collection-storage/sealed-build.js";
 import {
@@ -98,7 +106,35 @@ export type PrepareLearningBuildOptions = {
   readonly synthesis: CollectionLearningSynthesis;
   readonly curationFingerprint: string;
   readonly portableExcerptPolicy?: Partial<PortableExcerptPolicy>;
+  /**
+   * ADR 0007's Collection-local ledger. Optional because ordinary `prepareLearningBuild` tests
+   * (Task 8) never needed it; Task 9's migration always supplies one — `initializePlanBIdentityLedger`
+   * for a Collection's first-ever Plan B candidate, `advancePlanBIdentityLedger` (against
+   * `readPlanBIdentityLedgerFromActiveContext`'s result) for every later one. Staged into the same
+   * sealed build as everything else, so activating it is already atomic with everything else this
+   * build changes — no separate ledger-activation step exists or is needed.
+   */
+  readonly planBIdentityLedger?: PlanBIdentityLedger;
 };
+
+const PLAN_B_LEDGER_FILENAME = "plan-b-identity-ledger.json";
+
+/**
+ * Reads the Plan B ledger staged in an already-active build's own authority tree, or `null` if
+ * that Collection has never had a Plan B build (a legacy build, or one sealed before this field
+ * existed). Never reads any other Collection's ledger and never falls back to the legacy ledger —
+ * ADR 0007 requires exactly this isolation.
+ */
+export async function readPlanBIdentityLedgerFromActiveContext(
+  context: ActiveCollectionContext,
+): Promise<PlanBIdentityLedger | null> {
+  const path = join(context.build.authorityRoot, "collections", context.routeKey, PLAN_B_LEDGER_FILENAME);
+  const raw = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  return raw === null ? null : planBIdentityLedgerSchema.parse(JSON.parse(raw) as unknown);
+}
 
 export type PreparedLearningBuild = {
   readonly workspaceRoot: string;
@@ -174,6 +210,13 @@ async function stageLearningAuthority(
   await writeFile(join(collectionDir, "synthesis.json"), canonicalJsonFile(options.synthesis), "utf8");
   await writeFile(join(collectionDir, "connections.json"), canonicalJsonFile(compileInput.connections), "utf8");
   await writeFile(join(collectionDir, "identity.lock.json"), canonicalJsonFile(EMPTY_IDENTITY_LOCK), "utf8");
+  if (options.planBIdentityLedger) {
+    await writeFile(
+      join(collectionDir, PLAN_B_LEDGER_FILENAME),
+      canonicalJsonFile(options.planBIdentityLedger),
+      "utf8",
+    );
+  }
 
   for (const { book } of options.books) {
     const compiledBook = compileInput.books.find((entry) => entry.manifest.bookKey === book.bookSlug);
